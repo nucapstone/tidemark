@@ -1,4 +1,4 @@
-[1mUsage: [0m[1mtidemark[0m
+Usage: tidemark
 
 Estimates a coastal tide gauge's sensor elevation by comparing SWOT water       
 surface heights against Maine's tide gauge records.
