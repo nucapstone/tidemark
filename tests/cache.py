@@ -7,26 +7,24 @@ empties a fetched directory, and what `clean` leaves in place.
 from datetime              import date
 from hypothesis            import example, given
 from hypothesis.strategies import dictionaries, text
+from inspect               import getfile
 from json    import loads as from_json
 from pathlib import Path
 from pytest  import Config, MonkeyPatch, TempPathFactory, mark
+from runpy   import run_path
 
 from tidemark.cache import Source, clean, prepare
 
 
 @mark.parametrize("name", ["coops", "gauges", "provided", "swot"])
 def test_directories_resolve_under_the_repository_data_root(
-    monkeypatch  : MonkeyPatch,
     name         : str,
-    pytestconfig : Config,
-    tmp_path     : Path
+    pytestconfig : Config
 ):
     """
     Asserts that each source's directory sits under the repository's
-    `data/`, named for the source, whatever directory the command runs from.
+    `data/`, named for the source.
     """
-    monkeypatch.chdir(tmp_path)
-
     assert Source(name).directory == pytestconfig.rootpath / "data" / name
 
 
@@ -46,22 +44,38 @@ def test_clean_leaves_only_the_provided_files(monkeypatch: MonkeyPatch, tmp_path
     }
 
 
-def test_clean_unlinks_a_linked_directory(monkeypatch: MonkeyPatch, tmp_path: Path):
+def test_clean_unlinks_a_linked_directory(
+    monkeypatch      : MonkeyPatch,
+    tmp_path         : Path,
+    tmp_path_factory : TempPathFactory
+):
     """
     Asserts that `clean` removes a symlinked source directory as a link,
     leaving the files it points to in place.
     """
-    external = tmp_path / "external"
-    external.mkdir()
+    external = tmp_path_factory.mktemp("external")
     (external / "pass.nc").touch()
-    data = tmp_path / "data"
-    data.mkdir()
-    (data / "swot").symlink_to(external)
-    monkeypatch.setattr("tidemark.cache.data", data)
+    (tmp_path / "swot").symlink_to(external)
+    monkeypatch.setattr("tidemark.cache.data", tmp_path)
     clean()
 
-    assert list(data.iterdir()) == []
+    assert list(tmp_path.iterdir()) == []
     assert (external / "pass.nc").exists()
+
+
+def test_data_root_resolves_from_any_working_directory(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    tmp_path     : Path
+):
+    """
+    Asserts that loading the module from another working directory still
+    resolves `data/` to the repository's.
+    """
+    monkeypatch.chdir(tmp_path)
+
+    # `run_path` re-executes the module with `tmp_path` as the working directory.
+    assert run_path(getfile(Source))["data"] == pytestconfig.rootpath / "data"
 
 
 def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
@@ -77,13 +91,17 @@ def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
 
 def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
     """
-    Asserts that `prepare` treats a request with its keys in another order
-    as the same request, keeping the files an earlier run wrote.
+    Asserts that `prepare` treats a request with its keys in another order,
+    at every depth, as the same request, keeping the files an earlier run
+    wrote.
     """
-    request = {"start": "2024-01-01", "station": "8418150"}
-    prepare(tmp_path, request)
+    temporal = {"start": "2024-01-01", "stop": "2024-02-01"}
+    prepare(tmp_path, {"station": "8418150", "temporal": temporal})
     (tmp_path / "pass.nc").touch()
-    prepare(tmp_path, dict(reversed(request.items())))
+    prepare(
+        tmp_path,
+        {"temporal": dict(reversed(temporal.items())), "station": "8418150"}
+    )
 
     assert (tmp_path / "pass.nc").exists()
 

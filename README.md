@@ -22,7 +22,7 @@ The comparison runs against the network of low-cost tide gauges the [Gulf of Mai
 
 ## 🛰️ Aims
 
-SWOT observes a given stretch of coast only when the satellite passes overhead, so it cannot replace a gauge for forecasting, but it could replace the survey a new gauge waits on. The comparison asks, in order:
+SWOT observes a given stretch of coast only when the satellite passes overhead, so it cannot replace a gauge for forecasting, but it could replace the survey a new gauge waits on. *Tidemark* asks, in order:
 
 1. How closely a SWOT water surface height agrees with a gauge's reading at the instant of the pass, with both readings on one vertical reference
 2. How many passes it takes before the estimate of the sensor's elevation, refit as passes accumulate, settles against the surveyed elevation
@@ -32,7 +32,7 @@ SWOT observes a given stretch of coast only when the satellite passes overhead, 
 
 ## 🚤 Quickstart
 
-[mise](https://mise.jdx.dev) provisions the Python interpreter and `uv` from `.mise/config.toml`, so one install brings the whole toolchain. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html), a clone installs the rest:
+[mise](https://mise.jdx.dev) provisions the Python interpreter and `uv` from `.mise/config.toml`, so one install brings the whole toolchain. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html), clone the repository and install the rest:
 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
@@ -41,7 +41,7 @@ mise install
 uv run tidemark
 ```
 
-`uv run` syncs the environment from `uv.lock` on its way to the command, so no separate install step exists. Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
+`uv run` syncs the environment from `uv.lock` before it runs the command, so no separate install step exists. Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
 
 ---
 
@@ -54,9 +54,9 @@ Each source's files sit in their own directory under `data/`, which is gitignore
 | SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | Water surface heights along each pass over the Gulf of Maine | Free Earthdata account | `data/swot/` |
 | [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | Water level records from Maine's low-cost tide gauges | Public [ERDDAP](https://data.neracoos.org/erddap/) | `data/gauges/` |
 | NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | Water levels with established datums at Portland, Bar Harbor, Eastport, and Wells | Public API | `data/coops/` |
-| The stakeholder | Each sensor's surveyed elevation, and series from before a gauge joined the ERDDAP | Shared by hand | `data/provided/` |
+| The stakeholder | Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP | Shared by hand | `data/provided/` |
 
-SWOT passes download through [`earthaccess`](https://earthaccess.readthedocs.io/), which reads a NASA Earthdata login from the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in `~/.netrc`. After creating a free account at [urs.earthdata.nasa.gov](https://urs.earthdata.nasa.gov/), log in once:
+Fetching SWOT passes needs a NASA Earthdata login, which [`earthaccess`](https://earthaccess.readthedocs.io/) reads from the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in `~/.netrc`. After creating a free account at [urs.earthdata.nasa.gov](https://urs.earthdata.nasa.gov/), log in once:
 
 ```bash
 mise run data:login
@@ -64,9 +64,9 @@ mise run data:login
 
 The task prompts for the username and password only when none of those is set, and saves them to `~/.netrc` (*`earthaccess` also creates `~/.urs_cookies` and `~/.dodsrc` when they are missing*), so every later fetch authenticates without a prompt.
 
-Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk and a changed request empties the directory before writing. `mise run data:clean` removes everything under `data/` except `data/provided/`, after a confirmation prompt.
+Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas changing the request empties the directory before the fetch writes. `mise run data:clean` removes everything under `data/` except `data/provided/`, after a confirmation prompt.
 
-A provided file comes from the stakeholder rather than a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`. No task reads a provided file yet, and the loader that reads the first one will name the file it expects here.
+A provided file comes from the stakeholder rather than a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. No task reads a provided file yet, and the loader that reads the first one will name the file it expects here.
 
 ---
 

@@ -11,7 +11,7 @@ from json    import dumps as to_json
 from pathlib import Path
 from shutil  import rmtree
 
-# The module sits at `src/tidemark/cache.py`, so `parents[2]` is the repository root.
+# `uv sync` installs editable, so this file is the clone's `src/tidemark/cache.py`.
 data = Path(__file__).parents[2] / "data"
 
 
@@ -40,8 +40,10 @@ def clean():
     """
     Removes every entry under `data/` except `data/provided/`, which holds
     the stakeholder's files, and `.gitkeep`, which keeps the directory in
-    git. A symlinked entry is removed as a link, leaving what it points to
-    in place.
+    git.
+
+    A symlinked entry is removed as a link, leaving what it points to in
+    place.
     """
     for path in data.iterdir():
         if path.name in {".gitkeep", Source.PROVIDED}:
@@ -56,19 +58,21 @@ def prepare(directory: Path, request: dict[str, object]):
     """
     Readies `directory` for the fetch `request` describes, removing the
     directory first when its `manifest.json` is missing or records a
-    different request. It then writes `request` there as JSON with sorted
-    keys, so two equal requests write the same text.
+    different request.
 
-    Every file in the directory therefore comes from one request, and a
-    fetch that calls this before writing finds the files an earlier run of
-    the same request completed.
+    It then writes `request` there as JSON with sorted keys, so two equal
+    requests write the same text. Every file in the directory therefore
+    comes from one request, and a fetch that calls this before writing finds
+    every file an earlier run of the same request wrote, including one an
+    interrupted run left partial.
 
     Args:
         directory : A fetched directory under `data/`, such as a
                     collection's directory beneath `Source.SWOT.directory`.
         request   : The parameters the fetch sends, each value a JSON
                     type or a value written as its `str`, such as a
-                    `pd.Timestamp`.
+                    `pd.Timestamp`, and never a `set`, whose `str` orders
+                    its items differently from one run to the next.
     """
     manifest = directory / "manifest.json"
     record   = to_json(request, default=str, indent=2, sort_keys=True)

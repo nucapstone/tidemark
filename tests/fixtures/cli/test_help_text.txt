@@ -6,8 +6,7 @@ surface heights against Maine's tide gauge records.
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
 │ clean        Removes every entry under [1mdata/[0m except [1mdata/provided/[0m, which    │
 │              holds the stakeholder's files, and [1m.gitkeep[0m, which keeps the    │
-│              directory in git. A symlinked entry is removed as a link,       │
-│              leaving what it points to in place.                             │
+│              directory in git.                                               │
 │ login        Logs in to NASA Earthdata, saving a login typed at the prompt   │
 │              to [1m~/.netrc[0m.                                                    │
 │ --help (-h)  Display this message and exit.                                  │

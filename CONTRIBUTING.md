@@ -18,14 +18,14 @@
 
 ## 🎒 Setting Up
 
-The Quickstart in `README.md` installs mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs, so a teammate follows it once and then keeps the conventions below.
+The Quickstart in `README.md` covers installing mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs, so a teammate follows it once and then keeps the conventions below.
 
 | Convention | Rule |
 |---|---|
 | Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so `.cache/pytest`, `.cache/coverage`, `.cache/prose`, `.cache/pycache`, and `.cache/hypothesis` are the only cache directories in the tree |
 | Environment | Every command runs through its mise task or `mise x --`, which applies the `[env]` block, so `uv` builds `.venv` from `uv.lock` on the interpreter mise pins |
 | Data | Nothing under `data/` is committed, no credential enters the repository, and `mise run data:clean` empties `data/` except `data/provided/` |
-| Tasks | `mise tasks` lists every task, each taking further arguments after its name (*`mise test tests/cache.py -k prepare`*), and `mise ci` runs the full local sweep |
+| Tasks | `mise tasks` lists every task, `mise test` and `mise format` pass further arguments to the tool they wrap (*`mise test tests/cache.py -k prepare`, `mise format -- --diff`*), and `mise ci` runs the full local sweep |
 
 ---
 
@@ -133,7 +133,7 @@ Optional and usually absent, kept only for a point no Key Changes bullet can abs
 | 🔭 Implementation Notes | Optional and usually absent, kept for a point no bullet can absorb, such as a data-access constraint the reviewer has to know |
 | 🪢 Related Issues | `Closes #N` lines and nothing else |
 
-The release notes read a pull request's labels in the order `.github/release.yml` lists its categories, so a pull request carrying two labels files under the earlier category, and one carrying none files under *Other*.
+When GitHub generates the release notes, it reads a pull request's labels in the order `.github/release.yml` lists its categories, so a pull request carrying two labels files under the earlier category, and one carrying none files under *Other*.
 
 ---
 
