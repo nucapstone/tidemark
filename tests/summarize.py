@@ -4,6 +4,7 @@ task and reading the status `render_ci` returns and the line it prints.
 """
 
 from collections.abc import Callable
+from json            import dumps
 from pytest          import CaptureFixture, MonkeyPatch, fixture, mark
 from types           import ModuleType
 
@@ -37,9 +38,8 @@ def test_ci_summary_carries_the_matrix_verdict(
     Asserts that the CI summary returns the matrix result as its status and
     marks the run with the matching glyph and its short commit.
     """
-    monkeypatch.setenv("NEEDS", f'{{"check": {{"result": "{result}"}}}}')
+    monkeypatch.setenv("NEEDS", dumps({"check": {"result": result}}))
     monkeypatch.setenv("REF", "main")
 
     assert summarize.render_ci() == code
     assert f"{glyph} Run [`0123456`]" in capsys.readouterr().out
-

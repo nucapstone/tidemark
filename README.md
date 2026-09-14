@@ -81,7 +81,7 @@ tidemark/
 | `mise format` | Rewrites the Python source to the house style |
 | `mise check` | Reports every rewrite the formatter would make and every lint finding |
 | `mise relock` | Re-resolves `uv.lock` and `.mise/mise.lock` after a manifest edit |
-| `mise audit` | Checks the pins, the citation against the manifest, the label registry, the action manifests, and the task tree for drift |
+| `mise audit` | Checks the pins, the citation and the license against the manifest, the label registry, the action manifests, and the task tree for drift |
 
 `CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
 

@@ -6,7 +6,7 @@ scratch copy of the files it reads with one of them drifted.
 from collections.abc import Callable
 from pathlib         import Path
 from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
-from re              import sub
+from re              import subn
 from shutil          import copy, copytree
 from types           import ModuleType
 
@@ -22,14 +22,18 @@ def audit(load_task: Callable[[str], ModuleType]) -> ModuleType:
 @fixture
 def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path:
     """
-    Copies every file the audit reads into a scratch directory and enters
-    it.
+    Copies every file the audit reads into a scratch directory, marks the
+    directory trusted for mise, and enters it.
     """
     root = pytestconfig.rootpath
     copytree(root / ".github", tmp_path / ".github")
-    for name in ("CITATION.cff", "CONTRIBUTING.md", "README.md", "pyproject.toml"):
-        copy(root / name, tmp_path / name)
+    copytree(root / ".mise" / "tasks", tmp_path / ".mise" / "tasks")
+    for name in (
+        "CITATION.cff", "CONTRIBUTING.md", "LICENSE.md", "README.md", "pyproject.toml"
+    ):
+        copy(root / name, tmp_path)
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
     return tmp_path
 
 
@@ -39,7 +43,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         param(
             "labels",
             ".github/release.yml",
-            r"        - (\S+ \w+)\n",
+            r"        - \S+ \w+\n",
             "        - 🦈 shark\n",
             "release.yml names labels the registry lacks",
             id = "labels-undeclared"
@@ -63,10 +67,18 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         param(
             "manifests",
             ".github/actions/provision/action.yml",
-            r"runs:\n",
-            "runs: &runs\n",
+            r"    - name : Install",
+            "    - &install\n      name : Install",
             "rejects a YAML anchor",
             id = "manifests-anchor"
+        ),
+        param(
+            "tasks",
+            ".mise/tasks/py/check",
+            r'alias       = "check"',
+            'alias       = "test"',
+            "is used by multiple tasks",
+            id = "tasks-alias-shared"
         )
     ]
 )
@@ -84,12 +96,10 @@ def test_drift_fails_its_check(
     Asserts that drifting one file the `check` reads makes it return one and
     annotate the drift.
     """
-    target = tree / path
-    text   = target.read_text(encoding="utf-8")
-    edited = sub(pattern, replacement, text, count=1)
-    assert edited != text
+    target    = tree / path
+    edited, n = subn(pattern, replacement, target.read_text(encoding="utf-8"), count=1)
+    assert n == 1
     target.write_text(edited, encoding="utf-8")
 
     assert getattr(audit, check)() == 1
     assert message in capsys.readouterr().out
-
