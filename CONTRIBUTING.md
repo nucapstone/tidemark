@@ -22,10 +22,10 @@ The Quickstart in `README.md` installs mise, the pinned interpreter and `uv`, an
 
 | Convention | Rule |
 |---|---|
-| Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so `.cache/pytest`, `.cache/coverage`, `.cache/prose`, and `.cache/pycache` are the only cache directories in the tree |
-| Environment | `uv run` resolves `.venv` from `uv.lock` with the interpreter mise pinned, so no activation step exists |
-| Data | Nothing under `data/` is committed, and no credential enters the repository |
-| Tasks | `mise tasks` lists every task, and `mise ci` runs the full local sweep |
+| Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so `.cache/pytest`, `.cache/coverage`, `.cache/prose`, `.cache/pycache`, and `.cache/hypothesis` are the only cache directories in the tree |
+| Environment | Every command runs through its mise task or `mise x --`, which applies the `[env]` block, so `uv` builds `.venv` from `uv.lock` on the interpreter mise pins |
+| Data | Nothing under `data/` is committed, no credential enters the repository, and `mise run data:clean` empties `data/` except `data/provided/` |
+| Tasks | `mise tasks` lists every task, each taking further arguments after its name (*`mise test tests/cache.py -k prepare`*), and `mise ci` runs the full local sweep |
 
 ---
 

@@ -4,7 +4,7 @@ requires      = ["hatchling==1.32.0"]
 
 [project]
 authors         = [{ name = "Emma Morse" }, { name = "James Parkington" }]
-dependencies    = ["cyclopts"]
+dependencies    = ["cyclopts", "earthaccess"]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
 name            = "tidemark"
 requires-python = ">=3.14"
