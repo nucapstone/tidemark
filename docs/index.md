@@ -1,0 +1,19 @@
+# Tidemark
+
+*Satellite altimetry against Maine's tide gauges.*
+
+Installing a new tide gauge on the Maine coast waits on a survey. The gauge itself is a downward-looking sensor that measures the distance to the water, and converting that distance into a water surface elevation needs the exact elevation of the sensor, which a crew establishes on site with high-precision equipment. That survey is one of the slowest, costliest, and most error-prone steps in growing the network of low-cost gauges that feed Maine's coastal flood forecasts.
+
+The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite measures sea level near the coast from orbit. It sees a given stretch of shore only when it passes overhead, so it cannot replace a gauge for forecasting, but every pass over an existing gauge is a second reading of the same water surface. ***Tidemark*** compares those readings across Maine's gauge network to find out whether enough passes can establish a sensor's elevation as well as a survey does.
+
+## 🛰️ The Data
+
+| Source | What it provides | Access |
+|---|---|---|
+| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | Water surface heights along each pass over the Gulf of Maine | Free Earthdata account |
+| [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | Water level records from Maine's low-cost tide gauges | Public [ERDDAP](https://data.neracoos.org/erddap/), with each sensor's surveyed elevation provided by the stakeholder |
+| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | Water levels with established datums at Portland, Bar Harbor, Eastport, and Wells | Public API |
+
+## 🐚 The Team
+
+*Tidemark* is the work of Emma Morse and James Parkington, advised by Philip Bogden at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), with Dr. Hannah Baranes of the Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/) as the stakeholder.

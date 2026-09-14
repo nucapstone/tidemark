@@ -1,0 +1,61 @@
+[build-system]
+build-backend = "hatchling.build"
+requires      = ["hatchling==1.32.0"]
+
+[project]
+authors         = [{ name = "Emma Morse" }, { name = "James Parkington" }]
+dependencies    = ["cyclopts"]
+description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
+name            = "tidemark"
+requires-python = ">=3.14"
+version         = "0.1.0"
+
+[project.scripts]
+tidemark = "tidemark.cli:app"
+
+[dependency-groups]
+dev = [
+    "codecov-cli",
+    "hypothesis",
+    "prose-formatter",
+    "pytest",
+    "pytest-cov",
+    "pytest-randomly",
+    "pyyaml",
+    "rich",
+    "syrupy"
+]
+
+[tool.coverage.lcov]
+output = ".cache/coverage/lcov.info"
+
+[tool.coverage.report]
+show_missing = true
+
+[tool.coverage.run]
+branch    = true
+data_file = ".cache/coverage/data"
+source    = ["src/tidemark"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tidemark"]
+
+[tool.prose]
+target-version = "3.14"
+
+[tool.prose.imports]
+first-party = ["tidemark"]
+
+[tool.pytest]
+addopts        = ["--import-mode=importlib", "-m", "not network", "-ra"]
+cache_dir      = ".cache/pytest"
+filterwarnings = ["error"]
+norecursedirs  = ["common", "fixtures"]
+python_files   = ["*.py"]
+pythonpath     = ["tests"]
+markers        = [
+    "network: reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API",
+    "slow: runs longer than a few seconds, so a fast local run deselects it"
+]
+strict         = true
+testpaths      = ["tests"]

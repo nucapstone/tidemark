@@ -1,0 +1,15 @@
+min_version = "2026.9.1"
+
+[env]
+HYPOTHESIS_STORAGE_DIRECTORY = "{{config_root}}/.cache/hypothesis"
+PROSE_CACHE_DIR              = "{{config_root}}/.cache/prose"
+PYTHONPYCACHEPREFIX          = "{{config_root}}/.cache/pycache"
+UV_PYTHON_PREFERENCE         = "system"
+
+[settings]
+auto_install       = false
+lockfile_platforms = ["linux-x64", "macos-arm64", "macos-x64"]
+
+[tools]
+python = "3.14.6"
+uv     = "0.12.13"

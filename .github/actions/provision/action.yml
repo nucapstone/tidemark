@@ -1,0 +1,20 @@
+name        : Provision
+description : Install the pinned toolchain through mise off the `.mise/config.toml` pins.
+
+runs:
+  using: composite
+
+  steps:
+    - name  : Read the required mise version
+      id    : mise
+      shell : bash
+      run   : |
+        version=$(sed -n 's/^min_version *= *"\([^"]*\)".*/\1/p' .mise/config.toml)
+        [[ -n "$version" ]] || { echo "::error::.mise/config.toml sets no min_version"; exit 1; }
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - name : Install mise tools
+      uses : jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c
+      with:
+        cache   : false
+        version : ${{ steps.mise.outputs.version }}

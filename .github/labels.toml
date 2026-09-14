@@ -1,0 +1,54 @@
+[[labels]]
+color       = "e8c840"
+description = "Matchup, the error budget, and the figures that show them"
+name        = "🌗 analysis"
+
+[[labels]]
+color       = "e8876f"
+description = "Wrong output or a broken run, in any domain"
+name        = "🦞 bug"
+
+[[labels]]
+color       = "8a80cb"
+description = "Proposals, presentations, and the video the course asks for"
+name        = "🐟 classroom"
+
+[[labels]]
+color       = "c08597"
+description = "README, docstrings, methods writeups, and the research report"
+name        = "🐚 docs"
+
+[[labels]]
+color       = "7db3e0"
+description = "Tide gauge records, station catalog, and quality control"
+name        = "🛟 gauges"
+
+[[labels]]
+color       = "999999"
+description = "Vertical datums, geoid models, and the tide and atmospheric corrections"
+name        = "🌐 geodesy"
+
+[[labels]]
+color       = "e3c3a3"
+description = "The elevation estimator, its uncertainty, and the fit against the gauge record"
+name        = "🧭 model"
+
+[[labels]]
+color       = "4b8488"
+description = "Run order, caching, and the subcommands that expose the stages"
+name        = "⛴️ pipeline"
+
+[[labels]]
+color       = "8cc5a3"
+description = "Docs-site infrastructure and theming"
+name        = "🏝️ site"
+
+[[labels]]
+color       = "5069ad"
+description = "SWOT product access, pass geometry, and pixel selection"
+name        = "🛰️ swot"
+
+[[labels]]
+color       = "e6e6ff"
+description = "Packaging, dependencies, CI, and release plumbing"
+name        = "⛵ tooling"

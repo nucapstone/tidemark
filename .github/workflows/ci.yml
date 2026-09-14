@@ -1,0 +1,62 @@
+name        : 🌊 CI
+run-name    : 🌊 CI · ${{ github.head_ref || github.ref_name }}
+permissions : { contents: read }
+
+env:
+  REF : ${{ github.head_ref || github.ref_name }}
+  SHA : ${{ github.event.pull_request.head.sha || github.sha }}
+
+on:
+  pull_request:
+
+  workflow_dispatch:
+
+concurrency:
+  cancel-in-progress : ${{ github.event_name == 'pull_request' }}
+  group              : ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+
+jobs:
+  check:
+    name            : ${{ matrix.name }}
+    runs-on         : &ubuntu ubuntu-latest
+    timeout-minutes : &timeout 15
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        include:
+          - command : mise run lock:check
+            name    : 🪝 Lockfile
+          - command : mise run repo:audit
+            name    : 🦈 Audit
+          - command : mise run py:check
+            name    : 🪻 Prose
+          - command : mise run py:upload
+            name    : 🤿 Suite
+
+    steps:
+      - &checkout
+        name : Check out repository
+        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name : Provision the toolchain
+        uses : ./.github/actions/provision
+
+      - name : ${{ matrix.command }}
+        env  : { CODECOV_TOKEN: "${{ endsWith(matrix.command, ':upload') && secrets.CODECOV_TOKEN || '' }}" }
+        run  : ${{ matrix.command }}
+
+  gate:
+    name            : ⚓ All Clear
+    if              : always()
+    needs           : check
+    runs-on         : *ubuntu
+    timeout-minutes : *timeout
+
+    steps:
+      - *checkout
+
+      - name : Summarize and gate
+        env  : { NEEDS: "${{ toJSON(needs) }}" }
+        run  : python3 .mise/tasks/gha/summarize.py ci

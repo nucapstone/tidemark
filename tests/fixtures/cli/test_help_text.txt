@@ -1,0 +1,9 @@
+[1mUsage: [0m[1mtidemark[0m
+
+Estimates a coastal tide gauge's sensor elevation by comparing SWOT water       
+surface heights against Maine's tide gauge records.
+
+╭─ Commands ───────────────────────────────────────────────────────────────────╮
+│ --help (-h)  Display this message and exit.                                  │
+│ --version    Display application version.                                    │
+╰──────────────────────────────────────────────────────────────────────────────╯

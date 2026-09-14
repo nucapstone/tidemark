@@ -1,0 +1,17 @@
+/.cache/
+
+*.pyc
+__pycache__/
+
+.venv/
+.env
+
+data/*
+!data/.gitkeep
+
+.DS_Store
+*.swp
+*.swo
+
+.vscode/
+.idea/

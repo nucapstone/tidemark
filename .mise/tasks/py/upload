@@ -1,0 +1,5 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE depends     = ["py:coverage"]
+#MISE description = "Upload the coverage report to Codecov"
+
+uv run --locked codecovcli upload-process --file .cache/coverage/lcov.info

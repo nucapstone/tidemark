@@ -1,0 +1,291 @@
+#!/usr/bin/env -S uv run --locked
+# MISE alias       = "audit"
+# MISE description = "Audit the pins, the label registry, the manifests, and the tasks"
+"""
+Audits repository invariants no other gate covers, exiting nonzero if any of
+them fails.
+
+    parity     Every cross-config pin and shared declaration agrees across
+               its homes, the citation file's version and authors included,
+               and the hatchling build requirement is an exact pin.
+    labels     Every label the release-notes categories name exists in the
+               registry, every registry label sits in exactly one category,
+               every hex is six lowercase hex digits no other label uses, and
+               the label table in `CONTRIBUTING.md` mirrors the registry.
+    gate       The status check the main-branch ruleset requires is the
+               name of the gate job every workflow ends on.
+    manifests  No composite action manifest carries a YAML anchor, which
+               the runner rejects before any step runs.
+    tasks      Every task passes `mise tasks validate`, so no alias is shared
+               and no dependency names a task that does not exist.
+
+Findings surface as `::error::` annotations naming the divergence or file.
+"""
+
+from collections     import Counter
+from collections.abc import Callable
+from json            import loads as from_json
+from pathlib         import Path
+from re              import MULTILINE, findall, finditer, fullmatch, search
+from subprocess      import run
+from tomllib         import loads as from_toml
+from yaml            import safe_load
+
+
+def action_pins() -> list[tuple[str, str, str]]:
+    """
+    Returns one parity pair per repeat of a third-party action pin,
+    comparing every later home's commit against the first home's.
+    """
+    homes: dict[str, list[tuple[str, str]]] = {}
+    for path in sorted(Path(".github").rglob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        for match in finditer(r"uses\s*:\s*(?!\./)([\w.-]+/[\w./-]+)@(\S+)", text):
+            homes.setdefault(match[1], []).append((str(path), match[2]))
+
+    return [
+        (f"{action} in {first} ↔ {home}", pin, repeat)
+        for action, [(first, pin), *rest] in sorted(homes.items())
+        for home, repeat in rest
+    ]
+
+
+def annotate(message: str, **location):
+    """
+    Emits a GitHub Actions error annotation, locating it to a file and line
+    when `location` is given.
+    """
+    props = ",".join(f"{key}={value}" for key, value in location.items())
+    print(f"::error {props}::{message}" if props else f"::error::{message}")
+
+
+def badge(svg: str) -> str:
+    """
+    Returns the `<major>.<minor>` token from the README badge line whose
+    link target carries `svg`.
+    """
+    return matched(
+        message = f"no README.md badge line carries {svg!r}",
+        path    = "README.md",
+        pattern = rf"{svg}.*?(\d+\.\d+)\+"
+    )
+
+
+def build_requirement(manifest: dict, name: str) -> str:
+    """
+    Returns the exact version `manifest` pins for the `name` build
+    requirement.
+    """
+    for requirement in manifest["build-system"]["requires"]:
+        if requirement.startswith(name):
+            return extract(
+                message = f"{name} build requirement is not an exact pin",
+                pattern = r"==\s*(\S+)",
+                text    = requirement
+            )
+    annotate(f"no build-system requirement named {name!r}")
+    return ""
+
+
+def duplicates(items: list[str]) -> set[str]:
+    """
+    Returns every value that appears in `items` more than once.
+    """
+    return {item for item, count in Counter(items).items() if count > 1}
+
+
+def extract(message: str, pattern: str, text: str) -> str:
+    """
+    Returns the first capture of `pattern` in `text`, or annotates `message`
+    and returns an empty string when nothing matches.
+    """
+    if match := search(pattern, text):
+        return match.group(1)
+    annotate(message)
+    return ""
+
+
+def gate() -> int:
+    """
+    Reports a required status check in the main-branch ruleset that no
+    workflow's gate job carries as its name.
+    """
+    required = {
+        check["context"]
+        for rule in parsed(from_json, ".github/rulesets/main.json")["rules"]
+        if rule["type"] == "required_status_checks"
+        for check in rule["parameters"]["required_status_checks"]
+    }
+    gates = {
+        jobs["gate"]["name"]
+        for path in sorted(Path(".github/workflows").glob("*.yml"))
+        if "gate" in (jobs := parsed(safe_load, path)["jobs"])
+    }
+
+    if missing := required - gates:
+        annotate(f"main.json requires checks no gate job carries: {sorted(missing)}")
+        return 1
+    return 0
+
+
+def labels() -> int:
+    """
+    Reports every drift between the label registry at `.github/labels.toml`,
+    the release-notes categories, and the label table in `CONTRIBUTING.md`,
+    covering a category label the registry does not declare, a registry
+    label in no category or in more than one, a hex that is malformed or
+    shared, and a table row that names or describes a label differently from
+    the registry.
+    """
+    registry = parsed(from_toml, ".github/labels.toml")["labels"]
+    declared = {label["name"] for label in registry}
+    named    = [
+        label
+        for category in parsed(
+            loader = safe_load,
+            path   = ".github/release.yml"
+        )["changelog"]["categories"]
+        for label in category["labels"]
+        if label != "*"
+    ]
+    section = matched(
+        message = "CONTRIBUTING.md carries no Picking Up an Issue section",
+        path    = "CONTRIBUTING.md",
+        pattern = r"(?s)Picking Up an Issue\n(.*?)\n---"
+    )
+    mirrored     = dict(findall(r"^\| `([^`]+)` \| ([^|]+?) \|$", section, MULTILINE))
+    descriptions = {label["name"]: label["description"] for label in registry}
+    hexes        = [label["color"] for label in registry]
+    findings     = [
+        (sorted(set(named) - declared), "release.yml names labels the registry lacks"),
+        (sorted(declared - set(named)), "registry labels in no release.yml category"),
+        (sorted(duplicates(named)), "labels in more than one release.yml category"),
+        (
+            sorted(mirrored.items() ^ descriptions.items()),
+            "CONTRIBUTING.md label rows that differ from .github/labels.toml"
+        ),
+        (
+            [color for color in hexes if not fullmatch(r"[0-9a-f]{6}", color)],
+            "label colors that are not six lowercase hex digits"
+        ),
+        (sorted(duplicates(hexes)), "label colors shared by more than one label")
+    ]
+
+    failed = 0
+    for found, message in findings:
+        if found:
+            annotate(f"{message}: {found}")
+            failed = 1
+    return failed
+
+
+def major_minor(value: str) -> str:
+    """
+    Returns `<major>.<minor>` from any string carrying a SemVer head.
+    """
+    return extract(f"cannot parse major.minor from {value!r}", r"(\d+\.\d+)", value)
+
+
+def manifests() -> int:
+    """
+    Reports every YAML anchor in a composite action manifest, which the
+    runner's manifest parser rejects before any step runs.
+    """
+    failed = 0
+    for path in sorted(Path(".github/actions").glob("*/action.yml")):
+        text = path.read_text(encoding="utf-8")
+        for match in finditer(r"^\s*[\w-]+\s*:\s*&([\w-]+)", text, MULTILINE):
+            annotate(
+                file    = path,
+                message = "an action manifest rejects a YAML anchor, "
+                f"so remove {match[1]!r}",
+                line = text[: match.start()].count("\n") + 1
+            )
+            failed = 1
+    return failed
+
+
+def matched(message: str, path: str, pattern: str) -> str:
+    """
+    Returns the first capture of `pattern` in the file at `path`.
+    """
+    return extract(message, pattern, Path(path).read_text(encoding="utf-8"))
+
+
+def parity() -> int:
+    """
+    Reports every cross-config pin or shared declaration that has drifted
+    from its pair.
+    """
+    manifest = parsed(from_toml, "pyproject.toml")
+    project  = manifest["project"]
+    cited    = parsed(safe_load, "CITATION.cff")
+
+    pairs = [
+        (
+            "README.md Python badge ↔ pyproject.toml requires-python",
+            badge("python.svg"),
+            major_minor(project["requires-python"])
+        ),
+        (
+            "CITATION.cff version ↔ pyproject.toml version",
+            cited["version"],
+            project["version"]
+        ),
+        (
+            "CITATION.cff authors ↔ pyproject.toml authors",
+            [
+                f"{author['given-names']} {author['family-names']}"
+                for author in cited["authors"]
+            ],
+            [author["name"] for author in project["authors"]]
+        ),
+        *action_pins()
+    ]
+
+    failed = 0 if build_requirement(manifest, "hatchling") else 1
+    for label, left, right in pairs:
+        if left != right:
+            annotate(f"parity mismatch in {label}: {left!r} vs {right!r}")
+            failed = 1
+    return failed
+
+
+def parsed(loader: Callable[[str], dict], path: str | Path) -> dict:
+    """
+    Returns the mapping `loader` reads from the file at `path`.
+    """
+    return loader(Path(path).read_text(encoding="utf-8"))
+
+
+def tasks() -> int:
+    """
+    Reports every error `mise tasks validate` finds across the task tree,
+    such as an alias two tasks share or a dependency naming a task that does
+    not exist.
+    """
+    report = run(
+        ["mise", "tasks", "validate", "--json"],
+        capture_output = True,
+        text           = True
+    )
+    if not report.stdout:
+        annotate(report.stderr.strip() or "mise tasks validate wrote no report")
+        raise SystemExit(1)
+
+    failed = 0
+    for issue in from_json(report.stdout)["issues"]:
+        message = f"{issue['task']}: {issue['message']}"
+        if details := issue.get("details"):
+            message = f"{message} ({details})"
+        if issue["severity"] == "error":
+            annotate(message)
+            failed = 1
+        else:
+            print(f"::warning::{message}")
+    return failed
+
+
+if __name__ == "__main__":
+
+    raise SystemExit(parity() | labels() | gate() | manifests() | tasks())

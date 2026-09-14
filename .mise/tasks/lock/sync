@@ -1,0 +1,7 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "relock"
+#MISE description = "Re-resolve every lockfile against its manifest"
+
+mise lock
+uv lock
+git diff --stat .mise/mise.lock uv.lock

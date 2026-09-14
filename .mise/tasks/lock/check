@@ -1,0 +1,7 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "lockfile"
+#MISE description = "Verify every lockfile is in sync with its manifest"
+
+stale=$(mise lock --dry-run --json)
+[[ "$stale" == "[]" ]] || { echo "$stale" >&2; exit 1; }
+uv lock --check
