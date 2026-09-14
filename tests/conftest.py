@@ -1,13 +1,10 @@
 """
-Registers the Hypothesis profiles the suite runs under, the `run_cli`
-fixture returning the command runner, the `load_task` loader that imports a
-task script as a module, and the `snapshot` extension that pins an expected
-output as a plain file under `fixtures/`. The `ci` profile runs two hundred
-examples with no deadline on the runner and `dev` runs twenty-five locally.
+Registers the Hypothesis profiles the suite runs under, the `load_task`
+loader that imports a task script as a module, and the `snapshot` extension
+that pins an expected output as a plain file under `fixtures/`.
 """
 
 from collections.abc  import Callable
-from common.cli       import CliRun, invoke
 from hypothesis       import HealthCheck, settings
 from importlib.util   import module_from_spec, spec_from_file_location
 from os               import environ
@@ -61,15 +58,6 @@ def load_task(pytestconfig: Config) -> Callable[[str], ModuleType]:
         return module
 
     return load
-
-
-@fixture(scope="session")
-def run_cli() -> Callable[..., CliRun]:
-    """
-    Returns the command runner, session-scoped so a Hypothesis test can take
-    it inside `@given`.
-    """
-    return invoke
 
 
 @fixture

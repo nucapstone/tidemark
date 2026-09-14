@@ -81,7 +81,7 @@ tidemark/
 | `mise format` | Rewrites the Python source to the house style |
 | `mise check` | Reports every rewrite the formatter would make and every lint finding |
 | `mise relock` | Re-resolves `uv.lock` and `.mise/mise.lock` after a manifest edit |
-| `mise audit` | Checks the pins, the label registry, the action manifests, and the task tree for drift |
+| `mise audit` | Checks the pins, the citation against the manifest, the label registry, the action manifests, and the task tree for drift |
 
 `CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
 
@@ -89,4 +89,4 @@ tidemark/
 
 ## 🐚 Attribution
 
-*Tidemark* is written by Emma Morse and James Parkington as a DS 5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Philip Bogden, with Dr. Hannah Baranes of the Coastal Dynamics Lab at the Gulf of Maine Research Institute as the stakeholder. SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). `CITATION.cff` carries the citation.
+*Tidemark* is written by Emma Morse and James Parkington as a DS 5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Philip Bogden, with Dr. Hannah Baranes of the Coastal Dynamics Lab at the Gulf of Maine Research Institute as the stakeholder. SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.

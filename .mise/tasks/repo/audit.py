@@ -6,8 +6,9 @@ Audits repository invariants no other gate covers, exiting nonzero if any of
 them fails.
 
     parity     Every cross-config pin and shared declaration agrees across
-               its homes, the citation file's version and authors included,
-               and the hatchling build requirement is an exact pin.
+               its homes, the citation file's version, authors, and license
+               included, and the hatchling build requirement is an exact
+               pin.
     labels     Every label the release-notes categories name exists in the
                registry, every registry label sits in exactly one category,
                every hex is six lowercase hex digits no other label uses, and
@@ -157,24 +158,24 @@ def labels() -> int:
     descriptions = {label["name"]: label["description"] for label in registry}
     hexes        = [label["color"] for label in registry]
     findings     = [
-        (sorted(set(named) - declared), "release.yml names labels the registry lacks"),
-        (sorted(declared - set(named)), "registry labels in no release.yml category"),
-        (sorted(duplicates(named)), "labels in more than one release.yml category"),
+        (set(named) - declared, "release.yml names labels the registry lacks"),
+        (declared - set(named), "registry labels in no release.yml category"),
+        (duplicates(named), "labels in more than one release.yml category"),
         (
-            sorted(mirrored.items() ^ descriptions.items()),
+            mirrored.items() ^ descriptions.items(),
             "CONTRIBUTING.md label rows that differ from .github/labels.toml"
         ),
         (
             [color for color in hexes if not fullmatch(r"[0-9a-f]{6}", color)],
             "label colors that are not six lowercase hex digits"
         ),
-        (sorted(duplicates(hexes)), "label colors shared by more than one label")
+        (duplicates(hexes), "label colors shared by more than one label")
     ]
 
     failed = 0
     for found, message in findings:
         if found:
-            annotate(f"{message}: {found}")
+            annotate(f"{message}: {sorted(found)}")
             failed = 1
     return failed
 
@@ -227,10 +228,9 @@ def parity() -> int:
             badge("python.svg"),
             major_minor(project["requires-python"])
         ),
-        (
-            "CITATION.cff version ↔ pyproject.toml version",
-            cited["version"],
-            project["version"]
+        *(
+            (f"CITATION.cff {key} ↔ pyproject.toml {key}", cited[key], project[key])
+            for key in ("license", "version")
         ),
         (
             "CITATION.cff authors ↔ pyproject.toml authors",

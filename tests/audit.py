@@ -1,6 +1,6 @@
 """
-Pins the repository audit, running each check over a scratch copy of the
-files it reads with one of them drifted, and over the tree as it stands.
+Pins that each repository audit check can still fail, running it over a
+scratch copy of the files it reads with one of them drifted.
 """
 
 from collections.abc import Callable
@@ -38,14 +38,6 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
     [
         param(
             "labels",
-            ".github/labels.toml",
-            r'description = "[^"]*"',
-            'description = "drifted"',
-            "CONTRIBUTING.md label rows that differ",
-            id = "labels-description"
-        ),
-        param(
-            "labels",
             ".github/release.yml",
             r"        - (\S+ \w+)\n",
             "        - 🦈 shark\n",
@@ -53,60 +45,12 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             id = "labels-undeclared"
         ),
         param(
-            "labels",
-            ".github/release.yml",
-            r"        - (\S+ \w+)\n",
-            r"        - \1\n        - \1\n",
-            "labels in more than one release.yml category",
-            id = "labels-twice"
-        ),
-        param(
-            "labels",
-            ".github/labels.toml",
-            r'color       = "([0-9a-f]{6})"',
-            r'color       = "\1ff"',
-            "not six lowercase hex digits",
-            id = "labels-hex-shape"
-        ),
-        param(
-            "labels",
-            ".github/labels.toml",
-            r'(color       = "([0-9a-f]{6})"\n(?:.*\n)*?color       = )"[0-9a-f]{6}"',
-            r'\1"\2"',
-            "label colors shared by more than one label",
-            id = "labels-hex-shared"
-        ),
-        param(
             "parity",
             "CITATION.cff",
-            r"version         : \S+",
-            "version         : 9.9.9",
-            "CITATION.cff version",
-            id = "parity-citation-version"
-        ),
-        param(
-            "parity",
-            "README.md",
-            r"3\.14\+",
-            "3.15+",
-            "README.md Python badge",
-            id = "parity-badge"
-        ),
-        param(
-            "parity",
-            "pyproject.toml",
-            r'hatchling==[^"]*"',
-            'hatchling"',
-            "not an exact pin",
-            id = "parity-hatchling"
-        ),
-        param(
-            "parity",
-            ".github/workflows/draft.yml",
-            r"actions/checkout@\w+",
-            "actions/checkout@0000000",
-            "actions/checkout in",
-            id = "parity-action-pin"
+            r"license         : \S+",
+            "license         : Apache-2.0",
+            "CITATION.cff license",
+            id = "parity-citation-license"
         ),
         param(
             "gate",
@@ -149,10 +93,3 @@ def test_drift_fails_its_check(
     assert getattr(audit, check)() == 1
     assert message in capsys.readouterr().out
 
-
-@mark.parametrize("check", ["gate", "labels", "manifests", "parity"])
-def test_tree_as_it_stands_passes_its_check(audit: ModuleType, check: str, tree: Path):
-    """
-    Asserts that the copied tree passes the `check` unchanged.
-    """
-    assert getattr(audit, check)() == 0

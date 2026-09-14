@@ -6,6 +6,7 @@ requires      = ["hatchling==1.32.0"]
 authors         = [{ name = "Emma Morse" }, { name = "James Parkington" }]
 dependencies    = ["cyclopts"]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
+license         = "MIT"
 name            = "tidemark"
 requires-python = ">=3.14"
 version         = "0.1.0"
