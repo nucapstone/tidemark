@@ -1,14 +1,14 @@
-[1mUsage: [0m[1mtidemark COMMAND[0m
+Usage: tidemark COMMAND
 
 Estimates a coastal tide gauge's sensor elevation by comparing SWOT water       
 surface heights against Maine's tide gauge records.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
-│ clean        Removes every entry under [1mdata/[0m except [1mdata/provided/[0m, which    │
-│              holds the stakeholder's files, and [1m.gitkeep[0m, which keeps the    │
+│ clean        Removes every entry under data/ except data/provided/, which    │
+│              holds the stakeholder's files, and .gitkeep, which keeps the    │
 │              directory in git.                                               │
 │ login        Logs in to NASA Earthdata, saving a login typed at the prompt   │
-│              to [1m~/.netrc[0m.                                                    │
+│              to ~/.netrc.                                                    │
 │ --help (-h)  Display this message and exit.                                  │
 │ --version    Display application version.                                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯

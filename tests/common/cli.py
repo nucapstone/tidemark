@@ -22,12 +22,12 @@ class CliRun:
 def invoke(*argv: str) -> CliRun:
     """
     Runs `tidemark` with `argv` through a rich console that writes to one
-    buffer, eighty columns wide with color off, treating the `SystemExit`
-    the app raises for help, version, and a rejected token as the status
-    it carries.
+    buffer, eighty columns wide with every ANSI style off, treating the
+    `SystemExit` the app raises for help, version, and a rejected token as
+    the status it carries.
     """
     buffer  = StringIO()
-    console = Console(file=buffer, no_color=True, width=80)
+    console = Console(color_system=None, file=buffer, width=80)
 
     try:
         app(argv, console=console, error_console=console)

@@ -6,13 +6,14 @@ directory first. `tidemark clean`, which the `data:clean` task runs, removes
 everything under `data/` except the stakeholder's files.
 """
 
-from enum    import StrEnum, auto
-from json    import dumps as to_json
-from pathlib import Path
-from shutil  import rmtree
+from enum               import StrEnum, auto
+from importlib.metadata import distribution
+from json               import dumps as to_json
+from pathlib            import Path
+from shutil             import rmtree
 
-# `uv sync` installs editable, so this file is the clone's `src/tidemark/cache.py`.
-data = Path(__file__).parents[2] / "data"
+# The install record PEP 610 defines points at the clone `uv sync` installed from.
+data = Path.from_uri(distribution("tidemark").origin.url) / "data"
 
 
 class Source(StrEnum):
@@ -60,11 +61,11 @@ def prepare(directory: Path, request: dict[str, object]):
     directory first when its `manifest.json` is missing or records a
     different request.
 
-    It then writes `request` there as JSON with sorted keys, so two equal
-    requests write the same text. Every file in the directory therefore
-    comes from one request, and a fetch that calls this before writing finds
-    every file an earlier run of the same request wrote, including one an
-    interrupted run left partial.
+    It then writes `request` there as JSON with sorted keys, so a request
+    repeated with the same values of the same types writes the same text.
+    Every file in the directory therefore comes from one request, and a
+    fetch that calls this before writing finds every file an earlier run of
+    the same request wrote, including one an interrupted run left partial.
 
     Args:
         directory : A fetched directory under `data/`, such as a
