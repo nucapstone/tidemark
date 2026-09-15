@@ -44,15 +44,10 @@ def render_ci() -> int:
     """
     Renders the CI summary and returns the matrix verdict as an exit status.
     """
-    passed  = from_json(environ["NEEDS"])["check"]["result"] == "success"
-    codecov = (
-        f"https://app.codecov.io/gh/{environ['GITHUB_REPOSITORY']}"
-        f"/commit/{environ['SHA']}"
-    )
+    passed = from_json(environ["NEEDS"])["check"]["result"] == "success"
 
     emit(
-        body = f"{'✅' if passed else '❌'} Run {commit_link()} on `{environ['REF']}`. "
-                f"[Coverage]({codecov}) on **Codecov**.",
+        body = f"{'✅' if passed else '❌'} Run {commit_link()} on `{environ['REF']}`.",
         title = "CI"
     )
     return 0 if passed else 1

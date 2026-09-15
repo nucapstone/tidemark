@@ -15,7 +15,6 @@ tidemark = "tidemark.cli:app"
 
 [dependency-groups]
 dev = [
-    "codecov-cli",
     "hypothesis",
     "prose-formatter",
     "pytest",
@@ -26,10 +25,8 @@ dev = [
     "syrupy"
 ]
 
-[tool.coverage.lcov]
-output = ".cache/coverage/lcov.info"
-
 [tool.coverage.report]
+fail_under   = 95
 show_missing = true
 
 [tool.coverage.run]
