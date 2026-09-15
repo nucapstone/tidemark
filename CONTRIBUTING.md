@@ -139,17 +139,32 @@ The release notes read a pull request's labels in the order `.github/release.yml
 
 ## 📚 Citing a Study
 
-When a sentence in an issue, a pull request, a comment, or a page under `docs/` rests on a published study, it gets a footnote named after that study's key in `docs/references.bib`. GitHub numbers footnotes in the order they appear on a page, so readers never see the key itself, and two branches that cite the same study use the same name without clashing. The footnote marker goes right after the claim, and its definition, written once per page, is the full citation:
+When a sentence in an issue, a pull request, a comment, the README, or a page under `docs/` rests on a published study, it gets a footnote named after that study's key in `docs/references.bib`. GitHub numbers footnotes in the order they appear on a page, so readers never see the key itself, and two branches that add citations to the same page never give one label to two different studies. The footnote marker goes right after the claim, and its definition, written once per page, is the full citation:
 
 ```markdown
 The per-pass difference near a coastal gauge is measured in decimeters[^lichtman2025].
 
-[^lichtman2025]: Lichtman, et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. https://doi.org/10.1029/2024EA004104
+[^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 ```
 
-The citation starts with `Surname` for one author, `Surname & Surname` for two, or `Surname, et al.` for three or more, followed by the year and a period, the title in title case inside double quotes, the journal in italics with `Volume(Issue): Pages` or the article number, and the DOI link, all taken from the study's BibTeX entry.
+The citation takes each part from the study's BibTeX entry:
 
-A study is added to `docs/references.bib` only after someone on the team has read it in full and found that it can guide the method. Its entry starts from the BibTeX that Crossref returns when `https://doi.org/<doi>` is requested with the `application/x-bibtex` media type, is saved under the key `<surname><year>`, and is tidied to match the entries already there. The entry's `annote` field then explains what the study did, how similar it is to *Tidemark*, and how much it can guide our method. Its `priority` field marks how strongly the study should shape the method, using the three values the JabRef reference manager defines for that field, `prio1` for high, `prio2` for medium, and `prio3` for low.
+| Part | Form |
+|---|---|
+| Authors | `Surname` for one author, `Surname & Surname` for two, or `Surname et al.` for three or more |
+| Year | The year, followed by a period |
+| Title | Title case inside double quotes, followed by a period unless the title ends in its own question mark or exclamation mark |
+| Journal | Italics, with `Volume(Issue): Pages` or the article number, leaving out `(Issue)` where the entry has no `number` and writing a page range with an en dash (*`393–402`* for the entry's `393--402`), because GitHub shows two hyphens as they are |
+| Link | The DOI inside angle brackets, `<https://doi.org/…>`, the one form that both GitHub and the kramdown renderer behind GitHub Pages turn into a link |
+
+A study is added to `docs/references.bib` only after someone on the team has read it in full and found that it can guide the method:
+
+1. Request the study's BibTeX from Crossref with `curl -sL -H "Accept: application/x-bibtex" https://doi.org/<doi>`.
+2. Save the entry in its alphabetical place under the key `<surname><year>`, built from the first author's surname in lowercase letters with accents, spaces, and punctuation removed (*`gomezenri2026` for Gómez-Enri*).
+3. Keep only the `author`, `title`, `journal`, `year`, `volume`, `number`, `pages`, and `doi` fields, written the way the entries already there write them.
+4. Wrap the title in a second pair of braces so BibTeX keeps its capitals, and take the page range or article number from the paper itself, since Crossref leaves `pages` out for some journals and gives the article's page count instead of its number for others.
+5. Add an `annote` explaining what the study did, how similar it is to *Tidemark*, and how much it can guide our method.
+6. Add a `priority` marking how strongly the study should shape the method, using the three values the JabRef reference manager defines for that field, `prio1` for high, `prio2` for medium, and `prio3` for low.
 
 ---
 

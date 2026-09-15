@@ -62,7 +62,7 @@ tidemark/
 ├── data/               Fetched and stakeholder-provided inputs, gitignored
 ├── docs/               The public-facing site, written to be served by GitHub Pages
 │   ├── figures/        Committed figures the site and the report embed
-│   └── references.bib  The studies the method draws on, each with a note on its fit
+│   └── references.bib  The studies the method draws on, each annotated and prioritized
 ├── src/tidemark/       The package, a namespace package gaining one subpackage per
 │                       pipeline stage as each lands: swot, gauges, geodesy, matchup, figures
 └── tests/              The test suite, its shared helpers, and its fixtures
