@@ -196,9 +196,9 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | `network` mark | A test that reaches a live service |
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
 | Hypothesis profiles | `ci` runs two hundred examples with no deadline under GitHub Actions, and `dev` runs twenty-five locally |
-| Coverage | `pytest-cov`, failing the `🤿 Suite` row when the project total falls below 95%, and the `🌊 Pages` workflow publishing that total for the README's badge after each merge to `main` |
+| Coverage | `pytest-cov` measures the suite in the `🤿 Suite` row, and the `🌊 Pages` workflow publishes `main`'s total for the README's badge after each merge |
 
-A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/figures/`, where both the repository view and the Pages site render it.
+A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/figures/`, where the repository view renders it now and the Pages site renders it once the site's build joins the `🌊 Pages` workflow.
 
 ---
 

@@ -15,6 +15,7 @@ tidemark = "tidemark.cli:app"
 
 [dependency-groups]
 dev = [
+    "coverage",
     "hypothesis",
     "prose-formatter",
     "pytest",
@@ -27,6 +28,7 @@ dev = [
 
 [tool.coverage.report]
 fail_under   = 95
+precision    = 2
 show_missing = true
 
 [tool.coverage.run]
