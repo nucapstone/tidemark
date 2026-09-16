@@ -20,27 +20,19 @@ The comparison runs against the network of low-cost tide gauges the [Gulf of Mai
 
 ---
 
-## 🛰️ The Question
+## 🛰️ Aims
 
-SWOT observes a given stretch of coast only when the satellite passes overhead, so it cannot replace a gauge for forecasting, but it could replace the survey a new gauge waits on. The project asks three things of the data:
+SWOT observes a given stretch of coast only when the satellite passes overhead, so it cannot replace a gauge for forecasting, but it could replace the survey a new gauge waits on. *Tidemark* asks, in order:
 
-| Question | What answers it |
-|---|---|
-| How closely a SWOT water surface height agrees with a gauge's reading at the instant of the pass | Both readings expressed on one vertical reference, then compared pass by pass |
-| How many passes it takes before the estimate of the sensor's elevation stops moving | The estimate refit as passes accumulate, against the surveyed elevation |
-| Whether the answer holds across the network | The same comparison from the open coast to the heads of the estuaries where the gauges sit |
-
-| Source | What it provides | Access |
-|---|---|---|
-| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | Water surface heights along each pass over the Gulf of Maine | Free Earthdata account |
-| GMRI and NERACOOS gauge network | Water level records from Maine's low-cost tide gauges | Public [ERDDAP](https://data.neracoos.org/erddap/), with each sensor's surveyed elevation provided by the stakeholder |
-| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | Water levels with established datums at Portland, Bar Harbor, Eastport, and Wells | Public API |
+1. How closely a SWOT water surface height agrees with a gauge's reading at the instant of the pass, with both readings on one vertical reference
+2. How many passes it takes before the estimate of the sensor's elevation, refit as passes accumulate, settles against the surveyed elevation
+3. Whether the answer holds across the network, from the open coast to the heads of the estuaries where the gauges sit
 
 ---
 
 ## 🚤 Quickstart
 
-[mise](https://mise.jdx.dev) provisions the Python interpreter and `uv` from `.mise/config.toml`, so one install brings the whole toolchain. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html), a clone installs the rest:
+[mise](https://mise.jdx.dev) provisions the Python interpreter and `uv` from `.mise/config.toml`, so one install brings the whole toolchain. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html), clone the repository and install the rest:
 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
@@ -49,7 +41,32 @@ mise install
 uv run tidemark
 ```
 
-`uv run` syncs the environment from `uv.lock` on its way to the command, so no separate install step exists. SWOT products download through [`earthaccess`](https://earthaccess.readthedocs.io/), which reads a NASA Earthdata login from `~/.netrc` or prompts for one once and can persist it there, so create a free account at [urs.earthdata.nasa.gov](https://urs.earthdata.nasa.gov/) before the first fetch. Nothing under `data/` is committed.
+`uv run` syncs the environment from `uv.lock` before it runs the command, so no separate install step exists. Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
+
+---
+
+## ⛴️ Data
+
+Each source's files sit in their own directory under `data/`, which is gitignored, so nothing a fetch writes or the stakeholder shares enters the repository.
+
+| Source | What it provides | Access | Directory |
+|---|---|---|---|
+| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | Water surface heights along each pass over the Gulf of Maine | Free Earthdata account | `data/swot/` |
+| [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | Water level records from Maine's low-cost tide gauges | Public [ERDDAP](https://data.neracoos.org/erddap/) | `data/gauges/` |
+| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | Water levels with established datums at Portland, Bar Harbor, Eastport, and Wells | Public API | `data/coops/` |
+| The stakeholder | Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP | Shared by hand | `data/provided/` |
+
+Fetching SWOT passes needs a NASA Earthdata login, which [`earthaccess`](https://earthaccess.readthedocs.io/) reads from the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in `~/.netrc`. After creating a free account at [urs.earthdata.nasa.gov](https://urs.earthdata.nasa.gov/), log in once:
+
+```bash
+mise run data:login
+```
+
+The task prompts for the username and password only when none of those is set or Earthdata rejects the one it found, and saves what is typed to `~/.netrc` (*`earthaccess` also creates `~/.urs_cookies` and `~/.dodsrc` when they are missing*), so every later fetch authenticates without a prompt. It then prints the account it logged in as. A token in `EARTHDATA_TOKEN` lasts 60 days from when [Earthdata Login](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) issues it, so for a token the task prints the date it expires and exits with an error once that date has passed. A username and password never expire this way, because each login gets a fresh token.
+
+Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas changing the request empties the directory before the fetch writes. `mise run data:clean` removes everything under `data/` except `data/provided/`, after a confirmation prompt.
+
+A provided file comes from the stakeholder rather than a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. No task reads a provided file yet, and the loader that reads the first one will name the file it expects here.
 
 ---
 
