@@ -5,7 +5,7 @@ scratch copy of the files it reads with one of them drifted.
 
 from collections.abc import Callable
 from pathlib         import Path
-from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
+from pytest          import Config, MonkeyPatch, fixture, mark, param
 from re              import subn
 from shutil          import copy, copytree
 from types           import ModuleType
@@ -137,7 +137,6 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
 )
 def test_drift_fails_its_check(
     audit       : ModuleType,
-    capsys      : CaptureFixture[str],
     check       : str,
     message     : str,
     path        : str,
@@ -146,23 +145,18 @@ def test_drift_fails_its_check(
     tree        : Path
 ):
     """
-    Asserts that drifting one file the `check` reads makes it return one and
-    annotate the drift.
+    Asserts that drifting one file the `check` reads makes it yield an
+    annotation naming the drift.
     """
     target    = tree / path
     edited, n = subn(pattern, replacement, target.read_text(encoding="utf-8"), count=1)
     assert n == 1
     target.write_text(edited, encoding="utf-8")
 
-    assert getattr(audit, check)() == 1
-    assert message in capsys.readouterr().out
+    assert message in "\n".join(getattr(audit, check)())
 
 
-def test_gate_audits_a_yaml_workflow(
-    audit  : ModuleType,
-    capsys : CaptureFixture[str],
-    tree   : Path
-):
+def test_gate_audits_a_yaml_workflow(audit: ModuleType, tree: Path):
     """
     Asserts that the audit reads a workflow whose file ends in `.yaml`,
     since GitHub runs a workflow file with either extension.
@@ -174,5 +168,4 @@ def test_gate_audits_a_yaml_workflow(
     )
     source.unlink()
 
-    assert audit.gate() == 1
-    assert "ends on no gate job" in capsys.readouterr().out
+    assert "ends on no gate job" in "\n".join(audit.gate())

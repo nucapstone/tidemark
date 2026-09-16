@@ -1,5 +1,6 @@
 ## 🌊 Tidemark Draft
 
+{% set cut = needs.cut.outputs %}
 {% if not succeeded -%}
 {{ check_mark }} The job that cuts the draft failed at {{ commit_link }}.
 {% elif cut.state == "cut" -%}

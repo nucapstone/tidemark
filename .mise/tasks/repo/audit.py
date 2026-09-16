@@ -26,14 +26,17 @@ them fails.
 Findings surface as `::error::` annotations naming the divergence or file.
 """
 
-from collections        import Counter, defaultdict
+from collections        import defaultdict
+from collections.abc    import Iterator
 from importlib.metadata import version
 from json               import loads as from_json
-from pathlib            import Path
-from re                 import MULTILINE, escape, findall, finditer, fullmatch, search
-from subprocess         import run
-from tomllib            import loads as from_toml
-from yaml               import AnchorToken, safe_dump, safe_load, scan
+from more_itertools     import always_iterable, duplicates_everseen
+from packaging.requirements import Requirement
+from pathlib                import Path
+from re         import MULTILINE, escape, findall, finditer, fullmatch, search
+from subprocess import run
+from tomllib    import loads as from_toml
+from yaml       import AnchorToken, safe_dump, safe_load, scan
 
 
 def action_pins() -> list[tuple[str, str, str]]:
@@ -54,13 +57,13 @@ def action_pins() -> list[tuple[str, str, str]]:
     ]
 
 
-def annotate(message: str, **location):
+def annotation(message: str, **location) -> str:
     """
-    Emits a GitHub Actions error annotation, locating it to a file and line
-    when `location` is given.
+    Returns a GitHub Actions error annotation for `message`, locating it to
+    a file and line when `location` is given.
     """
     props = ",".join(f"{key}={value}" for key, value in location.items())
-    print(f"::error {props}::{message}" if props else f"::error::{message}")
+    return f"::error {props}::{message}" if props else f"::error::{message}"
 
 
 def badge(svg: str) -> str:
@@ -75,13 +78,6 @@ def badge(svg: str) -> str:
     )
 
 
-def duplicates(items: list[str]) -> set[str]:
-    """
-    Returns every value that appears in `items` more than once.
-    """
-    return {item for item, count in Counter(items).items() if count > 1}
-
-
 def extract(message: str, pattern: str, text: str) -> str:
     """
     Returns the first capture of `pattern` in `text`, or annotates `message`
@@ -89,16 +85,16 @@ def extract(message: str, pattern: str, text: str) -> str:
     """
     if match := search(pattern, text):
         return match[1]
-    annotate(message)
+    print(annotation(message))
     return ""
 
 
-def gate() -> int:
+def gate() -> Iterator[str]:
     """
-    Reports a workflow that ends on no gate job, a gate job that does
-    not wait for every other job in its workflow, and any drift in either
-    direction between the status checks the main-branch ruleset requires and
-    the names of the gate jobs.
+    Yields an annotation for a workflow that ends on no gate job, a gate job
+    that does not wait for every other job in its workflow, and any drift
+    in either direction between the status checks the main-branch ruleset
+    requires and the names of the gate jobs.
     """
     required = {
         check["context"]
@@ -106,27 +102,22 @@ def gate() -> int:
         if rule["type"] == "required_status_checks"
         for check in rule["parameters"]["required_status_checks"]
     }
-
     flows = workflows()
     gates = {jobs["gate"]["name"] for jobs in flows.values() if "gate" in jobs}
 
-    failed = 0
     for path, jobs in flows.items():
         if "gate" not in jobs:
-            annotate(file=path, message="the workflow ends on no gate job")
-            failed = 1
+            yield annotation("the workflow ends on no gate job", file=path)
             continue
 
-        declared = jobs["gate"].get("needs", [])
-        waits    = {declared} if isinstance(declared, str) else set(declared)
+        waits = set(always_iterable(jobs["gate"].get("needs")))
         if unwatched := jobs.keys() - waits - {"gate"}:
-            annotate(
-                file    = path,
-                message = f"the gate job does not wait for {sorted(unwatched)}"
+            yield annotation(
+                message = f"the gate job does not wait for {sorted(unwatched)}",
+                file    = path
             )
-            failed = 1
 
-    return failed | report(
+    yield from report(
         findings = [
             (
                 required - gates,
@@ -140,14 +131,14 @@ def gate() -> int:
     )
 
 
-def labels() -> int:
+def labels() -> Iterator[str]:
     """
-    Reports every drift between the label registry at `.github/labels.toml`,
-    the release-notes categories, and the label table in `CONTRIBUTING.md`,
-    covering a category label the registry does not declare, a registry
-    label in no category or in more than one, a hex that is malformed or
-    shared, and a table row that names or describes a label differently from
-    the registry.
+    Yields an annotation for every drift between the label registry at
+    `.github/labels.toml`, the release-notes categories, and the label table
+    in `CONTRIBUTING.md`, covering a category label the registry does not
+    declare, a registry label in no category or in more than one, a hex that
+    is malformed or shared, and a table row that names or describes a label
+    differently from the registry.
     """
     registry = from_toml(read(".github/labels.toml"))["labels"]
     declared = {label["name"] for label in registry}
@@ -170,7 +161,10 @@ def labels() -> int:
     findings     = [
         (set(named) - declared, "release.yml names labels the registry lacks"),
         (declared - set(named), "registry labels in no release.yml category"),
-        (duplicates(named), "labels in more than one release.yml category"),
+        (
+            set(duplicates_everseen(named)),
+            "labels in more than one release.yml category"
+        ),
         (
             mirrored.items() ^ descriptions.items(),
             "CONTRIBUTING.md label rows that differ from .github/labels.toml"
@@ -179,7 +173,7 @@ def labels() -> int:
             [color for color in hexes if not fullmatch(r"[0-9a-f]{6}", color)],
             "label colors that are not six lowercase hex digits"
         ),
-        (duplicates(hexes), "label colors shared by more than one label")
+        (set(duplicates_everseen(hexes)), "label colors shared by more than one label")
     ]
 
     return report(findings)
@@ -192,23 +186,21 @@ def major_minor(value: str) -> str:
     return extract(f"cannot parse major.minor from {value!r}", r"(\d+\.\d+)", value)
 
 
-def manifests() -> int:
+def manifests() -> Iterator[str]:
     """
-    Reports every YAML anchor in a composite action manifest, which the
-    runner's manifest parser rejects before any step runs.
+    Yields an annotation for every YAML anchor in a composite action
+    manifest, which the runner's manifest parser rejects before any step
+    runs.
     """
-    failed = 0
     for path in manifests_at():
         for token in scan(read(path)):
             if isinstance(token, AnchorToken):
-                annotate(
+                yield annotation(
                     file    = path,
                     line    = token.start_mark.line + 1,
                     message = "the runner rejects a YAML anchor in an action manifest, "
                     f"so remove {token.value!r}"
                 )
-                failed = 1
-    return failed
 
 
 def manifests_at() -> list[Path]:
@@ -218,11 +210,11 @@ def manifests_at() -> list[Path]:
     return sorted(Path(".github/actions").glob("*/action.yml"))
 
 
-def parity() -> int:
+def parity() -> Iterator[str]:
     """
-    Reports every cross-config pin or shared declaration that has drifted
-    from its pair, and a hatchling build requirement that is not an exact
-    pin.
+    Yields an annotation for every cross-config pin or shared declaration
+    that has drifted from its pair, and a hatchling build requirement that
+    is not an exact pin.
     """
     manifest = from_toml(read("pyproject.toml"))
     project  = manifest["project"]
@@ -273,18 +265,14 @@ def parity() -> int:
         *action_pins()
     ]
 
-    failed = 0
     if not any(
-        fullmatch(r"hatchling\s*==\s*\S+", requirement)
-        for requirement in manifest["build-system"]["requires"]
+        pin.name == "hatchling" and [spec.operator for spec in pin.specifier] == ["=="]
+        for pin in map(Requirement, manifest["build-system"]["requires"])
     ):
-        annotate("no build-system requirement pins hatchling exactly")
-        failed = 1
+        yield annotation("no build-system requirement pins hatchling exactly")
     for label, left, right in pairs:
         if left != right:
-            annotate(f"parity mismatch in {label}: {left!r} vs {right!r}")
-            failed = 1
-    return failed
+            yield annotation(f"parity mismatch in {label}: {left!r} vs {right!r}")
 
 
 def read(path: str | Path) -> str:
@@ -294,25 +282,24 @@ def read(path: str | Path) -> str:
     return Path(path).read_text(encoding="utf-8")
 
 
-def report(findings: list[tuple]) -> int:
+def report(findings: list[tuple]) -> Iterator[str]:
     """
-    Emits an error annotation for each finding whose values are not empty,
-    giving the finding's message followed by those values, and returns one
-    when any finding had values.
+    Yields an annotation for each finding whose values are not empty, giving
+    the finding's message followed by those values.
     """
-    failed = 0
-    for found, message in findings:
-        if found:
-            annotate(f"{message}: {sorted(found)}")
-            failed = 1
-    return failed
+    return (
+        annotation(
+            message = f"{message}: {sorted(found)}"
+        ) for found, message in findings if found
+    )
 
 
-def summaries() -> int:
+def summaries() -> Iterator[str]:
     """
-    Reports every job other than a gate, and every composite action, that
-    writes to the step summary. The runner adds whatever such a step writes
-    to the run's summary page, beside the verdict the gate renders.
+    Yields an annotation for every job other than a gate, and every
+    composite action, that writes to the step summary. The runner adds
+    whatever such a step writes to the run's summary page, beside the
+    verdict the gate renders.
     """
     writers = [
         (path, f"the {job} job")
@@ -326,19 +313,18 @@ def summaries() -> int:
     ]
 
     for path, subject in writers:
-        annotate(
+        yield annotation(
             file    = path,
             message = f"{subject} writes to the step summary, "
             "which adds a section beside the gate's verdict"
         )
-    return 1 if writers else 0
 
 
-def tasks() -> int:
+def tasks() -> Iterator[str]:
     """
-    Reports every error `mise tasks validate` finds across the task tree,
-    such as an alias two tasks share or a dependency naming a task that does
-    not exist.
+    Yields an annotation for every error `mise tasks validate` finds across
+    the task tree, such as an alias two tasks share or a dependency naming a
+    task that does not exist, and prints each warning it finds.
     """
     validation = run(
         ["mise", "tasks", "validate", "--json"],
@@ -346,20 +332,19 @@ def tasks() -> int:
         text           = True
     )
     if not validation.stdout:
-        annotate(validation.stderr.strip() or "mise tasks validate wrote no report")
-        raise SystemExit(1)
+        yield annotation(
+            message = validation.stderr.strip() or "mise tasks validate wrote no report"
+        )
+        return
 
-    failed = 0
     for issue in from_json(validation.stdout)["issues"]:
         message = f"{issue['task']}: {issue['message']}"
         if details := issue.get("details"):
             message = f"{message} ({details})"
         if issue["severity"] == "error":
-            annotate(message)
-            failed = 1
+            yield annotation(message)
         else:
             print(f"::warning::{message}")
-    return failed
 
 
 def workflows() -> dict[Path, dict]:
@@ -376,6 +361,7 @@ def workflows() -> dict[Path, dict]:
 
 if __name__ == "__main__":
 
-    raise SystemExit(
-        parity() | labels() | gate() | manifests() | summaries() | tasks()
-    )
+    errors = [*parity(), *labels(), *gate(), *manifests(), *summaries(), *tasks()]
+    for error in errors:
+        print(error)
+    raise SystemExit(1 if errors else 0)

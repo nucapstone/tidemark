@@ -1,5 +1,6 @@
 ## 🌊 Tidemark Pages
 
+{% set deploy = needs.deploy.outputs %}
 {% if succeeded -%}
 {{ check_mark }} Deployed {{ commit_link }} on `{{ ref }}` to *[{{ deploy.url }}]({{ deploy.url }})*.
 {% else -%}

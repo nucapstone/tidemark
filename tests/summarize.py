@@ -1,7 +1,7 @@
 """
 Pins the verdict each workflow gate exits with and the sentence its template
-renders. Each case loads the summarize task, then reads the status a render
-function returns beside the line it prints.
+renders. Each case sets the `needs` context a gate reads, then checks the
+status `gate` returns beside the line it prints.
 """
 
 from collections.abc import Callable
@@ -9,6 +9,29 @@ from json            import dumps
 from pathlib         import Path
 from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
 from types           import ModuleType
+
+
+def cut(state: str, result: str = "success") -> dict:
+    """
+    Returns a `needs` context whose `cut` job reported `state` for version
+    0.2.0 and finished with `result`.
+    """
+    release = "https://github.com/nucapstone/tidemark/releases/tag/0.2.0"
+    outputs = {"state": state, "url": release, "version": "0.2.0"}
+    return {"cut": {"outputs": outputs, "result": result}}
+
+
+def pages(build: str, deploy: str) -> dict:
+    """
+    Returns a `needs` context whose `build` job finished with `build`
+    and whose `deploy` job, naming the published address, finished with
+    `deploy`.
+    """
+    address = {"url": "https://nucapstone.github.io/tidemark/"}
+    return {
+        "build"  : {"result": build, "outputs": {}},
+        "deploy" : {"outputs": address, "result": deploy}
+    }
 
 
 @fixture
@@ -31,119 +54,91 @@ def summarize(
     return load_task(".mise/tasks/gha/summarize.py")
 
 
-@mark.parametrize("result, code, glyph", [("success", 0, "✅"), ("failure", 1, "❌")])
-def test_ci_summary_carries_the_matrix_verdict(
-    capsys      : CaptureFixture[str],
-    code        : int,
-    glyph       : str,
-    monkeypatch : MonkeyPatch,
-    result      : str,
-    summarize   : ModuleType
-):
-    """
-    Asserts that the CI summary returns the matrix result as its status and
-    marks the run with the matching glyph and its short commit.
-    """
-    monkeypatch.setenv("NEEDS", dumps({"check": {"result": result}}))
-
-    assert summarize.render_ci() == code
-    assert f"{glyph} Run [`0123456`]" in capsys.readouterr().out
-
-
 @mark.parametrize(
-    "state, sentence",
+    "workflow, needs, code, sentence",
     [
-        param("cut", "Cut [*Tidemark* 0.2.0]", id="cut"),
-        param("drafted", "An existing draft for [*Tidemark* 0.2.0]", id="drafted"),
-        param("published", "is already published. No draft cut.", id="published"),
-        param("", "No version bump in [`0123456`]", id="unchanged-version")
-    ]
-)
-def test_draft_summary_renders_every_cut_state(
-    capsys      : CaptureFixture[str],
-    monkeypatch : MonkeyPatch,
-    sentence    : str,
-    state       : str,
-    summarize   : ModuleType
-):
-    """
-    Asserts that the Draft summary renders a different sentence for each
-    state the cut job reports, under a passing verdict.
-    """
-    release = "https://github.com/nucapstone/tidemark/releases/tag/0.2.0"
-    outputs = {"state": state, "url": release, "version": "0.2.0"}
-    monkeypatch.setenv(
-        "NEEDS",
-        dumps({"cut": {"outputs": outputs, "result": "success"}})
-    )
-
-    assert summarize.render_draft() == 0
-    assert sentence in (printed := capsys.readouterr().out)
-    assert "✅" in printed
-
-
-def test_draft_summary_reports_a_failed_cut(
-    capsys      : CaptureFixture[str],
-    monkeypatch : MonkeyPatch,
-    summarize   : ModuleType
-):
-    """
-    Asserts that the Draft summary renders the failure sentence, rather than
-    the unchanged-version one, when the cut job failed, and returns nonzero.
-    """
-    monkeypatch.setenv("NEEDS", dumps({"cut": {"result": "failure", "outputs": {}}}))
-
-    assert summarize.render_draft() == 1
-    printed = capsys.readouterr().out
-    assert "❌ The job that cuts the draft failed at [`0123456`]" in printed
-
-
-@mark.parametrize(
-    "build, deploy, code, sentence",
-    [
-        param("success", "success", 0, "✅ Deployed [`0123456`]", id="deployed"),
         param(
-            "success",
-            "failure",
-            1,
-            "❌ The site did not deploy from",
-            id = "deploy-failed"
+            "ci",
+            {"check": {"result": "success", "outputs": {}}},
+            0,
+            "✅ Run [`0123456`]",
+            id = "ci-passed"
         ),
         param(
-            "failure",
-            "skipped",
+            "ci",
+            {"check": {"result": "failure", "outputs": {}}},
+            1,
+            "❌ Run [`0123456`]",
+            id = "ci-failed"
+        ),
+        param("draft", cut("cut"), 0, "✅ Cut [*Tidemark* 0.2.0]", id="draft-cut"),
+        param(
+            "draft",
+            cut("drafted"),
+            0,
+            "✅ An existing draft for [*Tidemark* 0.2.0]",
+            id = "draft-drafted"
+        ),
+        param(
+            "draft",
+            cut("published"),
+            0,
+            "is already published. No draft cut.",
+            id = "draft-published"
+        ),
+        param(
+            "draft",
+            cut(""),
+            0,
+            "✅ No version bump in [`0123456`]",
+            id = "draft-unchanged-version"
+        ),
+        param(
+            "draft",
+            cut("", result="failure"),
+            1,
+            "❌ The job that cuts the draft failed at [`0123456`]",
+            id = "draft-failed"
+        ),
+        param(
+            "pages",
+            pages("success", "success"),
+            0,
+            "✅ Deployed [`0123456`]",
+            id = "pages-deployed"
+        ),
+        param(
+            "pages",
+            pages("success", "failure"),
             1,
             "❌ The site did not deploy from",
-            id = "build-failed"
+            id = "pages-deploy-failed"
+        ),
+        param(
+            "pages",
+            pages("failure", "skipped"),
+            1,
+            "❌ The site did not deploy from",
+            id = "pages-build-failed"
         )
     ]
 )
-def test_pages_summary_carries_the_deploy_verdict(
-    build       : str,
+def test_gate_renders_the_outcome_and_exits_with_the_verdict(
     capsys      : CaptureFixture[str],
     code        : int,
-    deploy      : str,
     monkeypatch : MonkeyPatch,
+    needs       : dict,
     sentence    : str,
-    summarize   : ModuleType
+    summarize   : ModuleType,
+    workflow    : str
 ):
     """
-    Asserts that the Pages summary fails whenever the build or the deploy
-    did not succeed, including a build failure that causes the deploy to be
-    skipped, and names the published address only when both succeeded.
+    Asserts that each gate returns the verdict of the jobs it waited on and
+    renders the sentence its template holds for that outcome.
     """
-    address = {"url": "https://nucapstone.github.io/tidemark/"}
-    monkeypatch.setenv(
-        "NEEDS",
-        dumps(
-            {
-                "build"  : {"result": build},
-                "deploy" : {"outputs": address, "result": deploy}
-            }
-        )
-    )
+    monkeypatch.setenv("NEEDS", dumps(needs))
 
-    assert summarize.render_pages() == code
+    assert summarize.gate(workflow) == code
     assert sentence in capsys.readouterr().out
 
 
@@ -159,7 +154,7 @@ def test_summary_appends_to_the_step_summary_file(
     """
     page = tmp_path / "summary.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
-    monkeypatch.setenv("NEEDS", dumps({"check": {"result": "success"}}))
+    monkeypatch.setenv("NEEDS", dumps({"check": {"result": "success", "outputs": {}}}))
 
-    assert summarize.render_ci() == 0
+    assert summarize.gate("ci") == 0
     assert "✅ Run [`0123456`]" in page.read_text(encoding="utf-8")
