@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --script
+#!/usr/bin/env -S uv run --exact --script
 # MISE description = "Render a workflow step summary and exit with its gate verdict"
 # /// script
 # dependencies    = ["jinja2==3.1.6"]
