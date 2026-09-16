@@ -1,9 +1,9 @@
 <div align="center">
-<img src="docs/assets/title.svg" alt="tidemark" width="640">
+<img src="../docs/assets/title.svg" alt="tidemark" width="640">
 
-[![Python](docs/assets/badges/python.svg)![3.14+](https://img.shields.io/badge/3.14+-5069ad?style=for-the-badge)](https://www.python.org/)
-[![Coverage](docs/assets/badges/coverage.svg)![percent](https://img.shields.io/badge/dynamic/json?url=https://nucapstone.github.io/tidemark/coverage.json&query=%24&suffix=%25&style=for-the-badge&label=&color=5069ad)](https://github.com/nucapstone/tidemark/actions/workflows/pages.yml?query=branch%3Amain)
-[![Docs](docs/assets/badges/docs.svg)![Docs](https://img.shields.io/badge/Docs-5069ad?style=for-the-badge)](https://nucapstone.github.io/tidemark/)
+[![Python](../docs/assets/badges/python.svg)![3.14+](https://img.shields.io/badge/3.14+-5069ad?style=for-the-badge)](https://www.python.org/)
+[![Coverage](../docs/assets/badges/coverage.svg)![percent](https://img.shields.io/badge/dynamic/json?url=https://nucapstone.github.io/tidemark/coverage.json&query=%24&suffix=%25&style=for-the-badge&label=&color=5069ad)](https://github.com/nucapstone/tidemark/actions/workflows/pages.yml?query=branch%3Amain)
+[![Docs](../docs/assets/badges/docs.svg)![Docs](https://img.shields.io/badge/Docs-5069ad?style=for-the-badge)](https://nucapstone.github.io/tidemark/)
 
 </div>
 
@@ -74,7 +74,8 @@ A provided file comes from the stakeholder rather than a public service, so a pe
 
 ```
 tidemark/
-├── .github/            Workflows, the label and ruleset registries, and the release-notes categories
+├── .github/            This README, the contributing guide, the workflows, the label and
+│                       ruleset registries, and the release-notes categories
 ├── .mise/              Tool pins and the task tree mise runs
 ├── data/               Fetched and stakeholder-provided inputs, gitignored
 ├── docs/               The public-facing site, written to be served by GitHub Pages
@@ -101,7 +102,7 @@ tidemark/
 | `mise relock` | Re-resolves `uv.lock` and `.mise/mise.lock` after a manifest edit |
 | `mise audit` | Checks the pins, the citation and the license against the manifest, the label registry, the action manifests, and the task tree for drift |
 
-`CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
+`.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
 
 ---
 

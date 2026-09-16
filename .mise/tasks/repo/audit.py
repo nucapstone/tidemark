@@ -11,7 +11,8 @@ them fails.
     labels     Every label the release-notes categories name exists in the
                registry, every registry label sits in exactly one category,
                every hex is six lowercase hex digits no other label uses, and
-               the label table in `CONTRIBUTING.md` mirrors the registry.
+               the label table in `.github/CONTRIBUTING.md` mirrors the
+               registry.
     gate       The status check the main-branch ruleset requires is the
                name of the gate job every workflow ends on.
     manifests  No composite action manifest carries a YAML anchor, which
@@ -25,7 +26,7 @@ Findings surface as `::error::` annotations naming the divergence or file.
 from collections import Counter, defaultdict
 from json        import loads as from_json
 from pathlib     import Path
-from re          import MULTILINE, escape, findall, finditer, fullmatch, search
+from re          import MULTILINE, findall, finditer, fullmatch, search
 from subprocess  import run
 from tomllib     import loads as from_toml
 from yaml        import AnchorToken, safe_load, scan
@@ -56,18 +57,6 @@ def annotate(message: str, **location):
     """
     props = ",".join(f"{key}={value}" for key, value in location.items())
     print(f"::error {props}::{message}" if props else f"::error::{message}")
-
-
-def badge(svg: str) -> str:
-    """
-    Returns the `<major>.<minor>` token from the README badge line whose
-    link target carries `svg`.
-    """
-    return extract(
-        message = f"no README.md badge line carries {svg!r}",
-        pattern = rf"{escape(svg)}.*?(\d+\.\d+)\+",
-        text    = read("README.md")
-    )
 
 
 def duplicates(items: list[str]) -> set[str]:
@@ -114,11 +103,11 @@ def gate() -> int:
 def labels() -> int:
     """
     Reports every drift between the label registry at `.github/labels.toml`,
-    the release-notes categories, and the label table in `CONTRIBUTING.md`,
-    covering a category label the registry does not declare, a registry
-    label in no category or in more than one, a hex that is malformed or
-    shared, and a table row that names or describes a label differently from
-    the registry.
+    the release-notes categories, and the label table in
+    `.github/CONTRIBUTING.md`, covering a category label the registry does
+    not declare, a registry label in no category or in more than one, a hex
+    that is malformed or shared, and a table row that names or describes a
+    label differently from the registry.
     """
     registry = from_toml(read(".github/labels.toml"))["labels"]
     declared = {label["name"] for label in registry}
@@ -131,9 +120,9 @@ def labels() -> int:
         if label != "*"
     ]
     section = extract(
-        message = "CONTRIBUTING.md carries no Picking Up an Issue section",
+        message = ".github/CONTRIBUTING.md carries no Picking Up an Issue section",
         pattern = r"(?s)Picking Up an Issue\n(.*?)\n---",
-        text    = read("CONTRIBUTING.md")
+        text    = read(".github/CONTRIBUTING.md")
     )
     mirrored     = dict(findall(r"^\| `([^`]+)` \| ([^|]+?) \|$", section, MULTILINE))
     descriptions = {label["name"]: label["description"] for label in registry}
@@ -144,7 +133,7 @@ def labels() -> int:
         (duplicates(named), "labels in more than one release.yml category"),
         (
             mirrored.items() ^ descriptions.items(),
-            "CONTRIBUTING.md label rows that differ from .github/labels.toml"
+            ".github/CONTRIBUTING.md label rows that differ from .github/labels.toml"
         ),
         (
             [color for color in hexes if not fullmatch(r"[0-9a-f]{6}", color)],
@@ -195,18 +184,29 @@ def parity() -> int:
     """
     manifest = from_toml(read("pyproject.toml"))
     project  = manifest["project"]
+    readme   = project["readme"]
     cited    = safe_load(read("CITATION.cff"))
     notice   = read("LICENSE.md")
 
     pairs = [
         (
-            "README.md Python badge ↔ pyproject.toml requires-python",
-            badge("python.svg"),
+            f"{readme} Python badge ↔ pyproject.toml requires-python",
+            # Captures the `<major>.<minor>` the Python badge displays, as in 3.14+
+            extract(
+                message = f"{readme} carries no Python badge line",
+                pattern = r"python\.svg.*?(\d+\.\d+)\+",
+                text    = read(readme)
+            ),
             major_minor(project["requires-python"])
         ),
         *(
             (f"CITATION.cff {key} ↔ pyproject.toml {key}", cited[key], project[key])
             for key in ("license", "version")
+        ),
+        (
+            "CITATION.cff repository-code ↔ pyproject.toml Repository",
+            cited["repository-code"],
+            project["urls"]["Repository"]
         ),
         (
             "CITATION.cff authors ↔ pyproject.toml authors",

@@ -1,6 +1,6 @@
 # Contributing
 
-***Tidemark*** compares satellite sea level against tide gauge records, and every unit of work on it is an issue, then a branch, then a pull request, then a line in that week's release notes. This page is organized by the workstreams a teammate performs, each with its steps in order and its conventions in a table, whereas `README.md` holds the project's aims and the layout of the tree.
+***Tidemark*** compares satellite sea level against tide gauge records, and every unit of work on it is an issue, then a branch, then a pull request, then a line in that week's release notes. This page is organized by the workstreams a teammate performs, each with its steps in order and its conventions in a table, whereas `.github/README.md` holds the project's aims and the layout of the tree.
 
 ---
 
@@ -18,7 +18,7 @@
 
 ## 🎒 Setting Up
 
-The Quickstart in `README.md` covers installing mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs, so a teammate follows it once and then keeps the conventions below.
+The Quickstart in `.github/README.md` covers installing mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs, so a teammate follows it once and then keeps the conventions below.
 
 | Convention | Rule |
 |---|---|
@@ -144,7 +144,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | Row | Local alias | What it checks |
 |---|---|---|
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock` and `.mise/mise.lock` match their manifests |
-| `🦈 Audit` | `mise audit` | The Python badge matches `requires-python`, the build backend is pinned exactly, the citation's version, authors, and license match the manifest's, `LICENSE.md` names the manifest's license and authors, repeated action pins agree, the label registry and `.github/release.yml` agree both ways with every hex distinct, the label table above mirrors the registry, the required check names a gate job, no action manifest carries a YAML anchor, and every task validates |
+| `🦈 Audit` | `mise audit` | The Python badge matches `requires-python`, the build backend is pinned exactly, the citation's version, authors, license, and repository address match the manifest's, `LICENSE.md` names the manifest's license and authors, repeated action pins agree, the label registry and `.github/release.yml` agree both ways with every hex distinct, the label table above mirrors the registry, the required check names a gate job, no action manifest carries a YAML anchor, and every task validates |
 | `🪻 Prose` | `mise check` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml` |
 | `⚓ All Clear` | | The gate, rendering the run summary and failing when any row failed |
