@@ -8,11 +8,11 @@
 Renders a Tidemark step summary and gates the workflow's exit code, reading
 one Jinja template per workflow from `.github/scripts/templates/`.
 
-The one argument names the template, which reads `NEEDS`, the workflow's
-`needs` context as JSON, so a summary can name any output a job it waited on
-declares. The script exits nonzero when any of those jobs ended in anything
-other than success, and each summary renders into `$GITHUB_STEP_SUMMARY`
-when it is set and to stdout otherwise.
+The one argument names the template, and the script renders it against
+`NEEDS`, the workflow's `needs` context read as JSON, so a summary can name
+any output a job it waited on declares. The script exits nonzero when any
+of those jobs ended in anything other than success, and each summary renders
+into `$GITHUB_STEP_SUMMARY` when it is set and to stdout otherwise.
 """
 
 from argparse   import ArgumentParser
@@ -38,8 +38,8 @@ def gate(workflow: str) -> int:
     Renders the `workflow` template against the gate's `needs` context and
     returns the verdict of every job the gate waited on as an exit status.
 
-    Appends the summary to `$GITHUB_STEP_SUMMARY` when it is set, and prints
-    it otherwise.
+    Appends the summary to `$GITHUB_STEP_SUMMARY` when it is set, and
+    otherwise prints it to stdout through `nullcontext()`.
     """
     needs     = from_json(environ["NEEDS"])
     succeeded = all(job["result"] == "success" for job in needs.values())

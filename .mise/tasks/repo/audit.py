@@ -31,12 +31,12 @@ from collections.abc    import Iterator
 from importlib.metadata import version
 from json               import loads as from_json
 from more_itertools     import always_iterable, duplicates_everseen
-from packaging.requirements import Requirement
-from pathlib                import Path
-from re         import MULTILINE, escape, findall, finditer, fullmatch, search
-from subprocess import run
-from tomllib    import loads as from_toml
-from yaml       import AnchorToken, safe_dump, safe_load, scan
+from packaging          import requirements
+from pathlib            import Path
+from re                 import MULTILINE, escape, findall, finditer, fullmatch, search
+from subprocess         import run
+from tomllib            import loads as from_toml
+from yaml               import AnchorToken, safe_dump, safe_load, scan
 
 
 def action_pins() -> list[tuple[str, str, str]]:
@@ -80,8 +80,9 @@ def badge(svg: str) -> str:
 
 def extract(message: str, pattern: str, text: str) -> str:
     """
-    Returns the first capture of `pattern` in `text`, or annotates `message`
-    and returns an empty string when nothing matches.
+    Returns the first capture of `pattern` in `text`, or prints an
+    annotation naming `message` and returns an empty string when nothing
+    matches.
     """
     if match := search(pattern, text):
         return match[1]
@@ -176,12 +177,12 @@ def labels() -> Iterator[str]:
         (set(duplicates_everseen(hexes)), "label colors shared by more than one label")
     ]
 
-    return report(findings)
+    yield from report(findings)
 
 
 def major_minor(value: str) -> str:
     """
-    Returns `<major>.<minor>` from any string carrying a SemVer head.
+    Returns the first `<major>.<minor>` version number in `value`.
     """
     return extract(f"cannot parse major.minor from {value!r}", r"(\d+\.\d+)", value)
 
@@ -215,6 +216,10 @@ def parity() -> Iterator[str]:
     Yields an annotation for every cross-config pin or shared declaration
     that has drifted from its pair, and a hatchling build requirement that
     is not an exact pin.
+
+    The title of `LICENSE.md` is compared with the manifest's license
+    followed by `License`, which is SPDX's full name for the MIT license the
+    manifest declares.
     """
     manifest = from_toml(read("pyproject.toml"))
     project  = manifest["project"]
@@ -242,7 +247,7 @@ def parity() -> Iterator[str]:
         (
             "LICENSE.md title ↔ pyproject.toml license",
             notice.partition("\n")[0],
-            f"{project['license']} License"  # SPDX's full name for MIT
+            f"{project['license']} License"
         ),
         (
             "LICENSE.md copyright holders ↔ pyproject.toml authors",
@@ -267,7 +272,7 @@ def parity() -> Iterator[str]:
 
     if not any(
         pin.name == "hatchling" and [spec.operator for spec in pin.specifier] == ["=="]
-        for pin in map(Requirement, manifest["build-system"]["requires"])
+        for pin in map(requirements.Requirement, manifest["build-system"]["requires"])
     ):
         yield annotation("no build-system requirement pins hatchling exactly")
     for label, left, right in pairs:
@@ -287,11 +292,9 @@ def report(findings: list[tuple]) -> Iterator[str]:
     Yields an annotation for each finding whose values are not empty, giving
     the finding's message followed by those values.
     """
-    return (
-        annotation(
-            message = f"{message}: {sorted(found)}"
-        ) for found, message in findings if found
-    )
+    for found, message in findings:
+        if found:
+            yield annotation(f"{message}: {sorted(found)}")
 
 
 def summaries() -> Iterator[str]:
