@@ -10,23 +10,22 @@ label and updates the color and description of an existing one, and a label
 the registry no longer carries is listed for a hand decision.
 """
 
-from json       import loads as from_json
 from pathlib    import Path
-from subprocess import run
+from subprocess import check_output, run
+from textwrap   import indent
 from tomllib    import loads as from_toml
 
 
 def live_labels() -> set[str]:
     """
-    Returns the names of every label the repository currently carries.
+    Returns the names of every label the repository currently carries,
+    reading every page of the listing.
     """
-    listing = run(
-        ["gh", "label", "list", "--limit", "200", "--json", "name"],  # gh's default limit is 30
-        capture_output = True,
-        check          = True,
-        text           = True
+    listing = check_output(
+        ["gh", "api", "--paginate", "repos/{owner}/{repo}/labels", "--jq", ".[].name"],
+        text = True
     )
-    return {label["name"] for label in from_json(listing.stdout)}
+    return set(listing.splitlines())
 
 
 if __name__ == "__main__":
@@ -51,4 +50,4 @@ if __name__ == "__main__":
 
     if extra := live_labels() - {label["name"] for label in labels}:
         print("labels on the repository the registry does not carry:")
-        print("\n".join(f"  {name}" for name in sorted(extra)))
+        print(indent("\n".join(sorted(extra)), "  "))
