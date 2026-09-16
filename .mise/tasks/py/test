@@ -2,4 +2,4 @@
 #MISE alias       = "test"
 #MISE description = "Run the test suite"
 
-uv run --locked pytest
+uv run --locked pytest "$@"
