@@ -4,16 +4,18 @@
 Renders a Tidemark step summary and gates the workflow's exit code, using
 the runner's own interpreter and nothing outside the standard library.
 
-The `ci` subcommand reads `NEEDS`, the workflow's `needs` context as
-JSON, and exits nonzero unless the `check` matrix succeeded. The `draft`
+The `ci` and `warm` subcommands read `NEEDS`, the workflow's `needs` context
+as JSON, and exit nonzero unless the job each gates succeeded. The `draft`
 subcommand reads `DRAFT_STATE`, `DRAFT_URL`, and `VERSION` from the cut step
-and always exits zero. Both render into `$GITHUB_STEP_SUMMARY` when it is
+and always exits zero. Each renders into `$GITHUB_STEP_SUMMARY` when it is
 set and to stdout otherwise.
 """
 
-from argparse import ArgumentParser
-from json     import loads as from_json
-from os       import environ
+from argparse        import ArgumentParser
+from collections.abc import Callable
+from functools       import partial
+from json            import loads as from_json
+from os              import environ
 
 
 def commit_link() -> str:
@@ -40,19 +42,6 @@ def emit(body: str, title: str):
         print(text, end="")
 
 
-def render_ci() -> int:
-    """
-    Renders the CI summary and returns the matrix verdict as an exit status.
-    """
-    passed = from_json(environ["NEEDS"])["check"]["result"] == "success"
-
-    emit(
-        body = f"{'✅' if passed else '❌'} Run {commit_link()} on `{environ['REF']}`.",
-        title = "CI"
-    )
-    return 0 if passed else 1
-
-
 def render_draft() -> int:
     """
     Renders the Draft summary across the cut, existing, and no-op states.
@@ -69,10 +58,42 @@ def render_draft() -> int:
     return 0
 
 
+def render_gate(job: str, title: str) -> int:
+    """
+    Renders the `title` summary and returns the `job`'s result as an exit
+    status.
+
+    Args:
+        job   : The key the workflow's `needs` context holds the result
+                under.
+        title : The name the summary heading carries after `🌊 Tidemark`.
+    """
+    passed = from_json(environ["NEEDS"])[job]["result"] == "success"
+
+    emit(
+        body = f"{'✅' if passed else '❌'} Run {commit_link()} on `{environ['REF']}`.",
+        title = title
+    )
+    return 0 if passed else 1
+
+
+def renders() -> dict[str, Callable[[], int]]:
+    """
+    Returns each subcommand beside the render it runs.
+    """
+    return {
+        "ci"    : partial(render_gate, "check", "CI"),
+        "draft" : render_draft,
+        "warm"  : partial(render_gate, "sweep", "Warm")
+    }
+
+
 if __name__ == "__main__":
 
     parser    = ArgumentParser(prog="summarize")
     summaries = parser.add_subparsers(dest="summary", required=True)
-    summaries.add_parser("ci").set_defaults(render=render_ci)
-    summaries.add_parser("draft").set_defaults(render=render_draft)
+
+    for summary, render in renders().items():
+        summaries.add_parser(summary).set_defaults(render=render)
+
     raise SystemExit(parser.parse_args().render())

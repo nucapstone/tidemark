@@ -151,6 +151,10 @@ The release notes read a pull request's labels in the order `.github/release.yml
 
 After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version.
 
+Every row above begins by installing the pinned interpreter and `uv` and then building the environment from `uv.lock`, which costs a few seconds on each row. GitHub Actions can hold those downloads between runs, and a run reads only what its own branch or `main` saved. Saving them from a pull request would therefore help nobody, since no other pull request could read them.
+
+`🌊 Warm` does that saving instead, running on `main` after a merge that touches the setup action under `.github/actions/`, the tool pins in `.mise/config.toml`, `pyproject.toml`, or `uv.lock`. It runs this same sweep, so the installed tools, the packages `uv` downloaded, and the formatter's cache are all saved where the next pull request finds them. Every pull request reads that copy and saves nothing of its own.
+
 ---
 
 ## 🌕 Releasing Every Week

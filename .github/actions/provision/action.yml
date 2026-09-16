@@ -1,5 +1,10 @@
 name        : Provision
-description : Install the pinned toolchain through mise off the `.mise/config.toml` pins.
+description : Install the pinned toolchain through mise off the `.mise/config.toml` pins, and read the tool, uv, and formatter caches, writing them back only on the run that warms `main`.
+
+inputs:
+  save:
+    default     : false
+    description : When `true` every cache restores and is written back afterwards, and only the run that warms `main` sets it.
 
 runs:
   using: composite
@@ -16,5 +21,37 @@ runs:
     - name : Install mise tools
       uses : jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c
       with:
-        cache   : false
-        version : ${{ steps.mise.outputs.version }}
+        cache_save : ${{ inputs.save == 'true' }}
+        version    : ${{ steps.mise.outputs.version }}
+
+    - name  : Name the uv and formatter cache entry
+      id    : entry
+      shell : bash
+      run   : |
+        lock=${{ hashFiles('uv.lock') }}
+        [[ -n "$lock" ]] || { echo "::error::no uv.lock to key the cache on"; exit 1; }
+        prefix="uv-$RUNNER_OS-"
+        {
+          echo "key=$prefix$lock"
+          echo "fallback=$prefix"
+          echo "paths<<ENTRY"
+          uv cache dir --color never
+          mise x -- printenv PROSE_CACHE_DIR
+          echo "ENTRY"
+        } >> "$GITHUB_OUTPUT"
+
+    - name : Restore the uv and formatter caches
+      if   : ${{ inputs.save != 'true' }}
+      uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key          : ${{ steps.entry.outputs.key }}
+        path         : ${{ steps.entry.outputs.paths }}
+        restore-keys : ${{ steps.entry.outputs.fallback }}
+
+    - name : Restore the uv and formatter caches, writing them back afterwards
+      if   : ${{ inputs.save == 'true' }}
+      uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key          : ${{ steps.entry.outputs.key }}
+        path         : ${{ steps.entry.outputs.paths }}
+        restore-keys : ${{ steps.entry.outputs.fallback }}
