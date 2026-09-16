@@ -4,12 +4,13 @@ deletes one. The tests load the task script, pass it cache entries built in
 memory, and replace the `run` function it calls, so no test runs `gh`.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from json            import dumps
-from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark
+from pytest          import CaptureFixture, Config, fixture, mark
 from runpy           import run_path
 from subprocess      import CompletedProcess
 from types           import ModuleType
+from unittest.mock   import MagicMock, call, patch
 
 
 @fixture
@@ -18,6 +19,17 @@ def prune(load_task: Callable[[str], ModuleType]) -> ModuleType:
     Loads the prune task script.
     """
     return load_task(".mise/tasks/gha/prune.py")
+
+
+@fixture
+def run(prune: ModuleType) -> Iterator[MagicMock]:
+    """
+    Replaces the `run` function the prune task calls with a mock built from
+    the signature of `subprocess.run`, and yields the mock, whose return
+    value a test sets and whose calls a test reads.
+    """
+    with patch.object(prune, "run", autospec=True) as run:
+        yield run
 
 
 @mark.parametrize(
@@ -127,24 +139,14 @@ def test_replaced_returns_all_but_the_newest_entry_of_each_generation(
 
 
 def test_delete_runs_gh_cache_delete_with_the_entry_id(
-    monkeypatch : MonkeyPatch,
-    prune       : ModuleType
+    prune : ModuleType,
+    run   : MagicMock
 ):
     """
     Asserts that deleting an entry runs `gh cache delete` with that entry's
     id.
     """
-    commands: list[list[str]] = []
-
-    def record(argv: list[str], **_) -> CompletedProcess[str]:
-        """
-        Appends the command it receives to `commands` and returns a finished
-        process with exit status 0.
-        """
-        commands.append(argv)
-        return CompletedProcess(argv, 0, "", "")
-
-    monkeypatch.setattr(prune, "run", record)
+    run.return_value = CompletedProcess([], 0, "", "")
     prune.delete(
         {
             "createdAt"   : "2026-09-01T04:12:09.000Z",
@@ -155,7 +157,9 @@ def test_delete_runs_gh_cache_delete_with_the_entry_id(
         }
     )
 
-    assert commands == [["gh", "cache", "delete", "7"]]
+    assert run.call_args_list == [
+        call(["gh", "cache", "delete", "7"], capture_output=True, text=True)
+    ]
 
 
 @mark.parametrize(
@@ -170,23 +174,19 @@ def test_delete_runs_gh_cache_delete_with_the_entry_id(
     ]
 )
 def test_delete_reports_whether_github_accepted_it(
-    accepted    : bool,
-    capsys      : CaptureFixture[str],
-    code        : int,
-    monkeypatch : MonkeyPatch,
-    prune       : ModuleType,
-    reported    : str
+    accepted : bool,
+    capsys   : CaptureFixture[str],
+    code     : int,
+    prune    : ModuleType,
+    reported : str,
+    run      : MagicMock
 ):
     """
     Asserts that deleting an entry returns whether GitHub accepted the
     request and prints the result, including the error `gh` reported when
     GitHub refused it.
     """
-    monkeypatch.setattr(
-        prune,
-        "run",
-        lambda *_, **__: CompletedProcess([], code, "", "HTTP 404: no such cache")
-    )
+    run.return_value = CompletedProcess([], code, "", "HTTP 404: no such cache")
 
     assert prune.delete({"id": 7, "key": "uv-Linux-aaa", "sizeInBytes": 11}) is accepted
     assert reported in capsys.readouterr().out
@@ -220,7 +220,6 @@ def test_replaced_keeps_entries_saved_by_different_refs_apart(prune: ModuleType)
 
 def test_running_the_task_lists_every_field_and_deletes_only_replaced_entries(
     capsys       : CaptureFixture[str],
-    monkeypatch  : MonkeyPatch,
     pytestconfig : Config
 ):
     """
@@ -245,27 +244,27 @@ def test_running_the_task_lists_every_field_and_deletes_only_replaced_entries(
             "sizeInBytes" : 7
         }
     ]
-    commands: list[list[str]] = []
 
-    def record(argv: list[str], **_) -> CompletedProcess[str]:
-        """
-        Appends the command it receives to `commands` and returns a finished
-        process whose output is the listing above when the command lists
-        caches.
-        """
-        commands.append(argv)
-        return CompletedProcess(argv, 0, dumps(listing) if "list" in argv else "", "")
+    with patch("subprocess.run", autospec=True) as run:
+        run.side_effect = lambda argv, **_: CompletedProcess(
+            argv,
+            0,
+            dumps(listing) if "list" in argv else "",
+            ""
+        )
+        script = run_path(
+            str(pytestconfig.rootpath / ".mise/tasks/gha/prune.py"),
+            run_name = "__main__"
+        )
 
-    monkeypatch.setattr("subprocess.run", record)
-    script = run_path(
-        str(pytestconfig.rootpath / ".mise/tasks/gha/prune.py"),
-        run_name = "__main__"
-    )
-
-    listed = commands[0]
-    fields = listed[listed.index("--json") + 1].split(",")
+    listed, deleted = run.call_args_list
+    fields          = listed.args[0][listed.args[0].index("--json") + 1].split(",")
     assert set(fields) == set(script["Entry"].__annotations__)
-    assert commands[1:] == [["gh", "cache", "delete", "1"]]
+    assert deleted == call(
+        ["gh", "cache", "delete", "1"],
+        capture_output = True,
+        text           = True
+    )
     assert (
         capsys.readouterr()
               .out.endswith("1 of 1 replaced entries deleted, 5 bytes freed\n")
