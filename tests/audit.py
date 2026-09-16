@@ -26,11 +26,9 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
     directory trusted for mise, and enters it.
     """
     root = pytestconfig.rootpath
-    copytree(root / ".github", tmp_path / ".github")
-    copytree(root / ".mise" / "tasks", tmp_path / ".mise" / "tasks")
-    for name in (
-        "CITATION.cff", "CONTRIBUTING.md", "LICENSE.md", "README.md", "pyproject.toml"
-    ):
+    for name in (".github", ".mise/tasks"):
+        copytree(root / name, tmp_path / name)
+    for name in ("CITATION.cff", "LICENSE.md", "pyproject.toml"):
         copy(root / name, tmp_path)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))

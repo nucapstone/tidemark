@@ -93,7 +93,7 @@ def summarize(
             "draft",
             cut("denied", result="failure"),
             1,
-            "is already published, so this run changed no release",
+            "is already published, so bump `[project].version`",
             id = "draft-denied"
         ),
         param(
