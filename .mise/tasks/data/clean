@@ -1,0 +1,5 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE confirm     = "Remove everything under data/ except data/provided/?"
+#MISE description = "Remove everything under `data/` except `data/provided/` and `.gitkeep`"
+
+uv run --locked tidemark clean
