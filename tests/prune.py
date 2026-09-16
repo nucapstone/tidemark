@@ -13,23 +13,45 @@ from types           import ModuleType
 from unittest.mock   import MagicMock, call, patch
 
 
-@fixture
-def prune(load_task: Callable[[str], ModuleType]) -> ModuleType:
+def entry(
+    key        : str,
+    *,
+    cache_id   : int = 1,
+    created    : str = "2026-09-01T00:00:00.000Z",
+    ref        : str = "refs/heads/main",
+    size_bytes : int = 1
+) -> dict:
     """
-    Loads the prune task script.
+    Returns one cache entry in the shape `gh cache list --json` lists it,
+    saved on `main` at the start of 2026-09-01 unless a test says otherwise.
+    """
+    return {
+        "createdAt"   : created,
+        "id"          : cache_id,
+        "key"         : key,
+        "ref"         : ref,
+        "sizeInBytes" : size_bytes
+    }
+
+
+@fixture
+def run() -> Iterator[MagicMock]:
+    """
+    Replaces `subprocess.run` with a mock built from its signature and
+    yields the mock, so the prune task calls the mock in place of `gh`
+    whether a test loads it or runs it as a script.
+    """
+    with patch("subprocess.run", autospec=True) as run:
+        yield run
+
+
+@fixture
+def prune(load_task: Callable[[str], ModuleType], run: MagicMock) -> ModuleType:
+    """
+    Loads the prune task script while `subprocess.run` is replaced by the
+    `run` mock.
     """
     return load_task(".mise/tasks/gha/prune.py")
-
-
-@fixture
-def run(prune: ModuleType) -> Iterator[MagicMock]:
-    """
-    Replaces the `run` function the prune task calls with a mock built from
-    the signature of `subprocess.run`, and yields the mock, whose return
-    value a test sets and whose calls a test reads.
-    """
-    with patch.object(prune, "run", autospec=True) as run:
-        yield run
 
 
 @mark.parametrize(
@@ -124,16 +146,7 @@ def test_replaced_returns_all_but_the_newest_entry_of_each_generation(
     generation replaces, and never returns the newest entry of a generation
     or an entry whose key holds no hash to remove.
     """
-    entries = [
-        {
-            "createdAt"   : created,
-            "id"          : index,
-            "key"         : key,
-            "ref"         : "refs/heads/main",
-            "sizeInBytes" : 1
-        }
-        for index, (key, created) in enumerate(records)
-    ]
+    entries = [entry(key, created=created) for key, created in records]
 
     assert [entry["key"] for entry in prune.replaced(entries)] == replaced_keys
 
@@ -147,15 +160,7 @@ def test_delete_runs_gh_cache_delete_with_the_entry_id(
     id.
     """
     run.return_value = CompletedProcess([], 0, "", "")
-    prune.delete(
-        {
-            "createdAt"   : "2026-09-01T04:12:09.000Z",
-            "id"          : 7,
-            "key"         : "k",
-            "ref"         : "refs/heads/main",
-            "sizeInBytes" : 11
-        }
-    )
+    prune.delete(entry("k", cache_id=7, size_bytes=11))
 
     assert run.call_args_list == [
         call(["gh", "cache", "delete", "7"], capture_output=True, text=True)
@@ -188,7 +193,7 @@ def test_delete_reports_whether_github_accepted_it(
     """
     run.return_value = CompletedProcess([], code, "", "HTTP 404: no such cache")
 
-    assert prune.delete({"id": 7, "key": "uv-Linux-aaa", "sizeInBytes": 11}) is accepted
+    assert prune.delete(entry("uv-Linux-aaa", cache_id=7, size_bytes=11)) is accepted
     assert reported in capsys.readouterr().out
 
 
@@ -199,20 +204,13 @@ def test_replaced_keeps_entries_saved_by_different_refs_apart(prune: ModuleType)
     at the end.
     """
     entries = [
-        {
-            "createdAt"   : "2026-09-01T00:00:00.000Z",
-            "id"          : 1,
-            "key"         : "uv-Linux-aaa",
-            "ref"         : "refs/heads/main",
-            "sizeInBytes" : 1
-        },
-        {
-            "createdAt"   : "2026-09-02T00:00:00.000Z",
-            "id"          : 2,
-            "key"         : "uv-Linux-bbb",
-            "ref"         : "refs/heads/14/warm-ci-caches",
-            "sizeInBytes" : 1
-        }
+        entry("uv-Linux-aaa"),
+        entry(
+            cache_id = 2,
+            created  = "2026-09-02T00:00:00.000Z",
+            key      = "uv-Linux-bbb",
+            ref      = "refs/heads/14/warm-ci-caches"
+        )
     ]
 
     assert prune.replaced(entries) == []
@@ -220,7 +218,8 @@ def test_replaced_keeps_entries_saved_by_different_refs_apart(prune: ModuleType)
 
 def test_running_the_task_lists_every_field_and_deletes_only_replaced_entries(
     capsys       : CaptureFixture[str],
-    pytestconfig : Config
+    pytestconfig : Config,
+    run          : MagicMock
 ):
     """
     Asserts that running the task requests every field `Entry` declares from
@@ -229,33 +228,24 @@ def test_running_the_task_lists_every_field_and_deletes_only_replaced_entries(
     bytes that freed.
     """
     listing = [
-        {
-            "createdAt"   : "2026-09-01T00:00:00.000Z",
-            "id"          : 1,
-            "key"         : "uv-Linux-aaa",
-            "ref"         : "refs/heads/main",
-            "sizeInBytes" : 5
-        },
-        {
-            "createdAt"   : "2026-09-02T00:00:00.000Z",
-            "id"          : 2,
-            "key"         : "uv-Linux-bbb",
-            "ref"         : "refs/heads/main",
-            "sizeInBytes" : 7
-        }
+        entry("uv-Linux-aaa", size_bytes=5),
+        entry(
+            cache_id   = 2,
+            created    = "2026-09-02T00:00:00.000Z",
+            key        = "uv-Linux-bbb",
+            size_bytes = 7
+        )
     ]
-
-    with patch("subprocess.run", autospec=True) as run:
-        run.side_effect = lambda argv, **_: CompletedProcess(
-            argv,
-            0,
-            dumps(listing) if "list" in argv else "",
-            ""
-        )
-        script = run_path(
-            str(pytestconfig.rootpath / ".mise/tasks/gha/prune.py"),
-            run_name = "__main__"
-        )
+    run.side_effect = lambda argv, **_: CompletedProcess(
+        argv,
+        0,
+        dumps(listing) if "list" in argv else "",
+        ""
+    )
+    script = run_path(
+        str(pytestconfig.rootpath / ".mise/tasks/gha/prune.py"),
+        run_name = "__main__"
+    )
 
     listed, deleted = run.call_args_list
     fields          = listed.args[0][listed.args[0].index("--json") + 1].split(",")

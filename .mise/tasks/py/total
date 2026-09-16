@@ -2,4 +2,4 @@
 #MISE alias       = "total"
 #MISE description = "Print the last coverage run's project total as the whole number the README badge reads"
 
-uv run --locked coverage report --format=total --precision=0
+uv run --exact --locked coverage report --format=total --precision=0

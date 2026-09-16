@@ -42,15 +42,14 @@ def summarize(
 ) -> ModuleType:
     """
     Loads the summarize task script with the variables every summary reads
-    set, the step-summary file unset so a render prints to stdout, and the
-    worktree root entered so the template loader resolves its directory.
+    set and the worktree root entered, so the template loader resolves its
+    directory.
     """
     monkeypatch.chdir(pytestconfig.rootpath)
     monkeypatch.setenv("GITHUB_REPOSITORY", "nucapstone/tidemark")
     monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
     monkeypatch.setenv("REF", "main")
     monkeypatch.setenv("SHA", "0123456789abcdef")
-    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     return load_task(".mise/tasks/gha/summarize.py")
 
 

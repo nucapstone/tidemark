@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --locked
+#!/usr/bin/env -S uv run --exact --locked
 # MISE description = "Apply the rulesets and the merge, Actions, and Pages settings"
 """
 Creates or updates every ruleset `.github/rulesets/*.json` declares on the

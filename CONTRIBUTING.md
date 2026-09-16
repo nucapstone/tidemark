@@ -145,7 +145,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | Row | Local alias | What it checks |
 |---|---|---|
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock` and `.mise/mise.lock` match their manifests |
-| `🦈 Audit` | `mise audit` | The Python badge matches `requires-python`, the build backend is pinned exactly, the citation's version, authors, and license match the manifest's, `LICENSE.md` names the manifest's license and authors, repeated action pins agree, the Jinja version the summary task declares matches the one `uv.lock` resolves, the label registry and `.github/release.yml` agree both ways with every hex distinct, the label table above mirrors the registry, every workflow ends on a gate job that waits for every other job and whose name is the check the ruleset requires, no job other than a gate, and no step inside a composite action, writes to the step summary, no action manifest carries a YAML anchor, and every task validates |
+| `🦈 Audit` | `mise audit` | The Python badge matches `requires-python`, the build backend is pinned exactly, the citation's version, authors, and license match the manifest's, `LICENSE.md` names the manifest's license and authors, repeated action pins agree, the Jinja version the summary task declares matches the one `uv.lock` resolves, the label registry and `.github/release.yml` agree both ways with every hex distinct, the label table above mirrors the registry, every workflow ends on a gate job that waits for every other job and whose name is the check the ruleset requires, no job other than a gate, and no step inside a composite action, writes to the step summary, no action manifest carries a YAML anchor, every task validates, and every `uv run` a task invokes opens its arguments on `--exact --locked`, or on `--exact --script` for a script declaring its own dependencies, so a run removes any package its lockfile or its script no longer declares |
 | `🪻 Prose` | `mise check` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml` |
 | `⚓ All Clear` | | The gate, rendering the run summary and failing when any row failed |
@@ -187,7 +187,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 | Kind | Tool | Where it lives |
 |---|---|---|
-| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, and `tests/audit.py`, `tests/prune.py`, and `tests/summarize.py` holding one case per audit check, the cache entries the prune task deletes, and each workflow gate's verdict |
+| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, `tests/audit.py`, `tests/prune.py`, and `tests/summarize.py` holding one case per audit check, the cache entries the prune task deletes, and each workflow gate's verdict, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory or opens a connection outside the `network` mark |
 | Property-based | Hypothesis, under `@given`, on the profiles the table below names | The stage modules, for a contract that holds over every input rather than a chosen few |
 | Snapshot | syrupy, reviewed as a diff when the output changes | `tests/fixtures/<module>/`, holding the CLI help text today as a plain file and the matchup tables as they land |
 | Integration | `pytest` over small fixtures committed beside the tests | The stage modules, once a stage reads real granules and records |
@@ -197,12 +197,16 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 | Piece | Purpose |
 |---|---|
-| `invoke` runner | Runs `tidemark` with the given tokens through a console that writes to one buffer, imported from `tests/common/cli.py` |
+| `invoke` runner | Runs `tidemark` with the given tokens through a console whose output it captures, imported from `tests/common/cli.py` |
 | `data` fixture | Points `tidemark.cache.data` at a temporary directory, so a test fills a data root of its own |
+| `environment` fixture | Clears the shell variables that would let the machine change a result, meaning the ones a console reads before it decides whether to print color and how wide the terminal is, the ones holding a NASA Earthdata login, the file a GitHub Actions runner adds to a run's summary page, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns |
 | `network` mark | A test that reaches a live service |
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
+| Socket guard | `--disable-socket` stops every test from opening a network connection, and a test carrying the `network` mark can reach a live service again through pytest-socket's `enable_socket` mark |
 | Hypothesis profiles | The built-in `ci` profile, which Hypothesis loads on a CI runner, runs two hundred examples with a fixed seed and no deadline, and the `default` profile runs twenty-five locally |
 | Coverage | `pytest-cov` measures the suite in the `🤿 Suite` row, and the `🌊 Pages` workflow publishes `main`'s total for the README's badge after each merge |
+
+`mise test -- --hypothesis-profile=ci` reproduces on a laptop a Hypothesis failure the runner found, because the `ci` profile draws the same examples on every run. The [Hypothesis pytest plugin](https://hypothesis.readthedocs.io/en/latest/reference/integrations.html) loads that profile after `tests/conftest.py` has raised its example count to two hundred, so the laptop runs as many examples as the runner.
 
 A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict each workflow gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
 
