@@ -61,6 +61,17 @@ def load_task(pytestconfig: Config) -> Callable[[str], ModuleType]:
 
 
 @fixture
+def root(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Points `tidemark.cache.data` at `data/` under `tmp_path` and returns
+    `tmp_path`, so the fetched files and the pipeline's cache beside them
+    both sit under one root this test alone writes to.
+    """
+    monkeypatch.setattr("tidemark.cache.data", tmp_path / "data")
+    return tmp_path
+
+
+@fixture
 def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
     """
     Routes every snapshot through the plain-file extension.

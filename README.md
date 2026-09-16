@@ -68,6 +68,12 @@ Each fetch records the request that filled its directory in a `manifest.json` th
 
 A provided file comes from the stakeholder rather than a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. No task reads a provided file yet, and the loader that reads the first one will name the file it expects here.
 
+The steps that turn the fetched files into results run together through `tidemark run`. Each step is a Python function whose arguments name the earlier results it needs, and [Apache Hamilton](https://hamilton.apache.org/) reads those names to work out which step has to run before which. Hamilton also keeps a copy of every result under `.cache/hamilton/`, so a rerun repeats only a step whose code or inputs changed and reuses every other result as it stands. `tidemark cache` lists the file under `.cache/hamilton/` that holds each result, along with the steps the most recent run repeated.
+
+Every setting the analysis depends on is written once in `src/tidemark/config.py`, with a default and a note on where that default comes from. The settings include the box around the Maine coast that the SWOT search covers and the distance from a gauge within which a SWOT measurement is compared against that gauge. To try a different value for a single run, pass it as a flag, such as `--config.radius-m 2000` for a distance of 2 km, and to change it for every run, set it in a `[tool.tidemark]` table in `pyproject.toml`.
+
+No analysis step has been added yet, so `tidemark run` has nothing to compute until the first step is.
+
 ---
 
 ## 🪸 Layout

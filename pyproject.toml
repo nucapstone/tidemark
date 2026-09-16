@@ -4,7 +4,19 @@ requires      = ["hatchling==1.32.0"]
 
 [project]
 authors         = [{ name = "Emma Morse" }, { name = "James Parkington" }]
-dependencies    = ["cyclopts", "earthaccess", "pyjwt"]
+dependencies    = [
+    "apache-hamilton[visualization]",
+    "cyclopts",
+    "earthaccess",
+    "loguru",
+    "packaging",
+    "pandas[parquet]",
+    "pandera",
+    "pydantic",
+    "pydantic-settings",
+    "pygraphviz",
+    "pyjwt"
+]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
 license         = "MIT"
 name            = "tidemark"
@@ -55,7 +67,10 @@ addopts        = [
     "--snapshot-dirname=fixtures"
 ]
 cache_dir      = ".cache/pytest"
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    "ignore:datetime.datetime.utcnow:DeprecationWarning:hamilton.io.utils"
+]
 norecursedirs  = ["common", "fixtures"]
 python_files   = ["*.py"]
 pythonpath     = ["tests"]

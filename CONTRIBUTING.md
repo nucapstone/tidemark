@@ -213,6 +213,7 @@ A change carries its tests in the same pull request as the code, and a figure a 
 - A function takes type hints on its signature, with built-in generics (*`list[int]`, `dict[str, float]`*) over the `typing` equivalents.
 - pandas and numpy are vectorized rather than iterated, assignment goes through `.loc`, and randomness takes an explicit seed through `numpy.random.default_rng`.
 - A hand-rolled loop, transform, or metric is checked against what pandas, numpy, xarray, and pyproj already expose before it lands.
+- A setting the analysis depends on (*the distance from a gauge a measurement has to fall within, the quality a measurement has to meet, the height reference both readings are converted to*) is written once as a field of `PipelineConfig` in `src/tidemark/config.py`, with a default and a docstring naming where that default comes from, rather than as a number typed inside an analysis step. It can then be changed for a single run with a `--config.` flag, or for every run with a `[tool.tidemark]` table.
 - No notebook enters the repository, so prototyping happens in a scratch file that is never committed and the answer lands as a function under `src/tidemark/`.
 - Nothing under `data/` and no credential enters the repository.
 
@@ -220,11 +221,11 @@ A change carries its tests in the same pull request as the code, and a figure a 
 
 ## ⛴️ The Command Line
 
-`tidemark` is a [cyclopts](https://cyclopts.readthedocs.io/) app in `src/tidemark/cli.py`, and every pipeline stage lands as a subcommand on it:
+`tidemark` is a [cyclopts](https://cyclopts.readthedocs.io/) app in `src/tidemark/cli.py`, where each fetch is a subcommand of its own and every analysis step after the fetch is a function that `tidemark run` runs:
 
 | Rule | Shape |
 |---|---|
 | Registration | A typed function decorated with `@app.command`, whose docstring is its help text |
-| Name | One verb, then a noun (*`tidemark fetch swot`, `tidemark match passes`*) |
+| Name | One verb, then the noun it applies to (*`tidemark fetch swot`*), or the verb alone for a command that covers every analysis step at once (*`tidemark run`, `tidemark cache`*) |
 | Parameters | Typed, with defaults, so the help lists each one with its type and the tokens it accepts |
 | Help | `--help` on the app and on every subcommand, and `--version` from the package metadata |
