@@ -1,5 +1,10 @@
 name        : Provision
-description : Install the pinned toolchain through mise off the `.mise/config.toml` pins.
+description : Use mise to install the toolchain that `.mise/config.toml` pins, and restore the caches of the installed tools, of the packages uv downloaded, and of the formatter, saving them again only when the `save` input is `'true'`.
+
+inputs:
+  save:
+    default     : 'false'
+    description : When `'true'`, every cache this action restores is saved again at the end of the job. Only the `🌊 Warm` workflow on `main` passes `'true'`, so pull requests restore the caches without saving any.
 
 runs:
   using: composite
@@ -16,5 +21,37 @@ runs:
     - name : Install mise tools
       uses : jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c
       with:
-        cache   : false
-        version : ${{ steps.mise.outputs.version }}
+        cache_save : ${{ inputs.save == 'true' }}
+        version    : ${{ steps.mise.outputs.version }}
+
+    - name  : Build the key and paths for the uv and formatter caches
+      env   : { LOCK: "${{ hashFiles('uv.lock') }}" }
+      id    : entry
+      shell : bash
+      run   : |
+        [[ -n "$LOCK" ]] || { echo "::error::uv.lock is missing, and the uv cache key is built from its hash"; exit 1; }
+        prefix="uv-$RUNNER_OS-"
+        {
+          echo "key=$prefix$LOCK"
+          echo "fallback=$prefix"
+          echo "paths<<ENTRY"
+          mise x -- uv cache dir --color never
+          mise x -- printenv PROSE_CACHE_DIR
+          echo "ENTRY"
+        } >> "$GITHUB_OUTPUT"
+
+    - name : Restore the uv and formatter caches
+      if   : ${{ inputs.save != 'true' }}
+      uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key          : ${{ steps.entry.outputs.key }}
+        path         : ${{ steps.entry.outputs.paths }}
+        restore-keys : ${{ steps.entry.outputs.fallback }}
+
+    - name : Restore the uv and formatter caches and save them at the end of the job
+      if   : ${{ inputs.save == 'true' }}
+      uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key          : ${{ steps.entry.outputs.key }}
+        path         : ${{ steps.entry.outputs.paths }}
+        restore-keys : ${{ steps.entry.outputs.fallback }}

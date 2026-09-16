@@ -119,6 +119,20 @@ def summarize(
             1,
             "❌ The site did not deploy from",
             id = "pages-build-failed"
+        ),
+        param(
+            "warm",
+            {"prune": {"result": "success", "outputs": {}}, "sweep": {"result": "success", "outputs": {}}},
+            0,
+            "✅ Run [`0123456`]",
+            id = "warm-passed"
+        ),
+        param(
+            "warm",
+            {"prune": {"result": "skipped", "outputs": {}}, "sweep": {"result": "failure", "outputs": {}}},
+            1,
+            "❌ Run [`0123456`]",
+            id = "warm-sweep-failed"
         )
     ]
 )

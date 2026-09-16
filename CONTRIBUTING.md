@@ -152,6 +152,10 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version.
 
+Every row above begins by installing the pinned interpreter and `uv` and then building the environment from `uv.lock`, which takes a few seconds on each row. GitHub Actions can keep those downloads in a cache between runs, but a run restores only a cache that its own branch or `main` saved. A cache saved by one pull request would therefore never be restored by another.
+
+The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a merge that changes the setup action under `.github/actions/`, the workflow itself, the tool pins in `.mise/config.toml`, their checksums in `.mise/mise.lock`, `pyproject.toml`, or `uv.lock`. Each run performs the same full sweep as `mise ci` and then saves the installed tools, the packages `uv` downloaded, and the formatter's cache. Every later pull request restores that copy without saving anything of its own.
+
 ---
 
 ## 🌕 Releasing Every Week
@@ -183,7 +187,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 | Kind | Tool | Where it lives |
 |---|---|---|
-| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, `tests/audit.py` and `tests/summarize.py` holding one case per audit check and each workflow gate's verdict, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory or opens a connection outside the `network` mark |
+| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, `tests/audit.py`, `tests/prune.py`, and `tests/summarize.py` holding one case per audit check, the cache entries the prune task deletes, and each workflow gate's verdict, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory or opens a connection outside the `network` mark |
 | Property-based | Hypothesis, under `@given`, on the profiles the table below names | The stage modules, for a contract that holds over every input rather than a chosen few |
 | Snapshot | syrupy, reviewed as a diff when the output changes | `tests/fixtures/<module>/`, holding the CLI help text today as a plain file and the matchup tables as they land |
 | Integration | `pytest` over small fixtures committed beside the tests | The stage modules, once a stage reads real granules and records |
