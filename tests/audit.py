@@ -29,8 +29,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
     copytree(root / ".github", tmp_path / ".github")
     copytree(root / ".mise" / "tasks", tmp_path / ".mise" / "tasks")
     for name in (
-        "CITATION.cff", "CONTRIBUTING.md", "LICENSE.md",
-        "README.md", "pyproject.toml", "uv.lock"
+        "CITATION.cff", "CONTRIBUTING.md", "LICENSE.md", "README.md", "pyproject.toml"
     ):
         copy(root / name, tmp_path)
     monkeypatch.chdir(tmp_path)

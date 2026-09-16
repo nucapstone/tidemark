@@ -26,13 +26,14 @@ them fails.
 Findings surface as `::error::` annotations naming the divergence or file.
 """
 
-from collections import Counter, defaultdict
-from json        import loads as from_json
-from pathlib     import Path
-from re          import MULTILINE, escape, findall, finditer, fullmatch, search
-from subprocess  import run
-from tomllib     import loads as from_toml
-from yaml        import AnchorToken, safe_dump, safe_load, scan
+from collections        import Counter, defaultdict
+from importlib.metadata import version
+from json               import loads as from_json
+from pathlib            import Path
+from re                 import MULTILINE, escape, findall, finditer, fullmatch, search
+from subprocess         import run
+from tomllib            import loads as from_toml
+from yaml               import AnchorToken, safe_dump, safe_load, scan
 
 
 def action_pins() -> list[tuple[str, str, str]]:
@@ -106,9 +107,11 @@ def gate() -> int:
         for check in rule["parameters"]["required_status_checks"]
     }
 
+    flows = workflows()
+    gates = {jobs["gate"]["name"] for jobs in flows.values() if "gate" in jobs}
+
     failed = 0
-    gates  = set()
-    for path, jobs in workflows().items():
+    for path, jobs in flows.items():
         if "gate" not in jobs:
             annotate(file=path, message="the workflow ends on no gate job")
             failed = 1
@@ -116,8 +119,6 @@ def gate() -> int:
 
         declared = jobs["gate"].get("needs", [])
         waits    = {declared} if isinstance(declared, str) else set(declared)
-        gates.add(jobs["gate"]["name"])
-
         if unwatched := jobs.keys() - waits - {"gate"}:
             annotate(
                 file    = path,
@@ -261,20 +262,13 @@ def parity() -> int:
             " and ".join(author["name"] for author in project["authors"])
         ),
         (
-            "gha/summarize.py jinja2 pin ↔ uv.lock jinja2 version",
+            "gha/summarize.py jinja2 pin ↔ installed jinja2 version",
             extract(
                 message = "the summarize task pins no jinja2 version",
                 pattern = r'jinja2==(\S+?)"',
                 text    = read(".mise/tasks/gha/summarize.py")
             ),
-            next(
-                (
-                    package["version"]
-                    for package in from_toml(read("uv.lock"))["package"]
-                    if package["name"] == "jinja2"
-                ),
-                ""
-            )
+            version("jinja2")
         ),
         *action_pins()
     ]
@@ -346,17 +340,17 @@ def tasks() -> int:
     such as an alias two tasks share or a dependency naming a task that does
     not exist.
     """
-    report = run(
+    validation = run(
         ["mise", "tasks", "validate", "--json"],
         capture_output = True,
         text           = True
     )
-    if not report.stdout:
-        annotate(report.stderr.strip() or "mise tasks validate wrote no report")
+    if not validation.stdout:
+        annotate(validation.stderr.strip() or "mise tasks validate wrote no report")
         raise SystemExit(1)
 
     failed = 0
-    for issue in from_json(report.stdout)["issues"]:
+    for issue in from_json(validation.stdout)["issues"]:
         message = f"{issue['task']}: {issue['message']}"
         if details := issue.get("details"):
             message = f"{message} ({details})"
