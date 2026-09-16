@@ -1,0 +1,7 @@
+## 🌊 Tidemark Pages
+
+{% if succeeded -%}
+{{ check_mark }} Deployed {{ commit_link }} on `{{ ref }}` to *[{{ deploy.url }}]({{ deploy.url }})*.
+{% else -%}
+{{ check_mark }} The site did not deploy from {{ commit_link }} on `{{ ref }}`.
+{% endif %}

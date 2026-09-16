@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --locked
 # MISE alias       = "audit"
-# MISE description = "Audit the pins, the label registry, the manifests, and the tasks"
+# MISE description = "Audit the pins, the registries, the gates, and the task tree"
 """
 Audits repository invariants no other gate covers, exiting nonzero if any of
 them fails.
@@ -12,10 +12,14 @@ them fails.
                registry, every registry label sits in exactly one category,
                every hex is six lowercase hex digits no other label uses, and
                the label table in `CONTRIBUTING.md` mirrors the registry.
-    gate       The status check the main-branch ruleset requires is the
-               name of the gate job every workflow ends on.
+    gate       Every workflow ends on a gate job that waits for every other
+               job in it, and each gate job's name is the status check the
+               main-branch ruleset requires.
     manifests  No composite action manifest carries a YAML anchor, which
                the runner rejects before any step runs.
+    summaries  No job other than a gate, and no step inside a composite
+               action, writes to the step summary, so a run's summary page
+               shows the gate's verdict and nothing else.
     tasks      Every task passes `mise tasks validate`, so no alias is shared
                and no dependency names a task that does not exist.
 
@@ -28,7 +32,7 @@ from pathlib     import Path
 from re          import MULTILINE, escape, findall, finditer, fullmatch, search
 from subprocess  import run
 from tomllib     import loads as from_toml
-from yaml        import AnchorToken, safe_load, scan
+from yaml        import AnchorToken, safe_dump, safe_load, scan
 
 
 def action_pins() -> list[tuple[str, str, str]]:
@@ -90,8 +94,10 @@ def extract(message: str, pattern: str, text: str) -> str:
 
 def gate() -> int:
     """
-    Reports a required status check in the main-branch ruleset that no
-    workflow's gate job carries as its name.
+    Reports a workflow that ends on no gate job, a gate job that does
+    not wait for every other job in its workflow, and any drift in either
+    direction between the status checks the main-branch ruleset requires and
+    the names of the gate jobs.
     """
     required = {
         check["context"]
@@ -99,16 +105,38 @@ def gate() -> int:
         if rule["type"] == "required_status_checks"
         for check in rule["parameters"]["required_status_checks"]
     }
-    gates = {
-        jobs["gate"]["name"]
-        for path in sorted(Path(".github/workflows").glob("*.yml"))
-        if "gate" in (jobs := safe_load(read(path))["jobs"])
-    }
 
-    if missing := required - gates:
-        annotate(f"main.json requires checks no gate job carries: {sorted(missing)}")
-        return 1
-    return 0
+    failed = 0
+    gates  = set()
+    for path, jobs in workflows().items():
+        if "gate" not in jobs:
+            annotate(file=path, message="the workflow ends on no gate job")
+            failed = 1
+            continue
+
+        declared = jobs["gate"].get("needs", [])
+        waits    = {declared} if isinstance(declared, str) else set(declared)
+        gates.add(jobs["gate"]["name"])
+
+        if unwatched := jobs.keys() - waits - {"gate"}:
+            annotate(
+                file    = path,
+                message = f"the gate job does not wait for {sorted(unwatched)}"
+            )
+            failed = 1
+
+    return failed | report(
+        findings = [
+            (
+                required - gates,
+                "main.json requires checks that match no gate job's name"
+            ),
+            (
+                gates - required,
+                "gate job names that main.json does not require as checks"
+            )
+        ]
+    )
 
 
 def labels() -> int:
@@ -153,12 +181,7 @@ def labels() -> int:
         (duplicates(hexes), "label colors shared by more than one label")
     ]
 
-    failed = 0
-    for found, message in findings:
-        if found:
-            annotate(f"{message}: {sorted(found)}")
-            failed = 1
-    return failed
+    return report(findings)
 
 
 def major_minor(value: str) -> str:
@@ -174,7 +197,7 @@ def manifests() -> int:
     runner's manifest parser rejects before any step runs.
     """
     failed = 0
-    for path in sorted(Path(".github/actions").glob("*/action.yml")):
+    for path in manifests_at():
         for token in scan(read(path)):
             if isinstance(token, AnchorToken):
                 annotate(
@@ -185,6 +208,13 @@ def manifests() -> int:
                 )
                 failed = 1
     return failed
+
+
+def manifests_at() -> list[Path]:
+    """
+    Returns every composite action manifest under `.github/actions/`.
+    """
+    return sorted(Path(".github/actions").glob("*/action.yml"))
 
 
 def parity() -> int:
@@ -230,6 +260,22 @@ def parity() -> int:
             ),
             " and ".join(author["name"] for author in project["authors"])
         ),
+        (
+            "gha/summarize.py jinja2 pin ↔ uv.lock jinja2 version",
+            extract(
+                message = "the summarize task pins no jinja2 version",
+                pattern = r'jinja2==(\S+?)"',
+                text    = read(".mise/tasks/gha/summarize.py")
+            ),
+            next(
+                (
+                    package["version"]
+                    for package in from_toml(read("uv.lock"))["package"]
+                    if package["name"] == "jinja2"
+                ),
+                ""
+            )
+        ),
         *action_pins()
     ]
 
@@ -252,6 +298,46 @@ def read(path: str | Path) -> str:
     Returns the text of the file at `path`.
     """
     return Path(path).read_text(encoding="utf-8")
+
+
+def report(findings: list[tuple]) -> int:
+    """
+    Emits an error annotation for each finding whose values are not empty,
+    giving the finding's message followed by those values, and returns one
+    when any finding had values.
+    """
+    failed = 0
+    for found, message in findings:
+        if found:
+            annotate(f"{message}: {sorted(found)}")
+            failed = 1
+    return failed
+
+
+def summaries() -> int:
+    """
+    Reports every job other than a gate, and every composite action, that
+    writes to the step summary. The runner adds whatever such a step writes
+    to the run's summary page, beside the verdict the gate renders.
+    """
+    writers = [
+        (path, f"the {job} job")
+        for path, jobs in workflows().items()
+        for job, spec in jobs.items()
+        if job != "gate" and "GITHUB_STEP_SUMMARY" in safe_dump(spec)
+    ] + [
+        (path, "the action")
+        for path in manifests_at()
+        if "GITHUB_STEP_SUMMARY" in read(path)
+    ]
+
+    for path, subject in writers:
+        annotate(
+            file    = path,
+            message = f"{subject} writes to the step summary, "
+            "which adds a section beside the gate's verdict"
+        )
+    return 1 if writers else 0
 
 
 def tasks() -> int:
@@ -282,6 +368,20 @@ def tasks() -> int:
     return failed
 
 
+def workflows() -> dict[Path, dict]:
+    """
+    Returns the `jobs` mapping of every workflow, keyed by the path of the
+    file it was read from.
+    """
+    return {
+        path: safe_load(read(path))["jobs"]
+        for path in sorted(Path(".github/workflows").iterdir())
+        if path.suffix in {".yaml", ".yml"}
+    }
+
+
 if __name__ == "__main__":
 
-    raise SystemExit(parity() | labels() | gate() | manifests() | tasks())
+    raise SystemExit(
+        parity() | labels() | gate() | manifests() | summaries() | tasks()
+    )

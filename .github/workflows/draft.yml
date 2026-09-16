@@ -3,6 +3,7 @@ run-name    : 🌊 Draft · ${{ github.ref_name }}
 permissions : { contents: read }
 
 env:
+  REF : ${{ github.ref_name }}
   SHA : ${{ github.sha }}
 
 on:
@@ -20,8 +21,13 @@ jobs:
   cut:
     name            : 🌊 Draft
     permissions     : { contents: write }
-    runs-on         : ubuntu-latest
-    timeout-minutes : 15
+    runs-on         : &ubuntu ubuntu-latest
+    timeout-minutes : &timeout 15
+
+    outputs:
+      state   : ${{ steps.cut.outputs.state }}
+      url     : ${{ steps.cut.outputs.url }}
+      version : ${{ steps.cut.outputs.version }}
 
     steps:
       - name : Check out repository
@@ -31,11 +37,22 @@ jobs:
       - name : Cut the draft
         env  : { GH_TOKEN: "${{ github.token }}" }
         id   : cut
-        run  : python3 .mise/tasks/gha/cut.py
+        run  : ./.mise/tasks/gha/cut.py
 
-      - name : Summarize
-        env:
-          DRAFT_STATE : ${{ steps.cut.outputs.state }}
-          DRAFT_URL   : ${{ steps.cut.outputs.url }}
-          VERSION     : ${{ steps.cut.outputs.version }}
-        run  : python3 .mise/tasks/gha/summarize.py draft
+  gate:
+    name            : ⚓ All Clear
+    if              : always()
+    needs           : cut
+    runs-on         : *ubuntu
+    timeout-minutes : *timeout
+
+    steps:
+      - name : Check out repository
+        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name : Provision the toolchain
+        uses : ./.github/actions/provision
+
+      - name : Summarize and gate
+        env  : { NEEDS: "${{ toJSON(needs) }}" }
+        run  : mise run gha:summarize draft

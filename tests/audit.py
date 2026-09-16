@@ -29,7 +29,8 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
     copytree(root / ".github", tmp_path / ".github")
     copytree(root / ".mise" / "tasks", tmp_path / ".mise" / "tasks")
     for name in (
-        "CITATION.cff", "CONTRIBUTING.md", "LICENSE.md", "README.md", "pyproject.toml"
+        "CITATION.cff", "CONTRIBUTING.md", "LICENSE.md",
+        "README.md", "pyproject.toml", "uv.lock"
     ):
         copy(root / name, tmp_path)
     monkeypatch.chdir(tmp_path)
@@ -57,12 +58,65 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             id = "parity-citation-license"
         ),
         param(
+            "parity",
+            ".mise/tasks/gha/summarize.py",
+            r'jinja2==\S+?"',
+            'jinja2==3.0.0"',
+            "jinja2 pin",
+            id = "parity-jinja-pin"
+        ),
+        param(
             "gate",
             ".github/workflows/ci.yml",
             r"⚓ All Clear",
             "⚓ Nearly Clear",
-            "requires checks no gate job carries",
+            "gate job names that main.json does not require as checks",
             id = "gate-renamed"
+        ),
+        param(
+            "gate",
+            ".github/rulesets/main.json",
+            r"⚓ All Clear",
+            "⚓ Nearly Clear",
+            "requires checks that match no gate job's name",
+            id = "gate-context-drift"
+        ),
+        param(
+            "gate",
+            ".github/workflows/pages.yml",
+            r"\n  gate:\n",
+            "\n  landing:\n",
+            "ends on no gate job",
+            id = "gate-missing"
+        ),
+        param(
+            "gate",
+            ".github/workflows/pages.yml",
+            r"needs           : \[build, deploy\]",
+            "needs           : build",
+            "does not wait for",
+            id = "gate-unwatched"
+        ),
+        param(
+            "summaries",
+            ".github/workflows/pages.yml",
+            r"run  : mise run py:coverage\n",
+            "run  : mise run py:coverage -- --cov-report "
+            '"markdown-append:$GITHUB_STEP_SUMMARY"\n',
+            "writes to the step summary",
+            id = "summaries-written"
+        ),
+        param(
+            "summaries",
+            ".github/actions/provision/action.yml",
+            r"    - name : Install mise tools",
+            "    - name  : Note the run\n"
+            "      shell : bash\n"
+            '      run   : echo done >> "$GITHUB_STEP_SUMMARY"\n'
+            "\n"
+            "    - name : Install mise tools",
+            "the action writes to the step summary",
+            id = "summaries-action"
         ),
         param(
             "manifests",
@@ -103,3 +157,23 @@ def test_drift_fails_its_check(
 
     assert getattr(audit, check)() == 1
     assert message in capsys.readouterr().out
+
+
+def test_gate_audits_a_yaml_workflow(
+    audit  : ModuleType,
+    capsys : CaptureFixture[str],
+    tree   : Path
+):
+    """
+    Asserts that the audit reads a workflow whose file ends in `.yaml`,
+    since GitHub runs a workflow file with either extension.
+    """
+    source = tree / ".github/workflows/pages.yml"
+    source.with_suffix(".yaml").write_text(
+        source.read_text(encoding="utf-8").replace("\n  gate:\n", "\n  landing:\n"),
+        encoding = "utf-8"
+    )
+    source.unlink()
+
+    assert audit.gate() == 1
+    assert "ends on no gate job" in capsys.readouterr().out

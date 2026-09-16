@@ -1,0 +1,13 @@
+## 🌊 Tidemark Draft
+
+{% if not succeeded -%}
+{{ check_mark }} The job that cuts the draft failed at {{ commit_link }}.
+{% elif cut.state == "cut" -%}
+{{ check_mark }} Cut [*Tidemark* {{ cut.version }}]({{ cut.url }}) draft from {{ commit_link }}.
+{% elif cut.state == "drafted" -%}
+{{ check_mark }} An existing draft for [*Tidemark* {{ cut.version }}]({{ cut.url }}) was left untouched.
+{% elif cut.state == "published" -%}
+{{ check_mark }} [*Tidemark* {{ cut.version }}]({{ cut.url }}) is already published. No draft cut.
+{% else -%}
+{{ check_mark }} No version bump in {{ commit_link }}. Draft not cut.
+{% endif %}

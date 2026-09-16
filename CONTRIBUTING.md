@@ -144,7 +144,7 @@ The release notes read a pull request's labels in the order `.github/release.yml
 | Row | Local alias | What it checks |
 |---|---|---|
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock` and `.mise/mise.lock` match their manifests |
-| `🦈 Audit` | `mise audit` | The Python badge matches `requires-python`, the build backend is pinned exactly, the citation's version, authors, and license match the manifest's, `LICENSE.md` names the manifest's license and authors, repeated action pins agree, the label registry and `.github/release.yml` agree both ways with every hex distinct, the label table above mirrors the registry, the required check names a gate job, no action manifest carries a YAML anchor, and every task validates |
+| `🦈 Audit` | `mise audit` | The Python badge matches `requires-python`, the build backend is pinned exactly, the citation's version, authors, and license match the manifest's, `LICENSE.md` names the manifest's license and authors, repeated action pins agree, the Jinja version the summary task declares matches the one `uv.lock` resolves, the label registry and `.github/release.yml` agree both ways with every hex distinct, the label table above mirrors the registry, every workflow ends on a gate job that waits for every other job and whose name is the check the ruleset requires, no job other than a gate, and no step inside a composite action, writes to the step summary, no action manifest carries a YAML anchor, and every task validates |
 | `🪻 Prose` | `mise check` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml` |
 | `⚓ All Clear` | | The gate, rendering the run summary and failing when any row failed |
@@ -182,7 +182,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 | Kind | Tool | Where it lives |
 |---|---|---|
-| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, and `tests/audit.py` and `tests/summarize.py` holding one case per audit check and the CI gate's verdict |
+| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, and `tests/audit.py` and `tests/summarize.py` holding one case per audit check and each workflow gate's verdict |
 | Property-based | Hypothesis, under `@given`, on the profiles the table below names | The stage modules, for a contract that holds over every input rather than a chosen few |
 | Snapshot | syrupy, reviewed as a diff when the output changes | `tests/fixtures/<module>/`, holding the CLI help text today as a plain file and the matchup tables as they land |
 | Integration | `pytest` over small fixtures committed beside the tests | The stage modules, once a stage reads real granules and records |
@@ -198,7 +198,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | Hypothesis profiles | The built-in `ci` profile, which Hypothesis loads on a CI runner, runs two hundred examples with a fixed seed and no deadline, and the `default` profile runs twenty-five locally |
 | Coverage | `pytest-cov` measures the suite in the `🤿 Suite` row, and the `🌊 Pages` workflow publishes `main`'s total for the README's badge after each merge |
 
-A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict the CI gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
+A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict each workflow gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
 
 A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/figures/`, where the repository view renders it now and the Pages site renders it once the site's build joins the `🌊 Pages` workflow.
 
