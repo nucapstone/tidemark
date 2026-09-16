@@ -33,17 +33,15 @@ def unsigned(claims: dict[str, int]) -> str:
     return encode(claims, algorithm="none", key="")
 
 
-def test_clean_empties_the_data_root(tmp_path: Path):
+def test_clean_empties_the_data_root(data: Path):
     """
     Asserts that `tidemark clean`, which the `data:clean` task runs, exits
     zero and removes a fetched directory from `data/`.
     """
-    (tmp_path / "swot").mkdir()
+    (data / "swot").mkdir()
 
-    with patch("tidemark.cache.data", tmp_path):
-        assert invoke("clean").code == 0
-
-    assert list(tmp_path.iterdir()) == []
+    assert invoke("clean").code == 0
+    assert list(data.iterdir()) == []
 
 
 def test_help_text(snapshot: SnapshotAssertion):

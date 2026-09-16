@@ -28,25 +28,23 @@ def test_directories_resolve_under_the_repository_data_root(
     assert Source(name).directory == pytestconfig.rootpath / "data" / name
 
 
-def test_clean_leaves_only_the_provided_files(monkeypatch: MonkeyPatch, tmp_path: Path):
+def test_clean_leaves_only_the_provided_files(data: Path):
     """
     Asserts that `clean` removes every fetched directory and stray file
     under `data/`, leaving `data/provided/` and `.gitkeep` in place.
     """
-    monkeypatch.setattr("tidemark.cache.data", tmp_path)
     for name in [".gitkeep", "provided/survey.csv", "stray.txt", "swot/pass.nc"]:
-        (tmp_path / name).parent.mkdir(exist_ok=True, parents=True)
-        (tmp_path / name).touch()
+        (data / name).parent.mkdir(exist_ok=True, parents=True)
+        (data / name).touch()
     clean()
 
-    assert {path.relative_to(tmp_path).as_posix() for path in tmp_path.rglob("*")} == {
+    assert {path.relative_to(data).as_posix() for path in data.rglob("*")} == {
         ".gitkeep", "provided", "provided/survey.csv"
     }
 
 
 def test_clean_unlinks_a_linked_directory(
-    monkeypatch      : MonkeyPatch,
-    tmp_path         : Path,
+    data             : Path,
     tmp_path_factory : TempPathFactory
 ):
     """
@@ -55,11 +53,10 @@ def test_clean_unlinks_a_linked_directory(
     """
     external = tmp_path_factory.mktemp("external")
     (external / "pass.nc").touch()
-    (tmp_path / "swot").symlink_to(external)
-    monkeypatch.setattr("tidemark.cache.data", tmp_path)
+    (data / "swot").symlink_to(external)
     clean()
 
-    assert list(tmp_path.iterdir()) == []
+    assert list(data.iterdir()) == []
     assert (external / "pass.nc").exists()
 
 

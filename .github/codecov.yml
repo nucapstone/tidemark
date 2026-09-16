@@ -1,9 +1,0 @@
-comment: false
-
-coverage:
-  status:
-    patch: &targets
-      default:
-        target: 95%
-
-    project: *targets

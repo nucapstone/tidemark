@@ -2,7 +2,7 @@
 <img src="docs/assets/title.svg" alt="tidemark" width="640">
 
 [![Python](docs/assets/badges/python.svg)![3.14+](https://img.shields.io/badge/3.14+-5069ad?style=for-the-badge)](https://www.python.org/)
-[![Coverage](docs/assets/badges/coverage.svg)![percent](https://img.shields.io/codecov/c/github/nucapstone/tidemark?style=for-the-badge&label=&color=5069ad)](https://codecov.io/gh/nucapstone/tidemark)
+[![Coverage](docs/assets/badges/coverage.svg)![percent](https://img.shields.io/badge/dynamic/json?url=https://nucapstone.github.io/tidemark/coverage.json&query=%24&suffix=%25&style=for-the-badge&label=&color=5069ad)](https://github.com/nucapstone/tidemark/actions/workflows/pages.yml?query=branch%3Amain)
 [![Docs](docs/assets/badges/docs.svg)![Docs](https://img.shields.io/badge/Docs-5069ad?style=for-the-badge)](https://nucapstone.github.io/tidemark/)
 
 </div>
@@ -74,7 +74,7 @@ A provided file comes from the stakeholder rather than a public service, so a pe
 
 ```
 tidemark/
-├── .github/            Workflows, the label and ruleset registries, release-notes categories, Codecov config
+├── .github/            Workflows, the label and ruleset registries, and the release-notes categories
 ├── .mise/              Tool pins and the task tree mise runs
 ├── data/               Fetched and stakeholder-provided inputs, gitignored
 ├── docs/               The public-facing site, written to be served by GitHub Pages
@@ -94,11 +94,12 @@ tidemark/
 |---|---|
 | `mise ci` | The full local sweep every pull request must pass |
 | `mise test` | The test suite |
-| `mise coverage` | The suite under coverage, writing `.cache/coverage/lcov.info` |
+| `mise coverage` | The suite under coverage, failing when the project total falls below 95% |
+| `mise total` | The last coverage run's project total, the whole number the badge above shows |
 | `mise format` | Rewrites the Python source to the house style |
 | `mise check` | Reports every rewrite the formatter would make and every lint finding |
 | `mise relock` | Re-resolves `uv.lock` and `.mise/mise.lock` after a manifest edit |
-| `mise audit` | Checks the pins, the label registry, the action manifests, and the task tree for drift |
+| `mise audit` | Checks the pins, the citation and the license against the manifest, the label registry, the action manifests, and the task tree for drift |
 
 `CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
 
@@ -106,4 +107,4 @@ tidemark/
 
 ## 🐚 Attribution
 
-*Tidemark* is written by Emma Morse and James Parkington as a DS 5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Philip Bogden, with Dr. Hannah Baranes of the Coastal Dynamics Lab at the Gulf of Maine Research Institute as the stakeholder. SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). `CITATION.cff` carries the citation.
+*Tidemark* is written by Emma Morse and James Parkington as a DS 5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Philip Bogden, with Dr. Hannah Baranes of the Coastal Dynamics Lab at the Gulf of Maine Research Institute as the stakeholder. SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.
