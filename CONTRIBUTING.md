@@ -18,10 +18,11 @@
 
 ## 🎒 Setting Up
 
-The Quickstart in `README.md` covers installing mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs, so a teammate follows it once and then keeps the conventions below.
+The Quickstart in `README.md` covers installing mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs. A teammate follows it once, including the `mise doctor project` run that reports what their own machine still lacks, and then keeps the conventions below.
 
 | Convention | Rule |
 |---|---|
+| Diagnostics | `mise doctor project` runs the checks that `.mise/config.toml` declares under `[doctor.checks]`, which the Quickstart in `README.md` describes. A stage that later needs something else from the machine, such as the geoid grid the datum transform will read, adds its own check under `[doctor.checks]` in the same pull request as the code that reads it, and describes what the check confirms in the Quickstart's paragraph on `mise doctor project`. No workflow runs these checks, because a runner holds no NASA Earthdata login, and a check that reaches a live service would fail a pull request whenever that service is down |
 | Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so `.cache/pytest`, `.cache/coverage`, `.cache/prose`, `.cache/pycache`, and `.cache/hypothesis` are the only cache directories in the tree |
 | Environment | Every command runs through its mise task or `mise x --`, which applies the `[env]` block, so `uv` builds `.venv` from `uv.lock` on the interpreter mise pins |
 | Data | Nothing under `data/` is committed and no credential enters the repository, with the README's Data section naming each source's directory and what `mise run data:clean` removes |
@@ -144,7 +145,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | Row | Local alias | What it checks |
 |---|---|---|
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock` and `.mise/mise.lock` match their manifests |
-| `🦈 Audit` | `mise audit` | The Python badge matches `requires-python`, the build backend is pinned exactly, the citation's version, authors, and license match the manifest's, `LICENSE.md` names the manifest's license and authors, repeated action pins agree, the label registry and `.github/release.yml` agree both ways with every hex distinct, the label table above mirrors the registry, the required check names a gate job, no action manifest carries a YAML anchor, every task validates, and every `uv run` a task invokes opens its arguments on `--exact --locked`, so a run removes any package `uv.lock` no longer declares |
+| `🦈 Audit` | `mise audit` | The Python badge matches `requires-python`, the build backend is pinned exactly, the citation's version, authors, and license match the manifest's, `LICENSE.md` names the manifest's license and authors, repeated action pins agree, the Jinja version the summary task declares matches the one `uv.lock` resolves, the label registry and `.github/release.yml` agree both ways with every hex distinct, the label table above mirrors the registry, every workflow ends on a gate job that waits for every other job and whose name is the check the ruleset requires, no job other than a gate, and no step inside a composite action, writes to the step summary, no action manifest carries a YAML anchor, every task validates, and every `uv run` a task invokes opens its arguments on `--exact --locked`, or on `--exact --script` for a script declaring its own dependencies, so a run removes any package its lockfile or its script no longer declares |
 | `🪻 Prose` | `mise check` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml` |
 | `⚓ All Clear` | | The gate, rendering the run summary and failing when any row failed |
@@ -182,7 +183,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 | Kind | Tool | Where it lives |
 |---|---|---|
-| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, `tests/audit.py` and `tests/summarize.py` holding one case per audit check and the CI gate's verdict, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory or opens a connection outside the `network` mark |
+| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, `tests/audit.py` and `tests/summarize.py` holding one case per audit check and each workflow gate's verdict, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory or opens a connection outside the `network` mark |
 | Property-based | Hypothesis, under `@given`, on the profiles the table below names | The stage modules, for a contract that holds over every input rather than a chosen few |
 | Snapshot | syrupy, reviewed as a diff when the output changes | `tests/fixtures/<module>/`, holding the CLI help text today as a plain file and the matchup tables as they land |
 | Integration | `pytest` over small fixtures committed beside the tests | The stage modules, once a stage reads real granules and records |
@@ -194,7 +195,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 |---|---|
 | `invoke` runner | Runs `tidemark` with the given tokens through a console that writes to one buffer, imported from `tests/common/cli.py` |
 | `data` fixture | Points `tidemark.cache.data` at a temporary directory, so a test fills a data root of its own |
-| `environment` fixture | Clears the shell variables that would let the machine change a result, meaning the ones a console reads before it decides whether to print color and how wide the terminal is, the ones holding a NASA Earthdata login, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns |
+| `environment` fixture | Clears the shell variables that would let the machine change a result, meaning the ones a console reads before it decides whether to print color and how wide the terminal is, the ones holding a NASA Earthdata login, the file a GitHub Actions runner adds to a run's summary page, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns |
 | `network` mark | A test that reaches a live service |
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
 | Socket guard | `--disable-socket` stops every test from opening a network connection, and a test carrying the `network` mark can reach a live service again through pytest-socket's `enable_socket` mark |
@@ -203,7 +204,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 `mise test -- --hypothesis-profile=ci` reproduces on a laptop a Hypothesis failure the runner found, because the `ci` profile draws the same examples on every run. The [Hypothesis pytest plugin](https://hypothesis.readthedocs.io/en/latest/reference/integrations.html) loads that profile after `tests/conftest.py` has raised its example count to two hundred, so the laptop runs as many examples as the runner.
 
-A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict the CI gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
+A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict each workflow gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
 
 A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/figures/`, where the repository view renders it now and the Pages site renders it once the site's build joins the `🌊 Pages` workflow.
 

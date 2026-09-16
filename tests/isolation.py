@@ -54,9 +54,9 @@ def test_home_is_an_empty_directory():
 @fixture(
     params = [
         "CLICOLOR", "COLORTERM", "COLUMNS", "EARTHDATA_PASSWORD",
-        "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "FORCE_COLOR", "LINES",
-        "NETRC", "NO_COLOR", "TTY_COMPATIBLE", "TTY_INTERACTIVE",
-        "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
+        "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "FORCE_COLOR", "GITHUB_STEP_SUMMARY",
+        "LINES", "NETRC", "NO_COLOR", "TTY_COMPATIBLE",
+        "TTY_INTERACTIVE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
     ],
     scope = "module"
 )
@@ -77,8 +77,9 @@ def test_the_shell_carries_no_variable_that_changes_a_result(name: str):
     """
     Asserts that none of these variables reaches a test, covering the ones
     a console reads before it decides whether to print color and how wide
-    the terminal is, the ones that hold a NASA Earthdata login, and the ones
-    naming where a tool keeps its configuration, data, and state.
+    the terminal is, the ones that hold a NASA Earthdata login, the file a
+    GitHub Actions runner adds to a run's summary page, and the ones naming
+    where a tool keeps its configuration, data, and state.
     """
     assert name not in environ
 

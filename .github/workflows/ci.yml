@@ -40,7 +40,8 @@ jobs:
         name : Check out repository
         uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name : Provision the toolchain
+      - &provision
+        name : Provision the toolchain
         uses : ./.github/actions/provision
 
       - name : ${{ matrix.command }}
@@ -56,6 +57,8 @@ jobs:
     steps:
       - *checkout
 
+      - *provision
+
       - name : Summarize and gate
         env  : { NEEDS: "${{ toJSON(needs) }}" }
-        run  : python3 .mise/tasks/gha/summarize.py ci
+        run  : mise run gha:summarize ci
