@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --locked
+#!/usr/bin/env -S uv run --exact --locked
 # MISE description = "Sync the GitHub labels to the registry at `.github/labels.toml`"
 """
 Creates or updates every label `.github/labels.toml` declares on the

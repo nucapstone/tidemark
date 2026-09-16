@@ -21,6 +21,14 @@ def cut(state: str, result: str = "success") -> dict:
     return {"cut": {"outputs": outputs, "result": result}}
 
 
+def jobs(**results: str) -> dict:
+    """
+    Returns a `needs` context holding one job per keyword, each finished
+    with the result its value names and declaring no outputs.
+    """
+    return {job: {"result": result, "outputs": {}} for job, result in results.items()}
+
+
 def pages(build: str, deploy: str) -> dict:
     """
     Returns a `needs` context whose `build` job finished with `build`
@@ -28,10 +36,7 @@ def pages(build: str, deploy: str) -> dict:
     `deploy`.
     """
     address = {"url": "https://nucapstone.github.io/tidemark/"}
-    return {
-        "build"  : {"result": build, "outputs": {}},
-        "deploy" : {"outputs": address, "result": deploy}
-    }
+    return jobs(build=build) | {"deploy": {"outputs": address, "result": deploy}}
 
 
 @fixture
@@ -42,15 +47,14 @@ def summarize(
 ) -> ModuleType:
     """
     Loads the summarize task script with the variables every summary reads
-    set, the step-summary file unset so a render prints to stdout, and the
-    worktree root entered so the template loader resolves its directory.
+    set and the worktree root entered, so the template loader resolves its
+    directory.
     """
     monkeypatch.chdir(pytestconfig.rootpath)
     monkeypatch.setenv("GITHUB_REPOSITORY", "nucapstone/tidemark")
     monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
     monkeypatch.setenv("REF", "main")
     monkeypatch.setenv("SHA", "0123456789abcdef")
-    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     return load_task(".mise/tasks/gha/summarize.py")
 
 
@@ -59,14 +63,14 @@ def summarize(
     [
         param(
             "ci",
-            {"check": {"result": "success", "outputs": {}}},
+            jobs(check="success"),
             0,
             "✅ Run [`0123456`]",
             id = "ci-passed"
         ),
         param(
             "ci",
-            {"check": {"result": "failure", "outputs": {}}},
+            jobs(check="failure"),
             1,
             "❌ Run [`0123456`]",
             id = "ci-failed"
@@ -119,6 +123,20 @@ def summarize(
             1,
             "❌ The site did not deploy from",
             id = "pages-build-failed"
+        ),
+        param(
+            "warm",
+            jobs(prune="success", sweep="success"),
+            0,
+            "✅ Run [`0123456`]",
+            id = "warm-passed"
+        ),
+        param(
+            "warm",
+            jobs(prune="skipped", sweep="failure"),
+            1,
+            "❌ Run [`0123456`]",
+            id = "warm-sweep-failed"
         )
     ]
 )
@@ -153,7 +171,7 @@ def test_summary_appends_to_the_step_summary_file(
     """
     page = tmp_path / "summary.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
-    monkeypatch.setenv("NEEDS", dumps({"check": {"result": "success", "outputs": {}}}))
+    monkeypatch.setenv("NEEDS", dumps(jobs(check="success")))
 
     assert summarize.gate("ci") == 0
     assert "✅ Run [`0123456`]" in page.read_text(encoding="utf-8")

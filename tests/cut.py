@@ -38,7 +38,6 @@ def cut(
         encoding = "utf-8"
     )
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
 
     def load(releases: list[dict]) -> ModuleType:
         """

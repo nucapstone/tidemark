@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --locked
+#!/usr/bin/env -S uv run --exact --locked
 # MISE alias       = "audit"
 # MISE description = "Audit the pins, the registries, the gates, and the task tree"
 """
@@ -20,6 +20,10 @@ them fails.
     summaries  No job other than a gate, and no step inside a composite
                action, writes to the step summary, so a run's summary page
                shows the gate's verdict and nothing else.
+    syncs      Every `uv run` a task invokes opens its arguments on
+               `--exact --locked`, or on `--exact --script` for a script
+               declaring its own dependencies, so no run keeps a package
+               its lockfile or its script no longer declares.
     tasks      Every task passes `mise tasks validate`, so no alias is shared
                and no dependency names a task that does not exist.
 
@@ -323,6 +327,35 @@ def summaries() -> Iterator[str]:
         )
 
 
+def syncs() -> Iterator[str]:
+    """
+    Yields an annotation for every `uv run` a task invokes, in its shebang
+    or its body, whose arguments do not open on `--exact --locked`, or on
+    `--exact --script` for a script declaring its own dependencies. That
+    covers a run missing a flag and a run placing one after the command,
+    where uv passes the flag on to that command.
+
+    A script takes `--exact` without `--locked`, because `--locked` on
+    a script requires a lockfile beside it, and `--exact` alone removes
+    a package the script's inline metadata no longer declares from the
+    environment uv keeps for that script.
+    """
+    for path in filter(Path.is_file, sorted(Path(".mise/tasks").rglob("*"))):
+        for number, line in enumerate(read(path).splitlines(), start=1):
+            # The anchor keeps the match on an invocation rather than on a
+            # mention of one in a docstring or an annotation.
+            if fullmatch(
+                r"(?:#!/usr/bin/env -S )?uv run (?!--exact --(?:locked|script)).*",
+                line
+            ):
+                yield annotation(
+                    file    = path,
+                    line    = number,
+                    message = "runs uv without --exact --locked or --exact --script "
+                    "as its first arguments"
+                )
+
+
 def tasks() -> Iterator[str]:
     """
     Yields an annotation for every error `mise tasks validate` finds across
@@ -364,7 +397,11 @@ def workflows() -> dict[Path, dict]:
 
 if __name__ == "__main__":
 
-    errors = [*parity(), *labels(), *gate(), *manifests(), *summaries(), *tasks()]
+    errors = [
+        error
+        for check in (parity, labels, gate, manifests, summaries, syncs, tasks)
+        for error in check()
+    ]
     for error in errors:
         print(error)
     raise SystemExit(1 if errors else 0)
