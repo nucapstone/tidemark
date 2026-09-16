@@ -17,7 +17,8 @@ or `denied`), and `url=` to `$GITHUB_OUTPUT` when it is set and to stdout
 otherwise, with the denial on stderr as an annotation.
 """
 
-from json       import loads as from_json
+from contextlib import nullcontext
+from json       import dumps, loads as from_json
 from os         import environ
 from pathlib    import Path
 from subprocess import check_output
@@ -46,11 +47,9 @@ def emit(*lines: str):
     """
     Appends `lines` to `$GITHUB_OUTPUT`, or prints them when it is unset.
     """
-    if path := environ.get("GITHUB_OUTPUT"):
-        with open(path, "a", encoding="utf-8") as output:
-            print(*lines, file=output, sep="\n")
-    else:
-        print(*lines, sep="\n")
+    path = environ.get("GITHUB_OUTPUT")
+    with open(path, "a", encoding="utf-8") if path else nullcontext() as output:
+        print(*lines, file=output, sep="\n")
 
 
 def existing(version: str) -> list[dict]:
@@ -66,14 +65,11 @@ def existing(version: str) -> list[dict]:
         "--paginate",  # `gh` returns one page of 30 releases by default
         "repos/{owner}/{repo}/releases",
         "--jq",
-        ".[] | {body, draft, tag_name, url: .html_url}"
+        # GitHub reports a release carrying no notes with a null body.
+        f".[] | select(.tag_name == {dumps(version)}) "
+        '| {body: (.body // ""), draft, url: .html_url}'
     )
-    # GitHub reports a release carrying no notes with a null body.
-    return [
-        release | {"body": release["body"] or ""}
-        for release in map(from_json, listing.splitlines())
-        if release["tag_name"] == version
-    ]
+    return list(map(from_json, listing.splitlines()))
 
 
 def gh(*args: str) -> str:

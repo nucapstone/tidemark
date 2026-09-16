@@ -185,7 +185,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 |---|---|---|
 | Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, `tests/audit.py` holding one case per audit check, `tests/cut.py` holding whether `🌊 Draft` creates, refreshes, or denies the draft for the releases the repository already carries, and `tests/summarize.py` holding each workflow gate's verdict |
 | Property-based | Hypothesis, under `@given`, on the profiles the table below names | The stage modules, for a contract that holds over every input rather than a chosen few |
-| Snapshot | syrupy, reviewed as a diff when the output changes | `tests/fixtures/<module>/`, holding the CLI help text today as a plain file and the matchup tables as they land |
+| Snapshot | syrupy, reviewed as a diff when the output changes | `tests/fixtures/<module>/`, holding the CLI help text and the `gh` commands each `🌊 Draft` path runs as plain files today, and the matchup tables as they land |
 | Integration | `pytest` over small fixtures committed beside the tests | The stage modules, once a stage reads real granules and records |
 | Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, and the NOAA CO-OPS API | Marked `network`, run alone with `mise test -- -m network` before a release and deselected from every other run |
 | End-to-end | The pipeline tasks from a fresh clone | The tasks the README names, run before a release |
