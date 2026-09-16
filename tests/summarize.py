@@ -1,76 +1,159 @@
 """
-Pins the verdict each summary exits with, loading the summarize task and
-reading the status `render_ci` and `render_draft` return beside the line
-each one prints.
+Pins the verdict each workflow gate exits with and the sentence its template
+renders. Each case sets the `needs` context a gate reads, then checks the
+status `gate` returns beside the line it prints.
 """
 
 from collections.abc import Callable
 from json            import dumps
-from pytest          import CaptureFixture, MonkeyPatch, fixture, mark
+from pathlib         import Path
+from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
 from types           import ModuleType
+
+
+def cut(state: str, result: str = "success") -> dict:
+    """
+    Returns a `needs` context whose `cut` job reported `state` for version
+    0.2.0 and finished with `result`.
+    """
+    release = "https://github.com/nucapstone/tidemark/releases/tag/0.2.0"
+    outputs = {"state": state, "url": release, "version": "0.2.0"}
+    return {"cut": {"outputs": outputs, "result": result}}
+
+
+def pages(build: str, deploy: str) -> dict:
+    """
+    Returns a `needs` context whose `build` job finished with `build`
+    and whose `deploy` job, naming the published address, finished with
+    `deploy`.
+    """
+    address = {"url": "https://nucapstone.github.io/tidemark/"}
+    return {
+        "build"  : {"result": build, "outputs": {}},
+        "deploy" : {"outputs": address, "result": deploy}
+    }
 
 
 @fixture
 def summarize(
-    load_task   : Callable[[str], ModuleType],
-    monkeypatch : MonkeyPatch
+    load_task    : Callable[[str], ModuleType],
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config
 ) -> ModuleType:
     """
-    Loads the summarize task script with the commit variables the CI summary
-    reads set and the step-summary file unset, so a render prints to stdout.
+    Loads the summarize task script with the variables every summary reads
+    set, the step-summary file unset so a render prints to stdout, and the
+    worktree root entered so the template loader resolves its directory.
     """
+    monkeypatch.chdir(pytestconfig.rootpath)
     monkeypatch.setenv("GITHUB_REPOSITORY", "nucapstone/tidemark")
     monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
+    monkeypatch.setenv("REF", "main")
     monkeypatch.setenv("SHA", "0123456789abcdef")
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     return load_task(".mise/tasks/gha/summarize.py")
 
 
-@mark.parametrize("result, code, glyph", [("success", 0, "✅"), ("failure", 1, "❌")])
-def test_ci_summary_carries_the_matrix_verdict(
-    capsys      : CaptureFixture[str],
-    code        : int,
-    glyph       : str,
-    monkeypatch : MonkeyPatch,
-    result      : str,
-    summarize   : ModuleType
-):
-    """
-    Asserts that the CI summary returns the matrix result as its status and
-    marks the run with the matching glyph and its short commit.
-    """
-    monkeypatch.setenv("NEEDS", dumps({"check": {"result": result}}))
-    monkeypatch.setenv("REF", "main")
-
-    assert summarize.render_ci() == code
-    assert f"{glyph} Run [`0123456`]" in capsys.readouterr().out
-
-
 @mark.parametrize(
-    "state, code, phrase",
+    "workflow, needs, code, sentence",
     [
-        ("created", 0, "Created the"),
-        ("refreshed", 0, "Refreshed the"),
-        ("denied", 1, "already published"),
-        ("", 1, "before it could create, refresh, or deny")
+        param(
+            "ci",
+            {"check": {"result": "success", "outputs": {}}},
+            0,
+            "✅ Run [`0123456`]",
+            id = "ci-passed"
+        ),
+        param(
+            "ci",
+            {"check": {"result": "failure", "outputs": {}}},
+            1,
+            "❌ Run [`0123456`]",
+            id = "ci-failed"
+        ),
+        param(
+            "draft",
+            cut("created"),
+            0,
+            "✅ Created the [*Tidemark* 0.2.0]",
+            id = "draft-created"
+        ),
+        param(
+            "draft",
+            cut("refreshed"),
+            0,
+            "✅ Refreshed the [*Tidemark* 0.2.0]",
+            id = "draft-refreshed"
+        ),
+        param(
+            "draft",
+            cut("denied", result="failure"),
+            1,
+            "is already published, so this run changed no release",
+            id = "draft-denied"
+        ),
+        param(
+            "draft",
+            cut("", result="failure"),
+            1,
+            "❌ The job that cuts the draft failed at [`0123456`]",
+            id = "draft-failed"
+        ),
+        param(
+            "pages",
+            pages("success", "success"),
+            0,
+            "✅ Deployed [`0123456`]",
+            id = "pages-deployed"
+        ),
+        param(
+            "pages",
+            pages("success", "failure"),
+            1,
+            "❌ The site did not deploy from",
+            id = "pages-deploy-failed"
+        ),
+        param(
+            "pages",
+            pages("failure", "skipped"),
+            1,
+            "❌ The site did not deploy from",
+            id = "pages-build-failed"
+        )
     ]
 )
-def test_draft_summary_names_the_path_the_cut_took(
+def test_gate_renders_the_outcome_and_exits_with_the_verdict(
     capsys      : CaptureFixture[str],
     code        : int,
     monkeypatch : MonkeyPatch,
-    phrase      : str,
-    state       : str,
-    summarize   : ModuleType
+    needs       : dict,
+    sentence    : str,
+    summarize   : ModuleType,
+    workflow    : str
 ):
     """
-    Asserts that the Draft summary names which of the create, refresh, and
-    deny paths the cut took and returns nonzero for the deny path and for a
-    run that reached none of them.
+    Asserts that each gate returns the verdict of the jobs it waited on and
+    renders the sentence its template holds for that outcome.
     """
-    monkeypatch.setenv("DRAFT_STATE", state)
-    monkeypatch.setenv("DRAFT_URL", "https://example.invalid/draft")
-    monkeypatch.setenv("VERSION", "0.2.0")
+    monkeypatch.setenv("NEEDS", dumps(needs))
 
-    assert summarize.render_draft() == code
-    assert phrase in capsys.readouterr().out
+    assert summarize.gate(workflow) == code
+    assert sentence in capsys.readouterr().out
+
+
+def test_summary_appends_to_the_step_summary_file(
+    monkeypatch : MonkeyPatch,
+    summarize   : ModuleType,
+    tmp_path    : Path
+):
+    """
+    Asserts that rendering a summary appends it to the file that
+    `$GITHUB_STEP_SUMMARY` names rather than printing it, which is how a
+    gate's verdict appears on the run's summary page.
+    """
+    page = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
+    monkeypatch.setenv("NEEDS", dumps({"check": {"result": "success", "outputs": {}}}))
+
+    assert summarize.gate("ci") == 0
+    assert "✅ Run [`0123456`]" in page.read_text(encoding="utf-8")

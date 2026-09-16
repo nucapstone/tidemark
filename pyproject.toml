@@ -18,6 +18,9 @@ tidemark = "tidemark.cli:app"
 dev = [
     "coverage",
     "hypothesis",
+    "jinja2",
+    "more-itertools",
+    "packaging",
     "prose-formatter",
     "pytest",
     "pytest-cov",
