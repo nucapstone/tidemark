@@ -1,0 +1,77 @@
+name        : 🌊 Warm
+run-name    : 🌊 Warm · ${{ github.ref_name }}
+permissions : { contents: read }
+
+env:
+  REF : ${{ github.ref_name }}
+  SHA : ${{ github.sha }}
+
+on:
+  push:
+    branches : [main]
+    paths:
+      - .github/actions/**
+      - .github/workflows/warm.yml
+      - .mise/config.toml
+      - .mise/mise.lock
+      - pyproject.toml
+      - uv.lock
+
+  workflow_dispatch:
+
+concurrency:
+  cancel-in-progress : false
+  group              : ${{ github.workflow }}
+
+jobs:
+  sweep:
+    name            : 🧽 Sweep
+    runs-on         : &ubuntu ubuntu-latest
+    timeout-minutes : &timeout 15
+
+    steps:
+      - &checkout
+        name : Check out repository
+        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name : Provision the toolchain
+        uses : ./.github/actions/provision
+        with : { save: 'true' }
+
+      - name : Run the full sweep
+        run  : mise run repo:ci
+
+      - name : Prune the uv cache before the job saves it
+        run  : mise x -- uv cache prune --ci
+
+  prune:
+    name            : 🧹 Prune
+    needs           : sweep
+    permissions     : { actions: write, contents: read }
+    runs-on         : *ubuntu
+    timeout-minutes : *timeout
+
+    steps:
+      - *checkout
+
+      - name              : Delete the cache entries that newer entries have replaced
+        continue-on-error : true
+        env               : { GH_TOKEN: "${{ github.token }}" }
+        run               : python3 .mise/tasks/gha/prune.py
+
+  gate:
+    name            : ⚓ All Clear
+    if              : always()
+    needs           : [prune, sweep]
+    runs-on         : *ubuntu
+    timeout-minutes : *timeout
+
+    steps:
+      - *checkout
+
+      - name : Provision the toolchain
+        uses : ./.github/actions/provision
+
+      - name : Summarize and gate
+        env  : { NEEDS: "${{ toJSON(needs) }}" }
+        run  : mise run gha:summarize warm

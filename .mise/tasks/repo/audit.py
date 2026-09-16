@@ -1,6 +1,6 @@
-#!/usr/bin/env -S uv run --locked
+#!/usr/bin/env -S uv run --exact --locked
 # MISE alias       = "audit"
-# MISE description = "Audit the pins, the label registry, the manifests, and the tasks"
+# MISE description = "Audit the pins, the registries, the gates, and the task tree"
 """
 Audits repository invariants no other gate covers, exiting nonzero if any of
 them fails.
@@ -13,23 +13,35 @@ them fails.
                every hex is six lowercase hex digits no other label uses, and
                the label table in `.github/CONTRIBUTING.md` mirrors the
                registry.
-    gate       The status check the main-branch ruleset requires is the
-               name of the gate job every workflow ends on.
+    gate       Every workflow ends on a gate job that waits for every other
+               job in it, and each gate job's name is the status check the
+               main-branch ruleset requires.
     manifests  No composite action manifest carries a YAML anchor, which
                the runner rejects before any step runs.
+    summaries  No job other than a gate, and no step inside a composite
+               action, writes to the step summary, so a run's summary page
+               shows the gate's verdict and nothing else.
+    syncs      Every `uv run` a task invokes opens its arguments on
+               `--exact --locked`, or on `--exact --script` for a script
+               declaring its own dependencies, so no run keeps a package
+               its lockfile or its script no longer declares.
     tasks      Every task passes `mise tasks validate`, so no alias is shared
                and no dependency names a task that does not exist.
 
 Findings surface as `::error::` annotations naming the divergence or file.
 """
 
-from collections import Counter, defaultdict
-from json        import loads as from_json
-from pathlib     import Path
-from re          import MULTILINE, findall, finditer, fullmatch, search
-from subprocess  import run
-from tomllib     import loads as from_toml
-from yaml        import AnchorToken, safe_load, scan
+from collections        import defaultdict
+from collections.abc    import Iterator
+from importlib.metadata import version
+from json               import loads as from_json
+from more_itertools     import always_iterable, duplicates_everseen
+from packaging          import requirements
+from pathlib            import Path
+from re                 import MULTILINE, findall, finditer, fullmatch, search
+from subprocess         import run
+from tomllib            import loads as from_toml
+from yaml               import AnchorToken, safe_dump, safe_load, scan
 
 
 def action_pins() -> list[tuple[str, str, str]]:
@@ -50,37 +62,33 @@ def action_pins() -> list[tuple[str, str, str]]:
     ]
 
 
-def annotate(message: str, **location):
+def annotation(message: str, **location) -> str:
     """
-    Emits a GitHub Actions error annotation, locating it to a file and line
-    when `location` is given.
+    Returns a GitHub Actions error annotation for `message`, locating it to
+    a file and line when `location` is given.
     """
     props = ",".join(f"{key}={value}" for key, value in location.items())
-    print(f"::error {props}::{message}" if props else f"::error::{message}")
-
-
-def duplicates(items: list[str]) -> set[str]:
-    """
-    Returns every value that appears in `items` more than once.
-    """
-    return {item for item, count in Counter(items).items() if count > 1}
+    return f"::error {props}::{message}" if props else f"::error::{message}"
 
 
 def extract(message: str, pattern: str, text: str) -> str:
     """
-    Returns the first capture of `pattern` in `text`, or annotates `message`
-    and returns an empty string when nothing matches.
+    Returns the first capture of `pattern` in `text`, or prints an
+    annotation naming `message` and returns an empty string when nothing
+    matches.
     """
     if match := search(pattern, text):
         return match[1]
-    annotate(message)
+    print(annotation(message))
     return ""
 
 
-def gate() -> int:
+def gate() -> Iterator[str]:
     """
-    Reports a required status check in the main-branch ruleset that no
-    workflow's gate job carries as its name.
+    Yields an annotation for a workflow that ends on no gate job, a gate job
+    that does not wait for every other job in its workflow, and any drift
+    in either direction between the status checks the main-branch ruleset
+    requires and the names of the gate jobs.
     """
     required = {
         check["context"]
@@ -88,28 +96,47 @@ def gate() -> int:
         if rule["type"] == "required_status_checks"
         for check in rule["parameters"]["required_status_checks"]
     }
-    gates = {
-        jobs["gate"]["name"]
-        for path in sorted(Path(".github/workflows").glob("*.yml"))
-        if "gate" in (jobs := safe_load(read(path))["jobs"])
-    }
+    flows = workflows()
+    gates = {jobs["gate"]["name"] for jobs in flows.values() if "gate" in jobs}
 
-    if missing := required - gates:
-        annotate(f"main.json requires checks no gate job carries: {sorted(missing)}")
-        return 1
-    return 0
+    for path, jobs in flows.items():
+        if "gate" not in jobs:
+            yield annotation("the workflow ends on no gate job", file=path)
+            continue
+
+        waits = set(always_iterable(jobs["gate"].get("needs")))
+        if unwatched := jobs.keys() - waits - {"gate"}:
+            yield annotation(
+                message = f"the gate job does not wait for {sorted(unwatched)}",
+                file    = path
+            )
+
+    yield from report(
+        findings = [
+            (
+                required - gates,
+                "main.json requires checks that match no gate job's name"
+            ),
+            (
+                gates - required,
+                "gate job names that main.json does not require as checks"
+            )
+        ]
+    )
 
 
-def labels() -> int:
+def labels() -> Iterator[str]:
     """
-    Reports every drift between the label registry at `.github/labels.toml`,
-    the release-notes categories, and the label table in
-    `.github/CONTRIBUTING.md`, covering a category label the registry does
-    not declare, a registry label in no category or in more than one, a hex
-    that is malformed or shared, and a table row that names or describes a
-    label differently from the registry.
+    Yields an annotation for every drift between the label registry at
+    `.github/labels.toml`, the release-notes categories, and the label table
+    in `.github/CONTRIBUTING.md`, covering a category label the registry
+    does not declare, a registry label in no category or in more than one, a
+    hex that is malformed or shared, and a table row that names or describes
+    a label differently from the registry.
     """
-    registry = from_toml(read(".github/labels.toml"))["labels"]
+    catalog  = ".github/labels.toml"
+    guide    = ".github/CONTRIBUTING.md"
+    registry = from_toml(read(catalog))["labels"]
     declared = {label["name"] for label in registry}
     named    = [
         label
@@ -119,68 +146,76 @@ def labels() -> int:
         for label in category["labels"]
         if label != "*"
     ]
-    section = extract(
-        message = ".github/CONTRIBUTING.md carries no Picking Up an Issue section",
+    categorized = set(named)
+    section     = extract(
+        message = f"{guide} carries no Picking Up an Issue section",
         pattern = r"(?s)Picking Up an Issue\n(.*?)\n---",
-        text    = read(".github/CONTRIBUTING.md")
+        text    = read(guide)
     )
     mirrored     = dict(findall(r"^\| `([^`]+)` \| ([^|]+?) \|$", section, MULTILINE))
     descriptions = {label["name"]: label["description"] for label in registry}
     hexes        = [label["color"] for label in registry]
     findings     = [
-        (set(named) - declared, "release.yml names labels the registry lacks"),
-        (declared - set(named), "registry labels in no release.yml category"),
-        (duplicates(named), "labels in more than one release.yml category"),
+        (categorized - declared, "release.yml names labels the registry lacks"),
+        (declared - categorized, "registry labels in no release.yml category"),
+        (
+            set(duplicates_everseen(named)),
+            "labels in more than one release.yml category"
+        ),
         (
             mirrored.items() ^ descriptions.items(),
-            ".github/CONTRIBUTING.md label rows that differ from .github/labels.toml"
+            f"{guide} label rows that differ from {catalog}"
         ),
         (
             [color for color in hexes if not fullmatch(r"[0-9a-f]{6}", color)],
             "label colors that are not six lowercase hex digits"
         ),
-        (duplicates(hexes), "label colors shared by more than one label")
+        (set(duplicates_everseen(hexes)), "label colors shared by more than one label")
     ]
 
-    failed = 0
-    for found, message in findings:
-        if found:
-            annotate(f"{message}: {sorted(found)}")
-            failed = 1
-    return failed
+    yield from report(findings)
 
 
 def major_minor(value: str) -> str:
     """
-    Returns `<major>.<minor>` from any string carrying a SemVer head.
+    Returns the first `<major>.<minor>` version number in `value`.
     """
     return extract(f"cannot parse major.minor from {value!r}", r"(\d+\.\d+)", value)
 
 
-def manifests() -> int:
+def manifests() -> Iterator[str]:
     """
-    Reports every YAML anchor in a composite action manifest, which the
-    runner's manifest parser rejects before any step runs.
+    Yields an annotation for every YAML anchor in a composite action
+    manifest, which the runner's manifest parser rejects before any step
+    runs.
     """
-    failed = 0
-    for path in sorted(Path(".github/actions").glob("*/action.yml")):
+    for path in manifests_at():
         for token in scan(read(path)):
             if isinstance(token, AnchorToken):
-                annotate(
+                yield annotation(
                     file    = path,
                     line    = token.start_mark.line + 1,
                     message = "the runner rejects a YAML anchor in an action manifest, "
                     f"so remove {token.value!r}"
                 )
-                failed = 1
-    return failed
 
 
-def parity() -> int:
+def manifests_at() -> list[Path]:
     """
-    Reports every cross-config pin or shared declaration that has drifted
-    from its pair, and a hatchling build requirement that is not an exact
-    pin.
+    Returns every composite action manifest under `.github/actions/`.
+    """
+    return sorted(Path(".github/actions").glob("*/action.yml"))
+
+
+def parity() -> Iterator[str]:
+    """
+    Yields an annotation for every cross-config pin or shared declaration
+    that has drifted from its pair, and a hatchling build requirement that
+    is not an exact pin.
+
+    The title of `LICENSE.md` is compared with the manifest's license
+    followed by `License`, which is SPDX's full name for the MIT license the
+    manifest declares.
     """
     manifest = from_toml(read("pyproject.toml"))
     project  = manifest["project"]
@@ -219,7 +254,7 @@ def parity() -> int:
         (
             "LICENSE.md title ↔ pyproject.toml license",
             notice.partition("\n")[0],
-            f"{project['license']} License"  # SPDX's full name for MIT
+            f"{project['license']} License"
         ),
         (
             "LICENSE.md copyright holders ↔ pyproject.toml authors",
@@ -230,21 +265,26 @@ def parity() -> int:
             ),
             " and ".join(author["name"] for author in project["authors"])
         ),
+        (
+            "gha/summarize.py jinja2 pin ↔ installed jinja2 version",
+            extract(
+                message = "the summarize task pins no jinja2 version",
+                pattern = r'jinja2==(\S+?)"',
+                text    = read(".mise/tasks/gha/summarize.py")
+            ),
+            version("jinja2")
+        ),
         *action_pins()
     ]
 
-    failed = 0
     if not any(
-        fullmatch(r"hatchling\s*==\s*\S+", requirement)
-        for requirement in manifest["build-system"]["requires"]
+        pin.name == "hatchling" and [spec.operator for spec in pin.specifier] == ["=="]
+        for pin in map(requirements.Requirement, manifest["build-system"]["requires"])
     ):
-        annotate("no build-system requirement pins hatchling exactly")
-        failed = 1
+        yield annotation("no build-system requirement pins hatchling exactly")
     for label, left, right in pairs:
         if left != right:
-            annotate(f"parity mismatch in {label}: {left!r} vs {right!r}")
-            failed = 1
-    return failed
+            yield annotation(f"parity mismatch in {label}: {left!r} vs {right!r}")
 
 
 def read(path: str | Path) -> str:
@@ -254,34 +294,117 @@ def read(path: str | Path) -> str:
     return Path(path).read_text(encoding="utf-8")
 
 
-def tasks() -> int:
+def report(findings: list[tuple]) -> Iterator[str]:
     """
-    Reports every error `mise tasks validate` finds across the task tree,
-    such as an alias two tasks share or a dependency naming a task that does
-    not exist.
+    Yields an annotation for each finding whose values are not empty, giving
+    the finding's message followed by those values.
     """
-    report = run(
+    for found, message in findings:
+        if found:
+            yield annotation(f"{message}: {sorted(found)}")
+
+
+def summaries() -> Iterator[str]:
+    """
+    Yields an annotation for every job other than a gate, and every
+    composite action, that writes to the step summary. The runner adds
+    whatever such a step writes to the run's summary page, beside the
+    verdict the gate renders.
+    """
+    writers = [
+        (path, f"the {job} job")
+        for path, jobs in workflows().items()
+        for job, spec in jobs.items()
+        if job != "gate" and "GITHUB_STEP_SUMMARY" in safe_dump(spec)
+    ] + [
+        (path, "the action")
+        for path in manifests_at()
+        if "GITHUB_STEP_SUMMARY" in read(path)
+    ]
+
+    for path, subject in writers:
+        yield annotation(
+            file    = path,
+            message = f"{subject} writes to the step summary, "
+            "which adds a section beside the gate's verdict"
+        )
+
+
+def syncs() -> Iterator[str]:
+    """
+    Yields an annotation for every `uv run` a task invokes, in its shebang
+    or its body, whose arguments do not open on `--exact --locked`, or on
+    `--exact --script` for a script declaring its own dependencies. That
+    covers a run missing a flag and a run placing one after the command,
+    where uv passes the flag on to that command.
+
+    A script takes `--exact` without `--locked`, because `--locked` on
+    a script requires a lockfile beside it, and `--exact` alone removes
+    a package the script's inline metadata no longer declares from the
+    environment uv keeps for that script.
+    """
+    for path in filter(Path.is_file, sorted(Path(".mise/tasks").rglob("*"))):
+        for number, line in enumerate(read(path).splitlines(), start=1):
+            # The anchor keeps the match on an invocation rather than on a
+            # mention of one in a docstring or an annotation.
+            if fullmatch(
+                r"(?:#!/usr/bin/env -S )?uv run (?!--exact --(?:locked|script)).*",
+                line
+            ):
+                yield annotation(
+                    file    = path,
+                    line    = number,
+                    message = "runs uv without --exact --locked or --exact --script "
+                    "as its first arguments"
+                )
+
+
+def tasks() -> Iterator[str]:
+    """
+    Yields an annotation for every error `mise tasks validate` finds across
+    the task tree, such as an alias two tasks share or a dependency naming a
+    task that does not exist, and prints each warning it finds.
+    """
+    validation = run(
         ["mise", "tasks", "validate", "--json"],
         capture_output = True,
         text           = True
     )
-    if not report.stdout:
-        annotate(report.stderr.strip() or "mise tasks validate wrote no report")
-        raise SystemExit(1)
+    if not validation.stdout:
+        yield annotation(
+            message = validation.stderr.strip() or "mise tasks validate wrote no report"
+        )
+        return
 
-    failed = 0
-    for issue in from_json(report.stdout)["issues"]:
+    for issue in from_json(validation.stdout)["issues"]:
         message = f"{issue['task']}: {issue['message']}"
         if details := issue.get("details"):
             message = f"{message} ({details})"
         if issue["severity"] == "error":
-            annotate(message)
-            failed = 1
+            yield annotation(message)
         else:
             print(f"::warning::{message}")
-    return failed
+
+
+def workflows() -> dict[Path, dict]:
+    """
+    Returns the `jobs` mapping of every workflow, keyed by the path of the
+    file it was read from.
+    """
+    return {
+        path: safe_load(read(path))["jobs"]
+        for path in sorted(Path(".github/workflows").iterdir())
+        if path.suffix in {".yaml", ".yml"}
+    }
 
 
 if __name__ == "__main__":
 
-    raise SystemExit(parity() | labels() | gate() | manifests() | tasks())
+    errors = [
+        error
+        for check in (parity, labels, gate, manifests, summaries, syncs, tasks)
+        for error in check()
+    ]
+    for error in errors:
+        print(error)
+    raise SystemExit(1 if errors else 0)

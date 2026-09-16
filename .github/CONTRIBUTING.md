@@ -18,10 +18,11 @@
 
 ## 🎒 Setting Up
 
-The Quickstart in `.github/README.md` covers installing mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs, so a teammate follows it once and then keeps the conventions below.
+The Quickstart in `.github/README.md` covers installing mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs. A teammate follows it once, including the `mise doctor project` run that reports what their own machine still lacks, and then keeps the conventions below.
 
 | Convention | Rule |
 |---|---|
+| Diagnostics | `mise doctor project` runs the checks that `.mise/config.toml` declares under `[doctor.checks]`, which the Quickstart in `.github/README.md` describes. A stage that later needs something else from the machine, such as the geoid grid the datum transform will read, adds its own check under `[doctor.checks]` in the same pull request as the code that reads it, and describes what the check confirms in the Quickstart's paragraph on `mise doctor project`. No workflow runs these checks, because a runner holds no NASA Earthdata login, and a check that reaches a live service would fail a pull request whenever that service is down |
 | Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so `.cache/pytest`, `.cache/coverage`, `.cache/prose`, `.cache/pycache`, and `.cache/hypothesis` are the only cache directories in the tree |
 | Environment | Every command runs through its mise task or `mise x --`, which applies the `[env]` block, so `uv` builds `.venv` from `uv.lock` on the interpreter mise pins |
 | Data | Nothing under `data/` is committed and no credential enters the repository, with the README's Data section naming each source's directory and what `mise run data:clean` removes |
@@ -144,12 +145,16 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | Row | Local alias | What it checks |
 |---|---|---|
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock` and `.mise/mise.lock` match their manifests |
-| `🦈 Audit` | `mise audit` | The Python badge matches `requires-python`, the build backend is pinned exactly, the citation's version, authors, license, and repository address match the manifest's, `LICENSE.md` names the manifest's license and authors, repeated action pins agree, the label registry and `.github/release.yml` agree both ways with every hex distinct, the label table above mirrors the registry, the required check names a gate job, no action manifest carries a YAML anchor, and every task validates |
+| `🦈 Audit` | `mise audit` | The Python badge matches `requires-python`, the build backend is pinned exactly, the citation's version, authors, license, and repository address match the manifest's, `LICENSE.md` names the manifest's license and authors, repeated action pins agree, the Jinja version the summary task declares matches the one `uv.lock` resolves, the label registry and `.github/release.yml` agree both ways with every hex distinct, the label table above mirrors the registry, every workflow ends on a gate job that waits for every other job and whose name is the check the ruleset requires, no job other than a gate, and no step inside a composite action, writes to the step summary, no action manifest carries a YAML anchor, every task validates, and every `uv run` a task invokes opens its arguments on `--exact --locked`, or on `--exact --script` for a script declaring its own dependencies, so a run removes any package its lockfile or its script no longer declares |
 | `🪻 Prose` | `mise check` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml` |
 | `⚓ All Clear` | | The gate, rendering the run summary and failing when any row failed |
 
 After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version.
+
+Every row above begins by installing the pinned interpreter and `uv` and then building the environment from `uv.lock`, which takes a few seconds on each row. GitHub Actions can keep those downloads in a cache between runs, but a run restores only a cache that its own branch or `main` saved. A cache saved by one pull request would therefore never be restored by another.
+
+The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a merge that changes the setup action under `.github/actions/`, the workflow itself, the tool pins in `.mise/config.toml`, their checksums in `.mise/mise.lock`, `pyproject.toml`, or `uv.lock`. Each run performs the same full sweep as `mise ci` and then saves the installed tools, the packages `uv` downloaded, and the formatter's cache. Every later pull request restores that copy without saving anything of its own.
 
 ---
 
@@ -161,8 +166,8 @@ A release ships once a week ahead of the Thursday class and carries whatever mer
 2. Bump `[project].version` in `pyproject.toml` to `<version>`.
 3. Run `mise relock`, so `uv.lock` records the new version, and then `mise ci`.
 4. Commit the bump as `chore(build): bump version to <version>` and open `[N] Finalize <version> release` with the `⛵ tooling` label, `N` being the issue that tracks the release.
-5. Squash-merge the pull request. The merge to `main` fires the `🌊 Draft` workflow, which reads the version change and cuts a draft release at that commit with the week's pull requests already grouped by the categories in `.github/release.yml`.
-6. Open the draft, write two or three sentences of context above the generated list naming what the week delivered, and publish it. Publishing lands the bare-semver tag (*`0.2.0`*), which the tag ruleset then keeps from moving or being deleted.
+5. Squash-merge the pull request. Every merge to `main` fires the `🌊 Draft` workflow, which creates the draft for the version in `pyproject.toml` when no release carries that version. When a draft already carries it, the workflow rewrites that draft's notes so the list covers every pull request merged since the last published release, and when the version is already published, it fails the run and names the version bump as the fix. The notes are grouped by the categories in `.github/release.yml`, and the draft records `main` as the place its tag will be written, so publishing writes the tag at whatever `main` holds at that moment.
+6. Open the draft, write two or three sentences of context above the generated list naming what the week delivered, and publish it. Anything written above that list stays in place after a later merge, because the `🌊 Draft` run that merge fires replaces only the list beneath it. Publishing lands the bare-semver tag (*`0.2.0`*), which the tag ruleset then keeps from moving or being deleted.
 7. Close the milestone and open the next one, named for the next minor line, with a description that opens on one line saying what the release is and then carries a `### 🌊 Tidings` header over one sentence per issue it holds, each opening on the deliverable and ending on what the rest of the project gets from it.
 8. Present the release in class from its notes.
 
@@ -182,9 +187,9 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 | Kind | Tool | Where it lives |
 |---|---|---|
-| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, and `tests/audit.py` and `tests/summarize.py` holding one case per audit check and the CI gate's verdict |
+| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, `tests/audit.py`, `tests/cut.py`, `tests/prune.py`, and `tests/summarize.py` holding one case per audit check, whether `🌊 Draft` creates, refreshes, or denies the draft for the releases the repository already carries, the cache entries the prune task deletes, and each workflow gate's verdict, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory or opens a connection outside the `network` mark |
 | Property-based | Hypothesis, under `@given`, on the profiles the table below names | The stage modules, for a contract that holds over every input rather than a chosen few |
-| Snapshot | syrupy, reviewed as a diff when the output changes | `tests/fixtures/<module>/`, holding the CLI help text today as a plain file and the matchup tables as they land |
+| Snapshot | syrupy, reviewed as a diff when the output changes | `tests/fixtures/<module>/`, holding the CLI help text and the `gh` commands each `🌊 Draft` path runs as plain files today, and the matchup tables as they land |
 | Integration | `pytest` over small fixtures committed beside the tests | The stage modules, once a stage reads real granules and records |
 | Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, and the NOAA CO-OPS API | Marked `network`, run alone with `mise test -- -m network` before a release and deselected from every other run |
 | End-to-end | The pipeline tasks from a fresh clone | The tasks the README names, run before a release |
@@ -192,14 +197,18 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 | Piece | Purpose |
 |---|---|
-| `invoke` runner | Runs `tidemark` with the given tokens through a console that writes to one buffer, imported from `tests/common/cli.py` |
+| `invoke` runner | Runs `tidemark` with the given tokens through a console whose output it captures, imported from `tests/common/cli.py` |
 | `data` fixture | Points `tidemark.cache.data` at a temporary directory, so a test fills a data root of its own |
+| `environment` fixture | Clears the shell variables that would let the machine change a result, meaning the ones a console reads before it decides whether to print color and how wide the terminal is, the ones holding a NASA Earthdata login, the files a GitHub Actions runner collects a step's outputs and a run's summary page from, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns |
 | `network` mark | A test that reaches a live service |
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
+| Socket guard | `--disable-socket` stops every test from opening a network connection, and a test carrying the `network` mark can reach a live service again through pytest-socket's `enable_socket` mark |
 | Hypothesis profiles | The built-in `ci` profile, which Hypothesis loads on a CI runner, runs two hundred examples with a fixed seed and no deadline, and the `default` profile runs twenty-five locally |
 | Coverage | `pytest-cov` measures the suite in the `🤿 Suite` row, and the `🌊 Pages` workflow publishes `main`'s total for the README's badge after each merge |
 
-A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict the CI gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
+`mise test -- --hypothesis-profile=ci` reproduces on a laptop a Hypothesis failure the runner found, because the `ci` profile draws the same examples on every run. The [Hypothesis pytest plugin](https://hypothesis.readthedocs.io/en/latest/reference/integrations.html) loads that profile after `tests/conftest.py` has raised its example count to two hundred, so the laptop runs as many examples as the runner.
+
+A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict each workflow gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
 
 A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/figures/`, where the repository view renders it now and the Pages site renders it once the site's build joins the `🌊 Pages` workflow.
 
