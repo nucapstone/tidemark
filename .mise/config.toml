@@ -1,4 +1,52 @@
-min_version = "2026.9.1"
+min_version = "2026.9.6"
+
+[doctor.checks.clone]
+description = "The clone carries its full history rather than a shallow copy of it"
+hint        = "Run `git fetch --unshallow origin` to download the rest of the history, which a push needs before it can be accepted."
+run         = '''test "$(git rev-parse --is-shallow-repository)" = false'''
+timeout     = "5s"
+
+[doctor.checks.coops]
+description = "The NOAA CO-OPS Data API answers, so a fetch can read the reference gauge records"
+hint        = "Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning the fetch."
+run         = "curl --fail --max-time 10 --output /dev/null --silent https://api.tidesandcurrents.noaa.gov/api/prod/"
+timeout     = "15s"
+
+[doctor.checks.earthdata]
+description = "A NASA Earthdata login is available and has not expired"
+hint        = "Run `mise run data:login` to save a login to `~/.netrc`, once the `urs` and `venv` checks pass, since a failure in either one fails this check too."
+run         = ".venv/bin/tidemark login --check"
+timeout     = "30s"
+
+[doctor.checks.erddap]
+description = "The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauge records"
+hint        = "Check https://data.neracoos.org/erddap/status.html for an outage before rerunning the fetch."
+run         = "curl --fail --max-time 10 --output /dev/null --silent https://data.neracoos.org/erddap/index.html"
+timeout     = "15s"
+
+[doctor.checks.harmony]
+description = "Harmony answers, so a fetch can cut a SWOT pass down to the box around the gauges"
+hint        = "Check https://podaac.jpl.nasa.gov/ for an outage at the archive that runs the subsetter, then try again."
+run         = "curl --fail --max-time 10 --output /dev/null --silent https://harmony.earthdata.nasa.gov/versions"
+timeout     = "15s"
+
+[doctor.checks.lockfile]
+description = "`uv.lock` resolves the dependencies `pyproject.toml` declares"
+hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest."
+run         = "uv lock --check"
+timeout     = "30s"
+
+[doctor.checks.urs]
+description = "Earthdata Login answers, so a fetch can get the token it needs"
+hint        = "Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch."
+run         = "curl --fail --max-time 10 --output /dev/null --silent https://urs.earthdata.nasa.gov/"
+timeout     = "15s"
+
+[doctor.checks.venv]
+description = "`.venv` runs the interpreter `.mise/config.toml` pins"
+hint        = "Run `mise x -- uv sync`, which builds `.venv` on the interpreter mise pins."
+run         = '''test "$(.venv/bin/python -c "import sys; print(sys.base_prefix)")" = "$(python -c "import sys; print(sys.prefix)")"'''
+timeout     = "10s"
 
 [env]
 HYPOTHESIS_STORAGE_DIRECTORY = "{{config_root}}/.cache/hypothesis"

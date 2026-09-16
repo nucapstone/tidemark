@@ -38,10 +38,15 @@ SWOT observes a given stretch of coast only when the satellite passes overhead, 
 git clone https://github.com/nucapstone/tidemark.git
 cd tidemark
 mise install
+mise doctor project
 uv run tidemark
 ```
 
-`uv run` syncs the environment from `uv.lock` before it runs the command, so no separate install step exists. Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
+`uv run` syncs the environment from `uv.lock` before it runs the command, so no separate install step exists.
+
+`mise doctor project` runs one check for each thing a clone needs beyond the interpreter and `uv`, and prints a pass or a failure for each one. It confirms that `.venv` was built on the interpreter mise pins rather than on a copy of Python that `uv` downloaded for itself, that `uv.lock` still resolves what `pyproject.toml` declares, and that the clone carries its full history rather than a shallow copy of it. It also confirms that a NASA Earthdata login is available and has not expired, and that each of the services a fetch reaches is answering. Every failure names the command that supplies what is missing. The checks only read the machine, installing nothing and changing nothing, so the Earthdata check fails on a fresh clone until the login described below is saved.
+
+Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
 
 ---
 
@@ -75,7 +80,7 @@ A provided file comes from the stakeholder rather than a public service, so a pe
 ```
 tidemark/
 ├── .github/            Workflows, the label and ruleset registries, and the release-notes categories
-├── .mise/              Tool pins and the task tree mise runs
+├── .mise/              Tool pins, the doctor checks, and the task tree mise runs
 ├── data/               Fetched and stakeholder-provided inputs, gitignored
 ├── docs/               The public-facing site, written to be served by GitHub Pages
 │   └── figures/        Committed figures the site and the report embed

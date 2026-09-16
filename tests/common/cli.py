@@ -18,6 +18,14 @@ class CliRun:
     code   : int
     output : str
 
+    @property
+    def unwrapped(self) -> str:
+        """
+        Returns the output with the console's line breaks collapsed, so a
+        test compares against one line whatever width it was wrapped to.
+        """
+        return " ".join(self.output.split())
+
 
 def invoke(*argv: str) -> CliRun:
     """
