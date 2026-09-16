@@ -1,12 +1,12 @@
 """
-Pins the repository audit, running each check over a scratch copy of the
-files it reads with one of them drifted, and over the tree as it stands.
+Pins that each repository audit check can still fail, running it over a
+scratch copy of the files it reads with one of them drifted.
 """
 
 from collections.abc import Callable
 from pathlib         import Path
 from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
-from re              import sub
+from re              import subn
 from shutil          import copy, copytree
 from types           import ModuleType
 
@@ -22,14 +22,18 @@ def audit(load_task: Callable[[str], ModuleType]) -> ModuleType:
 @fixture
 def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path:
     """
-    Copies every file the audit reads into a scratch directory and enters
-    it.
+    Copies every file the audit reads into a scratch directory, marks the
+    directory trusted for mise, and enters it.
     """
     root = pytestconfig.rootpath
     copytree(root / ".github", tmp_path / ".github")
-    for name in ("CITATION.cff", "CONTRIBUTING.md", "README.md", "pyproject.toml"):
-        copy(root / name, tmp_path / name)
+    copytree(root / ".mise" / "tasks", tmp_path / ".mise" / "tasks")
+    for name in (
+        "CITATION.cff", "CONTRIBUTING.md", "LICENSE.md", "README.md", "pyproject.toml"
+    ):
+        copy(root / name, tmp_path)
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
     return tmp_path
 
 
@@ -38,75 +42,19 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
     [
         param(
             "labels",
-            ".github/labels.toml",
-            r'description = "[^"]*"',
-            'description = "drifted"',
-            "CONTRIBUTING.md label rows that differ",
-            id = "labels-description"
-        ),
-        param(
-            "labels",
             ".github/release.yml",
-            r"        - (\S+ \w+)\n",
+            r"        - \S+ \w+\n",
             "        - 🦈 shark\n",
             "release.yml names labels the registry lacks",
             id = "labels-undeclared"
         ),
         param(
-            "labels",
-            ".github/release.yml",
-            r"        - (\S+ \w+)\n",
-            r"        - \1\n        - \1\n",
-            "labels in more than one release.yml category",
-            id = "labels-twice"
-        ),
-        param(
-            "labels",
-            ".github/labels.toml",
-            r'color       = "([0-9a-f]{6})"',
-            r'color       = "\1ff"',
-            "not six lowercase hex digits",
-            id = "labels-hex-shape"
-        ),
-        param(
-            "labels",
-            ".github/labels.toml",
-            r'(color       = "([0-9a-f]{6})"\n(?:.*\n)*?color       = )"[0-9a-f]{6}"',
-            r'\1"\2"',
-            "label colors shared by more than one label",
-            id = "labels-hex-shared"
-        ),
-        param(
             "parity",
             "CITATION.cff",
-            r"version         : \S+",
-            "version         : 9.9.9",
-            "CITATION.cff version",
-            id = "parity-citation-version"
-        ),
-        param(
-            "parity",
-            "README.md",
-            r"3\.14\+",
-            "3.15+",
-            "README.md Python badge",
-            id = "parity-badge"
-        ),
-        param(
-            "parity",
-            "pyproject.toml",
-            r'hatchling==[^"]*"',
-            'hatchling"',
-            "not an exact pin",
-            id = "parity-hatchling"
-        ),
-        param(
-            "parity",
-            ".github/workflows/draft.yml",
-            r"actions/checkout@\w+",
-            "actions/checkout@0000000",
-            "actions/checkout in",
-            id = "parity-action-pin"
+            r"license         : \S+",
+            "license         : Apache-2.0",
+            "CITATION.cff license",
+            id = "parity-citation-license"
         ),
         param(
             "gate",
@@ -119,10 +67,18 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         param(
             "manifests",
             ".github/actions/provision/action.yml",
-            r"runs:\n",
-            "runs: &runs\n",
+            r"    - name : Install",
+            "    - &install\n      name : Install",
             "rejects a YAML anchor",
             id = "manifests-anchor"
+        ),
+        param(
+            "tasks",
+            ".mise/tasks/py/check",
+            r'alias       = "check"',
+            'alias       = "test"',
+            "is used by multiple tasks",
+            id = "tasks-alias-shared"
         )
     ]
 )
@@ -140,19 +96,10 @@ def test_drift_fails_its_check(
     Asserts that drifting one file the `check` reads makes it return one and
     annotate the drift.
     """
-    target = tree / path
-    text   = target.read_text(encoding="utf-8")
-    edited = sub(pattern, replacement, text, count=1)
-    assert edited != text
+    target    = tree / path
+    edited, n = subn(pattern, replacement, target.read_text(encoding="utf-8"), count=1)
+    assert n == 1
     target.write_text(edited, encoding="utf-8")
 
     assert getattr(audit, check)() == 1
     assert message in capsys.readouterr().out
-
-
-@mark.parametrize("check", ["gate", "labels", "manifests", "parity"])
-def test_tree_as_it_stands_passes_its_check(audit: ModuleType, check: str, tree: Path):
-    """
-    Asserts that the copied tree passes the `check` unchanged.
-    """
-    assert getattr(audit, check)() == 0

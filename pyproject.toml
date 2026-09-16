@@ -6,6 +6,7 @@ requires      = ["hatchling==1.32.0"]
 authors         = [{ name = "Emma Morse" }, { name = "James Parkington" }]
 dependencies    = ["cyclopts"]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
+license         = "MIT"
 name            = "tidemark"
 requires-python = ">=3.14"
 version         = "0.1.0"
@@ -47,7 +48,13 @@ target-version = "3.14"
 first-party = ["tidemark"]
 
 [tool.pytest]
-addopts        = ["--import-mode=importlib", "-m", "not network", "-ra"]
+addopts        = [
+    "--import-mode=importlib",
+    "-m",
+    "not network",
+    "-ra",
+    "--snapshot-dirname=fixtures"
+]
 cache_dir      = ".cache/pytest"
 filterwarnings = ["error"]
 norecursedirs  = ["common", "fixtures"]

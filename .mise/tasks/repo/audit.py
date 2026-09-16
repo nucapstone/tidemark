@@ -6,8 +6,8 @@ Audits repository invariants no other gate covers, exiting nonzero if any of
 them fails.
 
     parity     Every cross-config pin and shared declaration agrees across
-               its homes, the citation file's version and authors included,
-               and the hatchling build requirement is an exact pin.
+               its homes, the citation file and `LICENSE.md` included, and
+               the hatchling build requirement is an exact pin.
     labels     Every label the release-notes categories name exists in the
                registry, every registry label sits in exactly one category,
                every hex is six lowercase hex digits no other label uses, and
@@ -22,14 +22,13 @@ them fails.
 Findings surface as `::error::` annotations naming the divergence or file.
 """
 
-from collections     import Counter
-from collections.abc import Callable
-from json            import loads as from_json
-from pathlib         import Path
-from re              import MULTILINE, findall, finditer, fullmatch, search
-from subprocess      import run
-from tomllib         import loads as from_toml
-from yaml            import safe_load
+from collections import Counter, defaultdict
+from json        import loads as from_json
+from pathlib     import Path
+from re          import MULTILINE, escape, findall, finditer, fullmatch, search
+from subprocess  import run
+from tomllib     import loads as from_toml
+from yaml        import AnchorToken, safe_load, scan
 
 
 def action_pins() -> list[tuple[str, str, str]]:
@@ -37,11 +36,11 @@ def action_pins() -> list[tuple[str, str, str]]:
     Returns one parity pair per repeat of a third-party action pin,
     comparing every later home's commit against the first home's.
     """
-    homes: dict[str, list[tuple[str, str]]] = {}
+    homes = defaultdict(list)
     for path in sorted(Path(".github").rglob("*.yml")):
-        text = path.read_text(encoding="utf-8")
+        text = read(path)
         for match in finditer(r"uses\s*:\s*(?!\./)([\w.-]+/[\w./-]+)@(\S+)", text):
-            homes.setdefault(match[1], []).append((str(path), match[2]))
+            homes[match[1]].append((path, match[2]))
 
     return [
         (f"{action} in {first} ↔ {home}", pin, repeat)
@@ -64,27 +63,11 @@ def badge(svg: str) -> str:
     Returns the `<major>.<minor>` token from the README badge line whose
     link target carries `svg`.
     """
-    return matched(
+    return extract(
         message = f"no README.md badge line carries {svg!r}",
-        path    = "README.md",
-        pattern = rf"{svg}.*?(\d+\.\d+)\+"
+        pattern = rf"{escape(svg)}.*?(\d+\.\d+)\+",
+        text    = read("README.md")
     )
-
-
-def build_requirement(manifest: dict, name: str) -> str:
-    """
-    Returns the exact version `manifest` pins for the `name` build
-    requirement.
-    """
-    for requirement in manifest["build-system"]["requires"]:
-        if requirement.startswith(name):
-            return extract(
-                message = f"{name} build requirement is not an exact pin",
-                pattern = r"==\s*(\S+)",
-                text    = requirement
-            )
-    annotate(f"no build-system requirement named {name!r}")
-    return ""
 
 
 def duplicates(items: list[str]) -> set[str]:
@@ -100,7 +83,7 @@ def extract(message: str, pattern: str, text: str) -> str:
     and returns an empty string when nothing matches.
     """
     if match := search(pattern, text):
-        return match.group(1)
+        return match[1]
     annotate(message)
     return ""
 
@@ -112,14 +95,14 @@ def gate() -> int:
     """
     required = {
         check["context"]
-        for rule in parsed(from_json, ".github/rulesets/main.json")["rules"]
+        for rule in from_json(read(".github/rulesets/main.json"))["rules"]
         if rule["type"] == "required_status_checks"
         for check in rule["parameters"]["required_status_checks"]
     }
     gates = {
         jobs["gate"]["name"]
         for path in sorted(Path(".github/workflows").glob("*.yml"))
-        if "gate" in (jobs := parsed(safe_load, path)["jobs"])
+        if "gate" in (jobs := safe_load(read(path))["jobs"])
     }
 
     if missing := required - gates:
@@ -137,44 +120,43 @@ def labels() -> int:
     shared, and a table row that names or describes a label differently from
     the registry.
     """
-    registry = parsed(from_toml, ".github/labels.toml")["labels"]
+    registry = from_toml(read(".github/labels.toml"))["labels"]
     declared = {label["name"] for label in registry}
     named    = [
         label
-        for category in parsed(
-            loader = safe_load,
-            path   = ".github/release.yml"
+        for category in safe_load(
+            read(".github/release.yml")
         )["changelog"]["categories"]
         for label in category["labels"]
         if label != "*"
     ]
-    section = matched(
+    section = extract(
         message = "CONTRIBUTING.md carries no Picking Up an Issue section",
-        path    = "CONTRIBUTING.md",
-        pattern = r"(?s)Picking Up an Issue\n(.*?)\n---"
+        pattern = r"(?s)Picking Up an Issue\n(.*?)\n---",
+        text    = read("CONTRIBUTING.md")
     )
     mirrored     = dict(findall(r"^\| `([^`]+)` \| ([^|]+?) \|$", section, MULTILINE))
     descriptions = {label["name"]: label["description"] for label in registry}
     hexes        = [label["color"] for label in registry]
     findings     = [
-        (sorted(set(named) - declared), "release.yml names labels the registry lacks"),
-        (sorted(declared - set(named)), "registry labels in no release.yml category"),
-        (sorted(duplicates(named)), "labels in more than one release.yml category"),
+        (set(named) - declared, "release.yml names labels the registry lacks"),
+        (declared - set(named), "registry labels in no release.yml category"),
+        (duplicates(named), "labels in more than one release.yml category"),
         (
-            sorted(mirrored.items() ^ descriptions.items()),
+            mirrored.items() ^ descriptions.items(),
             "CONTRIBUTING.md label rows that differ from .github/labels.toml"
         ),
         (
             [color for color in hexes if not fullmatch(r"[0-9a-f]{6}", color)],
             "label colors that are not six lowercase hex digits"
         ),
-        (sorted(duplicates(hexes)), "label colors shared by more than one label")
+        (duplicates(hexes), "label colors shared by more than one label")
     ]
 
     failed = 0
     for found, message in findings:
         if found:
-            annotate(f"{message}: {found}")
+            annotate(f"{message}: {sorted(found)}")
             failed = 1
     return failed
 
@@ -193,33 +175,28 @@ def manifests() -> int:
     """
     failed = 0
     for path in sorted(Path(".github/actions").glob("*/action.yml")):
-        text = path.read_text(encoding="utf-8")
-        for match in finditer(r"^\s*[\w-]+\s*:\s*&([\w-]+)", text, MULTILINE):
-            annotate(
-                file    = path,
-                message = "an action manifest rejects a YAML anchor, "
-                f"so remove {match[1]!r}",
-                line = text[: match.start()].count("\n") + 1
-            )
-            failed = 1
+        for token in scan(read(path)):
+            if isinstance(token, AnchorToken):
+                annotate(
+                    file    = path,
+                    line    = token.start_mark.line + 1,
+                    message = "the runner rejects a YAML anchor in an action manifest, "
+                    f"so remove {token.value!r}"
+                )
+                failed = 1
     return failed
-
-
-def matched(message: str, path: str, pattern: str) -> str:
-    """
-    Returns the first capture of `pattern` in the file at `path`.
-    """
-    return extract(message, pattern, Path(path).read_text(encoding="utf-8"))
 
 
 def parity() -> int:
     """
     Reports every cross-config pin or shared declaration that has drifted
-    from its pair.
+    from its pair, and a hatchling build requirement that is not an exact
+    pin.
     """
-    manifest = parsed(from_toml, "pyproject.toml")
+    manifest = from_toml(read("pyproject.toml"))
     project  = manifest["project"]
-    cited    = parsed(safe_load, "CITATION.cff")
+    cited    = safe_load(read("CITATION.cff"))
+    notice   = read("LICENSE.md")
 
     pairs = [
         (
@@ -227,10 +204,9 @@ def parity() -> int:
             badge("python.svg"),
             major_minor(project["requires-python"])
         ),
-        (
-            "CITATION.cff version ↔ pyproject.toml version",
-            cited["version"],
-            project["version"]
+        *(
+            (f"CITATION.cff {key} ↔ pyproject.toml {key}", cited[key], project[key])
+            for key in ("license", "version")
         ),
         (
             "CITATION.cff authors ↔ pyproject.toml authors",
@@ -240,10 +216,30 @@ def parity() -> int:
             ],
             [author["name"] for author in project["authors"]]
         ),
+        (
+            "LICENSE.md title ↔ pyproject.toml license",
+            notice.partition("\n")[0],
+            f"{project['license']} License"  # SPDX's full name for MIT
+        ),
+        (
+            "LICENSE.md copyright holders ↔ pyproject.toml authors",
+            extract(
+                message = "LICENSE.md carries no copyright line",
+                pattern = r"Copyright \(c\) \d{4} (.+)",
+                text    = notice
+            ),
+            " and ".join(author["name"] for author in project["authors"])
+        ),
         *action_pins()
     ]
 
-    failed = 0 if build_requirement(manifest, "hatchling") else 1
+    failed = 0
+    if not any(
+        fullmatch(r"hatchling\s*==\s*\S+", requirement)
+        for requirement in manifest["build-system"]["requires"]
+    ):
+        annotate("no build-system requirement pins hatchling exactly")
+        failed = 1
     for label, left, right in pairs:
         if left != right:
             annotate(f"parity mismatch in {label}: {left!r} vs {right!r}")
@@ -251,11 +247,11 @@ def parity() -> int:
     return failed
 
 
-def parsed(loader: Callable[[str], dict], path: str | Path) -> dict:
+def read(path: str | Path) -> str:
     """
-    Returns the mapping `loader` reads from the file at `path`.
+    Returns the text of the file at `path`.
     """
-    return loader(Path(path).read_text(encoding="utf-8"))
+    return Path(path).read_text(encoding="utf-8")
 
 
 def tasks() -> int:

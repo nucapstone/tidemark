@@ -6,6 +6,7 @@ authors:
     given-names  : James
 cff-version     : 1.2.0
 date-released   : "2026-09-13"
+license         : MIT
 message         : If you use this work, cite it as below.
 repository-code : https://github.com/nucapstone/tidemark
 title           : Tidemark

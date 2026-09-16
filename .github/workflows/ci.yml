@@ -32,7 +32,7 @@ jobs:
             name    : 🦈 Audit
           - command : mise run py:check
             name    : 🪻 Prose
-          - command : mise run py:upload
+          - command : mise run py:coverage
             name    : 🤿 Suite
 
     steps:
