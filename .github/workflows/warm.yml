@@ -41,7 +41,7 @@ jobs:
       - name : Run the full sweep
         run  : mise run repo:ci
 
-      - name : Prune the uv cache before it is written back
+      - name : Prune the uv cache before the job saves it
         run  : mise x -- uv cache prune --ci
 
   gate:
@@ -55,7 +55,7 @@ jobs:
     steps:
       - *checkout
 
-      - name              : Delete the cache entries this run replaces
+      - name              : Delete the cache entries that newer entries have replaced
         continue-on-error : true
         env               : { GH_TOKEN: "${{ github.token }}" }
         run               : python3 .mise/tasks/gha/prune.py

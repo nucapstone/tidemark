@@ -4,11 +4,12 @@
 Renders a Tidemark step summary and gates the workflow's exit code, using
 the runner's own interpreter and nothing outside the standard library.
 
-The `ci` and `warm` subcommands read `NEEDS`, the workflow's `needs` context
-as JSON, and exit nonzero unless the job each gates succeeded. The `draft`
-subcommand reads `DRAFT_STATE`, `DRAFT_URL`, and `VERSION` from the cut step
-and always exits zero. Each renders into `$GITHUB_STEP_SUMMARY` when it is
-set and to stdout otherwise.
+The `ci` and `warm` subcommands read `NEEDS`, which holds the workflow's
+`needs` context as JSON, and exit nonzero unless it lists at least
+one job and every job it lists succeeded. The `draft` subcommand reads
+`DRAFT_STATE`, `DRAFT_URL`, and `VERSION` from the cut step and always exits
+zero. Each writes its summary to `$GITHUB_STEP_SUMMARY` when that variable
+is set and prints it otherwise.
 """
 
 from argparse        import ArgumentParser
@@ -58,17 +59,17 @@ def render_draft() -> int:
     return 0
 
 
-def render_gate(job: str, title: str) -> int:
+def render_gate(title: str) -> int:
     """
-    Renders the `title` summary and returns the `job`'s result as an exit
-    status.
+    Writes the summary for a gate and returns its exit status, 0 when
+    `NEEDS` lists at least one job and every job it lists succeeded, and
+    1 otherwise.
 
     Args:
-        job   : The key the workflow's `needs` context holds the result
-                under.
-        title : The name the summary heading carries after `🌊 Tidemark`.
+        title: The name the summary heading shows after `🌊 Tidemark`.
     """
-    passed = from_json(environ["NEEDS"])[job]["result"] == "success"
+    needs  = from_json(environ["NEEDS"])
+    passed = bool(needs) and all(job["result"] == "success" for job in needs.values())
 
     emit(
         body = f"{'✅' if passed else '❌'} Run {commit_link()} on `{environ['REF']}`.",
@@ -77,14 +78,15 @@ def render_gate(job: str, title: str) -> int:
     return 0 if passed else 1
 
 
-def renders() -> dict[str, Callable[[], int]]:
+def subcommands() -> dict[str, Callable[[], int]]:
     """
-    Returns each subcommand beside the render it runs.
+    Returns a mapping from each subcommand's name to the function that
+    writes its summary and returns its exit status.
     """
     return {
-        "ci"    : partial(render_gate, "check", "CI"),
+        "ci"    : partial(render_gate, "CI"),
         "draft" : render_draft,
-        "warm"  : partial(render_gate, "sweep", "Warm")
+        "warm"  : partial(render_gate, "Warm")
     }
 
 
@@ -93,7 +95,7 @@ if __name__ == "__main__":
     parser    = ArgumentParser(prog="summarize")
     summaries = parser.add_subparsers(dest="summary", required=True)
 
-    for summary, render in renders().items():
+    for summary, render in subcommands().items():
         summaries.add_parser(summary).set_defaults(render=render)
 
     raise SystemExit(parser.parse_args().render())

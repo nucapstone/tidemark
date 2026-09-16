@@ -1,13 +1,13 @@
 """
-Pins the verdict each gate's summary exits with, loading the summarize task
-and reading the status `render_gate` returns and the lines it prints.
+Pins the exit status each gate's summary returns. The tests load the
+summarize task script with fixed values for the variables a workflow run
+provides and set `NEEDS` to the job results each case describes.
 """
 
 from collections.abc import Callable
 from json            import dumps
-from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark
+from pytest          import CaptureFixture, MonkeyPatch, fixture, mark
 from types           import ModuleType
-from yaml            import safe_load
 
 
 @fixture
@@ -16,58 +16,67 @@ def summarize(
     monkeypatch : MonkeyPatch
 ) -> ModuleType:
     """
-    Loads the summarize task script with the variables every summary reads
-    set and the step-summary file unset, so a render prints to stdout.
+    Loads the summarize task script after setting the variables that
+    name the run's repository, commit, and branch, and after unsetting
+    `GITHUB_STEP_SUMMARY` so that each summary prints to stdout.
     """
     monkeypatch.setenv("GITHUB_REPOSITORY", "nucapstone/tidemark")
     monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
+    monkeypatch.setenv("REF", "main")
     monkeypatch.setenv("SHA", "0123456789abcdef")
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     return load_task(".mise/tasks/gha/summarize.py")
 
 
-@mark.parametrize("job, title", [("check", "CI"), ("sweep", "Warm")])
-@mark.parametrize("result, code, glyph", [("success", 0, "✅"), ("failure", 1, "❌")])
-def test_gate_summary_carries_its_own_job_verdict(
+@mark.parametrize("title", ["CI", "Warm"])
+@mark.parametrize("result, code, symbol", [("success", 0, "✅"), ("failure", 1, "❌")])
+def test_gate_summary_returns_and_prints_its_job_result(
     capsys      : CaptureFixture[str],
     code        : int,
-    glyph       : str,
-    job         : str,
     monkeypatch : MonkeyPatch,
     result      : str,
     summarize   : ModuleType,
+    symbol      : str,
     title       : str
 ):
     """
-    Asserts that a gate summary returns the result of the job it names as
-    its status, and marks the run with the matching glyph, its short commit,
-    and its own title.
+    Asserts that a gate's summary returns 0 when its job succeeded and 1
+    when it failed, and prints a heading with the gate's title and a line
+    with the matching symbol and the short commit hash.
     """
-    monkeypatch.setenv("NEEDS", dumps({job: {"result": result}}))
-    monkeypatch.setenv("REF", "main")
+    monkeypatch.setenv("NEEDS", dumps({"check": {"result": result}}))
 
-    assert summarize.render_gate(job, title) == code
+    assert summarize.render_gate(title) == code
 
     rendered = capsys.readouterr().out
     assert f"🌊 Tidemark {title}" in rendered
-    assert f"{glyph} Run [`0123456`]" in rendered
+    assert f"{symbol} Run [`0123456`]" in rendered
 
 
-@mark.parametrize("workflow, summary", [("ci.yml", "ci"), ("warm.yml", "warm")])
-def test_each_gate_reads_the_job_its_workflow_gates(
-    pytestconfig : Config,
-    summarize    : ModuleType,
-    summary      : str,
-    workflow     : str
+@mark.parametrize(
+    "needs, code",
+    [
+        ({"a": {"result": "success"}, "b": {"result": "success"}}, 0),
+        ({"a": {"result": "success"}, "b": {"result": "failure"}}, 1),
+        ({"sweep": {"result": "cancelled"}}, 1),
+        ({}, 1)
+    ],
+    ids = [
+        "every job succeeded", "one of two jobs failed",
+        "a cancelled job does not count as succeeded",
+        "a gate that depends on no job fails"
+    ]
+)
+def test_gate_passes_only_when_every_job_it_depends_on_succeeded(
+    code        : int,
+    monkeypatch : MonkeyPatch,
+    needs       : dict[str, dict[str, str]],
+    summarize   : ModuleType
 ):
     """
-    Asserts that a gate subcommand reads the result of the job its own
-    workflow's gate depends on.
+    Asserts that a gate's summary returns 0 only when `NEEDS` lists at least
+    one job and every job it lists succeeded.
     """
-    spec = safe_load(
-        (pytestconfig.rootpath / ".github/workflows" / workflow).read_text(
-            encoding = "utf-8"
-        )
-    )
+    monkeypatch.setenv("NEEDS", dumps(needs))
 
-    assert summarize.renders()[summary].args[0] == spec["jobs"]["gate"]["needs"]
+    assert summarize.render_gate("Warm") == code
