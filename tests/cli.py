@@ -1,19 +1,20 @@
 """
 Pins the `tidemark` command's contract, covering the help text, the version
-line, and `tidemark clean`, along with the calls `tidemark login` makes into
-`earthaccess`, the line it prints, the tokens it refuses, and the source it
-names under `--check` for a login it neither prompts for nor saves.
+line, and `tidemark clean`, along with the calls `tidemark login` makes
+into `earthaccess`, the line it prints, the tokens it refuses, and, under
+`--check`, the source it names without prompting for a login or saving one.
 """
 
-from common.cli             import CliRun, invoke
+from collections.abc        import Iterator
+from common.cli             import invoke
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from importlib.metadata     import version
 from jwt              import encode
 from pathlib          import Path
-from pytest           import mark
+from pytest           import fixture, mark
 from syrupy.assertion import SnapshotAssertion
 from types            import SimpleNamespace
-from unittest.mock    import call, patch
+from unittest.mock    import MagicMock, call, patch
 
 
 def account(token: str | None = None, username: str | None = None) -> SimpleNamespace:
@@ -24,16 +25,15 @@ def account(token: str | None = None, username: str | None = None) -> SimpleName
     return SimpleNamespace(token={"access_token": token}, username=username)
 
 
-def invoke_login(*found: SimpleNamespace | Exception, check: bool = False) -> CliRun:
+@fixture
+def login() -> Iterator[MagicMock]:
     """
-    Runs `tidemark login` against a mock of `earthaccess.login` that answers
-    each strategy it tries in turn with `found`, either a stand-in login
-    or the exception that strategy raises, passing `--check` when `check`
-    is set.
+    Replaces the `login` function that `tidemark.cli` imports from
+    `earthaccess` with a mock built from its signature, and yields the mock,
+    whose return values a test sets and whose calls a test reads.
     """
     with patch("tidemark.cli.login", autospec=True) as login:
-        login.side_effect = found
-        return invoke("login", "--check") if check else invoke("login")
+        yield login
 
 
 def unsigned(claims: dict[str, int]) -> str:
@@ -89,7 +89,8 @@ def test_help_text(snapshot: SnapshotAssertion):
 )
 def test_login_check_names_the_source_of_an_available_login(
     found : list[SimpleNamespace | Exception],
-    line  : str
+    line  : str,
+    login : MagicMock
 ):
     """
     Asserts that `tidemark login --check` exits zero and names
@@ -97,37 +98,26 @@ def test_login_check_names_the_source_of_an_available_login(
     pair, or the `urs.earthdata.nasa.gov` entry in `~/.netrc` as the source
     the login comes from, with a token's expiry date beside it.
     """
-    result = invoke_login(*found, check=True)
+    login.side_effect = found
+    result            = invoke("login", "--check")
 
     assert result.code == 0
     assert result.unwrapped == line
 
 
-def test_login_check_never_prompts_or_writes_netrc():
+def test_login_check_never_prompts_or_writes_netrc(login: MagicMock):
     """
     Asserts that `tidemark login --check` reads the environment and the
     `~/.netrc` strategies alone, never the interactive one that prompts, and
     passes no `persist`, so it leaves the `~/.netrc` entry as it found it.
     """
-    with patch("tidemark.cli.login", autospec=True) as login:
-        login.side_effect = LoginStrategyUnavailable("unset")
-        invoke("login", "--check")
+    login.side_effect = LoginStrategyUnavailable("unset")
+    invoke("login", "--check")
 
     assert login.call_args_list == [
         call(strategy="environment"),
         call(strategy="netrc")
     ]
-
-
-def test_login_check_refuses_an_unusable_token():
-    """
-    Asserts that `tidemark login --check` exits 1 with a message naming
-    `EARTHDATA_TOKEN` when the token it reads has expired.
-    """
-    result = invoke_login(account(token=unsigned({"exp": 946684800})), check=True)
-
-    assert result.code == 1
-    assert result.output.startswith("The token in EARTHDATA_TOKEN is unusable")
 
 
 @mark.parametrize(
@@ -147,29 +137,28 @@ def test_login_check_refuses_an_unusable_token():
     ids = ["pair", "netrc"]
 )
 def test_login_check_reports_a_rejected_login(
-    found : list[SimpleNamespace | Exception],
-    line  : str
+    found : list[Exception],
+    line  : str,
+    login : MagicMock
 ):
     """
     Asserts that `tidemark login --check` exits 1 naming the source whose
     login Earthdata rejected, rather than prompting for another.
     """
-    result = invoke_login(*found, check=True)
+    login.side_effect = found
+    result            = invoke("login", "--check")
 
     assert result.code == 1
     assert result.unwrapped == line
 
 
-def test_login_check_reports_no_available_login():
+def test_login_check_reports_no_available_login(login: MagicMock):
     """
     Asserts that `tidemark login --check` exits 1 naming every source it
     read and the task that saves a login when none of them is set.
     """
-    result = invoke_login(
-        LoginStrategyUnavailable("unset"),
-        LoginStrategyUnavailable("unset"),
-        check = True
-    )
+    login.side_effect = LoginStrategyUnavailable("unset")
+    result            = invoke("login", "--check")
 
     assert result.code == 1
     assert result.unwrapped == (
@@ -183,7 +172,7 @@ def test_login_check_reports_no_available_login():
 def test_login_help_text(snapshot: SnapshotAssertion):
     """
     Asserts that `tidemark login --help` exits zero and prints the help
-    text the fixture file holds, so a change to what `--check` promises is
+    text the fixture file holds, so a change to the `--check` help text is
     reviewed as a diff.
     """
     result = invoke("login", "--help")
@@ -206,33 +195,35 @@ def test_login_help_text(snapshot: SnapshotAssertion):
 )
 def test_login_names_the_account_or_the_token_expiry(
     found : SimpleNamespace,
-    line  : str
+    line  : str,
+    login : MagicMock
 ):
     """
     Asserts that `tidemark login` prints the account it logged in as, or the
     date a token from `EARTHDATA_TOKEN` expires.
     """
-    result = invoke_login(found)
+    login.return_value = found
+    result             = invoke("login")
 
     assert result.code == 0
-    assert result.output.strip() == line
+    assert result.unwrapped == line
 
 
-def test_login_prompts_again_after_a_rejected_login():
+def test_login_prompts_again_after_a_rejected_login(login: MagicMock):
     """
     Asserts that `tidemark login` prompts for a login and saves it to
     `~/.netrc` when Earthdata rejects the one it found.
     """
-    with patch("tidemark.cli.login", autospec=True) as login:
-        login.side_effect = [LoginAttemptFailure("rejected"), login.return_value]
-        assert invoke("login").code == 0
+    login.side_effect = [LoginAttemptFailure("rejected"), login.return_value]
 
+    assert invoke("login").code == 0
     assert login.call_args_list == [
         call(persist=True),
         call(persist=True, strategy="interactive")
     ]
 
 
+@mark.parametrize("flags", [(), ("--check",)], ids=["login", "check"])
 @mark.parametrize(
     "token",
     [
@@ -242,26 +233,30 @@ def test_login_prompts_again_after_a_rejected_login():
     ],
     ids = ["expired", "no-expiry", "malformed"]
 )
-def test_login_refuses_an_unusable_token(token: str):
+def test_login_refuses_an_unusable_token(
+    flags : tuple[str, ...],
+    login : MagicMock,
+    token : str
+):
     """
-    Asserts that `tidemark login` exits 1 with a message naming
-    `EARTHDATA_TOKEN` when the token has expired, carries no expiry, or does
-    not decode.
+    Asserts that `tidemark login`, with or without `--check`, exits 1 with a
+    message naming `EARTHDATA_TOKEN` when the token has expired, carries no
+    expiry, or does not decode.
     """
-    result = invoke_login(account(token=token))
+    login.return_value = account(token=token)
+    result             = invoke("login", *flags)
 
     assert result.code == 1
     assert result.output.startswith("The token in EARTHDATA_TOKEN is unusable")
 
 
-def test_login_saves_a_prompted_login():
+def test_login_saves_a_prompted_login(login: MagicMock):
     """
     Asserts that `tidemark login` exits zero after one call to
     `earthaccess.login` with `persist=True`, which the installed signature
     accepts and which saves a login typed at the prompt to `~/.netrc`.
     """
-    with patch("tidemark.cli.login", autospec=True) as login:
-        assert invoke("login").code == 0
+    assert invoke("login").code == 0
 
     login.assert_called_once_with(persist=True)
 

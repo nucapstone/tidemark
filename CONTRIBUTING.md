@@ -18,11 +18,11 @@
 
 ## 🎒 Setting Up
 
-The Quickstart in `README.md` covers installing mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs, so a teammate follows it once, runs `mise doctor project` right after `mise install` to see what their own machine still lacks, and then keeps the conventions below.
+The Quickstart in `README.md` covers installing mise, the pinned interpreter and `uv`, and the environment, and names the free NASA Earthdata account the first fetch needs. A teammate follows it once, including the `mise doctor project` run that reports what their own machine still lacks, and then keeps the conventions below.
 
 | Convention | Rule |
 |---|---|
-| Diagnostics | `mise doctor project` runs the checks that `.mise/config.toml` declares under `[doctor.checks]`, one for each thing a clone needs beyond the pinned tools. It reports each check as a pass or a failure, and every failure names the command that supplies what is missing. A stage that later needs something else from the machine, such as the geoid grid the datum transform will read, declares its own check beside the code that reads it. No workflow runs these checks, because a runner holds no NASA Earthdata login, and a check that reaches a live service would fail a pull request on someone else's outage |
+| Diagnostics | `mise doctor project` runs the checks that `.mise/config.toml` declares under `[doctor.checks]`, which the Quickstart in `README.md` describes. A stage that later needs something else from the machine, such as the geoid grid the datum transform will read, adds its own check under `[doctor.checks]` in the same pull request as the code that reads it. No workflow runs these checks, because a runner holds no NASA Earthdata login, and a check that reaches a live service would fail a pull request whenever that service is down |
 | Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so `.cache/pytest`, `.cache/coverage`, `.cache/prose`, `.cache/pycache`, and `.cache/hypothesis` are the only cache directories in the tree |
 | Environment | Every command runs through its mise task or `mise x --`, which applies the `[env]` block, so `uv` builds `.venv` from `uv.lock` on the interpreter mise pins |
 | Data | Nothing under `data/` is committed and no credential enters the repository, with the README's Data section naming each source's directory and what `mise run data:clean` removes |

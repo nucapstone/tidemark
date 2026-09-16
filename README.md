@@ -42,11 +42,9 @@ mise doctor project
 uv run tidemark
 ```
 
-`uv run` syncs the environment from `uv.lock` before it runs the command, so no separate install step exists.
+`uv run` syncs the environment from `uv.lock` before it runs the command, so no separate install step exists. Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
 
-`mise doctor project` runs one check for each thing a clone needs beyond the interpreter and `uv`, and prints a pass or a failure for each one. It confirms that `.venv` was built on the interpreter mise pins rather than on a copy of Python that `uv` downloaded for itself, that `uv.lock` still resolves what `pyproject.toml` declares, and that the clone carries its full history rather than a shallow copy of it. It also confirms that a NASA Earthdata login is available and has not expired, and that each of the services a fetch reaches is answering. Every failure names the command that supplies what is missing. The checks only read the machine, installing nothing and changing nothing, so the Earthdata check fails on a fresh clone until the login described below is saved.
-
-Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
+`mise doctor project` runs one check for each thing a clone needs beyond the interpreter and `uv`, and prints a pass or a failure for each one. It confirms that `.venv` was built on the interpreter mise pins rather than on a copy of Python that `uv` downloaded for itself, that `uv.lock` still resolves what `pyproject.toml` declares, and that the clone carries its full history rather than a shallow copy of it. It also confirms that a NASA Earthdata login is available and has not expired, and that each of the services a fetch reaches is answering. When a check fails, the report names the command that supplies what is missing, or the status page to read when a service is down. The checks only look at the machine and never install or change anything, so on a fresh clone the `venv` check fails until `uv run` builds `.venv`, and the Earthdata check fails until the login described under Data is saved.
 
 ---
 

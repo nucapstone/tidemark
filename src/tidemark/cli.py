@@ -5,7 +5,7 @@ the fetched files under `data/`, and lists the pipeline stages as each one
 lands as a subcommand.
 """
 
-from cyclopts               import App
+from cyclopts               import App, Parameter
 from datetime               import UTC, datetime
 from earthaccess            import login
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
@@ -15,14 +15,15 @@ from jwt import InvalidTokenError, decode
 from tidemark.cache import clean
 
 app = App(
-    help = metadata("tidemark")["Summary"],
-    name = "tidemark"
+    default_parameter = Parameter(negative=()),
+    help              = metadata("tidemark")["Summary"],
+    name              = "tidemark"
 )
 app.command(clean)
 
 
 @app.command(name="login")
-def authenticate(check: bool = False) -> int | str:
+def authenticate(*, check: bool = False) -> int | str:
     """
     Logs in to NASA Earthdata, or names the source that already supplies
     a login.
@@ -38,28 +39,19 @@ def authenticate(check: bool = False) -> int | str:
     Args:
         check: Reads the same sources without prompting and without writing
                `~/.netrc`, names the one that supplies the login, and exits
-               1 when none of them does or Earthdata rejects the one it
-               found. The `earthdata` check in `mise doctor project` runs
-               this mode.
+               1 when none of them does, when Earthdata rejects the one it
+               found, or when the token from `EARTHDATA_TOKEN` has expired,
+               carries no expiry, or does not decode. The `earthdata` check
+               in `mise doctor project` runs this mode.
     """
-    if check:
-        return report_source()
-
     try:
-        auth = login(persist=True)
-    except LoginAttemptFailure:
-        auth = login(persist=True, strategy="interactive")
-
-    if auth.username:
-        return f"Logged in to NASA Earthdata as {auth.username}"
-
-    try:
-        return (
-            "Logged in to NASA Earthdata with EARTHDATA_TOKEN, which expires on "
-            f"{expires_on(auth.token['access_token'])}"
-        )
+        return report_source() if check else log_in()
     except InvalidTokenError as error:
-        app.error_console.print(unusable(error))
+        app.error_console.print(
+            f"The token in EARTHDATA_TOKEN is unusable ({error}). Generate a new one "
+            "at https://urs.earthdata.nasa.gov, or unset EARTHDATA_TOKEN to log in "
+            "through ~/.netrc."
+        )
         return 1
 
 
@@ -68,12 +60,14 @@ def expires_on(token: str) -> str:
     Returns the date the Earthdata `token` expires, read from the `exp`
     claim it carries.
 
+    Skips the signature check, which Earthdata runs when a request carries
+    the token, and sets `verify_exp` back on, since pyjwt turns every other
+    check off along with the signature.
+
     Raises:
         InvalidTokenError: When the token has expired, carries no expiry, or
                            does not decode.
     """
-    # Earthdata verifies the signature when a request carries the token.
-    # pyjwt drops the other checks with the signature, so verify_exp is set back on.
     claims = decode(
         token,
         options = {
@@ -85,6 +79,33 @@ def expires_on(token: str) -> str:
     return f"{datetime.fromtimestamp(claims['exp'], UTC):%Y-%m-%d}"
 
 
+def log_in() -> str:
+    """
+    Logs in to NASA Earthdata through `earthaccess.login` with
+    `persist=True`, and prompts for a login when Earthdata rejects the one
+    it found.
+
+    Returns the line naming the account it logged in as, or the date the
+    token from `EARTHDATA_TOKEN` expires.
+
+    Raises:
+        InvalidTokenError: When the token has expired, carries no expiry, or
+                           does not decode.
+    """
+    try:
+        auth = login(persist=True)
+    except LoginAttemptFailure:
+        auth = login(persist=True, strategy="interactive")
+
+    if auth.username:
+        return f"Logged in to NASA Earthdata as {auth.username}"
+
+    return (
+        "Logged in to NASA Earthdata with EARTHDATA_TOKEN, which expires on "
+        f"{expires_on(auth.token['access_token'])}"
+    )
+
+
 def report_source() -> int | str:
     """
     Names the source that supplies a NASA Earthdata login, reading
@@ -92,8 +113,12 @@ def report_source() -> int | str:
     `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in
     `~/.netrc`, without prompting and without writing `~/.netrc`.
 
-    Returns 1 when none of them supplies one, when Earthdata rejects the one
-    it found, or when the token in `EARTHDATA_TOKEN` cannot be used.
+    Returns the line naming that source, or 1 when none of them supplies a
+    login or Earthdata rejects the one it found.
+
+    Raises:
+        InvalidTokenError: When the token in `EARTHDATA_TOKEN` has expired,
+                           carries no expiry, or does not decode.
     """
     for strategy, supplier in (
         ("environment", "the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair"),
@@ -121,23 +146,7 @@ def report_source() -> int | str:
     if auth.username:
         return f"A login to NASA Earthdata as {auth.username} comes from {supplier}"
 
-    try:
-        return (
-            "A login to NASA Earthdata comes from EARTHDATA_TOKEN and expires on "
-            f"{expires_on(auth.token['access_token'])}"
-        )
-    except InvalidTokenError as error:
-        app.error_console.print(unusable(error))
-        return 1
-
-
-def unusable(error: InvalidTokenError) -> str:
-    """
-    Returns the line naming `error` as the reason the token in
-    `EARTHDATA_TOKEN` cannot be used, and where to replace it.
-    """
     return (
-        f"The token in EARTHDATA_TOKEN is unusable ({error}). Generate a new one at "
-        "https://urs.earthdata.nasa.gov, or unset EARTHDATA_TOKEN to log in through "
-        "~/.netrc."
+        "A login to NASA Earthdata comes from EARTHDATA_TOKEN and expires on "
+        f"{expires_on(auth.token['access_token'])}"
     )

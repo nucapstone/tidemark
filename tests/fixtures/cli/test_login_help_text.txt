@@ -1,4 +1,4 @@
-Usage: tidemark login [ARGS]
+Usage: tidemark login [OPTIONS]
 
 Logs in to NASA Earthdata, or names the source that already supplies a login.   
 
@@ -10,10 +10,10 @@ the expiry date of a token from EARTHDATA_TOKEN, and exits 1 when that token has
 expired, carries no expiry, or does not decode.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
-│ CHECK --check --no-check  Reads the same sources without prompting and       │
-│                           without writing ~/.netrc, names the one that       │
-│                           supplies the login, and exits 1 when none of them  │
-│                           does or Earthdata rejects the one it found. The    │
-│                           earthdata check in mise doctor project runs this   │
-│                           mode. [default: False]                             │
+│ --check  Reads the same sources without prompting and without writing        │
+│          ~/.netrc, names the one that supplies the login, and exits 1 when   │
+│          none of them does, when Earthdata rejects the one it found, or when │
+│          the token from EARTHDATA_TOKEN has expired, carries no expiry, or   │
+│          does not decode. The earthdata check in mise doctor project runs    │
+│          this mode. [default: False]                                         │
 ╰──────────────────────────────────────────────────────────────────────────────╯

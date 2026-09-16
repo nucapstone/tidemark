@@ -2,7 +2,7 @@ min_version = "2026.9.6"
 
 [doctor.checks.clone]
 description = "The clone carries its full history rather than a shallow copy of it"
-hint        = "Run `git fetch --unshallow origin` to download the rest of the history, which a push needs before it can be accepted."
+hint        = "Run `git fetch --unshallow origin` to download the rest of the history."
 run         = '''test "$(git rev-parse --is-shallow-repository)" = false'''
 timeout     = "5s"
 
@@ -14,7 +14,7 @@ timeout     = "15s"
 
 [doctor.checks.earthdata]
 description = "A NASA Earthdata login is available and has not expired"
-hint        = "Run `mise run data:login` to save a login to `~/.netrc`, once the `urs` and `venv` checks pass, since a failure in either one fails this check too."
+hint        = "Once the `urs` and `venv` checks pass, run `mise run data:login` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well."
 run         = ".venv/bin/tidemark login --check"
 timeout     = "30s"
 
@@ -25,8 +25,8 @@ run         = "curl --fail --max-time 10 --output /dev/null --silent https://dat
 timeout     = "15s"
 
 [doctor.checks.harmony]
-description = "Harmony answers, so a fetch can cut a SWOT pass down to the box around the gauges"
-hint        = "Check https://podaac.jpl.nasa.gov/ for an outage at the archive that runs the subsetter, then try again."
+description = "NASA's Harmony service answers, so a fetch can cut a SWOT pass down to the area around the gauges"
+hint        = "Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch."
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://harmony.earthdata.nasa.gov/versions"
 timeout     = "15s"
 
@@ -43,7 +43,7 @@ run         = "curl --fail --max-time 10 --output /dev/null --silent https://urs
 timeout     = "15s"
 
 [doctor.checks.venv]
-description = "`.venv` runs the interpreter `.mise/config.toml` pins"
+description = "`.venv` was built on the interpreter `.mise/config.toml` pins"
 hint        = "Run `mise x -- uv sync`, which builds `.venv` on the interpreter mise pins."
 run         = '''test "$(.venv/bin/python -c "import sys; print(sys.base_prefix)")" = "$(python -c "import sys; print(sys.prefix)")"'''
 timeout     = "10s"
