@@ -193,7 +193,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 | Piece | Purpose |
 |---|---|
-| `invoke` runner | Runs `tidemark` with the given tokens through a console that writes to one buffer, imported from `tests/common/cli.py` |
+| `invoke` runner | Runs `tidemark` with the given tokens through a console whose output it captures, imported from `tests/common/cli.py` |
 | `data` fixture | Points `tidemark.cache.data` at a temporary directory, so a test fills a data root of its own |
 | `environment` fixture | Clears the shell variables that would let the machine change a result, meaning the ones a console reads before it decides whether to print color and how wide the terminal is, the ones holding a NASA Earthdata login, the file a GitHub Actions runner adds to a run's summary page, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns |
 | `network` mark | A test that reaches a live service |

@@ -9,8 +9,10 @@ from collections.abc import Iterator
 from conftest        import pytest_collection_modifyitems
 from os              import environ
 from pathlib         import Path
-from pytest          import FixtureRequest, MonkeyPatch, fixture, mark, raises
+from pytest          import FixtureRequest, fixture, mark, raises, warns
+from pytest_socket   import SocketBlockedError
 from socket          import create_connection
+from unittest.mock   import patch
 
 
 def test_a_network_test_gets_the_mark_that_opens_the_socket(request: FixtureRequest):
@@ -27,19 +29,15 @@ def test_a_network_test_gets_the_mark_that_opens_the_socket(request: FixtureRequ
 
 def test_a_socket_stays_closed_outside_the_network_mark():
     """
-    Asserts that a test without the `network` mark fails when it tries to
-    open a connection.
-
-    pytest-socket 0.8.1 issues a warning inside
-    `SocketBlockedError.__init__` before it raises that error, and because
-    `[tool.pytest]` sets `filterwarnings = ["error"]`, the warning is what
-    reaches the caller.
+    Asserts that a test without the `network` mark cannot open a connection,
+    pytest-socket issuing a warning and then raising `SocketBlockedError`
+    when it tries.
 
     `create_connection` looks `getaddrinfo` up on the socket module each
     time it runs rather than binding it once at import, and that name is the
     one pytest-socket replaces when a test starts.
     """
-    with raises(UserWarning, match="A test tried to use socket"):
+    with warns(UserWarning), raises(SocketBlockedError):
         create_connection(("blocked.invalid", 80))
 
 
@@ -68,8 +66,7 @@ def name(request: FixtureRequest) -> Iterator[str]:
     fixture, so the variable is set on every machine by the time
     `environment` clears it, a CI runner that never sets it included.
     """
-    with MonkeyPatch.context() as patch:
-        patch.setenv(request.param, "1")
+    with patch.dict(environ, {request.param: "1"}):
         yield request.param
 
 
