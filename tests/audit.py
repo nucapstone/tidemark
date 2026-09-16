@@ -73,6 +73,14 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             id = "manifests-anchor"
         ),
         param(
+            "syncs",
+            ".mise/tasks/py/test",
+            r"uv run --exact --locked",
+            "uv run --locked",
+            "runs uv without an exact locked sync",
+            id = "syncs-inexact"
+        ),
+        param(
             "tasks",
             ".mise/tasks/py/check",
             r'alias       = "check"',

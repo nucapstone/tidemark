@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --locked
+#!/usr/bin/env -S uv run --exact --locked
 # MISE alias       = "audit"
 # MISE description = "Audit the pins, the label registry, the manifests, and the tasks"
 """
@@ -16,6 +16,8 @@ them fails.
                name of the gate job every workflow ends on.
     manifests  No composite action manifest carries a YAML anchor, which
                the runner rejects before any step runs.
+    syncs      Every `uv run` a task invokes passes `--exact` and `--locked`,
+               so no run keeps a package `uv.lock` no longer declares.
     tasks      Every task passes `mise tasks validate`, so no alias is shared
                and no dependency names a task that does not exist.
 
@@ -254,6 +256,24 @@ def read(path: str | Path) -> str:
     return Path(path).read_text(encoding="utf-8")
 
 
+def syncs() -> int:
+    """
+    Reports every `uv run` a task invokes, in its shebang or its body, that
+    omits `--exact` or `--locked`, either of which lets a run keep a package
+    `uv.lock` no longer declares.
+    """
+    failed = 0
+    for path in sorted(Path(".mise/tasks").rglob("*")):
+        for line in read(path).splitlines() if path.is_file() else []:
+            # The anchor keeps the match on an invocation rather than on a
+            # mention of one in a docstring or an annotation.
+            invoked = fullmatch(r"(?:#!/usr/bin/env -S )?uv run (.*)", line)
+            if invoked and not invoked[1].startswith("--exact --locked"):
+                annotate(f"{path}: runs uv without an exact locked sync", file=path)
+                failed = 1
+    return failed
+
+
 def tasks() -> int:
     """
     Reports every error `mise tasks validate` finds across the task tree,
@@ -284,4 +304,4 @@ def tasks() -> int:
 
 if __name__ == "__main__":
 
-    raise SystemExit(parity() | labels() | gate() | manifests() | tasks())
+    raise SystemExit(parity() | labels() | gate() | manifests() | syncs() | tasks())

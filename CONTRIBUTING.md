@@ -144,7 +144,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | Row | Local alias | What it checks |
 |---|---|---|
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock` and `.mise/mise.lock` match their manifests |
-| `🦈 Audit` | `mise audit` | The Python badge matches `requires-python`, the build backend is pinned exactly, the citation's version, authors, and license match the manifest's, `LICENSE.md` names the manifest's license and authors, repeated action pins agree, the label registry and `.github/release.yml` agree both ways with every hex distinct, the label table above mirrors the registry, the required check names a gate job, no action manifest carries a YAML anchor, and every task validates |
+| `🦈 Audit` | `mise audit` | The Python badge matches `requires-python`, the build backend is pinned exactly, the citation's version, authors, and license match the manifest's, `LICENSE.md` names the manifest's license and authors, repeated action pins agree, the label registry and `.github/release.yml` agree both ways with every hex distinct, the label table above mirrors the registry, the required check names a gate job, no action manifest carries a YAML anchor, every task validates, and every `uv run` a task invokes passes `--exact` and `--locked`, so a run removes any package `uv.lock` no longer declares |
 | `🪻 Prose` | `mise check` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml` |
 | `⚓ All Clear` | | The gate, rendering the run summary and failing when any row failed |
