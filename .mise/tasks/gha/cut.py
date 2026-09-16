@@ -39,7 +39,7 @@ def create(version: str) -> str:
         "--generate-notes",
         "--target",
         "main"
-    ).strip()
+    )
 
 
 def emit(*lines: str):
@@ -48,9 +48,9 @@ def emit(*lines: str):
     """
     if path := environ.get("GITHUB_OUTPUT"):
         with open(path, "a", encoding="utf-8") as output:
-            output.writelines(f"{line}\n" for line in lines)
+            print(*lines, file=output, sep="\n")
     else:
-        print("\n".join(lines))
+        print(*lines, sep="\n")
 
 
 def existing(version: str) -> list[dict]:
@@ -63,7 +63,7 @@ def existing(version: str) -> list[dict]:
         "api",
         "--method",
         "GET",
-        "--paginate",  # gh returns one page of 30 releases by default
+        "--paginate",  # `gh` returns one page of 30 releases by default
         "repos/{owner}/{repo}/releases",
         "--jq",
         ".[] | {body, draft, tag_name, url: .html_url}"
@@ -78,10 +78,10 @@ def existing(version: str) -> list[dict]:
 
 def gh(*args: str) -> str:
     """
-    Runs `gh` with `args` and returns its stdout as text, raising on a
-    nonzero status.
+    Runs `gh` with `args` and returns its stdout as text with the
+    surrounding whitespace removed, raising on a nonzero status.
     """
-    return check_output(("gh", *args), text=True)
+    return check_output(("gh", *args), text=True).strip()
 
 
 def maintain() -> int:
@@ -91,16 +91,16 @@ def maintain() -> int:
     path when a published release carries that version and the refresh path
     when only a draft does.
 
-    Emits that version, the path taken, and the draft's URL, and returns
-    nonzero on the deny path.
+    Emits that version, the path taken, and the URL of either the draft it
+    wrote or the published release carrying the version, and returns nonzero
+    on the deny path.
     """
     version = from_toml(
         Path("pyproject.toml").read_text(encoding="utf-8")
     )["project"]["version"]
-    releases  = existing(version)
-    published = [release for release in releases if not release["draft"]]
+    releases = existing(version)
 
-    if published:
+    if published := [release for release in releases if not release["draft"]]:
         state = "denied"
         url   = published[0]["url"]
         print(
@@ -139,7 +139,7 @@ def refresh(body: str, version: str) -> str:
         "--jq",
         ".body"
     )
-    gh(
+    return gh(
         "release",
         "edit",
         version,
@@ -148,15 +148,6 @@ def refresh(body: str, version: str) -> str:
         "--target",
         "main"
     )
-    return gh(
-        "release",
-        "view",
-        version,
-        "--json",
-        "url",
-        "--jq",
-        ".url"
-    ).strip()
 
 
 if __name__ == "__main__":

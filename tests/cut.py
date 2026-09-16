@@ -10,17 +10,16 @@ from pathlib         import Path
 from pytest          import CaptureFixture, MonkeyPatch, fixture, mark, raises
 from subprocess      import CalledProcessError
 from types           import ModuleType
+from unittest.mock   import Mock
 
 Loader = Callable[[list[dict]], tuple[ModuleType, list[tuple[str, ...]]]]
 
 
-def release_call(commands: list[tuple[str, ...]], verb: str) -> tuple[str, ...]:
+def command_with(argument: str, commands: list[tuple[str, ...]]) -> tuple[str, ...]:
     """
-    Returns the first `gh release <verb>` command the task ran.
+    Returns the first recorded `gh` command carrying `argument`.
     """
-    return next(
-        command for command in commands if command[:3] == ("gh", "release", verb)
-    )
+    return next(command for command in commands if argument in command)
 
 
 @fixture
@@ -31,9 +30,9 @@ def cut(
 ) -> Loader:
     """
     Returns a loader that imports the cut task over a manifest carrying
-    version `0.2.0` and answers its release listing with the releases it is
-    given. The loader returns the module beside the list every `gh` command
-    the task runs is recorded into.
+    version `0.2.0` and returns the releases it is given whenever the task
+    reads the release listing. The loader returns the module beside the list
+    holding every `gh` command the task runs.
     """
     notes = (
         "<!-- Release notes generated using configuration in "
@@ -43,8 +42,8 @@ def cut(
     def load(releases: list[dict]) -> tuple[ModuleType, list[tuple[str, ...]]]:
         """
         Writes the scratch manifest, loads the task from the worktree root,
-        and replaces its `check_output` with one that records each command
-        and answers it with the stdout the task reads.
+        and replaces its `check_output` with a function that records each
+        command and returns the stdout the task reads from it.
         """
         version  = "0.2.0"
         defaults = {
@@ -68,9 +67,9 @@ def cut(
             Records `command` and returns the stdout the task reads from it.
             """
             commands.append(command)
-            if any("generate-notes" in argument for argument in command):
+            if "repos/{owner}/{repo}/releases/generate-notes" in command:
                 return notes
-            if command[:2] == ("gh", "api"):
+            if "repos/{owner}/{repo}/releases" in command:
                 return listing
             return "https://example.invalid/r\n"
 
@@ -87,7 +86,8 @@ def cut(
         ([], "created", 0),
         ([{"draft": True}], "refreshed", 0),
         ([{"draft": False}], "denied", 1),
-        ([{"draft": True, "tag_name": "0.1.0"}], "created", 0)
+        ([{"draft": True, "tag_name": "0.1.0"}], "created", 0),
+        ([{"draft": False, "tag_name": "0.1.0"}], "created", 0)
     ]
 )
 def test_the_path_follows_the_release_carrying_the_version(
@@ -98,10 +98,11 @@ def test_the_path_follows_the_release_carrying_the_version(
     state    : str
 ):
     """
-    Asserts that a version no release carries is created, a version an
-    existing draft carries is refreshed, a version a published release
-    carries is denied with a nonzero status, and a draft for some other
-    version leaves this one created.
+    Asserts that the task creates a draft when no release carries the
+    version, refreshes the draft that carries it, denies a version a
+    published release carries with a nonzero status, and still creates a
+    draft when the only release carries some other version, whether as a
+    draft or published.
     """
     module, _ = cut(releases)
 
@@ -109,16 +110,18 @@ def test_the_path_follows_the_release_carrying_the_version(
     assert f"state={state}" in capsys.readouterr().out
 
 
-def test_a_created_draft_asks_github_for_its_notes(cut: Loader):
+def test_a_draft_carrying_no_notes_still_refreshes(cut: Loader):
     """
-    Asserts that the create call carries `--generate-notes`, so a new draft
-    opens on the list GitHub renders rather than on an empty body.
+    Asserts that a draft GitHub reports with a null body is refreshed with
+    the generated notes alone, rather than failing on a body that is not
+    a string.
     """
-    module, commands = cut([])
+    module, commands = cut([{"body": None, "draft": True}])
 
     module.maintain()
+    edit = command_with("edit", commands)
 
-    assert "--generate-notes" in release_call(commands, "create")
+    assert edit[edit.index("--notes") + 1].startswith("<!-- Release notes")
 
 
 @mark.parametrize(
@@ -138,46 +141,12 @@ def test_both_paths_record_main_as_the_place_the_tag_lands(
     module, commands = cut(releases)
 
     module.maintain()
-    command = release_call(commands, verb)
+    command = command_with(verb, commands)
 
     assert command[command.index("--target") + 1] == "main"
 
 
-def test_a_draft_carrying_no_notes_still_refreshes(cut: Loader):
-    """
-    Asserts that a draft GitHub reports with a null body is refreshed with
-    the generated notes alone, rather than failing on a body that is not
-    a string.
-    """
-    module, commands = cut([{"body": None, "draft": True}])
-
-    module.maintain()
-    edit = release_call(commands, "edit")
-
-    assert edit[edit.index("--notes") + 1].startswith("<!-- Release notes")
-
-
-def test_a_failed_listing_read_stops_the_run(cut: Loader, monkeypatch: MonkeyPatch):
-    """
-    Asserts that a read the repository refuses raises rather than falling
-    through to the create path, since a listing that failed says nothing
-    about whether a release already carries the version.
-    """
-    module, _ = cut([])
-
-    def refuse(command: tuple[str, ...], **_):
-        """
-        Fails every call the way a refused `gh` read does.
-        """
-        raise CalledProcessError(1, command)
-
-    monkeypatch.setattr(module, "check_output", refuse)
-
-    with raises(CalledProcessError):
-        module.maintain()
-
-
-def test_a_published_release_denies_a_draft_sharing_its_version(cut: Loader):
+def test_a_draft_sharing_a_published_version_is_denied(cut: Loader):
     """
     Asserts that a draft carrying an already-published version is denied
     rather than refreshed, since a draft reserves no tag and the listing can
@@ -191,9 +160,25 @@ def test_a_published_release_denies_a_draft_sharing_its_version(cut: Loader):
     )
 
     assert module.maintain() == 1
-    assert not [
-        command for command in commands if command[:3] == ("gh", "release", "edit")
-    ]
+    assert not [command for command in commands if "edit" in command]
+
+
+def test_a_failed_listing_read_stops_the_run(cut: Loader, monkeypatch: MonkeyPatch):
+    """
+    Asserts that a failed read of the release listing raises rather than
+    falling through to the create path, because a failed read cannot show
+    whether a release already carries the version.
+    """
+    module, _ = cut([])
+
+    monkeypatch.setattr(
+        module,
+        "check_output",
+        Mock(side_effect=CalledProcessError(1, "gh"))
+    )
+
+    with raises(CalledProcessError):
+        module.maintain()
 
 
 def test_a_published_version_is_denied_without_a_write(
@@ -214,9 +199,7 @@ def test_a_published_version_is_denied_without_a_write(
     assert "::error::0.2.0 is already published" in annotation
     assert "[project].version" in annotation
     assert not [
-        recorded
-        for recorded in commands
-        if recorded[:2] == ("gh", "release") and recorded[2] in ("create", "edit")
+        command for command in commands if "create" in command or "edit" in command
     ]
 
 
@@ -238,7 +221,7 @@ def test_a_refresh_keeps_the_context_written_above_the_generated_notes(cut: Load
     )
 
     module.maintain()
-    edit  = release_call(commands, "edit")
+    edit  = command_with("edit", commands)
     notes = edit[edit.index("--notes") + 1]
 
     assert notes.startswith(context)
@@ -254,26 +237,31 @@ def test_a_refresh_renders_its_notes_against_main(cut: Loader):
     module, commands = cut([{"draft": True}])
 
     module.maintain()
-    request = next(
-        command
-        for command in commands
-        if any("generate-notes" in argument for argument in command)
-    )
+    request = command_with("repos/{owner}/{repo}/releases/generate-notes", commands)
 
     assert "target_commitish=main" in request
+
+
+def test_the_create_call_requests_generated_notes(cut: Loader):
+    """
+    Asserts that the create call carries `--generate-notes`, so a new draft
+    opens on the list GitHub renders rather than on an empty body.
+    """
+    module, commands = cut([])
+
+    module.maintain()
+
+    assert "--generate-notes" in command_with("create", commands)
 
 
 def test_the_listing_read_pages_through_every_release(cut: Loader):
     """
     Asserts that the release listing is read with `--paginate`, so a
-    repository holding more than one page of releases never looks as if it
-    carries none for the version.
+    repository holding more than one page of releases is never read as
+    carrying none for the version.
     """
     module, commands = cut([])
 
     module.maintain()
-    listing = next(
-        command for command in commands if "repos/{owner}/{repo}/releases" in command
-    )
 
-    assert "--paginate" in listing
+    assert "--paginate" in command_with("repos/{owner}/{repo}/releases", commands)

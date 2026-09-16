@@ -77,7 +77,7 @@ def render_draft() -> int:
 
         "denied": (
             1,
-            f"{release} is already published, so this run left the draft alone. "
+            f"{release} is already published, so this run changed no release. "
             "Bump `[project].version` in `pyproject.toml` to ship a new release."
         ),
 
