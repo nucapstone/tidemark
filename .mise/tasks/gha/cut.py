@@ -5,16 +5,21 @@ Maintains the draft release for `pyproject.toml`'s `[project].version` on
 every push to `main`, using the runner's own interpreter and the `gh` it
 carries.
 
-Reads every release the repository holds and takes one of three paths
-from what it finds for that version. It creates a draft carrying the
-notes GitHub generates when no release carries the version, fails the run
-naming the version bump as the fix when a published release carries it,
-and writes freshly generated notes onto the draft otherwise. The created
-draft and the refreshed one both record `main` as the place the tag will
-be written, leaving the tag to land on whatever `main` holds when the draft
-is published. Emits `version=`, `state=` (one of `created`, `refreshed`,
-or `denied`), and `url=` to `$GITHUB_OUTPUT` when it is set and to stdout
-otherwise, with the denial on stderr as an annotation.
+Reads every release the repository holds for that version and takes one of
+three paths from what it finds:
+
+1. Creates a draft carrying the notes GitHub generates when no release
+   carries the version.
+2. Writes freshly generated notes onto the draft when only a draft carries
+   the version, keeping whatever sits above the notes it replaces.
+3. Fails the run, naming the version bump as the fix, when a published
+   release carries the version.
+
+The created draft and the refreshed one both record `main` as the place
+the tag will be written, leaving the tag to land on whatever `main` holds
+when the draft is published. Emits `version=`, `state=` (one of `created`,
+`refreshed`, or `denied`), and `url=` to `$GITHUB_OUTPUT` when it is set and
+to stdout otherwise, with the denial on stderr as an annotation.
 """
 
 from contextlib import nullcontext
