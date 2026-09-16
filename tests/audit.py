@@ -77,7 +77,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             ".mise/tasks/py/test",
             r"uv run --exact --locked",
             "uv run --locked",
-            "runs uv without an exact locked sync",
+            "runs uv without --exact --locked as its first arguments",
             id = "syncs-inexact"
         ),
         param(

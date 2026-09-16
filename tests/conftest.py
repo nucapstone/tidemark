@@ -1,19 +1,21 @@
 """
-Sets the example count on Hypothesis's built-in profiles, two hundred under
-the `ci` profile Hypothesis loads on a CI runner and twenty-five under
-`default`. Holds every fixture the suite shares, covering the `data` root
-a test fills, the loader that imports a task script as a module, and the
-snapshot the `fixtures/` directory pins as a plain file.
+Sets the example count on Hypothesis's built-in profiles, two hundred
+under the `ci` profile Hypothesis loads on a CI runner and twenty-five
+under `default`. Defines the fixtures the suite shares, where `data` points
+`tidemark.cache.data` at a directory the test owns, `load_task` imports a
+task script as a module, and `snapshot` pins an expected output as a plain
+file under `fixtures/`.
 
 Isolates each test from the machine running it by clearing the shell
 variables that would otherwise change a result, meaning the ones a console
 reads before it decides whether to print color, the ones holding a NASA
-Earthdata login, and the ones naming where a tool looks for its own
-configuration files.
+Earthdata login, and the ones naming where a tool keeps its configuration,
+data, and state.
 
 `HOME` points at an empty directory the test owns, so nothing reads the
-developer's `~/.netrc`, and a test can open a network connection only when
-it carries the `network` mark.
+developer's `~/.netrc`. A test can open a network connection only when
+it carries the `network` mark, which the collection hook turns into
+pytest-socket's `enable_socket` mark.
 """
 
 from collections.abc  import Callable
@@ -54,15 +56,16 @@ def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
 @fixture(autouse=True)
 def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     """
-    Clears every shell variable that lets the machine running the suite
-    change a result. A console reads some of them before it decides whether
-    to print color and how wide the terminal is, some hold a NASA Earthdata
-    login, and the rest name the directories where a tool looks for its own
-    configuration files, which the XDG convention defines.
+    Clears a set of shell variables that would let the machine running the
+    suite change a result. A console reads some of them before it decides
+    whether to print color and how wide the terminal is, some hold a NASA
+    Earthdata login, and the rest name the directories where a tool keeps
+    its configuration, data, and state, which the XDG convention defines.
 
-    Sets `TERM` to `dumb`, which stops a console choosing a color system at
-    all, then points `HOME` at an empty directory the test owns, so a tool
-    that falls back to `~` finds none of the developer's files there.
+    Sets `TERM` to `dumb`, which stops a console writing to a real terminal
+    from choosing a color system, then points `HOME` at an empty directory
+    the test owns, so a tool that falls back to `~` finds none of the
+    developer's files there.
     """
     for name in (
         "CLICOLOR", "COLORTERM", "COLUMNS", "EARTHDATA_PASSWORD",
@@ -72,6 +75,7 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     ):
         monkeypatch.delenv(name, raising=False)
 
+    # `mktemp` puts the directory beside `tmp_path`, which stays empty for the test.
     monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
     monkeypatch.setenv("TERM", "dumb")
 
@@ -99,7 +103,7 @@ def pytest_collection_modifyitems(items: list[Item]):
     """
     Adds pytest-socket's `enable_socket` mark to every test carrying the
     `network` mark. The `--disable-socket` option in `addopts` blocks every
-    test from opening a connection, and a test carrying this second mark can
+    test from opening a connection, and a test carrying `enable_socket` can
     reach a live service again.
     """
     for item in items:

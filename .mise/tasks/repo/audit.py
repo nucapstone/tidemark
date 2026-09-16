@@ -16,8 +16,9 @@ them fails.
                name of the gate job every workflow ends on.
     manifests  No composite action manifest carries a YAML anchor, which
                the runner rejects before any step runs.
-    syncs      Every `uv run` a task invokes passes `--exact` and `--locked`,
-               so no run keeps a package `uv.lock` no longer declares.
+    syncs      Every `uv run` a task invokes opens its arguments on
+               `--exact --locked`, so no run keeps a package `uv.lock` no
+               longer declares.
     tasks      Every task passes `mise tasks validate`, so no alias is shared
                and no dependency names a task that does not exist.
 
@@ -258,18 +259,22 @@ def read(path: str | Path) -> str:
 
 def syncs() -> int:
     """
-    Reports every `uv run` a task invokes, in its shebang or its body, that
-    omits `--exact` or `--locked`, either of which lets a run keep a package
-    `uv.lock` no longer declares.
+    Reports every `uv run` a task invokes, in its shebang or its body, whose
+    arguments do not open on `--exact --locked`. That covers a run missing
+    either flag and a run placing one after the command, where uv passes the
+    flag on to that command.
     """
     failed = 0
-    for path in sorted(Path(".mise/tasks").rglob("*")):
-        for line in read(path).splitlines() if path.is_file() else []:
+    for path in filter(Path.is_file, sorted(Path(".mise/tasks").rglob("*"))):
+        for number, line in enumerate(read(path).splitlines(), start=1):
             # The anchor keeps the match on an invocation rather than on a
             # mention of one in a docstring or an annotation.
-            invoked = fullmatch(r"(?:#!/usr/bin/env -S )?uv run (.*)", line)
-            if invoked and not invoked[1].startswith("--exact --locked"):
-                annotate(f"{path}: runs uv without an exact locked sync", file=path)
+            if fullmatch(r"(?:#!/usr/bin/env -S )?uv run (?!--exact --locked).*", line):
+                annotate(
+                    file    = path,
+                    line    = number,
+                    message = "runs uv without --exact --locked as its first arguments"
+                )
                 failed = 1
     return failed
 
