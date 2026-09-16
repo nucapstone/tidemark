@@ -1,16 +1,16 @@
 """
 Pins which cache entries the prune task treats as replaced and how it
 deletes one. The tests load the task script, pass it cache entries built in
-memory, and replace the `run` function it calls, so no test runs `gh`.
+memory, and answer every `gh` command it runs through `pytest-subprocess`,
+so no test runs `gh`.
 """
 
-from collections.abc import Callable, Iterator
-from json            import dumps
-from pytest          import CaptureFixture, Config, fixture, mark
-from runpy           import run_path
-from subprocess      import CompletedProcess
-from types           import ModuleType
-from unittest.mock   import MagicMock, call, patch
+from collections.abc   import Callable
+from json              import dumps
+from pytest            import CaptureFixture, Config, fixture, mark
+from pytest_subprocess import FakeProcess
+from runpy             import run_path
+from types             import ModuleType
 
 
 def entry(
@@ -35,21 +35,9 @@ def entry(
 
 
 @fixture
-def run() -> Iterator[MagicMock]:
+def prune(load_task: Callable[[str], ModuleType]) -> ModuleType:
     """
-    Replaces `subprocess.run` with a mock built from its signature and
-    yields the mock, so the prune task calls the mock in place of `gh`
-    whether a test loads it or runs it as a script.
-    """
-    with patch("subprocess.run", autospec=True) as run:
-        yield run
-
-
-@fixture
-def prune(load_task: Callable[[str], ModuleType], run: MagicMock) -> ModuleType:
-    """
-    Loads the prune task script while `subprocess.run` is replaced by the
-    `run` mock.
+    Loads the prune task script.
     """
     return load_task(".mise/tasks/gha/prune.py")
 
@@ -151,22 +139,6 @@ def test_replaced_returns_all_but_the_newest_entry_of_each_generation(
     assert [entry["key"] for entry in prune.replaced(entries)] == replaced_keys
 
 
-def test_delete_runs_gh_cache_delete_with_the_entry_id(
-    prune : ModuleType,
-    run   : MagicMock
-):
-    """
-    Asserts that deleting an entry runs `gh cache delete` with that entry's
-    id.
-    """
-    run.return_value = CompletedProcess([], 0, "", "")
-    prune.delete(entry("k", cache_id=7, size_bytes=11))
-
-    assert run.call_args_list == [
-        call(["gh", "cache", "delete", "7"], capture_output=True, text=True)
-    ]
-
-
 @mark.parametrize(
     "code, accepted, reported",
     [
@@ -182,19 +154,25 @@ def test_delete_reports_whether_github_accepted_it(
     accepted : bool,
     capsys   : CaptureFixture[str],
     code     : int,
+    fp       : FakeProcess,
     prune    : ModuleType,
-    reported : str,
-    run      : MagicMock
+    reported : str
 ):
     """
-    Asserts that deleting an entry returns whether GitHub accepted the
-    request and prints the result, including the error `gh` reported when
-    GitHub refused it.
+    Asserts that deleting an entry runs `gh cache delete` with that entry's
+    id and nothing else, returns whether GitHub accepted the request, and
+    prints the result, including the error `gh` reported when GitHub refused
+    it.
     """
-    run.return_value = CompletedProcess([], code, "", "HTTP 404: no such cache")
+    fp.register(
+        ["gh", "cache", "delete", "7"],
+        returncode = code,
+        stderr     = "HTTP 404: no such cache"
+    )
 
     assert prune.delete(entry("uv-Linux-aaa", cache_id=7, size_bytes=11)) is accepted
     assert reported in capsys.readouterr().out
+    assert list(fp.calls) == [["gh", "cache", "delete", "7"]]
 
 
 def test_replaced_keeps_entries_saved_by_different_refs_apart(prune: ModuleType):
@@ -218,8 +196,8 @@ def test_replaced_keeps_entries_saved_by_different_refs_apart(prune: ModuleType)
 
 def test_running_the_task_lists_every_field_and_deletes_only_replaced_entries(
     capsys       : CaptureFixture[str],
-    pytestconfig : Config,
-    run          : MagicMock
+    fp           : FakeProcess,
+    pytestconfig : Config
 ):
     """
     Asserts that running the task requests every field `Entry` declares from
@@ -236,25 +214,17 @@ def test_running_the_task_lists_every_field_and_deletes_only_replaced_entries(
             size_bytes = 7
         )
     ]
-    run.side_effect = lambda argv, **_: CompletedProcess(
-        argv,
-        0,
-        dumps(listing) if "list" in argv else "",
-        ""
-    )
+    fp.register(["gh", "cache", "list", fp.any()], stdout=dumps(listing))
+    fp.register(["gh", "cache", "delete", "1"])
     script = run_path(
         str(pytestconfig.rootpath / ".mise/tasks/gha/prune.py"),
         run_name = "__main__"
     )
 
-    listed, deleted = run.call_args_list
-    fields          = listed.args[0][listed.args[0].index("--json") + 1].split(",")
+    listed, deleted = fp.calls
+    fields          = listed[listed.index("--json") + 1].split(",")
     assert set(fields) == set(script["Entry"].__annotations__)
-    assert deleted == call(
-        ["gh", "cache", "delete", "1"],
-        capture_output = True,
-        text           = True
-    )
+    assert deleted == ["gh", "cache", "delete", "1"]
     assert (
         capsys.readouterr()
               .out.endswith("1 of 1 replaced entries deleted, 5 bytes freed\n")

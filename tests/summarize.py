@@ -21,6 +21,14 @@ def cut(state: str, result: str = "success") -> dict:
     return {"cut": {"outputs": outputs, "result": result}}
 
 
+def jobs(**results: str) -> dict:
+    """
+    Returns a `needs` context holding one job per keyword, each finished
+    with the result its value names and declaring no outputs.
+    """
+    return {job: {"result": result, "outputs": {}} for job, result in results.items()}
+
+
 def pages(build: str, deploy: str) -> dict:
     """
     Returns a `needs` context whose `build` job finished with `build`
@@ -28,10 +36,7 @@ def pages(build: str, deploy: str) -> dict:
     `deploy`.
     """
     address = {"url": "https://nucapstone.github.io/tidemark/"}
-    return {
-        "build"  : {"result": build, "outputs": {}},
-        "deploy" : {"outputs": address, "result": deploy}
-    }
+    return jobs(build=build) | {"deploy": {"outputs": address, "result": deploy}}
 
 
 @fixture
@@ -58,39 +63,38 @@ def summarize(
     [
         param(
             "ci",
-            {"check": {"result": "success", "outputs": {}}},
+            jobs(check="success"),
             0,
             "✅ Run [`0123456`]",
             id = "ci-passed"
         ),
         param(
             "ci",
-            {"check": {"result": "failure", "outputs": {}}},
+            jobs(check="failure"),
             1,
             "❌ Run [`0123456`]",
             id = "ci-failed"
         ),
-        param("draft", cut("cut"), 0, "✅ Cut [*Tidemark* 0.2.0]", id="draft-cut"),
         param(
             "draft",
-            cut("drafted"),
+            cut("created"),
             0,
-            "✅ An existing draft for [*Tidemark* 0.2.0]",
-            id = "draft-drafted"
+            "✅ Created the [*Tidemark* 0.2.0]",
+            id = "draft-created"
         ),
         param(
             "draft",
-            cut("published"),
+            cut("refreshed"),
             0,
-            "is already published. No draft cut.",
-            id = "draft-published"
+            "✅ Refreshed the [*Tidemark* 0.2.0]",
+            id = "draft-refreshed"
         ),
         param(
             "draft",
-            cut(""),
-            0,
-            "✅ No version bump in [`0123456`]",
-            id = "draft-unchanged-version"
+            cut("denied", result="failure"),
+            1,
+            "is already published, so this run changed no release",
+            id = "draft-denied"
         ),
         param(
             "draft",
@@ -122,14 +126,14 @@ def summarize(
         ),
         param(
             "warm",
-            {"prune": {"result": "success", "outputs": {}}, "sweep": {"result": "success", "outputs": {}}},
+            jobs(prune="success", sweep="success"),
             0,
             "✅ Run [`0123456`]",
             id = "warm-passed"
         ),
         param(
             "warm",
-            {"prune": {"result": "skipped", "outputs": {}}, "sweep": {"result": "failure", "outputs": {}}},
+            jobs(prune="skipped", sweep="failure"),
             1,
             "❌ Run [`0123456`]",
             id = "warm-sweep-failed"
@@ -167,7 +171,7 @@ def test_summary_appends_to_the_step_summary_file(
     """
     page = tmp_path / "summary.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
-    monkeypatch.setenv("NEEDS", dumps({"check": {"result": "success", "outputs": {}}}))
+    monkeypatch.setenv("NEEDS", dumps(jobs(check="success")))
 
     assert summarize.gate("ci") == 0
     assert "✅ Run [`0123456`]" in page.read_text(encoding="utf-8")

@@ -9,7 +9,6 @@ env:
 on:
   push:
     branches : [main]
-    paths    : ['pyproject.toml']
 
   workflow_dispatch:
 
@@ -32,9 +31,8 @@ jobs:
     steps:
       - name : Check out repository
         uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with : { fetch-depth: 2 }
 
-      - name : Cut the draft
+      - name : Create, refresh, or deny the draft
         env  : { GH_TOKEN: "${{ github.token }}" }
         id   : cut
         run  : ./.mise/tasks/gha/cut.py

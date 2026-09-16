@@ -1,14 +1,13 @@
 ## 🌊 Tidemark Draft
 
 {% set cut = needs.cut.outputs %}
-{% if not succeeded -%}
-{{ check_mark }} The job that cuts the draft failed at {{ commit_link }}.
-{% elif cut.state == "cut" -%}
-{{ check_mark }} Cut [*Tidemark* {{ cut.version }}]({{ cut.url }}) draft from {{ commit_link }}.
-{% elif cut.state == "drafted" -%}
-{{ check_mark }} An existing draft for [*Tidemark* {{ cut.version }}]({{ cut.url }}) was left untouched.
-{% elif cut.state == "published" -%}
-{{ check_mark }} [*Tidemark* {{ cut.version }}]({{ cut.url }}) is already published. No draft cut.
+{% set release = "[*Tidemark* " ~ cut.version ~ "](" ~ cut.url ~ ")" %}
+{% if cut.state == "created" -%}
+{{ check_mark }} Created the {{ release }} draft, and publishing it writes the tag at whatever `main` holds at that moment.
+{% elif cut.state == "refreshed" -%}
+{{ check_mark }} Refreshed the {{ release }} draft, which now lists every pull request merged since the last published release rather than the ones that had merged when it was created.
+{% elif cut.state == "denied" -%}
+{{ check_mark }} {{ release }} is already published, so this run changed no release. Bump `[project].version` in `pyproject.toml` to ship a new release.
 {% else -%}
-{{ check_mark }} No version bump in {{ commit_link }}. Draft not cut.
+{{ check_mark }} The job that cuts the draft failed at {{ commit_link }} before it could create, refresh, or deny a draft, so nothing about the release changed.
 {% endif %}

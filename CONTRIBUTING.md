@@ -166,8 +166,8 @@ A release ships once a week ahead of the Thursday class and carries whatever mer
 2. Bump `[project].version` in `pyproject.toml` to `<version>`.
 3. Run `mise relock`, so `uv.lock` records the new version, and then `mise ci`.
 4. Commit the bump as `chore(build): bump version to <version>` and open `[N] Finalize <version> release` with the `⛵ tooling` label, `N` being the issue that tracks the release.
-5. Squash-merge the pull request. The merge to `main` fires the `🌊 Draft` workflow, which reads the version change and cuts a draft release at that commit with the week's pull requests already grouped by the categories in `.github/release.yml`.
-6. Open the draft, write two or three sentences of context above the generated list naming what the week delivered, and publish it. Publishing lands the bare-semver tag (*`0.2.0`*), which the tag ruleset then keeps from moving or being deleted.
+5. Squash-merge the pull request. Every merge to `main` fires the `🌊 Draft` workflow, which creates the draft for the version in `pyproject.toml` when no release carries that version. When a draft already carries it, the workflow rewrites that draft's notes so the list covers every pull request merged since the last published release, and when the version is already published, it fails the run and names the version bump as the fix. The notes are grouped by the categories in `.github/release.yml`, and the draft records `main` as the place its tag will be written, so publishing writes the tag at whatever `main` holds at that moment.
+6. Open the draft, write two or three sentences of context above the generated list naming what the week delivered, and publish it. Anything written above that list stays in place after a later merge, because the `🌊 Draft` run that merge fires replaces only the list beneath it. Publishing lands the bare-semver tag (*`0.2.0`*), which the tag ruleset then keeps from moving or being deleted.
 7. Close the milestone and open the next one, named for the next minor line, with a description that opens on one line saying what the release is and then carries a `### 🌊 Tidings` header over one sentence per issue it holds, each opening on the deliverable and ending on what the rest of the project gets from it.
 8. Present the release in class from its notes.
 
@@ -187,9 +187,9 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 | Kind | Tool | Where it lives |
 |---|---|---|
-| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, `tests/audit.py`, `tests/prune.py`, and `tests/summarize.py` holding one case per audit check, the cache entries the prune task deletes, and each workflow gate's verdict, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory or opens a connection outside the `network` mark |
+| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, `tests/audit.py`, `tests/cut.py`, `tests/prune.py`, and `tests/summarize.py` holding one case per audit check, whether `🌊 Draft` creates, refreshes, or denies the draft for the releases the repository already carries, the cache entries the prune task deletes, and each workflow gate's verdict, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory or opens a connection outside the `network` mark |
 | Property-based | Hypothesis, under `@given`, on the profiles the table below names | The stage modules, for a contract that holds over every input rather than a chosen few |
-| Snapshot | syrupy, reviewed as a diff when the output changes | `tests/fixtures/<module>/`, holding the CLI help text today as a plain file and the matchup tables as they land |
+| Snapshot | syrupy, reviewed as a diff when the output changes | `tests/fixtures/<module>/`, holding the CLI help text and the `gh` commands each `🌊 Draft` path runs as plain files today, and the matchup tables as they land |
 | Integration | `pytest` over small fixtures committed beside the tests | The stage modules, once a stage reads real granules and records |
 | Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, and the NOAA CO-OPS API | Marked `network`, run alone with `mise test -- -m network` before a release and deselected from every other run |
 | End-to-end | The pipeline tasks from a fresh clone | The tasks the README names, run before a release |
@@ -199,7 +199,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 |---|---|
 | `invoke` runner | Runs `tidemark` with the given tokens through a console whose output it captures, imported from `tests/common/cli.py` |
 | `data` fixture | Points `tidemark.cache.data` at a temporary directory, so a test fills a data root of its own |
-| `environment` fixture | Clears the shell variables that would let the machine change a result, meaning the ones a console reads before it decides whether to print color and how wide the terminal is, the ones holding a NASA Earthdata login, the file a GitHub Actions runner adds to a run's summary page, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns |
+| `environment` fixture | Clears the shell variables that would let the machine change a result, meaning the ones a console reads before it decides whether to print color and how wide the terminal is, the ones holding a NASA Earthdata login, the files a GitHub Actions runner collects a step's outputs and a run's summary page from, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns |
 | `network` mark | A test that reaches a live service |
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
 | Socket guard | `--disable-socket` stops every test from opening a network connection, and a test carrying the `network` mark can reach a live service again through pytest-socket's `enable_socket` mark |

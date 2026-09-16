@@ -9,9 +9,9 @@ file under `fixtures/`.
 Isolates each test from the machine running it by clearing the shell
 variables that would otherwise change a result, meaning the ones a console
 reads before it decides whether to print color, the ones holding a NASA
-Earthdata login, the file a GitHub Actions runner adds to a run's summary
-page, and the ones naming where a tool keeps its configuration, data, and
-state.
+Earthdata login, the files a GitHub Actions runner collects a step's outputs
+and a run's summary page from, and the ones naming where a tool keeps its
+configuration, data, and state.
 
 `HOME` points at an empty directory the test owns, so nothing reads the
 developer's `~/.netrc`. A test can open a network connection only when
@@ -60,10 +60,10 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     Clears a set of shell variables that would let the machine running the
     suite change a result. A console reads some of them before it decides
     whether to print color and how wide the terminal is, some hold a NASA
-    Earthdata login, `GITHUB_STEP_SUMMARY` names the file a GitHub Actions
-    runner adds to a run's summary page, and the rest name the directories
-    where a tool keeps its configuration, data, and state, which the XDG
-    convention defines.
+    Earthdata login, `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY` name the
+    files a GitHub Actions runner collects a step's outputs and a run's
+    summary page from, and the rest name the directories where a tool keeps
+    its configuration, data, and state, which the XDG convention defines.
 
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
     from choosing a color system, then points `HOME` at an empty directory
@@ -71,8 +71,8 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     developer's files there.
     """
     for name in (
-        "CLICOLOR", "COLORTERM", "COLUMNS", "EARTHDATA_PASSWORD",
-        "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "FORCE_COLOR", "GITHUB_STEP_SUMMARY",
+        "CLICOLOR", "COLORTERM", "COLUMNS", "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN",
+        "EARTHDATA_USERNAME", "FORCE_COLOR", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY",
         "LINES", "NETRC", "NO_COLOR", "TTY_COMPATIBLE",
         "TTY_INTERACTIVE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
     ):
