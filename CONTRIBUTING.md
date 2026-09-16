@@ -194,10 +194,14 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 |---|---|
 | `invoke` runner | Runs `tidemark` with the given tokens through a console that writes to one buffer, imported from `tests/common/cli.py` |
 | `data` fixture | Points `tidemark.cache.data` at a temporary directory, so a test fills a data root of its own |
+| `environment` fixture | Clears the shell variables that would let the machine change a result, meaning the ones a console reads before it decides whether to print color and how wide the terminal is, the ones holding a NASA Earthdata login, and the ones naming where a tool looks for its own configuration, then points `HOME` at an empty directory the test owns |
 | `network` mark | A test that reaches a live service |
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
+| Socket guard | `--disable-socket` stops every test from opening a network connection, and a test carrying the `network` mark can reach a live service again through pytest-socket's `enable_socket` mark |
 | Hypothesis profiles | The built-in `ci` profile, which Hypothesis loads on a CI runner, runs two hundred examples with a fixed seed and no deadline, and the `default` profile runs twenty-five locally |
 | Coverage | `pytest-cov` measures the suite in the `🤿 Suite` row, and the `🌊 Pages` workflow publishes `main`'s total for the README's badge after each merge |
+
+`mise test -- --hypothesis-profile=ci` reproduces on a laptop a Hypothesis failure the runner found, because the [Hypothesis pytest plugin](https://hypothesis.readthedocs.io/en/latest/reference/integrations.html) loads the profile that option names after `tests/conftest.py` has registered its own.
 
 A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict the CI gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
 

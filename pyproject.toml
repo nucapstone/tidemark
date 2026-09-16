@@ -22,6 +22,7 @@ dev = [
     "pytest",
     "pytest-cov",
     "pytest-randomly",
+    "pytest-socket",
     "pyyaml",
     "rich",
     "syrupy"
@@ -48,6 +49,7 @@ first-party = ["tidemark"]
 
 [tool.pytest]
 addopts        = [
+    "--disable-socket",
     "--import-mode=importlib",
     "-m",
     "not network",
@@ -60,7 +62,7 @@ norecursedirs  = ["common", "fixtures"]
 python_files   = ["*.py"]
 pythonpath     = ["tests"]
 markers        = [
-    "network: reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API",
+    "network: reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API, and may open the network connection `--disable-socket` blocks elsewhere",
     "slow: runs longer than a few seconds, so a fast local run deselects it"
 ]
 strict         = true
