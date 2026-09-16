@@ -1,22 +1,25 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
 # MISE description = "Render a workflow step summary and exit with its gate verdict"
+# /// script
+# dependencies    = ["jinja2==3.1.6"]
+# requires-python = ">=3.14"
+# ///
 """
-Renders a Tidemark step summary and gates the workflow's exit code, using
-the runner's own interpreter and nothing outside the standard library.
+Renders a Tidemark step summary and gates the workflow's exit code, reading
+one Jinja template per workflow from `.github/scripts/templates/`.
 
-The `ci` and `warm` subcommands read `NEEDS`, which holds the workflow's
-`needs` context as JSON, and exit nonzero unless it lists at least
-one job and every job it lists succeeded. The `draft` subcommand reads
-`DRAFT_STATE`, `DRAFT_URL`, and `VERSION` from the cut step and always exits
-zero. Each writes its summary to `$GITHUB_STEP_SUMMARY` when that variable
-is set and prints it otherwise.
+The one argument names the template, and the script renders it against
+`NEEDS`, the workflow's `needs` context read as JSON, so a summary can name
+any output a job it waited on declares. The script exits nonzero when any
+of those jobs ended in anything other than success, and each summary renders
+into `$GITHUB_STEP_SUMMARY` when it is set and to stdout otherwise.
 """
 
-from argparse        import ArgumentParser
-from collections.abc import Callable
-from functools       import partial
-from json            import loads as from_json
-from os              import environ
+from argparse   import ArgumentParser
+from contextlib import nullcontext
+from jinja2     import Environment, FileSystemLoader
+from json       import loads as from_json
+from os         import environ
 
 
 def commit_link() -> str:
@@ -30,72 +33,40 @@ def commit_link() -> str:
     )
 
 
-def emit(body: str, title: str):
+def gate(workflow: str) -> int:
     """
-    Appends a `## 🌊 Tidemark {title}` section holding `body` to
-    `$GITHUB_STEP_SUMMARY`, or prints it when the variable is unset.
+    Renders the `workflow` template against the gate's `needs` context and
+    returns the verdict of every job the gate waited on as an exit status.
+
+    Appends the summary to `$GITHUB_STEP_SUMMARY` when it is set, and
+    otherwise prints it to stdout through `nullcontext()`.
     """
-    text = f"## 🌊 Tidemark {title}\n\n{body}\n"
-    if path := environ.get("GITHUB_STEP_SUMMARY"):
-        with open(path, "a", encoding="utf-8") as summary:
-            summary.write(text)
-    else:
-        print(text, end="")
-
-
-def render_draft() -> int:
-    """
-    Renders the Draft summary across the cut, existing, and no-op states.
-    """
-    release = f"[*Tidemark* {environ['VERSION']}]({environ['DRAFT_URL']})"
-    lines   = {
-        "cut"       : f"Cut {release} draft from {commit_link()}.",
-        "drafted"   : f"An existing draft for {release} was left untouched.",
-        "published" : f"{release} is already published. No draft cut.",
-        ""          : f"No version bump in {commit_link()}. Draft not cut."
-    }
-
-    emit(body=lines[environ["DRAFT_STATE"]], title="Draft")
-    return 0
-
-
-def render_gate(title: str) -> int:
-    """
-    Writes the summary for a gate and returns its exit status, 0 when
-    `NEEDS` lists at least one job and every job it lists succeeded, and
-    1 otherwise.
-
-    Args:
-        title: The name the summary heading shows after `🌊 Tidemark`.
-    """
-    needs  = from_json(environ["NEEDS"])
-    passed = bool(needs) and all(job["result"] == "success" for job in needs.values())
-
-    emit(
-        body = f"{'✅' if passed else '❌'} Run {commit_link()} on `{environ['REF']}`.",
-        title = title
+    needs     = from_json(environ["NEEDS"])
+    succeeded = all(job["result"] == "success" for job in needs.values())
+    summary   = Environment(
+        keep_trailing_newline = True,
+        loader                = FileSystemLoader(".github/scripts/templates"),
+        lstrip_blocks         = True,
+        trim_blocks           = True
+    ).get_template(f"{workflow}.md.j2").render(
+        check_mark  = "✅" if succeeded else "❌",
+        commit_link = commit_link(),
+        needs       = needs,
+        ref         = environ["REF"],
+        succeeded   = succeeded
     )
-    return 0 if passed else 1
 
-
-def subcommands() -> dict[str, Callable[[], int]]:
-    """
-    Returns a mapping from each subcommand's name to the function that
-    writes its summary and returns its exit status.
-    """
-    return {
-        "ci"    : partial(render_gate, "CI"),
-        "draft" : render_draft,
-        "warm"  : partial(render_gate, "Warm")
-    }
+    path = environ.get("GITHUB_STEP_SUMMARY")
+    with open(path, "a", encoding="utf-8") if path else nullcontext() as page:
+        print(summary, end="", file=page)
+    return 0 if succeeded else 1
 
 
 if __name__ == "__main__":
 
-    parser    = ArgumentParser(prog="summarize")
-    summaries = parser.add_subparsers(dest="summary", required=True)
-
-    for summary, render in subcommands().items():
-        summaries.add_parser(summary).set_defaults(render=render)
-
-    raise SystemExit(parser.parse_args().render())
+    parser = ArgumentParser(prog="summarize")
+    parser.add_argument(
+        "workflow",
+        help = "a template's stem under .github/scripts/templates/"
+    )
+    raise SystemExit(gate(parser.parse_args().workflow))

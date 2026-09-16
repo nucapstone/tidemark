@@ -10,7 +10,7 @@ from collections.abc  import Callable
 from hypothesis       import settings
 from importlib.util   import module_from_spec, spec_from_file_location
 from pathlib          import Path
-from pytest           import Config, fixture
+from pytest           import Config, MonkeyPatch, fixture
 from syrupy.assertion import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from types import ModuleType
@@ -29,6 +29,16 @@ class PlainFile(SingleFileSnapshotExtension):
 
     _write_mode    = WriteMode.TEXT
     file_extension = "txt"
+
+
+@fixture
+def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Points `tidemark.cache.data` at `tmp_path` and returns it, so a test
+    fills a data root of its own.
+    """
+    monkeypatch.setattr("tidemark.cache.data", tmp_path)
+    return tmp_path
 
 
 @fixture

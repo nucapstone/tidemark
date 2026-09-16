@@ -2,15 +2,15 @@
 # MISE description = "Delete the Actions cache entries newer runs have replaced"
 """
 Deletes the Actions cache entries that newer runs have replaced, as the
-`gha:prune` task that the gate job of the `🌊 Warm` workflow runs with the
-runner's own interpreter and the `gh` installed on it.
+`gha:prune` task that the `🧹 Prune` job of the `🌊 Warm` workflow runs with
+the runner's own interpreter and the `gh` installed on it.
 
 Each run that saves a cache writes an entry whose key ends in a hash of the
 files that decide its contents. Two entries are versions of the same cache
 when the same branch or pull request saved them and their keys differ only
 in that hash. The task keeps the newest version of each cache and deletes
 the older ones through `gh cache delete`, which needs the `actions: write`
-permission that the gate job declares. It prints a line for each deleted
+permission that the prune job declares. It prints a line for each deleted
 entry and the total number of bytes freed.
 """
 

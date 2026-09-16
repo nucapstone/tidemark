@@ -1,9 +1,14 @@
-Usage: tidemark
+Usage: tidemark COMMAND
 
 Estimates a coastal tide gauge's sensor elevation by comparing SWOT water       
 surface heights against Maine's tide gauge records.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
+│ clean        Removes every entry under data/ except data/provided/, which    │
+│              holds the stakeholder's files, and .gitkeep, which keeps the    │
+│              directory in git.                                               │
+│ login        Logs in to NASA Earthdata, or names the source that already     │
+│              supplies a login.                                               │
 │ --help (-h)  Display this message and exit.                                  │
 │ --version    Display application version.                                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯

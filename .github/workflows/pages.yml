@@ -2,6 +2,10 @@ name        : 🌊 Pages
 run-name    : 🌊 Pages · ${{ github.ref_name }}
 permissions : { contents: read }
 
+env:
+  REF : ${{ github.ref_name }}
+  SHA : ${{ github.sha }}
+
 on:
   push:
     branches : [main]
@@ -19,14 +23,16 @@ jobs:
     timeout-minutes : &timeout 15
 
     steps:
-      - name : Check out repository
+      - &checkout
+        name : Check out repository
         uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name : Provision the toolchain
+      - &provision
+        name : Provision the toolchain
         uses : ./.github/actions/provision
 
       - name : Run the suite under coverage
-        run  : mise run py:coverage -- --cov-report "markdown-append:$GITHUB_STEP_SUMMARY"
+        run  : mise run py:coverage
 
       - name : Write the coverage total
         run  : |
@@ -44,7 +50,26 @@ jobs:
     runs-on         : *ubuntu
     timeout-minutes : *timeout
 
+    outputs:
+      url : ${{ steps.deployment.outputs.page_url }}
+
     steps:
       - name : Deploy the site
         id   : deployment
         uses : actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+
+  gate:
+    name            : ⚓ All Clear
+    if              : always()
+    needs           : [build, deploy]
+    runs-on         : *ubuntu
+    timeout-minutes : *timeout
+
+    steps:
+      - *checkout
+
+      - *provision
+
+      - name : Summarize and gate
+        env  : { NEEDS: "${{ toJSON(needs) }}" }
+        run  : mise run gha:summarize pages

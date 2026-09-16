@@ -44,9 +44,8 @@ jobs:
       - name : Prune the uv cache before the job saves it
         run  : mise x -- uv cache prune --ci
 
-  gate:
-    name            : 🌊 Warm
-    if              : always()
+  prune:
+    name            : 🧹 Prune
     needs           : sweep
     permissions     : { actions: write, contents: read }
     runs-on         : *ubuntu
@@ -60,6 +59,19 @@ jobs:
         env               : { GH_TOKEN: "${{ github.token }}" }
         run               : python3 .mise/tasks/gha/prune.py
 
+  gate:
+    name            : ⚓ All Clear
+    if              : always()
+    needs           : [prune, sweep]
+    runs-on         : *ubuntu
+    timeout-minutes : *timeout
+
+    steps:
+      - *checkout
+
+      - name : Provision the toolchain
+        uses : ./.github/actions/provision
+
       - name : Summarize and gate
         env  : { NEEDS: "${{ toJSON(needs) }}" }
-        run  : python3 .mise/tasks/gha/summarize.py warm
+        run  : mise run gha:summarize warm
