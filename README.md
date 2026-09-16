@@ -2,7 +2,7 @@
 <img src="docs/assets/title.svg" alt="tidemark" width="640">
 
 [![Python](docs/assets/badges/python.svg)![3.14+](https://img.shields.io/badge/3.14+-5069ad?style=for-the-badge)](https://www.python.org/)
-[![Coverage](docs/assets/badges/coverage.svg)![percent](https://img.shields.io/codecov/c/github/nucapstone/tidemark?style=for-the-badge&label=&color=5069ad)](https://codecov.io/gh/nucapstone/tidemark)
+[![Coverage](docs/assets/badges/coverage.svg)![percent](https://img.shields.io/badge/dynamic/json?url=https://nucapstone.github.io/tidemark/coverage.json&query=%24&suffix=%25&style=for-the-badge&label=&color=5069ad)](https://github.com/nucapstone/tidemark/actions/workflows/pages.yml?query=branch%3Amain)
 [![Docs](docs/assets/badges/docs.svg)![Docs](https://img.shields.io/badge/Docs-5069ad?style=for-the-badge)](https://nucapstone.github.io/tidemark/)
 
 </div>
@@ -57,7 +57,7 @@ uv run tidemark
 
 ```
 tidemark/
-├── .github/            Workflows, the label and ruleset registries, release-notes categories, Codecov config
+├── .github/            Workflows, the label and ruleset registries, and the release-notes categories
 ├── .mise/              Tool pins and the task tree mise runs
 ├── data/               Fetched and stakeholder-provided inputs, gitignored
 ├── docs/               The public-facing site, written to be served by GitHub Pages
@@ -77,7 +77,8 @@ tidemark/
 |---|---|
 | `mise ci` | The full local sweep every pull request must pass |
 | `mise test` | The test suite |
-| `mise coverage` | The suite under coverage, writing `.cache/coverage/lcov.info` |
+| `mise coverage` | The suite under coverage, failing when the project total falls below 95% |
+| `mise total` | The last coverage run's project total, the whole number the badge above shows |
 | `mise format` | Rewrites the Python source to the house style |
 | `mise check` | Reports every rewrite the formatter would make and every lint finding |
 | `mise relock` | Re-resolves `uv.lock` and `.mise/mise.lock` after a manifest edit |

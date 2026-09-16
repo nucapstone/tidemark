@@ -1,16 +1,19 @@
 #!/usr/bin/env -S uv run --locked
-# MISE description = "Apply the rulesets and the merge settings to the repository"
+# MISE description = "Apply the rulesets and the merge, Actions, and Pages settings"
 """
 Creates or updates every ruleset `.github/rulesets/*.json` declares on the
 repository `gh` resolves, from `GH_REPO` when it is set and from the working
-tree otherwise, and sets the merge and Actions settings the rulesets leave
-to the repository itself.
+tree otherwise, and sets the merge, Actions, and Pages settings the rulesets
+leave to the repository itself.
 
 A ruleset is matched to a live one by name, updated in place through `PUT`
 when it exists and created through `POST` otherwise. The merge settings
-allow the squash merge alone, delete the head branch on merge, and title the
-squash commit from the pull request, and the Actions settings require every
-action to be pinned to a commit and give a workflow token read access alone.
+allow the squash merge alone, delete the head branch on merge, and title
+the squash commit from the pull request, and the Actions settings require
+every action to be pinned to a commit and give a workflow token read access
+alone. The Pages setting publishes the site from a GitHub Actions workflow,
+updating the live site through `PUT` and creating one through `POST` when
+the repository has none.
 """
 
 from json       import dumps, loads as from_json
@@ -104,4 +107,10 @@ if __name__ == "__main__":
         method = "PUT",
         path   = "repos/{owner}/{repo}/actions/permissions/workflow"
     )
-    print("merge and Actions settings applied")
+    pages = run(["gh", "api", "repos/{owner}/{repo}/pages"], capture_output=True)
+    configure(
+        fields = {"build_type": "workflow"},
+        method = "PUT" if pages.returncode == 0 else "POST",
+        path   = "repos/{owner}/{repo}/pages"
+    )
+    print("merge, Actions, and Pages settings applied")

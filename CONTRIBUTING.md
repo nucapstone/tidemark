@@ -146,7 +146,7 @@ The release notes read a pull request's labels in the order `.github/release.yml
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock` and `.mise/mise.lock` match their manifests |
 | `🦈 Audit` | `mise audit` | The Python badge matches `requires-python`, the build backend is pinned exactly, the citation's version, authors, and license match the manifest's, `LICENSE.md` names the manifest's license and authors, repeated action pins agree, the label registry and `.github/release.yml` agree both ways with every hex distinct, the label table above mirrors the registry, the required check names a gate job, no action manifest carries a YAML anchor, and every task validates |
 | `🪻 Prose` | `mise check` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
-| `🤿 Suite` | `mise coverage` | The test suite passes under coverage, with the LCOV report written to `.cache/coverage/lcov.info` and not yet uploaded |
+| `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml` |
 | `⚓ All Clear` | | The gate, rendering the run summary and failing when any row failed |
 
 After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version.
@@ -183,7 +183,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | Kind | Tool | Where it lives |
 |---|---|---|
 | Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | `tests/<module>.py`, one module per stage as the stage gains functions, and `tests/audit.py` and `tests/summarize.py` holding one case per audit check and the CI gate's verdict |
-| Property-based | Hypothesis, under `@given`, with its `default` profile locally and its `ci` profile on a CI runner | The stage modules, for a contract that holds over every input rather than a chosen few |
+| Property-based | Hypothesis, under `@given`, on the profiles the table below names | The stage modules, for a contract that holds over every input rather than a chosen few |
 | Snapshot | syrupy, reviewed as a diff when the output changes | `tests/fixtures/<module>/`, holding the CLI help text today as a plain file and the matchup tables as they land |
 | Integration | `pytest` over small fixtures committed beside the tests | The stage modules, once a stage reads real granules and records |
 | Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, and the NOAA CO-OPS API | Marked `network`, run alone with `mise test -- -m network` before a release and deselected from every other run |
@@ -196,11 +196,11 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | `network` mark | A test that reaches a live service |
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
 | Hypothesis profiles | The built-in `ci` profile, which Hypothesis loads on a CI runner, runs two hundred examples with a fixed seed and no deadline, and the `default` profile runs twenty-five locally |
-| Coverage | `pytest-cov`, run by the `🤿 Suite` row, which switches to `mise run py:upload` once the Codecov app is installed for the organization, sending the report to Codecov for the gates `.github/codecov.yml` sets at **95% on the project total and 95% on each pull request's patch** |
+| Coverage | `pytest-cov` measures the suite in the `🤿 Suite` row, and the `🌊 Pages` workflow publishes `main`'s total for the README's badge after each merge |
 
 A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict the CI gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
 
-A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/figures/`, where both the repository view and the Pages site render it.
+A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/figures/`, where the repository view renders it now and the Pages site renders it once the site's build joins the `🌊 Pages` workflow.
 
 ---
 
