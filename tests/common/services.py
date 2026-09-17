@@ -8,7 +8,7 @@ carrying `text`, `json`, `url`, and `raise_for_status`, so a test patches
 the session rather than the record and the code under test runs unchanged.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses     import dataclass, field
 from json            import dumps as to_json
 from requests        import HTTPError
@@ -51,7 +51,7 @@ class Recorded:
     the timeout the code sent.
     """
 
-    answers : list[Answered]
+    answers : Iterator[Answered]
     calls   : list[dict[str, object]] = field(default_factory=list)
 
     @classmethod
@@ -59,7 +59,7 @@ class Recorded:
         """
         Returns a session that answers with each of `answers` in turn.
         """
-        return cls(answers=list(answers))
+        return cls(answers=iter(answers))
 
     def get(
         self,
@@ -72,7 +72,7 @@ class Recorded:
         """
         self.calls.append({"params": params, "timeout": timeout, "url": url})
 
-        return self.answers[len(self.calls) - 1]
+        return next(self.answers)
 
 
 def erddap_dataset(
@@ -160,14 +160,14 @@ def erddap_info(datum: str | None = "NAVD88") -> Answered:
 
 
 def hohonu_page(
-    island    : bool  = True,
+    embedded  : bool  = True,
     latitude  : float = 44.154,
     longitude : float = -68.6629,
     sensors   : Sequence[dict[str, str]] = ()
 ) -> Answered:
     """
     Returns the page the Hohonu dashboard renders, carrying no
-    `__NEXT_DATA__` element when `island` is false.
+    `__NEXT_DATA__` element when `embedded` is false.
     """
     payload = to_json(
         {
@@ -184,4 +184,4 @@ def hohonu_page(
     )
     element = f'<script id="__NEXT_DATA__" type="application/json">{payload}</script>'
 
-    return Answered(text=element if island else "<html>not a station page</html>")
+    return Answered(text=element if embedded else "<html>not a station page</html>")

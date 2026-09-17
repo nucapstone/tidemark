@@ -1,6 +1,6 @@
 # Where the Data Comes From
 
-Comparing a satellite pass against a tide gauge starts with knowing where the gauge sits and what measures the water there, and until now *Tidemark* held neither. The package ships one table, `src/tidemark/gauges/stations.csv`, carrying every gauge the comparison reads. This page names the service behind each column, the rules that keep a gauge in the table, and what the table still leaves empty.
+Comparing a satellite pass against a tide gauge starts with knowing where the gauge sits and what measures the water there, and until now ***Tidemark*** held neither. The package ships one table, `src/tidemark/gauges/stations.csv`, carrying every gauge the comparison reads. This page names the service behind each column, the rules that keep a gauge in the table, and what the table still leaves empty.
 
 ## The Services
 
@@ -17,21 +17,23 @@ Every request goes through one session, which names this project in its `User-Ag
 | **Column** | **Holds** | **Filled From** |
 |---|---|---|
 | `station` | *The key every later stage reads a gauge by* | Both services |
-| `name` | *The place the gauge sits* | Both services |
-| `latitude`, `longitude` | *Where the gauge sits, in decimal degrees with longitude negative west* | Both services |
-| `datum` | *The vertical datum the gauge's water level sits on* | The ERDDAP |
-| `source` | *`neracoos` for a gauge the ERDDAP publishes, `coops` for a NOAA station* | Both services |
-| `operator` | *Who runs the gauge* | Both services |
 | `anchor` | *Whether an agency has already established the gauge's vertical reference* | The operator |
-| `vendor` | *The dataset id's prefix, naming the maker across the low-cost network and the operator elsewhere* | The ERDDAP |
-| `sensor` | *`ultrasonic` or `radar`, empty where no page reports one* | The Hohonu dashboard |
-| `hohonu` | *The dashboard station the sensor is read from, empty where a gauge has none* | The previous table |
 | `coops_id` | *The NOAA station id, empty on any other gauge* | CO-OPS |
+| `datum` | *The vertical datum the gauge's water level sits on* | The ERDDAP |
+| `hohonu` | *The dashboard station the sensor is read from, empty where a gauge has none* | The previous table |
+| `latitude`, `longitude` | *Where the gauge sits, in decimal degrees with longitude negative west* | Both services |
+| `name` | *The place the gauge sits* | Both services |
+| `operator` | *Who runs the gauge* | Both services |
 | `retired` | *The date NOAA removed the station, empty while it operates* | CO-OPS |
+| `sensor` | *`ultrasonic` or `radar`, empty where no page reports one* | The Hohonu dashboard |
 | `sensor_navd88_m` | *The surveyed elevation of the sensor in meters, empty until surveyed* | The previous table |
+| `source` | *`neracoos` for a gauge the ERDDAP publishes, `coops` for a NOAA station* | Both services |
 | `survey_date` | *The date the survey ran, empty until surveyed* | The previous table |
+| `survey_frame` | *The reference frame the survey worked in, empty until surveyed* | The previous table |
+| `survey_geoid` | *The geoid model the survey read its orthometric height from, empty until surveyed* | The previous table |
 | `survey_method` | *How the survey established the elevation, empty until surveyed* | The previous table |
 | `survey_uncertainty_m` | *The uncertainty the survey reports in meters, empty until surveyed* | The previous table |
+| `vendor` | *The dataset id's prefix, naming the maker across the low-cost network and the operator elsewhere* | The ERDDAP |
 
 Several columns carry a value whichever service a row came from, since every gauge needs a key, a place name, a position, and an operator. The columns no service publishes read out of the table a rebuild is about to replace, which is how a gauge's Hohonu station and the stakeholder's survey records survive one.
 
@@ -43,12 +45,12 @@ The table pairs no gauge with a reference station. Which reference station a gau
 
 Two filters decide which gauges reach the table at all.
 
-1. The catalog searches the ERDDAP for every dataset publishing `sea_surface_height_above_geopotential_datum`, the CF standard name every water level on that server carries, rather than for a pattern the dataset ids follow. A gauge from a maker or an operator this catalog has not met is therefore found rather than filtered out before anything reads it
-2. Of those, the catalog keeps the gauges in Maine, reading the state out of the dataset's id and its title together, since the server publishes no field naming it
-   - Neither field carries the state for every gauge, in that the two Machias datasets name Maine only in the title while the Squamscott River dataset names New Hampshire only in the id
-   - A dataset naming no state, and one naming two different states, are both left out rather than resolved by guessing
+1. The catalog searches the ERDDAP for every dataset publishing `sea_surface_height_above_geopotential_datum`, the CF standard name every water level on that server carries, rather than for a pattern the dataset ids follow. A gauge from any maker or operator that publishes one is therefore found rather than filtered out before anything reads it.
+2. Of those, the catalog keeps the gauges in Maine, reading the state out of the dataset's id and its title together, since the server publishes no field naming it:
+   - Neither field carries the state for every gauge, in that the two Machias datasets name Maine only in the title while the Squamscott River dataset names New Hampshire only in the id.
+   - A dataset naming no state, and one naming two different states, are both left out rather than resolved by guessing.
 
-Each gauge the catalog keeps then reports the datum its own water level sits on, read from the attribute the ERDDAP publishes on that variable, so the table records a verified reference rather than an assumed one. Every Maine gauge on that server names the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml), and one naming anything else raises a notice. Each also publishes the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests beside its water level, which the loader that reads the records will carry through.
+Each gauge the catalog keeps then reports the datum its own water level sits on, read from the attribute the ERDDAP publishes on that variable, so the table records a verified reference rather than an assumed one. Every Maine gauge on that server names the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml), and one naming another datum, or none at all, raises a notice. Each also publishes the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests beside its water level, which the loader that reads the records will carry through.
 
 ## Anchors and Targets
 
@@ -59,7 +61,7 @@ The table holds two kinds of gauge, and the `anchor` column says which is which.
 
 The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations all sit on the open coast, whereas the USGS gauges sit up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis, so they anchor the estuaries that nothing else does.
 
-The rule the catalog applies is that a gauge another agency operates arrives with a reference that agency established. That follows from the operator rather than from anything the services publish, so it is a judgement worth confirming with the stakeholder rather than a fact read off a server.
+The rule the catalog applies is that a gauge another agency operates arrives with a reference that agency established. That follows from the operator rather than from anything the services publish, so it is a judgment worth confirming with the stakeholder rather than a fact read off a server.
 
 ## The Machias Pair
 
@@ -110,7 +112,7 @@ Both modes print a notice for anything the services left unread, and a notice is
 
 - A gauge maps to no Hohonu station, so its sensor type stays unread.
 - A gauge's dashboard station lists no sensor at all.
-- A gauge names a datum other than NAVD 88 for its own water level.
+- A gauge names a datum other than NAVD 88 for its own water level, or names none at all.
 - The two services place a gauge more than a thousandth of a degree apart, which is about **111 meters** north to south and about 80 meters east to west at these latitudes.
 - A column no service publishes has gone missing from the table, so every gauge would read it as empty.
 

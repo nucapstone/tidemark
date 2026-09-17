@@ -11,11 +11,13 @@ from common.services     import (
     erddap_info,
     hohonu_page
 )
-from pandas  import DataFrame
-from pathlib import Path
-from pytest  import MonkeyPatch, fixture, mark
+from importlib.resources import files
+from pandas              import DataFrame, Index, read_csv
+from pathlib             import Path
+from pytest              import MonkeyPatch, fixture, mark
 
-from tidemark.gauges.catalog import COLUMNS, Catalog, SUPPLIED
+from tidemark.gauges.catalog import Catalog
+from tidemark.gauges.frames  import LATITUDE, LONGITUDE, StationSchema
 from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
@@ -24,6 +26,28 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuStation
 )
+
+
+def one_station(station: str, **fields: object) -> DataFrame:
+    """
+    Returns a one-row table the schema accepts, indexed by `station`, with
+    `fields` overriding the defaults, so a test states only the columns its
+    own assertion reads.
+    """
+    return DataFrame(
+        [
+            {
+                "anchor"    : False,
+                "latitude"  : 43.9,
+                "longitude" : -69.8,
+                "name"      : "Bath",
+                "operator"  : "Gulf of Maine Research Institute",
+                "source"    : "neracoos",
+                **fields
+            }
+        ],
+        index = Index([station], name="station")
+    )
 
 
 @fixture
@@ -45,15 +69,23 @@ def publishing(monkeypatch: MonkeyPatch) -> Callable[..., None]:
     return point
 
 
-def test_assembled_notices_a_gauge_on_another_datum(
+@mark.parametrize(
+    "datum, named",
+    [("MLLW", "'MLLW'"), (None, "no datum")],
+    ids = ["another", "absent"]
+)
+def test_assembled_notices_a_gauge_not_on_navd88(
     answering  : Callable,
+    datum      : str | None,
+    named      : str,
     publishing : Callable,
     shipped    : Path
 ):
     """
     Asserts that a gauge whose water level sits on some datum other than
-    NAVD 88 reports it, since every height the comparison reads has to share
-    one reference before a satellite pass can be matched against a gauge.
+    NAVD 88, and a gauge naming none at all, each report it, since every
+    height the comparison reads has to share one reference before a
+    satellite pass can be matched against a gauge.
     """
     answering(CoopsRoster, coops_listing())
     answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
@@ -65,12 +97,11 @@ def test_assembled_notices_a_gauge_on_another_datum(
             sensors   = [{"sensor_type": "Radar"}]
         )
     )
-    answering(ErddapVariables, erddap_info(datum="MLLW"))
+    answering(ErddapVariables, erddap_info(datum=datum))
     publishing(erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"))
 
     assert Catalog.assembled().notices == [
-        "Hohonu_tide_Bath_ME names 'MLLW' as the datum its water level sits on "
-        "rather than NAVD88"
+        f"Hohonu_tide_Bath_ME names {named} for its water level rather than NAVD88"
     ]
 
 
@@ -119,11 +150,37 @@ def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
     answering(CoopsRoster, coops_listing())
     answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
     publishing()
-    table = Catalog.shipped().stations.drop(columns=["survey_date"])
+    read_csv(shipped, dtype=str).drop(columns=["survey_date"]).to_csv(
+        shipped,
+        index = False
+    )
 
-    assert Catalog.assembled(Catalog(stations=table)).notices == [
+    assert Catalog.assembled().notices == [
         "survey_date is absent from the shipped table, so every gauge reads it as empty"
     ]
+
+
+def test_assembled_reads_the_catalog_it_is_given(
+    answering  : Callable,
+    publishing : Callable,
+    shipped    : Path
+):
+    """
+    Asserts that a rebuild handed a catalog carries that catalog's supplied
+    columns forward rather than reading the shipped file again, which is the
+    path `tidemark catalog` takes when it compares the live answer against
+    the table it already read.
+    """
+    answering(CoopsRoster, coops_listing())
+    answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
+    answering(ErddapVariables, erddap_info())
+    answering(HohonuStation, hohonu_page(sensors=[{"sensor_type": "Radar"}]))
+    publishing(erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"))
+
+    carried = Catalog(stations=one_station("Hohonu_tide_Bath_ME", hohonu="hohonu-999"))
+    built   = Catalog.assembled(carried)
+
+    assert built.stations.loc["Hohonu_tide_Bath_ME", "hohonu"] == "hohonu-999"
 
 
 def test_assembled_reconciles_every_service_into_one_table(
@@ -177,6 +234,19 @@ def test_assembled_reconciles_every_service_into_one_table(
     ]
 
 
+def test_drift_compares_tables_whose_columns_arrive_in_different_orders():
+    """
+    Asserts that a comparison holds when one table's columns arrive in
+    a different order from the other's, which is what `shipped` reading
+    the file and `assembled` building from service records produce, since
+    `compare` reads two frames only when they carry the same labels.
+    """
+    stations  = Catalog.shipped().stations
+    reordered = stations[sorted(stations.columns, reverse=True)]
+
+    assert Catalog(stations=stations).drift(Catalog(stations=reordered)) == []
+
+
 def test_drift_is_empty_for_two_equal_tables():
     """
     Asserts that comparing a catalog against itself reports nothing.
@@ -192,11 +262,9 @@ def test_drift_names_a_station_on_only_one_side():
     each get a line of their own.
     """
     committed = Catalog(
-        stations = DataFrame({"name": ["Bucksport"]}, index=["Greenstream_tide_ME_BKS"])
+        stations = one_station("Greenstream_tide_ME_BKS", name="Bucksport")
     )
-    live = Catalog(
-        stations = DataFrame({"name": ["Rockland"]}, index=["Greenstream_tide_ME_RKL"])
-    )
+    live = Catalog(stations=one_station("Greenstream_tide_ME_RKL", name="Rockland"))
 
     assert sorted(committed.drift(live)) == [
         "Greenstream_tide_ME_BKS is in the table and absent from the services",
@@ -211,21 +279,23 @@ def test_drift_names_the_committed_side_first():
     and that a column matching on that station stays out of the report.
     """
     committed = Catalog(
-        stations = DataFrame(
-            {"name": ["Portland Harbor"], "sensor": ["radar"]},
-            index = ["NWLON_8418150"]
-        )
+        stations = one_station("NWLON_8418150", name="Portland Harbor", sensor="radar")
     )
     live = Catalog(
-        stations = DataFrame(
-            {"name": ["Portland"], "sensor": ["radar"]},
-            index = ["NWLON_8418150"]
-        )
+        stations = one_station("NWLON_8418150", name="Portland", sensor="radar")
     )
 
     assert committed.drift(live) == [
         "NWLON_8418150 carries name as 'Portland Harbor' and reads 'Portland'"
     ]
+
+
+def test_every_supplied_column_is_one_the_catalog_writes():
+    """
+    Asserts that each column a rebuild carries forward is a column the table
+    actually holds, so the two lists cannot drift apart unnoticed.
+    """
+    assert set(StationSchema.supplied()) <= set(StationSchema.columns())
 
 
 @mark.parametrize(
@@ -247,15 +317,7 @@ def test_every_record_key_is_a_column_the_catalog_writes(
     """
     answering(CoopsStation, coops_station())
 
-    assert set(record()) <= {"station", *COLUMNS}
-
-
-def test_every_supplied_column_is_one_the_catalog_writes():
-    """
-    Asserts that each column a rebuild carries forward is a column the table
-    actually holds, so the two lists cannot drift apart unnoticed.
-    """
-    assert set(SUPPLIED) <= set(COLUMNS)
+    assert set(record()) <= {"station", *StationSchema.columns()}
 
 
 def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines():
@@ -264,7 +326,7 @@ def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines():
     rebuild writes, so a column added to one and not the other is caught
     here rather than by a reader finding it empty.
     """
-    assert list(Catalog.shipped().stations.columns) == COLUMNS
+    assert list(Catalog.shipped().stations.columns) == StationSchema.columns()
 
 
 def test_the_shipped_table_reads_every_identifier_as_text():
@@ -307,8 +369,8 @@ def test_the_shipped_table_sits_inside_maine():
 
     assert stations.index.is_unique
     assert not stations[["latitude", "longitude"]].isna().any(axis=None)
-    assert stations.latitude.between(43.0, 47.5).all()
-    assert stations.longitude.between(-71.1, -66.9).all()
+    assert stations.latitude.between(*LATITUDE).all()
+    assert stations.longitude.between(*LONGITUDE).all()
 
 
 def test_unsurveyed_filters_the_gauges_that_carry_an_elevation():
@@ -323,6 +385,34 @@ def test_unsurveyed_filters_the_gauges_that_carry_an_elevation():
 
     assert len(catalogue.unsurveyed) == len(catalogue.stations)
     assert len(Catalog(stations=surveyed).unsurveyed) == len(surveyed) - 1
+
+
+def test_writing_the_shipped_table_back_reproduces_the_file(shipped: Path):
+    """
+    Asserts that a write reproduces the committed file byte for byte,
+    so a rebuild that reads the same answer from every service leaves
+    `stations.csv` out of the diff rather than rewriting its formatting.
+
+    The `shipped` fixture points the catalog at a copy, so the write lands
+    on the copy and the comparison reads what the package carries.
+    """
+    Catalog.shipped().write()
+
+    assert shipped.read_bytes() == (
+        files("tidemark.gauges") / "stations.csv"
+    ).read_bytes()
+
+
+def test_written_puts_the_columns_in_the_order_the_schema_declares():
+    """
+    Asserts that the table a write and a comparison read carries the
+    schema's column order whatever order the frame arrived in, so the
+    committed file stays reviewable as a diff.
+    """
+    stations  = Catalog.shipped().stations
+    reordered = stations[sorted(stations.columns, reverse=True)]
+
+    assert list(Catalog(stations=reordered).written.columns) == StationSchema.columns()
 
 
 @mark.network

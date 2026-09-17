@@ -52,8 +52,10 @@ class Store(BaseModel, extra="forbid"):
         A symlinked entry is removed as a link, leaving what it points to
         in place.
         """
+        keep = {self.provided, self.root / ".gitkeep"}
+
         for path in self.root.iterdir():
-            if path.name in {".gitkeep", Source.PROVIDED}:
+            if path in keep:
                 continue
             if path.is_dir(follow_symlinks=False):
                 rmtree(path)

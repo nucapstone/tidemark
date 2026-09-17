@@ -9,8 +9,8 @@ from pathlib          import Path
 from pytest           import CaptureFixture, MonkeyPatch, fixture, mark
 from syrupy.assertion import SnapshotAssertion
 
-from tidemark.cli.catalog    import catalog
-from tidemark.gauges.catalog import COLUMNS, Catalog
+from tidemark.gauges.catalog import Catalog
+from tidemark.gauges.frames  import StationSchema
 
 
 @fixture
@@ -49,7 +49,7 @@ def test_catalog_command_exits_on_whether_the_table_matches(
     """
     assembling(Catalog(stations=Catalog.shipped().stations.iloc[dropped:]))
 
-    assert catalog(check=True) == expected
+    assert invoke("catalog", "--check").code == expected
 
 
 def test_catalog_command_reports_every_notice_above_the_drift(
@@ -71,7 +71,7 @@ def test_catalog_command_reports_every_notice_above_the_drift(
         )
     )
 
-    assert catalog(check=True) == 1
+    assert invoke("catalog", "--check").code == 1
 
     assert capsys.readouterr().out.splitlines() == [
         "Greenstream_tide_ME_BKS maps to no Hohonu station",
@@ -96,13 +96,13 @@ def test_catalog_command_writes_only_when_it_is_not_checking(
     before = shipped.read_bytes()
 
     assembling(Catalog(stations=table))
-    catalog(check=True)
+    invoke("catalog", "--check")
 
     assert shipped.read_bytes() == before
-    assert catalog() == f"Wrote {len(table)} stations"
+    assert invoke("catalog").output.strip() == f"Wrote {len(table)} stations"
     assert shipped.read_bytes() != before
     assert shipped.read_text(encoding="utf-8").splitlines()[0] == ",".join(
-        ["station", *COLUMNS]
+        ["station", *StationSchema.columns()]
     )
 
 

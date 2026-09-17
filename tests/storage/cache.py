@@ -37,11 +37,9 @@ def test_clean_leaves_only_the_provided_files(data: Store):
         (data.root / name).touch()
     data.clean()
 
-    assert {path.relative_to(data.root).as_posix() for path in data.root.rglob(
-        "*"
-    )} == {
-        ".gitkeep", "provided", "provided/survey.csv"
-    }
+    left = {path.relative_to(data.root).as_posix() for path in data.root.rglob("*")}
+
+    assert left == {".gitkeep", "provided", "provided/survey.csv"}
 
 
 def test_clean_unlinks_a_linked_directory(

@@ -12,12 +12,11 @@ from erddapy           import ERDDAP
 from functools         import cache
 from io                import StringIO
 from json              import loads as from_json
-from pandas            import read_csv
+from pandas            import DataFrame, read_csv
 from pydantic          import AliasPath, BaseModel, BeforeValidator, Field
 from requests          import Response, Session
-from requests.adapters import HTTPAdapter
+from requests.adapters import HTTPAdapter, Retry
 from typing            import Annotated, ClassVar, Self
-from urllib3.util      import Retry
 
 # The CO-OPS metadata API writes an absent removal date as an empty string.
 Retired = Annotated[date | None, BeforeValidator(lambda given: given or None)]
@@ -51,11 +50,34 @@ class Fetched(BaseModel, extra="ignore"):
     service : ClassVar[str]
 
     @classmethod
-    @cache
-    def connection(cls) -> Session:
+    def answered(cls, url: str, **params: str) -> Response:
         """
-        Returns the session this record's requests go through, held open so
-        a run of them shares one connection to the service.
+        Returns the response `url` answers with, requested through the
+        session every record shares with `params` as the query.
+
+        The request carries a timeout, because a request without one can
+        hang a rebuild indefinitely.
+
+        Raises:
+            HTTPError: When the service answers with an error status, so
+                       a refused request names the address and the status
+                       rather than failing later on an unreadable body.
+        """
+        response = cls.connection().get(url, params=params, timeout=60)
+        response.raise_for_status()
+
+        return response
+
+    @staticmethod
+    @cache
+    def connection() -> Session:
+        """
+        Returns the one session every record's requests go through, held
+        open so a whole rebuild shares one connection to each service.
+
+        Every request through it names this project in its `User-Agent`,
+        which the Hohonu dashboard needs, since it refuses the one a bare
+        Python client sends.
 
         The session retries a request the service never answered and one it
         answered with a server error, waiting longer between attempts each
@@ -63,7 +85,7 @@ class Fetched(BaseModel, extra="ignore"):
         of attempts changes.
         """
         session = Session()
-        session.headers["User-Agent"] = cls.agent
+        session.headers["User-Agent"] = Fetched.agent
 
         for protocol in ("http://", "https://"):
             session.mount(
@@ -84,31 +106,18 @@ class Fetched(BaseModel, extra="ignore"):
         """
         Requests `path` beneath the service's address with `params` as the
         query, and returns the record read from the response.
-
-        The request names this project in its `User-Agent`, which the Hohonu
-        dashboard needs, since it refuses the one a bare Python client
-        sends.
-
-        Raises:
-            HTTPError: When the service answers with an error status, so
-                       a refused request names the address and the status
-                       rather than failing later on an unreadable body.
         """
-        answered = (
-            cls.connection()
-               .get(f"{cls.service}{path}", params=params, timeout=60)
+        return cls.model_validate(
+            cls.payload(cls.answered(f"{cls.service}{path}", **params))
         )
-        answered.raise_for_status()
-
-        return cls.model_validate(cls.payload(answered))
 
     @classmethod
-    def payload(cls, answered: Response) -> dict[str, object]:
+    def payload(cls, response: Response) -> dict[str, object]:
         """
         Returns the values the record reads its fields from, which for most
         services is the JSON the response carries.
         """
-        return answered.json()
+        return response.json()
 
 
 class HohonuSensor(BaseModel, extra="ignore"):
@@ -222,7 +231,7 @@ class CoopsStation(Fetched, Positioned):
             "longitude" : self.longitude,
             "name"      : self.name,
             "operator"  : "NOAA CO-OPS",
-            "retired"   : self.retired and self.retired.isoformat(),
+            "retired"   : self.retired.isoformat() if self.retired else None,
             "source"    : "coops",
             "station"   : self.key
         }
@@ -314,13 +323,16 @@ class ErddapDataset(Positioned):
             "Rhode Island"  : "RI"
         }
         joined = f"{self.identifier} {self.title}"
-        named  = set(spelled.values()).intersection(
-            (
-                joined.replace("_", " ")
-                      .replace(",", " ")
-                      .split()
-            )
-        ) | {code for name, code in spelled.items() if name in joined}
+        tokens = (
+            joined.replace("_", " ")
+                  .replace(",", " ")
+                  .split()
+        )
+        named = {
+            code
+            for name, code in spelled.items()
+            if name in joined or code in tokens
+        }
 
         return named.pop() if len(named) == 1 else None
 
@@ -358,17 +370,12 @@ class ErddapVariables(Fetched):
         `None` where no variable carries a `datum` attribute, which is what
         the datasets mirroring a NOAA station do.
         """
-        place = {name: column for column, name in enumerate(self.columns)}
+        table = DataFrame(self.rows, columns=self.columns)
+        named = table[
+            (table["Row Type"] == "attribute") & (table["Attribute Name"] == "datum")
+        ]
 
-        return next(
-            (
-                row[place["Value"]]
-                for row in self.rows
-                if row[place["Row Type"]]        == "attribute"
-                and row[place["Attribute Name"]] == "datum"
-            ),
-            None
-        )
+        return named["Value"].iloc[0] if not named.empty else None
 
     @classmethod
     def from_dataset(cls, identifier: str) -> Self:
@@ -420,7 +427,7 @@ class HohonuStation(Fetched, Positioned):
         return cls.fetched(f"/{station}/x")
 
     @classmethod
-    def payload(cls, answered: Response) -> dict[str, object]:
+    def payload(cls, response: Response) -> dict[str, object]:
         """
         Returns the values read out of the page's `__NEXT_DATA__` element,
         which is where Next.js writes the data behind every page it renders.
@@ -429,11 +436,14 @@ class HohonuStation(Fetched, Positioned):
             ValueError: When the page carries no such element, naming the
                         address rather than failing later on an empty body.
         """
-        island = answered.text.partition('__NEXT_DATA__" type="application/json">')[2]
-        if not island:
-            raise ValueError(f"{answered.url} carries no __NEXT_DATA__ element")
+        embedded = response.text.partition(
+            '__NEXT_DATA__" type="application/json">'
+        )[2]
 
-        return from_json(island.partition("</script>")[0])
+        if not embedded:
+            raise ValueError(f"{response.url} carries no __NEXT_DATA__ element")
+
+        return from_json(embedded.partition("</script>")[0])
 
 
 class ErddapCatalog(Fetched):
@@ -459,28 +469,36 @@ class ErddapCatalog(Fetched):
         return [dataset for dataset in self.datasets if dataset.in_maine]
 
     @classmethod
+    def frame(cls, url: str, **options: object) -> DataFrame:
+        """
+        Returns the comma-separated table `url` answers with as a frame,
+        read through the session every record shares.
+
+        Args:
+            url     : The address `erddapy` built for this query.
+            options : Further arguments for `read_csv`, such as the header
+                      rows to skip.
+        """
+        return read_csv(StringIO(cls.answered(url).text), **options)
+
+    @classmethod
     def from_service(cls) -> Self:
         """
         Returns every dataset the server publishes a water level for,
         whoever makes or operates the gauge.
 
         The search names the CF standard name every water level on this
-        server carries rather than a pattern the dataset ids follow, so a
-        gauge from a maker this catalog has not met is found rather than
-        filtered out before anything reads it. A second query then reads
-        each one's title, operator, and position out of `allDatasets`,
-        naming one column per field `ErddapDataset` declares and taking each
-        column's name from that field's alias.
+        server carries, so a gauge from any maker or operator that publishes
+        one is found rather than filtered out before anything reads it. A
+        second query then reads each one's title, operator, and position
+        out of `allDatasets`, naming one column per field `ErddapDataset`
+        declares and taking each column's name from that field's alias.
         """
         server  = ERDDAP(protocol="tabledap", server=cls.service)
-        heights = read_csv(
-            StringIO(
-                cls.table(
-                    server.get_search_url(
-                        response      = "csv",
-                        standard_name = "sea_surface_height_above_geopotential_datum"
-                    )
-                )
+        heights = cls.frame(
+            server.get_search_url(
+                response      = "csv",
+                standard_name = "sea_surface_height_above_geopotential_datum"
             )
         )
         server.dataset_id = "allDatasets"
@@ -489,29 +507,12 @@ class ErddapCatalog(Fetched):
             for name, field in ErddapDataset.model_fields.items()
         ]
         # Line 2 of the `csv` response carries each column's units.
-        frame = read_csv(
-            StringIO(cls.table(server.get_download_url(response="csv"))),
-            skiprows = [1]
-        )
+        listing = cls.frame(server.get_download_url(response="csv"), skiprows=[1])
 
         return cls(
-            datasets = frame[
-                frame.datasetID.isin(heights["Dataset ID"])
+            datasets = listing[
+                listing.datasetID.isin(heights["Dataset ID"])
             ].to_dict("records")
         )
 
-    @classmethod
-    def table(cls, url: str) -> str:
-        """
-        Returns the comma-separated text `url` answers with, read through
-        the session every record shares.
 
-        Raises:
-            HTTPError: When the server answers with an error status, so a
-                       refused query names the address and the status rather
-                       than failing later on an unreadable table.
-        """
-        answered = cls.connection().get(url, timeout=60)
-        answered.raise_for_status()
-
-        return answered.text

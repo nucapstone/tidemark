@@ -84,7 +84,7 @@ def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Cal
     Asserts that a page carrying no `__NEXT_DATA__` element raises an error
     naming the address, rather than failing later on an empty body.
     """
-    answering(HohonuStation, hohonu_page(island=False))
+    answering(HohonuStation, hohonu_page(embedded=False))
 
     with raises(ValueError, match="service.test/asked carries no __NEXT_DATA__"):
         HohonuStation.from_station("hohonu-246")
@@ -225,9 +225,10 @@ def test_erddap_dataset_reads_the_one_state_named(
     [
         ([{"sensor_type": "Ultrasonic"}], "ultrasonic"),
         ([{"sensor_type": "Radar"}], "radar"),
+        ([{"sensor_type": "Radar"}, {"sensor_type": "Ultrasonic"}], "radar"),
         ([], None)
     ],
-    ids = ["ultrasonic", "radar", "none"]
+    ids = ["ultrasonic", "radar", "several", "none"]
 )
 def test_hohonu_station_reads_the_sensor_its_page_lists(
     answering : Callable,
@@ -236,8 +237,8 @@ def test_hohonu_station_reads_the_sensor_its_page_lists(
 ):
     """
     Asserts that a gauge's sensing technology comes out of the page
-    lowercased, and that a page listing no sensor reads as none rather than
-    raising.
+    lowercased, that a page listing several sensors reports the first, and
+    that a page listing none reads as none rather than raising.
     """
     answering(HohonuStation, hohonu_page(sensors=sensors))
 
@@ -249,10 +250,10 @@ def test_each_record_asks_the_address_and_query_its_service_documents(
 ):
     """
     Asserts that each record requests the documented path with the query
-    that service needs, names this project in its `User-Agent`, and carries
-    a timeout, since a request without one can hang a rebuild indefinitely.
+    that service needs and carries a timeout, since a request without one
+    can hang a rebuild indefinitely.
     """
-    roster = answering(  # prose: skip[inlinable-bindings]
+    roster = answering(
         CoopsRoster, coops_listing(("8418150", "ME"))
     )
     station = answering(CoopsStation, coops_station())
@@ -349,6 +350,8 @@ def test_the_session_carries_this_project_in_its_user_agent():
     """
     Asserts that the session every record's requests share identifies
     this project, which the Hohonu dashboard needs, since it refuses the
-    `User-Agent` a bare Python client sends.
+    `User-Agent` a bare Python client sends, and that every record reads the
+    same session rather than opening one of its own.
     """
+    assert CoopsRoster.connection() is HohonuStation.connection()
     assert "tidemark" in HohonuStation.connection().headers["User-Agent"]

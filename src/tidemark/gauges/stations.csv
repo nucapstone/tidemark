@@ -1,31 +1,31 @@
-station,name,latitude,longitude,datum,source,operator,anchor,vendor,sensor,hohonu,coops_id,retired,sensor_navd88_m,survey_date,survey_method,survey_uncertainty_m
-8419317,Wells,43.32,-70.5633,,coops,NOAA CO-OPS,True,,,,8419317,2022-08-03,,,,
-Greenstream_tide_ME_BKS,"Verona Bridge, Bucksport, ME",44.5696,-68.7882,NAVD88,neracoos,Gulf of Maine Research Institute,False,greenstream,,,,,,,,
-Greenstream_tide_ME_BRB,"Back River Bridge, Arrowsic, ME",43.8516,-69.7717,NAVD88,neracoos,Gulf of Maine Research Institute,False,greenstream,,,,,,,,
-Greenstream_tide_ME_BWD,"Bowdoinham, ME",44.0072,-69.8954,NAVD88,neracoos,Gulf of Maine Research Institute,False,greenstream,,,,,,,,
-Greenstream_tide_ME_FPP,"Fort Popham, Phippsburg, ME",43.755,-69.7849,NAVD88,neracoos,Gulf of Maine Research Institute,False,greenstream,,,,,,,,
-Greenstream_tide_ME_RKL,"Apprenticeshop, Rockland, ME",44.1075,-69.1079,NAVD88,neracoos,Gulf of Maine Research Institute,False,greenstream,,,,,,,,
-Hohonu_tide_Bath_ME,"Maine Maritime Museum, Bath, Maine",43.8943,-69.8148,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,ultrasonic,hohonu-118,,,,,,
-Hohonu_tide_Boothbay_Harbor_ME,"Department of Marine Resources, Boothbay Harbor, ME",43.8423,-69.64,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,ultrasonic,hohonu-169,,,,,,
-Hohonu_tide_Cape_Neddick_River_York_ME,"Cape Neddick River at Shore Road, York, ME",43.1888,-70.6053,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,ultrasonic,hohonu-179,,,,,,
-Hohonu_tide_Chebague_Island_ME,"Chebeague Island, ME",43.7163,-70.1265,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,ultrasonic,hohonu-180,,,,,,
-Hohonu_tide_East_Boothbay_ME,"Damariscotta River, East Boothbay, ME",43.8651,-69.5837,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,ultrasonic,hohonu-290,,,,,,
-Hohonu_tide_Fore_River_Portland_ME,"Fore River, Portland, ME",43.6614,-70.31,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,ultrasonic,hohonu-191,,,,,,
-Hohonu_tide_GMRI_Pier_Portland_ME,"GMRI Pier, Portland, ME",43.6509,-70.2548,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,,hohonu-69,,,,,,
-Hohonu_tide_Jordans_Pier_ME,"Jordan's Pier, Milbridge, ME",44.5131,-67.8558,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,ultrasonic,hohonu-247,,,,,,
-Hohonu_tide_Kennebunkport_ME_KBT,"Kennebunkport, ME",43.3496,-70.4733,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,ultrasonic,hohonu-273,,,,,,
-Hohonu_tide_ME_JON,"Town Pier, Jonesport, ME",44.531,-67.595,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,radar,hohonu-228,,,,,,
-Hohonu_tide_Machias_radar,"Machias, ME",44.7195,-67.4496,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,radar,hohonu-149,,,,,,
-Hohonu_tide_Machias_ultrasonic,"Machias, ME",44.7195,-67.4496,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,ultrasonic,hohonu-148,,,,,,
-Hohonu_tide_Port_Clyde_ME,"Port Clyde, St. George, ME",43.9286,-69.2603,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,ultrasonic,hohonu-192,,,,,,
-Hohonu_tide_Scarborough_ME,"Scarborough River, ME",43.5451,-70.3339,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,ultrasonic,hohonu-196,,,,,,
-Hohonu_tide_Stonington_Harbor_ME,"Stonington Harbor, ME",44.154,-68.6629,NAVD88,neracoos,Gulf of Maine Research Institute,False,hohonu,ultrasonic,hohonu-246,,,,,,
-NWLON_8410140,Eastport,44.90461,-66.98289,,coops,NOAA CO-OPS,True,,,,8410140,,,,,
-NWLON_8411060,Cutler Farris Wharf,44.6567,-67.21,,coops,NOAA CO-OPS,True,,,,8411060,,,,,
-NWLON_8413320,Bar Harbor,44.392193,-68.20428,,coops,NOAA CO-OPS,True,,,,8413320,,,,,
-NWLON_8418150,Portland,43.658054,-70.24416,,coops,NOAA CO-OPS,True,,,,8418150,,,,,
-NWLON_8419870,Seavey Island,43.079723,-70.74111,,coops,NOAA CO-OPS,True,,,,8419870,,,,,
-USGS_tide_Augusta_ME,"Kennebec River at Calumet Bridge at Augusta, ME",44.31861,-69.77167,NAVD88,neracoos,USGS,True,usgs,,,,,,,,
-USGS_tide_Gardiner_ME,"Kennebec River at Gardiner, ME",44.23028,-69.76945,NAVD88,neracoos,USGS,True,usgs,,,,,,,,
-USGS_tide_Hallowell_ME,"Kennebec River at Hallowell, ME",44.2868,-69.78819,NAVD88,neracoos,USGS,True,usgs,,,,,,,,
-USGS_tide_Saco_ME,"Saco River at Camp Ellis near Saco, ME",43.46163,-70.3817,NAVD88,neracoos,USGS,True,usgs,,,,,,,,
+station,anchor,coops_id,datum,hohonu,latitude,longitude,name,operator,retired,sensor,sensor_navd88_m,source,survey_date,survey_frame,survey_geoid,survey_method,survey_uncertainty_m,vendor
+8419317,True,8419317,,,43.32,-70.5633,Wells,NOAA CO-OPS,2022-08-03,,,coops,,,,,,
+Greenstream_tide_ME_BKS,False,,NAVD88,,44.5696,-68.7882,"Verona Bridge, Bucksport, ME",Gulf of Maine Research Institute,,,,neracoos,,,,,,greenstream
+Greenstream_tide_ME_BRB,False,,NAVD88,,43.8516,-69.7717,"Back River Bridge, Arrowsic, ME",Gulf of Maine Research Institute,,,,neracoos,,,,,,greenstream
+Greenstream_tide_ME_BWD,False,,NAVD88,,44.0072,-69.8954,"Bowdoinham, ME",Gulf of Maine Research Institute,,,,neracoos,,,,,,greenstream
+Greenstream_tide_ME_FPP,False,,NAVD88,,43.755,-69.7849,"Fort Popham, Phippsburg, ME",Gulf of Maine Research Institute,,,,neracoos,,,,,,greenstream
+Greenstream_tide_ME_RKL,False,,NAVD88,,44.1075,-69.1079,"Apprenticeshop, Rockland, ME",Gulf of Maine Research Institute,,,,neracoos,,,,,,greenstream
+Hohonu_tide_Bath_ME,False,,NAVD88,hohonu-118,43.8943,-69.8148,"Maine Maritime Museum, Bath, Maine",Gulf of Maine Research Institute,,ultrasonic,,neracoos,,,,,,hohonu
+Hohonu_tide_Boothbay_Harbor_ME,False,,NAVD88,hohonu-169,43.8423,-69.64,"Department of Marine Resources, Boothbay Harbor, ME",Gulf of Maine Research Institute,,ultrasonic,,neracoos,,,,,,hohonu
+Hohonu_tide_Cape_Neddick_River_York_ME,False,,NAVD88,hohonu-179,43.1888,-70.6053,"Cape Neddick River at Shore Road, York, ME",Gulf of Maine Research Institute,,ultrasonic,,neracoos,,,,,,hohonu
+Hohonu_tide_Chebague_Island_ME,False,,NAVD88,hohonu-180,43.7163,-70.1265,"Chebeague Island, ME",Gulf of Maine Research Institute,,ultrasonic,,neracoos,,,,,,hohonu
+Hohonu_tide_East_Boothbay_ME,False,,NAVD88,hohonu-290,43.8651,-69.5837,"Damariscotta River, East Boothbay, ME",Gulf of Maine Research Institute,,ultrasonic,,neracoos,,,,,,hohonu
+Hohonu_tide_Fore_River_Portland_ME,False,,NAVD88,hohonu-191,43.6614,-70.31,"Fore River, Portland, ME",Gulf of Maine Research Institute,,ultrasonic,,neracoos,,,,,,hohonu
+Hohonu_tide_GMRI_Pier_Portland_ME,False,,NAVD88,hohonu-69,43.6509,-70.2548,"GMRI Pier, Portland, ME",Gulf of Maine Research Institute,,,,neracoos,,,,,,hohonu
+Hohonu_tide_Jordans_Pier_ME,False,,NAVD88,hohonu-247,44.5131,-67.8558,"Jordan's Pier, Milbridge, ME",Gulf of Maine Research Institute,,ultrasonic,,neracoos,,,,,,hohonu
+Hohonu_tide_Kennebunkport_ME_KBT,False,,NAVD88,hohonu-273,43.3496,-70.4733,"Kennebunkport, ME",Gulf of Maine Research Institute,,ultrasonic,,neracoos,,,,,,hohonu
+Hohonu_tide_ME_JON,False,,NAVD88,hohonu-228,44.531,-67.595,"Town Pier, Jonesport, ME",Gulf of Maine Research Institute,,radar,,neracoos,,,,,,hohonu
+Hohonu_tide_Machias_radar,False,,NAVD88,hohonu-149,44.7195,-67.4496,"Machias, ME",Gulf of Maine Research Institute,,radar,,neracoos,,,,,,hohonu
+Hohonu_tide_Machias_ultrasonic,False,,NAVD88,hohonu-148,44.7195,-67.4496,"Machias, ME",Gulf of Maine Research Institute,,ultrasonic,,neracoos,,,,,,hohonu
+Hohonu_tide_Port_Clyde_ME,False,,NAVD88,hohonu-192,43.9286,-69.2603,"Port Clyde, St. George, ME",Gulf of Maine Research Institute,,ultrasonic,,neracoos,,,,,,hohonu
+Hohonu_tide_Scarborough_ME,False,,NAVD88,hohonu-196,43.5451,-70.3339,"Scarborough River, ME",Gulf of Maine Research Institute,,ultrasonic,,neracoos,,,,,,hohonu
+Hohonu_tide_Stonington_Harbor_ME,False,,NAVD88,hohonu-246,44.154,-68.6629,"Stonington Harbor, ME",Gulf of Maine Research Institute,,ultrasonic,,neracoos,,,,,,hohonu
+NWLON_8410140,True,8410140,,,44.90461,-66.98289,Eastport,NOAA CO-OPS,,,,coops,,,,,,
+NWLON_8411060,True,8411060,,,44.6567,-67.21,Cutler Farris Wharf,NOAA CO-OPS,,,,coops,,,,,,
+NWLON_8413320,True,8413320,,,44.392193,-68.20428,Bar Harbor,NOAA CO-OPS,,,,coops,,,,,,
+NWLON_8418150,True,8418150,,,43.658054,-70.24416,Portland,NOAA CO-OPS,,,,coops,,,,,,
+NWLON_8419870,True,8419870,,,43.079723,-70.74111,Seavey Island,NOAA CO-OPS,,,,coops,,,,,,
+USGS_tide_Augusta_ME,True,,NAVD88,,44.31861,-69.77167,"Kennebec River at Calumet Bridge at Augusta, ME",USGS,,,,neracoos,,,,,,usgs
+USGS_tide_Gardiner_ME,True,,NAVD88,,44.23028,-69.76945,"Kennebec River at Gardiner, ME",USGS,,,,neracoos,,,,,,usgs
+USGS_tide_Hallowell_ME,True,,NAVD88,,44.2868,-69.78819,"Kennebec River at Hallowell, ME",USGS,,,,neracoos,,,,,,usgs
+USGS_tide_Saco_ME,True,,NAVD88,,43.46163,-70.3817,"Saco River at Camp Ellis near Saco, ME",USGS,,,,neracoos,,,,,,usgs

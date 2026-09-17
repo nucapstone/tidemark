@@ -9,6 +9,7 @@ dependencies    = [
     "earthaccess",
     "erddapy",
     "pandas",
+    "pandera",
     "pydantic",
     "pyjwt",
     "requests"

@@ -8,13 +8,14 @@ datums are already established. `Catalog.shipped` reads that table and
 supplies stay empty until the stakeholder shares those records.
 """
 
-from dataclasses         import dataclass, field
 from importlib.resources import files
 from itertools           import chain
 from pandas              import DataFrame, isna, read_csv
 from pathlib             import Path
+from pydantic            import BaseModel
 from typing              import Self
 
+from tidemark.gauges.frames import StationFrame, StationSchema
 from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
@@ -24,39 +25,27 @@ from tidemark.gauges.schemas import (
     HohonuStation
 )
 
-# The order `stations.csv` writes, identity and position first and the survey last.
-COLUMNS = [
-    "name", "latitude", "longitude", "datum", "source", "operator",
-    "anchor", "vendor", "sensor", "hohonu", "coops_id",
-    "retired", "sensor_navd88_m", "survey_date", "survey_method", "survey_uncertainty_m"
-]
-# What no service publishes, so a rebuild reads each out of the shipped table.
-SUPPLIED = [
-    "hohonu", "sensor_navd88_m", "survey_date", "survey_method", "survey_uncertainty_m"
-]
 
-
-@dataclass
-class Catalog:
+class Catalog(BaseModel, extra="forbid"):
     """
     The station table beside the notices a rebuild gathered about what it
     could not read from the services.
 
-    Each property returns a subset a later stage reads, meaning the low-cost
-    gauges the NERACOOS ERDDAP publishes, the NOAA reference stations whose
-    datums are already established, and the gauges that carry no surveyed
-    sensor elevation yet. `drift` compares this table against another one
-    station at a time.
-
-    This is a dataclass rather than a Pydantic model, because a `DataFrame`
-    is a type Pydantic does not validate.
+    Constructing one validates the table against `StationSchema`, so every
+    catalog holds a frame whose columns, types, and values that schema
+    accepts. A property returns each subset a later stage reads, meaning
+    the low-cost gauges the NERACOOS ERDDAP publishes, the NOAA reference
+    stations whose datums are already established, and the gauges that
+    carry no surveyed sensor elevation yet, whereas `written` returns the
+    whole table in the order the file writes it. `drift` compares this table
+    against another one station at a time.
     """
 
-    stations : DataFrame
-    notices  : list[str] = field(default_factory=list)
+    stations : StationFrame
+    notices  : list[str] = []
 
     @property
-    def low_cost(self) -> DataFrame:
+    def low_cost(self) -> StationFrame:
         """
         Returns the gauges whose sensor elevation a survey establishes,
         which is the network this project exists to place without one.
@@ -64,7 +53,7 @@ class Catalog:
         return self.stations[~self.stations.anchor]
 
     @property
-    def reference(self) -> DataFrame:
+    def reference(self) -> StationFrame:
         """
         Returns the gauges whose vertical reference an agency has already
         established, which the comparison holds as anchors rather than
@@ -73,12 +62,21 @@ class Catalog:
         return self.stations[self.stations.anchor]
 
     @property
-    def unsurveyed(self) -> DataFrame:
+    def unsurveyed(self) -> StationFrame:
         """
         Returns the gauges carrying no surveyed sensor elevation, which is
         every gauge until the stakeholder shares those records.
         """
         return self.stations[self.stations.sensor_navd88_m.isna()]
+
+    @property
+    def written(self) -> StationFrame:
+        """
+        Returns the table with its columns in the order the schema declares
+        them, which is the order `stations.csv` carries and the order a
+        comparison against another catalog reads.
+        """
+        return self.stations[StationSchema.columns()]
 
     @classmethod
     def assembled(cls, shipped: Self | None = None) -> Self:
@@ -90,6 +88,8 @@ class Catalog:
 
         - A column the shipped table no longer carries, which every gauge
           then reads as empty
+        - A gauge naming a datum other than NAVD 88 for its water level,
+          or naming none at all
         - A gauge the shipped table maps to no Hohonu station, so its
           sensor type stays unread
         - A gauge whose Hohonu page lists no sensor at all
@@ -97,35 +97,28 @@ class Catalog:
           degree apart, which is about 111 meters from north to south and
           about 80 meters from east to west at these latitudes
 
-        Wells is asked for by name, because the CO-OPS listing reports only
+        Wells is requested by name, because the CO-OPS listing reports only
         the stations NOAA still operates.
         """
-        existing = (cls.shipped() if shipped is None else shipped).stations
-        notices  = [
-            f"{column} is absent from the shipped table, so every gauge reads it "
-            "as empty"
-            for column in SUPPLIED if column not in existing.columns
+        carried  = cls.shipped() if shipped is None else shipped
+        gathered = [
+            carried.read_gauge(dataset)
+            for dataset in ErddapCatalog.from_service().maine
         ]
-        carried = existing.reindex(columns=SUPPLIED)
-        gauges  = []
-
-        for dataset in ErddapCatalog.from_service().maine:
-            row, unread = cls.read_gauge(carried, dataset)
-            gauges.append(row)
-            notices.extend(unread)
-
-        wanted   = dict.fromkeys([*CoopsRoster.from_service().maine, "8419317"])
-        stations = DataFrame.from_records(
-            chain(
-                gauges,
-                (CoopsStation.from_identifier(each).record for each in wanted)
-            ),
-            index = "station"
-        )
+        wanted = dict.fromkeys([*CoopsRoster.from_service().maine, "8419317"])
 
         return cls(
-            notices  = notices,
-            stations = stations.reindex(columns=COLUMNS).sort_index()
+            notices = [
+                *carried.notices,
+                *chain.from_iterable(unread for _, unread in gathered)
+            ],
+            stations = DataFrame.from_records(
+                chain(
+                    (row for row, _ in gathered),
+                    (CoopsStation.from_identifier(each).record for each in wanted)
+                ),
+                index = "station"
+            ).sort_index()
         )
 
     @classmethod
@@ -143,17 +136,17 @@ class Catalog:
         against this catalog, and an empty list where the two agree. This
         catalog is the committed side of every line.
 
-        Both tables are first widened to every column either one carries,
-        because `compare` reads two frames only when they carry the same
-        labels. It returns one row per station that differs, widened again
-        to every column that differs on any station, so a pair of cells
-        empty on both sides means that column matched on that station.
+        Both tables are first put in the schema's column order, because
+        `compare` reads two frames only when they carry the same labels, so
+        the comparison narrows to the stations they share. It returns one
+        row per station that differs, widened to every column that differs
+        on any station, so a pair of cells empty on both sides means that
+        column matched on that station.
         """
-        mine, theirs = self.stations, live.stations
+        mine, theirs = self.written, live.written
         shared       = mine.index.intersection(theirs.index)
-        columns      = mine.columns.union(theirs.columns)
-        cells        = mine.reindex(columns=columns, index=shared).compare(
-            theirs.reindex(columns=columns, index=shared),
+        cells        = mine.reindex(index=shared).compare(
+            theirs.reindex(index=shared),
             result_names = ("committed", "live")
         ).stack(level=0).dropna(how="all")
 
@@ -172,37 +165,31 @@ class Catalog:
             )
         ]
 
-    @classmethod
-    def read_gauge(
-        cls,
-        carried : DataFrame,
-        dataset : ErddapDataset
-    ) -> tuple[dict[str, object], list[str]]:
+    def read_gauge(self, dataset: ErddapDataset) -> tuple[dict[str, object], list[str]]:
         """
         Returns the row `dataset` contributes to the catalog, beside the
         notices naming what the services left unread about that gauge.
 
         The row carries forward every column no service publishes, read out
-        of `carried` under this gauge's dataset id, takes its sensor type
-        from the Hohonu station that the `hohonu` column names, and takes
-        its vertical datum from the attribute the ERDDAP publishes on the
-        dataset's own water level variable.
+        of this catalog's own table under the gauge's dataset id, takes its
+        sensor type from the Hohonu station that the `hohonu` column names,
+        and takes its vertical datum from the attribute the ERDDAP publishes
+        on the dataset's own water level variable.
 
         Args:
-            carried : The shipped table widened to the columns no service
-                      publishes, indexed by dataset id.
-            dataset : One tide dataset the NERACOOS ERDDAP publishes.
+            dataset: One tide dataset the NERACOOS ERDDAP publishes.
         """
         row = dataset.record | {
-            column: carried[column].get(dataset.identifier) for column in SUPPLIED
+            column: self.stations[column].get(dataset.identifier)
+            for column in StationSchema.supplied()
         }
         datum = ErddapVariables.from_dataset(dataset.identifier).datum
 
         row["datum"] = datum
         mapped       = row["hohonu"]
         notices      = [] if datum == "NAVD88" else [
-            f"{dataset.identifier} names {datum!r} as the datum its water level "
-            "sits on rather than NAVD88"
+            f"{dataset.identifier} names {repr(datum) if datum else 'no datum'} "
+            "for its water level rather than NAVD88"
         ]
 
         if isna(mapped):
@@ -217,6 +204,7 @@ class Catalog:
 
         if reading.sensed is None:
             notices.append(f"{dataset.identifier} reads no sensor type from {mapped}")
+        # A thousandth of a degree is about 111 meters north to south here.
         if dataset.apart_from(reading) > 0.001:
             notices.append(
                 f"{dataset.identifier} sits at {dataset.latitude:.4f},"
@@ -234,21 +222,36 @@ class Catalog:
         id where the ERDDAP carries no dataset for it. Every identifier
         reads as text, because the leading digits of a CO-OPS id are part of
         the id.
+
+        A notice names each column no service publishes that the file no
+        longer carries, read before the schema fills it in, so a rebuild
+        reports the loss rather than writing the stakeholder's surveyed
+        elevations back as empty.
         """
+        table = read_csv(
+            cls.destination(),
+            dtype = {
+                "coops_id" : str,
+                "hohonu"   : str,
+                "retired"  : str,
+                "station"  : str
+            }
+        ).set_index("station")
+
         return cls(
-            stations = read_csv(
-                cls.destination(),
-                dtype = {
-                    "coops_id" : str,
-                    "hohonu"   : str,
-                    "retired"  : str,
-                    "station"  : str
-                }
-            ).set_index("station")
+            notices = [
+                f"{column} is absent from the shipped table, so every gauge reads it "
+                "as empty"
+                for column in StationSchema.supplied()
+                if column not in table.columns
+            ],
+            stations = table
         )
 
     def write(self):
         """
-        Writes the table to the `stations.csv` the package ships.
+        Writes the table to the `stations.csv` the package ships, so a
+        rebuild that changes nothing leaves the file byte for byte as it
+        was.
         """
-        self.stations.to_csv(self.destination())
+        self.written.to_csv(self.destination())
