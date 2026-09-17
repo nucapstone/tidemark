@@ -1019,6 +1019,7 @@ dependencies = [
     { name = "cyclopts" },
     { name = "earthaccess" },
     { name = "pyjwt" },
+    { name = "rich" },
 ]
 
 [package.dev-dependencies]
@@ -1035,7 +1036,6 @@ dev = [
     { name = "pytest-socket" },
     { name = "pytest-subprocess" },
     { name = "pyyaml" },
-    { name = "rich" },
     { name = "syrupy" },
 ]
 
@@ -1044,6 +1044,7 @@ requires-dist = [
     { name = "cyclopts" },
     { name = "earthaccess" },
     { name = "pyjwt" },
+    { name = "rich" },
 ]
 
 [package.metadata.requires-dev]
@@ -1060,7 +1061,6 @@ dev = [
     { name = "pytest-socket" },
     { name = "pytest-subprocess" },
     { name = "pyyaml" },
-    { name = "rich" },
     { name = "syrupy" },
 ]
 

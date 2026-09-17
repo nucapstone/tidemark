@@ -4,10 +4,11 @@ Logs in to NASA Earthdata, or names the source that already supplies a login.
 
 Reads the EARTHDATA_TOKEN variable, then the EARTHDATA_USERNAME and             
 EARTHDATA_PASSWORD pair, then the urs.earthdata.nasa.gov entry in ~/.netrc, and 
-prompts when none of them is set or Earthdata rejects the login it found, the   
-typed login replacing the ~/.netrc entry. Prints the account it logged in as, or
-the expiry date of a token from EARTHDATA_TOKEN, and exits 1 when that token has
-expired, carries no expiry, or does not decode.
+prompts once when none of them is set or Earthdata rejects the login it found,  
+the typed login replacing the ~/.netrc entry. Prints the account it logged in   
+as, or the expiry date of a token from EARTHDATA_TOKEN, and exits 1 when        
+Earthdata rejects the typed login as well, or when that token has expired,      
+carries no expiry, or does not decode.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --check  Reads the same sources without prompting and without writing        │
