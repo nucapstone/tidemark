@@ -139,7 +139,7 @@ A README instruction is a command a reader pastes, so it is exact, and a README 
 |---|---|---|
 | A notebook | The class rules `.ipynb` files out for projects | *Prototyping happens in a scratch file under a `mktemp -d` directory, and the answer lands as a function* |
 | Data | GitHub warns at 50 MB and blocks a file over 100 MB, and a stakeholder's record must never sit in history | *`data/` is gitignored past its `.gitkeep` and filled by tasks* |
-| A credential | The Earthdata login belongs to the reader | *`~/.netrc`, or an environment variable the README names* |
+| A credential | The Earthdata login belongs to the reader | *The file `earthaccess.auth.netrc_path()` names, or an environment variable the README names, with `.dodsrc` and `.urs_cookies` gitignored because `earthaccess` writes both under the home directory and copies the first into the working directory on Windows* |
 | Build output and caches | A rerun regenerates them | *`.venv/` and `.cache/` are gitignored from the first commit* |
 | A paper's PDF | The DOI its entry in `docs/references.bib` carries resolves to the publisher's page, and a paywalled paper's license bars redistributing it | *The parent-level `docs/papers/`, outside every clone, so no ignore rule is needed* |
 
