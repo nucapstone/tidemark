@@ -4,7 +4,16 @@ requires      = ["hatchling==1.32.0"]
 
 [project]
 authors         = [{ name = "Emma Morse" }, { name = "James Parkington" }]
-dependencies    = ["cyclopts", "earthaccess", "pyjwt"]
+dependencies    = [
+    "cyclopts",
+    "earthaccess",
+    "erddapy",
+    "pandas",
+    "pandera",
+    "pydantic",
+    "pyjwt",
+    "requests"
+]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
 license         = "MIT"
 name            = "tidemark"
