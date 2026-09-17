@@ -1,58 +1,26 @@
 """
-Exposes the `tidemark` command, which reports the package version, logs in
-to NASA Earthdata or names the source that already supplies a login, removes
-the fetched files under `data/`, and lists the pipeline stages as each one
-lands as a subcommand.
+Logs in to NASA Earthdata, or names the source that already supplies a
+login. The `data:login` task runs this command.
 """
 
-from cyclopts               import App, Parameter
 from datetime               import UTC, datetime
-from earthaccess            import login
+from earthaccess            import login as authenticate
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
-from importlib.metadata     import metadata
-from jwt import InvalidTokenError, decode
+from jwt    import InvalidTokenError, decode
+from typing import TYPE_CHECKING
 
-from tidemark.cache import clean
-
-app = App(
-    default_parameter = Parameter(negative=()),
-    help              = metadata("tidemark")["Summary"],
-    name              = "tidemark"
-)
-app.command(clean)
+if TYPE_CHECKING:
+    from rich.console import Console
 
 
-@app.command(name="login")
-def authenticate(*, check: bool = False) -> int | str:
+def console() -> Console:
     """
-    Logs in to NASA Earthdata, or names the source that already supplies
-    a login.
-
-    Reads the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and
-    `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in
-    `~/.netrc`, and prompts when none of them is set or Earthdata rejects
-    the login it found, the typed login replacing the `~/.netrc` entry.
-    Prints the account it logged in as, or the expiry date of a token from
-    `EARTHDATA_TOKEN`, and exits 1 when that token has expired, carries no
-    expiry, or does not decode.
-
-    Args:
-        check: Reads the same sources without prompting and without writing
-               `~/.netrc`, names the one that supplies the login, and exits
-               1 when none of them does, when Earthdata rejects the one it
-               found, or when the token from `EARTHDATA_TOKEN` has expired,
-               carries no expiry, or does not decode. The `earthdata` check
-               in `mise doctor project` runs this mode.
+    Returns the console the app writes errors through, imported here because
+    the app imports this module to register the command.
     """
-    try:
-        return report_source() if check else log_in()
-    except InvalidTokenError as error:
-        app.error_console.print(
-            f"The token in EARTHDATA_TOKEN is unusable ({error}). Generate a new one "
-            "at https://urs.earthdata.nasa.gov, or unset EARTHDATA_TOKEN to log in "
-            "through ~/.netrc."
-        )
-        return 1
+    from tidemark.cli import app
+
+    return app.error_console
 
 
 def expires_on(token: str) -> str:
@@ -93,9 +61,9 @@ def log_in() -> str:
                            does not decode.
     """
     try:
-        auth = login(persist=True)
+        auth = authenticate(persist=True)
     except LoginAttemptFailure:
-        auth = login(persist=True, strategy="interactive")
+        auth = authenticate(persist=True, strategy="interactive")
 
     if auth.username:
         return f"Logged in to NASA Earthdata as {auth.username}"
@@ -104,6 +72,38 @@ def log_in() -> str:
         "Logged in to NASA Earthdata with EARTHDATA_TOKEN, which expires on "
         f"{expires_on(auth.token['access_token'])}"
     )
+
+
+def login(*, check: bool = False) -> int | str:
+    """
+    Logs in to NASA Earthdata, or names the source that already supplies
+    a login.
+
+    Reads the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and
+    `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in
+    `~/.netrc`, and prompts when none of them is set or Earthdata rejects
+    the login it found, the typed login replacing the `~/.netrc` entry.
+    Prints the account it logged in as, or the expiry date of a token from
+    `EARTHDATA_TOKEN`, and exits 1 when that token has expired, carries no
+    expiry, or does not decode.
+
+    Args:
+        check: Reads the same sources without prompting and without writing
+               `~/.netrc`, names the one that supplies the login, and exits
+               1 when none of them does, when Earthdata rejects the one it
+               found, or when the token from `EARTHDATA_TOKEN` has expired,
+               carries no expiry, or does not decode. The `earthdata` check
+               in `mise doctor project` runs this mode.
+    """
+    try:
+        return report_source() if check else log_in()
+    except InvalidTokenError as error:
+        console().print(
+            f"The token in EARTHDATA_TOKEN is unusable ({error}). Generate a new one "
+            "at https://urs.earthdata.nasa.gov, or unset EARTHDATA_TOKEN to log in "
+            "through ~/.netrc."
+        )
+        return 1
 
 
 def report_source() -> int | str:
@@ -125,17 +125,17 @@ def report_source() -> int | str:
         ("netrc",       "the urs.earthdata.nasa.gov entry in ~/.netrc")
     ):
         try:
-            auth = login(strategy=strategy)
+            auth = authenticate(strategy=strategy)
         except LoginStrategyUnavailable:
             continue
         except LoginAttemptFailure as error:
-            app.error_console.print(
+            console().print(
                 f"NASA Earthdata rejected the login {supplier} supplies ({error})."
             )
             return 1
         break
     else:
-        app.error_console.print(
+        console().print(
             "No NASA Earthdata login is set in EARTHDATA_TOKEN, in the "
             "EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair, or in the "
             "urs.earthdata.nasa.gov entry in ~/.netrc. Run `mise run data:login` "
