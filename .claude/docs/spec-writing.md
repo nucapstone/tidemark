@@ -48,9 +48,11 @@ Everything before the `### Requirements` header is the lead, and it stays compac
 | **Never** | **Because** |
 |---|---|
 | Another local file, whether a reference to another unfiled spec by filename or a narration of local-file housekeeping (*"this absorbs spec X", "supersedes Z"*) | *A spec becomes the issue body verbatim, and supersession is tracked by deleting the absorbed file* |
-| An internal-convention task, such as *"update the plotting reference with a map convention"* | *It is housekeeping with no place in a public issue, deleted outright rather than rephrased to hide the path, because the task itself broadcasts an internal action, which extends the never-cite-local-paths Hard Rule in `CLAUDE.md` from GitHub-facing assets to the specs that become them* |
+| A task that updates an internal convention document, such as *"update the plotting reference with a map convention"* | *The update still happens at build time in the change that needs it, whereas the spec carries only what the research work must deliver* |
 | The buildout, such as a sentence about the cadence a `/build` run keeps | *A spec describes what changes and what must hold afterward, never how the build runs* |
 | The class as the reason | *The tracker is the research project's rather than the course's, so where a ticket exists because the class asks for it, the `🐟 classroom` label carries that fact and the lead describes what the deliverable is* |
+
+The sentence assigning such a task comes out of the spec entirely rather than being reworded to drop the path. A spec whose own focus is that convention names it freely.
 
 Before drafting a new spec, confirm that no other open issue already plans the same work, and read the milestone's open issues before filing into it, since a teammate may have filed the same slice from her side.
 

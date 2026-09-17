@@ -206,6 +206,8 @@ A genuinely mathematical expression renders as inline math (*`$...$`*) rather th
 - Each bullet starts with a capital letter, takes no trailing period when it holds a fragment or a label, takes one when it holds a complete sentence, and stays parallel with its siblings
 - A single line of reasoning reads more cleanly as prose than as fragmentary bullets, so bullets carry genuine enumerations of three or more independent items
 - A nested list is encouraged wherever the structure is genuinely nested, so a numbered requirement enumerating the paths it branches into carries them as bullets beneath its lead-in rather than as prose
+- The lead-in ends in `:`, with a blank line between it and the first child
+- Each child sits at a **three-space** indent under the parent's text, with no blank line between siblings
 
 ---
 

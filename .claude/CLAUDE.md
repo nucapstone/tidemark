@@ -362,6 +362,7 @@ Each worktree is the repository:
 │                       per subject (cli, gauges, geodesy, figures, matchup, pipeline,
 │                       storage, swot), each landing with its first module and splitting
 │                       by role inside, so schemas.py holds that subject's typed records
+│                       and frames.py the pandera schema for each table it writes
 ├── tests/              A mirror of src/tidemark/, so cli/, gauges/, and storage/ each
 │                       hold one module per module under test, with conftest.py, the
 │                       shared helpers under common/, isolation.py, the task tests
