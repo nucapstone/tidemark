@@ -94,7 +94,7 @@ Agents and aggressive passes over-flag in predictable ways here, and the pattern
 - **A binding whose name teaches**, such as the `residual` before a threshold or the `pass_time` before an interpolation, is not an inlinable binding however many times it reads
 - **A primitive no tutorial would point a student toward**, where a dense one-liner replaces four readable pandas lines in the analysis's own vocabulary and the user then has to explain the one-liner to the stakeholder
 - **Universal-baseline overlap**, where two figure builders both set a title and axis labels, shares baseline scaffolding rather than a meaningful pattern worth a helper
-- **A `# prose: skip[<rule>]` on a collection whose order carries meaning**, which is a decision rather than a lint to clear
+- **A `# prose: skip` trailing a collection whose order carries meaning**, which is a decision rather than a lint to clear
 
 ---
 

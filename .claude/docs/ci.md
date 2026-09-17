@@ -22,7 +22,7 @@ The CI rows, each a `mise run` of one task:
 
 - The `hooks:hook` task is the one `uv run` that opens on `--no-sync` rather than on `--exact --locked`, because it runs on every editing tool call and a lockfile lagging its manifest would otherwise fail the hook, which `.claude/settings.json` turns into a non-blocking error and so disables every denial until the relock lands. It is declared inline in `.mise/config.toml`, which is also why the audit's sweep over `.mise/tasks/` does not reach it. The flag means the hooks read the environment as it stands, so a clone that has not run `uv sync` yet reports a non-blocking error on each tool call until it does
 - Each concern takes its own row because the user chose a distinct red check per cause, and folding two into a broader row would leave a red light that no longer says at a glance which one broke
-- A lint finding from the `🪻 Prose` row is fixed in the source or held out with a scoped `# prose: skip[<rule>]` where the shape carries meaning the tool cannot see
+- A lint finding from the `🪻 Prose` row is fixed in the source or held out with a `# prose: skip` trailing the construct where its shape carries meaning the tool cannot see, per `.claude/docs/python-style.md`
 
 ## The All Clear Gate
 
