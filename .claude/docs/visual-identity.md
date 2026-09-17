@@ -83,7 +83,7 @@ Every label takes its hex from the palette or from a label-only hue that keeps t
 | 7 | `🐚 docs` | `#c08597` | Heath | The shell's pink, a label-only hue |
 | 8 | `🏝️ site` | `#8cc5a3` | Celadon | The palm's green |
 | 9 | `⛵ tooling` | `#e6e6ff` | Titan White | The white sail, a label-only hue |
-| 10 | `🐟 classroom` | `#8a80cb` | Ube | The violet of a fish underwater, the last category on every release page |
+| 10 | `🐟 classroom` | `#8a80cb` | Ube | The violet of a fish underwater |
 | 11 | `🦞 bug` | `#e8876f` | Apricot | The lobster's red, the critical state |
 
 🌊 anchors the project marks and is never a label. The registry at `.github/labels.toml` is the source of truth for the live set, and `.claude/docs/taxonomy.md` → Labels carries the naming rules a new label follows.
