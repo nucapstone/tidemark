@@ -8,12 +8,12 @@ The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite m
 
 ## 🛰️ The Data
 
-| Source | What it provides | Access |
+| **Source** | **What It Provides** | **Access** |
 |---|---|---|
-| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | Water surface heights along each pass over the Gulf of Maine | Free Earthdata account |
-| [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | Water level records from Maine's low-cost tide gauges | Public [ERDDAP](https://data.neracoos.org/erddap/) |
-| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | Water levels with established datums at Portland, Bar Harbor, Eastport, and Wells | Public API |
-| The stakeholder | Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP | Shared by hand |
+| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | *Water surface heights along each pass over the Gulf of Maine* | Free Earthdata account |
+| [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | *Water level records from Maine's low-cost tide gauges* | Public [ERDDAP](https://data.neracoos.org/erddap/) |
+| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at Portland, Bar Harbor, Eastport, and Wells* | Public API |
+| The stakeholder | *Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP* | Shared by hand |
 
 ## 🐚 The Team
 

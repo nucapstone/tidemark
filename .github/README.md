@@ -11,12 +11,12 @@
 
 ## 🌊 About
 
-***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures the distance from its sensor down to the water, and turning that distance into a water surface elevation needs the exact elevation of the sensor, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so where a satellite pass crosses a gauge, the two readings of the same water surface can be compared, and enough passes could establish the sensor's elevation to the accuracy a flood forecast needs.
+***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (SWOT) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures the distance from its sensor down to the water, and turning that distance into a water surface elevation needs the exact elevation of the sensor, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so where a satellite pass crosses a gauge, the two readings of the same water surface can be compared, and enough passes could establish the sensor's elevation to the accuracy a flood forecast needs.
 
 The comparison runs against the network of low-cost tide gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, with the NOAA reference gauges at Portland, Bar Harbor, Eastport, and Wells as the standard whose datums are already known.
 
 > [!NOTE]
-> *Tidemark* is at the start of its first release line. The package, the data access, and the comparison method are landing one issue at a time, and each week's release is presented in the DS 5500 capstone at the Roux Institute.
+> *Tidemark* is at the start of its first release line. The package, the data access, and the comparison method are landing one issue at a time, and each week's release is presented in the DS5500 capstone at the Roux Institute.
 
 ---
 
@@ -52,12 +52,12 @@ uv run tidemark
 
 Each source's files sit in their own directory under `data/`, which is gitignored, so nothing a fetch writes or the stakeholder shares enters the repository.
 
-| Source | What it provides | Access | Directory |
+| **Source** | **What It Provides** | **Access** | **Directory** |
 |---|---|---|---|
-| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | Water surface heights along each pass over the Gulf of Maine | Free Earthdata account | `data/swot/` |
-| [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | Water level records from Maine's low-cost tide gauges | Public [ERDDAP](https://data.neracoos.org/erddap/) | `data/gauges/` |
-| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | Water levels with established datums at Portland, Bar Harbor, Eastport, and Wells | Public API | `data/coops/` |
-| The stakeholder | Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP | Shared by hand | `data/provided/` |
+| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | *Water surface heights along each pass over the Gulf of Maine* | Free Earthdata account | `data/swot/` |
+| [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | *Water level records from Maine's low-cost tide gauges* | Public [ERDDAP](https://data.neracoos.org/erddap/) | `data/gauges/` |
+| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at Portland, Bar Harbor, Eastport, and Wells* | Public API | `data/coops/` |
+| The stakeholder | *Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP* | Shared by hand | `data/provided/` |
 
 Fetching SWOT passes needs a NASA Earthdata login, which [`earthaccess`](https://earthaccess.readthedocs.io/) reads from the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in `~/.netrc`. After creating a free account at [urs.earthdata.nasa.gov](https://urs.earthdata.nasa.gov/), log in once:
 
@@ -77,6 +77,8 @@ A provided file comes from the stakeholder rather than a public service, so a pe
 
 ```
 tidemark/
+├── .claude/            The project instructions, the agent references and skills, and the
+│                       hooks that check each editing tool call
 ├── .github/            This README, the contributing guide, the workflows, the label and
 │                       ruleset registries, and the release-notes categories
 ├── .mise/              Tool pins, the doctor checks, and the task tree mise runs
@@ -94,7 +96,7 @@ tidemark/
 
 `mise tasks` lists every task, and `mise ci` runs the full local sweep that mirrors GitHub Actions. The aliases used most often:
 
-| Alias | What it does |
+| **Alias** | **What It Does** |
 |---|---|
 | `mise ci` | The full local sweep every pull request must pass |
 | `mise test` | The test suite |
@@ -111,4 +113,4 @@ tidemark/
 
 ## 🐚 Attribution
 
-*Tidemark* is written by Emma Morse and James Parkington as a DS 5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Philip Bogden, with Dr. Hannah Baranes of the Coastal Dynamics Lab at the Gulf of Maine Research Institute as the stakeholder. SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.
+*Tidemark* is written by Emma Morse and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Philip Bogden, with Dr. Hannah Baranes of the Coastal Dynamics Lab at the Gulf of Maine Research Institute as the stakeholder. SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.
