@@ -73,7 +73,7 @@ Three groups of gauge carry no sensor type.
 
 - A Greenstream gauge appears under no Hohonu station, so the rebuild reports a notice and the column stays empty.
 - The GMRI Pier gauge in Portland has a dashboard station whose page lists no sensor, which also raises a notice.
-- An anchor has no dashboard station at all and raises no notice, since the sensing technology is a question about the network being placed rather than about the gauges placing it.
+- An anchor has no dashboard station either, so the USGS gauges report the same notice the Greenstream gauges do. The NOAA stations reach the table from CO-OPS rather than from the ERDDAP, so the rebuild never looks up a dashboard station for them. Neither empty column is a gap worth closing, because the sensing technology is a question about the network being placed rather than about the gauges placing it.
 
 ## The Reference Stations
 
