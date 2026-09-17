@@ -1,0 +1,71 @@
+"""
+Pins the skill advisory `hooks.skills` returns, for a skill the model runs
+through the `Skill` tool and for one a user types as a slash command.
+"""
+
+from common.hooks import ROOT, skill, slash
+from pytest       import mark, param
+
+from hooks.protocol import Verdict
+from hooks.skills   import run
+
+SKILLS = sorted(
+    path.parent.name for path in (ROOT / ".claude" / "skills").glob("*/SKILL.md")
+)
+OUTSIDE = [
+    param("code-review", id="skill-from-outside-the-project"),
+    param("../docs", id="name-leaving-the-skills-folder")
+]
+
+
+def test_a_slash_command_name_keeps_its_leading_slash_out():
+    """
+    Pins that a leading slash on the command name is dropped.
+    """
+    assert run(slash("/tighten", args="12")) == Verdict(advice=("skill",))
+
+
+@mark.parametrize("name", SKILLS)
+def test_every_project_skill_gets_the_skill_advisory(name: str):
+    """
+    Pins the advisory for each project skill, through either route.
+    """
+    advisory = Verdict(advice=("skill",))
+    assert (run(skill(name, args="12")), run(slash(name, args="12"))) == (
+        advisory, advisory
+    )
+
+
+@mark.parametrize("name", OUTSIDE)
+def test_a_name_outside_the_project_skills_adds_nothing(name: str):
+    """
+    Pins that a skill from outside the project and a name leaving the skills
+    folder each add no advisory, through either route.
+    """
+    assert (run(skill(name, args="12")), run(slash(name, args="12"))) == (
+        Verdict(),
+        Verdict()
+    )
+
+
+def test_an_expansion_missing_its_type_reads_as_a_slash_command():
+    """
+    Pins that a payload omitting `expansion_type` takes the default, since
+    Claude Code sends the field only when the expansion is not a command.
+    """
+    payload = {"command_name": "tighten", "hook_event_name": "UserPromptExpansion"}
+    assert run(payload) == Verdict(advice=("skill",))
+
+
+def test_an_expansion_other_than_a_slash_command_adds_nothing():
+    """
+    Pins that an MCP prompt named like a skill adds nothing.
+    """
+    assert run(slash("tighten", args="12", kind="mcp_prompt")) == Verdict()
+
+
+def test_skills_folder_holds_the_project_skills():
+    """
+    Pins that the skill list the other tests read is not empty.
+    """
+    assert {"build", "deliver", "tighten"} <= set(SKILLS)

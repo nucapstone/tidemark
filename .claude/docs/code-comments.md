@@ -1,0 +1,100 @@
+# Code Comments and Docstrings
+
+The rules below apply to comments inside Python source (*`#` and `"""..."""`*) and differ from the Markdown rules at `writing-style.md`. A comment is published prose whatever the register of the conversation that produced it, so the shorter set at `writing-style.md` → Talking to the User never reaches a docstring. A findings list proposing a comment is a message, whereas the comment it proposes is an artifact.
+
+## What a Reader Needs
+
+The repository is graded on whether a peer can reproduce its results six months from now and read the code that produced them, so the bar is:
+
+- A docstring on every module, function, and class
+- A `#` comment only where the logic is genuinely obscure and the code cannot close the gap on its own, meaning a magic number's unit, a library's undocumented behaviour, or a workaround for a defect, and never where a well-named binding or a docstring already says it
+- Comments that describe the current state of the code, meaning what a function does and what a line decides, with the reason a design was chosen left to the PR body or the site's methods page
+
+## Formatting in Comments
+
+| **Rule** | **Detail** |
+|---|---|
+| Backticks are the only rich formatting | No italics, no bold, and no Markdown emphasis of any kind, with backticks reserved for identifiers, type names, and file paths |
+| The project and the formatter are plain names | Tidemark and Prose capitalized and unitalicized in a comment's own sentences, and `tidemark` or `prose` in backticks only as the literal command |
+| No parenthetical italics | A parenthetical aside worth keeping is written plain in parens, and one not worth keeping is dropped |
+| A comment reads as a sentence | It opens with a capital letter unless its first token is a backticked identifier whose casing is fixed (*`# radius_m=500 keeps the subset inside the estuary mouth.`*) |
+
+## Docstrings
+
+Every module, function, and class gets a multi-line docstring, even a trivial helper. The frame (*the quote placement, the wrapping, the alignment inside `Args`*) comes out of `mise format`, so the substance is what is written carefully.
+
+1. A one-sentence summary opening on the verb of the operation in the third person (*"Interpolates the gauge `series` to the pass `instant`"*) rather than on a noun phrase
+2. A blank line, then any extended description
+3. Google-style sections (*`Args`, `Returns`, `Raises`*) when the parameters are worth naming, skipped when the function takes none or the type hints carry the whole story, and never restating a type the signature already has
+4. For a module, a statement of what it produces and, where a task or a `tidemark` subcommand runs it, which one, in one to four sentences, because a reader opens the module before the site's methods page
+5. For a function registered with `@app.command`, a summary and an `Args` block the CLI's help renders, since cyclopts reads the docstring as the help text
+
+```python
+def interpolate_at(series: pd.Series, instant: pd.Timestamp, window: pd.Timedelta) -> float:
+    """
+    Interpolates the gauge `series` to `instant` from the readings inside
+    `window` on either side of it.
+
+    Returns `nan` when fewer than two readings fall inside the window, so a
+    gap in the record never produces a height from one side alone.
+
+    Args:
+        series  : Water levels indexed by UTC timestamp.
+        instant : The time of the satellite pass.
+        window  : Half-width of the span the interpolation reads from.
+
+    Returns:
+        The interpolated water level in meters, or `nan`.
+    """
+```
+
+A docstring states logic rather than motivation, and the cues that motivation is creeping in are:
+
+| **Cue** | **Example** |
+|---|---|
+| A *"so X"* or *"since Y"* clause explaining a tradeoff | *"cached so the rerun is fast"* |
+| A *"rather than"* comparison against the alternative | *"reads the flag rather than the mask"* |
+| A *"for parity with"* cross-reference | *"for parity with the gauge loader"* |
+| A parenthetical giving the reason for a decision | *"(the estuary needs it)"* |
+
+A workaround for a library or data-product defect earns a comment naming the defect and what the code does about it, and a quality flag a product documents earns a comment naming the flag and the reading the code takes of it, both being statements of logic.
+
+## Inline Comments
+
+| **A `#` Comment Lands On** | **Example** |
+|---|---|
+| A non-obvious step | A regex, a comprehension that filters and transforms at once, a reshape whose target shape is not evident |
+| A non-default parameter | `window=pd.Timedelta("30min")` because the gauge reports every six minutes |
+| The shape of a non-trivial array | `# (n_pixels, n_passes)` |
+| A physical constant or a reference surface named inline | An EPSG code, a geoid model, a tolerance in meters, because the number alone says nothing to a reader six months on |
+
+An inline comment caps at one line, with anything longer moving into the docstring above it. The test to apply before writing one is whether a reader who understands Python would stop at that line, since a comment restating what the code already shows is the most common thing to cut in review.
+
+## Comment Anti-Patterns
+
+| **Anti-Pattern** | **Example** | **Why It Goes** |
+|---|---|---|
+| Restating the code | `# loop through each station` above `for station in catalog:` | *Noise* |
+| Narrating the steps | `# Step 1: Load the data` | *Belongs on the site's methods page, and the formatter's `step-narration` rule reports it* |
+| Describing history | *"was using scipy but switched to numpy"*, *"added for X"*, *"replaces Y"*, *"previously named Z"* | *The current state is what matters, and history lives in the commit log* |
+| Citing a ticket | A GitHub issue or PR number | *The machinery is named functionally rather than by the ticket that introduced it* |
+| Repeating the docstring | A body comment restating the function's purpose | *The docstring already names it* |
+| Complimenting the code | `# Clever trick:` | *Framing rather than logic* |
+
+## Connective and Register Rules Apply
+
+- No em-dash, semicolon, or clause-joining colon between two clauses, with the colon reserved for a list, label, or header
+- No anthropomorphism, so code described in a comment does not *"want"* or *"care about"* anything
+- No made-up verb, so a comment says what the code does the way an engineer would say it out loud, with the real technical terms and symbol names kept
+- The vocabulary stays close to what the mission documentation and the stakeholder already use
+
+## Config Files Carry Zero Comments
+
+| **File** | **Comment Budget** |
+|---|---|
+| `pyproject.toml`, `.mise/config.toml`, `.gitignore` | *None* |
+| A bash task under `.mise/tasks/` | *None beyond its `#MISE` frontmatter* |
+| `.github/**`, covering the workflows, the action manifest, the rulesets, the label registry, and the release-notes categories | *None* |
+| A Python task script under `.mise/tasks/`, carrying a `.py` suffix that mise strips from the task name | *Source rather than config, so beneath its shebang and `# MISE` frontmatter it opens on a module docstring and takes the docstring rules above* |
+
+`.github/README.md` documents what each task does, so the task file itself stays bare, and when a why feels essential it goes in the PR body.

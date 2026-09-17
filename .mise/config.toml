@@ -49,6 +49,7 @@ run         = '''test "$(.venv/bin/python -c "import sys; print(sys.base_prefix)
 timeout     = "10s"
 
 [env]
+HOOKS_STATE_DIR              = "{{config_root}}/.cache/ledger"
 HYPOTHESIS_STORAGE_DIRECTORY = "{{config_root}}/.cache/hypothesis"
 PROSE_CACHE_DIR              = "{{config_root}}/.cache/prose"
 PYTHONPYCACHEPREFIX          = "{{config_root}}/.cache/pycache"
@@ -57,6 +58,13 @@ UV_PYTHON_PREFERENCE         = "system"
 [settings]
 auto_install       = false
 lockfile_platforms = ["linux-x64", "macos-arm64", "macos-x64"]
+
+[tasks."hooks:hook"]
+description = "Route the Claude Code payload on stdin to its hook module"
+env         = { PYTHONPATH = "{{config_root}}/.claude" }
+quiet       = true
+raw         = true
+run         = "uv run --no-sync --quiet python -m hooks.route"
 
 [tools]
 python = "3.14.6"

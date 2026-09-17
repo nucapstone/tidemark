@@ -1,0 +1,59 @@
+# Taxonomy and Naming Conventions
+
+This file records how *Tidemark* names a label, a subpackage, a CLI subcommand, a mise task, a config key, and an environment variable. A new name is checked against this file before it lands, and the change that introduces one updates this file in the same stroke when it sets a fresh precedent.
+
+## Labels
+
+A label is one sea-and-tide emoji, a one-word name, a hex distinct from every existing label, and a one-line description, declared in `.github/labels.toml` and synced to the repository through `mise run gha:labels`. The registry is the only place they are written down, and `gh label list --repo nucapstone/tidemark` shows the live set.
+
+| **Part** | **Rule** |
+|---|---|
+| Emoji | One family of sea, tide, shore, boat, and moon glyphs (*🌐 geodesy, 🌗 analysis, ⛴️ pipeline, 🦞 bug*), the same glyph naming the domain on every surface, with 🛰️ swot the one literal instrument outside the family and 🌊 reserved for the project mark rather than any label |
+| Name | One lowercase word naming the domain a change lives in, so a change is labeled by where it lands rather than by what kind of change it is, the exceptions being `🦞 bug`, which names a kind, and `🐟 classroom`, which names the course as the reason for the work |
+| Hex | Six lowercase hex digits from the palette at `.claude/docs/visual-identity.md`, assigned in expected-use order and matched to the colors inside the emoji per its Label Colors section, distinct from every hex already in the registry |
+| Description | One line naming what the label covers, in the voice of the rest, ending without a period |
+| Category | Exactly one release-notes category in `.github/release.yml`, joined in the same change, because the `🦈 Audit` row fails when a category names an undeclared label, when a registry label sits in no category or in two, or when a hex is malformed or shared |
+
+- The categories sit in priority order, so a pull request with two labels files under the earlier category and one with none files under *Other*
+- The set stays granular enough that a teammate can filter the tracker by role and the weekly notes sort a week's work legibly, and no larger, so a new label earns its place only where an existing one would absorb work that reads as a different domain
+
+## Subpackages and Modules
+
+| **Thing** | **Rule** | **Example** |
+|---|---|---|
+| Subpackage | Named for the thing it reads or produces rather than for a step, a stage that moves data between two subjects living in the one whose output it produces, and each landing with its first module, since nothing sits at the package root and no directory stays empty | `swot`, `gauges`, `geodesy`, `matchup`, `figures`, `storage`, `pipeline`, `cli` |
+| Module | A noun for the role it plays inside its subpackage, so the same role name recurs across subpackages while no two classes share a name unless one is the plural of the other | `schemas.py`, `catalog.py`, `records.py`, `passes.py`, `datums.py` |
+| Record class | Named for the service it reads where two subpackages describe the same kind of thing, so a reader never confuses one source's view for another's | `CoopsStation`, `HohonuStation`, `ErddapDataset` |
+| Function | A verb phrase naming the operation on a named object, the verb literal rather than figurative per `.claude/docs/writing-style.md` | `load_station`, `find_passes`, `to_navd88`, `pair_passes` |
+| Shared helper | Lives in the subpackage closer to the data it handles rather than in a `utils` module, because a `utils` name says nothing about what a reader will find there | |
+| Pipeline node | A function in the subpackage of what it produces whose parameter names name its inputs, `config` among them, driven from `tidemark.pipeline` per `.claude/docs/reproducibility.md` | `samples`, `schedule`, `pairs` |
+| Config field | One field of `PipelineConfig` in `tidemark.config` per analytic choice, in `snake_case`, matching the `[tool.tidemark]` key of the same name in kebab-case | `radius_m` for `radius-m` |
+
+## CLI Subcommands
+
+The `tidemark` command is the cyclopts `App` declared as `app = App(...)` in `src/tidemark/cli/__init__.py`, and it gains one subcommand per pipeline stage, each a typed function in its own module under `cli/` that the `App` registers by calling the decorator as a function (*`app.command(catalog)`*), whose docstring becomes its help.
+
+| **Part** | **Rule** | **Example** |
+|---|---|---|
+| Subcommand | A single lowercase verb naming the operation | `fetch`, `catalog`, `run`, `cache`, `plot` |
+| Object | A noun argument where the verb takes one, so a command reads as one verb then a noun | `tidemark fetch swot` |
+| Flag | A full word in kebab-case, with a single-letter short form only where the flag is typed on nearly every invocation, and no `--no-` form, since `default_parameter=Parameter(negative=())` on the `App` in `src/tidemark/cli/__init__.py` removes it from every flag | `--since`, `--station`, `--check` |
+| Pairing | A subcommand runs the stage the mise task of the same purpose wraps, so the two never drift | |
+
+## Mise Tasks
+
+| **Part** | **Rule** | **Example** |
+|---|---|---|
+| Name | `<group>:<verb>`, the group being the surface the task acts on and the verb the operation, so the name reads as a sentence | *`py:test`, `lock:sync`, `repo:audit`* |
+| Alias | A one-word `alias` in the frontmatter on every developer task, keeping the short invocation, whereas a `data` task takes none, since its full name says what it acts on | *`mise test`, `mise relock`, `mise ci`, and `mise run data:clean` with no alias* |
+| GHA plumbing | No alias under `gha/`, surfacing only as `mise run gha:<name>`, because the group holds the GitHub-side plumbing, a runner script such as `gha:cut` or `gha:summarize` taking a verb and expecting the runner's environment, and a registry sync such as `gha:labels` taking its registry's name and mutating GitHub only with approval | *`mise run gha:cut`* |
+| New group | Arrives with the surface it acts on rather than as a home for one task | *The `data` group, which arrived with the `data/` layout and holds `data:catalog`, `data:clean`, and `data:login`* |
+
+## Config Keys and Environment Variables
+
+- A key in `pyproject.toml` follows the convention of the tool that reads it, so a `[tool.prose]` key follows that tool's affirmative-boolean and noun-parameter shape and a `[tool.pytest]` key follows pytest's
+- A key the package itself reads, once one exists, is a kebab-case noun for the value it holds under `[tool.tidemark]`, a boolean phrased affirmatively so `true` names the behavior that is on, and a set or a threshold named for what it is (*`stations`, `max-distance-km`*) rather than for the check it feeds
+- The default for each setting lives once, on its field in `tidemark.pipeline`, beside the docstring naming where that default comes from, so the repository's `pyproject.toml` carries a `[tool.tidemark]` table only when a run needs to override a value, never to repeat the defaults
+- A variable the package reads at runtime is prefixed `TIDEMARK_` and named in `SCREAMING_CASE` for what it holds (*`TIDEMARK_DATA_DIR`*), and the README names every one a fresh clone needs
+- An Earthdata login is never a `TIDEMARK_` variable, because `earthaccess` reads it from `~/.netrc` or the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` variables that library documents, and the project reads through the library rather than beside it
+- The cache variables in `.mise/config.toml`'s `[env]` block (*`HOOKS_STATE_DIR`, `HYPOTHESIS_STORAGE_DIRECTORY`, `PROSE_CACHE_DIR`, `PYTHONPYCACHEPREFIX`*) route every tool's cache under `.cache/<tool>/`, and a new tool that writes a cache joins that block or the `[tool.*]` table that names its directory rather than writing beside the source

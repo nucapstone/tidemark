@@ -1,4 +1,5 @@
 /.cache/
+.claude/**/.cache/
 
 *.pyc
 __pycache__/
@@ -15,3 +16,5 @@ data/*
 
 .vscode/
 .idea/
+
+!.claude/

@@ -35,7 +35,9 @@ dev = [
     "pytest-subprocess",
     "pyyaml",
     "rich",
-    "syrupy"
+    "syrupy",
+    "tree-sitter",
+    "tree-sitter-bash"
 ]
 
 [tool.coverage.report]
@@ -46,10 +48,11 @@ show_missing = true
 [tool.coverage.run]
 branch    = true
 data_file = ".cache/coverage/data"
-source    = ["src/tidemark"]
+source    = [".claude/hooks", "src/tidemark"]
 
 [tool.hatch.build.targets.sdist]
 only-include = [
+    ".claude",
     ".github",
     ".mise",
     "CITATION.cff",
@@ -67,7 +70,7 @@ packages = ["src/tidemark"]
 target-version = "3.14"
 
 [tool.prose.imports]
-first-party = ["tidemark"]
+first-party = ["hooks", "tidemark"]
 
 [tool.pytest]
 addopts        = [
@@ -86,6 +89,6 @@ markers        = [
 ]
 norecursedirs  = ["common", "fixtures"]
 python_files   = ["*.py"]
-pythonpath     = ["tests"]
+pythonpath     = [".claude", "tests"]
 strict         = true
 testpaths      = ["tests"]

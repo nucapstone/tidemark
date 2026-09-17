@@ -1,0 +1,284 @@
+# Python Style Guide
+
+Mechanical Python style in *Tidemark* is whatever `prose format` produces, so line length, alignment, blank lines, import grouping, call and signature layout, collection shape, docstring framing, and alphabetization are settled by running the formatter rather than written out here. This guide covers what the formatter cannot decide, meaning how the package is laid out, how the command line is shaped, what to name a thing, when a type hint earns its place, and the pandas, numpy, xarray, and pyproj conventions a reproducible coastal analysis keeps.
+
+---
+
+## Running the Formatter
+
+| **Command** | **What It Does** |
+|---|---|
+| `mise check` | Reports every rewrite and lint finding over `src`, `tests`, and `.mise/tasks` without rewriting, and under GitHub Actions renders each as an annotation on the pull request, which is what the `🪻 Prose` row of `🌊 CI` shows |
+| `mise format` | Applies the rewrites |
+| `mise format -- --diff` | Shows every rewrite the formatter would make without writing any of them |
+| `mise x -- uv run prose rules` | Lists every rule in pipeline order |
+
+| **Exit Code** | **Meaning** |
+|---|---|
+| `0` | Clean |
+| `1` | Formatting would change something |
+| `2` | A lint rule fired |
+
+The `🪻 Prose` row fails on either nonzero code, so a lint finding is decided on the branch rather than deferred. The formatter reads its config from the nearest `pyproject.toml` carrying a `[tool.prose]` table, so the repository's manifest is the one table every file formats against.
+
+### Skip Markers
+
+Mark the construct in place rather than loosening the rule globally, and reach for the marker only when the ordering or shape carries meaning the tool cannot see:
+
+```python
+stations = [  # prose: skip[alphabetize-siblings]
+    "8410140",
+    "8413320",
+    "8418150",
+    "8419317"
+]
+```
+
+The list runs down the coast from Eastport to Wells, and alphabetical order would lose the geography. A bare `# prose: skip` exempts the construct from every rule, and the bracketed form names one, so reach for the scoped form.
+
+---
+
+## Format Rules and Lint Rules
+
+| **Kind** | **Rules** | **Behavior** |
+|---|---|---|
+| Format | Alignment, blank lines, import grouping, call and signature layout, collection shape, docstring framing, alphabetization | *`prose format` rewrites the code, and the result is the house style by definition, with nothing exempt* |
+| Lint | `bare-imports`, `inlinable-bindings`, `line-overflow`, `restated-types`, `signature-annotations`, `step-narration`, `unsorted-positionals`, and the constant-casing rules | *`prose check` reports and never rewrites, and the `🪻 Prose` row gates on the report, so each finding is fixed in the source or held out with a scoped skip marker* |
+
+The most common lint finding is `inlinable-bindings`, which is overridden wherever the binding names the quantity a reader maps back to the method (*the `tidal_range` before the threshold, the `offset` before the subtraction*), so a binding whose name is doing the teaching is held out with a scoped skip marker and a genuinely scratch binding is inlined.
+
+## Configured Divergences
+
+| **Key** | **Value** | **Effect** |
+|---|---|---|
+| `[tool.prose].target-version` | `"3.14"` | The version-gated rewrites (*`modernize-annotations`, `prefer-fstring`, `prune-inert-imports`*) run rather than sit idle |
+| `[tool.prose.imports].first-party` | `["tidemark"]` | An import from the package's own modules lands in the local-package group beneath the external `from` imports |
+
+Everything else runs at its default, including the 88-character code budget and the 76-character docstring-prose budget. Before adding an entry, measure what the default does to the file with a diff, since most of what looks like it needs an override turns out to be harmless or advisory-only.
+
+---
+
+## Package Layout
+
+The code is a namespace package under `src/tidemark/`, installed into the environment by `uv sync`, and every pipeline stage is a function inside it rather than a script beside it.
+
+```
+src/tidemark/
+├── cli/            The cyclopts App and one module per subcommand
+├── figures/        The chart theme and the figure builders
+├── gauges/         Station catalog, gauge records, NOAA reference gauges
+├── geodesy/        Vertical datums and the transforms between them
+├── matchup/        Pass-to-gauge pairing, comparison statistics, the error budget
+├── pipeline/       The typed config and the Hamilton driver
+├── storage/        The data/ directory per source and the manifest each fetch writes
+└── swot/           SWOT product search, download, pass geometry, pixel selection
+```
+
+- **Nothing sits at the package root**, so every module lives inside a subpackage and a concern that would otherwise land beside them takes a subpackage of its own, the way `storage/` holds the `data/` layout every stage shares
+- **A subpackage is named for its subject**, and the modules inside it are named for the role each plays, so the role names recur across subpackages (*`schemas.py`, `loaders.py`*) while the class names inside them do not
+- **`schemas.py` holds the typed records** a subpackage reads or writes, meaning field declarations, validators, the properties that derive one value from another, and the `from_*` constructor that fetches one, with anything carrying analysis state living in a module beside it
+- No empty directory, so each subpackage above lands with its first module
+- No `__init__.py`, because Python 3.14 resolves `tidemark` and each subpackage as a namespace package, the one exception being a package that has to *be* an object at import time, which is why `cli/__init__.py` exists to hold the `App` the entry point names
+- A subpackage per stage holds the functions for that stage, where a function used by two stages lives in the one that owns the data it reads and a function used by exactly one stays private to it
+- **A fetch is a task**, never a function's side effect, so the first fetch lands a task under `.mise/tasks/data/` that downloads a granule or a gauge record into `data/` and a function reads a file that task already produced
+- **Imports go at the top**, grouped and aligned by the formatter, with the package's own modules in their own group beneath the external ones, and a module imports a sibling by its package path (*`from tidemark.geodesy import to_navd88`*)
+- **Tests live under `tests/`**, one module per subpackage as it gains functions, per `testing.md`
+- **No notebook enters the repository**, so prototyping happens in a scratch file under a `mktemp -d` directory and the answer lands as a function under `src/tidemark/`
+
+---
+
+## The Command Line
+
+The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the `App` the entry point in `pyproject.toml` points at. Each subcommand is a plain function in its own module under `cli/`, carrying no decorator, and the `App` registers it by calling the decorator as a function (*`app.command(catalog)`*), so a subcommand module imports nothing from the app and stays importable on its own.
+
+| **Rule** | **Detail** |
+|---|---|
+| One `App` | `app = App(...)` in `cli/__init__.py` is the whole interface, and `[project.scripts]` points `tidemark` at `tidemark.cli:app` |
+| A stage is a command | A stage a reader reproduces from the command line is a typed function registered with `@app.command`, and a task under `.mise/tasks/` runs `uv run tidemark <verb> <noun>` rather than a bare script path |
+| The docstring is the help | cyclopts renders a command's docstring summary and its `Args` block as the help text, so the docstring follows `code-comments.md` and the help follows from it |
+| Names run verb then noun | `tidemark fetch swot`, `tidemark match passes`, with a command group per verb where several nouns share it, per `taxonomy.md` |
+| Parameters are typed | Every parameter carries a type hint the app parses from, with a `Path` for a file, a `pd.Timestamp` parsed from a string for an instant, and a `dataclass` for a bundle of run settings, so a reader sees the contract in the signature |
+| Output is plain | A command prints what a reader pastes into the next step and writes files only under `data/` and `docs/figures/`, leaving rich tables and progress display to a later decision once a stage runs long enough to need one |
+
+The rejection contract is that any token list the app does not declare exits with status `1` and names the unknown command, which cyclopts enforces and its own suite tests, so `tests/cli.py` does not re-test it.
+
+---
+
+## Objects and Their Derivations
+
+A subpackage's work belongs on its objects, so a module holds class definitions and little else, and a reader looking for where a value comes from finds it on the record that carries the value.
+
+- **A record fetches itself.** Where a record describes one service's response, the request that returns it is a `from_*` classmethod on that record (*`CoopsStation.from_identifier`, `HohonuStation.from_station`*), so a caller names a station rather than a URL, and construction from raw input never becomes a free `build_x()` function
+- **A derivation is a property.** Any value read out of a record's own fields is a property on it rather than a helper beside it, covering a key composed from two fields, a subset of a table, and a unit conversion, so no caller works the same derivation out twice
+- **Module-level work is the thing to avoid**, so a value a module would otherwise compute at import time moves onto a field with a `default_factory` or onto a classmethod, and nothing runs until something asks for it
+- **A classmethod earns its place as an alternative constructor** and little else, so a run of them on one class is a sign that the work belongs on a different object, the way reading the ERDDAP belongs on the record that describes an ERDDAP dataset rather than on the catalog that stores it
+- **A shared base carries only what genuinely repeats.** Where several records reach their service the same way, the request lives once on a base and a subclass names only its address and, where the values do not arrive as plain JSON, how to read them out of the response. A service with its own client library stays outside that base rather than being forced into it
+- **Pydantic configuration is a class keyword**, written `class Posting(BaseModel, extra="forbid")` rather than as a `model_config` assignment, with `forbid` the default and `ignore` reserved for an external response whose shape is free to grow
+- **A class name says which source it came from** where two records describe the same kind of thing (*`CoopsStation` beside `HohonuStation`*), and two classes share a name only when one is the plural of the other
+- A container that wraps something Pydantic cannot validate, such as a `DataFrame`, is a dataclass rather than a model, since allowing the type through a model switches off the checking that is the reason to reach for one
+
+---
+
+## Naming Conventions
+
+| **Element** | **Convention** | **Example** |
+|---|---|---|
+| Module | `snake_case` | `pass_finder.py` |
+| Class | `PascalCase` | `Station` |
+| Function | `snake_case` | `interpolate_at` |
+| Variable | `snake_case` | `pass_instant` |
+| Enum | `PascalCase` | `Datum` |
+| Enum member | `SCREAMING_CASE` | `Datum.NAVD88` |
+| DataFrame | `df` or specific | `df`, `levels_df` |
+| Dataset | Specific | `swath`, `granule` |
+| Subcommand | One verb, then its noun | `tidemark fetch swot` |
+
+The judgment calls beyond the casing:
+
+- A function usually has one DataFrame in scope, so `df` is the right name, and several live frames suffix (*`gauge_df`, `reference_df`*)
+- An xarray object takes a noun naming what it holds rather than `ds` or `da`, so `swath` for a granule, `heights` for the water surface height variable, and `subset` for the pixels near a gauge
+- A numpy array takes a noun naming its contents rather than `arr` or `data`, so `residuals`, `distances_m`, and `pass_times`
+- A quantity carries its unit in its name where the unit is not the obvious one (*`radius_m`, `window_minutes`*), and a height carries its reference where two are in play (*`height_ellipsoid`, `height_navd88`*), because a bare `height` is the mistake this project exists to catch
+- One-letter names stay in clear math contexts only, where `x` and `y` for axes, `i` for a tight loop index, and `n` for a count are fine
+- **Avoid constants as much as possible**, so most numeric thresholds sit inline at the point of use (*`radius_m=500`*) and most run settings sit on a `Config` dataclass read as `config.field`, the surviving case being a cross-module single source whose keys carry meaning a literal would lose (*`PALETTE["toronto"]`, `STATIONS["portland"]`*), counted by its readers first
+- **An instance never takes `SCREAMING_CASE`**, so `config = Config()` rather than `CFG = Config()`, and a `miscased-constants` finding on a lowercase module binding is a question about whether the binding should exist at all
+
+---
+
+## Type Hints
+
+Type hints go on every function in the package, and the `signature-annotations` lint gates the `🪻 Prose` row, so a missing annotation is a finding to fix.
+
+| **Value** | **Annotation** |
+|---|---|
+| A collection | Built-in generics (*`list[int]`, `dict[str, float]`*) over the `typing` equivalents |
+| An array | `np.ndarray`, with a comment naming shape and dtype where it matters |
+| A frame | `pd.DataFrame`, with the column schema in the docstring rather than the type |
+| A dataset | `xr.Dataset` or `xr.DataArray`, with the variable names and dimensions in the docstring |
+| An instant or a span | `pd.Timestamp` and `pd.Timedelta` rather than the standard library's `datetime` pair, because every gauge record and pass instant already arrives as one |
+| A parameter a function only iterates or measures | The `collections.abc` protocol it actually uses (*`Iterable`, `Collection`, `Mapping`*) rather than `list` or `dict`, so a caller may hand it a set, a `dict_items` view, or a generator |
+| What a classmethod constructor returns | `Self`, so a subclass inherits the annotation rather than being promised the base |
+| A constraint repeated across fields | One named alias (*`type Meters = Annotated[int, Field(ge=0)]`*), which Pydantic resolves through a PEP 695 alias, so the bound is declared once |
+| An object supplied by a dependency | A `Protocol` naming the attributes the code reads, declared where it is consumed, so the real object and a test double satisfy one contract |
+
+The formatter rewrites legacy `Optional` and `Union` into PEP 604 unions, drops a redundant `-> None`, and removes an unused `from __future__ import annotations`, so none of those need policing by hand.
+
+### Choosing a Record Kind
+
+The choice among the record kinds follows what the data is rather than taste, and a record that carries behavior takes a property or a method rather than a helper receiving it as a first argument.
+
+| **Kind** | **Reach for It When** | **Example** |
+|---|---|---|
+| A Pydantic `BaseModel` | Untrusted data crosses a boundary and has to be validated, meaning a TOML or YAML read, a settings table, or a payload from a subprocess | `PipelineConfig`, a parsed label registry row |
+| A `TypedDict` | The keys are a wire contract read back from a tool and never constructed by hand, so the external spelling is load-bearing | The record a `gh --json` listing returns |
+| A `NamedTuple` | The value has to stay a tuple for positional unpacking into a library call, while still naming its parts | A bounding box passed to `harmony.BBox` |
+| A frozen `dataclass` | An internal record assembled in code, carrying derived values as properties, taking `kw_only=True` wherever several fields share a type | A finding, a parity pin, a runner's environment |
+| A `StrEnum` or `IntEnum` | The values are a closed set, `StrEnum` with `auto()` where the member's lowercase name is the wire value and `IntEnum` where the source publishes numeric codes | A data source directory, a QARTOD flag |
+
+- A Pydantic model expresses a per-field rule as a constraint or a field validator, and a rule reading more than one field as a model validator running after construction, since a field validator cannot see its siblings
+- A value derived from other fields becomes a computed field rather than a plain property wherever the dump has a reader, because `tidemark.pipeline` hands the config's dump to the Hamilton driver and a computed field travels with it
+- Validation that must report rather than raise runs through a `TypeAdapter` inside a `try`, so a malformed row becomes a finding instead of ending the run
+
+---
+
+## Docstrings and Comments
+
+Every module, function, and class carries a multi-line docstring, and a `#` comment lands only where the logic is genuinely obscure and the code cannot close the gap on its own, per `code-comments.md`. The formatter handles the frame through `mise format`, so what the docstring says is the part worth writing carefully, and after a change every comment in the file is re-read and either folded into the docstring or deleted if it only restates the code.
+
+---
+
+## Idiomatic Python
+
+| **Construct** | **Reach for It When** | **Skip It When** |
+|---|---|---|
+| A comprehension | A `for` loop builds a collection | It carries more than two clauses or wraps across lines, where a named loop reads better |
+| Method chaining | A pandas pipeline stays linear, broken across lines with leading dots | A step would be opaque without a name |
+| The walrus | Folding an assignment into a condition removes a redundant line | It obscures intent |
+| `match` / `case` | Dispatching on a closed set, such as the vertical reference a height carries | Two or three branches without a closed set, where `if` / `elif` is fine |
+| A ternary | Short value selection inside an expression | The branches need re-reading |
+| An f-string | Every formatting need, with the format-spec mini-language (*`:.3f`, `:,`*) | Never a string-manipulation workaround |
+| `pathlib.Path` | Every path | Never `os.path` |
+| A `dataclass` | A record with named fields (*a `Station` with its id, position, and datum offset*), frozen where nothing mutates it | A dict whose keys a reader has to remember |
+| `functools.cached_property` | A record's derived value reads a file or parses a document, and more than one caller reads it | The value is cheap, where a plain property reads better |
+
+---
+
+## Pandas and NumPy
+
+| **Rule** | **Why** |
+|---|---|
+| Vectorize over iterating, reaching for `.apply`, `.transform`, `.map`, broadcast arithmetic, `.groupby().agg()`, or a chain | *A `for row in df.iterrows()` loop is almost never right, and a Python loop over an array is a smell* |
+| Index a time series by a UTC `DatetimeIndex`, converting on read with `pd.to_datetime(..., utc=True)` | *A gauge record, a pass instant, and a NOAA record arrive in different conventions, and a naive index is where an hour's offset hides* |
+| Resample and interpolate through pandas (*`.resample("6min").mean()`, `.interpolate(method="time")`*) | *A hand-rolled loop over timestamps reinvents what the library ships* |
+| Pass `numeric_only=True` to `.corr()`, `.mean()`, and `.sum()` on mixed-dtype frames | *The operation neither coerces strings silently nor raises* |
+| Specify dtypes when reading (*`pd.read_csv(..., dtype={"station_id": str})`*), a station id always a string | *A leading zero is part of the id* |
+| Reset the index after filtering unless the original index carries meaning | *Integer-position lookups stay predictable* |
+| Assign through `.loc` (*`df.loc[mask, "col"] = value`*) | *Chained indexing is what raises `SettingWithCopyWarning`* |
+| Use `np.random.default_rng(seed)` | *The generator API is reproducible per instance and leaves global state alone* |
+| Document shapes in a `#` comment for any non-trivial array (*`# (n_pixels, n_passes)`*) | *A reshape's target shape is not evident from the code* |
+
+---
+
+## The Scientific Stack
+
+Verify every call named below against the installed version rather than from memory, because `mise x -- uv run --locked python -c "import xarray, inspect; print(inspect.signature(xarray.open_dataset))"` prints the real signature in one line and raises `AttributeError` on a name that does not exist.
+
+| **Library** | **Reads** | **Conventions** |
+|---|---|---|
+| xarray | *A SWOT granule, a NetCDF file `xr.open_dataset` reads lazily* | Select the variables and dimension slices needed before pulling values into memory, keep the coordinate variables the product ships (*latitude, longitude, time*) beside any height extracted, carry the product's quality flags through the selection, open a grouped product with `group=`, and keep a height variable's product name until the geodesy stage renames it for the reference it moves it onto |
+| pandas | *A gauge record, a time series in meters above a datum* | Hold it in a `pd.Series` or a two-column `pd.DataFrame` indexed by UTC timestamp, with a loader under `gauges/` returning one shape whatever layout it read and the station id, the datum, and the sampling interval on the frame's `attrs` or on a `Station` dataclass beside it |
+| pyproj | *A height above the ellipsoid against a height above NAVD88* | `pyproj.Transformer.from_crs` with `always_xy=True` carries a point between compound coordinate reference systems when the geoid grid is installed, with the EPSG codes on both sides and the geoid model in a `#` comment, and the geodesy stage is the one place a reference changes |
+| earthaccess | *The granule listing and the Earthdata login* | `earthaccess.login()` reads `~/.netrc` and prompts otherwise, and `earthaccess.search_data` takes a product short name, a bounding box, and a temporal range and returns the listing the download reads, whereas the files themselves come through `harmony-py` so that only the box reaches disk |
+| harmony-py | *A SWOT pass cut to the box and the variable list by PO.DAAC's L2 Cloud Subsetter* | `harmony.Client` under the same Earthdata login takes a `harmony.Request` built from a `Collection`, a `BBox` as `spatial`, a `temporal` mapping, a `variables` list, and the granule names from the listing, and `submit`, `wait_for_processing`, and `download_all` write one NetCDF per pass into `data/swot/`, with the manifest recording the request |
+| erddapy | *Gauge records from the NERACOOS ERDDAP* | `erddapy.ERDDAP` takes the server and a protocol, then a dataset id, a variable list, and constraints, and with `parquet` as the response the server returns a typed Parquet file the loader caches as it arrived, `.to_pandas()` serving the exploratory read |
+| searvey | *The CO-OPS reference series* | `searvey.fetch_coops_station` takes a station id, a start and an end, a `product`, a `datum`, and units, pages the Data API's one-month cap itself, and returns the frame the reference loader caches |
+| utide | *A gauge series with gaps, fitted as a sum of tidal constituents* | `utide.solve` takes the UTC times, the heights, and the station's latitude, with `method="robust"` and the default `constit="auto"`, and returns a coefficient `Bunch` that `utide.reconstruct` evaluates at any set of instants, such as the pass instants |
+| cf_xarray | *The flag meanings a SWOT variable carries* | `da.cf == "good"` compares a flag variable against its `flag_meanings` by name, so the samples table stores the name rather than the integer |
+| pandera | *The columns, units, and ranges a frame promises the next node* | A `DataFrameModel` per derived frame, the class-based form, each column an annotated `Series` attribute with its unit and reference in the field description, its ranges declared through the check decorators, its strictness and coercion on the inner `Config`, and the columns every frame shares on a base model the per-stage models subclass. Checked at the node through Hamilton's `@check_output`, and its `strategy()` seeds the Hypothesis tests |
+
+Access calls live inside the fetch tasks and the loaders, never inside an analysis function, so a stage reads from `data/` and a reader sees every download in the task tree.
+
+### Conventions Every Stage Keeps
+
+- A bounding box is a `(west, south, east, north)` tuple in decimal degrees, the order `earthaccess` and `harmony.BBox` both take, and a position is `(longitude, latitude)` wherever a pair is passed, matching `always_xy=True`
+- Every height is in meters, every distance in meters, and every time in UTC, with the unit in the variable name wherever the surrounding code carries a second unit
+- A file read from `data/` is read once per stage and the frame passed along, rather than re-read by each function that needs a column
+
+---
+
+## Reproducibility in Code
+
+- A function using randomness takes a seed explicitly and passes it to whatever consumes it, never leaving it to global state
+- A function never reads a path a task did not produce, never writes outside `docs/figures/` and the paths the README names, and never depends on the working directory being anything other than the repository root
+- **Never silence warnings or noisy logs one by one**, so an enumerated `warnings.filterwarnings(message=...)` list or a loop over `logging` loggers is out, and the cause is addressed by installing the dependency the warning names, passing the argument it needs, or using the tool's documented setting, with a noise source that has no clean fix left as normal framework output
+
+```python
+rng     = np.random.default_rng(seed)
+sampled = rng.choice(passes, size=n, replace=False)
+```
+
+The repository-level rules live at `reproducibility.md`, and the test suite's shape at `testing.md`.
+
+---
+
+## Plot Style
+
+Every plotting convention, from the choice of seaborn over raw matplotlib to the save path under `docs/figures/`, lives at `plotting.md`.
+
+---
+
+## Production-Code Divergences
+
+| **Convention** | **Production Code** | ***Tidemark*** |
+|---|---|---|
+| Comments | Discouraged, why-only | Rare, and only where the code cannot explain itself |
+| Module docstring | Required | Required, naming the task or subcommand that runs it |
+| Type hints | Required everywhere | Required everywhere, gated by the `🪻 Prose` row |
+| Single-use bindings | Inlined | Often left named, since the name is the teaching |
+| Module constants | Standard, `SCREAMING_CASE` | Avoided, and never `SCREAMING_CASE` on an instance |
+| Docstring `Args` for trivial functions | Required | Skipped when the type hints carry it |
+| Scripts | Common | None, every stage being a function and a subcommand |
+| Package init files | Present | None, the package and its subpackages being namespace packages |
+| Notebooks | Prototyping only | Never committed, per the class |
+
+What holds firm is naming, the idiomatic constructs, vectorization, f-strings, modern union and generic syntax, and every mechanical rule the formatter applies.

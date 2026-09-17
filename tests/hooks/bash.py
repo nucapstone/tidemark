@@ -1,0 +1,443 @@
+"""
+Pins the verdict `hooks.bash` returns for each command shape, covering every
+deny rule with the forms that must trip it and the look-alikes that must
+not, the commit advisory, and the path rule a written file reaches.
+"""
+
+from common.hooks import ROOT, SCRATCH, bash
+from pathlib      import Path
+from pytest       import MonkeyPatch, mark, param
+
+from hooks          import paths
+from hooks.bash     import run
+from hooks.protocol import Verdict
+
+DENIALS = [
+    param("git fetch --depth=1", ROOT, "shallow", id="shallow-fetch"),
+    param(
+        f"git -C {ROOT} fetch --depth=1",
+        ROOT,
+        "shallow",
+        id = "shallow-fetch-through-C"
+    ),
+    param(
+        f"cd {ROOT} && git fetch --depth 1",
+        SCRATCH,
+        "shallow",
+        id = "shallow-fetch-after-cd"
+    ),
+    param("git pull --depth=1", ROOT, "shallow", id="shallow-pull"),
+    param("git fetch --deepen=5", ROOT, "shallow", id="shallow-deepen"),
+    param(
+        "git fetch --shallow-since=2026-01-01",
+        ROOT,
+        "shallow",
+        id = "shallow-since"
+    ),
+    param(
+        "git checkout -f main -- README.md",
+        ROOT,
+        "pathspec",
+        id = "pathspec-checkout-after-flag"
+    ),
+    param(
+        "git checkout main -- README.md",
+        ROOT,
+        "pathspec",
+        id = "pathspec-checkout"
+    ),
+    param(
+        "git checkout main README.md",
+        ROOT,
+        "pathspec",
+        id = "pathspec-without-separator"
+    ),
+    param(
+        "git checkout HEAD~1 src/tidemark/cache.py",
+        ROOT,
+        "pathspec",
+        id = "pathspec-from-ancestor"
+    ),
+    param("git push origin main", ROOT, "push", id="push-main"),
+    param("git push origin HEAD:main", ROOT, "push", id="push-head-to-main"),
+    param("git push --delete origin main", ROOT, "push", id="push-delete-main"),
+    param("git push --force", ROOT, "push", id="push-force"),
+    param("git push --all origin", ROOT, "push", id="push-all"),
+    param("git push --mirror origin", ROOT, "push", id="push-mirror"),
+    param("git push --branches origin", ROOT, "push", id="push-branches"),
+    param("git push $'--force'", ROOT, "push", id="push-force-in-ansi-c-quotes"),
+    param(
+        "git 2>/dev/null push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-mid-redirect"
+    ),
+    param(
+        "git push > log.txt --force origin main",
+        ROOT,
+        "push",
+        id = "push-after-redirect-target"
+    ),
+    param(
+        "git --attr-source HEAD push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-attr-source"
+    ),
+    param('"git" push --force', ROOT, "push", id="push-force-quoted-git"),
+    param("git push --force", SCRATCH, "push", id="push-force-in-scratch-clone"),
+    param(
+        "git push origin HEAD:refs/heads/main",
+        ROOT,
+        "push",
+        id = "push-full-main-ref"
+    ),
+    param(
+        "git push --force-with-lease origin 12/x",
+        ROOT,
+        "push",
+        id = "push-force-with-lease"
+    ),
+    param(
+        "git push -fu origin 12/gauge-catalog",
+        ROOT,
+        "push",
+        id = "push-force-in-cluster"
+    ),
+    param(
+        "git push origin +12/gauge-catalog",
+        ROOT,
+        "push",
+        id = "push-plus-refspec"
+    ),
+    param(
+        f"git -C {ROOT} push --force origin 12/x",
+        ROOT,
+        "push",
+        id = "push-force-through-C"
+    ),
+    param(
+        "git -c push.default=current push origin main",
+        ROOT,
+        "push",
+        id = "push-main-after-config"
+    ),
+    param("bash -c 'git push --force'", ROOT, "push", id="push-force-in-bash-c"),
+    param(
+        "mise x -- git push origin main",
+        ROOT,
+        "push",
+        id = "push-main-through-mise-exec"
+    ),
+    param(
+        "timeout 30 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-under-timeout"
+    ),
+    param("FOO=1 git push --force", ROOT, "push", id="push-force-after-assignment"),
+    param("git stash", ROOT, "stash", id="stash-bare"),
+    param("git stash pop", ROOT, "stash", id="stash-pop"),
+    param("git stash clear", ROOT, "stash", id="stash-clear"),
+    param("bash <<< 'git stash pop'", ROOT, "stash", id="stash-in-herestring"),
+    param("git stash drop", ROOT, "stash", id="stash-drop-top"),
+    param("git stash branch wip-12", ROOT, "stash", id="stash-branch-top"),
+    param("git stash -u", ROOT, "stash", id="stash-untagged-push"),
+    param("git stash push -u", ROOT, "stash", id="stash-push-without-message"),
+    param("git stash save", ROOT, "stash", id="stash-save-without-message"),
+    param(f"git -C {ROOT} stash", ROOT, "stash", id="stash-through-C"),
+    param("env GIT_TRACE=1 git stash", ROOT, "stash", id="stash-under-env"),
+    param(
+        "cat <<'EOF' | bash\ngit stash\nEOF",
+        ROOT,
+        "stash",
+        id = "stash-in-heredoc-piped-to-bash"
+    ),
+    param(
+        "bash <<'EOF'\ngit stash pop\nEOF",
+        ROOT,
+        "stash",
+        id = "stash-in-heredoc-fed-to-bash"
+    ),
+    param(
+        f"cp {SCRATCH}/draft.ipynb notebooks/",
+        ROOT,
+        "notebook",
+        id = "notebook-copied-into-a-folder"
+    ),
+    param(
+        f"cp {SCRATCH}/draft.ipynb draft.ipynb",
+        ROOT,
+        "notebook",
+        id = "notebook-copied-in"
+    ),
+    param("touch analysis.ipynb", ROOT, "notebook", id="notebook-touched"),
+    param(
+        f"cp {SCRATCH}/draft.ipynb .",
+        ROOT,
+        "notebook",
+        id = "notebook-copied-to-dot"
+    ),
+    param(
+        "python3 <<< \"open('x.ipynb', 'w')\"",
+        ROOT,
+        "notebook",
+        id = "notebook-in-herestring"
+    ),
+    param(
+        f"echo '{{}}' > {SCRATCH}/draft.ipynb",
+        ROOT,
+        "notebook",
+        id = "notebook-redirected"
+    )
+]
+ADVISORIES = [
+    param("git fetch --depth=1", SCRATCH, (), id="shallow-fetch-in-scratch-clone"),
+    param(
+        f"git -C {SCRATCH} fetch --depth=1",
+        ROOT,
+        (),
+        id = "shallow-fetch-through-C-to-scratch"
+    ),
+    param("git fetch --unshallow origin", ROOT, (), id="unshallow"),
+    param(
+        "git checkout main -- README.md",
+        SCRATCH,
+        (),
+        id = "pathspec-checkout-in-scratch-clone"
+    ),
+    param("git stash push -u -m wip-12", ROOT, (), id="stash-tagged-push"),
+    param("git stash save wip-12", ROOT, (), id="stash-save-with-message"),
+    param(
+        "git stash push -u -mwip-12",
+        ROOT,
+        (),
+        id = "stash-push-with-stuck-message"
+    ),
+    param("git stash list", ROOT, (), id="stash-list"),
+    param("git stash", SCRATCH, (), id="stash-in-scratch-clone"),
+    param("git checkout -b 12/x origin/main", ROOT, (), id="checkout-new-branch"),
+    param("git checkout main", ROOT, (), id="checkout-switch"),
+    param("git stash drop stash@{2}", ROOT, (), id="stash-drop-named"),
+    param("git stash branch wip-12 stash@{2}", ROOT, (), id="stash-branch-named"),
+    param("git stash -h", ROOT, (), id="stash-help"),
+    param("git stash apply 1a2b3c4", ROOT, (), id="stash-apply-by-sha"),
+    param(
+        f"grep -n 'git push --force' {ROOT}/.claude/CLAUDE.md",
+        ROOT,
+        (),
+        id = "grep-naming-a-force-push"
+    ),
+    param("echo git stash", ROOT, (), id="echo-naming-a-stash"),
+    param(
+        f"cat > {SCRATCH}/notes.md <<'EOF'\ngit stash\ngit push --force\nEOF",
+        ROOT,
+        (),
+        id = "heredoc-to-cat-naming-denied-commands"
+    ),
+    param(
+        "git commit -m \"$(cat <<'EOF'\nfix(cli): refine the push rule\n\n"
+        '- Deny git push --force from any worktree\nEOF\n)"',
+        ROOT,
+        ("commit",),
+        id = "commit-message-naming-a-force-push"
+    ),
+    param(
+        "wc -l .claude/CLAUDE.md && ls .venv >/dev/null 2>&1",
+        ROOT,
+        (),
+        id = "read-with-null-redirect"
+    ),
+    param(
+        'grep -n "<ref> -- <pathspec>" .claude/CLAUDE.md',
+        ROOT,
+        (),
+        id = "grep-with-angle-brackets"
+    ),
+    param(
+        "python3 -c \"print(open('.claude/CLAUDE.md').read())\"",
+        ROOT,
+        (),
+        id = "python-reading-a-file"
+    ),
+    param('echo "a -> b" .claude/CLAUDE.md', ROOT, (), id="echo-with-arrow"),
+    param(
+        f"cp analysis.ipynb {SCRATCH}/analysis.py",
+        ROOT,
+        (),
+        id = "notebook-as-copy-source"
+    ),
+    param(
+        f"jupyter nbconvert --to script {SCRATCH}/x.ipynb",
+        ROOT,
+        (),
+        id = "notebook-converted"
+    ),
+    param("git commit -m x", ROOT, ("commit",), id="commit"),
+    param(
+        "git commit -m x && printf y > src/tidemark/x.py",
+        ROOT,
+        ("commit", "python"),
+        id = "commit-beside-a-written-module"
+    ),
+    param(f"git -C {ROOT} commit -m x", ROOT, ("commit",), id="commit-through-C"),
+    param("mise run py:test", ROOT, (), id="test-task"),
+    param("ls", ROOT, (), id="ls"),
+    param(
+        "echo x >> .claude/CLAUDE.md",
+        ROOT,
+        ("instructions",),
+        id = "instructions-appended"
+    ),
+    param(
+        "sed -i '' 's/a/b/' .github/workflows/ci.yml",
+        ROOT,
+        ("workflows",),
+        id = "workflow-edited-in-place"
+    ),
+    param(
+        "printf x > src/tidemark/cache.py",
+        ROOT,
+        ("python",),
+        id = "python-redirected"
+    ),
+    param(
+        "printf x > .mise/tasks/repo/audit.py",
+        ROOT,
+        ("tasks",),
+        id = "python-task-redirected"
+    ),
+    param(
+        "python3 -c \"open('.claude/hooks/x.py', 'w')\"",
+        ROOT,
+        ("hooks",),
+        id = "hook-opened-for-writing"
+    ),
+    param(
+        f"tee README.md < {SCRATCH}/readme.md",
+        ROOT,
+        ("published",),
+        id = "readme-teed"
+    ),
+    param(
+        f"cp {SCRATCH}/pyproject.toml pyproject.toml",
+        ROOT,
+        ("config",),
+        id = "config-copied"
+    ),
+    param(
+        f"mv {SCRATCH}/ci.md ../.claude/docs/ci.md",
+        ROOT / "src",
+        ("instructions",),
+        id = "instructions-written-through-a-relative-climb"
+    ),
+    param(
+        f"cd {ROOT} && printf x > src/tidemark/x.py",
+        ROOT,
+        ("python",),
+        id = "python-written-after-cd"
+    ),
+    param("echo x > ~/scratch.md", ROOT, (), id="home-scratch-written"),
+    param(
+        "python3 - <<'EOF'\nfrom pathlib import Path\n"
+        "Path('.claude/CLAUDE.md').write_text('x')\nEOF",
+        ROOT,
+        ("instructions",),
+        id = "python-heredoc-writing"
+    )
+]
+
+
+@mark.parametrize(("command", "cwd", "deny"), DENIALS)
+def test_bash_denies_the_forbidden_forms(command: str, cwd: Path, deny: str):
+    """
+    Pins the `[deny]` key each forbidden command form returns.
+    """
+    assert run(bash(command, cwd)) == Verdict(deny=deny)
+
+
+@mark.parametrize(("command", "cwd", "advice"), ADVISORIES)
+def test_bash_returns_the_advisories_the_command_calls_for(
+    command : str,
+    cwd     : Path,
+    advice  : tuple[str, ...]
+):
+    """
+    Pins the `[context]` keys each allowed command returns, in display
+    order.
+    """
+    assert run(bash(command, cwd)) == Verdict(advice=advice)
+
+
+WORKSPACE = [
+    param(
+        "cat > docs/unfiled/0.2/x.md <<'EOF'\nx\nEOF",
+        ("unfiled",),
+        id = "unfiled-spec-written"
+    ),
+    param("echo x >> docs/class/cadence.md", ("class",), id="class-file-appended")
+]
+
+
+@mark.parametrize(("command", "advice"), WORKSPACE)
+def test_bash_returns_the_advisory_for_a_file_above_the_checkout(
+    advice    : tuple[str, ...],
+    command   : str,
+    workspace : Path
+):
+    """
+    Pins the advisory for a file a command writes into the untracked trees
+    that sit beside a bare clone's worktrees.
+    """
+    assert run(bash(command, workspace)) == Verdict(advice=advice)
+
+
+WORKSPACE_DENIALS = [
+    param(
+        "git -C {base}/.bare fetch --depth=1",
+        "shallow",
+        id = "shallow-fetch-into-the-bare-clone"
+    ),
+    param(
+        "git -C {base}/worktrees/main stash pop",
+        "stash",
+        id = "stash-pop-in-a-sibling-worktree"
+    ),
+    param(
+        "git -C {base}/worktrees/main checkout main -- README.md",
+        "pathspec",
+        id = "pathspec-checkout-in-a-sibling-worktree"
+    )
+]
+
+
+@mark.parametrize(("template", "deny"), WORKSPACE_DENIALS)
+def test_bash_denies_a_command_reaching_shared_state_outside_the_checkout(
+    deny      : str,
+    template  : str,
+    workspace : Path
+):
+    """
+    Pins that the denials guarding the bare clone and the sibling worktrees
+    fire for a command aimed outside this checkout, which is the only place
+    that shared state can be reached from.
+    """
+    assert run(bash(template.format(base=workspace), workspace)) == Verdict(deny=deny)
+
+
+def test_bash_denies_through_a_symlinked_working_directory(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Pins that a command reported from a symlinked directory still denies,
+    since the payload names the path the session used and the rules resolve
+    theirs, so the two only compare after both are resolved.
+    """
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    monkeypatch.setattr(paths, "root", lambda: real)
+    monkeypatch.setattr(paths, "workspace", lambda: None)
+    assert run(bash("git stash pop", link)) == Verdict(deny="stash")

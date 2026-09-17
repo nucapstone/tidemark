@@ -1,0 +1,119 @@
+# PR Body Template
+
+A PR body takes the structure and the register below and passes the lint described here before it reaches GitHub through `gh pr create --body-file` from a scratch file that is deleted the moment `gh` returns. The route and the reason for it live at `.claude/docs/git-workflow.md`, and a PR body is published prose that takes the full conventions at `.claude/docs/writing-style.md`, never the shorter set that governs conversation with the user. The class's LLM policy binds it too, in that the user and their teammates have to be able to explain every line the PR carries, so the body describes what the code does in words either of them would say aloud.
+
+## The Template
+
+```markdown
+### 🌊 Quick Summary
+
+Two or three sentences naming what the PR delivers.
+
+---
+
+### 🗺️ Key Changes
+
+- Adds the first thematic change, ~15 words or longer if specificity demands it
+
+- Pins the second thematic change with whatever context the reader needs
+
+- Expands the third thematic change
+
+---
+
+### 🔭 Implementation Notes
+
+Optional and usually absent. Keep only what is essential and what no Key Changes bullet absorbs, one `####` subsection per point.
+
+---
+
+### 🪢 Related Issues
+
+- Closes #N
+```
+
+| **Piece** | **Rule** |
+|---|---|
+| Frontmatter | None, unlike an unfiled spec, since nothing about a PR body waits on disk |
+| Title | Travels as the `--title` flag in the `[N] Descriptive title` form from `CLAUDE.md` → Pull Requests, single-quoted, free of the 🌊 |
+| Labels | Travel as one `--label` flag apiece, carrying whatever the issue already sets |
+| Dividers | A single `---` between sections |
+| Anchors | The project marks in order, 🌊 on Quick Summary, 🗺️ on Key Changes, 🔭 on Implementation Notes, 🪢 on Related Issues |
+| Related Issues | `- Closes #N` lines and nothing else, because a *"Builds on"*, *"Depends on"*, *"Related to"*, or *"Extends"* bullet describes a dependency that belongs in GitHub's native issue dependencies |
+| Citations | A study the body cites takes a Markdown footnote named for its key in `docs/references.bib`, the definitions after the Related Issues list in the form `.github/CONTRIBUTING.md` → Citing a Study sets out |
+
+## What a PR Body Describes
+
+A PR body describes only what changed, because the reader has the diff and wants the punch list of what landed rather than the author's thought process. The litmus test before publishing is whether a section could be deleted without changing the reader's understanding of what the diff does.
+
+| **Section** | **Carries** | **Never Carries** |
+|---|---|---|
+| Quick Summary | Two or three plain sentences naming what the PR delivers, opening on a verb that varies across PRs, preferring the issue title's own (*`Build` becoming "Builds"*) and reaching for *"Introduces"*, *"Ships"*, *"Delivers"*, or *"Establishes"* where it does not fit | Rationale, the version or ordinal of a finalize PR, a verb that opened the last three summaries |
+| Key Changes | One concrete change per bullet in active present tense (*"adds", "pins"*), a blank line between bullets, and whatever length specificity demands, often 30 to 45 words on a substantive change | Parenthetical rationale, the imperative form commit messages use |
+| Implementation Notes | A point that is essential and that no bullet absorbs, one `####` subsection in title case per point, shaped to its weight, and the one note that reliably earns its place here is a data-access constraint a reader has to know before the quickstart runs | A summary of how the code behaves (*a fetch run's file counts, a before-and-after statistic, a note that nothing regressed, a verification report*), a design choice the diff makes obvious, a bullet restated at length, alternatives considered, an accounting for an untouched file, a citation of the spec, the issue, or a numbered requirement, a thing provisioned and then removed within the branch |
+| Every section | What the diff does, the PR's assignee standing for who did it | A teammate's name, which appears only in the files that must name the authors (*`LICENSE.md`, `CITATION.cff`, the README's Attribution section*) |
+
+A drafted note faces two tests in order, and failing either deletes the note rather than shortening it, however interesting the fact it carries:
+
+1. Is the point essential rather than something the diff already makes plain
+2. Does a bullet carry it neatly, wherein a pass folds what the note holds into that bullet and drops the section
+
+A subsection that enumerates distinct items renders as a prose lead-in ending in a colon followed by a bulleted list with blank lines between bullets, whereas one carrying a single line of reasoning stays prose.
+
+### Plain Sentences Carrying Real Names
+
+A PR body fails on register in two opposite directions, and both are equally disqualifying, so neither rule below is ever satisfied by trading against the other. Every sentence reads the way you would say it aloud to another engineer sitting beside you, which is a register that stays fully technical while sounding like speech.
+
+| **Failure** | **Shape** | **Fix** |
+|---|---|---|
+| Compressed jargon | A noun phrase stacking three or four modifiers into a name for something the sentence never introduced (*"the pre-matchup datum-offset correction", "the pass-window gauge interpolation"*) | *Unpack it into the clause it stands for* |
+| Going vague to escape it | A smooth sentence a reviewer cannot check against the diff (*"improves how the loader handles gaps", "a fix to the datum logic"*) | *Name the function, module, column, product, or task, since `load_station`, `ssha_karin`, `matchup.pair_passes`, and `mise run py:test` are precision rather than jargon* |
+
+The register both rules point at, in one worked sentence:
+
+| **Register** | **Sentence** |
+|---|---|
+| Jargon | *"the pre-matchup datum-offset correction reads the geoid at the wrong node"* |
+| Vague | *"the matchup sometimes uses the wrong datum"* |
+| Right | *"`pair_passes` reads the geoid undulation at the gauge's position, and before `to_navd88` runs the SWOT height it pairs against is still above the ellipsoid, so the two readings differ by the undulation"* |
+
+The third names more code than either of the others while reading as a spoken sentence, and it binds Key Changes bullets exactly as it binds Implementation Notes prose.
+
+### Exemplars, and What They Left Out
+
+No merged PR exists yet to hold up as the model, so the bar is described by shape until the corpus carries one, and the first merged PRs are the ones later drafts read for section order and bullet shape.
+
+| **Note** | **Shape** | **Verdict** |
+|---|---|---|
+| One that holds the bar | Draws a boundary around what the code guarantees, in a title written from the behavior rather than from what a ticket omitted, so *"A Gauge Without a Surveyed Elevation Is Skipped, Not Estimated"* states that the matchup leaves such a gauge out of the comparison and reports it by station id, without measuring the choice against anything | *Kept, with its Key Changes bullets carrying the loader, the catalog column, the skip, and the report, and the note mentioning none of them, because a bullet already carried each* |
+| One that drifts | Opens correctly on an adjacency change reaching three subpackages, which is the kind of point no single bullet absorbs neatly, then adds a paragraph accounting for which figures re-rendered and another reporting a matchup count of 412 against 398 | *Both added paragraphs describe behavior, and both are deleted before the body is presented* |
+
+## Close Comments
+
+A close comment on an issue or PR is the user's own voice recording a decision they made, so it reaches for first-person agency rather than third-person observation.
+
+- A sentence describing behavior without naming the decider (*"should break", "produces", "ends up"*) is rewritten to name them (*"I want X to break", "I rejected it because"*), and the bullets enumerating reasons carry that agency too
+- This governs close comments alone, leaving Key Changes bullets and commit-message bullets third-person, since those describe the diff
+- The pseudo-header ban from `.claude/docs/writing-style.md` binds here without relaxation, covering the `**Label.**` inline-bold opener as much as the `**Why:**` form, so a bullet listing one of several reasons names its concept directly as the sentence's subject instead
+
+## Header Conventions
+
+Section sub-headers at every depth (*`##`, `###`, `####`, `#####`*) use title case rather than initcap, and the rule itself lives at `.claude/docs/writing-style.md` → Headings, so this file only names where it applies.
+
+| **Surface** | **Casing** |
+|---|---|
+| Every PR body sub-header, every page heading under the repository's `docs/`, every heading in a reference file | Title case |
+| An inline code identifier (*`` `ssha_karin` ``, `` `DataFrame` ``*) | Its original source casing |
+| An unfiled spec's H1, and the descriptive half of a PR title following its `[N]` bracket | Sentence case |
+
+## The Lint
+
+Before the draft is presented, `lint_public_draft.py` under `.claude/skills/deliver/` scans it and prints `clean` with a zero exit on a clean draft, or one `path:line: kind -> snippet` line per finding with a nonzero exit otherwise.
+
+| **Check** | **Catches** |
+|---|---|
+| Local-only path | `~/Documents/`, `~/.claude/`, `/Users/`, `docs/unfiled/`, `docs/class/`, `docs/identity/` |
+| Connective | An em-dash, a semicolon joining two clauses |
+| Banned word | `footgun`, `namely` |
+
+A path that clears the lint is still confirmed against `git ls-files` from inside the worktree, because a path that looks in-repo yet is untracked must not ship either. The repository's own `docs/` is tracked, so `docs/index.md` is a legitimate citation and the lint leaves it alone.

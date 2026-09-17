@@ -3,7 +3,8 @@ Sets the example count on Hypothesis's built-in profiles, two hundred
 under the `ci` profile Hypothesis loads on a CI runner and twenty-five
 under `default`. Defines the fixtures the suite shares, where `data` points
 `tidemark.cache.data` at a directory the test owns, `load_task` imports a
-task script as a module, and `snapshot` pins an expected output as a plain
+task script as a module, `workspace` points the hooks' parent-level rules at
+a directory the test owns, and `snapshot` pins an expected output as a plain
 file under `fixtures/`.
 
 Isolates each test from the machine running it by clearing the shell
@@ -14,9 +15,10 @@ and a run's summary page from, and the ones naming where a tool keeps its
 configuration, data, and state.
 
 `HOME` points at an empty directory the test owns, so nothing reads the
-developer's `~/.netrc`. A test can open a network connection only when
-it carries the `network` mark, which the collection hook turns into
-pytest-socket's `enable_socket` mark.
+developer's `~/.netrc`, and `HOOKS_STATE_DIR` points at another so no test
+reads or writes the advisory ledger a real session keeps. A test can open
+a network connection only when it carries the `network` mark, which the
+collection hook turns into pytest-socket's `enable_socket` mark.
 """
 
 from collections.abc  import Callable
@@ -79,6 +81,7 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
         monkeypatch.delenv(name, raising=False)
 
     # `mktemp` puts the directory beside `tmp_path`, which stays empty for the test.
+    monkeypatch.setenv("HOOKS_STATE_DIR", str(tmp_path_factory.mktemp("ledger")))
     monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
     monkeypatch.setenv("TERM", "dumb")
 
@@ -120,3 +123,14 @@ def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
     Routes every snapshot through the plain-file extension.
     """
     return snapshot.use_extension(PlainFile)
+
+
+@fixture
+def workspace(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Points the hooks' parent-level rules at a directory the test owns and
+    returns it, so a case for the untracked trees beside a bare clone's
+    worktrees reads the same in a worktree and in a plain clone.
+    """
+    monkeypatch.setattr("hooks.paths.workspace", lambda: tmp_path)
+    return tmp_path
