@@ -13,15 +13,13 @@ changelog:
         - ⛴️ pipeline
         - 🛟 gauges
         - 🛰️ swot
-    - title: 🏝️ Site
-      labels:
-        - 🏝️ site
     - title: ⛵ Tooling
       labels:
         - ⛵ tooling
     - title: 📯 FYI
       labels:
         - 🐚 docs
+        - 🏝️ site
         - 🐟 classroom
     - title: Other
       labels:
