@@ -1,27 +1,27 @@
 changelog:
   categories:
-    - title: 🌗 Research
-      labels:
-        - 🌗 analysis
-        - 🌐 geodesy
-        - 🧭 model
-    - title: 🛰️ Data
-      labels:
-        - 🛰️ swot
-        - 🛟 gauges
-        - ⛴️ pipeline
     - title: 🦞 Fixes
       labels:
         - 🦞 bug
-    - title: 🐚 Docs
+    - title: 🌗 Research
       labels:
-        - 🐚 docs
+        - 🧭 model
+        - 🌗 analysis
+        - 🌐 geodesy
+    - title: 🛰️ Data
+      labels:
+        - ⛴️ pipeline
+        - 🛟 gauges
+        - 🛰️ swot
+    - title: 🏝️ Site
+      labels:
         - 🏝️ site
     - title: ⛵ Tooling
       labels:
         - ⛵ tooling
-    - title: 🐟 Classroom
+    - title: 📯 FYI
       labels:
+        - 🐚 docs
         - 🐟 classroom
     - title: Other
       labels:
