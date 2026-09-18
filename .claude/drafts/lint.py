@@ -58,6 +58,7 @@ def main(arguments: list[str]) -> int:
         label = "stdin" if path == "-" else path
         for number, kind, token, snippet in check(path):
             failed = True
+            # 120 characters keeps a finding on one line beside its location.
             print(f"{label}:{number}: {kind} ({token!r}) -> {snippet[:120]}")
 
     if not failed:
@@ -85,7 +86,8 @@ def prose(text: str) -> Iterator[tuple[int, str]]:
         )
 
         if fence:
-            fence = "" if opener == fence else fence
+            if opener == fence:
+                fence = ""
             yield number, ""
         elif opener:
             fence = opener

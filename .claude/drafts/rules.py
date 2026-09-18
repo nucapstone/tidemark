@@ -45,11 +45,7 @@ def outside_code(line: str) -> str:
     a prose check never fires on code. An odd backtick leaves its tail out
     as well, since a span a writer never closed is not prose either.
     """
-    spans = line.split("`")
-
-    return outside_links(
-        line = " ".join(part for index, part in enumerate(spans) if not index % 2)
-    )
+    return outside_links(" ".join(line.split("`")[::2]))
 
 
 def outside_links(line: str) -> str:

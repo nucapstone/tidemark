@@ -72,21 +72,21 @@ class Checkout(BaseModel, extra="forbid", frozen=True):
 
     def rule(self, path: Path) -> Verdict:
         """
-        Returns the verdict for writing the resolved `path`, a denial for
-        a notebook anywhere, otherwise the advisory the repository rules
-        give it, and otherwise the advisory the workspace rules give a path
-        sitting above the checkout.
+        Returns the verdict for writing the resolved `path`, reading
+        the rules that match a whole path wherever it sits before those
+        the repository declares, and those before the ones the workspace
+        declares for a path sitting above the checkout.
         """
         advice = Advice.declared()
 
-        if path.suffix == ".ipynb":
-            return Verdict(deny="notebook")
+        if found := advice.matching(path, advice.anywhere):
+            return found
 
         for root, rules in (
             (self.root, advice.rules),
             (self.workspace, advice.workspace)
         ):
             if root and path.is_relative_to(root):
-                return advice.matching(path.relative_to(root), rules)
+                return advice.matching(path.relative_to(root), rules) or Verdict()
 
         return Verdict()

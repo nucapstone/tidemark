@@ -304,10 +304,10 @@ The imports near the top of this file pull `.claude/docs/writing-style.md` and `
 |---|---|
 | `.claude/settings.json` | Runs `mise -C "$CLAUDE_PROJECT_DIR" run --skip-tools hooks:hook \|\| exit 1` for every hook event, where `--skip-tools` skips mise's check of the global toolset before the task, about 40 ms of each call, and `\|\| exit 1` turns a failed hook into a non-blocking error rather than a block on every call it matches |
 | The `hooks:hook` task in `.mise/config.toml` | Puts `.claude` on the import path and runs `hooks.route` as a module, since the package is reached by path rather than installed |
-| `route.py` | Holds `main`, which reads each payload as a `Request` and passes it to the module that `ROUTES` names for its event and tool |
-| `advice.toml` | Every advisory, every denial reason, and the ordered path rules, each written once |
+| `route.py` | Holds `main`, which reads each payload as a `Request` and passes it to the module `advice.toml` names for its event and tool |
+| `advice.toml` | Every advisory, every denial reason, the routing table, and the ordered path rules, each written once |
 | `command.scm` | The tree-sitter query capturing each command, the destination of each writing redirection, and each heredoc body, in the format tree-sitter's own tooling reads |
-| `protocol.py` | Declares the records a hook works in as Pydantic models, meaning `Request` and the `Arguments` block inside it, which declare every field a hook reads off the payload beside the default each takes when Claude Code leaves it out, `Advice`, which validates the whole of `advice.toml` on the first read so a malformed entry fails there rather than as a missing key inside a running hook, `Verdict`, which renders its own reply, `Rule`, which matches one path pattern, and `Ledger`, which shows each advisory once per session and agent, with `session.py` clearing the main agent's record when a session restarts after a compaction or a clear |
+| `protocol.py` | Declares the records a hook works in as Pydantic models, meaning `Request` and the `Arguments` block inside it, which declare every field a hook reads off the payload beside the default each takes when Claude Code leaves it out, `Advice`, which validates the whole of `advice.toml` on the first read so a malformed entry fails there rather than as a missing key inside a running hook, `Verdict`, which renders its own reply, `Route`, which names the module for one event and tool, `Rule`, which matches one path pattern, and `Ledger`, which shows each advisory once per session and agent, with `session.py` clearing the main agent's record when a session restarts after a compaction or a clear |
 | `shell.py` | Reads a `Bash` command through tree-sitter's bash grammar into the `Script` and `Git` records, so a quoted string, or a heredoc no shell reads, that names a denied command is not taken for running it |
 | `paths.py` | Declares `Checkout`, which resolves the repository root from the module's own location beside the workspace above it, names the skills directory a skill brief sits under, expands a written word into an absolute path, and matches a written file against the rules in `advice.toml`, so a file written through `Bash` gets the same advisory as one written through `Edit`, and a test points its `repository` classmethod at a directory it owns exactly as `tests/conftest.py` points `Store.repository` |
 | `tests/hooks/` | A module per hook, plus the parser, ledger, advice, and settings checks, each case naming what its input must produce |
@@ -334,8 +334,8 @@ Each worktree is the repository:
 │   ├── drafts/         rules.py, the marks and words every published sentence is held
 │                       to, and lint.py, which the drafts:lint task runs over a draft
 │   ├── hooks/          route.py, one module per hook, the modules they share, advice.toml
-│                       holding every advisory and path rule, and command.scm holding the
-│                       bash grammar query
+│                       holding every advisory, the routes, and the path rules, and
+│                       command.scm holding the bash grammar query
 │   └── skills/         build · cleanup · commit · deliver · review · style · tighten
 ├── .mise/
 │   ├── config.toml     Pins python and uv, routes every cache under .cache/ from [env],

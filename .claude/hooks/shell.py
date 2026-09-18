@@ -8,11 +8,10 @@ Python handed to `python -c` or fed to it on standard input is read with
 `ast` for the paths it opens for writing.
 """
 
-from ast                 import Call, Constant, parse as parse_python, walk
-from collections.abc     import Collection
+from collections.abc     import Sequence
 from functools           import cache
 from importlib.resources import files
-from itertools           import chain, dropwhile, pairwise, takewhile
+from itertools           import chain, dropwhile
 from operator            import attrgetter
 from pathlib             import Path
 from pydantic            import BaseModel
@@ -20,110 +19,8 @@ from tree_sitter         import Language, Node, Parser, Query, QueryCursor
 from tree_sitter_bash    import language
 from typing              import Self
 
-
-class Git(BaseModel, extra="forbid", frozen=True):
-    """
-    One `git` invocation split around its subcommand, where `subcommand`
-    is the verb such as `push` or an empty string, `args` is everything
-    after it, and `directory` is the path the `-C` options name where any is
-    given. Each rule the project keeps about a `git` call reads this record
-    alone, so `hooks.bash` decides on the subcommand and asks the record
-    about its arguments.
-    """
-
-    args       : tuple[str, ...]
-    directory  : Path | None
-    subcommand : str
-
-    @property
-    def forced(self) -> bool:
-        """
-        Reports whether `git push` arguments force the push, push every ref,
-        or name `main` as a destination.
-        """
-        flags = {arg.partition("=")[0] for arg in self.args if arg.startswith("-")}
-        refs  = operands(
-            args   = self.args,
-            valued = {"--exec", "--push-option", "--receive-pack", "--repo", "-o"}
-        )[1:]
-
-        if flags & {"--all", "--branches", "--mirror"}:
-            return True
-        if any(ref.startswith("+") for ref in refs):
-            return True
-        if any(flag.startswith("--force") or short(flag, "f") for flag in flags):
-            return True
-
-        return bool(
-            {ref.rpartition(":")[2] for ref in refs} & {"main", "refs/heads/main"}
-        )
-
-    @property
-    def pathspec(self) -> bool:
-        """
-        Reports whether `git checkout` arguments name a ref followed by
-        paths, with or without a `--` between them, the form that stages
-        that ref's copy of each path into the index. Every operand after the
-        first counts as a path.
-        """
-        rest = operands(self.args, {"--orphan", "-B", "-b"})
-
-        return len(rest) > 1 and "--" not in self.args[: len(self.args) - len(rest)]
-
-    @property
-    def shallow(self) -> bool:
-        """
-        Reports whether `git fetch` or `git pull` arguments limit the
-        history depth, the forms that write `.bare/shallow`.
-        """
-        return any(
-            arg.startswith(("--deepen", "--depth", "--shallow-")) for arg in self.args
-        )
-
-    @property
-    def untagged(self) -> bool:
-        """
-        Reports whether `git stash` arguments pop or clear the shared stack,
-        drop or branch from its top entry without naming one, or create an
-        entry with no message, the forms that can take or destroy another
-        session's entry. A help request counts as none of them.
-        """
-        if {"--help", "-h"} & set(self.args):
-            return False
-
-        match self.args:
-            case ("clear" | "pop", *_) : return True
-            case ("drop", *rest)       : return not operands(tuple(rest))
-            case ("branch", *rest)     : return len(operands(tuple(rest))) < 2
-            case ("save", *rest)       : return all(arg.startswith("-") for arg in rest)
-            case (first, *_) if first != "push" and not first.startswith("-"):
-                return False
-
-        return not {"--message", "-m"} & set(spread(self.args, frozenset("m")))
-
-    @classmethod
-    def from_argv(cls, args: tuple[str, ...]) -> Self | None:
-        """
-        Splits a `git` argument vector around its subcommand, reading
-        every `-C` directory and stepping over the other global options, or
-        returns `None` when `args` does not run `git`.
-        """
-        if Path(args[0]).name != "git":
-            return None
-
-        valued = {
-            "--attr-source", "--config-env", "--git-dir", "--namespace",
-            "--work-tree", "-C", "-c"
-        }
-        rest    = operands(args[1:], valued)
-        options = args[1 : len(args) - len(rest)]
-        folders = [value for flag, value in pairwise(options) if flag == "-C"]
-
-        return cls(
-            args       = rest[1:],
-            directory  = Path(*folders) if folders else None,
-            subcommand = rest[0] if rest else ""
-        )
+from hooks.options import flagged, operands, setting
+from hooks.writes  import edits, python_writes
 
 
 class Script(BaseModel, extra="forbid", frozen=True):
@@ -214,69 +111,6 @@ def captures(command: str) -> dict[str, list[Node]]:
     }
 
 
-def destinations(names: list[str], values: dict[str, str]) -> list[str]:
-    """
-    Returns the paths a `cp`, `mv`, `install`, or `ln` writes, meaning each
-    source's name inside the destination folder when `-t` names one, the
-    destination is `.` or `..` or ends in `/`, or several sources share it,
-    and otherwise the destination itself.
-    """
-    folder  = values.get("-t") or values.get("--target-directory")
-    sources = [name for name in names if name != folder] if folder else names[:-1]
-    target  = folder or (names[-1] if names else "")
-    if folder or target.rpartition("/")[2] in {"", ".", ".."} or len(sources) > 1:
-        return [str(Path(target, Path(source).name)) for source in sources]
-    return [target]
-
-
-def edits(args: tuple[str, ...]) -> list[str]:
-    """
-    Returns the files a file-writing command targets, meaning the operands
-    of `tee` and `touch`, what `cp`, `mv`, `install`, and `ln` write, and
-    the files `sed -i` and `perl -i` rewrite in place.
-    """
-    name, rest = Path(args[0]).name, args[1:]
-    named      = [arg for arg in rest if arg and not arg.startswith("-")]
-    values     = dict(pairwise(rest))
-    match name:
-        case "tee" | "touch"                : return named
-        case "cp" | "install" | "ln" | "mv" : return destinations(named, values)
-        case "sed" if any(map(in_place, rest)):
-            scripts = list(map(values.get, ("-e", "--expression", "-f", "--file")))
-            kept    = [arg for arg in named if arg not in scripts]
-            return kept if any(scripts) else kept[1:]
-        case "perl" if any(map(in_place, rest)):
-            code = {values[flag] for flag in values if short(flag, "e")}
-            return [arg for arg in named if arg not in code]
-    return []
-
-
-def flagged(args: tuple[str, ...], letter: str) -> int | None:
-    """
-    Returns the index of the first short option cluster in `args` holding
-    `letter` and followed by a value, such as `-c` or `-lc`, or `None`.
-    """
-    return next(
-        (index for index, arg in enumerate(args[:-1]) if short(arg, letter)),
-        None
-    )
-
-
-def in_place(arg: str) -> bool:
-    """
-    Reports whether `arg` turns on in-place editing in `sed` or `perl`,
-    meaning `--in-place` with or without a suffix, or a short option cluster
-    holding `i`, whose remaining characters `sed` and `perl` read as a
-    backup suffix.
-    """
-    if arg.startswith("--"):
-        return arg.partition("=")[0] == "--in-place"
-
-    letters = "".join(takewhile(str.isalpha, arg.removeprefix("-")))
-
-    return arg.startswith("-") and "i" in letters
-
-
 def interpreter(program: str) -> str:
     """
     Returns `shell` for a POSIX shell, `python` for a Python interpreter,
@@ -294,94 +128,7 @@ def interpreter(program: str) -> str:
     return "python" if release in {"", "3"} or numbered else name
 
 
-def opens_for_writing(call: Call) -> bool:
-    """
-    Reports whether a Python call writes a file, meaning `write_text`,
-    `write_bytes`, or an `open` whose mode writes, appends, or creates.
-    """
-    name = getattr(call.func, "id", None) or getattr(call.func, "attr", "")
-    if name in {"write_bytes", "write_text"}:
-        return True
-    if name != "open":
-        return False
-    values = [*call.args, *(keyword.value for keyword in call.keywords)]
-    modes  = [str(value.value) for value in values if isinstance(value, Constant)]
-    return any(
-        set(mode) <= set("rwxabt+") and any(char in mode for char in "wax")
-        for mode in modes
-    )
-
-
-def operands(args: tuple[str, ...], valued: Collection[str] = ()) -> tuple[str, ...]:
-    """
-    Returns `args` from its first operand on, stepping over each leading
-    option, the value of any option in `valued`, and a `--` separator.
-    """
-    index = 0
-    while index < len(args) and args[index].startswith("-"):
-        if args[index] == "--":
-            return args[index + 1 :]
-        index += 2 if args[index] in valued else 1
-    return args[index:]
-
-
-def python_writes(code: str) -> list[str]:
-    """
-    Returns the path-like string constants in Python `code` that writes a
-    file, or an empty list for code that writes nothing or does not parse.
-    """
-    try:
-        nodes = list(walk(parse_python(code)))
-    except SyntaxError:
-        return []
-    if not any(isinstance(node, Call) and opens_for_writing(node) for node in nodes):
-        return []
-    strings = [
-        node.value for node in nodes
-        if isinstance(node, Constant) and isinstance(node.value, str)
-    ]
-    return [
-        text for text in strings
-        if not any(char.isspace() for char in text) and ("." in text or "/" in text)
-    ]
-
-
-def setting(arg: str) -> bool:
-    """
-    Reports whether a word between a wrapper and the command it runs
-    configures the wrapper, meaning an option, an `env` assignment, or a
-    `timeout` duration.
-    """
-    return arg.startswith("-") or "=" in arg or arg[:1].isdigit()
-
-
-def short(arg: str, letter: str) -> bool:
-    """
-    Reports whether `arg` is a short option cluster holding `letter`, such
-    as `-f`, `-fu`, or `-xdf` for `f`.
-    """
-    cluster = arg.removeprefix("-")
-
-    return arg.startswith("-") and cluster.isalpha() and letter in cluster
-
-
-def spread(args: tuple[str, ...], valued: frozenset[str] = frozenset()) -> list[str]:
-    """
-    Returns `args` with each long option's `=value`, and the value glued
-    to a short option whose letter is in `valued`, split into a word of its
-    own, so an option always sits beside its value.
-    """
-    words = []
-    for arg in args:
-        match arg[:2], arg[2:]:
-            case "--", _: words += arg.split("=", 1)
-            case flag, value if value and flag[0] == "-" and flag[1] in valued:
-                words += [flag, value.removeprefix("=")]
-            case _: words.append(arg)
-    return words
-
-
-def unwrap(args: tuple[str, ...]) -> tuple[str, ...]:
+def unwrap(args: Sequence[str]) -> Sequence[str]:
     """
     Returns `args` with each leading wrapper removed, meaning `command`,
     `env`, `exec`, `nice`, `nohup`, `sudo`, `time`, `timeout`, and `xargs`
@@ -393,16 +140,16 @@ def unwrap(args: tuple[str, ...]) -> tuple[str, ...]:
             "command", "env", "exec", "nice", "nohup",
             "sudo", "time", "timeout", "xargs"
         }:
-            return unwrap(tuple(dropwhile(setting, rest)))
+            return unwrap(list(dropwhile(setting, rest)))
         case ("mise", "x" | "exec", *rest) if "--" in rest:
-            return unwrap(tuple(rest[rest.index("--") + 1 :]))
+            return unwrap(rest[rest.index("--") + 1 :])
         case ("uv", "run", *rest):
             valued = {
                 "--directory", "--env-file", "--extra", "--group", "--index",
                 "--package", "--project", "--python", "--with",
                 "--with-editable", "--with-requirements", "-p", "-w"
             }
-            return unwrap(operands(tuple(rest), valued))
+            return unwrap(operands(rest, valued))
     return args
 
 
@@ -418,5 +165,4 @@ def word(node: Node) -> str:
         case "command_name" | "concatenation":
             return "".join(word(part) for part in node.named_children)
     return raw
-
 

@@ -145,6 +145,12 @@ DENIALS = [
     param("git stash push -u", ROOT, "stash", id="stash-push-without-message"),
     param("git stash save", ROOT, "stash", id="stash-save-without-message"),
     param(f"git -C {ROOT} stash", ROOT, "stash", id="stash-through-C"),
+    param(
+        "cd /tmp && cd - && git stash",
+        ROOT,
+        "stash",
+        id = "stash-after-cd-back-to-the-worktree"
+    ),
     param("env GIT_TRACE=1 git stash", ROOT, "stash", id="stash-under-env"),
     param(
         "cat <<'EOF' | bash\ngit stash\nEOF",
@@ -215,6 +221,7 @@ ADVISORIES = [
     ),
     param("git stash list", ROOT, (), id="stash-list"),
     param("git stash", SCRATCH, (), id="stash-in-scratch-clone"),
+    param("cd && git stash", ROOT, (), id="stash-after-a-bare-cd-to-home"),
     param("git checkout -b 12/x origin/main", ROOT, (), id="checkout-new-branch"),
     param("git checkout main", ROOT, (), id="checkout-switch"),
     param("git stash drop stash@{2}", ROOT, (), id="stash-drop-named"),

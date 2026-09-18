@@ -52,7 +52,7 @@ A CLI test pins what *Tidemark* defines on the command, meaning the help text it
 |---|---|
 | `Payload.bash`, `Payload.edit`, `Payload.session`, `Payload.skill`, `Payload.slash`, and `Payload.tool_call` | One classmethod per hook event, each returning a frozen `Payload` whose `body` is the JSON Claude Code sends, so a case names the call it poses rather than assembling a dictionary field by field |
 | `Payload.from_agent` | The bare `PreToolUse` payload of one session's main agent, taking any other top-level field as a keyword, so a ledger case poses a second agent or a second session without rebuilding the payload |
-| `payload.verdict` | The verdict the routed hook module returns, resolved through the same `ROUTES` table `hooks.route` reads, so a payload wired to the wrong module fails here rather than passing against a hook called directly |
+| `payload.verdict` | The verdict the routed hook module returns, resolved through the same `[[routes]]` tables `hooks.route` reads, so a payload wired to the wrong module fails here rather than passing against a hook called directly |
 | `payload.reply(verdict)` and `payload.context(*keys)` | What `Verdict.reply` prints for a verdict under that payload, and the added context alone where a case reads only the advisory text |
 | `payload.request` | The body read as the `Request` every hook reads, so a case exercises the same validation `hooks.route` runs and a wrong alias fails here rather than reading as a default |
 

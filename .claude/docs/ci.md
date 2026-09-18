@@ -7,8 +7,8 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 | **Workflow** | **Fires On** | **Jobs** |
 |---|---|---|
 | `🌊 CI` (*`ci.yml`*) | Every pull request, with no path filter, and `workflow_dispatch` | *The `check` matrix, one row per concern, then the `⚓ All Clear` gate* |
-| `🌊 Draft` (*`draft.yml`*) | Every push to `main`, and `workflow_dispatch` | *One `🌊 Draft` job that creates, refreshes, or denies the draft release and renders the step summary* |
-| `🌊 Pages` (*`pages.yml`*) | A push to `main`, and `workflow_dispatch` | *A `🌊 Build` job that runs the suite under coverage and writes the total to `_site/coverage.json`, then a `🌊 Pages` job that deploys it* |
+| `🌊 Draft` (*`draft.yml`*) | Every push to `main`, and `workflow_dispatch` | *One `🌊 Draft` job that creates, refreshes, or denies the draft release, then the `⚓ All Clear` gate that renders the step summary* |
+| `🌊 Pages` (*`pages.yml`*) | A push to `main`, and `workflow_dispatch` | *A `🌊 Build` job that runs the suite under coverage and writes the total to `_site/coverage.json`, a `🌊 Pages` job that deploys it, then the `⚓ All Clear` gate* |
 | `🌊 Warm` (*`warm.yml`*) | A push to `main` touching the composite action, the workflow itself, the mise pins, or either manifest, and `workflow_dispatch` | *A `🧽 Sweep` job that runs `mise ci` so the caches are saved, a `🧹 Prune` job that holds `actions: write` and deletes the replaced entries, then the `⚓ All Clear` gate that renders the step summary* |
 
 The CI rows, each a `mise run` of one task:
@@ -64,6 +64,8 @@ The things the repository needs on GitHub are written down in the repository and
 | `.github/release.yml` | The release-notes categories in priority order, so a pull request with two labels files under the earlier one | *GitHub, at `--generate-notes` time* | The same check |
 | `.github/rulesets/main.json` | Main-branch protection, meaning a pull request with squash as the only merge method, a linear history, no deletion, no force push, and `⚓ All Clear` required | *`mise run gha:rulesets`, creating each ruleset by `POST` or updating it in place by name through `PUT`* | The gate check in `repo:audit` |
 | `.github/rulesets/tags.json` | Tag protection covering every tag, meaning no update and no deletion | *`mise run gha:rulesets`* | |
+
+Two rulesets the organization owns are already active on this repository and no file here declares them, `classroom50-protect-submission-history` enforcing no force push and no deletion on the default branch and `classroom50-feedback-base-lock` locking a `feedback` branch this repository does not carry, both unbypassable. So the first two rules `main.json` names are enforced twice over, and removing them from the file would not loosen either one.
 
 `gha:rulesets` also applies the repository settings no ruleset carries, and both apply tasks mutate GitHub state and wait for explicit approval like any other mutation, per `CLAUDE.md` → Agent Authorization:
 

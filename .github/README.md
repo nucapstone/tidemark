@@ -80,13 +80,16 @@ A provided file comes from the stakeholder rather than a public service, so a pe
 
 ```
 tidemark/
-├── .claude/            The project instructions, the agent references and skills, and the
-│                       hooks that check each editing tool call
-├── .github/            This README, the contributing guide, the workflows, the label and
+├── .claude/            The project instructions, the agent references and skills, the
+│                       hooks that check each editing tool call, and the draft lint
+├── .github/            This README, the contributing guide, the issue and pull request
+│                       templates, the code owners, the workflows and the composite action
+│                       they install through, the step-summary templates, the label and
 │                       ruleset registries, and the release-notes categories
 ├── .mise/              Tool pins, the doctor checks, and the task tree mise runs
 ├── data/               Fetched and stakeholder-provided inputs, gitignored
-├── docs/               The public-facing site, written to be served by GitHub Pages
+├── docs/               The pages written for GitHub Pages, which serves the coverage
+│                       number today and the pages themselves once the site build lands
 │   └── figures/        Committed figures the site and the report embed
 ├── src/tidemark/       The package, holding nothing at its root and one subpackage per
 │                       subject as each lands: cli, gauges, storage, and in time swot,
@@ -117,4 +120,4 @@ tidemark/
 
 ## 🐚 Attribution
 
-*Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Philip Bogden, with Dr. Hannah Baranes of the Coastal Dynamics Lab at the Gulf of Maine Research Institute as the stakeholder. SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.
+*Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by a faculty member of the institute, with a researcher in the Coastal Dynamics Lab at the Gulf of Maine Research Institute as the stakeholder. SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.

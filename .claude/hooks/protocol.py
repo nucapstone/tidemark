@@ -14,7 +14,7 @@ from functools           import cache
 from importlib.resources import files
 from os       import environ
 from pathlib  import Path
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from shutil   import rmtree
 from tomllib  import loads
 from typing   import Self
@@ -45,19 +45,38 @@ class Route(BaseModel, extra="forbid", frozen=True):
 
 class Rule(BaseModel, extra="forbid", frozen=True):
     """
-    One path rule, the advisory a matching file takes beside the globs it
-    matches against.
+    One path rule, the advisory or the denial a matching file takes beside
+    the globs it matches against, where `deny` names a `[deny]` key and
+    blocks the call rather than adding context.
     """
 
-    advice   : str
     patterns : tuple[str, ...]
+    advice   : str        = ""
+    deny     : str | None = None
 
     def matches(self, relative: Path) -> bool:
         """
-        Reports whether `relative` matches any of this rule's globs, where a
-        `**` segment matches no directory as readily as several.
+        Reports whether `relative` matches any of this rule's globs, where
+        a `**` segment matches no directory as readily as several and a
+        pattern matches whatever the case, since a file a rule exists to
+        catch is one on a case-insensitive filesystem too.
         """
-        return any(relative.full_match(pattern) for pattern in self.patterns)
+        return any(
+            relative.full_match(pattern, case_sensitive=False)
+            for pattern in self.patterns
+        )
+
+    @model_validator(mode="after")
+    def one_outcome(self) -> Self:
+        """
+        Rejects a rule naming neither an advisory nor a denial, and one
+        naming both, so a rule reaching no `[context]` or `[deny]` entry
+        fails on load rather than as a missing key inside a running hook.
+        """
+        if bool(self.advice) == bool(self.deny):
+            raise ValueError("a rule names either an advice key or a deny key")
+
+        return self
 
 
 class Request(BaseModel, extra="ignore"):
@@ -150,6 +169,21 @@ class Verdict(BaseModel, extra="forbid", frozen=True):
     advice : tuple[str, ...] = ()
     deny   : str | None      = None
 
+    @classmethod
+    def merged(cls, *verdicts: Self) -> Self:
+        """
+        Returns one verdict carrying the first denial any of `verdicts`
+        names, and otherwise every advisory they carry in the order given
+        with a repeat dropped, which is the precedence a hook reading
+        several sources applies.
+        """
+        if deny := next((found.deny for found in verdicts if found.deny), None):
+            return cls(deny=deny)
+
+        keys = (key for found in verdicts for key in found.advice)
+
+        return cls(advice=tuple(dict.fromkeys(keys)))
+
     def reply(self, request: Request) -> dict | None:
         """
         Returns the JSON reply Claude Code reads for this verdict under
@@ -157,25 +191,21 @@ class Verdict(BaseModel, extra="forbid", frozen=True):
         the request's agent has not seen joined into one context, and `None`
         where nothing is left to add.
         """
-        if self.deny:
-            return {
-                "hookSpecificOutput": {
-                    "hookEventName"            : request.event,
-                    "permissionDecision"       : "deny",
-                    "permissionDecisionReason" : Advice.declared().deny[self.deny]
-                }
-            }
-        if fresh := Ledger.of(request).unseen(self.advice):
-            return {
-                "hookSpecificOutput": {
-                    "additionalContext" : " ".join(
-                        Advice.declared().context[key] for key in fresh
-                    ),
-                    "hookEventName"     : request.event
-                }
-            }
+        advice = Advice.declared()
 
-        return None
+        if self.deny:
+            decided = {
+                "permissionDecision"       : "deny",
+                "permissionDecisionReason" : advice.deny[self.deny]
+            }
+        elif fresh := Ledger.of(request).unseen(self.advice):
+            decided = {
+                "additionalContext": " ".join(advice.context[key] for key in fresh)
+            }
+        else:
+            return None
+
+        return {"hookSpecificOutput": {"hookEventName": request.event} | decided}
 
 
 class Advice(BaseModel, extra="forbid", frozen=True):
@@ -186,11 +216,13 @@ class Advice(BaseModel, extra="forbid", frozen=True):
 
     The `context` and `deny` tables hold each advisory's and each denial
     reason's text by its key, `routes` names the module that answers each
-    event and tool, `rules` holds the path rules for a file inside the
-    repository, and `workspace` holds those for a file in the untracked
-    trees beside a bare clone's worktrees.
+    event and tool, `anywhere` holds the rules matched against a whole path
+    wherever it sits, `rules` holds those for a file inside the repository,
+    and `workspace` holds those for a file in the untracked trees beside a
+    bare clone's worktrees.
     """
 
+    anywhere  : tuple[Rule, ...]
     context   : dict[str, str]
     deny      : dict[str, str]
     routes    : tuple[Route, ...]
@@ -217,27 +249,57 @@ class Advice(BaseModel, extra="forbid", frozen=True):
         """
         return files("hooks") / "advice.toml"
 
-    def matching(self, relative: Path, rules: tuple[Rule, ...]) -> Verdict:
+    @model_validator(mode="after")
+    def keys_resolve(self) -> Self:
         """
-        Returns the advisory of the first rule in `rules` that matches
-        `relative`, or no advisory where none of them does.
+        Rejects a path rule naming a `[context]` or `[deny]` key the table
+        does not carry, so a misspelled key fails on load rather than
+        raising inside a running hook, where a raise reads as a non-blocking
+        error and leaves the call unguarded.
+        """
+        rules   = (*self.anywhere, *self.rules, *self.workspace)
+        missing = [
+            *(
+                rule.advice
+                for rule in rules
+                if rule.advice and rule.advice not in self.context
+            ),
+            *(rule.deny for rule in rules if rule.deny and rule.deny not in self.deny)
+        ]
+
+        if missing:
+            raise ValueError(f"rule keys naming no entry: {sorted(missing)}")
+
+        return self
+
+    @staticmethod
+    def matching(relative: Path, rules: tuple[Rule, ...]) -> Verdict | None:
+        """
+        Returns the verdict of the first rule in `rules` that matches
+        `relative`, and `None` where none of them does, so a caller reading
+        several tables in order can tell a miss from an empty verdict.
         """
         matched = next((rule for rule in rules if rule.matches(relative)), None)
 
-        return Verdict(advice=(matched.advice,)) if matched else Verdict()
+        if matched is None:
+            return None
+
+        return (
+            Verdict(deny=matched.deny)
+            if matched.deny
+            else Verdict(advice=(matched.advice,))
+        )
 
     def routed(self, request: Request) -> str:
         """
         Returns the hook module named for the request's event and tool, and
         an empty string for a call no module handles.
         """
-        found = next(
+        return next(
             (
-                route
+                route.module
                 for route in self.routes
                 if (route.event, route.tool) == request.route
             ),
-            None
+            ""
         )
-
-        return found.module if found else ""

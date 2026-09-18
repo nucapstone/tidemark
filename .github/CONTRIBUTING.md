@@ -225,7 +225,7 @@ A change carries its tests in the same pull request as the code, and a figure a 
 
 - `mise format` rewrites the Python source to the house style, and `mise check` reports every rewrite the formatter would make and every lint finding, so a finding is either fixed in the source or held out with a scoped `# prose: skip[<rule>]` where the shape carries meaning the tool cannot see.
 - Every module and function opens with a multi-line docstring whose first sentence opens on the verb of the operation, and a `#` comment lands only where a line makes a non-default choice.
-- No `__init__.py` exists anywhere, because `src/tidemark` is a namespace package, so a directory becomes a package the moment its first module lands.
+- The only `__init__.py` is `src/tidemark/cli/__init__.py`, which has to be a package at import time so it can hold the app the entry point names, and every other directory becomes a package the moment its first module lands, because `src/tidemark` is a namespace package.
 - A function takes type hints on its signature, with built-in generics (*`list[int]`, `dict[str, float]`*) over the `typing` equivalents.
 - pandas and numpy are vectorized rather than iterated, assignment goes through `.loc`, and randomness takes an explicit seed through `numpy.random.default_rng`.
 - A hand-rolled loop, transform, or metric is checked against what pandas, numpy, xarray, and pyproj already expose before it lands.

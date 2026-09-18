@@ -18,7 +18,11 @@ from re           import search, sub
 from hooks.protocol import Advice
 
 MATCHED = {
-    rule.advice for rule in Advice.declared().rules + Advice.declared().workspace
+    rule.advice or rule.deny
+    for rule in
+        Advice.declared().anywhere
+        + Advice.declared().rules
+        + Advice.declared().workspace
 }
 SOURCE     = "".join(map(Path.read_text, PACKAGE.glob("*.py")))
 TOKENS     = r"\S/\S|\.(json|md|py|toml|ya?ml)\b|(?<![\w-])--?[A-Za-z]"

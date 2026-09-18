@@ -8,12 +8,13 @@ advisories the files it writes call for.
 
 from pathlib import Path
 
-from hooks          import shell
+from hooks.git      import Git
 from hooks.paths    import Checkout
 from hooks.protocol import Request, Verdict
+from hooks.shell    import Script
 
 
-def denial(calls: list[tuple[shell.Git, Path]], shared: Path) -> str | None:
+def denial(calls: list[tuple[Git, Path]], shared: Path) -> str | None:
     """
     Returns the `[deny]` key for the first `git` call the project forbids,
     given each call beside the directory it runs in, or `None`.
@@ -35,7 +36,9 @@ def denial(calls: list[tuple[shell.Git, Path]], shared: Path) -> str | None:
 def run(request: Request) -> Verdict:
     """
     Returns the verdict for the command in a `Bash` payload, reading each
-    `git` call's directory from its `-C` options and any `cd` before it.
+    `git` call's directory from its `-C` options and any `cd` before it,
+    where a bare `cd` moves to the home directory and `cd -` moves back to
+    the directory before it, the way a shell reads both.
 
     The payload's own directory is resolved before anything compares against
     it, since a session under a symlinked path would otherwise report a
@@ -43,27 +46,26 @@ def run(request: Request) -> Verdict:
     """
     checkout = Checkout()
     resolve  = checkout.resolve
-    script   = shell.Script.parsed(request.arguments.command)
+    script   = Script.parsed(request.arguments.command)
     here     = request.cwd.resolve()
     calls    = []
+    previous = here
 
     for args in script.commands:
-        match args, shell.Git.from_argv(args):
-            case ("cd" | "pushd", target, *_), _: here = resolve(here, target)
-            case _, shell.Git(directory=directory) as call:
+        match args, Git.from_argv(args):
+            case ("cd" | "pushd", *rest), _:
+                target         = rest[0] if rest else "~"
+                moved          = previous if target == "-" else resolve(here, target)
+                here, previous = moved, here
+            case _, Git(directory=directory) as call:
                 calls.append((call, resolve(here, directory) if directory else here))
 
-    rules   = [checkout.rule(resolve(here, path)) for path in script.writes]
-    denials = [denial(calls, checkout.shared), *(rule.deny for rule in rules)]
+    commits = any(call.subcommand == "commit" for call, _ in calls)
 
-    if deny := next(filter(None, denials), None):
-        return Verdict(deny=deny)
-
-    keys = [key for rule in rules for key in rule.advice]
-
-    if any(call.subcommand == "commit" for call, _ in calls):
-        keys.insert(0, "commit")
-
-    return Verdict(advice=tuple(dict.fromkeys(keys)))
+    return Verdict.merged(
+        Verdict(deny=denial(calls, checkout.shared)),
+        Verdict(advice=("commit",)) if commits else Verdict(),
+        *(checkout.rule(resolve(here, path)) for path in script.writes)
+    )
 
 
