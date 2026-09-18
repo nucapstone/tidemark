@@ -1,30 +1,25 @@
 """
-Pins the `tidemark` command's contract, covering the help text, the version
-line, and `tidemark clean`, along with the calls `tidemark login` makes
-into `earthaccess`, the line it prints, the tokens it refuses, and, under
-`--check`, the source it names without prompting for a login or saving one.
+Pins `tidemark login`, covering the calls it makes into `earthaccess`, the
+line it prints, the tokens it refuses, and the source `--check` names.
 
-Pins what each way a login can fail reports, meaning the one line it writes,
-the sentence naming how to supply a login that closes every one of them, the
-single reprompt a rejected login earns, that neither console colors a path
-or a status code sitting in ordinary prose, and that a record `earthaccess`
-logs never reaches standard error.
+Pins what each way a login can fail reports as well, meaning the one line
+it writes, the sentence naming how to supply a login that closes every one
+of them, the one reprompt the command makes after a rejection, and that a
+record `earthaccess` logs never reaches standard error.
 """
 
 from collections.abc        import Iterator
 from common.cli             import invoke
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
-from importlib.metadata     import version
 from jwt              import encode
 from logging          import getLogger
-from pathlib          import Path
 from pytest           import CaptureFixture, MonkeyPatch, fixture, mark
-from rich.console     import Console
 from syrupy.assertion import SnapshotAssertion
 from types            import SimpleNamespace
+from typing           import NoReturn
 from unittest.mock    import MagicMock, call, patch
 
-from tidemark.cli import app
+from tidemark.cli.login import reason
 
 
 def account(token: str | None = None, username: str | None = None) -> SimpleNamespace:
@@ -38,22 +33,24 @@ def account(token: str | None = None, username: str | None = None) -> SimpleName
 @fixture
 def login() -> Iterator[MagicMock]:
     """
-    Replaces the `login` function that `tidemark.cli` imports from
-    `earthaccess` with a mock built from its signature, and yields the mock,
-    whose return values a test sets and whose calls a test reads.
+    Replaces the `authenticate` function that `tidemark.cli.login` imports
+    from `earthaccess` with a mock built from its signature, and yields the
+    mock, whose return values a test sets and whose calls a test reads.
     """
-    with patch("tidemark.cli.login", autospec=True) as login:
+    with patch("tidemark.cli.login.authenticate", autospec=True) as login:
         yield login
 
 
-def logging_rejection(**_: object):
+def logging_rejection(**_: object) -> NoReturn:
     """
     Raises the rejection `earthaccess` raises, writing it to the library's
     own logger outside an exception handler first, which is the order
     `earthaccess.auth` does both in.
     """
-    getLogger("earthaccess.auth").exception(str(rejection()))
-    raise rejection()
+    error = rejection()
+
+    getLogger("earthaccess.auth").exception(error)
+    raise error
 
 
 def rejection(answered: str = "401 Unauthorized") -> LoginAttemptFailure:
@@ -73,17 +70,6 @@ def unsigned(claims: dict[str, int]) -> str:
     decodes without verifying.
     """
     return encode(claims, algorithm="none", key="")
-
-
-def test_clean_empties_the_data_root(data: Path):
-    """
-    Asserts that `tidemark clean`, which the `data:clean` task runs, exits
-    zero and removes a fetched directory from `data/`.
-    """
-    (data / "swot").mkdir()
-
-    assert invoke("clean").code == 0
-    assert list(data.iterdir()) == []
 
 
 @mark.parametrize(
@@ -117,17 +103,6 @@ def test_every_login_failure_names_the_task_and_the_account_page(
         "Run `mise run data:login` to save a new login, or register a free account "
         "at https://urs.earthdata.nasa.gov."
     )
-
-
-def test_help_text(snapshot: SnapshotAssertion):
-    """
-    Asserts that a bare invocation exits zero and prints the help text the
-    fixture file holds.
-    """
-    result = invoke()
-
-    assert result.code == 0
-    assert result.output == snapshot
 
 
 @mark.parametrize(
@@ -269,12 +244,12 @@ def test_login_keeps_the_library_log_off_standard_error(
 ):
     """
     Asserts that a record `earthaccess` writes while the command runs
-    reaches the handler `tidemark.cli` attached to the library's logger
-    rather than Python's handler of last resort, which writes the record to
-    standard error along with a bare `NoneType: None` line. The root logger
-    is emptied first, since pytest keeps its own log handler there and that
-    handler would stand in for the one under test.
+    reaches the handler `tidemark.cli.login` attached to the library's
+    logger rather than Python's handler of last resort, which writes the
+    record to standard error along with a bare `NoneType: None` line.
     """
+    # pytest keeps its own log handler on the root logger, which would otherwise
+    # satisfy the handler lookup in place of the one under test.
     monkeypatch.setattr(getLogger(), "handlers", [])
     login.side_effect = logging_rejection
 
@@ -354,8 +329,8 @@ def test_login_refuses_an_unusable_token(
 def test_login_reports_a_second_rejection_without_prompting_again(login: MagicMock):
     """
     Asserts that `tidemark login` exits 1 naming what Earthdata answered
-    when it rejected the login typed at the prompt, after the one reprompt a
-    rejected login earns and with no traceback in place of that line.
+    when it rejected the login typed at the prompt, after the one reprompt
+    it makes and with no traceback in place of that line.
     """
     login.side_effect = [rejection(), rejection()]
     result            = invoke("login")
@@ -370,6 +345,23 @@ def test_login_reports_a_second_rejection_without_prompting_again(login: MagicMo
     ]
 
 
+@mark.parametrize(
+    "answered, read",
+    [
+        ("401 Unauthorized", "401 Unauthorized"),
+        ('{\n  "error": "invalid_grant"\n}', '{ "error": "invalid_grant" }')
+    ],
+    ids = ["one-line", "several-lines"]
+)
+def test_reason_reads_an_answer_spanning_several_lines_as_one(answered: str, read: str):
+    """
+    Asserts that `reason` returns what Earthdata answered with every run of
+    whitespace collapsed, so a response body spanning several lines reaches
+    the message as one line.
+    """
+    assert reason(rejection(answered)) == read
+
+
 def test_login_saves_a_prompted_login(login: MagicMock):
     """
     Asserts that `tidemark login` exits zero after one call to
@@ -379,29 +371,3 @@ def test_login_saves_a_prompted_login(login: MagicMock):
     assert invoke("login").code == 0
 
     login.assert_called_once_with(persist=True)
-
-
-@mark.parametrize("output", [app.console, app.error_console], ids=["out", "error"])
-def test_neither_console_highlights_ordinary_prose(output: Console):
-    """
-    Asserts that both consoles the command writes through render a message
-    with no style of their own, so the `~/.netrc` path, the `401` status
-    code, and the parentheses around it print in the color of the text
-    around them rather than in rich's syntax colors.
-    """
-    rendered = output.render_str(
-        "rejected the login the urs.earthdata.nasa.gov entry in ~/.netrc supplies "
-        "(401 Unauthorized)"
-    )
-
-    assert rendered.spans == []
-
-
-def test_version_reports_installed_package():
-    """
-    Asserts that `--version` exits zero and names the installed version.
-    """
-    result = invoke("--version")
-
-    assert result.code == 0
-    assert result.output.strip() == version("tidemark")

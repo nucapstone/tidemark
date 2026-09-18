@@ -1,0 +1,357 @@
+"""
+Pins the record each service answers with, covering the request it sends,
+the values it reads back, and what it does with an answer it cannot read.
+"""
+
+from collections.abc     import Callable
+from common.services     import (
+    Answered,
+    coops_listing,
+    coops_station,
+    erddap_dataset,
+    erddap_info,
+    hohonu_page
+)
+from pydantic import ValidationError
+from pytest   import mark, raises
+from requests import HTTPError
+
+from tidemark.gauges.schemas import (
+    CoopsRoster,
+    CoopsStation,
+    ErddapCatalog,
+    ErddapVariables,
+    HohonuStation
+)
+
+
+def test_a_coops_station_without_its_details_block_refuses_to_validate(
+    answering: Callable
+):
+    """
+    Asserts that a response fetched without `expand=details` raises rather
+    than reading a station NOAA has removed as one it still operates, which
+    would file Wells under a dataset the ERDDAP does not carry.
+    """
+    answering(CoopsStation, coops_station(details=False))
+
+    with raises(ValidationError, match="stations.0.details.removed"):
+        CoopsStation.from_identifier("8419317")
+
+
+def test_a_dataset_measures_how_far_another_position_sits_from_its_own():
+    """
+    Asserts that the distance between two records is the larger of the two
+    differences in degrees, read record to record rather than off the frame,
+    and that a record sits no distance from itself.
+    """
+    dataset = erddap_dataset(
+        identifier = "Hohonu_tide_X_ME",
+        latitude   = 43.8423,
+        longitude  = -69.64,
+        title      = "X, ME"
+    )
+
+    elsewhere = erddap_dataset(
+        identifier = "Hohonu_tide_X_ME",
+        latitude   = 43.8445,
+        longitude  = -69.6409,
+        title      = "X, ME"
+    )
+
+    assert round(dataset.apart_from(elsewhere), 4) == 0.0022
+    assert dataset.apart_from(dataset) == 0
+
+
+@mark.parametrize("status", [404, 500], ids=["missing", "broken"])
+def test_a_refused_request_raises_before_any_field_is_read(
+    answering : Callable,
+    status    : int
+):
+    """
+    Asserts that a service answering with an error status raises there,
+    naming the status, rather than handing an error page to the record to
+    read.
+    """
+    answering(HohonuStation, Answered(status=status, text="<html>error</html>"))
+
+    with raises(HTTPError, match=str(status)):
+        HohonuStation.from_station("hohonu-246")
+
+
+def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Callable):
+    """
+    Asserts that a page carrying no `__NEXT_DATA__` element raises an error
+    naming the address, rather than failing later on an empty body.
+    """
+    answering(HohonuStation, hohonu_page(embedded=False))
+
+    with raises(ValueError, match="service.test/asked carries no __NEXT_DATA__"):
+        HohonuStation.from_station("hohonu-246")
+
+
+@mark.parametrize(
+    "record, expected",
+    [
+        (
+            lambda: erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"),
+            (-69.8148, 43.8943)
+        ),
+        (
+            lambda: CoopsStation.model_validate(
+                {"stations": [{
+                    "id"      : "8418150",
+                    "lat"     : 43.658054,
+                    "lng"     : -70.24416,
+                    "name"    : "Portland",
+                    "details" : {"removed": ""}
+                }]}
+            ),
+            (-70.24416, 43.658054)
+        )
+    ],
+    ids = ["erddap", "coops"]
+)
+def test_every_position_reads_longitude_first(
+    record   : Callable,
+    expected : tuple[float, float]
+):
+    """
+    Asserts that a position is `(longitude, latitude)`, which is the
+    order this package uses wherever a pair is passed and the order
+    `always_xy=True` expects, so the geodesy stage never has to guess which
+    way round it is.
+    """
+    assert record().position == expected
+
+
+@mark.parametrize(
+    "title, expected",
+    [
+        (
+            "Maine Maritime Museum, Bath, Maine Hohonu tide gauge",
+            "Maine Maritime Museum, Bath, Maine"
+        ),
+        (
+            "Apprenticeshop, Rockland, ME Greenstream tide gauge",
+            "Apprenticeshop, Rockland, ME"
+        ),
+        ("Bowdoinham, ME", "Bowdoinham, ME")
+    ],
+    ids = ["hohonu", "greenstream", "no-suffix"]
+)
+def test_a_place_drops_whichever_maker_the_title_names(expected: str, title: str):
+    """
+    Asserts that the place name drops the trailing maker whichever vendor
+    the dataset belongs to, rather than only the one that happens to appear
+    in today's titles.
+    """
+    vendor = "Greenstream" if "Greenstream" in title else "Hohonu"
+
+    assert erddap_dataset(f"{vendor}_tide_ME_X", title).place == expected
+
+
+def test_coops_roster_keeps_the_maine_stations(answering: Callable):
+    """
+    Asserts that the roster reports the identifier of every Maine station in
+    ascending order and leaves every other state out.
+    """
+    answering(
+        CoopsRoster,
+        coops_listing(("8418150", "ME"), ("8423898", "NH"), ("8410140", "ME"))
+    )
+
+    assert CoopsRoster.from_service().maine == ["8410140", "8418150"]
+
+
+@mark.parametrize(
+    "removed, key, retired",
+    [("", "NWLON_8419317", None), ("2022-08-03 00:00:00", "8419317", "2022-08-03")],
+    ids = ["operating", "removed"]
+)
+def test_coops_station_keys_itself_by_whether_it_operates(
+    answering : Callable,
+    key       : str,
+    removed   : str,
+    retired   : str | None
+):
+    """
+    Asserts that a station files itself under its `NWLON_<id>` dataset while
+    it operates and under its bare station id once removed, and reads an
+    empty removal date as no removal at all.
+    """
+    answering(CoopsStation, coops_station(removed=removed))
+    station = CoopsStation.from_identifier("8419317")
+
+    assert station.key == key
+    assert station.record["retired"] == retired
+    assert station.record["source"] == "coops"
+
+
+@mark.parametrize(
+    "identifier, title, expected",
+    [
+        ("Hohonu_tide_Bath_ME", "Maine Maritime Museum, Bath, Maine", "ME"),
+        ("Hohonu_tide_Machias_radar", "Machias, ME, Hohonu (RADAR) tide gauge", "ME"),
+        ("Hohonu_tide_Squamscott_River_Mouth_NH", "Squamscott River Mouth", "NH"),
+        ("Greenstream_tide_RI_OBI", "Old Harbor, Block Island, RI", "RI"),
+        ("Hohonu_tide_Saugus_MA", "Fox Hill Yacht Club, Saugus, MA", "MA"),
+        ("Some_dataset", "A gauge somewhere", None),
+        ("Hohonu_tide_Border_ME", "A gauge in New Hampshire", None)
+    ],
+    ids = [
+        "spelled", "title-only", "id-only", "rhode-island",
+        "massachusetts", "none", "conflict"
+    ]
+)
+def test_erddap_dataset_reads_the_one_state_named(
+    expected   : str | None,
+    identifier : str,
+    title      : str
+):
+    """
+    Asserts that the state comes out of the dataset id, the title, or
+    whichever of the two carries it, and that naming no state or two states
+    reads as none.
+    """
+    dataset = erddap_dataset(identifier, title)
+
+    assert dataset.state == expected
+    assert dataset.in_maine == (expected == "ME")
+
+
+@mark.parametrize(
+    "sensors, expected",
+    [
+        ([{"sensor_type": "Ultrasonic"}], "ultrasonic"),
+        ([{"sensor_type": "Radar"}], "radar"),
+        ([{"sensor_type": "Radar"}, {"sensor_type": "Ultrasonic"}], "radar"),
+        ([], None)
+    ],
+    ids = ["ultrasonic", "radar", "several", "none"]
+)
+def test_hohonu_station_reads_the_sensor_its_page_lists(
+    answering : Callable,
+    expected  : str | None,
+    sensors   : list[dict[str, str]]
+):
+    """
+    Asserts that a gauge's sensing technology comes out of the page
+    lowercased, that a page listing several sensors reports the first, and
+    that a page listing none reads as none rather than raising.
+    """
+    answering(HohonuStation, hohonu_page(sensors=sensors))
+
+    assert HohonuStation.from_station("hohonu-246").sensed == expected
+
+
+def test_each_record_asks_the_address_and_query_its_service_documents(
+    answering: Callable
+):
+    """
+    Asserts that each record requests the documented path with the query
+    that service needs and carries a timeout, since a request without one
+    can hang a rebuild indefinitely.
+    """
+    roster = answering(
+        CoopsRoster, coops_listing(("8418150", "ME"))
+    )
+    station = answering(CoopsStation, coops_station())
+    gauge   = answering(HohonuStation, hohonu_page())
+
+    CoopsRoster.from_service()
+    CoopsStation.from_identifier("8419317")
+    HohonuStation.from_station("hohonu-246")
+
+    assert roster.calls == [{
+        "timeout": 60,
+        "url": "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json",
+        "params": {"type": "waterlevels"}
+    }]
+    assert station.calls[0]["params"] == {"expand": "details"}
+    assert station.calls[0]["url"].endswith("/stations/8419317.json")
+    assert gauge.calls[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
+
+
+def test_hohonu_position_reads_longitude_first(answering: Callable):
+    """
+    Asserts the dashboard's position takes the same order as every other,
+    read through the request path rather than from a constructed model.
+    """
+    answering(HohonuStation, hohonu_page(latitude=44.154, longitude=-68.6629))
+
+    assert HohonuStation.from_station("hohonu-246").position == (-68.6629, 44.154)
+
+
+def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
+    answering: Callable
+):
+    """
+    Asserts that the listing searches the server by the CF standard name
+    every water level on it carries rather than by a pattern the dataset ids
+    follow, reads each one it found out of `allDatasets`, and keeps only the
+    Maine gauges.
+
+    The search answers with a Maine gauge beside a New Hampshire one, so the
+    Maine subset has something to leave out, and `allDatasets` answers with
+    a third the search never found, so the filter has something to drop.
+    """
+    listing = "\n".join(
+        [
+            "minLatitude,minLongitude,institution,title,datasetID",
+            "degrees_north,degrees_east,,,",
+            "43.8943,-69.8148,Gulf of Maine Research Institute,"
+            '"Maine Maritime Museum, Bath, Maine",Hohonu_tide_Bath_ME',
+            "43.0921,-70.8644,Gulf of Maine Research Institute,"
+            '"Adams Point, NH tide gauge",Hohonu_tide_Adams_Point_NH',
+            "43.8943,-69.8148,Gulf of Maine Research Institute,"
+            '"Maine Maritime Museum, Bath, Maine",Hohonu_temperature_Bath_ME'
+        ]
+    )
+    server = answering(
+        ErddapCatalog,
+        Answered(
+            text = "Dataset ID\nHohonu_tide_Bath_ME\nHohonu_tide_Adams_Point_NH\n"
+        ),
+        Answered(text=listing)
+    )
+    carried = ErddapCatalog.from_service()
+
+    assert "sea_surface_height_above_geopotential_datum" in server.calls[0]["url"]
+    assert "allDatasets" in server.calls[1]["url"]
+    assert [dataset.identifier for dataset in carried.datasets] == [
+        "Hohonu_tide_Bath_ME", "Hohonu_tide_Adams_Point_NH"
+    ]
+    assert [dataset.identifier for dataset in carried.maine] == ["Hohonu_tide_Bath_ME"]
+
+
+@mark.parametrize(
+    "named, expected",
+    [("NAVD88", "NAVD88"), (None, None)],
+    ids = ["named", "absent"]
+)
+def test_a_dataset_reports_the_datum_its_water_level_sits_on(
+    answering : Callable,
+    expected  : str | None,
+    named     : str | None
+):
+    """
+    Asserts that the datum comes out of the attribute the server publishes
+    on the water level variable, and that a dataset carrying no such
+    attribute reads as none rather than raising, which is what the datasets
+    mirroring a NOAA station do.
+    """
+    answering(ErddapVariables, erddap_info(datum=named))
+
+    assert ErddapVariables.from_dataset("Greenstream_tide_ME_BKS").datum == expected
+
+
+def test_the_session_carries_this_project_in_its_user_agent():
+    """
+    Asserts that the session every record's requests share identifies
+    this project, which the Hohonu dashboard needs, since it refuses the
+    `User-Agent` a bare Python client sends, and that every record reads the
+    same session rather than opening one of its own.
+    """
+    assert CoopsRoster.connection() is HohonuStation.connection()
+    assert "tidemark" in HohonuStation.connection().headers["User-Agent"]
