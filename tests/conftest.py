@@ -2,13 +2,14 @@
 Sets the example count on Hypothesis's built-in profiles, two hundred under
 the `ci` profile Hypothesis loads on a CI runner and twenty-five under
 `default`. Defines the fixtures the suite shares, where `answering` points
-a record's session at a stand-in that answers without a request, `checkout`
-returns the root the hooks resolve a written file against, `data` points a
-`Store` at a directory the test owns, `load_task` imports a task script as
-a module, `scratch` returns a directory outside every checkout, `shipped`
-points `stations.csv` at a copy the test owns, `snapshot` pins an expected
-output as a plain file under `fixtures/`, and `workspace` points the hooks'
-parent-level rules at a directory the test owns.
+a record's session at a stand-in returning canned responses without a
+network call, `checkout` returns the root the hooks resolve a written file
+against, `data` points a `Store` at a directory the test owns, `load_task`
+imports a task script as a module, `scratch` returns a directory outside
+every checkout, `shipped` points `stations.csv` at a copy the test owns,
+`snapshot` pins an expected output as a plain file under `fixtures/`, and
+`workspace` points the hooks' parent-level rules at a directory the test
+owns.
 
 Isolates each test from the machine running it by clearing the shell
 variables that would otherwise change a result, meaning the ones a console
@@ -59,9 +60,9 @@ class PlainFile(SingleFileSnapshotExtension):
 @fixture
 def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
     """
-    Returns a function pointing a record's session at a stand-in that
-    answers with each response given and records every call, undone when the
-    test ends so no patch reaches the next one.
+    Returns a function pointing a record's session at a stand-in returning
+    each response given and recording every call, undone when the test ends
+    so no patch reaches the next one.
     """
     def point(record: type[Fetched], *answers: Answered) -> Recorded:
         """

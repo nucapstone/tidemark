@@ -37,8 +37,9 @@ def run(request: Request) -> Verdict:
     """
     Returns the verdict for the command in a `Bash` payload, reading each
     `git` call's directory from its `-C` options and any `cd` before it,
-    where a bare `cd` moves to the home directory and `cd -` moves back to
-    the directory before it, the way a shell reads both.
+    where a bare `cd` moves to the home directory, `cd -` and `popd` move
+    back to the directory before it, and a subshell keeps its own scope that
+    closes at its end, the way a shell reads each.
 
     The payload's own directory is resolved before anything compares against
     it, since a session under a symlinked path would otherwise report a
@@ -50,13 +51,20 @@ def run(request: Request) -> Verdict:
     here     = request.cwd.resolve()
     calls    = []
     previous = here
+    scopes   = []
 
-    for args in script.commands:
+    for args, depth in zip(script.commands, script.depths):
+        while len(scopes) > depth:
+            here, previous = scopes.pop()
+        while len(scopes) < depth:
+            scopes.append((here, previous))
+
         match args, Git.from_argv(args):
             case ("cd" | "pushd", *rest), _:
                 target         = rest[0] if rest else "~"
                 moved          = previous if target == "-" else resolve(here, target)
                 here, previous = moved, here
+            case ("popd", *_), _: here, previous = previous, here
             case _, Git(directory=directory) as call:
                 calls.append((call, resolve(here, directory) if directory else here))
 
@@ -67,5 +75,3 @@ def run(request: Request) -> Verdict:
         Verdict(advice=("commit",)) if commits else Verdict(),
         *(checkout.rule(resolve(here, path)) for path in script.writes)
     )
-
-

@@ -1,6 +1,6 @@
 # Plotting Conventions
 
-Every matplotlib and seaborn figure in *Tidemark* keeps to the conventions below, so a chart reads as clearly as well-formatted code and the stakeholder or a peer interprets it from the site page without the surrounding prose. The figure a function writes to `docs/figures/` is the figure the site and the report embed. The palette and the type stack come from `visual-identity.md`, and the shared module under `src/tidemark/figures/` is the one place the theme is written down.
+Every matplotlib and seaborn figure in *Tidemark* keeps to the conventions below, so a chart reads as clearly as well-formatted code and the stakeholder or a peer interprets it from the site page without the surrounding prose. The figure a function writes to `docs/figures/` is the figure the site and the report embed. The palette and the type stack come from `visual-identity.md`, and the theme below is written down here until `src/tidemark/figures/` lands with the first figure and becomes the one place it lives.
 
 ## Library Choice
 
@@ -65,6 +65,8 @@ plt.rcParams.update({
 sns.set_palette([PALETTE[name] for name in ("toronto", "cashmere", "celadon", "ube", "chambray", "seacaller")])
 ```
 
+The eight hexes in `PALETTE` are the categorical colors `visual-identity.md` declares under its role tokens, where `toronto` is `primary`, `cashmere` is `secondary`, `celadon` is `success`, `chambray` is `cool`, `ube` is `violet`, `seacaller` is `teal`, `eureka` is `warning`, and `apricot` is `critical`, so a palette change lands in that file first and reaches this block second.
+
 `plt.rcParams.update(...)` is the source of truth for the theme, and `sns.set_palette(...)` only sets the categorical color cycle without touching typography or backgrounds, so matplotlib's rcParams remain the values every later seaborn call reads. A font missing on a reader's machine falls through the chain silently, so the figure the site embeds is the one rendered here and committed, and a re-render elsewhere is allowed to differ in typeface without counting as a reproducibility failure.
 
 ### No `sns.set_style` or `sns.set_theme`
@@ -75,7 +77,7 @@ sns.set_palette([PALETTE[name] for name in ("toronto", "cashmere", "celadon", "u
 
 ## Chart Helpers
 
-The helpers in the shared module sit beside the rcParams block, remove the per-chart repetition the serif-for-titles and sans-serif-for-body split would otherwise force, and bundle the finalization sequence into one call.
+The helpers in the shared module sit beside the rcParams block, remove the repetition that setting titles in serif and body text in sans-serif would otherwise force on every chart, and bundle the finalization sequence into one call.
 
 ```python
 def apply_serif(ax, *, title=None, xlabel=None, ylabel=None):
@@ -155,7 +157,7 @@ Pick the chart type that answers the question being asked rather than the one th
 | How do several quantities relate pairwise? | Pairplot or correlation heatmap |
 | Where do the gauges and the swath sit on the coast? | A map, once a mapping dependency lands with its own issue |
 
-A residual histogram per station and a running-estimate line are the workhorses for the project's own question, so reach for those first.
+A residual histogram per station and a running-estimate line answer the project's own question most often, so reach for those first.
 
 ## Figure Size and Layout
 
@@ -199,7 +201,7 @@ Every heatmap calls `ax.grid(False)` after `apply_serif`, since the theme's `axe
 | A reference line where it anchors the eye on a meaningful threshold | *`ax.axhline(0, color="grey", linestyle="--", linewidth=1)` on a residual plot, `ax.axvline(pass_instant, color=PALETTE["cashmere"], linewidth=1)` on a water level series* |
 | An annotation on a point that is the substance of the chart | *The surveyed elevation on a running-estimate plot, the pass a quality flag rejected, the estuary gauge whose residual runs largest* |
 
-Never annotate every point, because a chart that labels everything highlights nothing.
+Never annotate every point, because an annotation on every point leaves no point standing out.
 
 ## Embedding on the Site
 

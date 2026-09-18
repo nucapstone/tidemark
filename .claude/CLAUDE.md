@@ -98,7 +98,6 @@ Open the matching `.claude/docs/` file before doing the work, not after:
 | wire a spec's `depends` frontmatter to GitHub | `.claude/docs/issue-deps.md` |
 | run a release | `.claude/docs/release.md` |
 | work with the logo, palette, marks, or tagline | `.claude/docs/visual-identity.md` |
-| read the class schedule, a deliverable's ask, or prepare a checkin | `.claude/docs/classroom.md` |
 
 ### Tending the Memory Bank
 
@@ -258,7 +257,7 @@ Every gate that waits on the user, covering a staged commit plan, a publish reci
 - The message carrying the plan or the findings goes out first as a turn's final text, and the modal opens alone in the turn after, because the harness drops any text emitted in the same turn that raises a modal
 - The lead option is the approval itself (*Approve all, Run the commit, Push and open the PR*), a genuine fork earns its own option, and **Stop here** or **Apply none** fills the two-option minimum
 - A partial or redirecting reply (*"All but #3", "More bullets than that"*) arrives through the modal's auto *"Other"* option
-- A typed reply that arrives instead of a selection is honored as the selection it names, whereas after a reply that only comments on the message's shape, the message is redrafted and presented again, and the reply does not count as a go-ahead
+- A typed reply that arrives instead of a selection is honored as the selection it names, whereas after a reply that only comments on the message's shape, the message is redrafted and presented again
 
 ---
 
@@ -307,7 +306,7 @@ The imports near the top of this file pull `.claude/docs/writing-style.md` and `
 | `route.py` | Holds `main`, which reads each payload as a `Request` and passes it to the module `advice.toml` names for its event and tool |
 | `advice.toml` | Every advisory, every denial reason, the routing table, and the ordered path rules, each written once |
 | `command.scm` | The tree-sitter query capturing each command, the destination of each writing redirection, and each heredoc body, in the format tree-sitter's own tooling reads |
-| `protocol.py` | Declares the records a hook works in as Pydantic models, meaning `Request` and the `Arguments` block inside it, which declare every field a hook reads off the payload beside the default each takes when Claude Code leaves it out, `Advice`, which validates the whole of `advice.toml` on the first read so a malformed entry fails there rather than as a missing key inside a running hook, `Verdict`, which renders its own reply, `Route`, which names the module for one event and tool, `Rule`, which matches one path pattern, and `Ledger`, which shows each advisory once per session and agent, with `session.py` clearing the main agent's record when a session restarts after a compaction or a clear |
+| `protocol.py` | Declares the records the hooks share as Pydantic models, meaning `Request` and the `Arguments` block inside it, which declare every field a hook reads off the payload beside the default each takes when Claude Code leaves it out, `Advice`, which validates the whole of `advice.toml` on the first read so a malformed entry fails there rather than as a missing key inside a running hook, `Verdict`, which renders its own reply, `Route`, which names the module for one event and tool, `Rule`, which matches one path pattern, and `Ledger`, which shows each advisory once per session and agent, with `session.py` clearing the main agent's record when a session restarts after a compaction or a clear |
 | `shell.py` | Reads a `Bash` command through tree-sitter's bash grammar into the `Script` and `Git` records, so a quoted string, or a heredoc no shell reads, that names a denied command is not taken for running it |
 | `paths.py` | Declares `Checkout`, which resolves the repository root from the module's own location beside the workspace above it, names the skills directory a skill brief sits under, expands a written word into an absolute path, and matches a written file against the rules in `advice.toml`, so a file written through `Bash` gets the same advisory as one written through `Edit`, and a test points its `repository` classmethod at a directory it owns exactly as `tests/conftest.py` points `Store.repository` |
 | `tests/hooks/` | A module per hook, plus the parser, ledger, advice, and settings checks, each case naming what its input must produce |
@@ -355,7 +354,7 @@ Each worktree is the repository:
 │   ├── README.md       The landing-page README, reaching its images through ../docs/assets/
 │   ├── CODEOWNERS      Who GitHub requests a review from
 │   ├── CONTRIBUTING.md The path a unit of work takes from issue to weekly release
-│   ├── PULL_REQUEST_TEMPLATE.md  The four house sections a hand-opened PR starts from
+│   ├── PULL_REQUEST_TEMPLATE.md  The house sections a hand-opened PR starts from
 │   ├── labels.toml     The label registry
 │   ├── release.yml     The release-notes categories
 │   └── rulesets/       main.json and tags.json
@@ -363,7 +362,6 @@ Each worktree is the repository:
 ├── docs/               The public-facing site, plain Markdown written for GitHub Pages
 │   ├── index.md        The front page
 │   ├── data.md         Where each part of the station catalog comes from
-│   ├── references.bib  The studies the method draws on, each annotated and prioritized
 │   ├── assets/         logo.svg and badges/ (python · coverage · docs)
 │   └── figures/        The committed figures the pages and the report embed
 ├── src/tidemark/       A namespace package holding nothing at its root, one subpackage
@@ -408,21 +406,21 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 
 | **Alias** | **Task** | **What It Does** |
 |---|---|---|
-| `mise test` | `py:test` | `uv run --exact --locked pytest`, forwarding any further arguments |
+| `mise audit` | `repo:audit` | Pin parity, the label registry, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task invokes, locked against `uv.lock` or read from a script's inline metadata |
+| `mise check` | `py:check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
+| `mise ci` | `repo:ci` | The full local sweep, depending on `lock:check`, `py:check`, `py:coverage`, and `repo:audit` |
 | `mise coverage` | `py:coverage` | The suite under coverage, failing below the 95% `fail_under` target and forwarding any further arguments |
-| `mise total` | `py:total` | Prints the last coverage run's project total as the whole number the README badge reads |
-| `mise format` | `py:format` | `prose format` over `.claude`, `.mise/tasks`, `src`, and `tests`, forwarding flags such as `--diff` |
-| `mise check` | `py:check` | `prose check` over the same paths, as annotations under GitHub Actions |
+| `mise format` | `py:format` | `prose format` over the paths `py:check` reads, forwarding flags such as `--diff` |
 | `mise lockfile` | `lock:check` | Verifies `uv.lock` and `.mise/mise.lock` match their manifests, and always runs because it declares no `sources` |
 | `mise relock` | `lock:sync` | Re-resolves both lockfiles against their manifests |
-| `mise audit` | `repo:audit` | Pin parity, the label registry, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task invokes, locked against `uv.lock` or read from a script's inline metadata |
-| `mise ci` | `repo:ci` | The full local sweep, depending on `lock:check`, `py:check`, `py:coverage`, and `repo:audit` |
+| `mise test` | `py:test` | `uv run --exact --locked pytest`, forwarding any further arguments |
+| `mise total` | `py:total` | Prints the last coverage run's project total as the whole number the README badge reads |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.csv` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
+| | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, run by the runner's own `python3`, and the step summary, rendered through `uv run --exact --script` from the templates under `.github/scripts/templates/` |
 | | `gha:labels`, `gha:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
-| | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` so no shell sits between the event and the interpreter |
 
 The GitHub-side plumbing under `gha/` takes no alias and surfaces only as `mise run gha:<name>`, a runner script taking a verb and a registry sync taking its registry's name. The tasks under `.mise/tasks/data/` take no alias either, since a full name such as `mise run data:clean` says what the task acts on. After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.
@@ -436,7 +434,7 @@ Tests live under `tests/` and run through `pytest`, with the strategy, the fixtu
 | **Piece** | **Where** | **What It Does** |
 |---|---|---|
 | `[tool.pytest]` | `pyproject.toml` | `strict`, which pytest 9 expands to `strict_config`, `strict_markers`, `strict_xfail`, and `strict_parametrization_ids`, then `-ra`, warnings promoted to errors, the socket closed through `--disable-socket`, the registered `network` and `slow` marks with `network` deselected by default, syrupy's snapshot directory set to `fixtures`, `pythonpath` naming `.claude` so `hooks` imports without being installed, and the cache under `.cache/pytest` |
-| `conftest.py` | `tests/` | The Hypothesis `ci` and `default` profiles, the `data` fixture that returns a `Store` rooted at a temporary directory and points `Store.repository` there, so a command building its own `Store` finds the same root, the autouse `environment` fixture that clears the shell variables a console reads before it decides whether to print color, the ones holding a NASA Earthdata login, the files a GitHub Actions runner collects a step's outputs and a run's summary page from, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, the `load_task` fixture that imports a task script as a module, and the `snapshot` extension writing plain files under `fixtures/` |
+| `conftest.py` | `tests/` | The Hypothesis profiles, the `data` and autouse `environment` fixtures, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, `load_task`, and the `snapshot` extension, each detailed at `.claude/docs/testing.md` |
 | `parametrize` | Every test module | Replaces a `for x in [...]` loop so a failure names the input that broke |
 | `syrupy` | `<package>/fixtures/<module>/` | Snapshots the CLI help text and the `gh` commands each draft path runs as plain files, so a change to the interface or to what a task sends GitHub is reviewed as a diff |
 | `hypothesis` | Property tests | Pins an invariant over generated inputs, its built-in `ci` and `default` profiles tuned ahead of the pipeline graph's pandera strategies |
@@ -472,7 +470,7 @@ Issue and PR labels carry one sea-and-tide emoji per research domain and per cro
 
 ## The Class
 
-DS5500 meets on Thursdays, and a release ships each week ahead of the class so the checkin reads off the release notes, per `.claude/docs/classroom.md`. The class guidance names the deliverables the repository will eventually carry (*`proposal.md`, `plan.md`, `bio.md`, the site under `docs/`, the final research report*), and each one enters the repository only when the instructor asks, drafted first under the parent-level `docs/class/` beside the checkin cadence and the roles conversation. A checkin summarizes the pull requests merged since the last one and the issues the team is discussing, which is what the weekly release and the label-sorted notes exist to produce.
+DS5500 meets on Thursdays, and a release ships each week ahead of the class so the checkin reads off the release notes. The class guidance names the deliverables the repository will eventually carry (*`proposal.md`, `plan.md`, `bio.md`, the site under `docs/`, the final research report*), and each one enters the repository only when the instructor asks, drafted first under the parent-level `docs/class/` beside the checkin cadence, the roles conversation, and the class-mechanics reference the repository no longer carries. A checkin summarizes the pull requests merged since the last one and the issues the team is discussing, which is what the weekly release and the label-sorted notes exist to produce.
 
 ---
 

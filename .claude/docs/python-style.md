@@ -78,17 +78,17 @@ src/tidemark/
 └── swot/           SWOT product search, download, pass geometry, pixel selection
 ```
 
-- **Nothing sits at the package root**, so every module lives inside a subpackage and a concern that would otherwise land beside them takes a subpackage of its own, the way `storage/` holds the `data/` layout every stage shares
-- **A subpackage is named for its subject**, and the modules inside it are named for the role each plays, so the role names recur across subpackages (*`schemas.py`, `loaders.py`*) while the class names inside them do not
-- **`schemas.py` holds the typed records** a subpackage reads or writes, meaning field declarations, validators, the properties that derive one value from another, and the `from_*` constructor that fetches one, with anything carrying analysis state living in a module beside it
-- **`frames.py` holds the pandera schema** for each table the subpackage writes, sitting beside `schemas.py` rather than inside it, since a frame schema carries no `from_*` constructor and owns a nested `Config`, and keeping them apart also stops pandera's `Field` and `DataFrame` colliding with Pydantic's and pandas's
+- **Nothing sits at the package root.** Every module lives inside a subpackage, and a concern that would otherwise land beside them takes a subpackage of its own, the way `storage/` holds the `data/` layout every stage shares
+- **A subpackage is named for its subject.** The modules inside it are named for the role each plays, so the role names recur across subpackages (*`schemas.py`, `loaders.py`*) while the class names inside them do not
+- **`schemas.py` holds the typed records a subpackage reads or writes.** Those are the field declarations, the validators, the properties that derive one value from another, and the `from_*` constructor that fetches one, with anything carrying analysis state living in a module beside it
+- **`frames.py` holds the pandera schema for each table the subpackage writes.** It sits beside `schemas.py` rather than inside it, since a frame schema carries no `from_*` constructor and owns a nested `Config`, and keeping them apart also stops pandera's `Field` and `DataFrame` colliding with Pydantic's and pandas's
 - No empty directory, so each subpackage above lands with its first module
-- No `__init__.py`, because Python 3.14 resolves `tidemark` and each subpackage as a namespace package, the one exception being a package that has to *be* an object at import time, which is why `cli/__init__.py` exists to hold the `App` the entry point names
+- No `__init__.py`, because Python 3.14 resolves `tidemark` and each subpackage as a namespace package, the one exception being a package that must itself be an object at import time, which is why `cli/__init__.py` exists to hold the `App` the entry point names
 - A subpackage per stage holds the functions for that stage, where a function used by two stages lives in the one that owns the data it reads and a function used by exactly one stays private to it
-- **A fetch is a task**, never a function's side effect, so the first fetch lands a task under `.mise/tasks/data/` that downloads a granule or a gauge record into `data/` and a function reads a file that task already produced
-- **Imports go at the top**, grouped and aligned by the formatter, with the package's own modules in their own group beneath the external ones, and a module imports a sibling by its package path (*`from tidemark.geodesy import to_navd88`*)
-- **Tests live under `tests/`**, one module per subpackage as it gains functions, per `testing.md`
-- **No notebook enters the repository**, so prototyping happens in a scratch file under a `mktemp -d` directory and the answer lands as a function under `src/tidemark/`
+- **A fetch is a task rather than a function's side effect.** The first fetch lands a task under `.mise/tasks/data/` that downloads a granule or a gauge record into `data/`, and a function reads a file that task already produced
+- **Imports go at the top.** The formatter groups and aligns them, with the package's own modules in their own group beneath the external ones, and a module imports a sibling by its package path (*`from tidemark.geodesy import to_navd88`*)
+- **Tests live under `tests/`.** One module lands per subpackage as it gains functions, per `testing.md`
+- **No notebook enters the repository.** Prototyping happens in a scratch file under a `mktemp -d` directory, and the answer lands as a function under `src/tidemark/`
 
 ---
 
@@ -115,11 +115,11 @@ A subpackage's work belongs on its objects, so a module holds class definitions 
 
 - **A record fetches itself.** Where a record describes one service's response, the request that returns it is a `from_*` classmethod on that record (*`CoopsStation.from_identifier`, `HohonuStation.from_station`*), so a caller names a station rather than a URL, and construction from raw input never becomes a free `build_x()` function
 - **A derivation is a property.** Any value read out of a record's own fields is a property on it rather than a helper beside it, covering a key composed from two fields, a subset of a table, and a unit conversion, so no caller works the same derivation out twice
-- **Module-level work is the thing to avoid**, so a value a module would otherwise compute at import time moves onto a field with a `default_factory` or onto a classmethod, and nothing runs until something asks for it
+- **Module-level work is the thing to avoid.** A value a module would otherwise compute at import time moves onto a field with a `default_factory` or onto a classmethod, and nothing runs until a caller reads it
 - **A classmethod earns its place as an alternative constructor** and little else, so a run of them on one class is a sign that the work belongs on a different object, the way reading the ERDDAP belongs on the record that describes an ERDDAP dataset rather than on the catalog that stores it
 - **A shared base carries only what genuinely repeats.** Where several records reach their service the same way, the request lives once on a base and a subclass names only its address and, where the values do not arrive as plain JSON, how to read them out of the response. A service with its own client library stays outside that base rather than being forced into it
-- **Pydantic configuration is a class keyword**, written `class Posting(BaseModel, extra="forbid")` rather than as a `model_config` assignment, with `forbid` the default and `ignore` reserved for an external response whose shape is free to grow
-- **A class name says which source it came from** where two records describe the same kind of thing (*`CoopsStation` beside `HohonuStation`*), and two classes share a name only when one is the plural of the other
+- **Pydantic configuration is a class keyword.** It is written `class Posting(BaseModel, extra="forbid")` rather than as a `model_config` assignment, with `forbid` the default and `ignore` reserved for an external response whose shape is free to grow
+- **A class name says which source it came from.** Where two records describe the same kind of thing (*`CoopsStation` beside `HohonuStation`*), the name carries the service, and two classes share a name only when one is the plural of the other
 - A container wrapping a `DataFrame` takes a model wherever the field is annotated with a pandera schema, since `pandera.typing.DataFrame[Schema]` registers a Pydantic core schema and every construction then checks the frame's columns, types, and values with no `arbitrary_types_allowed`, and it takes a dataclass only where no schema describes the frame. A missing column, a broken uniqueness rule, and a value outside a declared range or set each raise `ValidationError`, whereas a value the schema cannot coerce and a column it does not name each raise pandera's `SchemaErrors`, so a caller catching one catches only part
 
 ---
@@ -145,7 +145,7 @@ The judgment calls beyond the casing:
 - A numpy array takes a noun naming its contents rather than `arr` or `data`, so `residuals`, `distances_m`, and `pass_times`
 - A quantity carries its unit in its name where the unit is not the obvious one (*`radius_m`, `window_minutes`*), and a height carries its reference where two are in play (*`height_ellipsoid`, `height_navd88`*), because a bare `height` is the mistake this project exists to catch
 - One-letter names stay in clear math contexts only, where `x` and `y` for axes, `i` for a tight loop index, and `n` for a count are fine
-- **Avoid constants as much as possible**, so most numeric thresholds sit inline at the point of use (*`radius_m=500`*) and most run settings sit on a `Config` dataclass read as `config.field`, the surviving case being a cross-module single source whose keys carry meaning a literal would lose (*`PALETTE["toronto"]`, `STATIONS["portland"]`*), counted by its readers first
+- **Avoid constants as much as possible.** Most numeric thresholds sit inline at the point of use (*`radius_m=500`*) and most run settings sit on a `Config` dataclass read as `config.field`, the surviving case being a cross-module single source whose keys carry meaning a literal would lose (*`PALETTE["toronto"]`, `STATIONS["portland"]`*), where a constant earns its place only once two or more modules read it
 - **An instance never takes `SCREAMING_CASE`**, so `config = Config()` rather than `CFG = Config()`, and a `miscased-constants` finding on a lowercase module binding is a question about whether the binding should exist at all
 
 ---
@@ -162,7 +162,7 @@ Type hints go on every function in the package, and the `signature-annotations` 
 | A dataset | `xr.Dataset` or `xr.DataArray`, with the variable names and dimensions in the docstring |
 | An instant or a span | `pd.Timestamp` and `pd.Timedelta` rather than the standard library's `datetime` pair, because every gauge record and pass instant already arrives as one |
 | A parameter a function only iterates or measures | The `collections.abc` protocol it actually uses (*`Iterable`, `Collection`, `Mapping`*) rather than `list` or `dict`, so a caller may hand it a set, a `dict_items` view, or a generator |
-| What a classmethod constructor returns | `Self`, so a subclass inherits the annotation rather than being promised the base |
+| What a classmethod constructor returns | `Self`, so a subclass inherits the annotation rather than being annotated with the base class |
 | A constraint repeated across fields | One named alias (*`type Meters = Annotated[int, Field(ge=0)]`*), which Pydantic resolves through a PEP 695 alias, so the bound is declared once |
 | An object supplied by a dependency | A `Protocol` naming the attributes the code reads, declared where it is consumed, so the real object and a test double satisfy one contract |
 
@@ -188,7 +188,7 @@ The choice among the record kinds follows what the data is rather than taste, an
 
 ## Docstrings and Comments
 
-Every module, function, and class carries a multi-line docstring, and a `#` comment lands only where the logic is genuinely obscure and the code cannot close the gap on its own, per `code-comments.md`. The formatter handles the frame through `mise format`, so what the docstring says is the part worth writing carefully, and after a change every comment in the file is re-read and either folded into the docstring or deleted if it only restates the code.
+Every comment and docstring rule lives at `code-comments.md`, and after a change every comment in the file is re-read and either folded into the docstring or deleted if it only restates the code.
 
 ---
 
@@ -212,7 +212,7 @@ Every module, function, and class carries a multi-line docstring, and a `#` comm
 
 | **Rule** | **Why** |
 |---|---|
-| Vectorize over iterating, reaching for `.apply`, `.transform`, `.map`, broadcast arithmetic, `.groupby().agg()`, or a chain | *A `for row in df.iterrows()` loop is almost never right, and a Python loop over an array is a smell* |
+| Vectorize over iterating, reaching for `.apply`, `.transform`, `.map`, broadcast arithmetic, `.groupby().agg()`, or a chain | *A `for row in df.iterrows()` loop is almost never right, and a Python loop over an array runs element by element where numpy broadcasts* |
 | Index a time series by a UTC `DatetimeIndex`, converting on read with `pd.to_datetime(..., utc=True)` | *A gauge record, a pass instant, and a NOAA record arrive in different conventions, and a naive index is where an hour's offset hides* |
 | Resample and interpolate through pandas (*`.resample("6min").mean()`, `.interpolate(method="time")`*) | *A hand-rolled loop over timestamps reinvents what the library ships* |
 | Pass `numeric_only=True` to `.corr()`, `.mean()`, and `.sum()` on mixed-dtype frames | *The operation neither coerces strings silently nor raises* |
@@ -233,13 +233,13 @@ Verify every call named below against the installed version rather than from mem
 | xarray | *A SWOT granule, a NetCDF file `xr.open_dataset` reads lazily* | Select the variables and dimension slices needed before pulling values into memory, keep the coordinate variables the product ships (*latitude, longitude, time*) beside any height extracted, carry the product's quality flags through the selection, open a grouped product with `group=`, and keep a height variable's product name until the geodesy stage renames it for the reference it moves it onto |
 | pandas | *A gauge record, a time series in meters above a datum* | Hold it in a `pd.Series` or a two-column `pd.DataFrame` indexed by UTC timestamp, with a loader under `gauges/` returning one shape whatever layout it read and the station id, the datum, and the sampling interval on the frame's `attrs` or on a `Station` dataclass beside it |
 | pyproj | *A height above the ellipsoid against a height above NAVD88* | `pyproj.Transformer.from_crs` with `always_xy=True` carries a point between compound coordinate reference systems when the geoid grid is installed, with the EPSG codes on both sides and the geoid model in a `#` comment, and the geodesy stage is the one place a reference changes |
-| earthaccess | *The granule listing and the Earthdata login* | `earthaccess.login()` reads `~/.netrc` and prompts otherwise, and `earthaccess.search_data` takes a product short name, a bounding box, and a temporal range and returns the listing the download reads, whereas the files themselves come through `harmony-py` so that only the box reaches disk |
+| earthaccess | *The granule listing and the Earthdata login* | `earthaccess.login()` reads `~/.netrc` and prompts otherwise, and `earthaccess.search_data` takes a product short name, a bounding box, and a temporal range and returns the listing the download reads, whereas the files themselves come through `harmony-py` so that only the pixels inside the bounding box reach disk |
 | harmony-py | *A SWOT pass cut to the box and the variable list by PO.DAAC's L2 Cloud Subsetter* | `harmony.Client` under the same Earthdata login takes a `harmony.Request` built from a `Collection`, a `BBox` as `spatial`, a `temporal` mapping, a `variables` list, and the granule names from the listing, and `submit`, `wait_for_processing`, and `download_all` write one NetCDF per pass into `data/swot/`, with the manifest recording the request |
 | erddapy | *Gauge records from the NERACOOS ERDDAP* | `erddapy.ERDDAP` takes the server and a protocol, then a dataset id, a variable list, and constraints, and with `parquet` as the response the server returns a typed Parquet file the loader caches as it arrived, `.to_pandas()` serving the exploratory read |
-| searvey | *The CO-OPS reference series* | `searvey.fetch_coops_station` takes a station id, a start and an end, a `product`, a `datum`, and units, pages the Data API's one-month cap itself, and returns the frame the reference loader caches |
+| searvey | *The CO-OPS reference series* | `searvey.fetch_coops_station` takes a station id, a start and an end, a `product`, a `datum`, and units, splits a longer span across the Data API's one-month cap itself, and returns the frame the reference loader caches |
 | utide | *A gauge series with gaps, fitted as a sum of tidal constituents* | `utide.solve` takes the UTC times, the heights, and the station's latitude, with `method="robust"` and the default `constit="auto"`, and returns a coefficient `Bunch` that `utide.reconstruct` evaluates at any set of instants, such as the pass instants |
 | cf_xarray | *The flag meanings a SWOT variable carries* | `da.cf == "good"` compares a flag variable against its `flag_meanings` by name, so the samples table stores the name rather than the integer |
-| pandera | *The columns, units, and ranges a frame promises the next node* | A `DataFrameModel` per derived frame, the class-based form, each column an annotated `Series` attribute with its unit and reference in the field description, its ranges declared through the check decorators, its strictness and coercion on the inner `Config`, and the columns every frame shares on a base model the per-stage models subclass. Checked at the node through Hamilton's `@check_output`, and its `strategy()` seeds the Hypothesis tests |
+| pandera | *The columns, units, and ranges the next node requires of a frame* | A `DataFrameModel` per derived frame, the class-based form, each column an annotated `Series` attribute with its unit and reference in the field description, its ranges declared through the check decorators, its strictness and coercion on the inner `Config`, and the columns every frame shares on a base model the per-stage models subclass. Checked at the node through Hamilton's `@check_output`, and its `strategy()` seeds the Hypothesis tests |
 
 Access calls live inside the fetch tasks and the loaders, never inside an analysis function, so a stage reads from `data/` and a reader sees every download in the task tree.
 
@@ -255,7 +255,7 @@ Access calls live inside the fetch tasks and the loaders, never inside an analys
 
 - A function using randomness takes a seed explicitly and passes it to whatever consumes it, never leaving it to global state
 - A function never reads a path a task did not produce, never writes outside `docs/figures/` and the paths the README names, and never depends on the working directory being anything other than the repository root
-- **Never silence warnings or noisy logs one by one**, so an enumerated `warnings.filterwarnings(message=...)` list or a loop over `logging` loggers is out, and the cause is addressed by installing the dependency the warning names, passing the argument it needs, or using the tool's documented setting, with a noise source that has no clean fix left as normal framework output
+- **Never silence warnings or noisy logs one by one.** An enumerated `warnings.filterwarnings(message=...)` list or a loop over `logging` loggers is out, and the cause is addressed by installing the dependency the warning names, passing the argument it needs, or using the tool's documented setting, with a noise source that has no clean fix left as normal framework output
 
 ```python
 rng     = np.random.default_rng(seed)

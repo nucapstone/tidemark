@@ -136,6 +136,26 @@ DENIALS = [
     ),
     param("FOO=1 git push --force", ROOT, "push", id="push-force-after-assignment"),
     param("git stash", ROOT, "stash", id="stash-bare"),
+    param(
+        f"cd {SCRATCH} && git -C{ROOT} stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-through-a-glued-C"
+    ),
+    param("( cd /tmp ) && git stash", ROOT, "stash", id="stash-after-a-subshell-cd"),
+    param(
+        "pushd /tmp && popd && git stash",
+        ROOT,
+        "stash",
+        id = "stash-after-a-pushd-and-popd"
+    ),
+    param("git checkout .", ROOT, "pathspec", id="pathspec-checkout-of-dot"),
+    param(
+        "git checkout -- .",
+        ROOT,
+        "pathspec",
+        id = "pathspec-checkout-of-dot-after-separator"
+    ),
     param("git stash pop", ROOT, "stash", id="stash-pop"),
     param("git stash clear", ROOT, "stash", id="stash-clear"),
     param("bash <<< 'git stash pop'", ROOT, "stash", id="stash-in-herestring"),
@@ -214,6 +234,12 @@ ADVISORIES = [
     param("git stash push -u -m wip-12", ROOT, (), id="stash-tagged-push"),
     param("git stash save wip-12", ROOT, (), id="stash-save-with-message"),
     param(
+        "git stash push --message=wip-12",
+        ROOT,
+        (),
+        id = "stash-push-with-a-joined-message"
+    ),
+    param(
         "git stash push -u -mwip-12",
         ROOT,
         (),
@@ -224,6 +250,13 @@ ADVISORIES = [
     param("cd && git stash", ROOT, (), id="stash-after-a-bare-cd-to-home"),
     param("git checkout -b 12/x origin/main", ROOT, (), id="checkout-new-branch"),
     param("git checkout main", ROOT, (), id="checkout-switch"),
+    param("( cd /tmp && git stash )", ROOT, (), id="stash-inside-a-subshell-cd"),
+    param(
+        f"touch -r {SCRATCH}/old.ipynb notes.txt",
+        ROOT,
+        (),
+        id = "touch-reading-a-notebook-for-its-time"
+    ),
     param("git stash drop stash@{2}", ROOT, (), id="stash-drop-named"),
     param("git stash branch wip-12 stash@{2}", ROOT, (), id="stash-branch-named"),
     param("git stash -h", ROOT, (), id="stash-help"),

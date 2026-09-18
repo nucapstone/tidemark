@@ -1,5 +1,4 @@
 /.cache/
-.claude/**/.cache/
 _site/
 
 *.pyc

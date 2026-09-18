@@ -8,7 +8,9 @@ from ast       import Call, Constant, parse as parse_python, walk
 from itertools import pairwise, takewhile
 from pathlib   import Path
 
-from hooks.options import short
+from hooks.options import operands, short
+
+TIMES = frozenset({"-A", "-d", "-r", "-t"})
 
 
 def destinations(names: list[str], values: dict[str, str]) -> list[str]:
@@ -29,15 +31,17 @@ def destinations(names: list[str], values: dict[str, str]) -> list[str]:
 def edits(args: tuple[str, ...]) -> list[str]:
     """
     Returns the files a file-writing command targets, meaning the operands
-    of `tee` and `touch`, what `cp`, `mv`, `install`, and `ln` write, and
-    the files `sed -i` and `perl -i` rewrite in place.
+    of `tee` and `touch` past any option that takes a value, what `cp`,
+    `mv`, `install`, and `ln` write, and the files `sed -i` and `perl -i`
+    rewrite in place.
     """
     name, rest = Path(args[0]).name, args[1:]
     named      = [arg for arg in rest if arg and not arg.startswith("-")]
     values     = dict(pairwise(rest))
     match name:
-        case "tee" | "touch"                : return named
-        case "cp" | "install" | "ln" | "mv" : return destinations(named, values)
+        case "tee"   : return list(operands(rest))
+        case "touch" : return list(operands(rest, TIMES))
+        case "cp" | "install" | "ln" | "mv": return destinations(named, values)
         case "sed" if any(map(in_place, rest)):
             flags   = ("-e", "--expression", "-f", "--file")
             scripts = {value for flag, value in pairwise(rest) if flag in flags}
@@ -74,6 +78,7 @@ def opens_for_writing(call: Call) -> bool:
         return True
     if name != "open":
         return False
+    # The letter test separates the mode from the file name in both call shapes.
     values = [*call.args, *(keyword.value for keyword in call.keywords)]
     modes  = [str(value.value) for value in values if isinstance(value, Constant)]
     return any(
@@ -101,4 +106,3 @@ def python_writes(code: str) -> list[str]:
         text for text in strings
         if not any(char.isspace() for char in text) and ("." in text or "/" in text)
     ]
-

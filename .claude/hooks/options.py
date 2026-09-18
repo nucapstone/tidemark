@@ -3,8 +3,8 @@ Reads a POSIX argument vector, telling an option from an operand and a
 short cluster from a long flag, for the git rules in `hooks.git`, the write
 detection in `hooks.writes`, and the parser in `hooks.shell`.
 
-Nothing here knows about git, about tree-sitter, or about this project, so
-each function answers one question about an arbitrary command line.
+Nothing here depends on git, on tree-sitter, or on this project, so each
+function reads an arbitrary command line and nothing more.
 """
 
 from collections.abc import Collection, Sequence
@@ -67,4 +67,3 @@ def spread(args: Sequence[str], valued: Collection[str] = frozenset()) -> list[s
                 words += [flag, value.removeprefix("=")]
             case _: words.append(arg)
     return words
-

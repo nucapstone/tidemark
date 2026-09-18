@@ -65,6 +65,9 @@ def test_an_expansion_other_than_a_slash_command_adds_nothing():
 
 def test_skills_folder_holds_the_project_skills():
     """
-    Pins that the skill list the other tests read is not empty.
+    Pins every skill the project ships, so deleting one fails here rather
+    than leaving the cases above to run over a shorter list.
     """
-    assert {"build", "deliver", "tighten"} <= set(SKILLS)
+    assert {
+        "build", "cleanup", "commit", "deliver", "review", "style", "tighten"
+    } <= set(SKILLS)

@@ -34,6 +34,7 @@ class Script(BaseModel, extra="forbid", frozen=True):
     """
 
     commands : tuple[tuple[str, ...], ...]
+    depths   : tuple[int, ...]
     writes   : tuple[str, ...]
 
     @staticmethod
@@ -56,8 +57,15 @@ class Script(BaseModel, extra="forbid", frozen=True):
         any script it hands to a shell, to `eval`, or to Python, down to
         three levels of nesting.
         """
-        nodes    = captures(command)
-        commands = [args for node in nodes["command"] if (args := unwrap(argv(node)))]
+        nodes = captures(command)
+        found = [(
+            args,
+            enclosing(node)
+        ) for node in nodes["command"] if (args := unwrap(
+            args = argv(node)
+        ))]
+        commands = [args for args, _ in found]
+        depths   = [depth for _, depth in found]
         writes   = list(map(word, nodes["redirect"]))
         bodies   = list(map(word, nodes["body"]))
         scripts  = []
@@ -77,10 +85,16 @@ class Script(BaseModel, extra="forbid", frozen=True):
 
         for script in scripts if depth < 3 else []:
             inner     = cls.parsed(script, depth + 1)
+            deepest   = max(depths, default=0) + 1
             commands += inner.commands
+            depths   += [deepest + nested for nested in inner.depths]
             writes   += inner.writes
 
-        return cls(commands=tuple(commands), writes=tuple(writes))
+        return cls(
+            commands = tuple(commands),
+            depths   = tuple(depths),
+            writes   = tuple(writes)
+        )
 
 
 def argv(node: Node) -> tuple[str, ...]:
@@ -109,6 +123,19 @@ def captures(command: str) -> dict[str, list[Node]]:
         name: sorted(found.get(name, []), key=attrgetter("start_byte"))
         for name in ("body", "command", "redirect")
     }
+
+
+def enclosing(node: Node) -> int:
+    """
+    Returns how many subshells a command sits inside, which is the depth of
+    the directory scope a `cd` in it belongs to.
+    """
+    depth, parent = 0, node.parent
+    while parent is not None:
+        depth += parent.type == "subshell"
+        parent = parent.parent
+
+    return depth
 
 
 def interpreter(program: str) -> str:
@@ -165,4 +192,3 @@ def word(node: Node) -> str:
         case "command_name" | "concatenation":
             return "".join(word(part) for part in node.named_children)
     return raw
-

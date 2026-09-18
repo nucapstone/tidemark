@@ -11,7 +11,7 @@
 | Snapshot | A rendered surface a diff reviews, such as the CLI help text or a small result table | syrupy | *Running, on the help text and on the `gh` commands each draft path runs* |
 | Smoke | That the package imports and the command returns its version | pytest | *Running, as `tidemark --version` through the app* |
 | Integration | Two or more stages over small committed fixtures, such as one clipped SWOT granule and one week of gauge records | pytest with `tests/<subpackage>/fixtures/` | *Lands with the first data issue* |
-| Regression | A committed number or figure that a rerun must reproduce | syrupy for a table, `pytest-mpl` for a figure | *Lands with the first figure, `pytest-mpl` a bounded pick at that point* |
+| Regression | A committed number or figure that a rerun must reproduce | syrupy for a table, `pytest-mpl` for a figure | *Lands with the first figure, where `pytest-mpl` is chosen or declined then* |
 | End-to-end | The pipeline tasks from a fresh clone through to the figures | The six-month rule at `reproducibility.md` → The Six-Month Rule | *Runs in `/build` and `/deliver` rather than in the suite* |
 | Live | A stage against NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API | pytest with the `network` mark | *Deselected by default, run by hand before a release* |
 
@@ -21,8 +21,8 @@ A research repository leans on the property-based, snapshot, and regression kind
 
 | **Path** | **Holds** |
 |---|---|
-| `tests/conftest.py` | The Hypothesis profiles, the `data` fixture that returns a `Store` rooted at a temporary directory and points `Store.repository` there so a command building its own `Store` finds it too, the autouse `environment` fixture that clears the shell variables a console reads before it decides whether to print color, the ones holding a NASA Earthdata login, the files a GitHub Actions runner collects a step's outputs and a run's summary page from, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns, the `pytest_collection_modifyitems` hook that hands pytest-socket's `enable_socket` mark to every `network` test, the `load_task` fixture that imports a task script as a module, the `workspace` fixture that points the hooks' parent-level rules at a directory the test owns so a case reads the same in a worktree and in a plain clone, the `answering` fixture that points a record's session at a stand-in answering without a request, the `shipped` fixture that points `stations.csv` at a copy the test owns, the `snapshot` extension writing plain files under `fixtures/`, and every shared fixture |
-| `tests/<subpackage>/<module>.py` | One module per module under test, mirroring `src/tidemark/` and named with no `test_` prefix, so `tests/cli/app.py`, `tests/gauges/schemas.py`, and `tests/storage/cache.py` today and `tests/geodesy/datums.py` when that stage lands. The task tests sit together under `tests/tasks/`, where `audit.py` proves each repository audit check can still fail over a scratch copy of the files it reads with one file altered, `prune.py` pins which cache entries the prune task treats as replaced, the `gh` command it runs to delete one, what it prints when GitHub accepts or refuses the delete, and, since the warm workflow lets that step fail without failing the run, that running the task requests every field it reads, and `summarize.py` pins the exit status each gate's summary returns for the job results it reads, per Task Scripts below. `tests/isolation.py` pins the shell variables and home directory each test starts without, the block on a connection outside the `network` mark, and the mark a `network` test receives |
+| `tests/conftest.py` | The Hypothesis profiles, the autouse isolation fixture, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, and the shared fixtures listed under The Shared Fixtures below |
+| `tests/<subpackage>/<module>.py` | One module per module under test, mirroring `src/tidemark/` and named with no `test_` prefix, so `tests/cli/app.py`, `tests/gauges/schemas.py`, and `tests/storage/cache.py` today and `tests/geodesy/datums.py` when that stage lands |
 | `tests/common/` | The helpers a test module imports, on the import path through `[tool.pytest].pythonpath`, meaning `common/hooks.py` holding the repository root the hooks resolve and the `Payload` record that builds one payload per hook event and routes it to its hook, `common/cli.py` holding `CliRun` and `invoke`, and `common/services.py` holding the responses each station-catalog service answers with, so a test exercises the real request path offline and poses a malformed answer as easily as a well-formed one |
 | `tests/hooks/<module>.py` | One module per module under `.claude/hooks/`, pinning the verdict each payload must produce, with `paths.py` covering the path model's own root and workspace resolution, `advice.py` proving every advisory and denial the table declares is reachable, and `settings.py` running the routing command end to end through `/bin/sh` |
 | `tests/<subpackage>/fixtures/<module>/` | The syrupy snapshots, one plain `.txt` file per test named after it, committed and reviewed as diffs |
@@ -44,9 +44,26 @@ A research repository leans on the property-based, snapshot, and regression kind
 
 A CLI test pins what *Tidemark* defines on the command, meaning the help text its docstrings render and the version its metadata carries, and leaves the parsing cyclopts owns (*rejecting an undeclared token, a help flag winning over the tokens beside it*) to cyclopts's own suite.
 
+### The Shared Fixtures
+
+Each fixture below lives in `tests/conftest.py`, and the autouse `environment` fixture clears the shell variables a console reads before it decides whether to print color, the ones holding a NASA Earthdata login, the files a GitHub Actions runner collects a step's outputs and a run's summary page from, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns.
+
+| **Fixture** | **Returns** |
+|---|---|
+| `answering` | A function pointing a record's session at a stand-in returning canned responses without a network call |
+| `checkout` | The root the hooks resolve a written file against |
+| `data` | A `Store` rooted at a temporary directory, with `Store.repository` pointed there so a command building its own `Store` finds the same root |
+| `load_task` | A loader that imports a task script under the worktree root as a module |
+| `scratch` | A directory outside every checkout, for a file no rule matches |
+| `shipped` | A copy of `stations.csv` the test owns, with every read and write pointed at it |
+| `snapshot` | The syrupy assertion routed through the plain-file extension, writing under `fixtures/` |
+| `workspace` | The workspace above a posed worktree, so a parent-level rule reads the same in a worktree and in a plain clone |
+
+The task tests sit together under `tests/tasks/`, where `audit.py` proves each repository audit check can still fail over a scratch copy of the files it reads with one file altered, `prune.py` pins which cache entries the prune task treats as replaced, the `gh` command it runs to delete one, and what it prints when GitHub accepts or refuses the delete, and `summarize.py` pins the exit status each gate's summary returns for the job results it reads, per Task Scripts below. `tests/isolation.py` pins the shell variables and home directory each test starts without, the block on a connection outside the `network` mark, and the mark a `network` test receives.
+
 ## The Hook Pattern
 
-`tests/common/hooks.py` holds the `Payload` record, which a hook test builds and then asks for a verdict:
+`tests/common/hooks.py` holds the `Payload` record, which a hook test builds and then reads a verdict off:
 
 | **Piece** | **Does** |
 |---|---|
@@ -69,7 +86,7 @@ A task under `.mise/tasks/` sits outside `[tool.coverage.run].source`, and CI ru
 | `network` | Reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API | *`mise test -- -m network` runs only these, the default run deselects them through `addopts`, and `tests/conftest.py` gives each one pytest-socket's `enable_socket` mark so the socket `--disable-socket` closed is open for it* |
 | `slow` | Runs longer than a few seconds | *`mise test -- -m "not slow and not network"` for a fast local run, since a second `-m` replaces the one `addopts` sets* |
 
-Both marks are registered in `[tool.pytest].markers`, and `strict`, which turns on `strict_markers`, fails the run on any mark that is not.
+Both marks are registered in `[tool.pytest].markers`, and `strict`, which turns on `strict_markers`, fails the run on any mark the table does not register.
 
 ## Configuration
 

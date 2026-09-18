@@ -25,9 +25,8 @@ tidemark/
 ├── pyproject.toml      The manifest, the dev group, and the tool tables
 ├── uv.lock             The locked resolution a reader's uv sync installs
 ├── data/               Fetched and stakeholder-provided inputs, gitignored past its .gitkeep
-├── docs/               The pages written for GitHub Pages, the badge and logo assets, under
-│                       figures/ the committed PNGs the pages and the report embed, and
-│                       references.bib, the studies the method draws on with a note on each
+├── docs/               The pages written for GitHub Pages, the badge and logo assets, and
+│                       under figures/ the committed PNGs the pages and the report embed
 ├── src/tidemark/       The namespace package, one subpackage per pipeline stage as each lands
 └── tests/              The suite, its conftest and common/ helpers, and its fixtures/
 ```
@@ -66,22 +65,22 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 
 | **Task** | **Alias** | **Runs** |
 |---|---|---|
-| `lock:check` | `mise lockfile` | Verifies `uv.lock` and `.mise/mise.lock` against their manifests, every run, since the task declares no `sources` to skip on |
-| `lock:sync` | `mise relock` | Re-resolves both lockfiles |
-| `py:check` | `mise check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
-| `py:format` | `mise format` | `prose format` over the same paths, forwarding flags such as `--diff` |
-| `py:test` | `mise test` | The suite, forwarding any further arguments to pytest |
-| `py:coverage` | `mise coverage` | The suite under coverage, failing below `fail_under` and forwarding any further arguments to pytest |
-| `py:total` | `mise total` | Prints the last coverage run's project total as the whole number the README badge reads |
-| `repo:audit` | `mise audit` | The parity, registry, gate, manifest, and task checks |
-| `repo:ci` | `mise ci` | `lock:check`, `py:check`, `py:coverage`, and `repo:audit` |
 | `data:catalog` | | `tidemark catalog`, which rebuilds the shipped station catalog, and reports its drift from the services under `--check` |
 | `data:clean` | | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | `data:login` | | `tidemark login`, which reads the Earthdata login from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc`, and saves the username and password typed at its prompt to `~/.netrc` |
+| `drafts:lint` | | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
 | `gha:cut`, `gha:prune`, `gha:summarize` | | The draft cut, the superseded cache entries, and the workflow summary, run by the workflows on the runner's own interpreter |
 | `gha:labels`, `gha:rulesets` | | The label and ruleset registries applied to the repository, each a GitHub mutation that waits for approval |
-| `drafts:lint` | | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
 | `hooks:hook` | | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` so no shell sits between the event and the interpreter |
+| `lock:check` | `mise lockfile` | Verifies `uv.lock` and `.mise/mise.lock` against their manifests, every run, since the task declares no `sources` to skip on |
+| `lock:sync` | `mise relock` | Re-resolves both lockfiles |
+| `py:check` | `mise check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
+| `py:coverage` | `mise coverage` | The suite under coverage, failing below `fail_under` and forwarding any further arguments to pytest |
+| `py:format` | `mise format` | `prose format` over the paths `py:check` reads, forwarding flags such as `--diff` |
+| `py:test` | `mise test` | The suite, forwarding any further arguments to pytest |
+| `py:total` | `mise total` | Prints the last coverage run's project total as the whole number the README badge reads |
+| `repo:audit` | `mise audit` | The parity, registry, gate, manifest, and task checks |
+| `repo:ci` | `mise ci` | `lock:check`, `py:check`, `py:coverage`, and `repo:audit` |
 
 - Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and points uv at the pinned interpreter only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv sync` builds the environment on a uv-managed interpreter and a bare `uv run pytest` writes `.hypothesis/` and `__pycache__/` beside the source
 - An operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks built first are the ones that shorten the local loop and the ones a workflow or a remote run calls, since a CI row and a laptop then run the same command
@@ -102,12 +101,13 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The interpreter's bytecode | `.cache/pycache/` | `PYTHONPYCACHEPREFIX` in the mise `[env]` block |
 | Hypothesis | `.cache/hypothesis/` | `HYPOTHESIS_STORAGE_DIRECTORY` in the mise `[env]` block |
 | Hamilton | `.cache/hamilton/` | The driver's `with_cache` path in `tidemark.pipeline` |
+| The advisory ledger | `.cache/ledger/` | `HOOKS_STATE_DIR` in the mise `[env]` block |
 
 The mise `[env]` block also sets `UV_PYTHON_PREFERENCE = "system"`, so `uv` resolves the interpreter mise pins rather than downloading its own, and there is no `.python-version`, because the pin lives in `.mise/config.toml` and `requires-python` in the manifest.
 
 ## The Pipeline DAG
 
-Every stage after the fetch is an [Apache Hamilton](https://hamilton.apache.org/) node, a function whose parameter names name its inputs, declared in the subpackage of what it produces and driven from `tidemark.pipeline`, so the run order is read from the functions rather than written down, the graph renders to `docs/figures/pipeline.png`, and the content-addressed cache under `.cache/hamilton/` reruns only a node whose code or inputs changed. A node that returns a frame is cached as Parquet through the decorator's `format`, and the frames a reader opens by name are written to their `data/` paths through `@save_to.parquet`, so the derived layer is the cache's own output rather than a second write. The seam sits at the fetch, in that a fetched file's cache is `data/` itself, skipped by the task's `sources` and `outputs`, so every fetch node's caching is `DISABLE` and the graph begins at the first node that reads a cached file. Every analytic choice is a field of `PipelineConfig` in `tidemark.config`, a [Pydantic](https://docs.pydantic.dev/) model with `extra="forbid"` that nodes take as `config`, so a threshold is one named field with a docstring rather than a literal.
+Every stage after the fetch is an [Apache Hamilton](https://hamilton.apache.org/) node, meaning a function whose parameters name its inputs, declared in the subpackage of what it produces and driven from `tidemark.pipeline`. The run order therefore comes out of the functions rather than out of a written order, the graph renders to `docs/figures/pipeline.png`, and the content-addressed cache under `.cache/hamilton/` reruns only a node whose code or inputs changed. A node that returns a frame is cached as Parquet through the decorator's `format`, and the frames a reader opens by name are written to their `data/` paths through `@save_to.parquet`, so the derived layer is the cache's own output rather than a second write. The seam sits at the fetch, in that a fetched file's cache is `data/` itself, skipped by the task's `sources` and `outputs`, so every fetch node's caching is `DISABLE` and the graph begins at the first node that reads a cached file. Every analytic choice is a field of `PipelineConfig` in `tidemark.config`, a [Pydantic](https://docs.pydantic.dev/) model with `extra="forbid"` that nodes take as `config`, so a threshold is one named field with a docstring rather than a literal.
 
 | **Layer** | **Form** | **Why** |
 |---|---|---|
@@ -116,7 +116,7 @@ Every stage after the fetch is an [Apache Hamilton](https://hamilton.apache.org/
 | Fetched gauge and reference series | Parquet per station and span | *The services stream CSV and JSON, so Parquet is the first binary form* |
 | Every derived frame | Parquet, beginning with the table of every SWOT sample inside the box | *Every later step filters a frame by station and flag rather than slicing a grid* |
 
-Each fetched directory carries a `manifest.json` naming the request that produced it, so a changed box or variable list regenerates the directory rather than mixing two requests. A single Zarr store over the passes was weighed and set aside, because the consumers are point queries around gauges rather than array slices, and it would trade the per-pass provenance for a tenth of a second on an open that already takes two.
+Each fetched directory carries a `manifest.json` naming the request that produced it, so a changed box or variable list regenerates the directory rather than mixing two requests. A single Zarr store over the passes was weighed and set aside, because the consumers are point queries around gauges rather than array slices, and it would trade the per-pass provenance for a tenth of a second on an open that already takes two seconds.
 
 ## Data Access
 
@@ -133,7 +133,7 @@ A sample cleansed of anything the stakeholder has not cleared may be committed u
 The README resembles a good open-source project's, and the class names its sections outright, so each one lands in this order:
 
 1. A one-paragraph statement of what the project tests, in the stakeholder's own vocabulary
-2. **Aims**, the framing paragraph and a numbered list of what the data are asked, in the order the work answers it
+2. **Aims**, the framing paragraph and a numbered list of the questions the work puts to the data, in the order it answers them
 3. **Quickstart**, meaning the clone, `mise install`, and the first command, with nothing assumed beyond mise and a pointer to the mise installation page
 4. **Data**, one table naming each source, what it provides, how it is accessed, and the directory under `data/` it lands in, followed by the Earthdata login through `mise run data:login`, the manifest and `mise run data:clean`, and how a peer obtains a stakeholder-provided file
 5. **Layout**, the tree above
@@ -177,14 +177,3 @@ The runner sets none of the color variables, whereas the agent's shell exports `
 `mise doctor project` serves a different purpose, in that it reports whether the machine in front of a teammate meets the requirements a clone carries, one check per requirement declared under `[doctor.checks]` in `.mise/config.toml`. It stays out of the block above on purpose, because the Earthdata check finds no credential in a scratch shell and would stop the chain at its first failure. Run it separately when the question is what a machine lacks rather than whether the repository reproduces.
 
 A figure that differs only in typeface passes, since the reader's machine may lack Avenir Next or Literata, whereas a figure that differs in data or layout fails and the README or the task is what needs fixing. This check runs inside `/build` → Step 13: Verify and again in `/deliver` before the PR opens, because a clone that reproduces is what the instructor and the stakeholder both read.
-
-## Checkins
-
-A checkin reviews progress in the repository rather than in a notebook or a slide deck, so before each one:
-
-- [ ] Confirm the README's quickstart still runs from a fresh clone
-- [ ] Read the release the week shipped and its grouped notes
-- [ ] Summarize the pull requests merged since the last checkin from `gh pr list --state merged --repo nucapstone/tidemark`
-- [ ] Read the open issues on the current milestone
-
-Those are what the class asks a checkin to cover, per `classroom.md`.

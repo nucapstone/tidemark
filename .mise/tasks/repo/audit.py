@@ -21,10 +21,12 @@ them fails.
     summaries  No job other than a gate, and no step inside a composite
                action, writes to the step summary, so a run's summary page
                shows the gate's verdict and nothing else.
-    syncs      Every `uv run` a task invokes opens its arguments on
-               `--exact --locked`, or on `--exact --script` for a script
-               declaring its own dependencies, so no run keeps a package
-               its lockfile or its script no longer declares.
+    syncs      Every `uv run` a task invokes, whether the task is a file
+               under `.mise/tasks/` or declared inline in
+               `.mise/config.toml`, opens its arguments on `--exact
+               --locked`, or on `--exact --script` for a script declaring
+               its own dependencies, so no run keeps a package its lockfile
+               or its script no longer declares. `hooks:hook` is exempt.
     tasks      Every task passes `mise tasks validate`, so no alias is shared
                and no dependency names a task that does not exist.
 
@@ -353,12 +355,25 @@ def syncs() -> Iterator[str]:
     A script takes `--exact` without `--locked`, because `--locked` on
     a script requires a lockfile beside it, and `--exact` alone removes
     a package the script's inline metadata no longer declares from the
-    environment uv keeps for that script.
+    environment uv keeps for that script. The `hooks:hook` task is the one
+    exemption, opening on `--no-sync` so a lockfile lagging its manifest
+    never fails the hook, per `.claude/docs/ci.md`.
     """
+    declared = from_toml(read(".mise/config.toml")).get("tasks", {})
+    for name, spec in sorted(declared.items()):
+        if name != "hooks:hook" and not fullmatch(
+            r"uv run --exact --(?:locked|script).*",
+            spec.get("run", "")
+        ):
+            yield annotation(
+                file    = ".mise/config.toml",
+                message = f"the {name} task runs uv without --exact --locked "
+                "or --exact --script as its first arguments"
+            )
+
     for path in filter(Path.is_file, sorted(Path(".mise/tasks").rglob("*"))):
         for number, line in enumerate(read(path).splitlines(), start=1):
-            # The anchor keeps the match on an invocation rather than on a
-            # mention of one in a docstring or an annotation.
+            # `fullmatch` keeps the match on an invocation rather than a mention.
             if fullmatch(
                 r"(?:#!/usr/bin/env -S )?uv run (?!--exact --(?:locked|script)).*",
                 line

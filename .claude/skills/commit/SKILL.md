@@ -10,7 +10,7 @@ The commit subject and body follow `.claude/docs/writing-style.md`, and any pros
 
 The message checks run adversarially, presuming the draft cites a forbidden path, overruns a bullet's word budget, or pads the bullet count until the pre-flight and the bullet audit prove otherwise.
 
-## Critical Rule
+## Approval Before Committing
 
 Do not commit without explicit user approval, because the user reviews all work on `tidemark` before it lands in git. Draft the commit message and the list of files to stage, then present the full plan to the user and wait for approval before running `git add` or `git commit`, since staging ahead of approval is itself overreach per `CLAUDE.md` → Agent Authorization.
 
@@ -28,13 +28,13 @@ type(scope): concise description of the change
 ```
 
 - Types are `feat`, `fix`, `refactor`, `chore`, `docs`, or `test`
-- Scopes are the package module the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`*), or `cli`, `docs`, `build`, or `tests`, matching `.github/CONTRIBUTING.md` → Branches and Commits
+- Scopes are the package module the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`*), or `cli`, `docs`, `build`, or `tests`, matching `.github/CONTRIBUTING.md` → Committing
 - Title stays lowercase after the prefix, encompassing and descriptive
 - Scope is optional when the change is cross-cutting or does not fit a single domain
 - Body is a hyphenated list of thematic changes, each opening with a capitalized imperative verb (*"Add", "Wire", "Fetch", "Plot", "Pin"*) rather than the present-tense narration used in PR bodies. The capital-first rule yields only when the bullet's head is a backticked identifier whose natural casing is lowercase (*a bullet opening with `gh issue develop`, `uv lock`, or a snake-case symbol name stays lowercase*) or another token whose lowercase form is non-negotiable. The exception is rare in practice. Include as many bullets as necessary, and prefer more granular bullets over one sprawling one. Strive for **~15 words per bullet**, where each backticked code reference counts toward the budget the same as a word, long enough to be specific and short enough to scan at a glance
 - A draft that lands on exactly one bullet should drop the bullet entirely and fold its specificity into a more descriptive title. A lone bullet just restates the title at slightly more depth, which is what a stronger title should carry directly. Reach for two or more bullets only when the diff has multiple thematic strands worth surfacing
 - A draft that lands on exactly five bullets is suspect. Five is the round-number length that arrives from rote pattern-matching rather than from the actual shape of the change. Audit each bullet, splitting any that bundles two distinct themes, merging two that restate the same theme, and dropping any that describes something the diff would not stand on its own to mention. Land on the count the change earns, four or six or seven, not on five by reflex. The count is allowed to be five only when each bullet survives the audit on its own merits
-- Never hand-wrap a bullet across multiple lines. Each bullet is one physical line. GitHub renders the squashed commit and the PR description with its own wrapping, and manual line breaks become forced soft breaks the renderer cannot reflow
+- Never hand-wrap a bullet across multiple lines, since each bullet is one physical line. GitHub renders the squashed commit and the PR description with its own wrapping, and manual line breaks become forced soft breaks the renderer cannot reflow
 - Omit style-only fixes, documentation-only tweaks, and formatting adjustments from the body unless those are the change
 - No `Co-Authored-By` and no Claude Code attribution
 

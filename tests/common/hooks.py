@@ -59,12 +59,13 @@ class Payload:
     def context(self, *keys: str) -> str | None:
         """
         Returns the context this payload's reply adds for the advisories
-        `keys`, or `None` when it adds nothing.
+        `keys`, or `None` when it adds nothing, recording them as delivered
+        the way `hooks.route` does.
 
         Args:
             keys: The `[context]` keys the verdict carries.
         """
-        reply = Verdict(advice=keys).reply(self.request)
+        reply = Verdict(advice=keys).delivered(self.request)
 
         return reply and reply["hookSpecificOutput"]["additionalContext"]
 

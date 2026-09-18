@@ -6,7 +6,7 @@ This file is the operational reference for *Tidemark*'s visual identity, holding
 
 | **Role** | **Face** | **Status** |
 |---|---|---|
-| Display and wordmark | Young Serif, with Gloock the runner-up that lost | Settled by the user on 2026-09-13 |
+| Display and wordmark | Young Serif, picked over Gloock | Settled by the user on 2026-09-13 |
 | Body | Literata, which shares Young Serif's large x-height and low contrast at text weight and carries optical sizes and a weight axis, so heading and paragraph read as one family, picked over Gelasio after a look at Bitter | Settled by the user on 2026-09-13 |
 | Code | JetBrains Mono | Settled |
 | Figures | Literata for titles and axis labels, Avenir Next for tick values and legends, per `.claude/docs/plotting.md` | Settled |
@@ -22,7 +22,7 @@ The mark is a lowercase serif m whose three arches end in wave crests, supplied 
 | The title | `docs/assets/title.svg` | *Tidemark* set in Young Serif with the monogram standing in for the m, the mark in Toronto and the letters in Toronto Mid at half its chroma, `#8792ac`, the left half of the mark drawn beneath the e and the right half over the a, so the left tail runs under the e and the right crest crosses the a's bowl |
 | The badge glyphs | `docs/assets/badges/python.svg`, `coverage.svg`, `docs.svg` | Small dark-gray logo boxes, each a 32×28 SVG holding a brand-faithful glyph |
 
-- The monogram sits at the m's height with its stems standing where the face sets its own m's stems against the e and the a, both spans found as the columns whose ink covers at least half the glyph's height, so the letters after it move left by the difference between the two stem spans while the entry wedge and the wave tails overlap the neighbors
+- The monogram sits at the m's height with its stems standing where the face sets its own m's stems against the e and the a, where each span is the run of columns whose ink covers at least half the glyph's height. The letters after it therefore move left by the difference between the two stem spans, while the entry wedge and the wave tails overlap their neighbors
 - The title carries no tagline and no lockup pairs the two, so a page that shows the tagline sets it as text beneath the title
 - The README pairs each badge glyph inline with a logo-less shields.io `for-the-badge` pill in the primary color, so the visual logo half stays brand-correct while shields.io renders the text
 - Every mark is rendered by `docs/identity/render.py` at the parent level, beside the monogram source and the Young Serif file it shapes with, so a change to the mark or the face re-renders all of them rather than editing one path by hand
@@ -33,20 +33,20 @@ The lead color is **Toronto**, a deep periwinkle blue, and the secondary is **Ca
 
 | **Token** | **Hex** | **Name** | **Role** |
 |---|---|---|---|
-| `primary` | `#5069ad` | **Toronto** | Lead brand color. Wordmark, links, primary buttons, badges, project marks |
-| `secondary` | `#e3c3a3` | **Cashmere** | The sand and the second brand color. Callouts, rules, fills, pills, and washes on either ground, and text on the dark ground only, because a Cashmere word on Cararra sits at 1.48:1 and is hard to read |
-| `success` | `#8cc5a3` | **Celadon** | Cool complement, success state, tip callouts, the `🏝️ site` label |
-| `cool` | `#7db3e0` | **Chambray** | Cool accent, the `🛟 gauges` label, a second series color |
-| `violet` | `#8a80cb` | **Ube** | Below the primary, the `🐟 classroom` label, a figure series |
-| `teal` | `#4b8488` | **Seacaller** | GMRI's `#057871` kept in the deep register, the `⛴️ pipeline` label, a figure series, picked over Monte Carlo `#7ecfc0` on 2026-09-14 because the two pastels read as one beside Celadon |
-| `warning` | `#e8c840` | **Eureka** | Warning state |
-| `critical` | `#e8876f` | **Apricot** | Critical state |
+| `primary` | `#5069ad` | Toronto | Lead brand color. Wordmark, links, primary buttons, badges, project marks |
+| `secondary` | `#e3c3a3` | Cashmere | The sand and the second brand color. Callouts, rules, fills, pills, and washes on either ground, and text on the dark ground only, because a Cashmere word on Cararra sits at 1.48:1 and is hard to read |
+| `success` | `#8cc5a3` | Celadon | Cool complement, success state, tip callouts, the `🏝️ site` label |
+| `cool` | `#7db3e0` | Chambray | Cool accent, the `🛟 gauges` label, a second series color |
+| `violet` | `#8a80cb` | Ube | Below the primary, the `🐟 classroom` label, a figure series |
+| `teal` | `#4b8488` | Seacaller | GMRI's `#057871` kept in the deep register, the `⛴️ pipeline` label, a figure series, picked over Monte Carlo `#7ecfc0` on 2026-09-14 because the two pastels read as one beside Celadon |
+| `warning` | `#e8c840` | Eureka | Warning state |
+| `critical` | `#e8876f` | Apricot | Critical state |
 
 | **Token** | **Hex** | **Name** | **Role** |
 |---|---|---|---|
-| `ground` | `#f2f1ee` | **Cararra** | The light ground, and the light text on the dark ground |
+| `ground` | `#f2f1ee` | Cararra | The light ground, and the light text on the dark ground |
 | `muted` | `#999999` | Mid gray | Muted text, the `🌐 geodesy` label, and tick values on figures |
-| `grid` | `#535353` | **Emperor** | Grid lines and rules, GMRI's dark gray |
+| `grid` | `#535353` | Emperor | Grid lines and rules, GMRI's dark gray |
 | `dark` | `#1a1a1a` | Near black | The dark ground on the site and on figures |
 
 Cararra and Emperor are the two GMRI grays kept, the mid gray and the near black are plain hexes with no palette name, and Aqua Pearl and Orient are removed entirely, so no hue sits in reserve.

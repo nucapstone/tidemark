@@ -320,7 +320,6 @@ A reference to another file takes a Markdown link with the relative path, or an 
 | Labels, module names, config keys, and CLI subcommands | `taxonomy.md` |
 | The palette, the typography, and the tagline | `visual-identity.md` |
 | What the repository's `docs/` carries and how a page reads | `docs-site.md` |
-| How the course relates to the repository and what stays local | `classroom.md` |
 | The shapes a review pass reports that are not defects | `false-positives.md` |
 
 ---

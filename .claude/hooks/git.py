@@ -1,10 +1,11 @@
 """
-Splits one `git` invocation around its subcommand and answers what the
-project forbids about it, meaning a forced push, a pathspec checkout, a
-depth-limited fetch, and a stash another session can reach.
+Splits one `git` invocation around its subcommand and reports which of
+the forms the project forbids it takes, meaning a forced push, a pathspec
+checkout, a depth-limited fetch, and a stash another session can reach.
 
-Each rule `hooks.bash` keeps about a `git` call reads this record alone, so
-the policy sits here rather than inside the parser that found the call.
+Each rule `hooks.bash` keeps about a `git` call reads this record alone,
+where `hooks.shell` supplies the argument vector and decides nothing about
+it.
 """
 
 from itertools import pairwise
@@ -21,8 +22,8 @@ class Git(BaseModel, extra="forbid", frozen=True):
     is the verb such as `push` or an empty string, `args` is everything
     after it, and `directory` is the path the `-C` options name where any is
     given. Each rule the project keeps about a `git` call reads this record
-    alone, so `hooks.bash` decides on the subcommand and asks the record
-    about its arguments.
+    alone, where `hooks.bash` matches on `subcommand` and reads one property
+    for the rest.
     """
 
     args       : tuple[str, ...]
@@ -55,14 +56,17 @@ class Git(BaseModel, extra="forbid", frozen=True):
     @property
     def pathspec(self) -> bool:
         """
-        Reports whether `git checkout` arguments name a ref followed by
-        paths, with or without a `--` between them, the form that stages
-        that ref's copy of each path into the index. Every operand after the
-        first counts as a path.
+        Reports whether `git checkout` arguments name paths rather than
+        a branch to switch to, covering a ref followed by paths with or
+        without a `--` between them, every operand after a `--`, and a lone
+        `.`, each form staging a tree over the working copy.
         """
         rest = operands(self.args, {"--orphan", "-B", "-b"})
 
-        return len(rest) > 1 and "--" not in self.args[: len(self.args) - len(rest)]
+        if "--" in self.args[: len(self.args) - len(rest)]:
+            return bool(rest)
+
+        return len(rest) > 1 or rest[:1] == (".",)
 
     @property
     def shallow(self) -> bool:
@@ -98,9 +102,10 @@ class Git(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def from_argv(cls, args: tuple[str, ...]) -> Self | None:
         """
-        Splits a `git` argument vector around its subcommand, reading
-        every `-C` directory and stepping over the other global options, or
-        returns `None` when `args` does not run `git`.
+        Splits a `git` argument vector around its subcommand, reading every
+        `-C` directory whether it is a separate word or glued to the option,
+        and stepping over the other global options, or returns `None` when
+        `args` does not run `git`.
         """
         if Path(args[0]).name != "git":
             return None
@@ -109,8 +114,9 @@ class Git(BaseModel, extra="forbid", frozen=True):
             "--attr-source", "--config-env", "--git-dir", "--namespace",
             "--work-tree", "-C", "-c"
         }
-        rest    = operands(args[1:], valued)
-        options = args[1 : len(args) - len(rest)]
+        words   = spread(args[1:], frozenset("Cc"))
+        rest    = operands(words, valued)
+        options = words[: len(words) - len(rest)]
         folders = [value for flag, value in pairwise(options) if flag == "-C"]
 
         return cls(
@@ -118,4 +124,3 @@ class Git(BaseModel, extra="forbid", frozen=True):
             directory  = Path(*folders) if folders else None,
             subcommand = rest[0] if rest else ""
         )
-

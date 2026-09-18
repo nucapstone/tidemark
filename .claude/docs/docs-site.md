@@ -16,7 +16,7 @@ Whether the site adopts a static-site framework, and which one, is an open issue
 
 - A page reads well as bare Markdown, meaning no framework-specific frontmatter, no custom containers, and no component tags
 - The palette and the brand ramp at `.claude/docs/visual-identity.md` are ready to wire into whichever framework lands
-- When one does, this file gains the conventions that framework needs and the `🪝 Lockfile` and `🦈 Audit` rows gain the checks its manifests need
+- When one does, this file takes on the conventions that framework needs, and the `🪝 Lockfile` and `🦈 Audit` rows take the checks its manifests need
 
 ## What a Page Says
 
@@ -40,8 +40,6 @@ A claim resting on published research cites the study with a Markdown footnote, 
 
 Where a page distinguishes two states (*a gauge the comparison covers from one it skips, a pass that matched from one that did not*), reach for structural separation first.
 
-| **Reach For** | **Before** |
-|---|---|
-| Two sections, two lists, or two columns | A chip, a badge, or a new vocabulary word |
+Reach for two sections, two lists, or two columns before a chip, a badge, or a new vocabulary word.
 
 An invented lexicon forces every reader to learn it before reading the page, whereas grouping carries the signal with no vocabulary load.

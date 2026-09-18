@@ -10,9 +10,10 @@ task runs it.
 """
 
 from collections.abc import Iterator
-from drafts.rules    import LOCAL_PATH, banned, outside_code, outside_links
 from pathlib         import Path
 from sys             import argv, exit, stderr, stdin
+
+from drafts.rules    import LOCAL_PATH, banned, outside_code, outside_links
 
 
 def check(path: str) -> list[tuple[int, str, str, str]]:

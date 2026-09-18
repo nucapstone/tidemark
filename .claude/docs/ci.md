@@ -16,13 +16,29 @@ The CI rows, each a `mise run` of one task:
 | **Row** | **Task** | **Local Alias** | **Fails When** |
 |---|---|---|---|
 | `🪝 Lockfile` | `lock:check` | `mise lockfile` | `uv.lock` or `.mise/mise.lock` drifts from its manifest |
-| `🦈 Audit` | `repo:audit` | `mise audit` | The README's Python badge diverges from `requires-python`, the `CITATION.cff` version, authors, license, or repository address from the manifest's, the title or copyright holders of `LICENSE.md` from the manifest's license or authors, the hatchling requirement is not an exact pin, an action is pinned to two commits in two homes, the label registry and `release.yml` disagree in either direction or a hex is malformed or shared, the required check names no gate job, an action manifest carries an anchor, a task fails `mise tasks validate`, or a `uv run` a task invokes does not open its arguments on `--exact --locked` or `--exact --script` |
+| `🦈 Audit` | `repo:audit` | `mise audit` | Any check below fails |
 | `🪻 Prose` | `py:check` | `mise check` | The formatter reports a rewrite or a lint finding, each rendered as an annotation on the changed line through `--output-format github` |
 | `🤿 Suite` | `py:coverage` | `mise coverage` | A test fails under coverage, or the project total falls below the 95% `fail_under` target |
 
 - The `hooks:hook` task is the one `uv run` that opens on `--no-sync` rather than on `--exact --locked`, because it runs on every editing tool call and a lockfile lagging its manifest would otherwise fail the hook, which `.claude/settings.json` turns into a non-blocking error and so disables every denial until the relock lands. It is declared inline in `.mise/config.toml`, which is also why the audit's sweep over `.mise/tasks/` does not reach it. The flag means the hooks read the environment as it stands, so a clone that has not run `uv sync` yet reports a non-blocking error on each tool call until it does
-- Each concern takes its own row because the user chose a distinct red check per cause, and folding two into a broader row would leave a red light that no longer says at a glance which one broke
+- Each concern takes its own row because the user chose a distinct red check per cause, and folding two into a broader row would leave one red check that no longer names which cause broke
 - A lint finding from the `🪻 Prose` row is fixed in the source or held out with a `# prose: skip` trailing the construct where its shape carries meaning the tool cannot see, per `.claude/docs/python-style.md`
+
+### What the Audit Row Checks
+
+- The README's Python badge diverges from `requires-python`
+- The `CITATION.cff` version, authors, license, or repository address diverges from the manifest's
+- The title or copyright holders of `LICENSE.md` diverge from the manifest's license or authors
+- The hatchling build requirement is not an exact pin
+- The Jinja version the summary task declares diverges from the one `uv.lock` resolves
+- An action is pinned to two different commits in two homes
+- The label registry and `release.yml` disagree in either direction, or a hex is malformed or shared by two labels
+- The label table in `.github/CONTRIBUTING.md` diverges from the registry
+- A workflow ends on no gate job, a gate job does not wait for every other job, or a required check names no gate job
+- A job other than a gate, or a step inside a composite action, writes to the step summary
+- An action manifest carries a YAML anchor, which the runner's manifest parser rejects
+- A task fails `mise tasks validate`
+- A `uv run` a task invokes does not open its arguments on `--exact --locked`, or on `--exact --script` for a script declaring its own dependencies
 
 ## The All Clear Gate
 
@@ -46,7 +62,7 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 |---|---|
 | *The paid cache SKU, larger runners, or any other billed product* | The repository runs on the organization's plan and uses no paid add-on, so the per-repository cache ceiling and the seven-day eviction window are fixed constraints |
 | *A cache of executable output in a job that carries a secret* | Executable output restored into a privileged job is a code-execution path the moment a trigger change opens a write from a pull request into a privileged restore, and the repository carries no secret today, while the jobs holding a write permission (*the `🌊 Draft` cut, the `🌊 Pages` deploy, and the `🌊 Warm` prune*) restore nothing |
-| *A scheduled run* | Every workflow triggers on `push`, `pull_request`, or `workflow_dispatch`, because a scheduled run burns runner minutes on nobody's behalf, and where periodic work would solve a problem, accept the cost and say so rather than reaching for a timer |
+| *A scheduled run* | Every workflow triggers on `push`, `pull_request`, or `workflow_dispatch`, because a scheduled run spends runner minutes with nothing new to check, and where periodic work would solve a problem, accept the cost and say so rather than reaching for a timer |
 
 ## Action Manifests and Pins
 
@@ -65,7 +81,7 @@ The things the repository needs on GitHub are written down in the repository and
 | `.github/rulesets/main.json` | Main-branch protection, meaning a pull request with squash as the only merge method, a linear history, no deletion, no force push, and `⚓ All Clear` required | *`mise run gha:rulesets`, creating each ruleset by `POST` or updating it in place by name through `PUT`* | The gate check in `repo:audit` |
 | `.github/rulesets/tags.json` | Tag protection covering every tag, meaning no update and no deletion | *`mise run gha:rulesets`* | |
 
-Two rulesets the organization owns are already active on this repository and no file here declares them, `classroom50-protect-submission-history` enforcing no force push and no deletion on the default branch and `classroom50-feedback-base-lock` locking a `feedback` branch this repository does not carry, both unbypassable. So the first two rules `main.json` names are enforced twice over, and removing them from the file would not loosen either one.
+Two rulesets the organization owns are already active on this repository and no file here declares them, `classroom50-protect-submission-history` enforcing no force push and no deletion on the default branch and `classroom50-feedback-base-lock` locking a `feedback` branch this repository does not carry, both unbypassable. So the no-deletion and no-force-push rules `main.json` names are enforced twice over, and removing them from the file would not loosen either one.
 
 `gha:rulesets` also applies the repository settings no ruleset carries, and both apply tasks mutate GitHub state and wait for explicit approval like any other mutation, per `CLAUDE.md` → Agent Authorization:
 
@@ -79,7 +95,7 @@ Two rulesets the organization owns are already active on this repository and no 
 
 ## The Draft on Every Merge
 
-`draft.yml` runs on every push to `main`, and `gha:cut` reads the repository's releases for the version `pyproject.toml` carries, taking one of three paths from what it finds. It creates a draft with `--generate-notes` when no release carries that version, rewrites the notes onto an existing draft through GitHub's release-notes endpoint so the list covers every pull request merged since the last published release, and fails the run naming the version bump as the fix when a published release carries it. A read that fails for any reason other than the release being absent fails the run as well, because a draft reserves no tag and a second create would leave two drafts for one version.
+`draft.yml` runs on every push to `main`, and `gha:cut` reads the repository's releases for the version `pyproject.toml` carries, taking one of the paths below from what it finds. It creates a draft with `--generate-notes` when no release carries that version, rewrites the notes onto an existing draft through GitHub's release-notes endpoint so the list covers every pull request merged since the last published release, and fails the run naming the version bump as the fix when a published release carries it. A read that fails for any reason other than the release being absent fails the run as well, because a draft reserves no tag and a second create would leave two drafts for one version.
 
 The created draft and the refreshed one both record `main` as the place the tag will be written, so publishing writes the tag at whatever `main` holds at that moment rather than at the commit the draft was made from. The rewrite keeps whatever sits above the comment GitHub marks its generated notes with, leaving context written onto the draft before a later merge in place. The script runs on the runner's own `python3` and the `gh` it carries, so the job provisions nothing. The full cycle lives at `.claude/docs/release.md`.
 

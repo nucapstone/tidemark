@@ -1,6 +1,6 @@
 # PR Body Template
 
-A PR body takes the structure and the register below and passes the lint described here before it reaches GitHub through `gh pr create --body-file` from a scratch file that is deleted the moment `gh` returns. `.github/PULL_REQUEST_TEMPLATE.md` carries the same four sections for a teammate opening a pull request in the browser, where GitHub pre-fills the body from it and drops every author-only comment. The route and the reason for it live at `.claude/docs/git-workflow.md`, and a PR body is published prose that takes the full conventions at `.claude/docs/writing-style.md`, never the shorter set that governs conversation with the user. The class's LLM policy binds it too, in that the user and their teammates have to be able to explain every line the PR carries, so the body describes what the code does in words either of them would say aloud.
+A PR body takes the structure and the register below and passes the lint described here before it reaches GitHub through `gh pr create --body-file` from a scratch file that is deleted the moment `gh` returns. `.github/PULL_REQUEST_TEMPLATE.md` carries the same sections for a teammate opening a pull request in the browser, naming Implementation Notes in a comment rather than pre-filling it, where GitHub pre-fills the body from it and drops every author-only comment. The route and the reason for it live at `.claude/docs/git-workflow.md`, and a PR body is published prose that takes the full conventions at `.claude/docs/writing-style.md`, never the shorter set that governs conversation with the user. The class's LLM policy binds it too, in that the user and their teammates have to be able to explain every line the PR carries, so the body describes what the code does in words either of them would say aloud.
 
 ## The Template
 
@@ -23,7 +23,7 @@ Two or three sentences naming what the PR delivers.
 
 ### 🔭 Implementation Notes
 
-Optional and usually absent. Keep only what is essential and what no Key Changes bullet absorbs, one `####` subsection per point.
+Optional and usually absent. Keep only what a reviewer has to know before reading the diff and what no Key Changes bullet absorbs, one `####` subsection per point.
 
 ---
 
@@ -50,12 +50,12 @@ A PR body describes only what changed, because the reader has the diff and wants
 |---|---|---|
 | Quick Summary | Two or three plain sentences naming what the PR delivers, opening on a verb that varies across PRs, preferring the issue title's own (*`Build` becoming "Builds"*) and reaching for *"Introduces"*, *"Ships"*, *"Delivers"*, or *"Establishes"* where it does not fit | Rationale, the version or ordinal of a finalize PR, a verb that opened the last three summaries |
 | Key Changes | One concrete change per bullet in active present tense (*"adds", "pins"*), a blank line between bullets, and whatever length specificity demands, often 30 to 45 words on a substantive change | Parenthetical rationale, the imperative form commit messages use |
-| Implementation Notes | A point that is essential and that no bullet absorbs, one `####` subsection in title case per point, shaped to its weight, and the one note that reliably earns its place here is a data-access constraint a reader has to know before the quickstart runs | A summary of how the code behaves (*a fetch run's file counts, a before-and-after statistic, a note that nothing regressed, a verification report*), a design choice the diff makes obvious, a bullet restated at length, alternatives considered, an accounting for an untouched file, a citation of the spec, the issue, or a numbered requirement, a thing provisioned and then removed within the branch |
+| Implementation Notes | A point a reviewer has to know before reading the diff and that no bullet absorbs, one `####` subsection in title case per point, each as long as the point needs, and the one note that reliably earns its place here is a data-access constraint a reader has to know before the quickstart runs | A summary of how the code behaves (*a fetch run's file counts, a before-and-after statistic, a note that nothing regressed, a verification report*), a design choice the diff makes obvious, a bullet restated at length, alternatives considered, an accounting for an untouched file, a citation of the spec, the issue, or a numbered requirement, a thing provisioned and then removed within the branch |
 | Every section | What the diff does, the PR's assignee standing for who did it | A teammate's name, which appears only in the files that must name the authors (*`LICENSE.md`, `CITATION.cff`, the README's Attribution section*) |
 
 A drafted note faces two tests in order, and failing either deletes the note rather than shortening it, however interesting the fact it carries:
 
-1. Is the point essential rather than something the diff already makes plain
+1. Does a reviewer have to know the point before reading the diff
 2. Does a bullet carry it neatly, wherein a pass folds what the note holds into that bullet and drops the section
 
 A subsection that enumerates distinct items renders as a prose lead-in ending in a colon followed by a bulleted list with blank lines between bullets, whereas one carrying a single line of reasoning stays prose.
@@ -79,9 +79,9 @@ The register both rules point at, in one worked sentence:
 
 The third names more code than either of the others while reading as a spoken sentence, and it binds Key Changes bullets exactly as it binds Implementation Notes prose.
 
-### Exemplars, and What They Left Out
+### Exemplars and Their Omissions
 
-No merged PR exists yet to hold up as the model, so the bar is described by shape until the corpus carries one, and the first merged PRs are the ones later drafts read for section order and bullet shape.
+The merged PRs on `main` are the corpus a later draft reads for section order and bullet shape, and the shapes below name the bar each one is held to.
 
 | **Note** | **Shape** | **Verdict** |
 |---|---|---|
@@ -98,7 +98,7 @@ A close comment on an issue or PR is the user's own voice recording a decision t
 
 ## Header Conventions
 
-Section sub-headers at every depth (*`##`, `###`, `####`, `#####`*) use title case rather than initcap, and the rule itself lives at `.claude/docs/writing-style.md` → Headings, so this file only names where it applies.
+Section sub-headers at every depth (*`##`, `###`, `####`, `#####`*) use title case rather than sentence case, and the rule itself lives at `.claude/docs/writing-style.md` → Headings, so this file only names where it applies.
 
 | **Surface** | **Casing** |
 |---|---|

@@ -2,19 +2,19 @@
 Pins that every advisory in `advice.toml` carries no em-dash and no
 semicolon and names every path and flag in backticks, the writing rules a
 pattern can decide without reading context, and that each one is reachable,
-meaning some payload actually produces it.
+meaning some payload produces it.
 
-The reachability cases are what a refactor breaks silently. Three defects
-reached the build before any of them existed, each one a rule that stopped
-firing while every other test stayed green.
+The reachability cases catch a rule that has stopped firing while every
+other test stays green, which is the one way a change to the path rules or
+the routing table goes unnoticed.
 """
 
 from common.hooks import PACKAGE, Payload, ROOT
-from drafts.rules import banned, outside_code
 from pathlib      import Path
 from pytest       import mark, param
 from re           import search, sub
 
+from drafts.rules   import banned, outside_code
 from hooks.protocol import Advice
 
 MATCHED = {
@@ -144,8 +144,8 @@ def test_every_parent_level_advisory_is_reachable(
 @mark.parametrize(("key", "payload"), sorted(DENIALS.items()))
 def test_every_denial_is_reachable(key: str, payload: Payload):
     """
-    Pins that each forbidden operation is still denied. Three defects
-    reached this build by making a denial unreachable while every other test
-    stayed green, which is the failure this case exists to catch.
+    Pins that each forbidden operation is still denied, the failure a change
+    to the parser or the path rules produces by making a denial unreachable
+    while every other test stays green.
     """
     assert payload.verdict().deny == key

@@ -1,5 +1,5 @@
 """
-Declares the records a hook works in, meaning the payload Claude Code sends,
+Declares the records the hooks share, meaning the payload Claude Code sends,
 the table `advice.toml` holds, the verdict a hook returns for one request,
 and the ledger that drops any advisory the same session and agent already
 received.
@@ -34,8 +34,9 @@ class Arguments(BaseModel, extra="ignore"):
 
 class Route(BaseModel, extra="forbid", frozen=True):
     """
-    One event and tool pair beside the hook module that answers it, where an
-    empty tool names an event Claude Code sends with no tool call.
+    One event and tool pair beside the hook module `hooks.route` runs for
+    it, where an empty tool names an event Claude Code sends with no tool
+    call.
     """
 
     event  : str
@@ -137,25 +138,28 @@ class Ledger(BaseModel, extra="forbid", frozen=True):
 
         return cls(directory=Path(folder) / request.session / request.agent)
 
+    def record(self, keys: tuple[str, ...]):
+        """
+        Records each key in `keys` as received by this agent, doing nothing
+        where no directory applies.
+        """
+        if self.directory is None:
+            return
+
+        self.directory.mkdir(exist_ok=True, parents=True)
+
+        for key in keys:
+            (self.directory / key).touch(exist_ok=True)
+
     def unseen(self, keys: tuple[str, ...]) -> list[str]:
         """
-        Returns the keys this agent has not received and records each one as
-        received, keeping every key where no directory applies.
+        Returns the keys this agent has not received, recording nothing and
+        keeping every key where no directory applies.
         """
         if self.directory is None:
             return list(keys)
 
-        self.directory.mkdir(exist_ok=True, parents=True)
-        fresh = []
-
-        for key in keys:
-            try:
-                (self.directory / key).touch(exist_ok=False)
-            except FileExistsError:
-                continue
-            fresh.append(key)
-
-        return fresh
+        return [key for key in keys if not (self.directory / key).exists()]
 
 
 class Verdict(BaseModel, extra="forbid", frozen=True):
@@ -168,6 +172,19 @@ class Verdict(BaseModel, extra="forbid", frozen=True):
 
     advice : tuple[str, ...] = ()
     deny   : str | None      = None
+
+    def delivered(self, request: Request) -> dict | None:
+        """
+        Returns this verdict's reply and records every advisory it carries
+        as received, so a caller that reaches the user marks the ledger and
+        one that only renders does not.
+        """
+        reply = self.reply(request)
+
+        if reply is not None:
+            Ledger.of(request).record(self.advice)
+
+        return reply
 
     @classmethod
     def merged(cls, *verdicts: Self) -> Self:
@@ -189,7 +206,7 @@ class Verdict(BaseModel, extra="forbid", frozen=True):
         Returns the JSON reply Claude Code reads for this verdict under
         `request`, meaning a denial carrying its reason or the advisories
         the request's agent has not seen joined into one context, and `None`
-        where nothing is left to add.
+        where nothing is left to add, recording nothing either way.
         """
         advice = Advice.declared()
 
@@ -215,11 +232,11 @@ class Advice(BaseModel, extra="forbid", frozen=True):
     load.
 
     The `context` and `deny` tables hold each advisory's and each denial
-    reason's text by its key, `routes` names the module that answers each
-    event and tool, `anywhere` holds the rules matched against a whole path
-    wherever it sits, `rules` holds those for a file inside the repository,
-    and `workspace` holds those for a file in the untracked trees beside a
-    bare clone's worktrees.
+    reason's text by its key, `routes` names the module for each event and
+    tool, `anywhere` holds the rules matched against a whole path wherever
+    it sits, `rules` holds those for a file inside the repository, and
+    `workspace` holds those for a file in the untracked trees beside a bare
+    clone's worktrees.
     """
 
     anywhere  : tuple[Rule, ...]
@@ -233,8 +250,8 @@ class Advice(BaseModel, extra="forbid", frozen=True):
     @cache
     def declared(cls) -> Self:
         """
-        Returns the table `advice.toml` declares, validated once per process
-        rather than at import, so nothing is read until a hook asks for it.
+        Returns the table `advice.toml` declares, read and validated on the
+        first call rather than at import.
         """
         return cls.model_validate(
             loads(cls.destination().read_text(encoding="utf-8"))

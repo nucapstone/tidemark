@@ -38,7 +38,7 @@ Precedent is read out of what the repository already carries rather than out of 
 | The pages under `docs/` | `git ls-files 'docs/*.md'` and read each in full |
 | The docstrings under `src/tidemark/` | `grep -rn '"""' src/tidemark/`, then read the module |
 | The bibliography annotations in `docs/references.bib` | The `annote` field of each entry once the literature review lands it, which states what a study did and how far it can guide the method |
-| Merged pull request bodies | The paginated sweep at `.claude/docs/gh-retrieval.md` → Sweeping the Corpus for a Convention |
+| Merged pull request bodies | The paginated sweep at `.claude/docs/gh-retrieval.md` → Sweeping the Merged Corpus |
 | The README | `.github/README.md`, which is the account a reader meets first |
 
 A source the table names that the tree does not yet carry is skipped rather than reported, since a repository this young has not written every kind of precedent down, and the review reads what is there. Where two precedent statements disagree, the later one governs, since a revision here sets an earlier framing aside instead of correcting it. Date a statement by the merge that landed it, reading `git log -1 --format=%cI -- <path>` for a tracked file and the merge date for a pull request body. A statement on the branch under review is later than everything on `main`, so it governs, and the finding is then about the pages that still carry the older framing rather than about the branch.
@@ -57,11 +57,11 @@ A binary file, a lockfile, and a snapshot fixture carry no prose and are dropped
 
 Gather the corpus once, from the sources the table above names, and redirect it to one scratch file under a fresh `mktemp -d /tmp/tidemark-precedent.XXXXXX` so the reading pass greps it repeatedly instead of re-running each sweep. The corpus is a transient read rather than an artifact, so it stays in the scratch directory and nothing commits it.
 
-Gather the whole corpus even when the scope is one file, because the point of comparison is everything the project has said rather than the neighbourhood of the change.
+Gather the whole corpus even when the scope is one file, because the point of comparison is everything the project has said rather than the neighborhood of the change.
 
 ## Step 3: Dispatch the Reading
 
-The reading is done by an agent that did not make the choices it is auditing, because the session that wrote a sentence reads its own reasoning back into it and sees agreement that a fresh reader would not. Dispatch one `general-purpose` subagent per **Sub-Agent Prompt Discipline** at `/build`, handing it the roster from Step 1, the scratch corpus from Step 2, the definition of precedent above, and the two report shapes below.
+The reading is done by an agent that did not make the choices it is auditing, because the session that wrote a sentence reads its own reasoning back into it and sees agreement that a fresh reader would not. Dispatch one `general-purpose` subagent per `/build` → Sub-Agent Prompt Discipline, handing it the roster from Step 1, the scratch corpus from Step 2, the definition of precedent above, and the two report shapes below.
 
 Brief it to mark each finding HIGH, MEDIUM, or LOW and to quote both statements verbatim with their locations. It distrusts its own empty result, re-reads before reporting one, and leaves the judgment to the reader. When the roster is small enough to read in full, read it directly instead, since a dispatch would only re-read what the pass already holds, and then read as an auditor rather than as the author.
 

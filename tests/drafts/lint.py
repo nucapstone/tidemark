@@ -7,10 +7,11 @@ A case names a draft rather than a scan, because `check` is what `/deliver`
 runs and a finding it drops is a sentence that reaches GitHub unread.
 """
 
+from pathlib import Path
+from pytest  import CaptureFixture, MonkeyPatch, mark, param
+
 from drafts.lint  import check, main, prose
 from drafts.rules import banned, outside_code, outside_links
-from pathlib      import Path
-from pytest       import CaptureFixture, MonkeyPatch, mark, param
 
 FINDINGS = [
     param("A note at /Users/me/x.md", "local-only path", "/Users/", id="home-absolute"),
@@ -39,6 +40,12 @@ FINDINGS = [
         id = "documents-folder"
     ),
     param("The global ~/.claude/x.json", "local-only path", "~/.claude/", id="global"),
+    param(
+        "The study at docs/papers/watson2011.pdf",
+        "local-only path",
+        "docs/papers/",
+        id = "paper-pdf"
+    ),
     param("A clause — joined", "em-dash", "—", id="em-dash"),
     param("A clause; joined", "semicolon connective", ";", id="semicolon"),
     param("It is a footgun", "banned word", "footgun", id="banned-word"),
@@ -51,6 +58,7 @@ CLEARED = [
     param("See https://example.com/docs/unfiled/x", id="link-carrying-a-prefix"),
     param("See https://example.com/a?b=1;c=2", id="link-carrying-a-semicolon"),
     param("The call `a; b` runs", id="semicolon-in-a-code-span"),
+    param("Align ``;`` and ``->`` tokens", id="semicolon-in-a-double-backtick-span"),
     param("The word footguns is not it", id="longer-word-holding-a-banned-one"),
     param("A plain sentence with nothing in it", id="clean-line")
 ]
@@ -78,7 +86,7 @@ def test_a_fenced_block_clears_the_prose_checks(tmp_path: Path):
 
 def test_a_missing_draft_reports_it_as_unreadable(tmp_path: Path):
     """
-    Pins that a path no file answers reports one finding naming the path
+    Pins that a path matching no file reports one finding naming the path
     rather than raising.
     """
     findings = check(str(tmp_path / "absent.md"))

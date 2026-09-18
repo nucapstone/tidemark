@@ -27,7 +27,8 @@ GitHub holds every published artifact, so no local copy of one is kept, because 
 
 The rules governing every draft that passes through disk:
 
-- A spec is written against `.claude/docs/spec-writing.md`, above all its cap on lead length, and every release-shipping PR sweeps `docs/unfiled/` before merge, filing the folder whose milestone opens next, moving any spec that slipped into the following folder, and discarding what no longer applies, so the cycle never closes with stale planning artifacts
+- A spec is written against `.claude/docs/spec-writing.md`, above all its cap on lead length
+- Every release-shipping PR sweeps `docs/unfiled/` before merge, filing the folder whose milestone opens next, moving any spec that slipped into the following folder, and discarding what no longer applies, so the cycle never closes with stale planning artifacts
 - A PR body is drafted in the conversation against `.claude/docs/pr-template.md`, linted through `mise run drafts:lint`, and reviewed by the user there before any of it reaches GitHub
 - A PR body publishes through a scratch file and `gh pr create --body-file` rather than an inline HEREDOC, because every body opens its sections with `###` anchors and the hard rule in `CLAUDE.md` forbids a `#`-prefixed line after a newline inside any tool parameter. The scratch file lives outside the worktree, so no stray draft can be committed
 - A body amended after follow-up commits takes the same path, drafted and presented in the conversation, linted, and only then pushed with `gh pr edit --body-file`, because the conversation is the only review surface a published body has
@@ -171,6 +172,6 @@ Some git operations and the `EnterWorktree` tool alter the shared clone silently
 |---|---|---|
 | `git fetch --depth=1` from any worktree | Writes `.bare/shallow` and turns every worktree shallow, so a plain fast-forward push is rejected as behind its remote and `git rev-parse --is-shallow-repository` prints `true` | *Smoke-test a depth-fetching command from a scratch clone, and repair with `git fetch --unshallow origin`* |
 | The `EnterWorktree` tool | Fails from the parent, which is not a git repository, and from inside a worktree registers a new one under `.claude/worktrees/` on a branch cut from `origin/main`, so the shared clone gains a worktree and a branch that no issue is linked to and no recipe removes | *Create the worktree through the recipe under Creating an Issue Worktree and address it by absolute path* |
-| `git checkout <ref> -- <pathspec>`, or the same without the `--` | Stages that ref's tree into the live index without moving `HEAD` and leaves files the ref retired behind | *`git show <ref>:<path>`, `git ls-tree`, or `git diff <ref> -- <path>`, bracing the variable as `"${ref}:<path>"` because zsh reads a bare `$ref:c` as the `:c` history modifier* |
+| `git checkout <ref> -- <pathspec>`, or the same without the `--` | Stages that ref's tree into the live index without moving `HEAD` and leaves behind the files that ref no longer carries | *`git show <ref>:<path>`, `git ls-tree`, or `git diff <ref> -- <path>`, bracing the variable as `"${ref}:<path>"` because zsh reads a bare `$ref:c` as the `:c` history modifier* |
 | A bare `git stash`, a `git stash pop`, or a `git stash drop` or `git stash branch` that names no entry | Reaches a stash stack every worktree and every session shares | *Park work as a temporary WIP commit* |
-| `rm -rf a/* b/*` in zsh | Aborts whole when either glob matches nothing | *Name the paths or use `find`* |
+| `rm -rf a/* b/*` in zsh | Aborts the whole command when either glob matches nothing | *Name the paths or use `find`* |

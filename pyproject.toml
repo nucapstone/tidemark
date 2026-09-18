@@ -83,7 +83,7 @@ packages = ["src/tidemark"]
 target-version = "3.14"
 
 [tool.prose.imports]
-first-party = ["hooks", "tidemark"]
+first-party = ["drafts", "hooks", "tidemark"]
 
 [tool.pytest]
 addopts        = [

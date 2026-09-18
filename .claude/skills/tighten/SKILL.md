@@ -32,7 +32,7 @@ Read every file identified in Step 1, and for each one hunt every compaction opp
 
 This is the highest-value class of finding and the first thing to look for in every file, meaning hand-rolled logic that pandas, numpy, scipy, xarray, pyproj, earthaccess, erddapy, matplotlib, or seaborn already provides. The course asks for DRY, self-documenting code, and reimplementing what a library already exposes is the most common and most fixable kind of bloat.
 
-Hunting grounds that produce real finds:
+The places this hunt most often turns something up:
 
 - Manual `for` loops over DataFrame rows when a vectorized pandas operation (*`.apply`, `.transform`, broadcast arithmetic, `.groupby().agg()`, `.pivot_table`, `.resample`, `.interpolate`*) handles it in one line, and a loop over time steps or pixels when `xarray` selection (*`.sel`, `.interp`, `.where`, `.groupby`*) does the same over a labeled array
 - `numpy` arrays manually iterated where vectorized arithmetic, masking, `np.where`, or `np.select` lands the same result
@@ -49,7 +49,7 @@ For each candidate, work the following, in order:
 2. Verify the call exists in the installed environment rather than recalling it, since a plausible-looking API the locked version does not carry is worse than the hand-rolled block it would replace. `mise x -- uv run --locked python -c "import inspect, scipy.stats; print(inspect.signature(scipy.stats.zscore))"` prints the real signature in one line and raises `AttributeError` on a name that does not exist, so run it before the finding goes on the list. When the signature alone does not settle the behavior, read the installed source in the directory `mise x -- uv run --locked python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"` prints
 3. Confirm the substitution preserves behavior, and prefer a primitive the module already imports. Stay inside the locked stack, since a finding that proposes a new package is an environment change rather than a compaction, and a new dependency waits for the user's go-ahead
 
-Treat every hand-rolled block as presumptively redundant until the hunt clears it, the standing question being *"has someone upstream already built this, and is it already installed here?"* The hunt genuinely clears a block when no primitive fits, since bending a function around an almost-right call reads worse than the explicit form, and a primitive no tutorial would point a student toward is not an improvement over four readable pandas lines that answer the question in its own vocabulary, given that the user has to explain every line to the instructor and the stakeholder.
+Treat every hand-rolled block as presumptively redundant until the hunt clears it, asking of each one whether someone upstream already built this and whether it is already installed here. The hunt genuinely clears a block when no primitive fits, since bending a function around an almost-right call reads worse than the explicit form. A primitive no tutorial would point a student toward is not an improvement over four readable pandas lines that answer the question in its own vocabulary, given that the user has to explain every line to the instructor and the stakeholder.
 
 ### Compaction Checklist
 

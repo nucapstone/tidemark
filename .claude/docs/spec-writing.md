@@ -16,7 +16,7 @@ depends : [12]
 Every comparison starts from where a gauge is and what its readings are measured against, and no single table carries both for Maine's network today:
 ```
 
-| **Field** | **Maps to At Filing** | **Rule** |
+| **Field** | **What Filing Sets** | **Rule** |
 |---|---|---|
 | `title` | `--title` | Sentence case, every code token backticked |
 | `labels` | One `--label` flag apiece | Names from `.github/labels.toml` verbatim, one per domain the work touches, so a spec often carries two (*a catalog of gauges and their datums takes both `🛟 gauges` and `🌐 geodesy`*) |
@@ -26,12 +26,12 @@ The colons align across the block, and these fields are the whole set. A spec ca
 
 ## The Spec Lead
 
-Everything before the `### Requirements` header is the lead, and it stays compact, solution-less, and richly actionable, describing the problem and what must change rather than how to implement it.
+Everything before the `### Requirements` header is the lead, and it stays compact and actionable, describing the problem and what must change rather than how to implement it.
 
 - Cap the lead near **150 words**, counted before filing rather than trusted to feel short, because past that it is carrying the same information twice, where three paragraphs is already generous and one paragraph over two bullets is a shape that reliably works
 - Cut the sentence restating a bullet's consequence, the paragraph justifying a constraint the numbered requirements already impose, and any background a reader of the tracker already holds, because every one of those is true and none reads badly, which is exactly how padding survives a draft
 - Reach for a bare `#NN` wherever a prior ticket has already explained something, so the canonical explanation stays in one place
-- Trim whole sentences rather than compressing each surviving one into a fragment, since document-level concision is a different axis from the sentence-level rule against terse sentences, and the connectives, the register, and the italicized asides all stay
+- Trim whole sentences rather than compressing each surviving one into a fragment, since document-level concision is a different axis from `.claude/docs/writing-style.md` → The Voice, which keeps full sentences with their connectives, and the register and the italicized asides all stay
 
 ## The Voice a Spec Takes
 
@@ -41,7 +41,7 @@ Everything before the `### Requirements` header is the lead, and it stays compac
 |---|---|
 | The lead inventories every defect, stating the whole ticket twice | The lead says what is wrong and what the ticket is for, leaving each mechanism, figure, and path to the requirement that acts on it, and a figure enters the lead only where it is the reason the ticket exists |
 | A metaphor stands in for an operation (*a defect "sits in" a surface, an action "floats to" a version, a pass "lands on" a gauge, a loader "hands" a frame "fresh columns"*) | The literal verb (*is in, installs, crosses, adds*) |
-| Four findings share one clause, or a dropped `that` garden-paths a relative clause (*"the gauges the stakeholder provides"*) | One operation per sentence, and the `that` restored wherever the embedded subject is a compound noun |
+| Four findings share one clause, or a dropped `that` sends a reader into the wrong reading of a relative clause (*"the gauges the stakeholder provides"*) | One operation per sentence, and the `that` restored wherever the embedded subject is a compound noun |
 
 ## What a Spec Never Carries
 
@@ -60,20 +60,20 @@ Before drafting a new spec, confirm that no other open issue already plans the s
 
 A bug spec stays terse and high-level, stating the bug, the fix, and the before-and-after diff, and it skips the `### Requirements` scaffold. The full solution and implementation detail belong in the worktree at build time rather than packed into the spec.
 
-## Requirements Sections Need Three Non-Standard Steps
+## When Requirements Earn a Section
 
-A `### Requirements` header and its numbered scaffold earn their place only when the spec carries three or more non-standard steps, and below that the header, the `---` divider, and the numbering go, the requirement or two woven into the lead as one coherent passage.
+A `### Requirements` header and its numbered scaffold earn their place only when the spec carries three or more non-standard steps, and below that the header, the `---` divider, and the numbering all come out, so the requirement or two reads as one passage inside the lead.
 
 - Tests are standard work on every spec, so they never count toward the threshold and never stand as a numbered requirement
 - A ticket carries one coherent deliverable of three or more steps rather than one step apiece, so a loader's fetch slice, its caching slice, and its catalog slice are requirements inside the loader ticket rather than tickets of their own, whereas a docs-only or figure-only ticket earns its place only as a substantial self-contained deliverable
 - A finalize spec's version bump is written as a participial phrase off the opening verb (*"Tag and publish 0.2.0, bumping `pyproject.toml`'s `[project].version` from `0.1.0` to `0.2.0` and regenerating `uv.lock` against the new version"*), so the action and the resulting draft read as one narrative
 - The opening verb varies across the numbered requirements, and the section closes on its last one, adding no summary, recap, or test-pinning line beneath
 
-## Naming New Labels, Modules, Subcommands, and Keys
+## Naming What a Spec Proposes
 
 - A spec that proposes a new label, a subpackage, a CLI subcommand, a task, or a config key names it by `.claude/docs/taxonomy.md`, so the spec carries the conventional form from the first draft rather than renaming it later
 - A spec that carries an open design pick (*a label color, a product choice, a datum*) states the guardrails the pick must satisfy and describes doing the discovery as a bounded step rather than resolving the pick during backlog planning
-- A foundational item other rows lean on is sequenced ahead of them through its `depends` entries
+- A foundational item other specs depend on is sequenced ahead of them through its `depends` entries
 
 ## Cited Sources Inside a Spec
 
@@ -87,4 +87,4 @@ Every organization, dataset, service, and library a spec names is linked on its 
 
 - When describing the prose that precedes the generated PR list in release notes, say *"context"* or describe the content directly, and avoid the *"human-curated body"* framing
 - That prose never spends its opening on the version, its ordinal, or its release line, because the release page already carries the tag above the body and repeats it in the changelog link beneath
-- The *"The second weekly release"* shape is a template wearing a sentence's clothes, so the opener names what the release delivers and lets the tag carry the numbering, the same discipline `.claude/docs/pr-template.md` applies to a finalize PR's Quick Summary
+- The *"The second weekly release"* shape reads as a template rather than as a sentence, so the opener names what the release delivers and lets the tag carry the numbering, the same discipline `.claude/docs/pr-template.md` applies to a finalize PR's Quick Summary

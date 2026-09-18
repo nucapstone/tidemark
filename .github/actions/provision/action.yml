@@ -30,8 +30,8 @@ runs:
       shell : bash
       run   : |
         [[ -n "$LOCK" ]] || { echo "::error::uv.lock is missing, and the uv cache key is built from its hash"; exit 1; }
-        downloads=$(mise x -- uv cache dir --color never)
-        rewrites=$(mise x -- printenv PROSE_CACHE_DIR)
+        downloads=$(mise x -- uv cache dir --color never) || downloads=""
+        rewrites=$(mise x -- printenv PROSE_CACHE_DIR) || rewrites=""
         [[ -n "$downloads" && -n "$rewrites" ]] || { echo "::error::a cache directory resolved to nothing, which would shorten the path list and stop caching silently"; exit 1; }
         prefix="uv-$RUNNER_OS-"
         {

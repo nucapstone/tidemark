@@ -2,4 +2,4 @@ blank_issues_enabled: false
 contact_links:
   - name: The project pages
     url: https://nucapstone.github.io/tidemark/
-    about: What the project is measuring and where each part of the data comes from.
+    about: What the project is measuring and where each part of the data comes from

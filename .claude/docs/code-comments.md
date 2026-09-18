@@ -7,7 +7,7 @@ The rules below apply to comments inside Python source (*`#` and `"""..."""`*) a
 The repository is graded on whether a peer can reproduce its results six months from now and read the code that produced them, so the bar is:
 
 - A docstring on every module, function, and class
-- A `#` comment only where the logic is genuinely obscure and the code cannot close the gap on its own, meaning a magic number's unit, a library's undocumented behaviour, or a workaround for a defect, and never where a well-named binding or a docstring already says it
+- A `#` comment only where the logic is genuinely obscure and the code cannot close the gap on its own, meaning a magic number's unit, a library's undocumented behavior, or a workaround for a defect, and never where a well-named binding or a docstring already says it
 - Comments that describe the current state of the code, meaning what a function does and what a line decides, with the reason a design was chosen left to the PR body or the site's methods page
 
 ## Formatting in Comments
@@ -97,4 +97,4 @@ An inline comment caps at one line, with anything longer moving into the docstri
 | `.github/**`, covering the workflows, the action manifest, the rulesets, the label registry, and the release-notes categories | *None* |
 | A Python task script under `.mise/tasks/`, carrying a `.py` suffix that mise strips from the task name | *Source rather than config, so beneath its shebang and `# MISE` frontmatter it opens on a module docstring and takes the docstring rules above* |
 
-`.github/README.md` documents what each task does, so the task file itself stays bare, and when a why feels essential it goes in the PR body.
+`.github/README.md` documents what each task does, so the task file itself stays bare, and the reason a design was chosen goes in the PR body.

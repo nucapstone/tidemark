@@ -37,12 +37,13 @@ SWOT observes a given stretch of coast only when the satellite passes overhead, 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
 cd tidemark
+mise trust
 mise install
 mise doctor project
 uv run tidemark
 ```
 
-`uv run` syncs the environment from `uv.lock` before it runs the command, so no separate install step exists. Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
+`mise trust` marks the clone's own `.mise/config.toml` as one mise may read, which a default install does without asking and a paranoid-mode install requires. `uv run` then syncs the environment from `uv.lock` before it runs the command, so no separate install step exists. Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
 
 `mise doctor project` runs one check for each thing a clone needs beyond the interpreter and `uv`, and prints a pass or a failure for each one. It confirms that `.venv` was built on the interpreter mise pins rather than on a copy of Python that `uv` downloaded for itself, that `uv.lock` still resolves what `pyproject.toml` declares, and that the clone carries its full history rather than a shallow copy of it. It also confirms that a NASA Earthdata login is available and has not expired, and that each of the services a fetch reaches is answering. When a check fails, the report names the command that supplies what is missing, or the status page to read when a service is down. The checks only look at the machine and never install or change anything, so on a fresh clone the `venv` check fails until `uv run` builds `.venv`, and the Earthdata check fails until the login described under Data is saved.
 
@@ -57,7 +58,7 @@ Each source's files sit in their own directory under `data/`, which is gitignore
 | SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | *Water surface heights along each pass over the Gulf of Maine* | Free Earthdata account | `data/swot/` |
 | [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | *Water level records from Maine's low-cost tide gauges* | Public [ERDDAP](https://data.neracoos.org/erddap/) | `data/gauges/` |
 | The station catalog | *Where each gauge sits, which kind of sensor measures the water there, and which of them have a surveyed elevation* | Shipped in the package | `src/tidemark/gauges/stations.csv` |
-| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at every Maine station NOAA operates, plus Wells, which it removed in 2022* | Public API | `data/coops/` |
+| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at every Maine station NOAA still operates, plus Wells, which it removed in 2022* | Public API | `data/coops/` |
 | The stakeholder | *Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP* | Shared by hand | `data/provided/` |
 
 Fetching SWOT passes needs a NASA Earthdata login, which [`earthaccess`](https://earthaccess.readthedocs.io/) reads from the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in `~/.netrc`. After creating a free account at [urs.earthdata.nasa.gov](https://urs.earthdata.nasa.gov/), log in once:
@@ -105,14 +106,15 @@ tidemark/
 
 | **Alias** | **What It Does** |
 |---|---|
-| `mise ci` | The full local sweep every pull request must pass |
-| `mise test` | The test suite |
-| `mise coverage` | The suite under coverage, failing when the project total falls below 95% |
-| `mise total` | The last coverage run's project total, the whole number the badge above shows |
-| `mise format` | Rewrites the Python source to the house style |
+| `mise audit` | Checks the pins, the citation and the license against the manifest, the label registry, the workflow gates and their required checks, the action manifests, and the task tree for drift |
 | `mise check` | Reports every rewrite the formatter would make and every lint finding |
+| `mise ci` | The full local sweep every pull request must pass |
+| `mise coverage` | The suite under coverage, failing when the project total falls below 95% |
+| `mise format` | Rewrites the Python source to the house style |
+| `mise lockfile` | Verifies `uv.lock` and `.mise/mise.lock` still match their manifests, which the `🪝 Lockfile` row checks on every pull request |
 | `mise relock` | Re-resolves `uv.lock` and `.mise/mise.lock` after a manifest edit |
-| `mise audit` | Checks the pins, the citation and the license against the manifest, the label registry, the action manifests, and the task tree for drift |
+| `mise test` | The test suite |
+| `mise total` | The last coverage run's project total, the whole number the badge above shows |
 
 `.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
 

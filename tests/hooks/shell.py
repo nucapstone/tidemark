@@ -24,14 +24,12 @@ def test_parse_reads_a_heredoc_body_fed_to_cat_as_data():
     assert (script.commands, script.writes) == ((("cat",),), ("notes.md",))
 
 
-def test_parse_splits_a_command_line_into_argument_vectors():
+def test_parse_reads_a_separator_before_the_command():
     """
-    Pins one argument vector per simple command, in source order.
+    Pins that `uv run -- pytest` runs `pytest`, since `--` ends the
+    wrapper's own options and everything after it is the command.
     """
-    assert Script.parsed("git -C /x push --force && ls -la").commands == (
-        ("git", "-C", "/x", "push", "--force"),
-        ("ls", "-la")
-    )
+    assert Script.parsed("uv run -- pytest").commands == (("pytest",),)
 
 
 @mark.parametrize(
@@ -43,6 +41,16 @@ def test_parse_follows_a_script_handed_to_a_shell(command: str):
     Pins that a script handed to a shell or to `eval` is parsed in turn.
     """
     assert ("git", "stash", "pop") in Script.parsed(command).commands
+
+
+def test_parse_splits_a_command_line_into_argument_vectors():
+    """
+    Pins one argument vector per simple command, in source order.
+    """
+    assert Script.parsed("git -C /x push --force && ls -la").commands == (
+        ("git", "-C", "/x", "push", "--force"),
+        ("ls", "-la")
+    )
 
 
 def test_parse_stops_following_nested_scripts_past_three_levels():

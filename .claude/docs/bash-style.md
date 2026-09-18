@@ -74,12 +74,12 @@ The workflow and composite-action YAML takes the same alphabetization with one e
 |---|---|---|
 | `name` | First in a step | A reader scans steps by name |
 | The remaining single-line keys | Alphabetized | The same order every file takes |
-| A multi-line block scalar such as `run: \|` | Last, exempt from the alphabetical order | A block scalar visually swallows everything beneath it, and a single-line key following one reads as orphaned from its mapping |
+| A multi-line block scalar such as `run: \|` | Last, exempt from the alphabetical order | A block scalar runs until the next key at its own indentation, so a single-line key following one reads as detached from its mapping |
 | A multi-line mapping value such as an `env:` block | In alphabetical place | It is not a block scalar |
 
 ## Reading a Gate's Verdict
 
-A task's exit status answers a narrower question than it appears to, and two shapes turn a failing sweep into a green one:
+A task's exit status covers a narrower question than it appears to, and two shapes turn a failing sweep into a green one:
 
 | **Trap** | **Why It Reads Green** | **Safe Reading** |
 |---|---|---|

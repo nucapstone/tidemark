@@ -60,9 +60,9 @@ A merged branch can still carry uncommitted local edits or stray untracked files
 git -C <worktree-path> status --porcelain
 ```
 
-Empty output means clean, so continue to Step 4. Any output means the worktree is dirty. List what is uncommitted or untracked and stop. Do not reach for `--force`. The user decides whether the residue is disposable cruft or real work to preserve. Only after the user explicitly approves discarding it does `worktree remove --force` enter the picture.
+Empty output means clean, so continue to Step 4, whereas any output means the worktree is dirty, so list what is uncommitted or untracked and stop rather than reaching for `--force`, since the user decides whether the residue is disposable build output or real work to preserve. Only after the user explicitly approves discarding it does `worktree remove --force` enter the picture.
 
-## Step 4: Remove the Worktree and Delete the Branch
+## Step 4: Remove Worktree and Branch
 
 With the merge verified and the worktree clean, run the removal from outside the target:
 
@@ -74,9 +74,9 @@ git -C ~/Documents/Projects/tidemark/.bare branch -D <NN>/<slug>
 
 Substitute the resolved directory and branch names, where release targets use `../worktrees/release-<version>` and `release/<version>`. The two commands may be `&&`-chained.
 
-This deletion proceeds without a fresh approval prompt, because the user already authorized cleanup by reporting the merge and invoking this skill, and Steps 2 and 3 confirmed nothing is at stake. A re-ask here would be redundant. Stop and surface only when a gate fails.
+This deletion proceeds without a fresh approval prompt, because the user already authorized cleanup by reporting the merge and invoking this skill, and Steps 2 and 3 confirmed nothing is at stake. Asking again here would be redundant. Stop and surface only when a gate fails.
 
-### When the Remove Fails on Build Output
+### When Build Output Blocks Removal
 
 A worktree that has been synced and tested carries gitignored `.venv/` and `.cache/` directories, and `git worktree remove` refuses them with `error: failed to delete '<path>': Directory not empty`, because it removes the tracked files and leaves the ignored output in place. Most cleanups hit this, since `/build` runs `uv sync` and `mise ci`. The failure is not atomic, in that the command still strips the worktree's gitdir metadata from `.bare/worktrees/`, leaving the directory absent from `git worktree list` with its `.git` file pointing at a missing gitdir, so `worktree remove --force` no longer works as a retry.
 

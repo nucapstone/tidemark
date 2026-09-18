@@ -51,15 +51,20 @@ def hook(payload: Payload, *, launch: Path = ROOT) -> tuple[int, dict | None]:
     The subprocess takes the environment this module captured at import,
     before the autouse isolation fixture replaces `HOME`, since mise
     resolves the pinned interpreter and uv under the developer's own home
-    and Claude Code runs this command in that same environment.
+    and Claude Code runs this command in that same environment. It takes
+    `HOOKS_STATE_DIR` from the live environment instead, so the ledger it
+    writes is the one the fixture owns rather than the repository's cache.
     """
     result = spawn(
         ["/bin/sh", "-c", COMMAND],
         capture_output = True,
-        env            = AMBIENT | {"CLAUDE_PROJECT_DIR": str(launch)},
-        input          = dumps(payload.body),
-        text           = True,
-        timeout        = 120
+        env            = AMBIENT | {
+            "CLAUDE_PROJECT_DIR" : str(launch),
+            "HOOKS_STATE_DIR"    : environ["HOOKS_STATE_DIR"]
+        },
+        input   = dumps(payload.body),
+        text    = True,
+        timeout = 120
     )
     return result.returncode, loads(result.stdout) if result.stdout.strip() else None
 
@@ -143,3 +148,19 @@ def test_the_mise_config_declares_the_ledger_directory():
     """
     config = from_toml((ROOT / ".mise" / "config.toml").read_text())
     assert config["env"]["HOOKS_STATE_DIR"] == "{{config_root}}/.cache/ledger"
+
+
+def test_the_project_gates_reach_the_tracked_hooks():
+    """
+    Pins that coverage measures the hook package and the formatter reads
+    it, since the hooks are checked through the existing `🌊 CI` rows rather
+    than through a row of their own.
+    """
+    manifest = from_toml((ROOT / "pyproject.toml").read_text())
+    tasks    = ROOT / ".mise" / "tasks" / "py"
+
+    assert (
+        ".claude/hooks" in manifest["tool"]["coverage"]["run"]["source"],
+        ".claude" in (tasks / "check").read_text().split(),
+        ".claude" in (tasks / "format").read_text().split()
+    ) == (True, True, True)

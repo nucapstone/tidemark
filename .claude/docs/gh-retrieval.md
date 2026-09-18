@@ -38,7 +38,7 @@ query {
 
 The reciprocal `blocking` field lists the issues a given issue unblocks, and `issueDependenciesSummary` gives the counts alone.
 
-## Sweeping the Corpus for a Convention
+## Sweeping the Merged Corpus
 
 When a phrasing or convention is contested, the established form is whatever the merged corpus already uses, so sweep it before proposing a fix rather than substituting a guess. One paginated call pulls every PR body, and flattening each to a single line makes the result greppable:
 
@@ -56,4 +56,4 @@ gh api --paginate '/repos/nucapstone/tidemark/issues?state=all&per_page=100' \
   | grep -i '<pattern>'
 ```
 
-Both calls return the whole corpus in one shot, so a sweep that needs several patterns is worth redirecting to a scratch file once and grepping repeatedly.
+Both calls return the whole corpus in a single request, so a sweep that needs several patterns is worth redirecting to a scratch file once and grepping repeatedly.

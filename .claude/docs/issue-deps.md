@@ -7,7 +7,7 @@ GitHub's Issue Dependencies feature (*the **Mark as blocked by** UI introduced i
 - The feature is exposed only through GraphQL, not through the `gh issue` commands or any REST endpoint
 - The mutation is `addBlockedBy`, and `addIssueDependency` does not exist
 - Both `issueId` and `blockingIssueId` are GraphQL node IDs of the form `I_kwDO...` rather than issue numbers, so each edge needs a lookup query first
-- A timeline event a mutation leaves is permanent, only GitHub Support being able to remove it, so the wrong mutation leaves a permanent mark on the issue
+- A timeline event a mutation leaves is permanent, since only GitHub Support can remove it, so the wrong mutation marks the issue for good
 - Every mutation below reaches GitHub and waits for explicit approval per `CLAUDE.md` → Agent Authorization, so the edges for a batch of freshly filed specs are presented as one recipe and wired together on the go-ahead
 - Sub-issues are distinct from blocking, in that `addSubIssue` and `removeSubIssue` exist for parent-child roll-ups, which *Tidemark* does not use, so every prerequisite is a blocking relationship and `addSubIssue` is reached for only if the user explicitly requests roll-up tracking
 

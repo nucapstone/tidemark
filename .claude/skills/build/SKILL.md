@@ -5,7 +5,7 @@ disable-model-invocation: true
 argument-hint: <issue number, e.g. 12> [--polish]
 ---
 
-Arguments: **$ARGUMENTS**. The issue number is the non-flag positional argument. If `--polish` appears, run in **polish mode** (*see Mode Selection below*). Otherwise, run the full sequence from Step 1.
+Arguments: **$ARGUMENTS**, where the issue number is the non-flag positional argument, `--polish` runs the polish mode below, and anything else runs the full sequence from Step 1.
 
 Paths for this issue:
 
@@ -33,17 +33,17 @@ The user invokes this skill in response to one of their canonical opener shapes:
 What the opener implies, even when unsaid:
 
 1. Read `CLAUDE.md` and every memory before touching code
-2. Read `.claude/docs/python-style.md` *scrupulously*, since that word recurs in their kickoffs and sets the bar
+2. Read `.claude/docs/python-style.md` *"scrupulously"*, since that word recurs in their kickoffs and sets the bar
 3. Run `/style` after the code lands
 4. Run `/tighten` for multiple rounds, going deeper each time, until a round's whole yield leaves the code unchanged, per Critical Rule 13
-5. Skip drafting a written plan unless the spec is genuinely ambiguous, because the task list from Step 1 *is* the plan
+5. Skip drafting a written plan unless the spec is genuinely ambiguous, because the task list from Step 1 serves as the plan
 6. Skip asking for permission to start, since the task list itself serves as the request
 
 The most common follow-up turn after a tightening round arrives verbatim:
 
 > *"Repeat the process and search even more aggressively for compacting idioms. Assume we missed some existing method/object/call pattern from our packages with every snippet of logic. Don't try to add minimal helpers, try to find primitives we overlooked."*
 
-Treat **3 tightening rounds** as the *floor* rather than the ceiling, with the loop continuing while a round still changes code, per Critical Rule 13.
+Treat **3 tightening rounds** as the floor rather than the ceiling, with the loop continuing while a round still changes code, per Critical Rule 13.
 
 ---
 
@@ -55,11 +55,11 @@ These rules supersede the procedure below wherever the two conflict.
 
 2. Every fact and every choice is verified, meaning a threshold, a search radius, a datum transform, a tide correction, and a model choice each trace to a source a student could have found and nothing is composed to fill a gap. A choice that advances the research is cited, framed as research rather than asserted as domain knowledge, and checked in order against the class materials read off `nucapstone/fall-2026`, the official documentation of the library or the data product that owns the technique (*the SWOT product description documents, the NOAA CO-OPS datum pages, the NGS geoid model pages*), and a reputable paper, each verified to say what is claimed. The class's own policy reads *"Don't trust; verify"* and *"Own what you submit"*, and the user has to walk the instructor and the stakeholder through every line.
 
-3. Present tightening findings before applying them, because every tightening round ends with a numbered list of findings rendered in the response body, and *approval comes first*. Raise that approval through an `AskUserQuestion` modal rather than waiting for typed text, following the shape in **The Approval Modal** below, so the common case clears on a single Enter and the freeform replies the user has always used (*"All but #3", "Yes to both"*) arrive through the modal's auto *"Other"* option. Never apply a finding before the findings list has rendered and the modal has returned a selection. Applying findings before showing them is the most charged failure mode in the project, captured in a past transcript as *"lol did you fucking apply them and then show them to me afterward?"*
+3. Present tightening findings before applying them, because every tightening round ends with a numbered list of findings rendered in the response body, and approval comes before any edit. Raise that approval through an `AskUserQuestion` modal rather than waiting for typed text, following the shape in **The Approval Modal** below, so the common case clears on a single Enter and the freeform replies the user has always used (*"All but #3", "Yes to both"*) arrive through the modal's auto *"Other"* option. Never apply a finding before the findings list has rendered and the modal has returned a selection. Applying findings before showing them is the most charged failure mode in the project, captured in a past transcript as *"lol did you fucking apply them and then show them to me afterward?"*
 
 4. No autonomous staging or commits, whereas routine local work (*editing files, running tests, `uv sync`, `mise ci`, a fetch task*) proceeds without approval. `git add`, `git commit`, and anything that touches GitHub state require explicit approval per `CLAUDE.md` → Agent Authorization.
 
-5. Apply the style guides as you write, so `.claude/docs/python-style.md`, `.claude/docs/code-comments.md`, `.claude/docs/plotting.md`, and `.claude/docs/writing-style.md` govern each line as it is written and `mise format` settles mechanical form, whereas the vertical alignment and the singleton rule the formatter gives the Python are kept by hand in the project's TOML, YAML, and bash frontmatter. The Step 11 `/style` cross-check is a *safety net* rather than the first line of defense.
+5. Apply the style guides as you write, so `.claude/docs/python-style.md`, `.claude/docs/code-comments.md`, `.claude/docs/plotting.md`, and `.claude/docs/writing-style.md` govern each line as it is written and `mise format` settles mechanical form, whereas the vertical alignment and the singleton rule the formatter gives the Python are kept by hand in the project's TOML, YAML, and bash frontmatter. The Step 11 `/style` cross-check is a safety net rather than the first line of defense.
 
 6. Read every figure and every table the build writes before the README or a `docs/` page quotes it, always opening the rendered image under `docs/figures/` and confirming the picture supports the claim. Never chain a figure task into a commit blindly. A figure rendering output the round did not intend is a finding about the implementation rather than an artifact to commit.
 
@@ -71,9 +71,24 @@ These rules supersede the procedure below wherever the two conflict.
 
 10. Drop one-bullet commit-message bodies, so a draft body landing on exactly one bullet folds that detail into a more descriptive title and ships title-only, since the lone bullet just restates the title at slightly more depth, the same rule `.claude/skills/commit/SKILL.md` carries.
 
-11. Doubt every empty result *immediately*, because a round, pass, or dispatched subagent that comes back with zero findings is never trusted on the first sweep. Re-run it at once with sharper cross-file and cross-function scrutiny, re-deriving the roster, re-reading every file in full, and assuming a missed primitive or duplicated shape hides in a snippet the first sweep skimmed across a function or module boundary. A pass counts as converged only after a second scrupulous run also returns empty. This binds the skill's own passes and every `Explore` or `general-purpose` subagent prompt alike, because agents over-trust a clean first sweep exactly where the skill must not.
+11. Doubt every empty result at once, because a round, pass, or dispatched subagent that comes back with zero findings is never trusted on the first sweep. Re-run it at once with sharper cross-file and cross-function scrutiny, re-deriving the roster, re-reading every file in full, and assuming a missed primitive or duplicated shape hides in a snippet the first sweep skimmed across a function or module boundary. A pass counts as converged only after a second scrupulous run also returns empty. This binds the skill's own passes and every `Explore` or `general-purpose` subagent prompt alike, because agents over-trust a clean first sweep exactly where the skill must not.
 
-12. Run every round and step in sequence, and never let a search substitute for them. Phase A, Rounds 1 / 2 / 3, every further round until the loop stops per Critical Rule 13, cruft pass 2, the primitive round, the decomposition round, the config round, the `/style` and writing-style cross-checks, the coverage audit, and the content review are each their own present-then-approve pass, run one at a time against a freshly re-derived roster. Never collapse, batch, reorder, or skip them, and never jump ahead to a later step on the presumption an earlier one is a no-op. A `Workflow`, an `Explore` fan-out, or any single comprehensive search is a search aid that feeds at most one round, leaving every remaining round to still run on its own afterward. Running one exhaustive sweep and treating the round sequence as satisfied is a hard violation ranking beside applying-before-presenting, and it is the exact improvisation the user has flagged more than once. When unsure whether a round applies, run it and report the actual result rather than reasoning it away. The tells that the sequence collapsed are a batch `TaskUpdate` moving more than one round-task to `completed` in a single message, and a claim that *"X already ran during Y, so that pass is covered"*, wherein `mise ci` or one `/tighten` is offered to discharge a named pass, because the rounds are different lenses rather than re-looks at one surface and a prediction that a pass will be empty is the signal to run it.
+12. Run every round and step in sequence, and never let a search substitute for them. Each pass below is its own present-then-approve pass, run one at a time against a freshly re-derived roster:
+
+    - Phase A
+    - Rounds 1, 2, and 3
+    - Every further round until the loop stops per Critical Rule 13
+    - Cruft pass 2
+    - The primitive round
+    - The decomposition round
+    - The config round
+    - The `/style` and writing-style cross-checks
+    - The coverage audit
+    - The content review
+
+    Never collapse, batch, reorder, or skip them, and never jump ahead to a later step on the presumption an earlier one is a no-op. A `Workflow`, an `Explore` fan-out, or any single comprehensive search is a search aid that feeds at most one round, leaving every remaining round to still run on its own afterward. Running one exhaustive sweep and treating the round sequence as satisfied is a hard violation ranking beside applying-before-presenting, and it is the exact improvisation the user has flagged more than once. When unsure whether a round applies, run it and report the actual result rather than reasoning it away.
+
+    Two tells say the sequence collapsed. The first is a batch `TaskUpdate` moving more than one round-task to `completed` in a single message. The second is a claim that *"X already ran during Y, so that pass is covered"*, wherein `mise ci` or one `/tighten` is offered to discharge a named pass, because the rounds are different lenses rather than re-looks at one surface, and a prediction that a pass will be empty is the signal to run it.
 
 13. Stop the tightening loop on yield rather than on zero, so Rounds 1 through 3 always run, every round after them runs while the previous round changed code, and the loop ends at the first round whose entire yield sits below the code-changing threshold, covering a docstring or README wording change, a departure-note paragraph, a figure caption, and anything else that leaves every Python statement as it stood. That round still runs in full, still renders its findings, and still gates through the consolidated cosmetic gate Critical Rule 14 describes, and it is simply the last one.
 
@@ -111,7 +126,7 @@ Polish-mode warm-up, before the first pass: `cd` into the worktree, run `git sta
 
 ## Step 1: Create the Task List
 
-Before reading anything, create a `TaskCreate` task list mirroring the steps below. This list orients the buildout and gives the user a live view of progress. Mark each task `in_progress` as you start it and `completed` *immediately* on finish. Never batch completions.
+Before reading anything, create a `TaskCreate` task list mirroring the steps below. This list orients the buildout and gives the user a live view of progress. Mark each task `in_progress` as you start it and `completed` as it finishes, never in a batch.
 
 Every item below is mandatory and lands in the list as its own task, with no consolidation, merging, or omission. Each one gets checked off and is considered at minimum, even when the step proves a no-op for this issue. A step that does not apply (*the canonicality probe on a pure refactor, the docs scan on a build-only change*) is still surfaced and marked `completed` with a one-line note on why it came back empty, rather than silently skipped. Use the parenthetical short name on each line as that task's `subject` so the list reads familiarly across runs, keeping the fuller wording as the task body.
 
@@ -121,7 +136,7 @@ The list must include, in order:
 2. Read the issue spec, every depended-on spec, `CLAUDE.md`, every memory file, `.claude/docs/python-style.md`, in-scope source files, and recent merged PRs in the same area (*short name: Read context*)
 3. Run a canonicality probe across the class materials, the product and library documentation, and the literature for each technique the spec calls for, sourcing the citation each choice will carry (*short name: Canonicality probe*)
 4. Hunt installed primitives in pandas, numpy, scipy, xarray, pyproj, earthaccess, and erddapy for every shape the spec calls for, verifying each signature against the locked version (*short name: Hunt primitives*)
-5. Resolve ambiguities by surfacing only the spec questions that genuinely need a the user decision, letting everything else proceed on default (*short name: Resolve ambiguities*)
+5. Resolve ambiguities by surfacing only the spec questions that genuinely need the user's decision, letting everything else proceed on default (*short name: Resolve ambiguities*)
 6. Implement, writing code against the approved direction one function and one test at a time while applying the style guides as the lines land and absorbing mid-flight scope additions into the same buildout (*short name: Implement*)
 7. Write tests through `pytest` modules under `tests/`, `pytest.mark.parametrize` for the case tables, and a coverage exclusion only where a network call or a credential prompt cannot be exercised (*short name: Write tests*)
 8. Run Phase A cruft pass 1, inventorying scratch artifacts, unused imports, unused dependencies, and orphan helpers before tightening begins (*short name: Cruft pass 1*)
@@ -140,7 +155,7 @@ The list must include, in order:
 21. Land the `docs/` and README updates the change needs, meaning the page that describes the method or the figure the change produced, and scan the README for a task, a path, or a claim the change made stale (*short name: Docs + README scan*)
 22. Run the content review over every page, docstring, and configuration description the build wrote, reading them against the precedent the repository already carries (*short name: Content review*)
 23. Present the completion summary, raise the **Proceed** modal, and on approval invoke `/commit` via the `Skill` tool, passing build-side context (*running departure note, test-count delta, figure roster*) as args so the commit skill drafts and lands the commit (*short name: Proceed → /commit*)
-23. Raise the second **Proceed** modal and, on approval, invoke `/deliver $ARGUMENTS` to prove the clone, produce the PR draft, and walk the publish recipe, marking the task complete with a one-line note when the user chooses **Stop here** (*short name: Proceed → /deliver*)
+24. Raise the second **Proceed** modal and, on approval, invoke `/deliver $ARGUMENTS` to prove the clone, produce the PR draft, and walk the publish recipe, marking the task complete with a one-line note when the user chooses **Stop here** (*short name: Proceed → /deliver*)
 
 If `git -C ~/Documents/Projects/tidemark/.bare worktree list` has no entry whose branch starts with `$ARGUMENTS/`, create the worktree before proceeding to Step 2:
 
@@ -162,9 +177,9 @@ Read in parallel:
 
 3. Every memory file in this project's auto-memory directory under `~/.claude/projects/`, which is what this item exists for, the one-line index hiding the nugget each body carries. Skip `MEMORY.md` itself and skip `CLAUDE.md`, both arriving with the session context already, and read `CLAUDE.md` in full here only where it is absent. Do not skip the memories.
 
-4. `.claude/docs/python-style.md` at the parent level (*`../../.claude/docs/` from inside a worktree*), *scrupulously*, plus `.claude/docs/code-comments.md`, `.claude/docs/plotting.md` when the work draws a figure, `.claude/docs/reproducibility.md` when the work adds a fetch or a task, and `.claude/docs/taxonomy.md` when the work names a module, a subcommand, a task, or a label.
+4. `.claude/docs/python-style.md` in the worktree, *"scrupulously"*, plus `.claude/docs/code-comments.md`, `.claude/docs/plotting.md` when the work draws a figure, `.claude/docs/reproducibility.md` when the work adds a fetch or a task, and `.claude/docs/taxonomy.md` when the work names a module, a subcommand, a task, or a label.
 
-5. The class guidance and the LLM policy, read off GitHub with `gh api repos/nucapstone/fall-2026/contents/docs/guidance.md --jq '.content' | base64 -d` and the same for `docs/llm-policy.md`, per `.claude/docs/classroom.md`, since the guidance names the reproducibility bar every deliverable is graded on.
+5. The class guidance and the LLM policy, read off GitHub with `gh api repos/nucapstone/fall-2026/contents/docs/guidance.md --jq '.content' | base64 -d` and the same for `docs/llm-policy.md`, since the guidance names the reproducibility bar every deliverable is graded on.
 
 6. Two recent merged PRs in the same surface area (*find them with `git log --oneline main -20` or `gh pr list --repo nucapstone/tidemark --state merged --search "<topic>"`*). These serve as templates for tone, bullet shape, and structure.
 
@@ -199,7 +214,7 @@ The user routinely adds scope mid-build, so absorb the addition into the current
 
 ## Step 7: Test
 
-Every function lands with the test that pins it, and the suite runs through `mise test` as the code lands, with `mise coverage` showing the lines the tests never reach. A case table takes `pytest.mark.parametrize` so a failure names the input that broke, a fixture under `tests/` carries a small synthetic frame or dataset rather than a download, and a network call against NASA Earthdata or an ERDDAP server sits behind a function the tests replace so the suite runs offline. Where a branch genuinely cannot be exercised (*a credential prompt, a platform-specific path*), mark it with a coverage exclusion and name the constraint in the running departure note, because the project gates coverage at **95%** on the project total through `fail_under` and the headroom exists so a hard-to-test branch never forces a contrived test.
+Every function lands with the test that pins it, and the suite runs through `mise test` as the code lands, with `mise coverage` showing the lines the tests never reach. A case table takes `pytest.mark.parametrize` so a failure names the input that broke, a fixture under `tests/` carries a small synthetic frame or dataset rather than a download, and a network call against NASA Earthdata or an ERDDAP server sits behind a function the tests replace so the suite runs offline. Where a branch genuinely cannot be exercised (*a credential prompt, a platform-specific path*), mark it with a coverage exclusion and name the constraint in the running departure note, because the project gates coverage at **95%** on the project total through `fail_under` per `.claude/docs/testing.md` → Coverage Targets, and the headroom exists so a hard-to-test branch never forces a contrived test.
 
 ---
 
@@ -209,19 +224,19 @@ Before any tightening, inventory the dead code so the tightening rounds focus on
 
 ## Tightening Rounds, General Operating Mode
 
-Every findings-driven pass in this skill, the tightening rounds, Phase A, Steps 10a through 10d, the cross-checks, and the coverage audit alike, runs adversarially. Open each one presuming the buildout ran fast and left its residue throughout, hand-rolling machinery a library already provides, skipping compactions the language offers, and leaving duplication behind in the rush. The presumption holds regardless of who wrote the code, and it binds hardest when the implementer was this same session, because an agent doubts its own fresh lines least of all. A pass's job is to locate those defects rather than to confirm the work holds up, so read each file asking where the missed primitive hides instead of whether anything jumps out. An empty findings list is a claim about the search rather than a fact about the code, which is why Critical Rule 11 requires a second scrupulous pass of it. A round hunts wide enough to present a substantial batch in one gate, around **fifteen** meaningful findings across code, tests, figures, and docs together, rather than trickling one or two per gate and repeating the round, because each gate costs the user a reply and a two-finding round bills the same attention as a fifteen-finding one while delivering an eighth of the work, with the per-finding bar unchanged.
+Every findings-driven pass in this skill, the tightening rounds, Phase A, Steps 10a through 10d, the cross-checks, and the coverage audit alike, runs adversarially. Open each one presuming the buildout ran fast and left its residue throughout, hand-rolling machinery a library already provides, skipping compactions the language offers, and leaving duplication behind in the rush. The presumption holds regardless of who wrote the code, and it binds hardest when the implementer was this same session, because an agent doubts its own fresh lines least of all. A pass's job is to locate those defects rather than to confirm the work holds up, so read each file asking where the missed primitive hides instead of whether anything jumps out. An empty findings list is a claim about the search rather than a fact about the code, which is why Critical Rule 11 requires a second scrupulous pass of it. A round hunts wide enough to present a substantial batch in one gate, around **fifteen** meaningful findings across code, tests, figures, and docs together, rather than trickling one or two per gate and repeating the round, because each gate costs the user a reply and a two-finding round costs the user the same reply as a fifteen-finding one while delivering an eighth of the work, with the per-finding bar unchanged.
 
 **Three rounds is the floor** rather than the ceiling. Every round and pass named below is mandatory and runs as its own present-then-approve pass, so never collapse the sequence into one sweep, never batch several rounds into a single presentation, and never let a `Workflow` or `Explore` fan-out stand in for the sequence, since a fan-out feeds at most one round and the next round still runs on its own.
 
-Rounds have two progression dimensions, and the right dimension depends on the change's shape. For a narrow change touching a handful of modules, rounds run *depth-progressively*, in that Round 1 covers the surface, Round 2 reaches deeper, and Round 3 hunts corner cases. Steps 8 through 10 below name each depth's lens. For a wide change touching many modules across subpackages, rounds run *scope-progressively*, in that Round 1 runs within each module, Round 2 between sibling modules in a subpackage, Round 3 within each subpackage, Round 4 across subpackage boundaries, and Round 5 across the whole package. The discipline below stays consistent across both dimensions.
+Rounds have two progression dimensions, and the right dimension depends on the change's shape. For a narrow change touching a handful of modules, rounds run depth-progressively, in that Round 1 covers the surface, Round 2 reaches deeper, and Round 3 hunts corner cases. Steps 8 through 10 below name each depth's lens. For a wide change touching many modules across subpackages, rounds run scope-progressively, in that Round 1 runs within each module, Round 2 between sibling modules in a subpackage, Round 3 within each subpackage, Round 4 across subpackage boundaries, and Round 5 across the whole package. The discipline below stays consistent across both dimensions.
 
 Each round runs through the same sub-steps:
 
 1. Re-derive the file roster from scratch with `git diff --name-only main`, filtering to `.py$` for code work and widening the filter (*or removing it entirely*) when `docs/` pages, task files, or the README sit in the pending diff. Never rely on the previous round's roster, because Round 1's edits change which files matter.
-2. Read every in-scope file in full. Diffs alone are not enough.
+2. Read every in-scope file in full, since a diff alone leaves the surrounding code unread.
 3. Present findings as a numbered list, and list only the findings you would recommend applying. Drop every finding you would lean toward skipping rather than surfacing it with a skip recommendation attached, because a list padded with items the reviewer has to reject wastes their attention. A genuine fork, wherein two apply-sets are both defensible, still earns its place as a modal option per **The Approval Modal**, whereas a finding already judged not worth applying never reaches the list. Calibrate the change block per finding, so that under ~8 changed lines a fenced ```diff``` block lets the `+` / `-` markers land the exact edit, and a larger structural rewrite takes a native ```python fenced block showing the After state with a short prose lead naming what was removed. Do not apply anything yet.
 4. Raise an `AskUserQuestion` approval modal carrying the selection, per **The Approval Modal** below, following its message-then-nudge-then-modal sequence so the findings from sub-step 3 are on screen before the modal opens.
-5. Apply the approved set, run `mise format` over the touched files and `mise test`, re-run any figure task the touched code serves and re-read its image, re-derive the roster, and open the next pass in the same turn, per **Only a Findings List Stops the Turn** below.
+5. Apply the approved set, run `mise format` over the touched files and `mise test`, re-run any figure task the touched code serves and re-read its image, re-derive the roster, and open the next pass in the same turn, per **What Stops a Turn** below.
 
 When a round produces **8 or more findings**, or when the question is judgment-shaped (*"are these primitives genuinely better, or is the current code already idiomatic?"*), reach for a **multi-agent fan-out**, spawning 2 or 3 `general-purpose` or `Explore` subagents in parallel, each independently weighing the findings against the same installed-primitive lens, then aggregate the consensus. Surface disagreements rather than averaging them.
 
@@ -229,13 +244,13 @@ The same sub-step discipline applies to **Phase A** and to **Steps 10a, 10b, 10c
 
 Never claim the tightening has *"reached the floor"*, *"hit primitive surface"*, exhausted *"real wins"*, or *"we're done"*. Subsequent passes always find more, and the user has flagged this overclaim repeatedly. Report the findings (*or the empty list*) for the current round and stop, letting the user's trigger or silence decide whether further rounds are warranted.
 
-### Only a Findings List Stops the Turn
+### What Stops a Turn
 
-A pass owes the user a turn boundary when it produces findings that need a selection, and never otherwise. Every other pass reports what it did and the next pass opens in the same turn, so a run moves from Phase A to `/commit` through as few stops as the findings themselves require.
+A pass stops the turn only when it produces findings that need a selection, and never otherwise. Every other pass reports what it did and the next pass opens in the same turn, so a run moves from Phase A to `/commit` through as few stops as the findings themselves require.
 
 The passes that end a turn are the ones raising the approval modal over a non-empty findings list, plus the two **Proceed** modals in Step 14 and the worktree-creation recipe in Step 1. The passes that do not, and that must therefore chain straight into the next one, cover a round returning zero findings after its doubted second sweep, a round whose whole apply-set the user already approved and which has finished applying and verifying it, and any sub-skill applying its own fixes as it reads, which is what `/style` does under every mode.
 
-The failure this rule names is ending a turn on a report that needs no selection. Writing *"moving to the decomposition round"* and stopping, or posting a `/style` summary and waiting, both bill the user a turn to say *"continue"* and gain nothing, and they have flagged it more than once. The report still gets written in full, because every pass posts its own result and the one-pass-per-message discipline from Critical Rule 12 holds. What changes is that the message ends the *pass* rather than the *turn*, with the next pass's first tool call following it.
+The failure this rule names is ending a turn on a report that needs no selection. Writing *"moving to the decomposition round"* and stopping, or posting a `/style` summary and waiting, both cost the user a turn to say *"continue"* and gain nothing, and they have flagged it more than once. The report still gets written in full, because every pass posts its own result and the one-pass-per-message discipline from Critical Rule 12 holds. What changes is that the message ends the pass rather than the turn, with the next pass's first tool call following it.
 
 ### The Approval Modal
 

@@ -138,3 +138,12 @@ def test_files_denies_a_notebook_anywhere(
         Payload.edit(checkout.root / "nb.ipynb", tool).verdict(),
         Payload.edit(scratch / "draft.ipynb", tool).verdict()
     ) == (denial, denial)
+
+
+@mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])
+def test_files_adds_nothing_for_a_payload_naming_no_path(tool: str):
+    """
+    Pins that a call carrying neither a file path nor a notebook path takes
+    no advisory, whichever tool sent it.
+    """
+    assert Payload.tool_call(tool, {}).verdict() == Verdict()
