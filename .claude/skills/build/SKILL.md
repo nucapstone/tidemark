@@ -153,7 +153,7 @@ The list must include, in order:
 19. Audit test coverage by walking each branch and behavioral surface of the new logic against the spec, surface gaps and borderline cases to the user, and apply the approved additions under `tests/` (*short name: Coverage audit*)
 20. Verify with `mise ci`, read the formatter's output verbatim, and prove the six-month rule from a fresh clone (*short name: Verify gate*)
 21. Land the `docs/` and README updates the change needs, meaning the page that describes the method or the figure the change produced, and scan the README for a task, a path, or a claim the change made stale (*short name: Docs + README scan*)
-22. Run the content review over every page, docstring, and configuration description the build wrote, reading them against the precedent the repository already carries (*short name: Content review*)
+22. Run the content review when the change adds a page under the repository's `docs/` or analysis prose, reading what it wrote against the precedent the repository already carries, and skip it otherwise (*short name: Content review*)
 23. Present the completion summary, raise the **Proceed** modal, and on approval invoke `/commit` via the `Skill` tool, passing build-side context (*running departure note, test-count delta, figure roster*) as args so the commit skill drafts and lands the commit (*short name: Proceed → /commit*)
 24. Raise the second **Proceed** modal and, on approval, invoke `/deliver $ARGUMENTS` to prove the clone, produce the PR draft, and walk the publish recipe, marking the task complete with a one-line note when the user chooses **Stop here** (*short name: Proceed → /deliver*)
 
@@ -332,9 +332,9 @@ Show the user the raw formatter output and the exact commands that produced it r
 
 Land the `docs/` updates the change needs, meaning the page that describes the method the change implemented or the figure it produced, written for the stakeholder and a general reader per `.claude/docs/docs-site.md`, and embed any new figure from `docs/figures/` with the paragraph that interprets it. Then scan `.github/README.md` for a task, a path, a layout entry, or a claim the change made stale, because the README is the reproduction contract the grader reads. Present the updates as a numbered list and raise the approval modal before writing them.
 
-## Step 13b: Content Review
+## Step 13b: Adjudicate the Claims
 
-Invoke `/review` via the `Skill` tool with the file roster as scope, so the pages, the docstrings, and the configuration field descriptions the build wrote are read against what the repository already states. The pass runs here rather than earlier because Step 13a is what lands the last of the prose, and it runs through a dispatched reader rather than in this session, since the session that wrote a sentence reads its own reasoning back into it.
+This step runs only where the change adds a page under the repository's `docs/` or analysis prose, since the review exists to hold new content against the precedent the repository already carries, and an infrastructure or tooling change skips it. Where it does apply, invoke `/adjudicate` via the `Skill` tool with the file roster as scope, so the pages, the docstrings, and the configuration field descriptions the build wrote are read against what the repository already states.
 
 The skill returns a disagreement for each pair of statements that cannot both be true or that tell different stories, and a gap in the account for each piece of the approach the repository describes without supplying the sentence a reader would expect next. It reaches no verdict, so present the returned list and raise the approval modal from here, wherein a finding whose resolution is a wording fix applies on approval and a finding whose resolution is a project decision goes back to the user with no edit and a line in the running departure note.
 

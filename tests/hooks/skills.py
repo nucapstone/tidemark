@@ -69,5 +69,5 @@ def test_skills_folder_holds_the_project_skills():
     than leaving the cases above to run over a shorter list.
     """
     assert {
-        "build", "cleanup", "commit", "deliver", "review", "style", "tighten"
+        "adjudicate", "build", "cleanup", "commit", "deliver", "style", "tighten"
     } <= set(SKILLS)

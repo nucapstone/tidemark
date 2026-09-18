@@ -55,9 +55,11 @@ A clean comparison does not skip Step 4, because a note earns its place on its o
 
 If any requirement was not met, stop and surface it to the user before proceeding. The PR is not ready.
 
-## Step 2a: Review the Content Against Precedent
+## Step 2a: Adjudicate the Claims
 
-Invoke `/review` via the `Skill` tool with the branch's changed files as scope, before the body is drafted, so the prose the PR is about to publish is read against what the repository already states. The pass runs through a dispatched reader rather than in this session, per that skill's Step 3.
+This step runs only where the branch adds a page under the repository's `docs/` or analysis prose, since the review exists to hold new content against the precedent the repository already carries. An infrastructure or tooling branch skips it, and `/build` → Step 13b applies the same test, so a change reviewed there is not reviewed again here.
+
+Where it does apply, invoke `/adjudicate` via the `Skill` tool with the branch's changed files as scope, before the body is drafted. The pass runs through a dispatched reader rather than in this session, per that skill's Step 3.
 
 Each returned disagreement then faces one further judgment this skill owns. A disagreement the branch took deliberately is a departure rather than a defect, so it becomes a candidate Implementation Note and enters the Step 4 roster, where it faces the same two tests every other candidate note faces and is dropped unless no Key Changes bullet can absorb it. A disagreement the branch did not intend is a defect to fix on the branch through `/commit` before the body is drafted, exactly as a Step 2 requirement that was not met is. A gap in the account is a page to write rather than a note to draft, so it lands under the repository's `docs/` or in the docstring the sentence belongs to.
 

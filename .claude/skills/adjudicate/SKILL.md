@@ -1,14 +1,29 @@
 ---
-name: review
-description: Adversarial content review of a tidemark worktree's prose, docstrings, and configuration against the precedent the repository already carries, reporting each disagreement and each gap in the account rather than reaching a verdict
+name: adjudicate
+description: Adjudicates the claims a tidemark change makes in documentation or analysis against the precedent the repository already carries, reporting each disagreement and each gap in the account rather than reaching a verdict. This is not a code review and never reports a defect, a correctness problem, a style finding, or a coverage gap. Runs only where a change adds or edits a page under the repository's `docs/`, a docstring that states an analytic choice, or analysis prose, and never on an infrastructure or tooling change
 argument-hint: <scope, e.g. "docs/index.md", "everything on 12/gauge-catalog", or "the whole tree">
 ---
 
-You are reviewing `tidemark` content against the precedent the repository already carries. The scope is the non-flag portion of: **$ARGUMENTS**
+You are adjudicating the claims a `tidemark` change makes against the precedent the repository already carries. The scope is the non-flag portion of: **$ARGUMENTS**
+
+A claim is a statement a reader takes as the project's position, meaning a pinned value, a name for a phenomenon, a notation, the shape of the estimator, or an account of what the comparison establishes. The one question this skill asks of each claim is whether the repository has already said something different. Nothing else is in scope.
+
+## This Is Not a Code Review
+
+The distinction is the whole point of the skill, and mistaking it produces a report the project already gets three other ways.
+
+| **This Skill Reports** | **It Never Reports** |
+|---|---|
+| A claim in the change that contradicts a claim the repository already carries | A defect, a crash, a wrong result, or a guard that misses a case |
+| A claim the repository's own account leaves unsupported | A hand-rolled shape a library already provides, which belongs to `/tighten` |
+| A name, notation, or pinned value the change uses differently from the pages | A docstring, comment, or formatting finding, which belongs to `/style` |
+| An account of a limitation the change states differently from a published page | An untested branch or a coverage gap, which belongs to the suite and its gate |
+
+A finding that names a line of code rather than a statement the project makes is outside this skill, however real it is, and it goes back to the caller as a note rather than into the report. Reading the diff for bugs is what a code review does, and running one here buries the two findings this pass exists to surface under a list nobody asked it for.
 
 The team runs agent sessions on this repository independently, and the drift this skill exists to catch is the kind no test and no formatter can see. A session pins a different product, calls a phenomenon by a new name, writes an expression in a second notation, reshapes the estimator, or tells a different story about what the comparison establishes and where it stops. Each of those reads fine on its own page and contradicts the page beside it, so the pages stop agreeing with each other, and the instructor, the stakeholder, and a teammate each meet a contradiction.
 
-Open the review presuming the content in scope was written without reading what the repository already says, because the session that wrote it had its own task in view and not the corpus. The job is to locate where the new content and the established content pull apart, so read every statement asking what the project has already said about it instead of scanning for whatever stands out. A sweep that returns nothing is a claim about the search rather than a fact about the content, so re-run it once against a freshly gathered corpus before reporting empty.
+Open the adjudication presuming the content in scope was written without reading what the repository already says, because the session that wrote it had its own task in view and not the corpus. The job is to locate where a new claim and an established claim pull apart, so read every statement asking what the project has already said about it instead of scanning for whatever stands out. A sweep that returns nothing is a claim about the search rather than a fact about the content, so re-run it once against a freshly gathered corpus before reporting empty.
 
 Any prose this skill produces follows `.claude/docs/writing-style.md` → Talking to the User, whereas a sentence it proposes for a page or a docstring is published prose and takes the full conventions.
 

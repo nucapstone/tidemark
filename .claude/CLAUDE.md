@@ -335,7 +335,7 @@ Each worktree is the repository:
 │   ├── hooks/          route.py, one module per hook, the modules they share, advice.toml
 │                       holding every advisory, the routes, and the path rules, and
 │                       command.scm holding the bash grammar query
-│   └── skills/         build · cleanup · commit · deliver · review · style · tighten
+│   └── skills/         adjudicate · build · cleanup · commit · deliver · style · tighten
 ├── .mise/
 │   ├── config.toml     Pins python and uv, routes every cache under .cache/ from [env],
 │                       declares under [doctor.checks] what mise doctor project runs, and
