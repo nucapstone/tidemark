@@ -121,11 +121,11 @@ When the implementation introduced code that is genuinely hard to test (*a netwo
 
 Before presenting the draft to the user, lint the PR body mechanically, then run the git-tracked cross-check for any path the lint cannot reach. Presume the draft carries one violation the lint will catch and one it cannot, so the cross-check runs even when the lint prints `clean`.
 
-1. Write the body to a scratch file outside the worktree with the section anchors composed from a variable, per the recipe at `.claude/docs/git-workflow.md` → Opening the PR, then run the lint on that file, which flags local-only path citations, em-dashes, semicolon connectives, and the banned words (*`footgun`, `namely`*) in one pass. A clean draft prints `clean` and exits zero, while every finding prints `<path>:line: kind -> snippet` and exits nonzero, so fix each one in the file before continuing:
+1. Write the body to a scratch file outside the worktree with the section anchors composed from a variable, per the recipe at `.claude/docs/git-workflow.md` → Opening the PR, then run the lint on that file, which checks what `.claude/docs/pr-template.md` → The Lint describes. A clean draft prints `clean` and exits zero, while every finding prints `<path>:line: kind -> snippet` and exits nonzero, so fix each one in the file before continuing:
 
 ```bash
 DRAFT=$(mktemp /tmp/tidemark-pr-body.XXXXXX)
-python3 ~/Documents/Projects/tidemark/.claude/skills/deliver/lint_public_draft.py "$DRAFT"
+mise run drafts:lint "$DRAFT"
 ```
 
 The same lint takes an unfiled spec's path (*`docs/unfiled/<slug>.md`*) when run by hand before that spec is filed as the GitHub issue body, and `-` reads a draft from stdin where no file exists yet.
@@ -138,7 +138,7 @@ git ls-files | grep -F <path>
 
 3. If any path is not in `git ls-files`, either inline the content the citation was carrying or rewrite the sentence to not need the citation.
 
-The lint already covers the unambiguous parent-level offenders (*`docs/unfiled/`, `docs/class/`, `docs/identity/`, and the `~/Documents/`, `~/.claude/`, and `/Users/` home or absolute paths*), skipping external URLs and runtime cache paths, so the `git ls-files` cross-check carries anything outside that set (*a bare `memory/` citation, an untracked in-repo path*). GitHub issue numbers (*`#3`, `#6`*) and tracked in-repo paths (*`src/tidemark/cli.py`, `pyproject.toml`, `.mise/config.toml`, `docs/index.md`, `.github/README.md`*) are fine.
+The lint already covers the unambiguous parent-level offenders (*`docs/unfiled/`, `docs/class/`, `docs/identity/`, and the `~/Documents/`, `~/.claude/`, and `/Users/` home or absolute paths*), skipping external URLs and runtime cache paths, so the `git ls-files` cross-check carries anything outside that set (*a bare `memory/` citation, an untracked in-repo path*). GitHub issue numbers (*`#3`, `#6`*) and tracked in-repo paths (*`src/tidemark/cli/login.py`, `pyproject.toml`, `.mise/config.toml`, `docs/index.md`, `.github/README.md`*) are fine.
 
 ## Step 7: Present the Publish Recipe
 

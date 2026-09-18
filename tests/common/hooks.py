@@ -1,82 +1,152 @@
 """
 Holds what the hook test modules share, meaning the repository root the
 hooks resolve, the hook package's folder, a scratch directory outside the
-checkout, one payload builder per hook event, and the probe that reads what
-the ledger lets through.
+checkout, and the `Payload` record that builds one Claude Code payload per
+hook event, reads it as the record every hook reads, and reports what the
+hooks make of it.
+
+A case names a payload rather than a hook, because `Payload.verdict` routes
+through the same table `hooks.route` reads, so a payload wired to the wrong
+module fails here rather than passing against a hook called directly.
 """
 
-from pathlib import Path
+from dataclasses import dataclass
+from functools   import cached_property
+from importlib   import import_module
+from pathlib     import Path
+from typing      import Self
 
-from hooks.protocol import Verdict, render
+from hooks.paths    import Checkout
+from hooks.protocol import Advice, Request, Verdict
 
-MAIN    = {"hook_event_name": "PreToolUse", "session_id": "s1"}
-ROOT    = Path(__file__).resolve().parents[2]
+ROOT    = Checkout.repository()
 PACKAGE = ROOT / ".claude" / "hooks"
 SCRATCH = Path("/tmp/tidemark-scratch.abc123")
 
 
-def bash(command: str, cwd: Path) -> dict:
+@dataclass(frozen=True)
+class Payload:
     """
-    Returns a `Bash` payload running `command` from `cwd`.
+    Holds one Claude Code hook payload beside the verdict the hook it routes
+    to returns for it.
     """
-    return tool_call("Bash", {"command": command}, cwd=str(cwd))
 
+    body: dict[str, object]
 
-def context(payload: dict, *keys: str) -> str | None:
-    """
-    Returns the context `render` adds for the advisories `keys`, or `None`
-    when it adds nothing.
-    """
-    reply = render(payload, Verdict(advice=keys))
-    return reply and reply["hookSpecificOutput"]["additionalContext"]
+    @cached_property
+    def request(self) -> Request:
+        """
+        Returns this payload read as the record every hook reads, so a case
+        exercises the same validation `hooks.route` runs.
+        """
+        return Request.model_validate(self.body)
 
+    @property
+    def route(self) -> str:
+        """
+        Returns the hook module `advice.toml` names for this payload's event
+        and tool.
+        """
+        return Advice.declared().routed(self.request)
 
-def edit(path: Path, tool: str) -> dict:
-    """
-    Returns an `Edit`, `Write`, or `NotebookEdit` payload for `path`.
-    """
-    field = "notebook_path" if tool == "NotebookEdit" else "file_path"
-    return tool_call(tool, {field: str(path)})
+    @classmethod
+    def bash(cls, command: str, cwd: Path) -> Self:
+        """
+        Returns a `Bash` payload running `command` from `cwd`.
+        """
+        return cls.tool_call("Bash", {"command": command}, cwd=str(cwd))
 
+    def context(self, *keys: str) -> str | None:
+        """
+        Returns the context this payload's reply adds for the advisories
+        `keys`, or `None` when it adds nothing.
 
-def session(source: str, *, identifier: str = "") -> dict:
-    """
-    Returns a `SessionStart` payload from `source`, carrying a session id
-    when `identifier` names one.
-    """
-    return {
-        "hook_event_name" : "SessionStart",
-        "source"          : source
-    } | ({"session_id": identifier} if identifier else {})
+        Args:
+            keys: The `[context]` keys the verdict carries.
+        """
+        reply = Verdict(advice=keys).reply(self.request)
 
+        return reply and reply["hookSpecificOutput"]["additionalContext"]
 
-def skill(name: str, *, args: str = "") -> dict:
-    """
-    Returns a `Skill` payload running the skill `name` with `args`.
-    """
-    return tool_call("Skill", {"args": args, "skill": name})
+    @classmethod
+    def edit(cls, path: Path, tool: str) -> Self:
+        """
+        Returns an `Edit`, `Write`, or `NotebookEdit` payload for `path`,
+        under the input field the named tool writes its path to.
+        """
+        written = "notebook_path" if tool == "NotebookEdit" else "file_path"
 
+        return cls.tool_call(tool, {written: str(path)})
 
-def slash(name: str, *, args: str = "", kind: str = "slash_command") -> dict:
-    """
-    Returns a `UserPromptExpansion` payload for typing `/name args`.
-    """
-    return {
-        "command_args"    : args,
-        "command_name"    : name,
-        "expansion_type"  : kind,
-        "hook_event_name" : "UserPromptExpansion",
-        "prompt"          : f"/{name} {args}"
-    }
+    @classmethod
+    def from_agent(cls, **fields: str) -> Self:
+        """
+        Returns the bare `PreToolUse` payload of one session's main agent,
+        beside any other top-level `fields` such as `agent_id`, so a ledger
+        case poses a second agent or a second session.
+        """
+        return cls({"hook_event_name": "PreToolUse", "session_id": "s1"} | fields)
 
+    def reply(self, verdict: Verdict) -> dict | None:
+        """
+        Returns the reply Claude Code reads for `verdict` under this
+        payload.
+        """
+        return verdict.reply(self.request)
 
-def tool_call(tool: str, tool_input: dict, **fields: str) -> dict:
-    """
-    Returns a `PreToolUse` payload calling `tool` with `tool_input`, beside
-    any other top-level `fields` such as `cwd`.
-    """
-    return {
-        "hook_event_name" : "PreToolUse",
-        "tool_input"      : tool_input,
-        "tool_name"       : tool
-    } | fields
+    @classmethod
+    def session(cls, source: str, *, identifier: str = "") -> Self:
+        """
+        Returns a `SessionStart` payload from `source`, carrying a session
+        id when `identifier` names one.
+        """
+        return cls(
+            {
+                "hook_event_name" : "SessionStart",
+                "source"          : source
+            } | ({"session_id": identifier} if identifier else {})
+        )
+
+    @classmethod
+    def skill(cls, name: str, *, args: str = "") -> Self:
+        """
+        Returns a `Skill` payload running the skill `name` with `args`.
+        """
+        return cls.tool_call("Skill", {"args": args, "skill": name})
+
+    @classmethod
+    def slash(cls, name: str, *, args: str = "", kind: str = "slash_command") -> Self:
+        """
+        Returns a `UserPromptExpansion` payload for typing `/name args`.
+        """
+        return cls(
+            {
+                "command_args"    : args,
+                "command_name"    : name,
+                "expansion_type"  : kind,
+                "hook_event_name" : "UserPromptExpansion",
+                "prompt"          : f"/{name} {args}"
+            }
+        )
+
+    @classmethod
+    def tool_call(cls, tool: str, tool_input: dict, **fields: str) -> Self:
+        """
+        Returns a `PreToolUse` payload calling `tool` with `tool_input`,
+        beside any other top-level `fields` such as `cwd`.
+        """
+        return cls(
+            {
+                "hook_event_name" : "PreToolUse",
+                "tool_input"      : tool_input,
+                "tool_name"       : tool
+            } | fields
+        )
+
+    def verdict(self) -> Verdict:
+        """
+        Returns the verdict the routed hook module returns for this payload,
+        recording every advisory it shows in the ledger, so a case reads
+        it once.
+        """
+        return import_module(f"hooks.{self.route}").run(self.request)

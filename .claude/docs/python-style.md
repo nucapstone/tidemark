@@ -8,7 +8,7 @@ Mechanical Python style in *Tidemark* is whatever `prose format` produces, so li
 
 | **Command** | **What It Does** |
 |---|---|
-| `mise check` | Reports every rewrite and lint finding over `src`, `tests`, and `.mise/tasks` without rewriting, and under GitHub Actions renders each as an annotation on the pull request, which is what the `🪻 Prose` row of `🌊 CI` shows |
+| `mise check` | Reports every rewrite and lint finding over `.claude`, `.mise/tasks`, `src`, and `tests` without rewriting, and under GitHub Actions renders each as an annotation on the pull request, which is what the `🪻 Prose` row of `🌊 CI` shows |
 | `mise format` | Applies the rewrites |
 | `mise format -- --diff` | Shows every rewrite the formatter would make without writing any of them |
 | `mise x -- uv run prose rules` | Lists every rule in pipeline order |
@@ -105,7 +105,7 @@ The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the 
 | Parameters are typed | Every parameter carries a type hint the app parses from, with a `Path` for a file, a `pd.Timestamp` parsed from a string for an instant, and a `dataclass` for a bundle of run settings, so a reader sees the contract in the signature |
 | Output is plain | A command prints what a reader pastes into the next step and writes files only under `data/` and `docs/figures/`, leaving rich tables and progress display to a later decision once a stage runs long enough to need one |
 
-The rejection contract is that any token list the app does not declare exits with status `1` and names the unknown command, which cyclopts enforces and its own suite tests, so `tests/cli.py` does not re-test it.
+The rejection contract is that any token list the app does not declare exits with status `1` and names the unknown command, which cyclopts enforces and its own suite tests, so `tests/cli/app.py` does not re-test it.
 
 ---
 

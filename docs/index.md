@@ -19,4 +19,4 @@ The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite m
 
 ## The Team
 
-*Tidemark* is the work of Emma Morse and James Parkington, advised by Philip Bogden at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), with Dr. Hannah Baranes of the Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/) as the stakeholder.
+*Tidemark* is the work of Kaylee Faherty, Emma Morse, and James Parkington, advised by Philip Bogden at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), with Dr. Hannah Baranes of the Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/) as the stakeholder.

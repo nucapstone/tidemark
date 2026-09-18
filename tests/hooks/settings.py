@@ -5,38 +5,32 @@ command, runs that command end to end through `/bin/sh` and `mise run
 that the mise config points the advisory ledger at the repository's cache.
 """
 
-from common.hooks import (
-    PACKAGE,
-    ROOT,
-    bash,
-    edit,
-    session,
-    skill,
-    slash,
-    tool_call
-)
-from importlib  import import_module
-from json       import dumps, loads
-from os         import environ
-from pathlib    import Path
-from pytest     import mark
-from subprocess import run as spawn
-from tomllib    import loads as from_toml
+from common.hooks import PACKAGE, Payload, ROOT
+from importlib    import import_module
+from json         import dumps, loads
+from os           import environ
+from pathlib      import Path
+from pytest       import mark
+from subprocess   import run as spawn
+from tomllib      import loads as from_toml
 
-from hooks.protocol import render
-from hooks.route    import ROUTES
+from hooks.protocol import Advice
 
 AMBIENT = dict(environ)
+ROUTES  = Advice.declared().routes
 COMMAND = 'mise -C "$CLAUDE_PROJECT_DIR" run --skip-tools hooks:hook || exit 1'
 SAMPLES = {
-    ("PreToolUse", "Bash")          : bash("git push --force", ROOT),
-    ("PreToolUse", "Edit")          : edit(ROOT / ".claude/CLAUDE.md", "Edit"),
-    ("PreToolUse", "EnterWorktree") : tool_call("EnterWorktree", {}),
-    ("PreToolUse", "NotebookEdit")  : edit(ROOT / "nb.ipynb", "NotebookEdit"),
-    ("PreToolUse", "Skill")         : skill("tighten", args="src/tidemark"),
-    ("PreToolUse", "Write")         : edit(ROOT / ".claude/docs/ci.md", "Write"),
-    ("SessionStart", "")            : session("startup"),
-    ("UserPromptExpansion", "")     : slash("deliver", args="12")
+    ("PreToolUse", "Bash")          : Payload.bash("git push --force", ROOT),
+    ("PreToolUse", "Edit")          : Payload.edit(ROOT / ".claude/CLAUDE.md", "Edit"),
+    ("PreToolUse", "EnterWorktree") : Payload.tool_call("EnterWorktree", {}),
+    ("PreToolUse", "NotebookEdit")  : Payload.edit(ROOT / "nb.ipynb", "NotebookEdit"),
+    ("PreToolUse", "Skill")         : Payload.skill("tighten", args="src/tidemark"),
+    ("PreToolUse", "Write")         : Payload.edit(
+        ROOT / ".claude/docs/ci.md",
+        "Write"
+    ),
+    ("SessionStart", "")            : Payload.session("startup"),
+    ("UserPromptExpansion", "")     : Payload.slash("deliver", args="12")
 }
 
 
@@ -48,7 +42,7 @@ def groups() -> list[tuple[str, dict]]:
     return [(event, group) for event, entries in wiring.items() for group in entries]
 
 
-def hook(payload: dict, *, launch: Path = ROOT) -> tuple[int, dict | None]:
+def hook(payload: Payload, *, launch: Path = ROOT) -> tuple[int, dict | None]:
     """
     Runs the routing command over `payload` through `/bin/sh` for a session
     launched in `launch`, and returns its exit status beside the reply it
@@ -63,7 +57,7 @@ def hook(payload: dict, *, launch: Path = ROOT) -> tuple[int, dict | None]:
         ["/bin/sh", "-c", COMMAND],
         capture_output = True,
         env            = AMBIENT | {"CLAUDE_PROJECT_DIR": str(launch)},
-        input          = dumps(payload),
+        input          = dumps(payload.body),
         text           = True,
         timeout        = 120
     )
@@ -72,16 +66,20 @@ def hook(payload: dict, *, launch: Path = ROOT) -> tuple[int, dict | None]:
 
 def test_every_hook_module_is_routed():
     """
-    Pins that the modules `ROUTES` names are the modules that expose `run`.
+    Pins that the modules `advice.toml` names are the modules that expose
+    `run`.
     """
     names   = [path.stem for path in PACKAGE.glob("*.py")]
     modules = {name for name in names if hasattr(import_module(f"hooks.{name}"), "run")}
-    assert (modules, set(SAMPLES)) == (set(ROUTES.values()), set(ROUTES))
+    assert (modules, set(SAMPLES)) == (
+        {route.module for route in ROUTES},
+        {(route.event, route.tool) for route in ROUTES}
+    )
 
 
 @mark.parametrize(
     "route",
-    sorted(ROUTES),
+    sorted((route.event, route.tool) for route in ROUTES),
     ids = lambda route: ":".join(filter(None, route))
 )
 def test_routing_command_replies_as_the_module_does(route: tuple[str, str]):
@@ -90,27 +88,24 @@ def test_routing_command_replies_as_the_module_does(route: tuple[str, str]):
     the routed module renders in process.
     """
     payload = SAMPLES[route]
-    assert hook(payload) == (
-        0,
-        render(payload, import_module(f"hooks.{ROUTES[route]}").run(payload))
-    )
+    assert hook(payload) == (0, payload.reply(payload.verdict()))
 
 
 def test_routing_command_stays_silent_for_an_unrouted_call():
     """
     Pins that a tool no module handles exits zero and prints nothing.
     """
-    assert hook(tool_call("Read", {})) == (0, None)
+    assert hook(Payload.tool_call("Read", {})) == (0, None)
 
 
 def test_settings_matchers_name_exactly_the_routed_tools():
     """
-    Pins the tool matcher to the tools `ROUTES` handles, and every other
+    Pins the tool matcher to the tools `advice.toml` routes, and every other
     event to no matcher at all.
     """
     matchers = {event: group.get("matcher", "") for event, group in groups()}
     assert (set(matchers.pop("PreToolUse").split("|")), set(matchers.values())) == (
-        {tool for event, tool in ROUTES if tool},
+        {route.tool for route in ROUTES if route.tool},
         {""}
     )
 
@@ -119,12 +114,11 @@ def test_settings_runs_one_command_for_every_routed_event():
     """
     Pins one group per routed event, each running the routing command.
     """
-    events = sorted({event for event, _ in ROUTES})
+    events = sorted({route.event for route in ROUTES})
     wired  = sorted(
-        (
-            event,
-            entry["command"]
-        ) for event, group in groups() for entry in group["hooks"]
+        (event, entry["command"])
+        for event, group in groups()
+        for entry in group["hooks"]
     )
     assert wired == [(event, COMMAND) for event in events]
 

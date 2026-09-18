@@ -59,13 +59,21 @@ UV_PYTHON_PREFERENCE         = "system"
 auto_install       = false
 lockfile_platforms = ["linux-x64", "macos-arm64", "macos-x64"]
 
+[tasks."drafts:lint"]
+description = "Lint a public-bound draft for local paths, banned marks, and banned words"
+env         = { PYTHONPATH = "{{config_root}}/.claude" }
+hide        = true
+run         = "uv run --exact --locked python -m drafts.lint"
+
 [tasks."hooks:hook"]
 description = "Route the Claude Code payload on stdin to its hook module"
 env         = { PYTHONPATH = "{{config_root}}/.claude" }
+hide        = true
 quiet       = true
 raw         = true
 run         = "uv run --no-sync --quiet python -m hooks.route"
 
 [tools]
+gh     = "2.101.0"
 python = "3.14.6"
 uv     = "0.12.13"

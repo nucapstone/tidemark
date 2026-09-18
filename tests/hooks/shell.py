@@ -4,23 +4,24 @@ finds, the wrappers it strips, the nested scripts it follows, and the files
 it reports as written.
 """
 
-from pytest import mark, param
+from pathlib import Path
+from pytest  import mark, param
 
-from hooks.shell import Git, git, parse
+from hooks.shell import Git, Script
 
 
 def test_parse_finds_a_command_substitution():
     """
     Pins that a command inside `$(...)` is found.
     """
-    assert ("git", "stash") in parse('echo "$(git stash)"').commands
+    assert ("git", "stash") in Script.parsed('echo "$(git stash)"').commands
 
 
 def test_parse_reads_a_heredoc_body_fed_to_cat_as_data():
     """
     Pins that a heredoc body fed to `cat` yields no command.
     """
-    script = parse("cat > notes.md <<'EOF'\ngit stash\nEOF")
+    script = Script.parsed("cat > notes.md <<'EOF'\ngit stash\nEOF")
     assert (script.commands, script.writes) == ((("cat",),), ("notes.md",))
 
 
@@ -28,7 +29,7 @@ def test_parse_splits_a_command_line_into_argument_vectors():
     """
     Pins one argument vector per simple command, in source order.
     """
-    assert parse("git -C /x push --force && ls -la").commands == (
+    assert Script.parsed("git -C /x push --force && ls -la").commands == (
         ("git", "-C", "/x", "push", "--force"),
         ("ls", "-la")
     )
@@ -42,22 +43,24 @@ def test_parse_follows_a_script_handed_to_a_shell(command: str):
     """
     Pins that a script handed to a shell or to `eval` is parsed in turn.
     """
-    assert ("git", "stash", "pop") in parse(command).commands
+    assert ("git", "stash", "pop") in Script.parsed(command).commands
 
 
 def test_parse_stops_following_nested_scripts_past_three_levels():
     """
     Pins the nesting limit, so a fourth `eval` is not followed.
     """
-    assert ("git", "stash") in parse("eval eval eval git stash").commands
-    assert ("git", "stash") not in parse("eval eval eval eval git stash").commands
+    assert ("git", "stash") in Script.parsed("eval eval eval git stash").commands
+    assert ("git", "stash") not in Script.parsed(
+        "eval eval eval eval git stash"
+    ).commands
 
 
 def test_parse_strips_wrappers_from_the_front_of_a_command():
     """
     Pins that assignments, `sudo`, `mise exec`, and `uv run` are removed.
     """
-    assert parse(
+    assert Script.parsed(
         "FOO=1 sudo -E mise x -- uv run --with pytest prose check"
     ).commands == (("prose", "check"),)
 
@@ -67,7 +70,7 @@ def test_parse_strips_each_wrapper(wrapper: str):
     """
     Pins that each wrapper in front of a command is removed.
     """
-    assert parse(f"{wrapper} git stash").commands == (("git", "stash"),)
+    assert Script.parsed(f"{wrapper} git stash").commands == (("git", "stash"),)
 
 
 @mark.parametrize(
@@ -136,7 +139,7 @@ def test_parse_reports_the_files_a_command_writes(
     """
     Pins the written files each file-writing shape reports.
     """
-    assert parse(command).writes == writes
+    assert Script.parsed(command).writes == writes
 
 
 @mark.parametrize(
@@ -144,17 +147,17 @@ def test_parse_reports_the_files_a_command_writes(
     [
         param(
             ("git", "-C", "a", "-c", "k=v", "--no-pager", "push", "origin"),
-            Git(args=("origin",), directory="a", subcommand="push"),
+            Git(args=("origin",), directory=Path("a"), subcommand="push"),
             id = "global-options"
         ),
         param(
             ("git", "-C", "a", "-C", "b", "status"),
-            Git(args=(), directory="a/b", subcommand="status"),
+            Git(args=(), directory=Path("a/b"), subcommand="status"),
             id = "C-after-C"
         ),
         param(
             ("git", "-C", "a", "-C", "/b", "status"),
-            Git(args=(), directory="/b", subcommand="status"),
+            Git(args=(), directory=Path("/b"), subcommand="status"),
             id = "absolute-C"
         ),
         param(
@@ -173,4 +176,4 @@ def test_git_splits_an_invocation_around_its_subcommand(
     """
     Pins the directory, subcommand, and arguments read from a `git` call.
     """
-    assert git(args) == expected
+    assert Git.from_argv(args) == expected

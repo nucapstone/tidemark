@@ -6,12 +6,19 @@ The repository is graded on whether a peer can reproduce its results from the co
 
 ```
 tidemark/
+├── .claude/            The project instructions, the agent references under docs/, the
+│                       skills, the draft lint and the prose rules it reads, the hook
+│                       modules each editing tool call runs through, and the advisory
+│                       table and grammar query they read
 ├── .github/            Workflows, the action manifest, the label registry, the release-notes
-│   │                   categories, and the rulesets
+│   │                   categories, the rulesets, the code owners, and the issue and
+│   │                   pull request templates a teammate filing in the browser starts from
 │   ├── README.md       About, aims, quickstart, data, layout, development, attribution
 │   └── CONTRIBUTING.md The path a unit of work takes from issue to weekly release
-├── .mise/              Tool pins, the cache environment, and the doctor checks in
-│                       config.toml, the lockfile, and the task tree under tasks/
+├── .gitattributes      Marks `uv.lock` and `.mise/mise.lock` generated so a diff collapses them
+├── .mise/              Tool pins, the cache environment, the doctor checks, and the hook
+│                       routing task in config.toml, the lockfile, and the task tree under
+│                       tasks/
 ├── .gitignore          The venv, .cache/, and everything under data/
 ├── CITATION.cff        The citation, its version, authors, and license
 ├── LICENSE.md          The MIT License text
@@ -36,13 +43,13 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 | `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, and the runtime dependencies |
 | `[project.scripts]` | `tidemark`, pointing at the cyclopts `App` in `tidemark.cli` |
 | `[project.urls]` | `Documentation`, `Homepage`, and `Repository`, the labels the [well-known project URLs](https://packaging.python.org/en/latest/specifications/well-known-project-urls/) specification normalizes |
-| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the total the `🌊 Pages` workflow publishes, `pyyaml` for the audit and its test, and `rich` for the suite's console, every one of which a task or a workflow runs through `uv run` |
+| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the total the `🌊 Pages` workflow publishes, `pyyaml` for the audit and its test, `rich` for the suite's console, and `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, every one of which a task or a workflow runs through `uv run` |
 | `[tool.coverage.report]` | `fail_under = 95`, the project gate `py:coverage` enforces, `precision = 2` so the gate compares the total to two decimals, and `show_missing` so a local run names the uncovered lines |
-| `[tool.coverage.run]` | Branch coverage over `src/tidemark`, with the data file under `.cache/coverage/` |
+| `[tool.coverage.run]` | Branch coverage over `.claude/hooks` and `src/tidemark`, with the data file under `.cache/coverage/` |
 | `[tool.hatch.build.targets.sdist]` | `only-include` naming the tracked top-level paths, so the archive carries the package, the tests, the hooks the tests import, the tasks, and the workflows without the caches or `data/` from any working tree. Hatchling adds the readme, the license, `pyproject.toml`, and `.gitignore` on its own |
 | `[tool.hatch.build.targets.wheel]` | The package path, so the editable install finds a namespace package |
 | `[tool.prose]` and `[tool.prose.imports]` | The formatter's target version and the first-party package name |
-| `[tool.pytest]` | The strict options, the registered marks, and the cache path, per `testing.md` |
+| `[tool.pytest]` | The strict options, the registered marks, the cache path, and `pythonpath` naming `.claude` so `hooks` imports without an install, per `testing.md` |
 
 A dependency lands as follows:
 
@@ -65,13 +72,16 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 | `py:format` | `mise format` | `prose format` over the same paths, forwarding flags such as `--diff` |
 | `py:test` | `mise test` | The suite, forwarding any further arguments to pytest |
 | `py:coverage` | `mise coverage` | The suite under coverage, failing below `fail_under` and forwarding any further arguments to pytest |
+| `py:total` | `mise total` | Prints the last coverage run's project total as the whole number the README badge reads |
 | `repo:audit` | `mise audit` | The parity, registry, gate, manifest, and task checks |
 | `repo:ci` | `mise ci` | `lock:check`, `py:check`, `py:coverage`, and `repo:audit` |
 | `data:catalog` | | `tidemark catalog`, which rebuilds the shipped station catalog, and reports its drift from the services under `--check` |
 | `data:clean` | | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | `data:login` | | `tidemark login`, which reads the Earthdata login from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc`, and saves the username and password typed at its prompt to `~/.netrc` |
-| `gha:cut`, `gha:summarize` | | The draft cut and the workflow summary, run by the workflows on the runner's own interpreter |
+| `gha:cut`, `gha:prune`, `gha:summarize` | | The draft cut, the superseded cache entries, and the workflow summary, run by the workflows on the runner's own interpreter |
 | `gha:labels`, `gha:rulesets` | | The label and ruleset registries applied to the repository, each a GitHub mutation that waits for approval |
+| `drafts:lint` | | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
+| `hooks:hook` | | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` so no shell sits between the event and the interpreter |
 
 - Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and points uv at the pinned interpreter only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv sync` builds the environment on a uv-managed interpreter and a bare `uv run pytest` writes `.hypothesis/` and `__pycache__/` beside the source
 - An operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks built first are the ones that shorten the local loop and the ones a workflow or a remote run calls, since a CI row and a laptop then run the same command

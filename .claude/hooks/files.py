@@ -4,16 +4,19 @@ in `hooks.paths`, denying a notebook and otherwise adding the advisory for
 the file's place in the workspace.
 """
 
-from pathlib import Path
-
-from hooks          import paths
-from hooks.protocol import Verdict
+from hooks.paths    import Checkout
+from hooks.protocol import Request, Verdict
 
 
-def run(payload: dict) -> Verdict:
+def run(request: Request) -> Verdict:
     """
     Returns the verdict for the file a file-editing payload names.
     """
-    tool = payload.get("tool_input", {})
-    path = tool.get("file_path") or tool.get("notebook_path")
-    return paths.rule(Path(path).resolve()) if path else Verdict()
+    path = request.arguments.written or request.arguments.notebook
+
+    if not path:
+        return Verdict()
+
+    checkout = Checkout()
+
+    return checkout.rule(checkout.resolve(request.cwd, path))

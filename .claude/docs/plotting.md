@@ -18,7 +18,7 @@ A single `plt.rcParams.update(...)` call in the shared module drives the look of
 | Background | Dark, the near black `#1a1a1a` | *The site's dark ground, and `savefig.facecolor` keeps it on the PNG the site embeds* |
 | Titles and axis labels | Literata, the project's body face, through `apply_serif` | *One serif across the page and the figure on it* |
 | Tick values, legend text, body text | Avenir Next, falling through Helvetica Neue, Helvetica, and Arial | *The macOS humanist sans-serif that pairs with Literata, with a chain that covers a reader's Linux machine* |
-| Categorical cycle | Toronto, Cashmere, Celadon, Ube, Chambray, Seacaller | *A cool hue beside a warm or a violet one, so adjacent series stay distinct* |
+| Categorical cycle | The order `visual-identity.md` → Categorical-Viz Order sets | *A cool hue beside a warm or a violet one, so adjacent series stay distinct* |
 | State colors | Eureka for a warning, Apricot for a failure or a rejected reading | *Kept out of the cycle so a series is never colored like an alarm* |
 | Default figure size | `(14, 8)` | *Single-panel charts inherit it, and grids and long time series set their own* |
 

@@ -2,11 +2,10 @@
 Pins that `hooks.worktree` denies every `EnterWorktree` call.
 """
 
-from common.hooks import ROOT, tool_call
+from common.hooks import Payload, ROOT
 from pytest       import mark
 
 from hooks.protocol import Verdict
-from hooks.worktree import run
 
 
 @mark.parametrize(
@@ -18,4 +17,6 @@ def test_worktree_denies_every_call(tool_input: dict):
     """
     Pins the denial whatever the call names.
     """
-    assert run(tool_call("EnterWorktree", tool_input)) == Verdict(deny="enter-worktree")
+    assert Payload.tool_call("EnterWorktree", tool_input).verdict() == Verdict(
+        deny = "enter-worktree"
+    )

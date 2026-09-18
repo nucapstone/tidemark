@@ -1,5 +1,7 @@
 abstract        : Tests whether SWOT satellite altimetry can set a coastal tide gauge's sensor elevation without a field survey, by comparing satellite water surface heights against the records of Maine's tide gauge network.
 authors:
+  - family-names : Faherty
+    given-names  : Kaylee
   - family-names : Morse
     given-names  : Emma
   - family-names : Parkington

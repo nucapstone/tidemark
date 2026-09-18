@@ -199,6 +199,7 @@ type(scope): concise description
 | Title | Lowercase after the prefix, encompassing and descriptive |
 | Body | A hyphenated list of thematic changes, each opening on a verb and capped near **15 words** counting a backticked token as one |
 | Bullet casing | Capitalized, unless the bullet opens with a backticked identifier (*`gh issue develop`*) or another lowercase-required token |
+| One bullet | Folds into a more descriptive title instead of standing alone, since the lone bullet only restates the title |
 | Left out of the body | Style-only fixes, doc-only updates, formatting tweaks |
 | Attribution | No co-author line and no Claude Code attribution |
 | Delivery | A single-quoted HEREDOC even for a title-only commit, because `-m "..."` treats a backtick as command substitution |
@@ -303,12 +304,12 @@ The imports near the top of this file pull `.claude/docs/writing-style.md` and `
 |---|---|
 | `.claude/settings.json` | Runs `mise -C "$CLAUDE_PROJECT_DIR" run --skip-tools hooks:hook \|\| exit 1` for every hook event, where `--skip-tools` skips mise's check of the global toolset before the task, about 40 ms of each call, and `\|\| exit 1` turns a failed hook into a non-blocking error rather than a block on every call it matches |
 | The `hooks:hook` task in `.mise/config.toml` | Puts `.claude` on the import path and runs `hooks.route` as a module, since the package is reached by path rather than installed |
-| `route.py` | Holds `main`, which passes each payload to the module that `ROUTES` names for its event and tool |
+| `route.py` | Holds `main`, which reads each payload as a `Request` and passes it to the module that `ROUTES` names for its event and tool |
 | `advice.toml` | Every advisory, every denial reason, and the ordered path rules, each written once |
 | `command.scm` | The tree-sitter query capturing each command, the destination of each writing redirection, and each heredoc body, in the format tree-sitter's own tooling reads |
-| `protocol.py` | Shows each advisory once per session and agent, and `session.py` clears the main agent's record when a session restarts after a compaction or a clear |
-| `shell.py` | Reads a `Bash` command through tree-sitter's bash grammar, so a quoted string, or a heredoc no shell reads, that names a denied command is not taken for running it |
-| `paths.py` | Resolves the repository root from the module's own location and matches a written file against the rules in `advice.toml`, so a file written through `Bash` gets the same advisory as one written through `Edit` |
+| `protocol.py` | Declares the records a hook works in as Pydantic models, meaning `Request` and the `Arguments` block inside it, which declare every field a hook reads off the payload beside the default each takes when Claude Code leaves it out, `Advice`, which validates the whole of `advice.toml` on the first read so a malformed entry fails there rather than as a missing key inside a running hook, `Verdict`, which renders its own reply, `Rule`, which matches one path pattern, and `Ledger`, which shows each advisory once per session and agent, with `session.py` clearing the main agent's record when a session restarts after a compaction or a clear |
+| `shell.py` | Reads a `Bash` command through tree-sitter's bash grammar into the `Script` and `Git` records, so a quoted string, or a heredoc no shell reads, that names a denied command is not taken for running it |
+| `paths.py` | Declares `Checkout`, which resolves the repository root from the module's own location beside the workspace above it, names the skills directory a skill brief sits under, expands a written word into an absolute path, and matches a written file against the rules in `advice.toml`, so a file written through `Bash` gets the same advisory as one written through `Edit`, and a test points its `repository` classmethod at a directory it owns exactly as `tests/conftest.py` points `Store.repository` |
 | `tests/hooks/` | A module per hook, plus the parser, ledger, advice, and settings checks, each case naming what its input must produce |
 
 After changing a hook, run `mise test` and `mise check` from the worktree, because a failing hook reports a non-blocking error and lets every call through unchecked. An edit to `.claude/settings.json` reaches running sessions at once, and an edit to a module, to `advice.toml`, or to `command.scm` reaches them on the next call, since the package is read out of the worktree rather than installed.
@@ -324,11 +325,14 @@ Each worktree is the repository:
 ├── CITATION.cff        The citation, its version, authors, and license audited against
 │                       the manifest's
 ├── LICENSE.md          The MIT License text, which the manifest and the citation name as MIT
+├── .gitattributes      Marks each lockfile generated so a diff collapses it
 ├── .gitignore          Every cache, .venv, data/ past .gitkeep, and a !.claude/ negation
 ├── .claude/
 │   ├── CLAUDE.md       You are here, loaded into every session as the project instructions
 │   ├── settings.json   The hook wiring, one mise run command per hook event
 │   ├── docs/           The reference files this file routes to
+│   ├── drafts/         rules.py, the marks and words every published sentence is held
+│                       to, and lint.py, which the drafts:lint task runs over a draft
 │   ├── hooks/          route.py, one module per hook, the modules they share, advice.toml
 │                       holding every advisory and path rule, and command.scm holding the
 │                       bash grammar query
@@ -346,8 +350,12 @@ Each worktree is the repository:
 │                       warm.yml (🌊 Warm)
 │   ├── actions/        provision/action.yml, the composite every CI row installs through
 │   ├── scripts/        templates/, one Jinja template per workflow's step summary
+│   ├── ISSUE_TEMPLATE/ spec.md and bug.md, the shapes a teammate filing in the
+│                       browser starts from, beside config.yml
 │   ├── README.md       The landing-page README, reaching its images through ../docs/assets/
+│   ├── CODEOWNERS      Who GitHub requests a review from
 │   ├── CONTRIBUTING.md The path a unit of work takes from issue to weekly release
+│   ├── PULL_REQUEST_TEMPLATE.md  The four house sections a hand-opened PR starts from
 │   ├── labels.toml     The label registry
 │   ├── release.yml     The release-notes categories
 │   └── rulesets/       main.json and tags.json
@@ -414,6 +422,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, run by the runner's own `python3`, and the step summary, rendered through `uv run --exact --script` from the templates under `.github/scripts/templates/` |
 | | `gha:labels`, `gha:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
+| | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` so no shell sits between the event and the interpreter |
 
 The GitHub-side plumbing under `gha/` takes no alias and surfaces only as `mise run gha:<name>`, a runner script taking a verb and a registry sync taking its registry's name. The tasks under `.mise/tasks/data/` take no alias either, since a full name such as `mise run data:clean` says what the task acts on. After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.

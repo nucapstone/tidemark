@@ -4,12 +4,11 @@ deny rule with the forms that must trip it and the look-alikes that must
 not, the commit advisory, and the path rule a written file reaches.
 """
 
-from common.hooks import ROOT, SCRATCH, bash
+from common.hooks import Payload, ROOT, SCRATCH
 from pathlib      import Path
 from pytest       import MonkeyPatch, mark, param
 
-from hooks          import paths
-from hooks.bash     import run
+from hooks.paths    import Checkout
 from hooks.protocol import Verdict
 
 DENIALS = [
@@ -353,7 +352,7 @@ def test_bash_denies_the_forbidden_forms(command: str, cwd: Path, deny: str):
     """
     Pins the `[deny]` key each forbidden command form returns.
     """
-    assert run(bash(command, cwd)) == Verdict(deny=deny)
+    assert Payload.bash(command, cwd).verdict() == Verdict(deny=deny)
 
 
 @mark.parametrize(("command", "cwd", "advice"), ADVISORIES)
@@ -366,7 +365,7 @@ def test_bash_returns_the_advisories_the_command_calls_for(
     Pins the `[context]` keys each allowed command returns, in display
     order.
     """
-    assert run(bash(command, cwd)) == Verdict(advice=advice)
+    assert Payload.bash(command, cwd).verdict() == Verdict(advice=advice)
 
 
 WORKSPACE = [
@@ -389,7 +388,7 @@ def test_bash_returns_the_advisory_for_a_file_above_the_checkout(
     Pins the advisory for a file a command writes into the untracked trees
     that sit beside a bare clone's worktrees.
     """
-    assert run(bash(command, workspace)) == Verdict(advice=advice)
+    assert Payload.bash(command, workspace).verdict() == Verdict(advice=advice)
 
 
 WORKSPACE_DENIALS = [
@@ -422,7 +421,9 @@ def test_bash_denies_a_command_reaching_shared_state_outside_the_checkout(
     fire for a command aimed outside this checkout, which is the only place
     that shared state can be reached from.
     """
-    assert run(bash(template.format(base=workspace), workspace)) == Verdict(deny=deny)
+    posed = Payload.bash(template.format(base=workspace), workspace)
+
+    assert posed.verdict() == Verdict(deny=deny)
 
 
 def test_bash_denies_through_a_symlinked_working_directory(
@@ -438,6 +439,5 @@ def test_bash_denies_through_a_symlinked_working_directory(
     real.mkdir()
     link = tmp_path / "link"
     link.symlink_to(real)
-    monkeypatch.setattr(paths, "root", lambda: real)
-    monkeypatch.setattr(paths, "workspace", lambda: None)
-    assert run(bash("git stash pop", link)) == Verdict(deny="stash")
+    monkeypatch.setattr(Checkout, "repository", classmethod(lambda cls: real))
+    assert Payload.bash("git stash pop", link).verdict() == Verdict(deny="stash")

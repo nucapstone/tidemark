@@ -1,13 +1,14 @@
 """
 Sets the example count on Hypothesis's built-in profiles, two hundred under
 the `ci` profile Hypothesis loads on a CI runner and twenty-five under
-`default`. Defines the fixtures the suite shares, where `answering` points a
-record's session at a stand-in that answers without a request, `data` points
-a `Store` at a directory the test owns, `load_task` imports a task script
-as a module, `shipped` points `stations.csv` at a copy the test owns,
-`snapshot` pins an expected output as a plain file under `fixtures/`, and
-`workspace` points the hooks' parent-level rules at a directory the test
-owns.
+`default`. Defines the fixtures the suite shares, where `answering` points
+a record's session at a stand-in that answers without a request, `checkout`
+returns the root the hooks resolve a written file against, `data` points a
+`Store` at a directory the test owns, `load_task` imports a task script as
+a module, `scratch` returns a directory outside every checkout, `shipped`
+points `stations.csv` at a copy the test owns, `snapshot` pins an expected
+output as a plain file under `fixtures/`, and `workspace` points the hooks'
+parent-level rules at a directory the test owns.
 
 Isolates each test from the machine running it by clearing the shell
 variables that would otherwise change a result, meaning the ones a console
@@ -24,6 +25,7 @@ collection hook turns into pytest-socket's `enable_socket` mark.
 """
 
 from collections.abc  import Callable
+from common.hooks     import SCRATCH
 from common.services  import Answered, Recorded
 from hypothesis       import settings
 from importlib.util   import module_from_spec, spec_from_file_location
@@ -33,6 +35,7 @@ from syrupy.assertion import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from types import ModuleType
 
+from hooks.paths             import Checkout
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.schemas import Fetched
 from tidemark.storage.cache  import Store
@@ -84,6 +87,25 @@ def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setattr(Catalog, "destination", classmethod(lambda cls: copy))
 
     return copy
+
+
+@fixture
+def checkout() -> Checkout:
+    """
+    Returns the checkout the hooks resolve a written file against, so a
+    hook case joins a relative path against one root rather than each module
+    deriving its own.
+    """
+    return Checkout()
+
+
+@fixture
+def scratch() -> Path:
+    """
+    Returns a directory outside every checkout, so a case can pose a file
+    that no repository rule and no parent-level rule matches.
+    """
+    return SCRATCH
 
 
 @fixture
@@ -170,9 +192,14 @@ def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
 @fixture
 def workspace(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     """
-    Points the hooks' parent-level rules at a directory the test owns and
-    returns it, so a case for the untracked trees beside a bare clone's
-    worktrees reads the same in a worktree and in a plain clone.
+    Points the hooks' `Checkout` at a worktree inside `tmp_path` and returns
+    the workspace above it, so a case for the untracked trees beside a bare
+    clone's worktrees reads the same in a worktree and in a plain clone.
     """
-    monkeypatch.setattr("hooks.paths.workspace", lambda: tmp_path)
+    monkeypatch.setattr(
+        Checkout,
+        "repository",
+        classmethod(lambda cls: tmp_path / "worktrees" / "24-slug")
+    )
+
     return tmp_path

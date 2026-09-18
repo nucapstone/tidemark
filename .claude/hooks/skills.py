@@ -4,33 +4,35 @@ it through the `Skill` tool or the user typed it as a slash command, which
 Claude Code reports through `UserPromptExpansion` with no tool call.
 """
 
-from re import fullmatch
-
-from hooks          import paths
-from hooks.protocol import Verdict
+from hooks.paths    import Checkout
+from hooks.protocol import Request, Verdict
 
 
-def name(payload: dict) -> str:
+def name(request: Request) -> str:
     """
     Returns the skill a payload runs, read from the `Skill` tool's input or
     from a slash command's name, and an empty string for an expansion that
     is not a slash command.
     """
-    if payload.get("hook_event_name") != "UserPromptExpansion":
-        return payload.get("tool_input", {}).get("skill", "")
-    if payload.get("expansion_type", "slash_command") != "slash_command":
+    if request.event != "UserPromptExpansion":
+        return request.arguments.skill
+    if request.expansion != "slash_command":
         return ""
-    return payload.get("command_name", "").lstrip("/")
+
+    return request.slash.removeprefix("/")
 
 
-def run(payload: dict) -> Verdict:
+def run(request: Request) -> Verdict:
     """
     Returns the skill advisory when the payload runs a project skill,
     meaning one carrying a `SKILL.md` under `.claude/skills/`, and no
     advisory for any other name.
     """
-    skill = name(payload)
-    if not fullmatch(r"[\w-]+", skill):
+    skill = name(request)
+
+    if not skill or not all(char.isalnum() or char in "-_" for char in skill):
         return Verdict()
-    brief = paths.root() / ".claude" / "skills" / skill / "SKILL.md"
+
+    brief = Checkout().skills / skill / "SKILL.md"
+
     return Verdict(advice=("skill",)) if brief.is_file() else Verdict()

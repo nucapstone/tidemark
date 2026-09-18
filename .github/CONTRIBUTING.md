@@ -33,6 +33,8 @@ The Quickstart in `.github/README.md` covers installing mise, the pinned interpr
 
 ## 🛰️ Picking Up an Issue
 
+Filing a new one in the browser starts from a template, where `Issue spec` opens on the problem and the change it needs and `Bug` arrives already carrying the bug label.
+
 1. Take an issue from the open milestone and assign yourself. One milestone is open at a time, named for the minor line the week's release opens (*`0.2` for the `0.2.0` release and any patch on it*).
 2. Confirm the issue carries at least one label from the registry below, since the release notes sort by them.
 3. Cut a branch from an up-to-date `main` named `N/two-or-three-terms` (*`12/gauge-catalog`, `31/swot-pass-finder`*).
@@ -72,7 +74,7 @@ type(scope): concise description
 | Type | `feat`, `fix`, `refactor`, `chore`, `docs`, or `test` |
 | Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`*) |
 | Title | Lowercase after the prefix, encompassing and descriptive |
-| Body | One hyphen bullet per thematic change, opening on a capitalized imperative verb, near fifteen words, never hand-wrapped |
+| Body | One hyphen bullet per thematic change, opening on a capitalized imperative verb unless it opens on a backticked identifier, near fifteen words counting a backticked token as one, never hand-wrapped |
 | One bullet | Folds into a stronger title instead of standing alone |
 | Attribution | No co-author line |
 
@@ -91,6 +93,8 @@ EOF
 ---
 
 ## 🪢 Opening a Pull Request
+
+GitHub pre-fills the body from `.github/PULL_REQUEST_TEMPLATE.md`, which carries the four sections below and drops its own author-only comments on submit, and `.github/CODEOWNERS` requests a review from the team.
 
 | **Field** | **Value** |
 |---|---|

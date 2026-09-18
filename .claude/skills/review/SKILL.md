@@ -1,12 +1,12 @@
 ---
 name: review
 description: Adversarial content review of a tidemark worktree's prose, docstrings, and configuration against the precedent the repository already carries, reporting each disagreement and each gap in the account rather than reaching a verdict
-argument-hint: <scope, e.g. "docs/index.md", "everything on 24/claude-directory-review", or "the whole tree">
+argument-hint: <scope, e.g. "docs/index.md", "everything on 12/gauge-catalog", or "the whole tree">
 ---
 
 You are reviewing `tidemark` content against the precedent the repository already carries. The scope is the non-flag portion of: **$ARGUMENTS**
 
-Two people run agent sessions on this repository independently, and the drift this skill exists to catch is the kind no test and no formatter can see. A session pins a different product, calls a phenomenon by a new name, writes an expression in a second notation, reshapes the estimator, or tells a different story about what the comparison establishes and where it stops. Each of those reads fine on its own page and contradicts the page beside it, so the pages stop agreeing with each other, and the instructor, the stakeholder, and a teammate each meet a contradiction.
+The team runs agent sessions on this repository independently, and the drift this skill exists to catch is the kind no test and no formatter can see. A session pins a different product, calls a phenomenon by a new name, writes an expression in a second notation, reshapes the estimator, or tells a different story about what the comparison establishes and where it stops. Each of those reads fine on its own page and contradicts the page beside it, so the pages stop agreeing with each other, and the instructor, the stakeholder, and a teammate each meet a contradiction.
 
 Open the review presuming the content in scope was written without reading what the repository already says, because the session that wrote it had its own task in view and not the corpus. The job is to locate where the new content and the established content pull apart, so read every statement asking what the project has already said about it instead of scanning for whatever stands out. A sweep that returns nothing is a claim about the search rather than a fact about the content, so re-run it once against a freshly gathered corpus before reporting empty.
 

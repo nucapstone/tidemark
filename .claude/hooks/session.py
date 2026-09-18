@@ -4,14 +4,15 @@ main agent's ledger after a compaction or a clear so each advisory shows
 again once it next applies.
 """
 
-from hooks.protocol import Verdict, forget
+from hooks.protocol import Ledger, Request, Verdict
 
 
-def run(payload: dict) -> Verdict:
+def run(request: Request) -> Verdict:
     """
     Returns the session advisory for a `SessionStart` payload, forgetting
     what the main agent received when its context was compacted or cleared.
     """
-    if payload.get("source") in {"clear", "compact"}:
-        forget(payload)
+    if request.source in {"clear", "compact"}:
+        Ledger.of(request).forget()
+
     return Verdict(advice=("session",))

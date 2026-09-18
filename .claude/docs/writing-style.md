@@ -272,7 +272,7 @@ A findings page under the repository's `docs/` and the results section of `.gith
 | **Shape** | **Rule** | **Example** |
 |---|---|---|
 | An instruction | Imperative and reproducible, naming the task or command a reader pastes | *"Recreate the figure with `mise run data:swot` followed by `mise run figures:plot`"*, once those land |
-| A result or interpretation | First person plural, since two authors sign the work, within what the data and the figure show, naming the limitation worth flagging | *"We noticed the residual at Bar Harbor grows with the tidal range and checked the interpolation window before reading it as a datum error"* |
+| A result or interpretation | First person plural, since the team signs the work together, within what the data and the figure show, naming the limitation worth flagging | *"We noticed the residual at Bar Harbor grows with the tidal range and checked the interpolation window before reading it as a datum error"* |
 | Length | Three to four sentences per figure is the cap rather than the target | |
 | Vocabulary | The mission documentation's and the stakeholder's terms (*water surface elevation, sea surface height anomaly, vertical datum, sensor offset*), introduced once in plain words on a general-audience page and then used | |
 
@@ -318,7 +318,7 @@ A reference to another file takes a Markdown link with the relative path, or an 
 | The workflows, the rows, the gate, and the decisions behind them | `ci.md` |
 | The shape of a file under `.mise/tasks/` | `bash-style.md` |
 | Labels, module names, config keys, and CLI subcommands | `taxonomy.md` |
-| The palette, the marks, the typography, and the tagline | `visual-identity.md` |
+| The palette, the typography, and the tagline | `visual-identity.md` |
 | What the repository's `docs/` carries and how a page reads | `docs-site.md` |
 | How the course relates to the repository and what stays local | `classroom.md` |
 | The shapes a review pass reports that are not defects | `false-positives.md` |

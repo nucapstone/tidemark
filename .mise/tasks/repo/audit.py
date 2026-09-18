@@ -32,7 +32,7 @@ Findings surface as `::error::` annotations naming the divergence or file.
 """
 
 from collections        import defaultdict
-from collections.abc    import Iterator
+from collections.abc    import Iterator, Sequence
 from importlib.metadata import version
 from json               import loads as from_json
 from more_itertools     import always_iterable, duplicates_everseen
@@ -263,7 +263,7 @@ def parity() -> Iterator[str]:
                 pattern = r"Copyright \(c\) \d{4} (.+)",
                 text    = notice
             ),
-            " and ".join(author["name"] for author in project["authors"])
+            serial([author["name"] for author in project["authors"]])
         ),
         (
             "gha/summarize.py jinja2 pin ↔ installed jinja2 version",
@@ -302,6 +302,18 @@ def report(findings: list[tuple]) -> Iterator[str]:
     for found, message in findings:
         if found:
             yield annotation(f"{message}: {sorted(found)}")
+
+
+def serial(names: Sequence[str]) -> str:
+    """
+    Returns `names` joined the way English writes a list, two of them
+    separated by `and` and three or more by commas with `and` before the
+    last, which is the form the copyright line of `LICENSE.md` takes.
+    """
+    if len(names) < 3:
+        return " and ".join(names)
+
+    return f"{', '.join(names[:-1])}, and {names[-1]}"
 
 
 def summaries() -> Iterator[str]:

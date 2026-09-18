@@ -28,7 +28,7 @@ GitHub holds every published artifact, so no local copy of one is kept, because 
 The rules governing every draft that passes through disk:
 
 - A spec is written against `.claude/docs/spec-writing.md`, above all its cap on lead length, and every release-shipping PR sweeps `docs/unfiled/` before merge, filing the folder whose milestone opens next, moving any spec that slipped into the following folder, and discarding what no longer applies, so the cycle never closes with stale planning artifacts
-- A PR body is drafted in the conversation against `.claude/docs/pr-template.md`, linted through `lint_public_draft.py`, and reviewed by the user there before any of it reaches GitHub
+- A PR body is drafted in the conversation against `.claude/docs/pr-template.md`, linted through `mise run drafts:lint`, and reviewed by the user there before any of it reaches GitHub
 - A PR body publishes through a scratch file and `gh pr create --body-file` rather than an inline HEREDOC, because every body opens its sections with `###` anchors and the hard rule in `CLAUDE.md` forbids a `#`-prefixed line after a newline inside any tool parameter. The scratch file lives outside the worktree, so no stray draft can be committed
 - A body amended after follow-up commits takes the same path, drafted and presented in the conversation, linted, and only then pushed with `gh pr edit --body-file`, because the conversation is the only review surface a published body has
 - In-title issue references stay raw `[12]` in every artifact
@@ -129,7 +129,7 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
 4. Lint the draft, open the PR against it, and delete the file the moment `gh` returns:
 
    ```bash
-   python3 ~/Documents/Projects/tidemark/.claude/skills/deliver/lint_public_draft.py "$DRAFT"
+   mise run drafts:lint "$DRAFT"
 
    gh pr create --repo nucapstone/tidemark --base main \
      --title '[<N>] <Descriptive title>' \
