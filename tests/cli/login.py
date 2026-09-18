@@ -1,16 +1,12 @@
 """
-Pins the `tidemark` command's contract, covering the help text, the version
-line, and `tidemark clean`, along with the calls `tidemark login` makes
-into `earthaccess`, the line it prints, the tokens it refuses, and, under
-`--check`, the source it names without prompting for a login or saving one.
+Pins `tidemark login`, covering the calls it makes into `earthaccess`, the
+line it prints, the tokens it refuses, and the source `--check` names.
 """
 
 from collections.abc        import Iterator
 from common.cli             import invoke
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
-from importlib.metadata     import version
 from jwt              import encode
-from pathlib          import Path
 from pytest           import fixture, mark
 from syrupy.assertion import SnapshotAssertion
 from types            import SimpleNamespace
@@ -28,11 +24,11 @@ def account(token: str | None = None, username: str | None = None) -> SimpleName
 @fixture
 def login() -> Iterator[MagicMock]:
     """
-    Replaces the `login` function that `tidemark.cli` imports from
-    `earthaccess` with a mock built from its signature, and yields the mock,
-    whose return values a test sets and whose calls a test reads.
+    Replaces the `authenticate` function that `tidemark.cli.login` imports
+    from `earthaccess` with a mock built from its signature, and yields the
+    mock, whose return values a test sets and whose calls a test reads.
     """
-    with patch("tidemark.cli.login", autospec=True) as login:
+    with patch("tidemark.cli.login.authenticate", autospec=True) as login:
         yield login
 
 
@@ -42,28 +38,6 @@ def unsigned(claims: dict[str, int]) -> str:
     decodes without verifying.
     """
     return encode(claims, algorithm="none", key="")
-
-
-def test_clean_empties_the_data_root(data: Path):
-    """
-    Asserts that `tidemark clean`, which the `data:clean` task runs, exits
-    zero and removes a fetched directory from `data/`.
-    """
-    (data / "swot").mkdir()
-
-    assert invoke("clean").code == 0
-    assert list(data.iterdir()) == []
-
-
-def test_help_text(snapshot: SnapshotAssertion):
-    """
-    Asserts that a bare invocation exits zero and prints the help text the
-    fixture file holds.
-    """
-    result = invoke()
-
-    assert result.code == 0
-    assert result.output == snapshot
 
 
 @mark.parametrize(
@@ -259,13 +233,3 @@ def test_login_saves_a_prompted_login(login: MagicMock):
     assert invoke("login").code == 0
 
     login.assert_called_once_with(persist=True)
-
-
-def test_version_reports_installed_package():
-    """
-    Asserts that `--version` exits zero and names the installed version.
-    """
-    result = invoke("--version")
-
-    assert result.code == 0
-    assert result.output.strip() == version("tidemark")

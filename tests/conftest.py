@@ -1,11 +1,13 @@
 """
-Sets the example count on Hypothesis's built-in profiles, two hundred
-under the `ci` profile Hypothesis loads on a CI runner and twenty-five
-under `default`. Defines the fixtures the suite shares, where `data` points
-`tidemark.cache.data` at a directory the test owns, `load_task` imports a
-task script as a module, `workspace` points the hooks' parent-level rules at
-a directory the test owns, and `snapshot` pins an expected output as a plain
-file under `fixtures/`.
+Sets the example count on Hypothesis's built-in profiles, two hundred under
+the `ci` profile Hypothesis loads on a CI runner and twenty-five under
+`default`. Defines the fixtures the suite shares, where `answering` points a
+record's session at a stand-in that answers without a request, `data` points
+a `Store` at a directory the test owns, `load_task` imports a task script
+as a module, `shipped` points `stations.csv` at a copy the test owns,
+`snapshot` pins an expected output as a plain file under `fixtures/`, and
+`workspace` points the hooks' parent-level rules at a directory the test
+owns.
 
 Isolates each test from the machine running it by clearing the shell
 variables that would otherwise change a result, meaning the ones a console
@@ -22,6 +24,7 @@ collection hook turns into pytest-socket's `enable_socket` mark.
 """
 
 from collections.abc  import Callable
+from common.services  import Answered, Recorded
 from hypothesis       import settings
 from importlib.util   import module_from_spec, spec_from_file_location
 from pathlib          import Path
@@ -29,6 +32,10 @@ from pytest           import Config, Item, MonkeyPatch, TempPathFactory, fixture
 from syrupy.assertion import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from types import ModuleType
+
+from tidemark.gauges.catalog import Catalog
+from tidemark.gauges.schemas import Fetched
+from tidemark.storage.cache  import Store
 
 settings.register_profile("ci", settings.get_profile("ci"), max_examples=200)
 settings.register_profile("default", settings.get_profile("default"), max_examples=25)
@@ -47,13 +54,48 @@ class PlainFile(SingleFileSnapshotExtension):
 
 
 @fixture
-def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
     """
-    Points `tidemark.cache.data` at `tmp_path` and returns it, so a test
-    fills a data root of its own.
+    Returns a function pointing a record's session at a stand-in that
+    answers with each response given and records every call, undone when the
+    test ends so no patch reaches the next one.
     """
-    monkeypatch.setattr("tidemark.cache.data", tmp_path)
-    return tmp_path
+    def point(record: type[Fetched], *answers: Answered) -> Recorded:
+        """
+        Points `record`'s session at a stand-in answering with `answers`.
+        """
+        session = Recorded.answering(*answers)
+        monkeypatch.setattr(record, "connection", classmethod(lambda cls: session))
+
+        return session
+
+    return point
+
+
+@fixture
+def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Points every read and write of `stations.csv` at a copy inside
+    `tmp_path` and returns that copy, so a test rebuilds the table without
+    touching the one the package ships.
+    """
+    copy = tmp_path / "stations.csv"
+    copy.write_bytes(Catalog.destination().read_bytes())
+    monkeypatch.setattr(Catalog, "destination", classmethod(lambda cls: copy))
+
+    return copy
+
+
+@fixture
+def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
+    """
+    Returns a `Store` rooted at `tmp_path`, so a test fills a data root of
+    its own.
+    """
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
+
+    return Store()
 
 
 @fixture(autouse=True)

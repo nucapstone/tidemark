@@ -27,7 +27,7 @@ The Quickstart in `.github/README.md` covers installing mise, the pinned interpr
 | Environment | Every command runs through its mise task or `mise x --`, which applies the `[env]` block, so `uv` builds `.venv` from `uv.lock` on the interpreter mise pins |
 | Data | Nothing under `data/` is committed and no credential enters the repository, with the README's Data section naming each source's directory and what `mise run data:clean` removes |
 | Agent tooling | `.claude/` is tracked, so a clone carries the project instructions, the skills, and the hook modules that check each editing tool call. Nothing extra is provisioned for them, in that `uv sync` installs the parsing libraries they read as part of the dev group, `[tool.pytest].pythonpath` reaches them without an install, and `mise test` and `mise check` cover them beside the rest of the tree |
-| Tasks | `mise tasks` lists every task, `mise test`, `mise coverage`, and `mise format` pass further arguments to the tool they wrap (*`mise test tests/cache.py -k prepare`, `mise format -- --diff`*), and `mise ci` runs the full local sweep |
+| Tasks | `mise tasks` lists every task, `mise test`, `mise coverage`, and `mise format` pass further arguments to the tool they wrap (*`mise test tests/storage/cache.py -k prepare`, `mise format -- --diff`*), and `mise ci` runs the full local sweep |
 
 ---
 
@@ -188,9 +188,9 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 | **Kind** | **Tool** | **Where It Lives** |
 |---|---|---|
-| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | *`tests/<module>.py`, one module per stage as the stage gains functions, `tests/audit.py`, `tests/cut.py`, `tests/prune.py`, and `tests/summarize.py` holding one case per audit check, whether `🌊 Draft` creates, refreshes, or denies the draft for the releases the repository already carries, the cache entries the prune task deletes, and each workflow gate's verdict, `tests/hooks/` holding one module per hook with the verdict each payload must produce, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory or opens a connection outside the `network` mark* |
+| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | *`tests/<subpackage>/<module>.py`, mirroring `src/tidemark/` so each subpackage holds one module per module under test, `tests/tasks/audit.py`, `cut.py`, `prune.py`, and `summarize.py` holding one case per audit check, whether `🌊 Draft` creates, refreshes, or denies the draft for the releases the repository already carries, the cache entries the prune task deletes, and each workflow gate's verdict, `tests/hooks/` holding one module per hook with the verdict each payload must produce, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory or opens a connection outside the `network` mark* |
 | Property-based | Hypothesis, under `@given`, on the profiles the table below names | *The stage modules, for a contract that holds over every input rather than a chosen few* |
-| Snapshot | syrupy, reviewed as a diff when the output changes | *`tests/fixtures/<module>/`, holding the CLI help text and the `gh` commands each `🌊 Draft` path runs as plain files today, and the matchup tables as they land* |
+| Snapshot | syrupy, reviewed as a diff when the output changes | *`tests/<subpackage>/fixtures/<module>/`, holding the CLI help text and the `gh` commands each `🌊 Draft` path runs as plain files today, and the matchup tables as they land* |
 | Integration | `pytest` over small fixtures committed beside the tests | *The stage modules, once a stage reads real granules and records* |
 | Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, and the NOAA CO-OPS API | *Marked `network`, run alone with `mise test -- -m network` before a release and deselected from every other run* |
 | End-to-end | The pipeline tasks from a fresh clone | *The tasks the README names, run before a release* |
@@ -199,8 +199,10 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | **Piece** | **Purpose** |
 |---|---|
 | `invoke` runner | Runs `tidemark` with the given tokens through a console whose output it captures, imported from `tests/common/cli.py` |
-| `data` fixture | Points `tidemark.cache.data` at a temporary directory, so a test fills a data root of its own |
+| `answering` fixture | Points a record's session at a stand-in that answers with each response it was given and records every call, so a test exercises the real request path offline |
+| `data` fixture | Returns a `Store` rooted at a temporary directory, so a test fills a data root of its own |
 | `environment` fixture | Clears the shell variables that would let the machine change a result, meaning the ones a console reads before it decides whether to print color and how wide the terminal is, the ones holding a NASA Earthdata login, the files a GitHub Actions runner collects a step's outputs and a run's summary page from, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns |
+| `shipped` fixture | Points every read and write of `stations.csv` at a copy inside a temporary directory, so a test rebuilds the catalog without touching the table the package ships |
 | `network` mark | A test that reaches a live service |
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
 | Socket guard | `--disable-socket` stops every test from opening a network connection, and a test carrying the `network` mark can reach a live service again through pytest-socket's `enable_socket` mark |
@@ -230,11 +232,11 @@ A change carries its tests in the same pull request as the code, and a figure a 
 
 ## ⛴️ The Command Line
 
-`tidemark` is a [cyclopts](https://cyclopts.readthedocs.io/) app in `src/tidemark/cli.py`, and every pipeline stage lands as a subcommand on it:
+`tidemark` is a [cyclopts](https://cyclopts.readthedocs.io/) app declared in `src/tidemark/cli/__init__.py`, and every pipeline stage lands as a subcommand in its own module under `cli/`:
 
 | **Rule** | **Shape** |
 |---|---|
-| Registration | A typed function decorated with `@app.command`, whose docstring is its help text |
+| Registration | A typed function the app registers by calling the decorator as a function (*`app.command(catalog)`*), whose docstring is its help text, so a subcommand module carries no decorator and stays importable on its own |
 | Name | One verb, then a noun (*`tidemark fetch swot`, `tidemark match passes`*) |
 | Parameters | Typed, with defaults, so the help lists each one with its type and the tokens it accepts |
 | Help | `--help` on the app and on every subcommand, and `--version` from the package metadata |

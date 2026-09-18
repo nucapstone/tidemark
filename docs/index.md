@@ -6,15 +6,17 @@ Installing a new tide gauge on the Maine coast waits on a survey. The gauge itse
 
 The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite measures sea level near the coast from orbit. It sees a given stretch of shore only when it passes overhead, so it cannot replace a gauge for forecasting, but every pass over an existing gauge is a second reading of the same water surface. ***Tidemark*** compares those readings across Maine's gauge network to find out whether enough passes can establish a sensor's elevation as well as a survey does.
 
-## 🛰️ The Data
+## The Data
 
 | **Source** | **What It Provides** | **Access** |
 |---|---|---|
 | SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | *Water surface heights along each pass over the Gulf of Maine* | Free Earthdata account |
 | [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | *Water level records from Maine's low-cost tide gauges* | Public [ERDDAP](https://data.neracoos.org/erddap/) |
-| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at Portland, Bar Harbor, Eastport, and Wells* | Public API |
+| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at every Maine station NOAA still operates, and at Wells, which it removed in 2022* | Public API |
 | The stakeholder | *Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP* | Shared by hand |
 
-## 🐚 The Team
+[Where the Data Comes From](data.md) names the service behind each part of the station catalog, which gauges the catalog covers, and what the table still leaves empty.
+
+## The Team
 
 *Tidemark* is the work of Emma Morse and James Parkington, advised by Philip Bogden at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), with Dr. Hannah Baranes of the Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/) as the stakeholder.

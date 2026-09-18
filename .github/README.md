@@ -13,7 +13,7 @@
 
 ***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (SWOT) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures the distance from its sensor down to the water, and turning that distance into a water surface elevation needs the exact elevation of the sensor, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so where a satellite pass crosses a gauge, the two readings of the same water surface can be compared, and enough passes could establish the sensor's elevation to the accuracy a flood forecast needs.
 
-The comparison runs against the network of low-cost tide gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, with the NOAA reference gauges at Portland, Bar Harbor, Eastport, and Wells as the standard whose datums are already known.
+The comparison runs against the network of low-cost tide gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, with the NOAA reference gauges along the same coast as the standard whose datums are already known.
 
 > [!NOTE]
 > *Tidemark* is at the start of its first release line. The package, the data access, and the comparison method are landing one issue at a time, and each week's release is presented in the DS5500 capstone at the Roux Institute.
@@ -56,7 +56,8 @@ Each source's files sit in their own directory under `data/`, which is gitignore
 |---|---|---|---|
 | SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | *Water surface heights along each pass over the Gulf of Maine* | Free Earthdata account | `data/swot/` |
 | [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | *Water level records from Maine's low-cost tide gauges* | Public [ERDDAP](https://data.neracoos.org/erddap/) | `data/gauges/` |
-| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at Portland, Bar Harbor, Eastport, and Wells* | Public API | `data/coops/` |
+| The station catalog | *Where each gauge sits, which kind of sensor measures the water there, and which of them have a surveyed elevation* | Shipped in the package | `src/tidemark/gauges/stations.csv` |
+| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at every Maine station NOAA operates, plus Wells, which it removed in 2022* | Public API | `data/coops/` |
 | The stakeholder | *Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP* | Shared by hand | `data/provided/` |
 
 Fetching SWOT passes needs a NASA Earthdata login, which [`earthaccess`](https://earthaccess.readthedocs.io/) reads from the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in `~/.netrc`. After creating a free account at [urs.earthdata.nasa.gov](https://urs.earthdata.nasa.gov/), log in once:
@@ -68,6 +69,8 @@ mise run data:login
 The task prompts for the username and password only when none of those is set or Earthdata rejects the one it found, and saves what is typed to `~/.netrc` (*`earthaccess` also creates `~/.urs_cookies` and `~/.dodsrc` when they are missing*), so every later fetch authenticates without a prompt. It then prints the account it logged in as. A token in `EARTHDATA_TOKEN` lasts 60 days from when [Earthdata Login](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) issues it, so for a token the task prints the date it expires and exits with an error once that date has passed. A username and password never expire this way, because each login gets a fresh token.
 
 Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas changing the request empties the directory before the fetch writes. `mise run data:clean` removes everything under `data/` except `data/provided/`, after a confirmation prompt.
+
+The station catalog is the one input the package ships rather than fetches, since the table is small enough to review as a diff and every later stage looks a gauge up by the one key the table indexes it under. `mise run data:catalog` rebuilds it from the services that publish the gauge metadata. `mise run data:catalog -- --check` reads those same services and reports how far the live answer has drifted from the committed table without writing anything, which is what to run before a release. [Where the Data Comes From](../docs/data.md) names the service behind each column, the rules that keep a gauge in the table, and what it leaves open.
 
 A provided file comes from the stakeholder rather than a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. No task reads a provided file yet, and the loader that reads the first one will name the file it expects here.
 
@@ -85,8 +88,9 @@ tidemark/
 ├── data/               Fetched and stakeholder-provided inputs, gitignored
 ├── docs/               The public-facing site, written to be served by GitHub Pages
 │   └── figures/        Committed figures the site and the report embed
-├── src/tidemark/       The package, a namespace package gaining one subpackage per
-│                       pipeline stage as each lands: swot, gauges, geodesy, matchup, figures
+├── src/tidemark/       The package, holding nothing at its root and one subpackage per
+│                       subject as each lands: cli, gauges, storage, and in time swot,
+│                       geodesy, matchup, figures, and pipeline
 └── tests/              The test suite, its shared helpers, and its fixtures
 ```
 

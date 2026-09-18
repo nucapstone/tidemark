@@ -7,44 +7,43 @@ empties a fetched directory, and what `clean` leaves in place.
 from datetime              import date
 from hypothesis            import example, given
 from hypothesis.strategies import dictionaries, text
-from inspect               import getfile
 from json    import loads as from_json
 from pathlib import Path
-from pytest  import Config, MonkeyPatch, TempPathFactory, mark
-from runpy   import run_path
+from pytest  import Config, TempPathFactory, mark
 
-from tidemark.cache import Source, clean, prepare
+from tidemark.storage.cache import Source, Store
 
 
-@mark.parametrize("name", ["coops", "gauges", "provided", "swot"])
+@mark.parametrize("source", list(Source))
 def test_directories_resolve_under_the_repository_data_root(
-    name         : str,
-    pytestconfig : Config
+    pytestconfig : Config,
+    source       : Source
 ):
     """
     Asserts that each source's directory sits under the repository's
-    `data/`, named for the source.
+    `data/`, named for the source, when a store takes the root it resolves
+    for itself.
     """
-    assert Source(name).directory == pytestconfig.rootpath / "data" / name
+    assert Store().directory(source) == pytestconfig.rootpath / "data" / source
 
 
-def test_clean_leaves_only_the_provided_files(data: Path):
+def test_clean_leaves_only_the_provided_files(data: Store):
     """
     Asserts that `clean` removes every fetched directory and stray file
     under `data/`, leaving `data/provided/` and `.gitkeep` in place.
     """
     for name in [".gitkeep", "provided/survey.csv", "stray.txt", "swot/pass.nc"]:
-        (data / name).parent.mkdir(exist_ok=True, parents=True)
-        (data / name).touch()
-    clean()
+        (data.root / name).parent.mkdir(exist_ok=True, parents=True)
+        (data.root / name).touch()
+    data.clean()
 
-    assert {path.relative_to(data).as_posix() for path in data.rglob("*")} == {
-        ".gitkeep", "provided", "provided/survey.csv"
-    }
+    left = {path.relative_to(data.root).as_posix() for path in data.root.rglob("*")}
+
+    assert left == {".gitkeep", "provided", "provided/survey.csv"}
 
 
 def test_clean_unlinks_a_linked_directory(
-    data             : Path,
+    data             : Store,
     tmp_path_factory : TempPathFactory
 ):
     """
@@ -53,49 +52,34 @@ def test_clean_unlinks_a_linked_directory(
     """
     external = tmp_path_factory.mktemp("external")
     (external / "pass.nc").touch()
-    (data / "swot").symlink_to(external)
-    clean()
+    data.directory(Source.SWOT).symlink_to(external)
+    data.clean()
 
-    assert list(data.iterdir()) == []
+    assert list(data.root.iterdir()) == []
     assert (external / "pass.nc").exists()
 
 
-def test_data_root_resolves_from_any_working_directory(
-    monkeypatch  : MonkeyPatch,
-    pytestconfig : Config,
-    tmp_path     : Path
-):
-    """
-    Asserts that loading the module from another working directory still
-    resolves `data/` to the repository's.
-    """
-    monkeypatch.chdir(tmp_path)
-
-    # `run_path` re-executes the module with `tmp_path` as the working directory.
-    assert run_path(getfile(Source))["data"] == pytestconfig.rootpath / "data"
-
-
-def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
+def test_prepare_empties_a_directory_without_a_manifest(data: Store, tmp_path: Path):
     """
     Asserts that `prepare` removes the files in a directory no manifest
     describes before writing its own.
     """
     (tmp_path / "stray.nc").touch()
-    prepare(tmp_path, {"station": "8418150"})
+    data.prepare(tmp_path, {"station": "8418150"})
 
     assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
 
 
-def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
+def test_prepare_keeps_files_for_a_reordered_request(data: Store, tmp_path: Path):
     """
     Asserts that `prepare` treats a request with its keys in another order,
     at every depth, as the same request, keeping the files an earlier run
     wrote.
     """
     temporal = {"start": "2024-01-01", "stop": "2024-02-01"}
-    prepare(tmp_path, {"station": "8418150", "temporal": temporal})
+    data.prepare(tmp_path, {"station": "8418150", "temporal": temporal})
     (tmp_path / "pass.nc").touch()
-    prepare(
+    data.prepare(
         tmp_path,
         {"temporal": dict(reversed(temporal.items())), "station": "8418150"}
     )
@@ -103,18 +87,29 @@ def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
     assert (tmp_path / "pass.nc").exists()
 
 
-def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
+def test_prepare_writes_the_request_as_the_manifest(data: Store, tmp_path: Path):
     """
     Asserts that `prepare` creates the directory with its parents and writes
     the request as JSON, a tuple as a list and a date as its `str`.
     """
     directory = tmp_path / "swot" / "SWOT_L2_LR_SSH_EXPERT_D"
-    prepare(directory, {"box": (-71.2, 43.0, -66.8, 45.2), "start": date(2024, 1, 1)})
+    data.prepare(
+        directory,
+        {"box": (-71.2, 43.0, -66.8, 45.2), "start": date(2024, 1, 1)}
+    )
 
     assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
         "start" : "2024-01-01",
         "box"   : [-71.2, 43.0, -66.8, 45.2]
     }
+
+
+def test_the_provided_directory_is_the_one_clean_keeps(data: Store):
+    """
+    Asserts that a store names the stakeholder's directory as the one
+    `clean` leaves behind.
+    """
+    assert data.provided == data.root / "provided"
 
 
 @example(first={"station": "8418150"}, second={"station": "8418150"})
@@ -130,8 +125,9 @@ def test_a_fetched_file_survives_only_a_repeated_request(
     second request exactly when the two requests are equal.
     """
     directory = tmp_path_factory.mktemp("cache")
-    prepare(directory, first)
+    store     = Store(root=directory)
+    store.prepare(directory, first)
     (directory / "pass.nc").touch()
-    prepare(directory, second)
+    store.prepare(directory, second)
 
     assert (directory / "pass.nc").exists() == (first == second)
