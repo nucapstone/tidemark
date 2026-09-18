@@ -1208,6 +1208,8 @@ dependencies = [
     { name = "pydantic" },
     { name = "pyjwt" },
     { name = "requests" },
+    { name = "rich" },
+    { name = "tinynetrc" },
 ]
 
 [package.dev-dependencies]
@@ -1224,7 +1226,6 @@ dev = [
     { name = "pytest-socket" },
     { name = "pytest-subprocess" },
     { name = "pyyaml" },
-    { name = "rich" },
     { name = "syrupy" },
 ]
 
@@ -1238,6 +1239,8 @@ requires-dist = [
     { name = "pydantic" },
     { name = "pyjwt" },
     { name = "requests" },
+    { name = "rich" },
+    { name = "tinynetrc" },
 ]
 
 [package.metadata.requires-dev]
@@ -1254,7 +1257,6 @@ dev = [
     { name = "pytest-socket" },
     { name = "pytest-subprocess" },
     { name = "pyyaml" },
-    { name = "rich" },
     { name = "syrupy" },
 ]
 

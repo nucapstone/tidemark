@@ -3,14 +3,268 @@ Logs in to NASA Earthdata, or names the source that already supplies a
 login. The `data:login` task runs this command.
 """
 
-from datetime               import UTC, datetime
-from earthaccess            import login as authenticate
+from datetime               import UTC, date, datetime, timedelta
+from earthaccess            import Auth, login as authenticate
+from earthaccess.auth       import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
-from jwt    import InvalidTokenError, decode
-from typing import TYPE_CHECKING
+from earthaccess.system     import PROD
+from jwt         import InvalidTokenError, decode
+from netrc       import NetrcParseError
+from os          import environ
+from pathlib     import Path
+from pydantic    import BaseModel
+from rich.prompt import InvalidResponse, Prompt
+from tinynetrc   import Netrc
+from typing      import ClassVar, Self, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from rich.console import Console
+
+
+class Credential(BaseModel, extra="forbid"):
+    """
+    A NASA Earthdata username and password typed at the prompt, which checks
+    itself against Earthdata before either value reaches disk and then
+    writes the `urs.earthdata.nasa.gov` entry the library reads back.
+    """
+
+    password : str
+    username : str
+
+    @property
+    def environment(self) -> dict[str, str]:
+        """
+        Returns the variable pair that `earthaccess`'s environment strategy
+        reads a username and password from.
+        """
+        return {
+            "EARTHDATA_PASSWORD" : self.password,
+            "EARTHDATA_USERNAME" : self.username
+        }
+
+    def accepted(self) -> Auth:
+        """
+        Returns the login read back out of the entry this credential wrote,
+        once Earthdata has accepted it.
+
+        The read-back runs on an `Auth` of its own rather than through
+        `earthaccess.login`, because that function holds one `Auth` for
+        the process and `Auth.login` returns early while it is already
+        authenticated, which the check just made it.
+
+        Raises:
+            LoginAttemptFailure: When Earthdata rejects the credential,
+                                 which leaves every file as it was.
+        """
+        self.checked()
+        self.written()
+
+        return Auth().login(strategy="netrc")
+
+    def checked(self):
+        """
+        Logs in through the environment strategy, the one public call
+        `earthaccess` exposes that takes a username and password.
+
+        `EARTHDATA_TOKEN` is cleared alongside the pair, because
+        `Auth._get_credentials` reads a token ahead of a username and
+        password and would otherwise check that token rather than this
+        credential, and all three are put back afterwards so no process the
+        command starts reads the password out of its environment.
+
+        Raises:
+            LoginAttemptFailure: When Earthdata rejects the credential.
+        """
+        held = {
+            name: environ.pop(name, None)
+            for name in ("EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME")
+        }
+        environ.update(self.environment)
+
+        try:
+            authenticate(strategy="environment")
+        finally:
+            for name, value in held.items():
+                environ.pop(name, None)
+
+                if value is not None:
+                    environ[name] = value
+
+    @classmethod
+    def entered(cls) -> Self:
+        """
+        Returns the credential typed at the prompt, which opens on the
+        page a free account is registered on and offers the username the
+        `urs.earthdata.nasa.gov` entry already holds.
+
+        A first login has no username to offer and passes rich's own
+        no-default sentinel in its place, since `PromptBase.__call__`
+        returns any other default on an empty entry before the check for
+        one runs.
+        """
+        prompting().print(
+            "Log in to NASA Earthdata, registering a free account at "
+            "https://urs.earthdata.nasa.gov first if you do not have one."
+        )
+
+        username = Entered.ask(
+            "Username",
+            console = prompting(),
+            default = cls.remembered() or ...
+        )
+        password = Entered.ask("Password", console=prompting(), password=True)
+
+        return cls(password=password, username=username)
+
+    @staticmethod
+    def remembered() -> str:
+        """
+        Returns the username the `urs.earthdata.nasa.gov` entry holds, or an
+        empty string where that file or that entry is absent, which is what
+        a first login finds.
+        """
+        try:
+            entry = Netrc(str(netrc_path()))[PROD.edl_hostname]
+        except (FileNotFoundError, NetrcParseError):
+            return ""
+
+        return entry["login"] or ""
+
+    def written(self):
+        """
+        Writes the `urs.earthdata.nasa.gov` entry at the path
+        `earthaccess.auth.netrc_path` returns, readable by its owner alone,
+        and creates the `~/.urs_cookies` and `~/.dodsrc` files a netCDF
+        reader needs wherever either one is missing.
+        """
+        path = netrc_path()
+
+        path.touch(exist_ok=True)
+        path.chmod(0o600)
+
+        entry = Netrc(str(path))
+
+        entry[PROD.edl_hostname] = {"login": self.username, "password": self.password}
+        entry.save()
+
+        cookies = Path.home() / ".urs_cookies"
+
+        cookies.touch(exist_ok=True)
+
+        settings = Path.home() / ".dodsrc"
+
+        if not settings.is_file():
+            settings.write_text(
+                f"HTTP.COOKIEJAR={cookies}\nHTTP.NETRC={path}\n",
+                encoding = "utf-8"
+            )
+
+
+class Entered(Prompt):
+    """
+    A prompt that asks again until something other than whitespace is typed,
+    since `PromptBase.__call__` already loops on an `InvalidResponse` and
+    writes the reason on each rejection.
+    """
+
+    def process_response(self, value: str) -> str:
+        """
+        Returns `value` without the whitespace around it.
+
+        Raises:
+            InvalidResponse: When nothing but whitespace was typed, which
+                             sends the prompt round again.
+        """
+        entered = super().process_response(value)
+
+        if not entered:
+            raise InvalidResponse("Earthdata accepts neither field empty.")
+
+        return entered
+
+
+class Expiry(BaseModel, extra="forbid"):
+    """
+    The day a NASA Earthdata token stops working, read either from the
+    answer Earthdata returns beside a token it issues or from the `exp`
+    claim the token itself carries, so a login through either source prints
+    one phrase.
+
+    Earthdata Login issues a token that lasts sixty days, and `notice` is
+    how little has to remain before that phrase also names the task that
+    saves a new login.
+    """
+
+    day: date
+
+    notice: ClassVar[timedelta] = timedelta(days=7)
+
+    @property
+    def remaining(self) -> timedelta:
+        """
+        Returns how long the token has left, measured from the current date
+        in UTC.
+        """
+        return self.day - datetime.now(UTC).date()
+
+    @property
+    def span(self) -> str:
+        """
+        Returns the whole days remaining as a phrase, so a token with one
+        day left reads as a day rather than as days.
+        """
+        days = self.remaining.days
+
+        return f"{days} day" if days == 1 else f"{days} days"
+
+    @property
+    def stated(self) -> str:
+        """
+        Returns the phrase naming the day the token expires and how much of
+        its life is left, which closes on the task that saves a new login
+        once that is down to `notice`.
+        """
+        if self.remaining <= self.notice:
+            return (
+                f"expires on {self.day:%Y-%m-%d}, in {self.span}, so run "
+                "`mise run data:login` to replace it"
+            )
+
+        return f"expires on {self.day:%Y-%m-%d}, in {self.span}"
+
+    @classmethod
+    def answered(cls, expiration: str) -> Self:
+        """
+        Returns the expiry Earthdata reported beside a token it issued,
+        which its token response writes as `MM/DD/YYYY`.
+
+        Args:
+            expiration: The `expiration_date` that response carries.
+        """
+        return cls(day=datetime.strptime(expiration, "%m/%d/%Y").date())
+
+    @classmethod
+    def claimed(cls, token: str) -> Self:
+        """
+        Returns the expiry the `exp` claim in `token` carries.
+
+        Skips the signature check, which Earthdata runs when a request
+        carries the token, and sets `verify_exp` back on, since pyjwt turns
+        every other check off along with the signature.
+
+        Raises:
+            InvalidTokenError: When the token has expired, carries no
+                               expiry, or does not decode.
+        """
+        claims = decode(
+            token,
+            options = {
+                "verify_exp"       : True,
+                "verify_signature" : False,
+                "require"          : ["exp"]
+            }
+        )
+        return cls(day=datetime.fromtimestamp(claims["exp"], UTC).date())
 
 
 def console() -> Console:
@@ -23,54 +277,40 @@ def console() -> Console:
     return app.error_console
 
 
-def expires_on(token: str) -> str:
-    """
-    Returns the date the Earthdata `token` expires, read from the `exp`
-    claim it carries.
-
-    Skips the signature check, which Earthdata runs when a request carries
-    the token, and sets `verify_exp` back on, since pyjwt turns every other
-    check off along with the signature.
-
-    Raises:
-        InvalidTokenError: When the token has expired, carries no expiry, or
-                           does not decode.
-    """
-    claims = decode(
-        token,
-        options = {
-            "verify_exp"       : True,
-            "verify_signature" : False,
-            "require"          : ["exp"]
-        }
-    )
-    return f"{datetime.fromtimestamp(claims['exp'], UTC):%Y-%m-%d}"
-
-
 def log_in() -> str:
     """
-    Logs in to NASA Earthdata through `earthaccess.login` with
-    `persist=True`, and prompts for a login when Earthdata rejects the one
-    it found.
+    Logs in to NASA Earthdata from the sources `earthaccess` reads without
+    prompting, and prompts for a credential of its own when none of them
+    supplies a login Earthdata accepts.
 
-    Returns the line naming the account it logged in as, or the date the
-    token from `EARTHDATA_TOKEN` expires.
+    Returns the line naming the account it logged in as, or the source the
+    token came from, with the day that token expires and how much of its
+    life is left.
 
     Raises:
-        InvalidTokenError: When the token has expired, carries no expiry, or
-                           does not decode.
+        InvalidTokenError   : When the token has expired, carries no expiry,
+                              or does not decode.
+        LoginAttemptFailure : When Earthdata rejects the typed credential
+                              as well.
     """
-    try:
-        auth = authenticate(persist=True)
-    except LoginAttemptFailure:
-        auth = authenticate(persist=True, strategy="interactive")
+    for strategy in ("environment", "netrc"):
+        try:
+            auth = authenticate(strategy=strategy)
+        except (LoginAttemptFailure, LoginStrategyUnavailable):
+            continue
+        break
+    else:
+        auth = Credential.entered().accepted()
 
     if auth.username:
-        return f"Logged in to NASA Earthdata as {auth.username}"
+        return (
+            f"Logged in to NASA Earthdata as {auth.username}, with a token that "
+            f"{Expiry.answered(auth.token['expiration_date']).stated}"
+        )
 
     return (
-        "Logged in to NASA Earthdata with EARTHDATA_TOKEN, which expires on "
-        f"{expires_on(auth.token['access_token'])}"
+        "Logged in to NASA Earthdata with EARTHDATA_TOKEN, which "
+        f"{Expiry.claimed(auth.token['access_token']).stated}"
     )
 
 
@@ -83,9 +323,9 @@ def login(*, check: bool = False) -> int | str:
     `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in
     `~/.netrc`, and prompts when none of them is set or Earthdata rejects
     the login it found, the typed login replacing the `~/.netrc` entry.
-    Prints the account it logged in as, or the expiry date of a token from
-    `EARTHDATA_TOKEN`, and exits 1 when that token has expired, carries no
-    expiry, or does not decode.
+    Prints the account it logged in as beside the day its token expires
+    and how much of that life is left, and exits 1 when a token from
+    `EARTHDATA_TOKEN` has expired, carries no expiry, or does not decode.
 
     Args:
         check: Reads the same sources without prompting and without writing
@@ -106,6 +346,16 @@ def login(*, check: bool = False) -> int | str:
         return 1
 
 
+def prompting() -> Console:
+    """
+    Returns the console the prompt reads and writes through, imported here
+    because the app imports this module to register the command.
+    """
+    from tidemark.cli import app
+
+    return app.console
+
+
 def report_source() -> int | str:
     """
     Names the source that supplies a NASA Earthdata login, reading
@@ -113,8 +363,9 @@ def report_source() -> int | str:
     `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in
     `~/.netrc`, without prompting and without writing `~/.netrc`.
 
-    Returns the line naming that source, or 1 when none of them supplies a
-    login or Earthdata rejects the one it found.
+    Returns the line naming that source beside the day the token expires and
+    how much of its life is left, or 1 when none of them supplies a login or
+    Earthdata rejects the one it found.
 
     Raises:
         InvalidTokenError: When the token in `EARTHDATA_TOKEN` has expired,
@@ -144,9 +395,12 @@ def report_source() -> int | str:
         return 1
 
     if auth.username:
-        return f"A login to NASA Earthdata as {auth.username} comes from {supplier}"
+        return (
+            f"A login to NASA Earthdata as {auth.username} comes from {supplier} "
+            f"and {Expiry.answered(auth.token['expiration_date']).stated}"
+        )
 
     return (
-        "A login to NASA Earthdata comes from EARTHDATA_TOKEN and expires on "
-        f"{expires_on(auth.token['access_token'])}"
+        "A login to NASA Earthdata comes from EARTHDATA_TOKEN and "
+        f"{Expiry.claimed(auth.token['access_token']).stated}"
     )

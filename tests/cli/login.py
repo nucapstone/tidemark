@@ -1,24 +1,63 @@
 """
 Pins `tidemark login`, covering the calls it makes into `earthaccess`, the
-line it prints, the tokens it refuses, and the source `--check` names.
+line it prints, the tokens it refuses, the source `--check` names, and how
+much of a token's life each line reports.
 """
 
 from collections.abc        import Iterator
 from common.cli             import invoke
+from datetime               import UTC, date, datetime, timedelta
+from earthaccess.auth       import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
+from earthaccess.system     import PROD
 from jwt              import encode
-from pytest           import fixture, mark
+from os               import environ
+from pathlib          import Path
+from pytest           import MonkeyPatch, fixture, mark, raises
+from rich.prompt      import InvalidResponse
 from syrupy.assertion import SnapshotAssertion
+from tinynetrc        import Netrc
 from types            import SimpleNamespace
 from unittest.mock    import MagicMock, call, patch
 
+from tidemark.cli.login import Credential, Entered
 
-def account(token: str | None = None, username: str | None = None) -> SimpleNamespace:
+
+def account(
+    expires  : date | None = None,
+    token    : str | None  = None,
+    username : str | None  = None
+) -> SimpleNamespace:
     """
     Returns a stand-in for the login `earthaccess.login` returns, carrying
-    the account `username` and the access token `token`.
+    the account `username`, the access token `token`, and `expires` written
+    the way Earthdata's token response writes it.
     """
-    return SimpleNamespace(token={"access_token": token}, username=username)
+    return SimpleNamespace(
+        token = {
+            "access_token"    : token,
+            "expiration_date" : expires and f"{expires:%m/%d/%Y}"
+        },
+        username = username
+    )
+
+
+def issued(days: int) -> str:
+    """
+    Encodes an unsigned JWT whose `exp` claim sits `days` from now, which is
+    the shape a token in `EARTHDATA_TOKEN` carries.
+    """
+    return unsigned(
+        claims = {"exp": int((datetime.now(UTC) + timedelta(days=days)).timestamp())}
+    )
+
+
+def upcoming(days: int) -> date:
+    """
+    Returns the date `days` from now in UTC, which is how far off a token's
+    expiry sits for a test reading the phrase naming what remains of it.
+    """
+    return datetime.now(UTC).date() + timedelta(days=days)
 
 
 @fixture
@@ -30,6 +69,38 @@ def login() -> Iterator[MagicMock]:
     """
     with patch("tidemark.cli.login.authenticate", autospec=True) as login:
         yield login
+
+
+@fixture
+def reads() -> Iterator[MagicMock]:
+    """
+    Replaces the `Auth` that `tidemark.cli.login` reads a written entry
+    back through, and yields the mock, so a test reads the strategy that
+    read-back asked for.
+
+    `patch` resolves the module by import where `monkeypatch.setattr` would
+    not, since registering the command rebinds the name `tidemark.cli.login`
+    to the function.
+    """
+    with patch("tidemark.cli.login.Auth") as auth:
+        auth.return_value.login.return_value = account(
+            expires  = upcoming(60),
+            username = "jybbs"
+        )
+        yield auth
+
+
+@fixture
+def typed() -> Iterator[MagicMock]:
+    """
+    Replaces the prompt with a mock answering a username then a password,
+    and yields it, so a test reads how many fields were asked for.
+    """
+    with patch(
+        "tidemark.cli.login.Entered.ask",
+        side_effect = ["jybbs", "secret"]
+    ) as ask:
+        yield ask
 
 
 def unsigned(claims: dict[str, int]) -> str:
@@ -44,22 +115,32 @@ def unsigned(claims: dict[str, int]) -> str:
     "found, line",
     [
         (
-            [account(token=unsigned({"exp": 4102444800}))],
+            [account(token=issued(45))],
             "A login to NASA Earthdata comes from EARTHDATA_TOKEN and expires on "
-            "2100-01-01"
+            f"{upcoming(45):%Y-%m-%d}, in 45 days"
         ),
         (
-            [account(username="jybbs")],
+            [account(token=issued(3))],
+            "A login to NASA Earthdata comes from EARTHDATA_TOKEN and expires on "
+            f"{upcoming(3):%Y-%m-%d}, in 3 days, so run `mise run data:login` to "
+            "replace it"
+        ),
+        (
+            [account(expires=upcoming(60), username="jybbs")],
             "A login to NASA Earthdata as jybbs comes from the EARTHDATA_USERNAME and "
-            "EARTHDATA_PASSWORD pair"
+            f"EARTHDATA_PASSWORD pair and expires on {upcoming(60):%Y-%m-%d}, in 60 "
+            "days"
         ),
         (
-            [LoginStrategyUnavailable("unset"), account(username="jybbs")],
+            [
+                LoginStrategyUnavailable("unset"),
+                account(expires=upcoming(60), username="jybbs")
+            ],
             "A login to NASA Earthdata as jybbs comes from the urs.earthdata.nasa.gov "
-            "entry in ~/.netrc"
+            f"entry in ~/.netrc and expires on {upcoming(60):%Y-%m-%d}, in 60 days"
         )
     ],
-    ids = ["token", "pair", "netrc"]
+    ids = ["token", "expiring", "pair", "netrc"]
 )
 def test_login_check_names_the_source_of_an_available_login(
     found : list[SimpleNamespace | Exception],
@@ -158,11 +239,15 @@ def test_login_help_text(snapshot: SnapshotAssertion):
 @mark.parametrize(
     "found, line",
     [
-        (account(username="jybbs"), "Logged in to NASA Earthdata as jybbs"),
         (
-            account(token=unsigned({"exp": 4102444800})),
+            account(expires=upcoming(60), username="jybbs"),
+            "Logged in to NASA Earthdata as jybbs, with a token that expires on "
+            f"{upcoming(60):%Y-%m-%d}, in 60 days"
+        ),
+        (
+            account(token=issued(45)),
             "Logged in to NASA Earthdata with EARTHDATA_TOKEN, which expires on "
-            "2100-01-01"
+            f"{upcoming(45):%Y-%m-%d}, in 45 days"
         )
     ],
     ids = ["account", "token"]
@@ -173,8 +258,9 @@ def test_login_names_the_account_or_the_token_expiry(
     login : MagicMock
 ):
     """
-    Asserts that `tidemark login` prints the account it logged in as, or the
-    date a token from `EARTHDATA_TOKEN` expires.
+    Asserts that `tidemark login` prints the account it logged in as or the
+    source its token came from, each beside the day that token expires and
+    how much of its life is left.
     """
     login.return_value = found
     result             = invoke("login")
@@ -183,18 +269,28 @@ def test_login_names_the_account_or_the_token_expiry(
     assert result.unwrapped == line
 
 
-def test_login_prompts_again_after_a_rejected_login(login: MagicMock):
+def test_login_leaves_a_dodsrc_it_did_not_write_alone(
+    login : MagicMock,
+    reads : MagicMock,
+    typed : MagicMock
+):
     """
-    Asserts that `tidemark login` prompts for a login and saves it to
-    `~/.netrc` when Earthdata rejects the one it found.
+    Asserts that a `~/.dodsrc` already on the machine keeps what it holds,
+    since a reader may point it at paths of their own, and that the login
+    writes that file only where none is there to read.
     """
-    login.side_effect = [LoginAttemptFailure("rejected"), login.return_value]
+    settings = Path.home() / ".dodsrc"
+
+    settings.write_text("HTTP.VERBOSE=1\n", encoding="utf-8")
+
+    login.side_effect = [
+        LoginStrategyUnavailable("unset"),
+        LoginStrategyUnavailable("unset"),
+        account(expires=upcoming(60), username="jybbs")
+    ]
 
     assert invoke("login").code == 0
-    assert login.call_args_list == [
-        call(persist=True),
-        call(persist=True, strategy="interactive")
-    ]
+    assert settings.read_text(encoding="utf-8") == "HTTP.VERBOSE=1\n"
 
 
 @mark.parametrize("flags", [(), ("--check",)], ids=["login", "check"])
@@ -224,12 +320,148 @@ def test_login_refuses_an_unusable_token(
     assert result.output.startswith("The token in EARTHDATA_TOKEN is unusable")
 
 
-def test_login_saves_a_prompted_login(login: MagicMock):
+def test_login_prompts_again_after_a_rejected_login(
+    login : MagicMock,
+    reads : MagicMock,
+    typed : MagicMock
+):
     """
-    Asserts that `tidemark login` exits zero after one call to
-    `earthaccess.login` with `persist=True`, which the installed signature
-    accepts and which saves a login typed at the prompt to `~/.netrc`.
+    Asserts that `tidemark login` prompts for a credential of its own when
+    Earthdata rejects the login a source already supplied, rather than
+    leaving `earthaccess` to run the prompt.
     """
-    assert invoke("login").code == 0
+    login.side_effect = [
+        LoginAttemptFailure("rejected"),
+        LoginAttemptFailure("rejected"),
+        account(expires=upcoming(60), username="jybbs")
+    ]
 
-    login.assert_called_once_with(persist=True)
+    assert invoke("login").code == 0
+    assert typed.call_count == 2
+    assert reads.return_value.login.call_args == call(strategy="netrc")
+
+
+@mark.parametrize(
+    "days, closing",
+    [
+        (60, "in 60 days"),
+        (8,  "in 8 days"),
+        (7,  "in 7 days, so run `mise run data:login` to replace it"),
+        (1,  "in 1 day, so run `mise run data:login` to replace it")
+    ],
+    ids = ["fresh", "outside", "inside", "last"]
+)
+def test_login_names_the_task_once_a_token_runs_short(
+    closing : str,
+    days    : int,
+    login   : MagicMock
+):
+    """
+    Asserts that `tidemark login` reports how much of a token's life is
+    left, exits zero whatever that is, and closes on the task that saves
+    a new login once a week or less remains of the sixty days an Earthdata
+    Login token lasts.
+    """
+    login.return_value = account(expires=upcoming(days), username="jybbs")
+    result             = invoke("login")
+
+    assert result.code == 0
+    assert result.unwrapped == (
+        "Logged in to NASA Earthdata as jybbs, with a token that expires on "
+        f"{upcoming(days):%Y-%m-%d}, {closing}"
+    )
+
+
+def test_login_saves_a_prompted_login(
+    login : MagicMock,
+    reads : MagicMock,
+    typed : MagicMock
+):
+    """
+    Asserts that `tidemark login` checks a typed credential through
+    the environment strategy before anything reaches disk, writes the
+    `urs.earthdata.nasa.gov` entry itself at the path `earthaccess` reads,
+    leaves that file readable by its owner alone, creates the two files a
+    netCDF reader needs, and reads the entry back through the library.
+    """
+    login.side_effect = [
+        LoginStrategyUnavailable("unset"),
+        LoginStrategyUnavailable("unset"),
+        account(expires=upcoming(60), username="jybbs")
+    ]
+
+    assert invoke("login").code == 0
+    assert login.call_args_list[-1] == call(strategy="environment")
+    assert reads.return_value.login.call_args == call(strategy="netrc")
+
+    saved = Netrc(str(netrc_path()))[PROD.edl_hostname]
+
+    assert saved["login"]    == "jybbs"
+    assert saved["password"] == "secret"
+    assert netrc_path().stat().st_mode & 0o777 == 0o600
+    assert (Path.home() / ".dodsrc").is_file()
+    assert (Path.home() / ".urs_cookies").is_file()
+
+
+def test_the_check_hides_a_token_and_puts_the_environment_back(
+    login       : MagicMock,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that checking a typed credential clears `EARTHDATA_TOKEN` for
+    the length of the call, since `earthaccess` reads a token ahead of a
+    username and password and would otherwise check the token, and that it
+    leaves the environment as it found it afterwards.
+    """
+    def record(**_: object) -> SimpleNamespace:
+        """
+        Records the environment the check ran under and answers with an
+        accepted login.
+        """
+        seen.update(environ)
+
+        return account(expires=upcoming(60), username="jybbs")
+
+    seen = {}
+
+    monkeypatch.setenv("EARTHDATA_TOKEN", "held")
+    login.side_effect = record
+
+    Credential(password="secret", username="jybbs").checked()
+
+    assert "EARTHDATA_TOKEN" not in seen
+    assert seen["EARTHDATA_PASSWORD"]  == "secret"
+    assert seen["EARTHDATA_USERNAME"]  == "jybbs"
+    assert environ["EARTHDATA_TOKEN"]  == "held"
+    assert "EARTHDATA_PASSWORD" not in environ
+    assert "EARTHDATA_USERNAME" not in environ
+
+
+@mark.parametrize("entry", ["", "   "], ids=["empty", "spaces"])
+def test_the_prompt_refuses_an_entry_holding_only_whitespace(entry: str):
+    """
+    Asserts that the prompt raises the response `PromptBase.__call__`
+    catches to ask again, rather than accepting a field Earthdata would
+    reject, and that it keeps an entry with whitespace around it.
+    """
+    with raises(InvalidResponse):
+        Entered("Username").process_response(entry)
+
+    assert Entered("Username").process_response("  jybbs  ") == "jybbs"
+
+
+def test_the_prompt_offers_the_username_the_entry_already_holds():
+    """
+    Asserts that the credential reads back the username the
+    `urs.earthdata.nasa.gov` entry holds, which the prompt offers as its
+    default, and reports an empty string where no entry is there to read.
+    """
+    assert Credential.remembered() == ""
+
+    netrc_path().touch()
+    entry = Netrc(str(netrc_path()))
+
+    entry[PROD.edl_hostname] = {"login": "jybbs", "password": "secret"}
+    entry.save()
+
+    assert Credential.remembered() == "jybbs"

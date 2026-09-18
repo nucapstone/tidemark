@@ -12,7 +12,9 @@ dependencies    = [
     "pandera",
     "pydantic",
     "pyjwt",
-    "requests"
+    "requests",
+    "rich",
+    "tinynetrc"
 ]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
 license         = "MIT"
@@ -43,7 +45,6 @@ dev = [
     "pytest-socket",
     "pytest-subprocess",
     "pyyaml",
-    "rich",
     "syrupy"
 ]
 
