@@ -234,9 +234,9 @@ class Advice(BaseModel, extra="forbid", frozen=True):
     The `context` and `deny` tables hold each advisory's and each denial
     reason's text by its key, `routes` names the module for each event and
     tool, `anywhere` holds the rules matched against a whole path wherever
-    it sits, `rules` holds those for a file inside the repository, and
-    `workspace` holds those for a file in the untracked trees beside a bare
-    clone's worktrees.
+    it sits, `rules` holds those for a file inside any checkout of the
+    clone, and `workspace` holds those for a file in the untracked material
+    beside a bare clone's worktrees.
     """
 
     anywhere  : tuple[Rule, ...]
