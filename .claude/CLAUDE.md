@@ -348,7 +348,7 @@ Each worktree is the repository:
 │   ├── workflows/      ci.yml (🌊 CI), draft.yml (🌊 Draft), pages.yml (🌊 Pages), and
 │                       warm.yml (🌊 Warm)
 │   ├── actions/        provision/action.yml, the composite every CI row installs through
-│   ├── scripts/        templates/, one Jinja template per workflow's step summary
+│   ├── scripts/        summaries/, one Jinja template per workflow's step summary
 │   ├── ISSUE_TEMPLATE/ spec.md and bug.md, the shapes a teammate filing in the
 │                       browser starts from, beside config.yml
 │   ├── README.md       The landing-page README, reaching its images through ../docs/assets/
@@ -419,7 +419,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
-| | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, run by the runner's own `python3`, and the step summary, rendered through `uv run --exact --script` from the templates under `.github/scripts/templates/` |
+| | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, run by the runner's own `python3`, and the step summary, rendered through `uv run --exact --script` from the templates under `.github/scripts/summaries/` |
 | | `gha:labels`, `gha:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` so no shell sits between the event and the interpreter |
 
