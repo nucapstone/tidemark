@@ -5,12 +5,15 @@ line it prints, the tokens it refuses, and the source `--check` names.
 
 from collections.abc        import Iterator
 from common.cli             import invoke
+from earthaccess            import Auth
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from jwt              import encode
 from pytest           import fixture, mark
 from syrupy.assertion import SnapshotAssertion
 from types            import SimpleNamespace
 from unittest.mock    import MagicMock, call, patch
+
+from tidemark.cli.login import Login
 
 
 def account(token: str | None = None, username: str | None = None) -> SimpleNamespace:
@@ -233,3 +236,27 @@ def test_login_saves_a_prompted_login(login: MagicMock):
     assert invoke("login").code == 0
 
     login.assert_called_once_with(persist=True)
+
+
+@mark.parametrize(
+    "carried, satisfies",
+    [
+        (Auth(), True),
+        (account(username="jybbs"), True),
+        (SimpleNamespace(username="jybbs"), False),
+        (SimpleNamespace(token={}), False)
+    ],
+    ids = ["earthaccess", "stand-in", "no-token", "no-username"]
+)
+def test_the_login_contract_names_what_the_command_reads(
+    carried   : object,
+    satisfies : bool
+):
+    """
+    Asserts that the object `earthaccess.login` returns and the stand-in
+    these tests build both satisfy `Login`, and that an object carrying
+    only one of the two attributes does not. The check reads whether each
+    attribute is present rather than what it holds, so it pins the shape the
+    command depends on rather than the token's contents.
+    """
+    assert isinstance(carried, Login) is satisfies

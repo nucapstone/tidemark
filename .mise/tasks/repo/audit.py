@@ -10,8 +10,10 @@ them fails.
                the hatchling build requirement is an exact pin.
     labels     Every label the release-notes categories name exists in the
                registry, every registry label sits in exactly one category,
-               every hex is six lowercase hex digits no other label uses, and
-               the label table in `.github/CONTRIBUTING.md` mirrors the
+               the file declares nothing but its rows, every row carries a
+               name, a description, and a color of six lowercase hex digits
+               and nothing besides, no two labels share a name or a color,
+               and the label table in `.github/CONTRIBUTING.md` mirrors the
                registry.
     gate       Every workflow ends on a gate job that waits for every other
                job in it, and each gate job's name is the status check the
@@ -33,15 +35,70 @@ Findings surface as `::error::` annotations naming the divergence or file.
 
 from collections        import defaultdict
 from collections.abc    import Iterator
+from functools          import cache
 from importlib.metadata import version
 from json               import loads as from_json
 from more_itertools     import always_iterable, duplicates_everseen
 from packaging          import requirements
 from pathlib            import Path
-from re                 import MULTILINE, findall, finditer, fullmatch, search
-from subprocess         import run
-from tomllib            import loads as from_toml
-from yaml               import AnchorToken, safe_dump, safe_load, scan
+from pydantic           import (
+    BaseModel,
+    BeforeValidator,
+    Field,
+    TypeAdapter,
+    ValidationError
+)
+from re         import MULTILINE, findall, finditer, fullmatch, search
+from subprocess import run
+from tomllib    import loads as from_toml
+from typing     import Annotated
+from yaml       import AnchorToken, safe_dump, safe_load, scan
+
+Hex = Annotated[str, Field(pattern=r"^[0-9a-f]{6}$")]
+
+# GitHub reads a job's `needs` key as one job id or a list of them.
+Needed = Annotated[list[str], BeforeValidator(always_iterable)]
+
+
+class Job(BaseModel, extra="allow"):
+    """
+    One job of a workflow, holding the values the audit reads:
+
+    - `name`, the label GitHub displays, which the gate check compares
+      against the status checks the main-branch ruleset requires, and
+      which a job may leave unset
+    - `needs`, the ids of the jobs this one waits for, which GitHub writes
+      as a single id or as a list of them
+
+    Every other key a job carries survives the parse, because the
+    step-summary check looks for `GITHUB_STEP_SUMMARY` anywhere in a job's
+    steps, which this model leaves unnamed.
+    """
+
+    name  : str | None = None
+    needs : Needed     = []
+
+
+class Label(BaseModel, extra="forbid"):
+    """
+    One row of the label registry, carrying the name, the one-line
+    description, and the six lowercase hex digits of the color that `mise
+    run gha:labels` syncs to the repository.
+    """
+
+    color       : Hex
+    description : str
+    name        : str
+
+
+class Registry(BaseModel, extra="forbid"):
+    """
+    The label registry as `.github/labels.toml` holds it, which is an array
+    of label rows and nothing besides, so a key at the file's top level
+    fails the parse.
+    """
+
+    labels: list[Label]
 
 
 def action_pins() -> list[tuple[str, str, str]]:
@@ -85,10 +142,10 @@ def extract(message: str, pattern: str, text: str) -> str:
 
 def gate() -> Iterator[str]:
     """
-    Yields an annotation for a workflow that ends on no gate job, a gate job
-    that does not wait for every other job in its workflow, and any drift
-    in either direction between the status checks the main-branch ruleset
-    requires and the names of the gate jobs.
+    Yields an annotation for a workflow that ends on no gate job, a gate
+    job that sets no name or does not wait for every other job in its
+    workflow, and any drift in either direction between the status checks
+    the main-branch ruleset requires and the names of the gate jobs.
     """
     required = {
         check["context"]
@@ -97,18 +154,28 @@ def gate() -> Iterator[str]:
         for check in rule["parameters"]["required_status_checks"]
     }
     flows = workflows()
-    gates = {jobs["gate"]["name"] for jobs in flows.values() if "gate" in jobs}
+    gates = {
+        closing.name
+        for jobs in flows.values()
+        if (closing := jobs.get("gate")) and closing.name
+    }
 
     for path, jobs in flows.items():
-        if "gate" not in jobs:
+        if (closing := jobs.get("gate")) is None:
             yield annotation("the workflow ends on no gate job", file=path)
             continue
 
-        waits = set(always_iterable(jobs["gate"].get("needs")))
-        if unwatched := jobs.keys() - waits - {"gate"}:
+        if not closing.name:
             yield annotation(
-                message = f"the gate job does not wait for {sorted(unwatched)}",
-                file    = path
+                file    = path,
+                message = "the gate job sets no name, so the status check it "
+                "publishes cannot be matched against the ruleset"
+            )
+
+        if unwatched := jobs.keys() - closing.needs - {"gate"}:
+            yield annotation(
+                file    = path,
+                message = f"the gate job does not wait for {sorted(unwatched)}"
             )
 
     yield from report(
@@ -129,16 +196,35 @@ def labels() -> Iterator[str]:
     """
     Yields an annotation for every drift between the label registry at
     `.github/labels.toml`, the release-notes categories, and the label table
-    in `.github/CONTRIBUTING.md`, covering a category label the registry
-    does not declare, a registry label in no category or in more than one, a
-    hex that is malformed or shared, and a table row that names or describes
-    a label differently from the registry.
+    in `.github/CONTRIBUTING.md`.
+
+    A finding names one of:
+
+    - A label a release-notes category names that the registry does not
+      declare
+    - A registry label that sits in no category, or in more than one
+    - A key the file or one of its rows carries that a label never declares
+    - A name or a color that two labels share
+    - A table row that names or describes a label differently from the
+      registry
+
+    A file or a row that fails the parse ends the check there, because every
+    comparison below reads the registry that failed to build.
     """
-    catalog  = ".github/labels.toml"
-    guide    = ".github/CONTRIBUTING.md"
-    registry = from_toml(read(catalog))["labels"]
-    declared = {label["name"] for label in registry}
-    named    = [
+    catalog = ".github/labels.toml"
+    guide   = ".github/CONTRIBUTING.md"
+
+    try:
+        registry = Registry.model_validate(from_toml(read(catalog))).labels
+    except ValidationError as invalid:
+        for detail in invalid.errors(include_url=False):
+            yield annotation(
+                file    = catalog,
+                message = f"{'.'.join(map(str, detail['loc']))}: {detail['msg']}"
+            )
+        return
+
+    named = [
         label
         for category in safe_load(
             read(".github/release.yml")
@@ -153,8 +239,8 @@ def labels() -> Iterator[str]:
         text    = read(guide)
     )
     mirrored     = dict(findall(r"^\| `([^`]+)` \| ([^|]+?) \|$", section, MULTILINE))
-    descriptions = {label["name"]: label["description"] for label in registry}
-    hexes        = [label["color"] for label in registry]
+    descriptions = {label.name: label.description for label in registry}
+    declared     = descriptions.keys()
     findings     = [
         (categorized - declared, "release.yml names labels the registry lacks"),
         (declared - categorized, "registry labels in no release.yml category"),
@@ -167,10 +253,13 @@ def labels() -> Iterator[str]:
             f"{guide} label rows that differ from {catalog}"
         ),
         (
-            [color for color in hexes if not fullmatch(r"[0-9a-f]{6}", color)],
-            "label colors that are not six lowercase hex digits"
+            set(duplicates_everseen(label.name for label in registry)),
+            "labels the registry declares more than once"
         ),
-        (set(duplicates_everseen(hexes)), "label colors shared by more than one label")
+        (
+            set(duplicates_everseen(label.color for label in registry)),
+            "label colors shared by more than one label"
+        )
     ]
 
     yield from report(findings)
@@ -200,6 +289,7 @@ def manifests() -> Iterator[str]:
                 )
 
 
+@cache
 def manifests_at() -> list[Path]:
     """
     Returns every composite action manifest under `.github/actions/`.
@@ -287,6 +377,7 @@ def parity() -> Iterator[str]:
             yield annotation(f"parity mismatch in {label}: {left!r} vs {right!r}")
 
 
+@cache
 def read(path: str | Path) -> str:
     """
     Returns the text of the file at `path`.
@@ -315,7 +406,7 @@ def summaries() -> Iterator[str]:
         (path, f"the {job} job")
         for path, jobs in workflows().items()
         for job, spec in jobs.items()
-        if job != "gate" and "GITHUB_STEP_SUMMARY" in safe_dump(spec)
+        if job != "gate" and "GITHUB_STEP_SUMMARY" in safe_dump(spec.model_dump())
     ] + [
         (path, "the action")
         for path in manifests_at()
@@ -386,16 +477,19 @@ def tasks() -> Iterator[str]:
             print(f"::warning::{message}")
 
 
-def workflows() -> dict[Path, dict]:
+@cache
+def workflows() -> dict[Path, dict[str, Job]]:
     """
-    Returns the `jobs` mapping of every workflow, keyed by the path of the
-    file it was read from.
+    Returns the jobs of every workflow, each parsed into a `Job`, keyed by
+    the path of the file it was read from.
     """
-    return {
-        path: safe_load(read(path))["jobs"]
-        for path in sorted(Path(".github/workflows").iterdir())
-        if path.suffix in {".yaml", ".yml"}
-    }
+    return TypeAdapter(dict[Path, dict[str, Job]]).validate_python(
+        {
+            path: safe_load(read(path))["jobs"]
+            for path in sorted(Path(".github/workflows").iterdir())
+            if path.suffix in {".yaml", ".yml"}
+        }
+    )
 
 
 if __name__ == "__main__":

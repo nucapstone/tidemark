@@ -3,14 +3,31 @@ Logs in to NASA Earthdata, or names the source that already supplies a
 login. The `data:login` task runs this command.
 """
 
+from collections.abc        import Mapping
 from datetime               import UTC, datetime
 from earthaccess            import login as authenticate
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from jwt    import InvalidTokenError, decode
-from typing import TYPE_CHECKING
+from typing import Protocol, TYPE_CHECKING, runtime_checkable
 
 if TYPE_CHECKING:
     from rich.console import Console
+
+
+@runtime_checkable
+class Login(Protocol):
+    """
+    The account and the token `tidemark login` reads off the object
+    `earthaccess.login` returns.
+
+    A protocol declares those two attributes beside the code that reads
+    them, and any object carrying both satisfies it by its shape rather
+    than by what it inherits. `earthaccess` declares both on its own `Auth`
+    class, and the stand-in the tests build carries the same pair.
+    """
+
+    token    : Mapping[str, str]
+    username : str | None
 
 
 def console() -> Console:
@@ -61,7 +78,7 @@ def log_in() -> str:
                            does not decode.
     """
     try:
-        auth = authenticate(persist=True)
+        auth: Login = authenticate(persist=True)
     except LoginAttemptFailure:
         auth = authenticate(persist=True, strategy="interactive")
 
@@ -125,7 +142,7 @@ def report_source() -> int | str:
         ("netrc",       "the urs.earthdata.nasa.gov entry in ~/.netrc")
     ):
         try:
-            auth = authenticate(strategy=strategy)
+            auth: Login = authenticate(strategy=strategy)
         except LoginStrategyUnavailable:
             continue
         except LoginAttemptFailure as error:

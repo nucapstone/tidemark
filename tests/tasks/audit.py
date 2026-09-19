@@ -47,6 +47,62 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             id = "labels-undeclared"
         ),
         param(
+            "labels",
+            ".github/labels.toml",
+            r'color       = "e8c840"',
+            'color       = "orange"',
+            "labels.0.color: String should match pattern",
+            id = "labels-color-malformed"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r'color       = "e8c840"',
+            'color       = "E8C840"',
+            "labels.0.color: String should match pattern",
+            id = "labels-color-uppercase"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r"\[\[labels\]\]\n",
+            '[[labels]]\nemoji       = "wrong"\n',
+            "labels.0.emoji: Extra inputs are not permitted",
+            id = "labels-row-extra"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r'description = "Matchup[^\n]*\n',
+            "",
+            "labels.0.description: Field required",
+            id = "labels-row-incomplete"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r"\[\[labels\]\]\n",
+            'stray       = "x"\n[[labels]]\n',
+            "stray: Extra inputs are not permitted",
+            id = "labels-file-extra"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r'name        = "🦞 bug"',
+            'name        = "🌗 analysis"',
+            "labels the registry declares more than once",
+            id = "labels-name-shared"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r'color       = "e8876f"',
+            'color       = "e8c840"',
+            "label colors shared by more than one label",
+            id = "labels-color-shared"
+        ),
+        param(
             "parity",
             "CITATION.cff",
             r"license         : \S+",
@@ -93,6 +149,14 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             "needs           : build",
             "does not wait for",
             id = "gate-unwatched"
+        ),
+        param(
+            "gate",
+            ".github/workflows/ci.yml",
+            r"\n  gate:\n    name +: [^\n]*\n",
+            "\n  gate:\n",
+            "the gate job sets no name",
+            id = "gate-unnamed"
         ),
         param(
             "summaries",
