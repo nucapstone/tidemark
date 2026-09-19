@@ -8,6 +8,7 @@ dependencies    = [
     "apache-hamilton[visualization]",
     "cyclopts",
     "earthaccess",
+    "erddapy",
     "loguru",
     "packaging",
     "pandas[parquet]",
@@ -15,25 +16,36 @@ dependencies    = [
     "pydantic",
     "pydantic-settings",
     "pygraphviz",
-    "pyjwt"
+    "pyjwt",
+    "requests"
 ]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
 license         = "MIT"
 name            = "tidemark"
+readme          = ".github/README.md"
 requires-python = ">=3.14"
 version         = "0.1.0"
 
 [project.scripts]
 tidemark = "tidemark.cli:app"
 
+[project.urls]
+Documentation = "https://nucapstone.github.io/tidemark/"
+Homepage      = "https://nucapstone.github.io/tidemark/"
+Repository    = "https://github.com/nucapstone/tidemark"
+
 [dependency-groups]
 dev = [
     "coverage",
     "hypothesis",
+    "jinja2",
+    "more-itertools",
     "prose-formatter",
     "pytest",
     "pytest-cov",
     "pytest-randomly",
+    "pytest-socket",
+    "pytest-subprocess",
     "pyyaml",
     "rich",
     "syrupy"
@@ -49,6 +61,18 @@ branch    = true
 data_file = ".cache/coverage/data"
 source    = ["src/tidemark"]
 
+[tool.hatch.build.targets.sdist]
+only-include = [
+    ".github",
+    ".mise",
+    "CITATION.cff",
+    "data/.gitkeep",
+    "docs",
+    "src",
+    "tests",
+    "uv.lock"
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/tidemark"]
 
@@ -60,6 +84,7 @@ first-party = ["tidemark"]
 
 [tool.pytest]
 addopts        = [
+    "--disable-socket",
     "--import-mode=importlib",
     "-m",
     "not network",
@@ -71,12 +96,12 @@ filterwarnings = [
     "error",
     "ignore:datetime.datetime.utcnow:DeprecationWarning:hamilton.io.utils"
 ]
+markers        = [
+    "network: reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API, so the default run deselects it and a selected run lets it open a connection",
+    "slow: runs longer than a few seconds, so a fast local run deselects it"
+]
 norecursedirs  = ["common", "fixtures"]
 python_files   = ["*.py"]
 pythonpath     = ["tests"]
-markers        = [
-    "network: reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API",
-    "slow: runs longer than a few seconds, so a fast local run deselects it"
-]
 strict         = true
 testpaths      = ["tests"]

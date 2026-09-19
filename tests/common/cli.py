@@ -3,7 +3,7 @@ Holds the runner the command's tests share and the record it returns.
 """
 
 from dataclasses  import dataclass
-from io           import StringIO
+from pytest       import raises
 from rich.console import Console
 
 from tidemark.cli import app
@@ -18,21 +18,26 @@ class CliRun:
     code   : int
     output : str
 
+    @property
+    def unwrapped(self) -> str:
+        """
+        Returns the output with every run of whitespace, line breaks
+        included, collapsed to one space, so a test compares against one
+        line whatever width the console wrapped it to.
+        """
+        return " ".join(self.output.split())
+
 
 def invoke(*argv: str) -> CliRun:
     """
-    Runs `tidemark` with `argv` through a rich console that writes to one
-    buffer, eighty columns wide with every ANSI style off, treating the
-    `SystemExit` the app raises for help, version, and a rejected token as
-    the status it carries.
+    Runs `tidemark` with `argv` through a rich console whose output it
+    captures, eighty columns wide, and reads the exit status from the
+    `SystemExit` the app raises after every invocation, whether it ran a
+    command, printed the help or the version, or rejected a token.
     """
-    buffer  = StringIO()
-    console = Console(color_system=None, file=buffer, width=80)
+    console = Console(width=80)
 
-    try:
+    with raises(SystemExit) as exit, console.capture() as capture:
         app(argv, console=console, error_console=console)
-        code = 0
-    except SystemExit as exit:
-        code = exit.code
 
-    return CliRun(code=code, output=buffer.getvalue())
+    return CliRun(code=exit.value.code, output=capture.get())

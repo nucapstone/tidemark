@@ -6,7 +6,7 @@ at the step that produced it.
 
 import pandas         as pd
 
-from common.graph                import schema
+from common.stages               import schema
 from hamilton.function_modifiers import check_output
 
 

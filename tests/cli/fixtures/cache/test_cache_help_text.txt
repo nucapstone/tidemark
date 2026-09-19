@@ -1,0 +1,50 @@
+Usage: tidemark cache [OPTIONS]
+
+Lists the file under .cache/hamilton/ holding each step's kept result, and the  
+steps the most recent run computed again.
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --config.bounding-box         The box the SWOT search covers, given as its   │
+│                               west, south, east, and north edges in decimal  │
+│                               degrees, which is the order                    │
+│                               earthaccess.search_data and harmony.BBox both  │
+│                               take. The default box covers the Maine coast   │
+│                               from Eastport to Wells. [default: (-71.2,      │
+│                               43.0, -66.8, 45.2)]                            │
+│ --config.collection-short-na  The Earthdata name of the SWOT data collection │
+│   me                          every granule is taken from. The default is    │
+│                               the Level 2 Low Rate Sea Surface Height Expert │
+│                               collection, chosen while the choice among      │
+│                               SWOT's products is still open. [default:       │
+│                               SWOT_L2_LR_SSH_EXPERT_D]                       │
+│ --config.collection-version   The version of the collection that Earthdata   │
+│                               publishes, which the granule search sends      │
+│                               beside the collection's name. [default: D]     │
+│ --config.min-coast-distance-  The distance in meters from the nearest coast  │
+│   m                           that a SWOT sample has to exceed to be         │
+│                               compared against a gauge. The default of zero  │
+│                               admits every sample until a distance is        │
+│                               measured from the data. [default: 0]           │
+│ --config.quality-flag         The value of the SWOT product's sea surface    │
+│                               height quality flag that a sample has to carry │
+│                               to be compared against a gauge. The value is   │
+│                               the name the flag's flag_meanings attribute    │
+│                               gives it, such as good, rather than the number │
+│                               stored beneath that name. [default: good]      │
+│ --config.radius-m             The distance in meters from a gauge within     │
+│                               which a SWOT sample is compared against that   │
+│                               gauge. The default of 5,000 meters is a        │
+│                               placeholder rather than a measured choice, and │
+│                               the distance that lands here is the one the    │
+│                               comparison settles by testing a range of       │
+│                               distances against the data. [default: 5000]    │
+│ --config.reference            The height reference both readings are         │
+│                               converted to before they are compared. The     │
+│                               default is NAVD 88, which the gauge records    │
+│                               already use, and it stands until converting    │
+│                               one gauge's record in both directions shows    │
+│                               which direction to use. [choices: ellipsoid,   │
+│                               navd88] [default: navd88]                      │
+│ --verbose                     Print the records the analysis steps write to  │
+│                               standard error. [default: False]               │
+╰──────────────────────────────────────────────────────────────────────────────╯
