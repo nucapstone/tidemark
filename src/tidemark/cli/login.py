@@ -15,8 +15,11 @@ if TYPE_CHECKING:
 
 def console() -> Console:
     """
-    Returns the console the app writes errors through, imported here because
-    the app imports this module to register the command.
+    Reaches the console the app writes errors through, importing the app
+    here because the app imports this module to register the command.
+
+    Returns:
+        The console every message this module prints goes through.
     """
     from tidemark.cli import app
 
@@ -25,12 +28,14 @@ def console() -> Console:
 
 def expires_on(token: str) -> str:
     """
-    Returns the date the Earthdata `token` expires, read from the `exp`
-    claim it carries.
+    Reads the `exp` claim the Earthdata `token` carries.
 
     Skips the signature check, which Earthdata runs when a request carries
     the token, and sets `verify_exp` back on, since pyjwt turns every other
     check off along with the signature.
+
+    Returns:
+        The date that token expires, written as `YYYY-MM-DD`.
 
     Raises:
         InvalidTokenError: When the token has expired, carries no expiry, or
@@ -53,8 +58,9 @@ def log_in() -> str:
     `persist=True`, and prompts for a login when Earthdata rejects the one
     it found.
 
-    Returns the line naming the account it logged in as, or the date the
-    token from `EARTHDATA_TOKEN` expires.
+    Returns:
+        The line naming the account it logged in as, or the date the token
+        from `EARTHDATA_TOKEN` expires.
 
     Raises:
         InvalidTokenError: When the token has expired, carries no expiry, or
@@ -113,8 +119,9 @@ def report_source() -> int | str:
     `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in
     `~/.netrc`, without prompting and without writing `~/.netrc`.
 
-    Returns the line naming that source, or 1 when none of them supplies a
-    login or Earthdata rejects the one it found.
+    Returns:
+        The line naming that source, or 1 when none of them supplies a
+        login or Earthdata rejects the one it found.
 
     Raises:
         InvalidTokenError: When the token in `EARTHDATA_TOKEN` has expired,

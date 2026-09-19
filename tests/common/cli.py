@@ -21,9 +21,12 @@ class CliRun:
     @property
     def unwrapped(self) -> str:
         """
-        Returns the output with every run of whitespace, line breaks
-        included, collapsed to one space, so a test compares against one
-        line whatever width the console wrapped it to.
+        Collapses every run of whitespace in the output, line breaks
+        included, to one space.
+
+        Returns:
+            The output as one line, so a test compares against it
+            whatever width the console wrapped it to.
         """
         return " ".join(self.output.split())
 

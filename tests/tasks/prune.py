@@ -22,8 +22,11 @@ def entry(
     size_bytes : int = 1
 ) -> dict:
     """
-    Returns one cache entry in the shape `gh cache list --json` lists it,
-    saved on `main` at the start of 2026-09-01 unless a test says otherwise.
+    Poses one cache entry in the shape `gh cache list --json` lists it.
+
+    Returns:
+        That entry, saved on `main` at the start of 2026-09-01 unless a
+        test says otherwise.
     """
     return {
         "createdAt"   : created,

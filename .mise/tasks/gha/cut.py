@@ -59,9 +59,11 @@ def emit(*lines: str):
 
 def existing(version: str) -> list[dict]:
     """
-    Returns every release the repository's listing carries for `version`,
-    each with its `body`, `draft`, and `url`, in the order the listing
-    returns them.
+    Searches the repository's release listing for `version`.
+
+    Returns:
+        Every release carrying that version, each with its `body`,
+        `draft`, and `url`, in the order the listing returns them.
     """
     listing = gh(
         "api",
@@ -79,8 +81,10 @@ def existing(version: str) -> list[dict]:
 
 def gh(*args: str) -> str:
     """
-    Runs `gh` with `args` and returns its stdout as text with the
-    surrounding whitespace removed, raising on a nonzero status.
+    Runs `gh` with `args`, raising on a nonzero status.
+
+    Returns:
+        Its stdout as text, with the surrounding whitespace removed.
     """
     return check_output(("gh", *args), text=True).strip()
 
@@ -93,8 +97,10 @@ def maintain() -> int:
     when only a draft does.
 
     Emits that version, the path taken, and the URL of either the draft it
-    wrote or the published release carrying the version, and returns nonzero
-    on the deny path.
+    wrote or the published release carrying the version.
+
+    Returns:
+        Nonzero on the deny path, and zero on every other.
     """
     version = from_toml(
         Path("pyproject.toml").read_text(encoding="utf-8")
@@ -122,12 +128,14 @@ def maintain() -> int:
 
 def refresh(body: str, version: str) -> str:
     """
-    Writes the notes GitHub generates now onto the draft for `version`,
-    records `main` as the place the tag will be written, and returns the
-    draft's URL as it stands after the write.
+    Writes the notes GitHub generates now onto the draft for `version` and
+    records `main` as the place the tag will be written.
 
     The rewrite keeps whatever sits above the comment GitHub marks its
     generated notes with and replaces everything below it.
+
+    Returns:
+        The draft's URL as it stands after the write.
     """
     marker = "<!-- Release notes generated using configuration in "
     notes  = gh(

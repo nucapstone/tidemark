@@ -52,11 +52,14 @@ class Fetched(BaseModel, extra="ignore"):
     @classmethod
     def answered(cls, url: str, **params: str) -> Response:
         """
-        Returns the response `url` answers with, requested through the
-        session every record shares with `params` as the query.
+        Requests `url` through the session every record shares, with
+        `params` as the query.
 
         The request carries a timeout, because a request without one can
         hang a rebuild indefinitely.
+
+        Returns:
+            The response the service answered with.
 
         Raises:
             HTTPError: When the service answers with an error status, so
@@ -72,8 +75,8 @@ class Fetched(BaseModel, extra="ignore"):
     @cache
     def connection() -> Session:
         """
-        Returns the one session every record's requests go through, held
-        open so a whole rebuild shares one connection to each service.
+        Opens the one session every record's requests go through, held open
+        so a whole rebuild shares one connection to each service.
 
         Every request through it names this project in its `User-Agent`,
         which the Hohonu dashboard needs, since it refuses the one a bare
@@ -83,6 +86,9 @@ class Fetched(BaseModel, extra="ignore"):
         answered with a server error, waiting longer between attempts each
         time, and never retries a refusal the service meant, which no number
         of attempts changes.
+
+        Returns:
+            That session, built once and shared by every record.
         """
         session = Session()
         session.headers["User-Agent"] = Fetched.agent
@@ -105,7 +111,10 @@ class Fetched(BaseModel, extra="ignore"):
     def fetched(cls, path: str, **params: str) -> Self:
         """
         Requests `path` beneath the service's address with `params` as the
-        query, and returns the record read from the response.
+        query.
+
+        Returns:
+            The record read from the response.
         """
         return cls.model_validate(
             cls.payload(cls.answered(f"{cls.service}{path}", **params))
@@ -114,8 +123,11 @@ class Fetched(BaseModel, extra="ignore"):
     @classmethod
     def payload(cls, response: Response) -> dict[str, object]:
         """
-        Returns the values the record reads its fields from, which for most
-        services is the JSON the response carries.
+        Reads the values the record fills its fields from.
+
+        Returns:
+            The JSON the response carries, which is what most services
+            answer with.
         """
         return response.json()
 
@@ -143,15 +155,21 @@ class Positioned(BaseModel, extra="ignore"):
     @property
     def position(self) -> tuple[float, float]:
         """
-        Returns the longitude and latitude, the order `always_xy=True`
-        expects and the order every pair in this package takes.
+        Orders this record's coordinates longitude first.
+
+        Returns:
+            The longitude and latitude, the order `always_xy=True` expects
+            and the order every pair in this package takes.
         """
         return self.longitude, self.latitude
 
     def apart_from(self, other: Positioned) -> float:
         """
-        Returns how far `other` sits from this record, as the larger of the
-        difference in latitude and the difference in longitude, in degrees.
+        Measures how far `other` sits from this record.
+
+        Returns:
+            The larger of the difference in latitude and the difference in
+            longitude, in degrees.
         """
         return max(
             abs(mine - given) for mine, given in zip(self.position, other.position)
@@ -170,8 +188,11 @@ class CoopsRoster(Fetched):
     @property
     def maine(self) -> list[str]:
         """
-        Returns the identifier of every Maine station the listing reports,
-        in ascending order.
+        Picks the Maine stations out of the listing.
+
+        Returns:
+            The identifier of every Maine station the listing reports, in
+            ascending order.
         """
         return sorted(
             entry.identifier for entry in self.stations if entry.state == "ME"
@@ -180,8 +201,10 @@ class CoopsRoster(Fetched):
     @classmethod
     def from_service(cls) -> Self:
         """
-        Returns the listing of every water level station NOAA still
-        operates.
+        Asks CO-OPS for its water level stations.
+
+        Returns:
+            The listing of every station NOAA still operates.
         """
         return cls.fetched("/stations.json", type="waterlevels")
 
@@ -209,20 +232,25 @@ class CoopsStation(Fetched, Positioned):
     @property
     def key(self) -> str:
         """
-        Returns the key the catalog files this station under.
+        Builds the key the catalog files this station under.
 
         A station NOAA still operates takes the `NWLON_<id>` dataset the
         NERACOOS ERDDAP carries for it. A station NOAA has removed takes its
         bare station id instead, because that server carries no dataset for
         a record it no longer receives.
+
+        Returns:
+            Whichever of those two keys this station takes.
         """
         return self.identifier if self.retired else f"NWLON_{self.identifier}"
 
     @property
     def record(self) -> dict[str, object]:
         """
-        Returns the row this station contributes to the catalog, with the
-        removal date written as a plain date.
+        Builds the row this station contributes to the catalog.
+
+        Returns:
+            That row, with the removal date written as a plain date.
         """
         return {
             "anchor"    : True,
@@ -239,8 +267,11 @@ class CoopsStation(Fetched, Positioned):
     @classmethod
     def from_identifier(cls, identifier: str) -> Self:
         """
-        Returns the station NOAA publishes under `identifier`, asking for
-        the dates that bracket its record in the same response.
+        Asks CO-OPS for one station, requesting the dates that bracket its
+        record in the same response.
+
+        Returns:
+            The station NOAA publishes under `identifier`.
         """
         return cls.fetched(f"/stations/{identifier}.json", expand="details")
 
@@ -264,35 +295,48 @@ class ErddapDataset(Positioned):
     @property
     def anchor(self) -> bool:
         """
-        Returns whether an agency has already established this gauge's
-        vertical reference.
+        Sorts this gauge onto the anchor side of the comparison or the
+        target side.
 
         The network this project places without a survey is the one the
         Gulf of Maine Research Institute operates, so a gauge another agency
         operates arrives with a reference that agency established and serves
         the comparison as an anchor rather than as a target.
+
+        Returns:
+            Whether an agency has already established this gauge's
+            vertical reference.
         """
         return self.institution != "Gulf of Maine Research Institute"
 
     @property
     def in_maine(self) -> bool:
         """
-        Returns whether the dataset's id or title places the gauge in Maine.
+        Reads whether this gauge sits on the coast the project covers.
+
+        Returns:
+            Whether the dataset's id or title places it in Maine.
         """
         return self.state == "ME"
 
     @property
     def place(self) -> str:
         """
-        Returns the title with the maker's name and the words "tide gauge"
-        removed from the end, since most of these titles close that way.
+        Strips the maker's name off the end of the dataset's title, since
+        most of these titles close that way.
+
+        Returns:
+            The place the gauge sits.
         """
         return self.title.partition(f" {self.vendor.title()}")[0].rstrip(",")
 
     @property
     def record(self) -> dict[str, object]:
         """
-        Returns the row this dataset contributes to the catalog.
+        Builds the row this dataset contributes to the catalog.
+
+        Returns:
+            That row, keyed by the column names the schema declares.
         """
         return {
             "anchor"    : self.anchor,
@@ -308,13 +352,16 @@ class ErddapDataset(Positioned):
     @property
     def state(self) -> str | None:
         """
-        Returns the two-letter postal code of the one state the dataset's id
-        and title name between them, or `None` where the two name no state
-        at all or name different ones.
+        Reads the state out of the dataset's id and title together.
 
         Both fields are read because neither carries the state for every
         gauge, in that the Machias datasets name it only in the title and
         the Squamscott one names it only in the id.
+
+        Returns:
+            The two-letter postal code of the one state the two name
+            between them, or `None` where they name no state at all or
+            name different ones.
         """
         spelled = {
             "Maine"         : "ME",
@@ -339,9 +386,11 @@ class ErddapDataset(Positioned):
     @property
     def vendor(self) -> str:
         """
-        Returns the lowercased prefix the dataset id opens on, which names
-        the gauge's maker across the low-cost network and the operator for a
-        gauge another agency runs.
+        Reads the prefix the dataset id opens on, lowercased.
+
+        Returns:
+            The gauge's maker across the low-cost network, and the
+            operator for a gauge another agency runs.
         """
         return self.identifier.partition("_")[0].lower()
 
@@ -366,9 +415,13 @@ class ErddapVariables(Fetched):
     @property
     def datum(self) -> str | None:
         """
-        Returns the vertical datum the dataset names for its water level, or
-        `None` where no variable carries a `datum` attribute, which is what
-        the datasets mirroring a NOAA station do.
+        Reads the vertical datum off the water level variable's own
+        attributes.
+
+        Returns:
+            The datum the dataset names, or `None` where no variable
+            carries a `datum` attribute, which is what the datasets
+            mirroring a NOAA station do.
         """
         table = DataFrame(self.rows, columns=self.columns)
         named = table[
@@ -380,8 +433,11 @@ class ErddapVariables(Fetched):
     @classmethod
     def from_dataset(cls, identifier: str) -> Self:
         """
-        Returns the information table the server keeps for the dataset
-        `identifier` names.
+        Asks the ERDDAP for one dataset's information table.
+
+        Returns:
+            The table the server keeps for the dataset `identifier`
+            names.
         """
         return cls.fetched(f"/info/{identifier}/index.json")
 
@@ -413,24 +469,34 @@ class HohonuStation(Fetched, Positioned):
     @property
     def sensed(self) -> str | None:
         """
-        Returns the sensing technology of the first sensor the page lists,
-        lowercased, or `None` where the page lists no sensor.
+        Reads the sensing technology off the first sensor the page lists.
+
+        Returns:
+            That technology lowercased, or `None` where the page lists no
+            sensor at all.
         """
         return self.sensors[0].sensor_type.lower() if self.sensors else None
 
     @classmethod
     def from_station(cls, station: str) -> Self:
         """
-        Returns the record the dashboard renders for `station`, which is
-        named as `hohonu-<number>`.
+        Asks the dashboard for one gauge's page, where `station` is named as
+        `hohonu-<number>`.
+
+        Returns:
+            The record that page renders.
         """
         return cls.fetched(f"/{station}/x")
 
     @classmethod
     def payload(cls, response: Response) -> dict[str, object]:
         """
-        Returns the values read out of the page's `__NEXT_DATA__` element,
-        which is where Next.js writes the data behind every page it renders.
+        Reads the page's `__NEXT_DATA__` element, which is where Next.js
+        writes the data behind every page it renders.
+
+        Returns:
+            The values that element carries, in place of the JSON body
+            every other service answers with.
 
         Raises:
             ValueError: When the page carries no such element, naming the
@@ -464,27 +530,33 @@ class ErddapCatalog(Fetched):
     @property
     def maine(self) -> list[ErddapDataset]:
         """
-        Returns every dataset whose id or title places its gauge in Maine.
+        Narrows the listing to the coast the project covers.
+
+        Returns:
+            Every dataset whose id or title places its gauge in Maine.
         """
         return [dataset for dataset in self.datasets if dataset.in_maine]
 
     @classmethod
     def frame(cls, url: str, **options: object) -> DataFrame:
         """
-        Returns the comma-separated table `url` answers with as a frame,
-        read through the session every record shares.
+        Reads the comma-separated table `url` answers with through the
+        session every record shares.
 
         Args:
             url     : The address `erddapy` built for this query.
             options : Further arguments for `read_csv`, such as the header
                       rows to skip.
+
+        Returns:
+            That table as a frame.
         """
         return read_csv(StringIO(cls.answered(url).text), **options)
 
     @classmethod
     def from_service(cls) -> Self:
         """
-        Returns every dataset the server publishes a water level for,
+        Searches the server for every dataset publishing a water level,
         whoever makes or operates the gauge.
 
         The search names the CF standard name every water level on this
@@ -493,6 +565,9 @@ class ErddapCatalog(Fetched):
         second query then reads each one's title, operator, and position
         out of `allDatasets`, naming one column per field `ErddapDataset`
         declares and taking each column's name from that field's alias.
+
+        Returns:
+            The catalog holding one record per dataset found.
         """
         server  = ERDDAP(protocol="tabledap", server=cls.service)
         heights = cls.frame(

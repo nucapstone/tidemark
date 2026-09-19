@@ -160,16 +160,22 @@ class StationSchema(DataFrameModel):
     @classmethod
     def columns(cls) -> list[str]:
         """
-        Returns the columns `stations.csv` writes, in the order it writes
-        them, which leaves out the `station` index the file opens on.
+        Reads the write order off the schema's own declaration.
+
+        Returns:
+            The columns `stations.csv` writes, in the order it writes them,
+            which leaves out the `station` index the file opens on.
         """
         return list(cls.to_schema().columns)
 
     @classmethod
     def supplied(cls) -> list[str]:
         """
-        Returns the columns no service publishes, which a rebuild reads out
-        of the table it is about to replace.
+        Separates out the columns no service publishes.
+
+        Returns:
+            The columns a rebuild reads out of the table it is about to
+            replace, since nothing it fetches supplies them.
         """
         return [
             name

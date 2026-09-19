@@ -47,42 +47,52 @@ class Catalog(BaseModel, extra="forbid"):
     @property
     def low_cost(self) -> StationFrame:
         """
-        Returns the gauges whose sensor elevation a survey establishes,
-        which is the network this project exists to place without one.
+        Narrows the table to the gauges a survey places.
+
+        Returns:
+            The gauges whose sensor elevation a survey establishes, which
+            is the network this project exists to place without one.
         """
         return self.stations[~self.stations.anchor]
 
     @property
     def reference(self) -> StationFrame:
         """
-        Returns the gauges whose vertical reference an agency has already
-        established, which the comparison holds as anchors rather than
-        estimating.
+        Narrows the table to the gauges an agency has already placed.
+
+        Returns:
+            The gauges whose vertical reference an agency established,
+            which the comparison holds as anchors rather than estimating.
         """
         return self.stations[self.stations.anchor]
 
     @property
     def unsurveyed(self) -> StationFrame:
         """
-        Returns the gauges carrying no surveyed sensor elevation, which is
-        every gauge until the stakeholder shares those records.
+        Narrows the table to the gauges no survey has reached.
+
+        Returns:
+            The gauges carrying no surveyed sensor elevation, which is
+            every gauge until the stakeholder shares those records.
         """
         return self.stations[self.stations.sensor_navd88_m.isna()]
 
     @property
     def written(self) -> StationFrame:
         """
-        Returns the table with its columns in the order the schema declares
-        them, which is the order `stations.csv` carries and the order a
-        comparison against another catalog reads.
+        Orders the table's columns the way the schema declares them.
+
+        Returns:
+            The table in the order `stations.csv` carries, which is also
+            the order a comparison against another catalog reads.
         """
         return self.stations[StationSchema.columns()]
 
     @classmethod
     def assembled(cls, shipped: Self | None = None) -> Self:
         """
-        Reads every service the catalog draws on and returns the table it
-        would ship, beside the notices it gathered along the way.
+        Reads every service the catalog draws on and assembles the table
+        they describe between them.
 
         A notice names one of:
 
@@ -99,6 +109,10 @@ class Catalog(BaseModel, extra="forbid"):
 
         Wells is requested by name, because the CO-OPS listing reports only
         the stations NOAA still operates.
+
+        Returns:
+            The table a rebuild would ship, beside the notices it
+            gathered along the way.
         """
         carried  = cls.shipped() if shipped is None else shipped
         gathered = [
@@ -124,17 +138,19 @@ class Catalog(BaseModel, extra="forbid"):
     @classmethod
     def destination(cls) -> Path:
         """
-        Returns the path of the `stations.csv` the package ships, resolved
-        through the installed package so it reads the same from any working
-        directory.
+        Locates the `stations.csv` the package ships, resolving it through
+        the installed package.
+
+        Returns:
+            The path of that table, which reads the same from any working
+            directory.
         """
         return files("tidemark.gauges") / "stations.csv"
 
     def drift(self, live: Self) -> list[str]:
         """
-        Returns one line for each station `live` adds, drops, or changes
-        against this catalog, and an empty list where the two agree. This
-        catalog is the committed side of every line.
+        Compares this catalog against `live` one station at a time, with
+        this catalog as the committed side of every line.
 
         Both tables are first put in the schema's column order, because
         `compare` reads two frames only when they carry the same labels, so
@@ -142,6 +158,10 @@ class Catalog(BaseModel, extra="forbid"):
         row per station that differs, widened to every column that differs
         on any station, so a pair of cells empty on both sides means that
         column matched on that station.
+
+        Returns:
+            One line for each station `live` adds, drops, or changes, and
+            an empty list where the two tables agree.
         """
         mine, theirs = self.written, live.written
         shared       = mine.index.intersection(theirs.index)
@@ -167,8 +187,7 @@ class Catalog(BaseModel, extra="forbid"):
 
     def read_gauge(self, dataset: ErddapDataset) -> tuple[dict[str, object], list[str]]:
         """
-        Returns the row `dataset` contributes to the catalog, beside the
-        notices naming what the services left unread about that gauge.
+        Builds the row `dataset` contributes to the catalog.
 
         The row carries forward every column no service publishes, read out
         of this catalog's own table under the gauge's dataset id, takes its
@@ -178,6 +197,10 @@ class Catalog(BaseModel, extra="forbid"):
 
         Args:
             dataset: One tide dataset the NERACOOS ERDDAP publishes.
+
+        Returns:
+            That row, beside the notices naming what the services left
+            unread about the gauge.
         """
         row = dataset.record | {
             column: self.stations[column].get(dataset.identifier)

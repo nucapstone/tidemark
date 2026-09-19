@@ -30,9 +30,12 @@ from tidemark.gauges.schemas import (
 
 def one_station(station: str, **fields: object) -> DataFrame:
     """
-    Returns a one-row table the schema accepts, indexed by `station`, with
-    `fields` overriding the defaults, so a test states only the columns its
-    own assertion reads.
+    Builds a one-row table the schema accepts, indexed by `station`, with
+    `fields` overriding the defaults.
+
+    Returns:
+        That table, so a test states only the columns its own assertion
+        reads.
     """
     return DataFrame(
         [
@@ -53,8 +56,12 @@ def one_station(station: str, **fields: object) -> DataFrame:
 @fixture
 def publishing(monkeypatch: MonkeyPatch) -> Callable[..., None]:
     """
-    Returns a function pointing `ErddapCatalog.from_service` at the datasets
-    it is given, so a test poses what the server holds without a request.
+    Hands a test the means to pose what the server holds, without a request
+    reaching it.
+
+    Returns:
+        A function pointing `ErddapCatalog.from_service` at the datasets
+        it is given.
     """
     def point(*datasets: ErddapDataset):
         """

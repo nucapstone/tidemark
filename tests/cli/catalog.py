@@ -16,8 +16,12 @@ from tidemark.gauges.frames  import StationSchema
 @fixture
 def assembling(monkeypatch: MonkeyPatch) -> Callable[[Catalog], None]:
     """
-    Returns a function pointing `Catalog.assembled` at the catalog it is
-    given, so a test poses what a rebuild would return without a request.
+    Hands a test the means to pose what a rebuild would return, without a
+    request reaching any service.
+
+    Returns:
+        A function pointing `Catalog.assembled` at the catalog it is
+        given.
     """
     def point(live: Catalog):
         """

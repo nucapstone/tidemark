@@ -53,9 +53,13 @@ class PlainFile(SingleFileSnapshotExtension):
 @fixture
 def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
     """
-    Returns a function pointing a record's session at a stand-in that
-    answers with each response given and records every call, undone when the
-    test ends so no patch reaches the next one.
+    Hands a test the means to answer a record's requests without one
+    reaching a service, undone when the test ends so no patch reaches the
+    next one.
+
+    Returns:
+        A function pointing a record's session at a stand-in that
+        answers with each response given and records every call.
     """
     def point(record: type[Fetched], *answers: Answered) -> Recorded:
         """
@@ -73,8 +77,11 @@ def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
 def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     """
     Points every read and write of `stations.csv` at a copy inside
-    `tmp_path` and returns that copy, so a test rebuilds the table without
-    touching the one the package ships.
+    `tmp_path`, so a test rebuilds the table without touching the one the
+    package ships.
+
+    Returns:
+        That copy.
     """
     copy = tmp_path / "stations.csv"
     copy.write_bytes(Catalog.destination().read_bytes())
@@ -86,8 +93,10 @@ def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
 @fixture
 def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
     """
-    Returns a `Store` rooted at `tmp_path`, so a test fills a data root of
-    its own.
+    Roots a `Store` at `tmp_path`, so a test fills a data root of its own.
+
+    Returns:
+        That store, with `Store.repository` pointed at the same place.
     """
     (tmp_path / "data").mkdir()
     monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
@@ -127,8 +136,11 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
 @fixture
 def load_task(pytestconfig: Config) -> Callable[[str], ModuleType]:
     """
-    Returns a loader that imports the task script at a path under the
-    worktree root as a module, so a test calls its checks directly.
+    Hands a test the means to import a task script as a module, so it calls
+    that script's checks directly.
+
+    Returns:
+        A loader taking a path under the worktree root.
     """
     def load(path: str) -> ModuleType:
         """

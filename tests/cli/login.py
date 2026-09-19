@@ -15,8 +15,11 @@ from unittest.mock    import MagicMock, call, patch
 
 def account(token: str | None = None, username: str | None = None) -> SimpleNamespace:
     """
-    Returns a stand-in for the login `earthaccess.login` returns, carrying
-    the account `username` and the access token `token`.
+    Poses the login `earthaccess.login` returns.
+
+    Returns:
+        A stand-in carrying the account `username` and the access token
+        `token`.
     """
     return SimpleNamespace(token={"access_token": token}, username=username)
 

@@ -24,7 +24,10 @@ from os         import environ
 
 def commit_link() -> str:
     """
-    Returns the Markdown link to the commit the run inspected.
+    Builds the Markdown link to the commit the run inspected.
+
+    Returns:
+        That link, carrying the short commit hash as its text.
     """
     sha = environ["SHA"]
     return (
