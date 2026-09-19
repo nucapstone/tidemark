@@ -30,6 +30,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         copytree(root / name, tmp_path / name)
     for name in ("CITATION.cff", "LICENSE.md", "pyproject.toml"):
         copy(root / name, tmp_path)
+    copy(root / ".mise" / "config.toml", tmp_path / ".mise")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
     return tmp_path
@@ -138,6 +139,14 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             "uv run --script",
             "runs uv without --exact --locked or --exact --script",
             id = "syncs-script-inexact"
+        ),
+        param(
+            "syncs",
+            ".mise/config.toml",
+            r"uv run --exact --locked python -m drafts\.lint",
+            "uv run python -m drafts.lint",
+            "the drafts:lint task runs uv without --exact --locked",
+            id = "syncs-inline-task-inexact"
         ),
         param(
             "tasks",

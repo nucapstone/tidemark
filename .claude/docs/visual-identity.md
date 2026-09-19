@@ -1,0 +1,121 @@
+# Visual Identity
+
+This file is the operational reference for *Tidemark*'s visual identity, holding the typography, the logo, the color palette, the label colors, the tagline, and the tone. Name styling and the project marks (*🌊 / 🗺️ / 🔭 / 🪢*) stay in `CLAUDE.md` since they govern daily writing, whereas the domain tag emojis live in `.github/labels.toml` and on the GitHub labels themselves, read with `gh label list --repo nucapstone/tidemark`. The identity exploration page, where the user reviewed faces, glyphs, taglines, and label emoji, is recorded in the project's memory bank.
+
+## Typography
+
+| **Role** | **Face** | **Status** |
+|---|---|---|
+| Display and wordmark | Young Serif, picked over Gloock | Settled by the user on 2026-09-13 |
+| Body | Literata, which shares Young Serif's large x-height and low contrast at text weight and carries optical sizes and a weight axis, so heading and paragraph read as one family, picked over Gelasio after a look at Bitter | Settled by the user on 2026-09-13 |
+| Code | JetBrains Mono | Settled |
+| Figures | Literata for titles and axis labels, Avenir Next for tick values and legends, per `.claude/docs/plotting.md` | Settled |
+
+## Logo
+
+The mark is a lowercase serif m whose three arches end in wave crests, supplied by the user as a traced monogram, and every asset under `docs/assets/` is rendered from it and from Young Serif as outlined paths, so none of them depends on a font the reader's machine holds.
+
+| **Asset** | **Path** | **What It Is** |
+|---|---|---|
+| The mark | `docs/assets/logo.svg` | The monogram alone in Toronto, with even padding on every side |
+| The favicon | `docs/assets/favicon.svg` | The same mark centered in a square viewBox, so a browser tab shows it undistorted |
+| The title | `docs/assets/title.svg` | *Tidemark* set in Young Serif with the monogram standing in for the m, the mark in Toronto and the letters in Toronto Mid at half its chroma, `#8792ac`, the left half of the mark drawn beneath the e and the right half over the a, so the left tail runs under the e and the right crest crosses the a's bowl |
+| The badge glyphs | `docs/assets/badges/python.svg`, `coverage.svg`, `docs.svg` | Small dark-gray logo boxes, each a 32×28 SVG holding a brand-faithful glyph |
+
+- The monogram sits at the m's height with its stems standing where the face sets its own m's stems against the e and the a, where each span is the run of columns whose ink covers at least half the glyph's height. The letters after it therefore move left by the difference between the two stem spans, while the entry wedge and the wave tails overlap their neighbors
+- The title carries no tagline and no lockup pairs the two, so a page that shows the tagline sets it as text beneath the title
+- The README pairs each badge glyph inline with a logo-less shields.io `for-the-badge` pill in the primary color, so the visual logo half stays brand-correct while shields.io renders the text
+- Every mark is rendered by `docs/identity/render.py` at the parent level, beside the monogram source and the Young Serif file it shapes with, so a change to the mark or the face re-renders all of them rather than editing one path by hand
+
+## Color Palette
+
+The lead color is **Toronto**, a deep periwinkle blue, and the secondary is **Cashmere** because it reads as dry sand against the blue. Every name is the one the existing palette uses for that hex, and two of the neutrals are GMRI's own dark gray and warm white.
+
+| **Token** | **Hex** | **Name** | **Role** |
+|---|---|---|---|
+| `primary` | `#5069ad` | Toronto | Lead brand color. Wordmark, links, primary buttons, badges, project marks |
+| `secondary` | `#e3c3a3` | Cashmere | The sand and the second brand color. Callouts, rules, fills, pills, and washes on either ground, and text on the dark ground only, because a Cashmere word on Cararra sits at 1.48:1 and is hard to read |
+| `success` | `#8cc5a3` | Celadon | Cool complement, success state, tip callouts, the `🏝️ site` label |
+| `cool` | `#7db3e0` | Chambray | Cool accent, the `🛟 gauges` label, a second series color |
+| `violet` | `#8a80cb` | Ube | Below the primary, the `🐟 classroom` label, a figure series |
+| `teal` | `#4b8488` | Seacaller | GMRI's `#057871` kept in the deep register, the `⛴️ pipeline` label, a figure series, picked over Monte Carlo `#7ecfc0` on 2026-09-14 because the two pastels read as one beside Celadon |
+| `warning` | `#e8c840` | Eureka | Warning state |
+| `critical` | `#e8876f` | Apricot | Critical state |
+
+| **Token** | **Hex** | **Name** | **Role** |
+|---|---|---|---|
+| `ground` | `#f2f1ee` | Cararra | The light ground, and the light text on the dark ground |
+| `muted` | `#999999` | Mid gray | Muted text, the `🌐 geodesy` label, and tick values on figures |
+| `grid` | `#535353` | Emperor | Grid lines and rules, GMRI's dark gray |
+| `dark` | `#1a1a1a` | Near black | The dark ground on the site and on figures |
+
+Cararra and Emperor are the two GMRI grays kept, the mid gray and the near black are plain hexes with no palette name, and Aqua Pearl and Orient are removed entirely, so no hue sits in reserve.
+
+### Brand Ramp
+
+The ramp is derived from Toronto so the brand stays a single hue across both modes, each step a `color-mix` in the oklch space:
+
+| **Slot** | **Mix** |
+|---|---|
+| Toronto Night | `color-mix(in oklch, #5069ad, black 45%)` |
+| Toronto Deep | `color-mix(in oklch, #5069ad, black 22%)` |
+| Toronto | `#5069ad` |
+| Toronto Mid | `color-mix(in oklch, #5069ad, white 27%)` |
+| Toronto Pale | `color-mix(in oklch, #5069ad, white 45%)` |
+
+Toronto is the brand color under both schemes, so the wordmark, links, and buttons keep the same hex on Cararra and on the near black rather than swapping to a paler step, with the mid step as the hover in light mode and the pale step as the hover in dark mode. Toronto Mid, with its OKLab chroma halved, which resolves to `#8792ac`, is the fill of the letters around the monogram in the title, where the monogram itself stays Toronto, so the mark reads as the anchor of the word on both grounds from one file with no scheme swap. Whatever site framework lands wires its brand tokens to this ramp.
+
+### Label Colors
+
+Every label takes its hex from the palette or from a label-only hue that keeps the name it already carries, and two rules decide which label gets which:
+
+- The labels are ranked by how often the tracker is expected to carry them, so the strongest hues sit on the busiest labels, and the rank is the order of importance of the colors themselves
+- Within that order each hue is matched to the colors inside the label's own emoji, so a pill reads as one object rather than an emoji on a random field
+
+| **Rank** | **Label** | **Hex** | **Name** | **Why the Hue** |
+|---|---|---|---|---|
+| 1 | `🛰️ swot` | `#5069ad` | Toronto | The primary on the most-used label, the satellite's blue panels |
+| 2 | `🛟 gauges` | `#7db3e0` | Chambray | The light blue the ring floats on |
+| 3 | `🧭 model` | `#e3c3a3` | Cashmere | The compass that fixes a position, in the secondary on the headline work |
+| 4 | `🌗 analysis` | `#e8c840` | Eureka | The moon's yellow |
+| 5 | `🌐 geodesy` | `#999999` | Mid gray | The globe's wireframe gray, the palette's muted gray, kept when the anchor moved to the gate |
+| 6 | `⛴️ pipeline` | `#4b8488` | Seacaller | The deep teal the ferry crosses |
+| 7 | `🐚 docs` | `#c08597` | Heath | The shell's pink, a label-only hue |
+| 8 | `🏝️ site` | `#8cc5a3` | Celadon | The palm's green |
+| 9 | `⛵ tooling` | `#e6e6ff` | Titan White | The white sail, a label-only hue |
+| 10 | `🐟 classroom` | `#8a80cb` | Ube | The violet of a fish underwater |
+| 11 | `🦞 bug` | `#e8876f` | Apricot | The lobster's red, the critical state |
+
+🌊 anchors the project marks and is never a label. The registry at `.github/labels.toml` is the source of truth for the live set, and `.claude/docs/taxonomy.md` → Labels carries the naming rules a new label follows.
+
+### Categorical-Viz Order
+
+For bar charts, gauge series, and map layers:
+
+```
+Toronto → Cashmere → Celadon → Ube → Chambray → Seacaller
+```
+
+The sequence alternates cool and warm so adjacent slots stay distinct, and the state colors (*Eureka, Apricot*) are excluded from it.
+
+## Tagline and Byline
+
+| **Surface** | **Text** |
+|---|---|
+| Tagline, picked by the user on 2026-09-14 from the twelve on the identity page | *Satellite altimetry against Maine's tide gauges.* |
+| Byline, the repository description on GitHub | *Tests whether SWOT satellite altimetry can set a coastal tide gauge's elevation without a field survey, against Maine's gauge network.* |
+| Topics | `swot`, `altimetry`, `tide-gauge`, `sea-level`, `coastal-flooding`, `gulf-of-maine`, `geodesy`, `vertical-datum`, `remote-sensing`, `xarray`, `python` |
+
+## Tone
+
+A field scientist's notebook typeset with care, plain about what the data show, precise about datums and instruments, and quiet about everything else.
+
+## Open Items
+
+- The site framework is undecided, so the repository's `docs/` stays plain Markdown written to publish as-is, reaching the Pages site once the Jekyll build #3 adds joins the `🌊 Pages` workflow, and the palette above is ready to wire into whichever framework lands
+- The tagline settled on 2026-09-14, and the glyph treatment and the standalone mark are settled by the monogram, leaving the wordmark issue in the backlog to load the faces on the site and record the construction
+- The sand settled as Cashmere `#e3c3a3` on 2026-09-13, picked over Whiskey from the eight neighbors on the identity page, and the user named it the secondary on 2026-09-14, so its token is `secondary` and Celadon's is `success`, with the README carrying no tagline beneath the title by the same decision
+- Celadon and Monte Carlo read as too close for the user on 2026-09-13, sitting 4 apart in OKLab, so Monte Carlo gave way on 2026-09-14 to Seacaller `#4b8488`, which is Monte Carlo taken 28% toward black and 20° toward cyan and named Seacaller, one word at the user's ask, for the nearest entry in the color.pizza list, Sea Caller `#45868b` at a distance of 1.25, once the Name That Color match Smalt Blue read as flat, putting the pair 21 apart with Celadon untouched
+- The wordmark's letter color settled on 2026-09-14 as Toronto Mid with its chroma halved, `#8792ac`, which is `CHROMA = 0.5` in `docs/identity/render.py` with `LETTERS` at 27% and `TURN` at 0, picked from the greens and grays on the identity page after the violet turns were dropped
+- The label set settled on 2026-09-13 after two adversarial reviews and the user's notes, and its colors follow the order in Label Colors above, with `🧭 model` added on 2026-09-14 for the estimator work in Cashmere and `🌗 analysis` narrowed to the matchup, the error budget, and the figures
+- The marks settled on 2026-09-14, the user keeping the first pass except the shark on `🦈 Audit`, the mask on `🤿 Suite` and the testing header, the full moon on the releasing header, and the gate renamed `⚓ All Clear` in the workflow, the ruleset context, and every doc, with `gha:brief` renamed `gha:summarize` the same day because a step summary is what both of its subcommands render

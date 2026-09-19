@@ -1,4 +1,5 @@
 #!/usr/bin/env -S uv run --exact --locked
+# MISE confirm     = "Apply the rulesets and the repository settings on GitHub?"
 # MISE description = "Apply the rulesets and the merge, Actions, and Pages settings"
 """
 Creates or updates every ruleset `.github/rulesets/*.json` declares on the
