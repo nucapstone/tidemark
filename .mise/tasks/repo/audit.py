@@ -23,10 +23,12 @@ them fails.
     summaries  No job other than a gate, and no step inside a composite
                action, writes to the step summary, so a run's summary page
                shows the gate's verdict and nothing else.
-    syncs      Every `uv run` a task invokes opens its arguments on
-               `--exact --locked`, or on `--exact --script` for a script
-               declaring its own dependencies, so no run keeps a package
-               its lockfile or its script no longer declares.
+    syncs      Every `uv run` a task invokes, whether the task is a file
+               under `.mise/tasks/` or declared inline in
+               `.mise/config.toml`, opens its arguments on `--exact
+               --locked`, or on `--exact --script` for a script declaring
+               its own dependencies, so no run keeps a package its lockfile
+               or its script no longer declares. `hooks:hook` is exempt.
     tasks      Every task passes `mise tasks validate`, so no alias is shared
                and no dependency names a task that does not exist.
 
@@ -34,7 +36,7 @@ Findings surface as `::error::` annotations naming the divergence or file.
 """
 
 from collections        import defaultdict
-from collections.abc    import Iterator
+from collections.abc    import Iterator, Sequence
 from functools          import cache
 from importlib.metadata import version
 from json               import loads as from_json
@@ -175,7 +177,8 @@ def gate() -> Iterator[str]:
         if unwatched := jobs.keys() - closing.needs - {"gate"}:
             yield annotation(
                 file    = path,
-                message = f"the gate job does not wait for {sorted(unwatched)}"
+                message = f"the gate job does not wait for "
+                f"{serial(sorted(unwatched))}"
             )
 
     yield from report(
@@ -249,7 +252,7 @@ def labels() -> Iterator[str]:
             "labels in more than one release.yml category"
         ),
         (
-            mirrored.items() ^ descriptions.items(),
+            {name for name, _ in mirrored.items() ^ descriptions.items()},
             f"{guide} label rows that differ from {catalog}"
         ),
         (
@@ -353,7 +356,7 @@ def parity() -> Iterator[str]:
                 pattern = r"Copyright \(c\) \d{4} (.+)",
                 text    = notice
             ),
-            " and ".join(author["name"] for author in project["authors"])
+            serial([author["name"] for author in project["authors"]])
         ),
         (
             "gha/summarize.py jinja2 pin ↔ installed jinja2 version",
@@ -392,7 +395,19 @@ def report(findings: list[tuple]) -> Iterator[str]:
     """
     for found, message in findings:
         if found:
-            yield annotation(f"{message}: {sorted(found)}")
+            yield annotation(f"{message}: {serial(sorted(found))}")
+
+
+def serial(names: Sequence[str]) -> str:
+    """
+    Returns `names` joined the way English writes a list, two of them
+    separated by `and` and three or more by commas with `and` before the
+    last, which is the form the copyright line of `LICENSE.md` takes.
+    """
+    if len(names) < 3:
+        return " and ".join(names)
+
+    return f"{', '.join(names[:-1])}, and {names[-1]}"
 
 
 def summaries() -> Iterator[str]:
@@ -432,12 +447,25 @@ def syncs() -> Iterator[str]:
     A script takes `--exact` without `--locked`, because `--locked` on
     a script requires a lockfile beside it, and `--exact` alone removes
     a package the script's inline metadata no longer declares from the
-    environment uv keeps for that script.
+    environment uv keeps for that script. The `hooks:hook` task is the one
+    exemption, opening on `--no-sync` so a lockfile lagging its manifest
+    never fails the hook, per `.claude/docs/ci.md`.
     """
+    declared = from_toml(read(".mise/config.toml")).get("tasks", {})
+    for name, spec in sorted(declared.items()):
+        if name != "hooks:hook" and not fullmatch(
+            r"uv run --exact --(?:locked|script).*",
+            spec.get("run", "")
+        ):
+            yield annotation(
+                file    = ".mise/config.toml",
+                message = f"the {name} task runs uv without --exact --locked "
+                "or --exact --script as its first arguments"
+            )
+
     for path in filter(Path.is_file, sorted(Path(".mise/tasks").rglob("*"))):
         for number, line in enumerate(read(path).splitlines(), start=1):
-            # The anchor keeps the match on an invocation rather than on a
-            # mention of one in a docstring or an annotation.
+            # `fullmatch` keeps the match on an invocation rather than a mention.
             if fullmatch(
                 r"(?:#!/usr/bin/env -S )?uv run (?!--exact --(?:locked|script)).*",
                 line

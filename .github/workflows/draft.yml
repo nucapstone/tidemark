@@ -29,8 +29,10 @@ jobs:
       version : ${{ steps.cut.outputs.version }}
 
     steps:
-      - name : Check out repository
+      - &checkout
+        name : Check out repository
         uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with : { persist-credentials: false }
 
       - name : Create, refresh, or deny the draft
         env  : { GH_TOKEN: "${{ github.token }}" }
@@ -45,8 +47,7 @@ jobs:
     timeout-minutes : *timeout
 
     steps:
-      - name : Check out repository
-        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - *checkout
 
       - name : Provision the toolchain
         uses : ./.github/actions/provision

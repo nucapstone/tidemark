@@ -2,7 +2,7 @@
 
 *Satellite altimetry against Maine's tide gauges.*
 
-Installing a new tide gauge on the Maine coast waits on a survey. The gauge itself is a downward-looking sensor that measures the distance to the water, and converting that distance into a water surface elevation needs the exact elevation of the sensor, which a crew establishes on site with high-precision equipment. That survey is one of the slowest, costliest, and most error-prone steps in growing the network of low-cost gauges that feed Maine's coastal flood forecasts.
+Installing a new tide gauge on the Maine coast waits on a survey. The gauge itself is a downward-looking sensor that measures the distance to the water, and converting that distance into a water surface elevation needs the exact elevation of the sensor, which a crew establishes on site with high-precision equipment. That survey is what a new gauge waits on, since it needs a crew on site with high-precision equipment before the sensor's elevation is known at all, so the network of low-cost gauges feeding Maine's coastal flood forecasts grows only as fast as those visits are scheduled.
 
 The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite measures sea level near the coast from orbit. It sees a given stretch of shore only when it passes overhead, so it cannot replace a gauge for forecasting, but every pass over an existing gauge is a second reading of the same water surface. ***Tidemark*** compares those readings across Maine's gauge network to find out whether enough passes can establish a sensor's elevation as well as a survey does.
 
@@ -19,4 +19,4 @@ The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite m
 
 ## The Team
 
-*Tidemark* is the work of Emma Morse and James Parkington, advised by Philip Bogden at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), with Dr. Hannah Baranes of the Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/) as the stakeholder.
+*Tidemark* is the work of Kaylee Faherty, Emma Morse, and James Parkington, advised by a faculty member at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), with a researcher in the Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/) as the stakeholder.
