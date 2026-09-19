@@ -1,11 +1,14 @@
 abstract        : Tests whether SWOT satellite altimetry can set a coastal tide gauge's sensor elevation without a field survey, by comparing satellite water surface heights against the records of Maine's tide gauge network.
 authors:
+  - family-names : Faherty
+    given-names  : Kaylee
   - family-names : Morse
     given-names  : Emma
   - family-names : Parkington
     given-names  : James
 cff-version     : 1.2.0
 date-released   : "2026-09-13"
+license         : MIT
 message         : If you use this work, cite it as below.
 repository-code : https://github.com/nucapstone/tidemark
 title           : Tidemark

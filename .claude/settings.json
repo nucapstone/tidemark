@@ -1,0 +1,38 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|EnterWorktree|NotebookEdit|Skill|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "mise -C \"$CLAUDE_PROJECT_DIR\" run --skip-tools hooks:hook || exit 1",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "mise -C \"$CLAUDE_PROJECT_DIR\" run --skip-tools hooks:hook || exit 1",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "mise -C \"$CLAUDE_PROJECT_DIR\" run --skip-tools hooks:hook || exit 1",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

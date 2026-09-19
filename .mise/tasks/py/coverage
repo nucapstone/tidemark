@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "coverage"
-#MISE description = "Run the test suite under coverage and write the LCOV report to `.cache/coverage/lcov.info`"
+#MISE description = "Run the test suite under coverage, failing below `fail_under` and passing any further arguments to pytest"
 
-uv run --locked pytest --cov --cov-report lcov --cov-report term
+uv run --exact --locked pytest --cov --cov-report term "$@"

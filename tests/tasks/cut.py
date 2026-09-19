@@ -1,0 +1,154 @@
+"""
+Pins which of the create, refresh, and deny paths the draft cut takes from
+the releases the repository carries, loading the cut task over a scratch
+manifest with every `gh` command it runs answered by `pytest-subprocess`.
+Each path's commands are compared against a plain snapshot under
+`fixtures/cut/`, so a change to what the task sends GitHub reads as a diff.
+"""
+
+from collections.abc   import Callable
+from json              import dumps
+from pathlib           import Path
+from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
+from pytest_subprocess import FakeProcess
+from shlex             import join
+from subprocess        import CalledProcessError
+from syrupy.assertion  import SnapshotAssertion
+from types             import ModuleType
+
+Loader = Callable[[list[dict]], ModuleType]
+
+
+@fixture
+def cut(
+    fp          : FakeProcess,
+    load_task   : Callable[[str], ModuleType],
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+) -> Loader:
+    """
+    Writes a scratch manifest carrying version `0.2.0`, enters its
+    directory, and returns a loader that imports the cut task with every
+    `gh` command it runs answered by `fp`. The release listing returns
+    the releases the loader is given, the notes request returns a freshly
+    generated list, and a release write returns the release's URL.
+    """
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nversion = "0.2.0"\n',
+        encoding = "utf-8"
+    )
+    monkeypatch.chdir(tmp_path)
+
+    def load(releases: list[dict]) -> ModuleType:
+        """
+        Registers the stdout each `gh` command returns, then imports the
+        task from the worktree root.
+        """
+        defaults = {"body": "", "url": "https://example.invalid/r"}
+        fp.register(
+            ["gh", "api", "--method", "GET", "--paginate", fp.any()],
+            stdout = "".join(f"{dumps(defaults | release)}\n" for release in releases)
+        )
+        fp.register(
+            ["gh", "api", "repos/{owner}/{repo}/releases/generate-notes", fp.any()],
+            stdout = (
+                "<!-- Release notes generated using configuration in "
+                ".github/release.yml at main -->\n\n## Pull Requests\n* fresh\n"
+            )
+        )
+        fp.register(["gh", "release", fp.any()], stdout="https://example.invalid/r\n")
+        return load_task(".mise/tasks/gha/cut.py")
+
+    return load
+
+
+@mark.parametrize(
+    "releases, state, code",
+    [
+        ([], "created", 0),
+        ([{"draft": True}], "refreshed", 0),
+        ([{"draft": False}], "denied", 1),
+        ([{"draft": True}, {"draft": False}], "denied", 1)
+    ]
+)
+def test_the_path_follows_the_release_carrying_the_version(
+    capsys   : CaptureFixture[str],
+    code     : int,
+    cut      : Loader,
+    releases : list[dict],
+    state    : str
+):
+    """
+    Asserts that the task creates a draft when no release carries the
+    version, refreshes the draft that carries it, and denies a version a
+    published release carries with a nonzero status, whether or not a draft
+    for that version sits beside it.
+    """
+    assert cut(releases).maintain() == code
+    assert f"state={state}" in capsys.readouterr().out
+
+
+@mark.parametrize(
+    "releases",
+    [
+        param([], id="created"),
+        param(
+            [
+                {
+                    "body": (
+                        "Two sentences of context.\n\n<!-- Release notes generated "
+                        "using configuration in x -->\n\n## Pull Requests\n* stale\n"
+                    ),
+                    "draft": True
+                }
+            ],
+            id = "refreshed"
+        ),
+        param([{"draft": False}], id="denied"),
+        param([{"draft": True}, {"draft": False}], id="denied-beside-a-draft")
+    ]
+)
+def test_each_path_runs_the_gh_commands_its_snapshot_holds(
+    cut      : Loader,
+    fp       : FakeProcess,
+    releases : list[dict],
+    snapshot : SnapshotAssertion
+):
+    """
+    Asserts that each path runs exactly the `gh` commands its snapshot
+    holds, one per line. The snapshots pin the paginated listing read, the
+    notes GitHub generates and the `main` target on a created draft, the
+    context a refreshed draft keeps above its freshly generated notes, and
+    the absence of any write when a published release carries the version.
+    """
+    cut(releases).maintain()
+
+    assert "".join(f"{join(command)}\n" for command in fp.calls) == snapshot
+
+
+def test_a_denial_names_the_version_bump_as_the_fix(
+    capsys : CaptureFixture[str],
+    cut    : Loader
+):
+    """
+    Asserts that a published release for the version prints an error
+    annotation naming the bump to `[project].version` as the fix.
+    """
+    cut([{"draft": False}]).maintain()
+    annotation = capsys.readouterr().err
+
+    assert "::error::0.2.0 is already published" in annotation
+    assert "[project].version" in annotation
+
+
+def test_a_failed_listing_read_stops_the_run(cut: Loader, fp: FakeProcess):
+    """
+    Asserts that a failed read of the release listing raises rather than
+    falling through to the create path, because a failed read cannot show
+    whether a release already carries the version. The failing answer is
+    registered before the loader's, so it is the first one the task reads.
+    """
+    fp.register(["gh", "api", "--method", "GET", "--paginate", fp.any()], returncode=1)
+
+    with raises(CalledProcessError):
+        cut([]).maintain()

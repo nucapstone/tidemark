@@ -1,35 +1,25 @@
-#!/usr/bin/env -S uv run --locked
-# MISE description = "Apply the rulesets and the merge settings to the repository"
+#!/usr/bin/env -S uv run --exact --locked
+# MISE confirm     = "Apply the rulesets and the repository settings on GitHub?"
+# MISE description = "Apply the rulesets and the merge, Actions, and Pages settings"
 """
 Creates or updates every ruleset `.github/rulesets/*.json` declares on the
 repository `gh` resolves, from `GH_REPO` when it is set and from the working
-tree otherwise, and sets the merge and Actions settings the rulesets leave
-to the repository itself.
+tree otherwise, and sets the merge, Actions, and Pages settings the rulesets
+leave to the repository itself.
 
 A ruleset is matched to a live one by name, updated in place through `PUT`
 when it exists and created through `POST` otherwise. The merge settings
-allow the squash merge alone, delete the head branch on merge, and title the
-squash commit from the pull request, and the Actions settings require every
-action to be pinned to a commit and give a workflow token read access alone.
+allow the squash merge alone, delete the head branch on merge, and title
+the squash commit from the pull request, and the Actions settings require
+every action to be pinned to a commit and give a workflow token read access
+alone. The Pages setting publishes the site from a GitHub Actions workflow,
+updating the live site through `PUT` and creating one through `POST` when
+the repository has none.
 """
 
 from json       import dumps, loads as from_json
 from pathlib    import Path
-from subprocess import run
-
-
-def configure(fields: dict[str, str], method: str, path: str):
-    """
-    Sends `fields` to the `path` endpoint with the `method` verb, one `-F`
-    pair per field.
-    """
-    gh(
-        "api",
-        path,
-        "-X",
-        method,
-        *[arg for key, value in fields.items() for arg in ("-F", f"{key}={value}")]
-    )
+from subprocess import check_output, run
 
 
 def gh(*args: str, body: dict | None = None) -> str:
@@ -37,14 +27,11 @@ def gh(*args: str, body: dict | None = None) -> str:
     Runs `gh` with `args`, sending `body` as JSON on stdin when given, and
     returns its stdout.
     """
-    call = run(
+    return check_output(
         ["gh", *args, *(["--input", "-"] if body else [])],
-        capture_output = True,
-        check          = True,
-        input          = dumps(body) if body else None,
-        text           = True
+        input = dumps(body) if body else None,
+        text  = True
     )
-    return call.stdout
 
 
 if __name__ == "__main__":
@@ -78,30 +65,40 @@ if __name__ == "__main__":
         "--enable-rebase-merge=false",
         "--enable-squash-merge"
     )
-    configure(
-        fields = {
-            "allow_update_branch"         : "true",
+    gh(
+        "api",
+        "repos/{owner}/{repo}",
+        "-X",
+        "PATCH",
+        body = {
+            "allow_update_branch"         : True,
             "squash_merge_commit_message" : "PR_BODY",
             "squash_merge_commit_title"   : "PR_TITLE"
-        },
-        method = "PATCH",
-        path   = "repos/{owner}/{repo}"
+        }
     )
-    configure(
-        fields = {
-            "allowed_actions"      : "all",
-            "enabled"              : "true",
-            "sha_pinning_required" : "true"
-        },
-        method = "PUT",
-        path   = "repos/{owner}/{repo}/actions/permissions"
+    gh(
+        "api",
+        "repos/{owner}/{repo}/actions/permissions",
+        "-X",
+        "PUT",
+        body = {"allowed_actions": "all", "enabled": True, "sha_pinning_required": True}
     )
-    configure(
-        fields = {
-            "can_approve_pull_request_reviews" : "false",
+    gh(
+        "api",
+        "repos/{owner}/{repo}/actions/permissions/workflow",
+        "-X",
+        "PUT",
+        body = {
+            "can_approve_pull_request_reviews" : False,
             "default_workflow_permissions"     : "read"
-        },
-        method = "PUT",
-        path   = "repos/{owner}/{repo}/actions/permissions/workflow"
+        }
     )
-    print("merge and Actions settings applied")
+    pages = run(["gh", "api", "repos/{owner}/{repo}/pages"], capture_output=True)
+    gh(
+        "api",
+        "repos/{owner}/{repo}/pages",
+        "-X",
+        "PUT" if pages.returncode == 0 else "POST",
+        body = {"build_type": "workflow"}
+    )
+    print("merge, Actions, and Pages settings applied")

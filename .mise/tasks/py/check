@@ -5,4 +5,4 @@
 format=text
 [[ -z "${GITHUB_ACTIONS:-}" ]] || format=github
 
-uv run --locked prose check --output-format "$format" src tests .mise/tasks
+uv run --exact --locked prose check --output-format "$format" .claude .mise/tasks src tests

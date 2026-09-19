@@ -1,0 +1,187 @@
+"""
+Holds the responses the station catalog's services answer with, so a test
+exercises the real request path offline and a malformed answer is as easy to
+pose as a well-formed one.
+
+Each builder returns what `requests` would hand back, meaning an object
+carrying `text`, `json`, `url`, and `raise_for_status`, so a test patches
+the session rather than the record and the code under test runs unchanged.
+"""
+
+from collections.abc import Iterator, Sequence
+from dataclasses     import dataclass, field
+from json            import dumps as to_json
+from requests        import HTTPError
+from typing          import Self
+
+from tidemark.gauges.schemas import ErddapDataset
+
+
+@dataclass
+class Answered:
+    """
+    One response a patched session returns, standing in for what `requests`
+    hands back.
+    """
+
+    body   : object = None
+    status : int    = 200
+    text   : str    = ""
+    url    : str    = "https://service.test/asked"
+
+    def json(self) -> object:
+        """
+        Returns the body the service answered with.
+        """
+        return self.body
+
+    def raise_for_status(self):
+        """
+        Raises when the status names an error, the way `requests` does.
+        """
+        if self.status >= 400:
+            raise HTTPError(f"{self.status} for {self.url}", response=self)
+
+
+@dataclass
+class Recorded:
+    """
+    A session that answers each request with the next response it was given
+    and records every call, so a test asserts the address, the query, and
+    the timeout the code sent.
+    """
+
+    answers : Iterator[Answered]
+    calls   : list[dict[str, object]] = field(default_factory=list)
+
+    @classmethod
+    def answering(cls, *answers: Answered) -> Self:
+        """
+        Returns a session that answers with each of `answers` in turn.
+        """
+        return cls(answers=iter(answers))
+
+    def get(
+        self,
+        url     : str,
+        params  : dict[str, str] | None = None,
+        timeout : int | None            = None
+    ) -> Answered:
+        """
+        Records the request and returns the next response.
+        """
+        self.calls.append({"params": params, "timeout": timeout, "url": url})
+
+        return next(self.answers)
+
+
+def erddap_dataset(
+    identifier : str,
+    title      : str,
+    latitude   : float = 43.8943,
+    longitude  : float = -69.8148
+) -> ErddapDataset:
+    """
+    Returns one row of the ERDDAP's `allDatasets` table as the record that
+    reads it, positioned at Bath unless a caller moves it.
+    """
+    return ErddapDataset.model_validate(
+        {
+            "datasetID"    : identifier,
+            "institution"  : "Gulf of Maine Research Institute",
+            "minLatitude"  : latitude,
+            "minLongitude" : longitude,
+            "title"        : title
+        }
+    )
+
+
+def coops_listing(*stations: tuple[str, str]) -> Answered:
+    """
+    Returns the CO-OPS station listing carrying each `(identifier, state)`
+    pair.
+    """
+    return Answered(
+        body = {"stations": [{"id": each, "state": state} for each, state in stations]}
+    )
+
+
+def coops_station(
+    details    : bool  = True,
+    identifier : str   = "8419317",
+    latitude   : float = 43.32,
+    longitude  : float = -70.5633,
+    name       : str   = "Wells",
+    removed    : str   = ""
+) -> Answered:
+    """
+    Returns the CO-OPS single-station response, omitting the details block
+    that `expand` folds in when `details` is false.
+    """
+    station = {
+        "id"   : identifier,
+        "lat"  : latitude,
+        "lng"  : longitude,
+        "name" : name
+    }
+
+    return Answered(
+        body = {
+            "stations":
+                [station | ({"details": {"removed": removed}} if details else {})]
+        }
+    )
+
+
+def erddap_info(datum: str | None = "NAVD88") -> Answered:
+    """
+    Returns the information table an ERDDAP keeps for one dataset, naming
+    `datum` as the datum its water level sits on, and naming none at all
+    where `datum` is `None`.
+    """
+    rows = [
+        ["variable", "navd88_meters", "", "float", ""],
+        ["attribute", "navd88_meters", "units", "String", "m"]
+    ]
+
+    if datum is not None:
+        rows.append(["attribute", "navd88_meters", "datum", "String", datum])
+
+    return Answered(
+        body = {
+            "table": {
+                "rows"        : rows,
+                "columnNames" : [
+                    "Row Type", "Variable Name", "Attribute Name", "Data Type", "Value"
+                ]
+            }
+        }
+    )
+
+
+def hohonu_page(
+    embedded  : bool  = True,
+    latitude  : float = 44.154,
+    longitude : float = -68.6629,
+    sensors   : Sequence[dict[str, str]] = ()
+) -> Answered:
+    """
+    Returns the page the Hohonu dashboard renders, carrying no
+    `__NEXT_DATA__` element when `embedded` is false.
+    """
+    payload = to_json(
+        {
+            "props": {
+                "pageProps": {
+                    "station": {
+                        "installation_sensors" : sensors,
+                        "latitude"             : latitude,
+                        "longitude"            : longitude
+                    }
+                }
+            }
+        }
+    )
+    element = f'<script id="__NEXT_DATA__" type="application/json">{payload}</script>'
+
+    return Answered(text=element if embedded else "<html>not a station page</html>")

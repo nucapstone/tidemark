@@ -3,39 +3,78 @@ build-backend = "hatchling.build"
 requires      = ["hatchling==1.32.0"]
 
 [project]
-authors         = [{ name = "Emma Morse" }, { name = "James Parkington" }]
-dependencies    = ["cyclopts"]
+authors         = [
+    { name = "Kaylee Faherty" },
+    { name = "Emma Morse" },
+    { name = "James Parkington" }
+]
+dependencies    = [
+    "cyclopts",
+    "earthaccess",
+    "erddapy",
+    "pandas",
+    "pandera",
+    "pydantic",
+    "pyjwt",
+    "requests"
+]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
+license         = "MIT"
 name            = "tidemark"
+readme          = ".github/README.md"
 requires-python = ">=3.14"
 version         = "0.1.0"
 
 [project.scripts]
 tidemark = "tidemark.cli:app"
 
+[project.urls]
+Documentation = "https://nucapstone.github.io/tidemark/"
+Homepage      = "https://nucapstone.github.io/tidemark/"
+Repository    = "https://github.com/nucapstone/tidemark"
+
 [dependency-groups]
 dev = [
-    "codecov-cli",
+    "coverage",
     "hypothesis",
+    "jinja2",
+    "more-itertools",
+    "packaging",
     "prose-formatter",
     "pytest",
     "pytest-cov",
     "pytest-randomly",
+    "pytest-socket",
+    "pytest-subprocess",
     "pyyaml",
     "rich",
-    "syrupy"
+    "syrupy",
+    "tree-sitter",
+    "tree-sitter-bash"
 ]
 
-[tool.coverage.lcov]
-output = ".cache/coverage/lcov.info"
-
 [tool.coverage.report]
+fail_under   = 95
+precision    = 2
 show_missing = true
 
 [tool.coverage.run]
 branch    = true
 data_file = ".cache/coverage/data"
-source    = ["src/tidemark"]
+source    = [".claude/drafts", ".claude/hooks", "src/tidemark"]
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+    ".claude",
+    ".github",
+    ".mise",
+    "CITATION.cff",
+    "data/.gitkeep",
+    "docs",
+    "src",
+    "tests",
+    "uv.lock"
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tidemark"]
@@ -44,18 +83,25 @@ packages = ["src/tidemark"]
 target-version = "3.14"
 
 [tool.prose.imports]
-first-party = ["tidemark"]
+first-party = ["drafts", "hooks", "tidemark"]
 
 [tool.pytest]
-addopts        = ["--import-mode=importlib", "-m", "not network", "-ra"]
+addopts        = [
+    "--disable-socket",
+    "--import-mode=importlib",
+    "-m",
+    "not network",
+    "-ra",
+    "--snapshot-dirname=fixtures"
+]
 cache_dir      = ".cache/pytest"
 filterwarnings = ["error"]
-norecursedirs  = ["common", "fixtures"]
-python_files   = ["*.py"]
-pythonpath     = ["tests"]
 markers        = [
-    "network: reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API",
+    "network: reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API, so the default run deselects it and a selected run lets it open a connection",
     "slow: runs longer than a few seconds, so a fast local run deselects it"
 ]
+norecursedirs  = ["common", "fixtures"]
+python_files   = ["*.py"]
+pythonpath     = [".claude", "tests"]
 strict         = true
 testpaths      = ["tests"]

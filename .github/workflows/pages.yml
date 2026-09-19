@@ -1,0 +1,75 @@
+name        : 🌊 Pages
+run-name    : 🌊 Pages · ${{ github.ref_name }}
+permissions : { contents: read }
+
+env:
+  REF : ${{ github.ref_name }}
+  SHA : ${{ github.sha }}
+
+on:
+  push:
+    branches : [main]
+
+  workflow_dispatch:
+
+concurrency:
+  cancel-in-progress : false
+  group              : ${{ github.workflow }}
+
+jobs:
+  build:
+    name            : 🌊 Build
+    runs-on         : &ubuntu ubuntu-latest
+    timeout-minutes : &timeout 15
+
+    steps:
+      - &checkout
+        name : Check out repository
+        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - &provision
+        name : Provision the toolchain
+        uses : ./.github/actions/provision
+
+      - name : Run the suite under coverage
+        run  : mise run py:coverage
+
+      - name : Write the coverage total
+        run  : |
+          mkdir -p _site
+          mise run py:total > _site/coverage.json
+
+      - name : Upload the site
+        uses : actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
+
+  deploy:
+    name            : 🌊 Pages
+    environment     : { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
+    needs           : build
+    permissions     : { id-token: write, pages: write }
+    runs-on         : *ubuntu
+    timeout-minutes : *timeout
+
+    outputs:
+      url : ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name : Deploy the site
+        id   : deployment
+        uses : actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+
+  gate:
+    name            : ⚓ All Clear
+    if              : always()
+    needs           : [build, deploy]
+    runs-on         : *ubuntu
+    timeout-minutes : *timeout
+
+    steps:
+      - *checkout
+
+      - *provision
+
+      - name : Summarize and gate
+        env  : { NEEDS: "${{ toJSON(needs) }}" }
+        run  : mise run gha:summarize pages
