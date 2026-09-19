@@ -49,7 +49,7 @@ run         = '''test "$(.venv/bin/python -c "import sys; print(sys.base_prefix)
 timeout     = "10s"
 
 [doctor.checks.workspace]
-description = "The directory holding every worktree carries a `.claude`, which a session started there reads its settings, hooks, and skills from"
+description = "The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its settings, hooks, and skills from"
 hint        = "Run `mise run workspace:link` to link this checkout's settings, hooks, and skills into that directory."
 run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || test -d ../../.claude/skills'''
 timeout     = "5s"
@@ -84,7 +84,6 @@ description = "Link this checkout's settings, hooks, and skills into the directo
 run         = '''
 trees=$(dirname "$MISE_PROJECT_ROOT")
 entry=$(dirname "$trees")/.claude
-pieces="hooks settings.json skills"
 
 test "$(basename "$trees")" = worktrees || {
   echo "This checkout is not a worktree of a bare clone, so nothing sits above it to link into." >&2
@@ -92,7 +91,12 @@ test "$(basename "$trees")" = worktrees || {
 }
 
 mkdir -p "$entry"
-for piece in $pieces; do
+for piece in hooks settings.json skills; do
+  test ! -d "$entry/$piece" || test -L "$entry/$piece" || {
+    echo "A $piece directory already sits in $entry, so move it aside before linking." >&2
+    exit 1
+  }
+
   ln -sfn "$MISE_PROJECT_ROOT/.claude/$piece" "$entry/$piece"
   echo "Linked $piece into $entry"
 done

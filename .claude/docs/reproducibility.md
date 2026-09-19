@@ -17,9 +17,8 @@ tidemark/
 │   └── CONTRIBUTING.md The path a unit of work takes from issue to weekly release
 ├── .gitattributes      Marks `uv.lock` and `.mise/mise.lock` generated so a diff collapses them
 ├── .mise/              Tool pins, the cache environment, the doctor checks, and the hook
-│                       routing and workspace linking tasks in config.toml, the lockfile,
-│                       and the task tree under
-│                       tasks/
+│                       routing task and the workspace linking task in config.toml, the
+│                       lockfile, and the task tree under tasks/
 ├── .gitignore          The venv, .cache/, and everything under data/
 ├── CITATION.cff        The citation, its version, authors, and license
 ├── LICENSE.md          The MIT License text

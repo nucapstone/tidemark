@@ -7,9 +7,9 @@ It also names the directory each project skill's brief sits under, which the
 `skills` hook reads.
 
 The patterns sit beside the advisory text in `advice.toml`, under `rules`
-for a path inside any checkout of the clone, this one or a worktree beside
-it, and under `workspace` for one in the untracked material that sits beside
-those worktrees.
+for a path inside this checkout or a worktree beside it, and under
+`workspace` for one in the untracked material that sits beside those
+worktrees.
 """
 
 from os.path  import expandvars
@@ -90,18 +90,17 @@ class Checkout(BaseModel, extra="forbid", frozen=True):
 
     def rule(self, path: Path) -> Verdict:
         """
-        Returns the verdict for writing the resolved `path`, reading three
-        sets of rules in order and returning the first verdict one of them
+        Returns the verdict for writing the resolved `path`, reading each
+        set of rules in order and returning the first verdict one of them
         gives.
 
         The sets, in the order they are read:
 
         - The rules that match a whole path wherever it sits, which a
           notebook anywhere on the machine falls under
-        - The rules the repository declares, matched against this checkout
-          first and then against the worktree beside it that holds the
-          path, so a file written into a sibling reads that worktree's own
-          rules
+        - The rules the repository declares, matched against the worktree
+          beside this checkout that holds the path, or against this
+          checkout itself where no worktree beside it does
         - The rules the workspace declares, which cover the untracked
           material sitting beside every worktree
         """
@@ -111,8 +110,7 @@ class Checkout(BaseModel, extra="forbid", frozen=True):
             return found
 
         for root, rules in (
-            (self.root, advice.rules),
-            (self.sibling(path), advice.rules),
+            (self.sibling(path) or self.root, advice.rules),
             (self.workspace, advice.workspace)
         ):
             if root and path.is_relative_to(root):
@@ -123,9 +121,12 @@ class Checkout(BaseModel, extra="forbid", frozen=True):
     def sibling(self, path: Path) -> Path | None:
         """
         Returns the worktree beside this checkout that holds `path`, and
-        `None` for a path outside the directory holding every worktree.
+        `None` for a path outside the directory holding every worktree or
+        sitting directly in it rather than in one of them.
         """
-        if not (trees := self.trees) or not path.is_relative_to(trees) or path == trees:
+        if not (trees := self.trees) or not path.is_relative_to(trees):
             return None
 
-        return trees / path.relative_to(trees).parts[0]
+        parts = path.relative_to(trees).parts
+
+        return trees / parts[0] if len(parts) > 1 else None

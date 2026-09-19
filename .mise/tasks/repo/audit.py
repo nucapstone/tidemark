@@ -346,10 +346,10 @@ def summaries() -> Iterator[str]:
 
 def syncs() -> Iterator[str]:
     """
-    Yields an annotation for every `uv run` a task invokes, in its shebang,
-    in its body, or in the `run` an inline task declares, whose arguments
-    do not open on `--exact --locked`, or on `--exact --script` for a script
-    declaring its own dependencies.
+    Yields an annotation for every `uv run` whose arguments do not open on
+    `--exact --locked`, or on `--exact --script` for a script declaring its
+    own dependencies, reading a task's shebang, its body, and the `run` an
+    inline task declares.
 
     A script takes `--exact` without `--locked`, because `--locked` on
     a script requires a lockfile beside it, and `--exact` alone removes

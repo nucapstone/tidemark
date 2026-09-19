@@ -28,7 +28,7 @@ SHAPES  = [
         id = "cwd-before-the-tool-input"
     ),
     param(
-        {"cwd": WORKING, "tool_input": {"command": "ls"}},
+        {"tool_input": {"command": "ls", "cwd": str(SCRATCH)}, "cwd": WORKING},
         id = "cwd-after-the-tool-input"
     ),
     param(
@@ -73,10 +73,10 @@ def hook(payload: Payload, *, launch: Path = ROOT) -> tuple[int, dict | None]:
     writes is the one the fixture owns rather than the repository's cache.
     """
     result = spawned(
-        HOOKS_STATE_DIR    = environ["HOOKS_STATE_DIR"],
-        argv               = ["/bin/sh", "-c", COMMAND],
+        ["/bin/sh", "-c", COMMAND],
+        payload,
         CLAUDE_PROJECT_DIR = str(launch),
-        payload            = payload
+        HOOKS_STATE_DIR    = environ["HOOKS_STATE_DIR"]
     )
 
     return result.returncode, loads(result.stdout) if result.stdout.strip() else None
@@ -85,8 +85,8 @@ def hook(payload: Payload, *, launch: Path = ROOT) -> tuple[int, dict | None]:
 def resolved(payload: Payload, stubs: Path) -> str:
     """
     Returns the checkout the routing script hands to mise for `payload`, run
-    against a stand-in on the path that prints the directory it was given,
-    so the case reads the routing decision without the toolchain behind it.
+    against a stand-in on `PATH` that prints the directory it was given, so
+    the case reads the routing decision without the toolchain behind it.
 
     Args:
         payload : The payload the script reads from standard input.
@@ -99,7 +99,7 @@ def resolved(payload: Payload, stubs: Path) -> str:
     return spawned([str(SCRIPT)], payload, PATH=f"{stubs}:{AMBIENT['PATH']}").stdout
 
 
-def spawned(argv: list[str], payload: Payload, **env: str) -> CompletedProcess:
+def spawned(argv: list[str], payload: Payload, /, **env: str) -> CompletedProcess:
     """
     Runs `argv` over `payload` on standard input, under the environment
     this module captured at import with `env` laid over it, and returns the
@@ -259,7 +259,7 @@ def test_the_project_gates_reach_the_tracked_hooks():
 @mark.parametrize("shape", SHAPES)
 def test_the_routing_script_reads_the_payloads_own_cwd(shape: dict, tmp_path: Path):
     """
-    Pins that the reader finds the session's own `cwd` whatever place it
+    Pins that the script finds the session's own `cwd` whatever place it
     takes in the payload, and that a second one inside the tool input or
     quoted inside a string never stands in for it.
 
@@ -272,18 +272,19 @@ def test_the_routing_script_reads_the_payloads_own_cwd(shape: dict, tmp_path: Pa
     working.mkdir()
     spawn(["git", "init", "--quiet", str(working)], check=True)
 
-    assert resolved(
-        payload = Payload(loads(dumps(shape).replace(WORKING, str(working)))),
-        stubs   = tmp_path
-    ) == str(working)
+    assert resolved(Payload(shape | {"cwd": str(working)}), tmp_path) == str(working)
 
 
-def test_the_routing_script_is_executable():
+def test_the_routing_script_runs_as_a_posix_shell_script():
     """
-    Pins the executable bit the settings command depends on, since Claude
-    Code runs the script by path rather than through an interpreter.
+    Pins the shebang and the executable bit the settings command depends on,
+    since Claude Code runs the script by path and the script runs before it
+    knows which checkout provisions an interpreter.
     """
-    assert SCRIPT.stat().st_mode & 0o111 == 0o111
+    assert (
+        SCRIPT.read_text().splitlines()[0],
+        SCRIPT.stat().st_mode & 0o111
+    ) == ("#!/bin/sh", 0o111)
 
 
 def test_the_settings_command_runs_from_a_linked_workspace(tmp_path: Path):

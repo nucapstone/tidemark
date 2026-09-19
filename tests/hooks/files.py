@@ -122,16 +122,28 @@ def test_files_adds_nothing_for_a_path_beside_the_worktrees(workspace: Path):
     ).verdict() == Verdict()
 
 
-def test_files_matches_a_sibling_worktree_against_the_repository_rules(workspace: Path):
+@mark.parametrize(
+    ("relative", "advice"),
+    [
+        param("pyproject.toml", ("config",), id="the-manifest"),
+        param("docs/index.md", ("published",), id="a-site-page"),
+        param("src/tidemark/storage/cache.py", ("python",), id="a-package-module")
+    ]
+)
+def test_files_matches_a_sibling_worktree_against_the_repository_rules(
+    advice    : tuple[str, ...],
+    relative  : str,
+    workspace : Path
+):
     """
     Pins that a file written into another worktree of the same bare clone
-    takes the advisory its place inside that worktree earns, rather than the
-    empty verdict a path outside this checkout would otherwise take.
+    takes the advisory its place inside that worktree earns, under every
+    rule the repository declares rather than one of them.
     """
     assert Payload.edit(
-        workspace / "worktrees" / "28-other" / "pyproject.toml",
+        workspace / "worktrees" / "28-other" / relative,
         "Edit"
-    ).verdict() == Verdict(advice=("config",))
+    ).verdict() == Verdict(advice=advice)
 
 
 @mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])

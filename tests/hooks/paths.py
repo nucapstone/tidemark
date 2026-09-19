@@ -83,6 +83,7 @@ def test_entry_resolves_only_beside_a_bare_clone(
         param("worktrees/28-other/pyproject.toml", "28-other", id="a-sibling-worktree"),
         param("worktrees/24-slug/pyproject.toml", "24-slug", id="this-checkout"),
         param("worktrees", None, id="the-directory-holding-them"),
+        param("worktrees/README.md", None, id="a-file-directly-inside-it"),
         param("docs/class/cadence.md", None, id="a-tree-beside-the-worktrees")
     ]
 )

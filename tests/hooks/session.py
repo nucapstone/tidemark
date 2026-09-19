@@ -1,7 +1,7 @@
 """
-Pins what `hooks.session` adds when a session starts, how it names a
-workspace that carries no entry for a session started above the worktrees,
-and how it resets the ledger of shown advisories.
+Pins what `hooks.session` adds when a session starts, how it names a missing
+entry where the `.claude` above the checkout holds no linked skills, and how
+it resets the ledger of shown advisories.
 """
 
 from common.hooks import Payload
@@ -16,10 +16,11 @@ from hooks.protocol import Verdict
 def linked(workspace: Path) -> Path:
     """
     Returns a workspace carrying the `.claude` directory a session started
-    there reads its settings, hooks, and skills from, which is the state
-    every case starts in except the one about a workspace without it.
+    there reads its settings, hooks, and skills from, which is the state a
+    case starts in unless it poses a workspace with no linked skills or a
+    checkout with no workspace above it.
     """
-    (workspace / ".claude").mkdir()
+    (workspace / ".claude" / "skills").mkdir(parents=True)
 
     return workspace
 
@@ -49,6 +50,20 @@ def test_session_names_an_entry_the_workspace_is_missing(workspace: Path):
     puts one there, since a session started above the worktrees would
     otherwise read no settings and run under no hook.
     """
+    assert Payload.session("startup").verdict() == Verdict(
+        advice = ("session", "entry")
+    )
+
+
+def test_session_names_an_entry_whose_links_no_longer_reach_a_checkout(workspace: Path):
+    """
+    Pins that a session is told what repoints the entry where its workspace
+    holds a `.claude` whose links no longer reach a checkout, since that
+    directory survives the removal of the worktree it names while every link
+    inside it resolves to nothing.
+    """
+    (workspace / ".claude").mkdir()
+
     assert Payload.session("startup").verdict() == Verdict(
         advice = ("session", "entry")
     )
