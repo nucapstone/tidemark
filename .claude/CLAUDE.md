@@ -263,11 +263,13 @@ Every gate that waits on the user, covering a staged commit plan, a publish reci
 
 ## Directory Layout
 
-The project uses a **bare clone + worktrees** structure. The parent `tidemark/` directory is not itself a git repository, with `.bare/` holding the bare clone, every worktree (*including `main`*) living under `worktrees/`, and the untracked local material under the parent-level `docs/`. `.claude/`, which holds this file, is tracked in the repository, so each worktree checks out its own copy. The bare-clone mechanics and the worktree recipes are in `.claude/docs/git-workflow.md`. Every session makes its repository changes in its issue's worktree under `worktrees/`, created through the recipe and addressed by absolute path. That worktree is the isolated copy a background session is told to create before editing. The `EnterWorktree` tool is never called, and a hook denies every call to it, because from inside a worktree the tool registers a new one under `.claude/worktrees/` on a branch no issue is linked to. `.claude/docs/git-workflow.md` → Scratch Work and Shared-Clone Hazards records that hazard. Scratch work goes under a fresh `mktemp -d /tmp/tidemark-<purpose>.XXXXXX` per that same section rather than under a background job's own temp directory, which is deleted with the job while another session may still need the files.
+The project uses a **bare clone + worktrees** structure. The parent `tidemark/` directory is not itself a git repository, with `.bare/` holding the bare clone, every worktree (*including `main`*) living under `worktrees/`, the links `mise run workspace:link` puts under `.claude/`, and the untracked local material under the parent-level `docs/`. `.claude/`, which holds this file, is tracked in the repository, so each worktree checks out its own copy. The bare-clone mechanics and the worktree recipes are in `.claude/docs/git-workflow.md`. Every session makes its repository changes in its issue's worktree under `worktrees/`, created through the recipe and addressed by absolute path. That worktree is the isolated copy a background session is told to create before editing. The `EnterWorktree` tool is never called, and a hook denies every call to it, because from inside a worktree the tool registers a new one under `.claude/worktrees/` on a branch no issue is linked to. `.claude/docs/git-workflow.md` → Scratch Work and Shared-Clone Hazards records that hazard. Scratch work goes under a fresh `mktemp -d /tmp/tidemark-<purpose>.XXXXXX` per that same section rather than under a background job's own temp directory, which is deleted with the job while another session may still need the files.
 
 ```
 tidemark/
 ├── .bare/                        The bare clone, the source of truth for every worktree
+├── .claude/                      hooks, settings.json, and skills, each a link into the
+│                                 worktree workspace:link last ran in
 ├── docs/
 │   ├── unfiled/                  Issue specs awaiting one last review, one folder per milestone
 │   │   └── <milestone>/          0.1/, 0.2/, and so on, named for the milestone each spec is planned for
@@ -281,7 +283,7 @@ tidemark/
 
 No two `docs/` trees collide, in that `.claude/docs/` holds the agent references this file routes to, the parent-level `docs/` holds local material that is untracked and never cited from a GitHub-facing asset, and the repository's `docs/` is the tracked site written for GitHub Pages. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute so the clone and every build directory stay out of iCloud sync, and every future worktree inherits the exclusion from its parent, whereas the parent-level `docs/` syncs for cross-device backup because nothing in it is on GitHub.
 
-Claude Code reads settings, hooks, and skills only from the directory a session starts in, and `.claude/` is tracked at the repository root, so a session launched in a worktree reads that worktree's own checkout of them. A session therefore starts inside a worktree rather than at the parent level, which is not a git repository and carries no `.claude/`. The tracked `!.claude/` line in `.gitignore` states that the directory belongs to the repository, which overrides the `/.claude` line an older clone still carries in `.bare/info/exclude` for the worktrees whose link predates this layout.
+Claude Code reads settings, hooks, and skills only from the directory a session starts in, and `.claude/` is tracked at the repository root, so a session launched in a worktree reads that worktree's own checkout of them. A session launched at the parent level reads them through the `.claude/` that `mise run workspace:link` puts there, whose `hooks`, `settings.json`, and `skills` each link into the checkout of the worktree the task ran in. That entry carries no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it, which would lay the linked worktree's instructions over the branch each of those sessions is editing. The tracked `!.claude/` line in `.gitignore` states that the directory belongs to the repository, which overrides the `/.claude` line an older clone still carries in `.bare/info/exclude` for the worktrees whose link predates this layout.
 
 ### What Claude Code Reads
 
@@ -292,7 +294,7 @@ Claude Code reads some paths under `.claude/` on its own and ignores the rest, s
 | `CLAUDE.md` | Loads into every session as the project instructions, this being one of the two supported project locations alongside a `CLAUDE.md` at the repository root |
 | `docs/` | Nothing on its own, in that a file here loads when `CLAUDE.md` imports it or when an agent opens the one the routing table names |
 | `skills/` | Lists each skill by name and loads a skill's body when it is invoked, where frontmatter carrying `disable-model-invocation: true` restricts it to a typed slash command |
-| `settings.json` | Wires every hook event to the hooks package |
+| `settings.json` | Wires every hook event to the script that reaches the hooks package |
 | `hooks/` | Runs as the command `settings.json` names rather than being read as instructions |
 
 The imports near the top of this file pull `.claude/docs/writing-style.md` and `.claude/docs/code-comments.md` into every session. Both resolve inside the working directory, so Claude Code loads them with no approval dialog.
@@ -301,14 +303,15 @@ The imports near the top of this file pull `.claude/docs/writing-style.md` and `
 
 | **Piece** | **What It Does** |
 |---|---|
-| `.claude/settings.json` | Runs `mise -C "$CLAUDE_PROJECT_DIR" run --skip-tools hooks:hook \|\| exit 1` for every hook event, where `--skip-tools` skips mise's check of the global toolset before the task, about 40 ms of each call, and `\|\| exit 1` turns a failed hook into a non-blocking error rather than a block on every call it matches |
+| `.claude/settings.json` | Runs `"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh"` for every hook event, where Claude Code sets that variable to the directory the session started in, so a session started at the parent level reaches the script through the link that sits there and one started in a worktree reaches its own copy |
+| `hook.sh` | Reads every `cwd` the payload names, takes the first of them that `git rev-parse --show-toplevel` places inside a checkout, falls back to the checkout the script itself sits in where none of them does, and runs `mise -C <checkout> run --skip-tools hooks:hook \|\| exit 1` there, where `--skip-tools` skips mise's check of the global toolset before the task, about 40 ms of each call, and `\|\| exit 1` turns a failed hook into a non-blocking error rather than a block on every call it matches, since only an exit status of 2 blocks one |
 | The `hooks:hook` task in `.mise/config.toml` | Puts `.claude` on the import path and runs `hooks.route` as a module, since the package is reached by path rather than installed |
 | `route.py` | Holds `main`, which reads each payload as a `Request` and passes it to the module `advice.toml` names for its event and tool |
 | `advice.toml` | Every advisory, every denial reason, the routing table, and the ordered path rules, each written once |
 | `command.scm` | The tree-sitter query capturing each command, the destination of each writing redirection, and each heredoc body, in the format tree-sitter's own tooling reads |
 | `protocol.py` | Declares the records the hooks share as Pydantic models, meaning `Request` and the `Arguments` block inside it, which declare every field a hook reads off the payload beside the default each takes when Claude Code leaves it out, `Advice`, which validates the whole of `advice.toml` on the first read so a malformed entry fails there rather than as a missing key inside a running hook, `Verdict`, which renders its own reply, `Route`, which names the module for one event and tool, `Rule`, which matches one path pattern, and `Ledger`, which shows each advisory once per session and agent, with `session.py` clearing the main agent's record when a session restarts after a compaction or a clear |
 | `shell.py` | Reads a `Bash` command through tree-sitter's bash grammar into the `Script` and `Git` records, so a quoted string, or a heredoc no shell reads, that names a denied command is not taken for running it |
-| `paths.py` | Declares `Checkout`, which resolves the repository root from the module's own location beside the workspace above it, names the skills directory a skill brief sits under, expands a written word into an absolute path, and matches a written file against the rules in `advice.toml`, so a file written through `Bash` gets the same advisory as one written through `Edit`, and a test points its `repository` classmethod at a directory it owns exactly as `tests/conftest.py` points `Store.repository` |
+| `paths.py` | Declares `Checkout`, which resolves the repository root from the module's own location beside the workspace above it, names the skills directory a skill brief sits under, expands a written word into an absolute path, and matches a written file against the rules in `advice.toml`, trying the worktree beside this checkout that holds the file, then this checkout itself where no worktree beside it holds the file, then the workspace above them both, so a file written through `Bash` gets the same advisory as one written through `Edit` and a session writing into a sibling keeps every rule, and a test points its `repository` classmethod at a directory it owns exactly as `tests/conftest.py` points `Store.repository` |
 | `tests/hooks/` | A module per hook, plus the parser, ledger, advice, and settings checks, each case naming what its input must produce |
 
 After changing a hook, run `mise test` and `mise check` from the worktree, because a failing hook reports a non-blocking error and lets every call through unchecked. An edit to `.claude/settings.json` reaches running sessions at once, and an edit to a module, to `advice.toml`, or to `command.scm` reaches them on the next call, since the package is read out of the worktree rather than installed.
@@ -328,18 +331,20 @@ Each worktree is the repository:
 ├── .gitignore          Every cache, .venv, data/ past .gitkeep, and a !.claude/ negation
 ├── .claude/
 │   ├── CLAUDE.md       You are here, loaded into every session as the project instructions
-│   ├── settings.json   The hook wiring, one mise run command per hook event
+│   ├── settings.json   The hook wiring, one call to hooks/hook.sh per hook event
 │   ├── docs/           The reference files this file routes to
 │   ├── drafts/         rules.py, the marks and words every published sentence is held
 │                       to, and lint.py, which the drafts:lint task runs over a draft
-│   ├── hooks/          route.py, one module per hook, the modules they share, advice.toml
-│                       holding every advisory, the routes, and the path rules, and
-│                       command.scm holding the bash grammar query
+│   ├── hooks/          hook.sh naming the checkout each payload runs in, route.py, one
+│                       module per hook, the modules they share, advice.toml holding every
+│                       advisory, the routes, and the path rules, and command.scm holding
+│                       the bash grammar query
 │   └── skills/         adjudicate · build · cleanup · commit · deliver · style · tighten
 ├── .mise/
 │   ├── config.toml     Pins python and uv, routes every cache under .cache/ from [env],
 │                       declares under [doctor.checks] what mise doctor project runs, and
-│                       defines the hooks:hook task each hook event calls
+│                       defines the hooks:hook task each hook event calls and the
+│                       workspace:link task that puts a .claude above the worktrees
 │   ├── mise.lock       The download URL and checksum of each tool per platform
 │   └── tasks/          data/ (catalog · clean · login), gha/ (cut · labels · prune ·
 │                       rulesets · summarize), lock/ (check · sync), py/ (check ·
@@ -421,9 +426,10 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, run by the runner's own `python3`, and the step summary, rendered through `uv run --exact --script` from the templates under `.github/scripts/summaries/` |
 | | `gha:labels`, `gha:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
-| | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` so no shell sits between the event and the interpreter |
+| | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from `.claude/hooks/hook.sh` with the checkout that payload belongs to |
+| | `workspace:link` | Links this checkout's `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them, and stops with a message when the checkout it runs in sits in no `worktrees` directory or a real directory already sits where a link belongs |
 
-The GitHub-side plumbing under `gha/` takes no alias and surfaces only as `mise run gha:<name>`, a runner script taking a verb and a registry sync taking its registry's name. The tasks under `.mise/tasks/data/` take no alias either, since a full name such as `mise run data:clean` says what the task acts on. After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.
+The GitHub-side plumbing under `gha/` takes no alias and surfaces only as `mise run gha:<name>`, a runner script taking a verb and a registry sync taking its registry's name. The tasks under `.mise/tasks/data/` take no alias either, and neither does `workspace:link`, since a full name such as `mise run data:clean` says what the task acts on. After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.
 
 ---
 
