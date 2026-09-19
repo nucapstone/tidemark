@@ -1,3 +1,7 @@
+<div align="center">
+<img src="assets/title.svg" alt="tidemark" width="640">
+</div>
+
 # Tidemark
 
 *Satellite altimetry against Maine's tide gauges.*
