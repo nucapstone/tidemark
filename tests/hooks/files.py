@@ -110,6 +110,30 @@ def test_files_adds_the_advisory_for_a_path_above_the_checkout(
     )
 
 
+def test_files_adds_nothing_for_a_path_beside_the_worktrees(workspace: Path):
+    """
+    Pins that a file sitting in the directory that holds the worktrees,
+    rather than inside one of them, takes no advisory, since it is in no
+    checkout and matches none of the rules the workspace declares.
+    """
+    assert Payload.edit(
+        workspace / "worktrees" / "README.md",
+        "Edit"
+    ).verdict() == Verdict()
+
+
+def test_files_matches_a_sibling_worktree_against_the_repository_rules(workspace: Path):
+    """
+    Pins that a file written into another worktree of the same bare clone
+    takes the advisory its place inside that worktree earns, rather than the
+    empty verdict a path outside this checkout would otherwise take.
+    """
+    assert Payload.edit(
+        workspace / "worktrees" / "28-other" / "pyproject.toml",
+        "Edit"
+    ).verdict() == Verdict(advice=("config",))
+
+
 @mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])
 def test_files_adds_nothing_outside_every_checkout(scratch: Path, tool: str):
     """

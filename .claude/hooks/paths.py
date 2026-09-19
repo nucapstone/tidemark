@@ -7,8 +7,9 @@ It also names the directory each project skill's brief sits under, which the
 `skills` hook reads.
 
 The patterns sit beside the advisory text in `advice.toml`, under `rules`
-for a path inside the repository and under `workspace` for one in the
-untracked trees that sit beside a bare clone's worktrees.
+for a path inside any checkout of the clone, this one or a worktree beside
+it, and under `workspace` for one in the untracked material that sits beside
+those worktrees.
 """
 
 from os.path  import expandvars
@@ -28,6 +29,15 @@ class Checkout(BaseModel, extra="forbid", frozen=True):
     root: Path = Field(default_factory=lambda: Checkout.repository())
 
     @property
+    def entry(self) -> Path | None:
+        """
+        Returns the `.claude` directory at the workspace root, which a
+        session started there reads its settings, hooks, and skills from,
+        and `None` for a checkout with no workspace above it.
+        """
+        return self.workspace / ".claude" if self.workspace else None
+
+    @property
     def shared(self) -> Path:
         """
         Returns the tree a git call has to stay inside to count as reaching
@@ -45,13 +55,21 @@ class Checkout(BaseModel, extra="forbid", frozen=True):
         return self.root / ".claude" / "skills"
 
     @property
+    def trees(self) -> Path | None:
+        """
+        Returns the directory holding every worktree of the bare clone, and
+        `None` for a checkout that is not one of them.
+        """
+        return self.root.parent if self.root.parent.name == "worktrees" else None
+
+    @property
     def workspace(self) -> Path | None:
         """
-        Returns the directory holding every worktree of the bare clone, two
-        levels above the root, and `None` for a checkout that is not one of
-        those worktrees and so carries no parent-level material beside it.
+        Returns the directory that holds the bare clone, the worktrees, and
+        the untracked material a session reaches beside them, and `None` for
+        a checkout that is not one of those worktrees.
         """
-        return self.root.parents[1] if self.root.parent.name == "worktrees" else None
+        return self.trees.parent if self.trees else None
 
     @classmethod
     def repository(cls) -> Path:
@@ -72,10 +90,20 @@ class Checkout(BaseModel, extra="forbid", frozen=True):
 
     def rule(self, path: Path) -> Verdict:
         """
-        Returns the verdict for writing the resolved `path`, reading
-        the rules that match a whole path wherever it sits before those
-        the repository declares, and those before the ones the workspace
-        declares for a path sitting above the checkout.
+        Returns the verdict for writing the resolved `path`, reading three
+        sets of rules in order and returning the first verdict one of them
+        gives.
+
+        The sets, in the order they are read:
+
+        - The rules that match a whole path wherever it sits, which a
+          notebook anywhere on the machine falls under
+        - The rules the repository declares, matched against this checkout
+          first and then against the worktree beside it that holds the
+          path, so a file written into a sibling reads that worktree's own
+          rules
+        - The rules the workspace declares, which cover the untracked
+          material sitting beside every worktree
         """
         advice = Advice.declared()
 
@@ -84,9 +112,20 @@ class Checkout(BaseModel, extra="forbid", frozen=True):
 
         for root, rules in (
             (self.root, advice.rules),
+            (self.sibling(path), advice.rules),
             (self.workspace, advice.workspace)
         ):
             if root and path.is_relative_to(root):
                 return advice.matching(path.relative_to(root), rules) or Verdict()
 
         return Verdict()
+
+    def sibling(self, path: Path) -> Path | None:
+        """
+        Returns the worktree beside this checkout that holds `path`, and
+        `None` for a path outside the directory holding every worktree.
+        """
+        if not (trees := self.trees) or not path.is_relative_to(trees) or path == trees:
+            return None
+
+        return trees / path.relative_to(trees).parts[0]

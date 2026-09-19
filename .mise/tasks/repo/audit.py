@@ -346,11 +346,10 @@ def summaries() -> Iterator[str]:
 
 def syncs() -> Iterator[str]:
     """
-    Yields an annotation for every `uv run` a task invokes, in its shebang
-    or its body, whose arguments do not open on `--exact --locked`, or on
-    `--exact --script` for a script declaring its own dependencies. That
-    covers a run missing a flag and a run placing one after the command,
-    where uv passes the flag on to that command.
+    Yields an annotation for every `uv run` a task invokes, in its shebang,
+    in its body, or in the `run` an inline task declares, whose arguments
+    do not open on `--exact --locked`, or on `--exact --script` for a script
+    declaring its own dependencies.
 
     A script takes `--exact` without `--locked`, because `--locked` on
     a script requires a lockfile beside it, and `--exact` alone removes
@@ -361,9 +360,8 @@ def syncs() -> Iterator[str]:
     """
     declared = from_toml(read(".mise/config.toml")).get("tasks", {})
     for name, spec in sorted(declared.items()):
-        if name != "hooks:hook" and not fullmatch(
-            r"uv run --exact --(?:locked|script).*",
-            spec.get("run", "")
+        if name != "hooks:hook" and any(
+            map(unsynced, spec.get("run", "").splitlines())
         ):
             yield annotation(
                 file    = ".mise/config.toml",
@@ -373,11 +371,7 @@ def syncs() -> Iterator[str]:
 
     for path in filter(Path.is_file, sorted(Path(".mise/tasks").rglob("*"))):
         for number, line in enumerate(read(path).splitlines(), start=1):
-            # `fullmatch` keeps the match on an invocation rather than a mention.
-            if fullmatch(
-                r"(?:#!/usr/bin/env -S )?uv run (?!--exact --(?:locked|script)).*",
-                line
-            ):
+            if unsynced(line):
                 yield annotation(
                     file    = path,
                     line    = number,
@@ -411,6 +405,22 @@ def tasks() -> Iterator[str]:
             yield annotation(message)
         else:
             print(f"::warning::{message}")
+
+
+def unsynced(line: str) -> bool:
+    """
+    Reports whether `line` invokes uv without `--exact --locked`, or without
+    `--exact --script`, as its first arguments, which covers a run missing
+    a flag and a run placing one after the command, where uv passes the flag
+    on to that command.
+    """
+    # `fullmatch` keeps the match on an invocation rather than a mention.
+    return bool(
+        fullmatch(
+            r"(?:#!/usr/bin/env -S )?uv run (?!--exact --(?:locked|script)).*",
+            line.strip()
+        )
+    )
 
 
 def workflows() -> dict[Path, dict]:

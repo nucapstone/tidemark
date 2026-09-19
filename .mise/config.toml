@@ -48,6 +48,12 @@ hint        = "Run `mise x -- uv sync`, which builds `.venv` on the interpreter 
 run         = '''test "$(.venv/bin/python -c "import sys; print(sys.base_prefix)")" = "$(python -c "import sys; print(sys.prefix)")"'''
 timeout     = "10s"
 
+[doctor.checks.workspace]
+description = "The directory holding every worktree carries a `.claude`, which a session started there reads its settings, hooks, and skills from"
+hint        = "Run `mise run workspace:link` to link this checkout's settings, hooks, and skills into that directory."
+run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || test -d ../../.claude/skills'''
+timeout     = "5s"
+
 [env]
 HOOKS_STATE_DIR              = "{{config_root}}/.cache/ledger"
 HYPOTHESIS_STORAGE_DIRECTORY = "{{config_root}}/.cache/hypothesis"
@@ -72,6 +78,25 @@ hide        = true
 quiet       = true
 raw         = true
 run         = "uv run --no-sync --quiet python -m hooks.route"
+
+[tasks."workspace:link"]
+description = "Link this checkout's settings, hooks, and skills into the directory holding every worktree"
+run         = '''
+trees=$(dirname "$MISE_PROJECT_ROOT")
+entry=$(dirname "$trees")/.claude
+pieces="hooks settings.json skills"
+
+test "$(basename "$trees")" = worktrees || {
+  echo "This checkout is not a worktree of a bare clone, so nothing sits above it to link into." >&2
+  exit 1
+}
+
+mkdir -p "$entry"
+for piece in $pieces; do
+  ln -sfn "$MISE_PROJECT_ROOT/.claude/$piece" "$entry/$piece"
+  echo "Linked $piece into $entry"
+done
+'''
 
 [tools]
 gh     = "2.101.0"
