@@ -1,0 +1,155 @@
+# Testing
+
+*Tidemark* is a research repository, so its suite has to pin what each pipeline stage guarantees, prove a result reproduces, and stay fast enough to run on every pull request. This file sets out the testing strategy that serves those aims, covering the kinds of test and which apply here, the layout and the fixtures, the marks and the configuration, the packages the suite runs on, and the discipline around snapshots, coverage, and live data.
+
+## Kinds of Test
+
+| **Kind** | **Pins** | **Tool** | **Status Here** |
+|---|---|---|---|
+| Unit | A pure function's contract on small inputs, such as an interpolation window or a datum shift | pytest | *The default shape of every test* |
+| Property-based | An invariant that holds for every generated input, such as a datum round trip returning within tolerance or a matchup's interpolation landing between its neighbors | Hypothesis | *Profiles registered in `conftest.py`, the first test landing with the pipeline graph's pandera strategies* |
+| Snapshot | A rendered surface a diff reviews, such as the CLI help text or a small result table | syrupy | *Running, on the help text and on the `gh` commands each draft path runs* |
+| Smoke | That the package imports and the command returns its version | pytest | *Running, as `tidemark --version` through the app* |
+| Integration | Two or more stages over small committed fixtures, such as one clipped SWOT granule and one week of gauge records | pytest with `tests/<subpackage>/fixtures/` | *Lands with the first data issue* |
+| Regression | A committed number or figure that a rerun must reproduce | syrupy for a table, `pytest-mpl` for a figure | *Lands with the first figure, where `pytest-mpl` is chosen or declined then* |
+| End-to-end | The pipeline tasks from a fresh clone through to the figures | The six-month rule at `reproducibility.md` → The Six-Month Rule | *Runs in `/build` and `/deliver` rather than in the suite* |
+| Live | A stage against NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API | pytest with the `network` mark | *Deselected by default, run by hand before a release* |
+
+A research repository leans on the property-based, snapshot, and regression kinds more than a service does, because the question is whether a number is right and stays right rather than whether a request succeeds.
+
+## Layout and Naming
+
+| **Path** | **Holds** |
+|---|---|
+| `tests/conftest.py` | The Hypothesis profiles, the autouse isolation fixture, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, and the shared fixtures listed under The Shared Fixtures below |
+| `tests/<subpackage>/<module>.py` | One module per module under test, mirroring `src/tidemark/` and named with no `test_` prefix, so `tests/cli/app.py`, `tests/gauges/schemas.py`, and `tests/storage/cache.py` today and `tests/geodesy/datums.py` when that stage lands |
+| `tests/common/` | The helpers a test module imports, on the import path through `[tool.pytest].pythonpath`, meaning `common/hooks.py` holding the repository root the hooks resolve and the `Payload` record that builds one payload per hook event and routes it to its hook, `common/cli.py` holding `CliRun` and `invoke`, and `common/services.py` holding the responses each station-catalog service answers with, so a test exercises the real request path offline and poses a malformed answer as easily as a well-formed one |
+| `tests/hooks/<module>.py` | One module per module under `.claude/hooks/`, pinning the verdict each payload must produce, with `paths.py` covering the path model's own root and workspace resolution, `advice.py` proving every advisory and denial the table declares is reachable, and `settings.py` running the routing command end to end through `/bin/sh` |
+| `tests/<subpackage>/fixtures/<module>/` | The syrupy snapshots, one plain `.txt` file per test named after it, committed and reviewed as diffs |
+| `tests/<subpackage>/fixtures/` | The small committed inputs an integration test reads, landing with the first data issue, each cleansed of anything the stakeholder has not cleared and small enough that a reviewer can read it. They sit at the subpackage's own level so a snapshot directory named for a module never collides with one (*`tests/gauges/fixtures/one-week-of-portland.csv` beside `tests/gauges/fixtures/schemas/`*) |
+
+- A test name says what it pins (*`test_version_reports_installed_package`*) rather than what it calls
+- A fixture is typed and scoped to the narrowest lifetime that serves it, and a shared one lives in `conftest.py`
+- `pytest.mark.parametrize` replaces a loop inside a test, so a failure names the case that broke, whereas two cases that pin distinct guarantees stay two named tests, per `false-positives.md`
+- A test never hits the network without the `network` mark, never reads outside its own subpackage's `fixtures/` and `data/`, and never depends on the order it runs in
+
+## The CLI Pattern
+
+`tests/common/cli.py` holds the `invoke` runner, which a CLI test imports and calls directly:
+
+| **Piece** | **Does** |
+|---|---|
+| `invoke(*argv)` | Runs the cyclopts `app` with `argv` through one rich `Console` per stream, passed as `console` and as `error_console`, so the line a command returns and the message it writes land in captures of their own, then reads the exit status from the `SystemExit` the app raises after every invocation through `pytest.raises`, which fails the test when the app returns without exiting. It returns a frozen `CliRun` with `code`, `errors`, and `output`, beside the `reported` and `unwrapped` properties that collapse each stream's whitespace for a one-line comparison |
+| `Console(width=80)` and `console.capture()` | The two consoles `invoke` builds per call and captures separately, each eighty columns wide and writing no ANSI style, bold as well as color, because the autouse `environment` fixture clears `FORCE_COLOR` and `TTY_COMPATIBLE` and sets `TERM` to `dumb`, so a snapshot compares byte for byte whatever the shell sets, while the command keeps its styling and terminal width for anyone running it |
+
+A CLI test pins what *Tidemark* defines on the command, meaning the help text its docstrings render and the version its metadata carries, and leaves the parsing cyclopts owns (*rejecting an undeclared token, a help flag winning over the tokens beside it*) to cyclopts's own suite.
+
+### The Shared Fixtures
+
+Each fixture below lives in `tests/conftest.py`, and the autouse `environment` fixture clears the shell variables a console reads before it decides whether to print color, the ones holding a NASA Earthdata login, the files a GitHub Actions runner collects a step's outputs and a run's summary page from, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns.
+
+| **Fixture** | **Returns** |
+|---|---|
+| `answering` | A function pointing a record's session at a stand-in returning canned responses without a network call |
+| `checkout` | The root the hooks resolve a written file against |
+| `data` | A `Store` rooted at a temporary directory, with `Store.repository` pointed there so a command building its own `Store` finds the same root |
+| `load_task` | A loader that imports a task script under the worktree root as a module |
+| `scratch` | A directory outside every checkout, for a file no rule matches |
+| `shipped` | A copy of `stations.csv` the test owns, with every read and write pointed at it |
+| `snapshot` | The syrupy assertion routed through the plain-file extension, writing under `fixtures/` |
+| `workspace` | The workspace above a posed worktree, so a parent-level rule reads the same in a worktree and in a plain clone |
+
+The task tests sit together under `tests/tasks/`, where `audit.py` proves each repository audit check can still fail over a scratch copy of the files it reads with one file altered, `prune.py` pins which cache entries the prune task treats as replaced, the `gh` command it runs to delete one, and what it prints when GitHub accepts or refuses the delete, and `summarize.py` pins the exit status each gate's summary returns for the job results it reads, per Task Scripts below. `tests/isolation.py` pins the shell variables and home directory each test starts without, the block on a connection outside the `network` mark, and the mark a `network` test receives.
+
+## The Hook Pattern
+
+`tests/common/hooks.py` holds the `Payload` record, which a hook test builds and then reads a verdict off:
+
+| **Piece** | **Does** |
+|---|---|
+| `Payload.bash`, `Payload.edit`, `Payload.session`, `Payload.skill`, `Payload.slash`, and `Payload.tool_call` | One classmethod per hook event, each returning a frozen `Payload` whose `body` is the JSON Claude Code sends, so a case names the call it poses rather than assembling a dictionary field by field |
+| `Payload.from_agent` | The bare `PreToolUse` payload of one session's main agent, taking any other top-level field as a keyword, so a ledger case poses a second agent or a second session without rebuilding the payload |
+| `payload.verdict` | The verdict the routed hook module returns, resolved through the same `[[routes]]` tables `hooks.route` reads, so a payload wired to the wrong module fails here rather than passing against a hook called directly |
+| `payload.reply(verdict)` and `payload.context(*keys)` | What `Verdict.reply` prints for a verdict under that payload, and the added context alone where a case reads only the advisory text |
+| `payload.request` | The body read as the `Request` every hook reads, so a case exercises the same validation `hooks.route` runs and a wrong alias fails here rather than reading as a default |
+
+A hook test pins the verdict a payload must produce, and `tests/hooks/advice.py` pins as well that every advisory and denial `advice.toml` declares is reachable, so a rule that stops firing fails a case rather than going quiet.
+
+## Task Scripts
+
+A task under `.mise/tasks/` sits outside `[tool.coverage.run].source`, and CI runs it on every pull request while the audit's `tasks` check validates its definition, so a task that crashes already fails a visible row. A pytest case therefore covers only what a run cannot show, meaning one case per audit check proving the check can still fail and the verdict a gate job exits with, since a check that stops failing or a status that flips passes without a visible symptom. Any logic a task needs beyond that moves into `src/tidemark/`, where coverage measures it, leaving the task a thin wrapper.
+
+## Marks
+
+| **Mark** | **Meaning** | **Selecting** |
+|---|---|---|
+| `network` | Reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API | *`mise test -- -m network` runs only these, the default run deselects them through `addopts`, and `tests/conftest.py` gives each one pytest-socket's `enable_socket` mark so the socket `--disable-socket` closed is open for it* |
+| `slow` | Runs longer than a few seconds | *`mise test -- -m "not slow and not network"` for a fast local run, since a second `-m` replaces the one `addopts` sets* |
+
+Both marks are registered in `[tool.pytest].markers`, and `strict`, which turns on `strict_markers`, fails the run on any mark the table does not register.
+
+## Configuration
+
+The native `[tool.pytest]` table in `pyproject.toml` carries the suite's configuration, which pytest 9 reads with TOML types.
+
+| **Key** | **Value** | **Effect** |
+|---|---|---|
+| `addopts` | `["--disable-socket", "--import-mode=importlib", "-m", "not network", "-ra", "--snapshot-dirname=fixtures"]` | The socket is closed for every test the `network` mark does not select, modules import through `importlib` so a same-named module can later sit under a subdirectory, the `network` mark is deselected unless `-m network` selects it, the summary lists every non-passing outcome, and syrupy writes its snapshots under `fixtures/` in place of `__snapshots__/` |
+| `cache_dir` | `".cache/pytest"` | The cache lands under `.cache/` with every other tool's, per `reproducibility.md` → Caches |
+| `filterwarnings` | `["error"]` | Every warning is an error, so a deprecation in the scientific stack surfaces the day it appears rather than the day the call disappears |
+| `markers` | `network`, `slow` | The registered marks above |
+| `norecursedirs` | `["common", "fixtures"]` | The helpers and the fixtures are never collected as tests |
+| `python_files` | `["*.py"]` | A test module is named for its surface with no `test_` prefix, and pytest still skips `conftest.py` |
+| `pythonpath` | `[".claude", "tests"]` | `common/` imports as a package from any test module, and `hooks` imports without being installed, since `.claude/hooks/` is reached by path rather than through the manifest |
+| `strict` | `true` | Every strictness option pytest 9 has, so an unknown option, an unregistered mark, an expected failure that passes, and a duplicated parametrize id each fail the run |
+| `testpaths` | `["tests"]` | The suite root |
+
+Coverage runs through `[tool.coverage.run]` with `branch = true`, `source = [".claude/hooks", "src/tidemark"]`, and the data file at `.cache/coverage/data`. The hooks sit inside the gate rather than beside it, because they decide every editing tool call and a dropped branch there would otherwise pass the `🤿 Suite` row unseen.
+
+## Packages
+
+Every version below is the one `uv.lock` resolves today, so verify a claim about a package against `mise x -- uv run --locked python -c` and the installed docs rather than memory.
+
+| **Package** | **Version** | **Role** |
+|---|---|---|
+| pytest | 9.1.1 | The runner, with the native `[tool.pytest]` table |
+| pytest-cov | 7.1.0 | Coverage through `--cov`, failing the run below `fail_under` and writing the per-file table the `🌊 Pages` run appends to its step summary |
+| coverage | 7.16.1 | The `coverage report --format=total --precision=0` the `🌊 Pages` workflow writes to `coverage.json`, declared because the workflow runs it directly rather than through pytest-cov |
+| Hypothesis | 6.168.0 | Property-based tests, with Hypothesis's built-in `ci` and `default` profiles tuned in `conftest.py` |
+| syrupy | 6.1.1 | Snapshots, through the `snapshot` fixture and the `--snapshot-update` flag |
+| pytest-socket | 0.8.1 | Closes the socket through `--disable-socket` in `addopts`, with `tests/conftest.py` handing it back to a `network` test through the `enable_socket` mark. Its `SocketBlockedError` warns before it raises, and the suite's `filterwarnings = ["error"]` turns that warning into the error a blocked call reports |
+| pytest-randomly | 5.0.0 | Shuffles the order every run and seeds the random generators, so an order dependence surfaces. `mise test -- --randomly-seed=<seed>` reproduces a run, and `mise test -- -p no:randomly` disables the plugin |
+| pytest-subprocess | 1.6.0 | The `fp` fixture, which answers each command a task runs through `subprocess` with the stdout or exit status a test registers for it and records every call in `fp.calls`, so `tests/tasks/cut.py` and `tests/tasks/prune.py` run the draft cut and the prune task against faked `gh` commands. A command the test never registered raises `ProcessNotRegisteredError`, and registrations matching one command are answered in the order they were added |
+| pyyaml | In the dev group | The parse of the release categories that `tests/tasks/audit.py` shares with the audit task |
+| rich | A runtime dependency | The `Console` the app builds in `src/tidemark/cli/__init__.py` and the two consoles `invoke` captures from, declared under `[project].dependencies` because the command constructs one itself rather than reaching it through cyclopts |
+| pytest-mpl | Proposed, not installed | Figure comparison against a committed baseline, a bounded pick the first figure issue makes |
+
+### Hypothesis Profiles
+
+| **Profile** | **Loaded When** | **Settings** |
+|---|---|---|
+| `ci` | *Hypothesis detects a CI runner, `GITHUB_ACTIONS=true` among the variables it reads* | Hypothesis's own CI settings (*a fixed seed, no deadline, no example database, the reproduction blob printed, the `too_slow` health check suppressed*) with `max_examples=200` |
+| `default` | *Otherwise* | `max_examples=25` |
+
+A property test states its invariant in its docstring and filters its strategy only where the invariant genuinely excludes an input, since a filter that rejects most examples is a strategy to reshape rather than a filter to keep.
+
+## Snapshots
+
+1. Run the suite, and read the diff syrupy prints for any snapshot that no longer matches
+2. Decide whether the change is the interface moving on purpose or a defect
+3. Run `mise test -- --snapshot-update` only for a change that is on purpose, and commit the `.txt` fixture beside the code that moved it
+
+A snapshot is reviewed as a diff in the pull request, so its file stays small enough to read, and a table that would not fit is summarized into the numbers the write-up quotes before it is snapshotted.
+
+## Coverage
+
+- The `🤿 Suite` row of `🌊 CI` runs the suite under coverage through `py:coverage`, which fails when the project total falls below the **95%** that `fail_under` sets in `[tool.coverage.report]`, and the `🌊 Pages` workflow publishes `main`'s total for the README's badge after each merge
+- A carve-out is allowed where a test would be contrived, covering a branch that only a live network call reaches and a plotting call whose output a figure regression test covers instead, and each carve-out is named in the pull request's Implementation Notes
+- A test is never added only to clear the coverage gate, because the headroom above the target exists so genuinely hard-to-test additions do not force fake coverage
+
+## After the First Data Issue
+
+1. A fixture under the reading subpackage's `fixtures/` per source, one clipped SWOT granule over one gauge and one week of one gauge's records, committed once the stakeholder clears the sample
+2. An integration test per stage reading those fixtures, so the loader, the pixel selection, and the matchup each have a real shape to run over offline
+3. The first `network` test, marked, against the live source the fixture was cut from
+4. `pytest-mpl` and a baseline directory for the first figure, evaluated against syrupy on the figure's underlying table before it is adopted

@@ -1,0 +1,192 @@
+---
+name: deliver
+description: Prepare the delivery artifacts for a completed issue, adversarially comparing the implementation against its spec, proving the six-month rule from a fresh clone, drafting the PR body and keeping only the notes no Key Changes bullet can absorb, and presenting the publish recipe (push + `gh pr create`) for explicit approval
+argument-hint: <issue number, e.g. 12>
+---
+
+You are preparing the delivery artifacts for a completed `tidemark` issue. The issue number is: **$ARGUMENTS**
+
+Paths for this issue:
+
+- Worktree, found with `git -C ~/Documents/Projects/tidemark/.bare worktree list` (*look for the branch matching `$ARGUMENTS/<slug>`*)
+- Issue spec, read off GitHub with `gh issue view $ARGUMENTS --repo nucapstone/tidemark --json title,body,labels,milestone`
+- PR body, drafted in this conversation and published from a scratch file outside the worktree that is deleted the moment `gh` returns
+
+GitHub holds every published asset, so the spec is read back with `gh` rather than from a local copy, and the PR body reaches GitHub through `gh pr create --body-file` from a scratch file under `/tmp`, because a body inlined in a HEREDOC embeds `###` section anchors after newlines, which `CLAUDE.md` → Hard Rules forbids in any tool parameter. The retrieval recipes live at `.claude/docs/gh-retrieval.md`. All git commands run inside the issue's worktree.
+
+Run every step this skill names, in sequence, exactly as written. Never abridge, reorder, or improvise on the procedure, and never skip a gate or approval it specifies.
+
+This skill writes for both audiences `.claude/docs/writing-style.md` separates. The PR body is published prose and takes the full conventions, whereas a summary to the user takes the narrower set at Talking to the User. Never shorten the body because a summary runs short.
+
+The skill's checks run adversarially, presuming the implementation departed from the spec somewhere, the clone will not reproduce, and the draft carries a citation or style violation the mechanical lint misses, so Step 2's comparison, Step 3's clone, and Step 6's cross-check exist to prove otherwise rather than to confirm the delivery is ready.
+
+## Never Cite a Local Path
+
+Never cite local, non-tracked paths in the PR body. This is the hardest rule in `CLAUDE.md`'s Hard Rules section and the one this skill exists to enforce. Everything under the parent-level `docs/unfiled/`, `docs/class/`, and `docs/identity/`, `memory/`, and every other parent-level artifact is off-limits from PR content, whereas the repository's own `docs/` is tracked and a citation of it is legitimate. The PR body must be fully interpretable from the repository alone, meaning only paths returned by `git ls-files` may appear in it. `#N` references to GitHub issues are fine.
+
+## Step 1: Read Context
+
+Read these in parallel:
+
+1. The issue spec, which is the filed issue body, via `gh issue view $ARGUMENTS --repo nucapstone/tidemark --json title,body,labels,milestone`
+2. The PR body already on GitHub if this issue's PR is open, via `gh pr list --repo nucapstone/tidemark --state all --search "$ARGUMENTS in:title" --json number,title,body`
+3. The two most recent merged PR bodies, read for section order and bullet shape alone, via `gh pr list --repo nucapstone/tidemark --state merged --limit 2 --json number,title,body -q '.[] | .body'`. Their Implementation Notes are not a reference and never were, because a merged corpus tends to carry behavior-summary sections that the bar in Step 4 rules out, so reading them as a model is what produces the drafted note that has to be cut
+4. `CLAUDE.md` sections covering Hard Rules, Git Workflow (*specifically PR title format*), and Writing Style, plus `.claude/docs/git-workflow.md` for Documentation Ceremony and Opening the PR, `.claude/docs/pr-template.md` for the body template, and `.claude/docs/reproducibility.md` for the six-month rule
+
+Then, inside the issue's worktree:
+
+5. Run `git log --oneline main..HEAD` to see the commit history on the branch
+6. Run `git diff main --name-only` to see all files changed relative to `main`
+7. Read the source and test files that were added or modified
+8. Run `git status --porcelain` and stop on any output, because a delivery never carries uncommitted work
+9. Fetch the issue's assignee and milestone, since the PR mirrors both, via `gh api repos/nucapstone/tidemark/issues/$ARGUMENTS --jq '{milestone: .milestone.title, assignees: [.assignees[].login]}'`
+
+Every step below reads against that context, so understand what was built before drafting anything.
+
+## Step 2: Compare Implementation Against the Spec
+
+Work the comparison adversarially, presuming the implementation departed from the spec somewhere and hunting for the divergence, because a reader who reads to confirm compliance rubber-stamps the requirement that was quietly dropped. This runs as a correctness check on the delivery rather than as material for the PR body, so what it turns up decides whether the work is ready rather than what the body says about it. For each requirement in the issue spec, classify into one of three categories:
+
+- Met as written, where the implementation satisfies the requirement exactly
+- Departed, where the implementation achieved the goal differently, or the requirement no longer applies in the form it was written
+- Not met, where the requirement was not addressed
+
+A clean comparison does not skip Step 4, because a note earns its place on its own terms rather than on a divergence this step happened to find.
+
+If any requirement was not met, stop and surface it to the user before proceeding. The PR is not ready.
+
+## Step 2a: Adjudicate the Claims
+
+This step runs only where the branch adds a page under the repository's `docs/` or analysis prose, since the review exists to hold new content against the precedent the repository already carries. An infrastructure or tooling branch skips it, and `/build` → Step 13b applies the same test, so a change reviewed there is not reviewed again here.
+
+Where it does apply, invoke `/adjudicate` via the `Skill` tool with the branch's changed files as scope, before the body is drafted. The pass runs through a dispatched reader rather than in this session, per that skill's Step 3.
+
+Each returned disagreement then faces one further judgment this skill owns. A disagreement the branch took deliberately is a departure rather than a defect, so it becomes a candidate Implementation Note and enters the Step 4 roster, where it faces the same two tests every other candidate note faces and is dropped unless no Key Changes bullet can absorb it. A disagreement the branch did not intend is a defect to fix on the branch through `/commit` before the body is drafted, exactly as a Step 2 requirement that was not met is. A gap in the account is a page to write rather than a note to draft, so it lands under the repository's `docs/` or in the docstring the sentence belongs to.
+
+## Step 3: Prove the Six-Month Rule
+
+Before a single word of the body is drafted, clone the branch into a fresh temporary directory outside the workspace and run the README's quickstart under `mise x --` with `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` unset and `TERM=dumb`, per `.claude/docs/reproducibility.md` → The Six-Month Rule. The reproducibility claim then rests on a tree the grader could have cloned rather than on the worktree this session edited:
+
+```bash
+scratch=$(mktemp -d /tmp/tidemark-repro.XXXXXX)
+git clone --branch <branch> ~/Documents/Projects/tidemark/.bare "$scratch/repo"
+cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
+mise trust && mise install && mise x -- uv run tidemark && mise ci
+```
+
+The clone reads the branch from the bare clone, so a branch not yet pushed still reproduces, and the block runs again against the pushed branch after Step 7's push, with `https://github.com/nucapstone/tidemark.git` in place of the bare-clone path. Where the branch adds a fetch task or a figure builder, run the task the README names for it and diff the regenerated figures under `docs/figures/` against the committed ones. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`.
+
+## Step 4: Choose What the Notes Carry
+
+A note faces two tests in order and survives only by passing both. First, does a reviewer have to know the point before reading the diff. Second, can a Key Changes bullet carry it neatly, wherein a yes folds what the note holds into that bullet and drops the note. Failing either deletes it rather than shortening it, however interesting the fact it carries. Where a note does survive, fold it into the PR body's 🔭 Implementation Notes when drafting in Step 5, with one `####` subsection in Title Case. Write it as a self-contained account of the code and never cite the spec, the issue, or what was asked for, because the reviewer reads the body against the diff rather than against a document they cannot open. Vary the phrasing note to note and never repeat an opener across two notes in one body, since leading with the current reality (*"The ERDDAP client never reaches the stakeholder's stations, because..."*) reads as well as any other opening. Lead with what changed, then name the tradeoff it makes or the boundary it draws around what the code guarantees. If nothing survives, the Implementation Notes section is omitted entirely.
+
+The one note that reliably earns its place here is a data-access constraint the grader has to know before the quickstart runs, such as a file the stakeholder provides by hand or a credential the fetch task reads from `~/.netrc`.
+
+## Step 5: Draft the PR
+
+Draft the PR body in this conversation following the template at `.claude/docs/pr-template.md` and the content rules at `.claude/docs/spec-writing.md`. The body is exactly what the scratch file behind `gh pr create --body-file` carries, so it opens on its first section while the title and labels travel as their own flags:
+
+- Title mirrors the filed issue's title verbatim behind an `[N]` prefix. No 🌊 in the title, because the wave lives in the body's Quick Summary anchor instead
+- Labels mirror the filed issue's labels unless scope has genuinely changed, passing as one `--label` flag apiece
+- Single `---` dividers separate sections
+- Section anchors run in order 🌊 Quick Summary, 🗺️ Key Changes, 🔭 Implementation Notes (*optional*), 🪢 Related Issues
+- All sub-headers (*`##`, `###`, `####`*) use title case
+- Key Changes bullets use active present-tense verbs (*"Adds", "Wires", "Fetches", "Plots"*), with a blank line between each bullet so they render as separate visual blocks, naming the function, file, column, or task each one touches
+- Quick Summary opener varies the verb. Do not open with *"Lands"*. Prefer the verb from the issue-spec title (*`Stand up` becomes "Stands up", `Build` becomes "Builds", `Wire` becomes "Wires"*). If the issue verb doesn't fit, reach for *"Introduces"*, *"Ships"*, *"Delivers"*, *"Establishes"*, or *"Brings online"*
+- Writing style carries no em-dashes, no colons or semicolons as clause connectives (*use "meaning", "in that", "whereas", "because", "resulting in", "such that", "wherein"*), no *"namely"* as a connective, and no anthropomorphized code or tools (*nothing "wants", "asks for", or "cares"*). Italicize parenthetical asides as `(*like this*)`. Italicize *Tidemark* (*the project*) in body prose, while `tidemark` the package and command stays as code. Inline code for identifiers, file paths, type names
+- Register fails in two opposite directions and both disqualify, per the paragraph below and the worked example at `.claude/docs/pr-template.md` → Plain Sentences Carrying Real Names
+
+**Compressed jargon** stacks three or four modifiers into a name for something the sentence never introduced (*"the pre-interpolation datum-shift residual"*), abbreviating a paragraph the reader never got. **Going vague to escape it** is the more damaging failure because it reads smooth, wherein *"improves how the matchup handles gaps"* and *"a fix to the height logic"* tell a reviewer nothing checkable against the diff and leave them asking which function and which column. Symbol names, type names, column names, task names, and file paths all stay, since naming `load_station`, `sel(method="nearest")`, and `py:coverage` is precision rather than jargon. Write the sentence you would say aloud to another engineer, which stays fully technical while sounding like speech
+
+**Implementation Notes keeps only what a reviewer has to know before reading the diff and what no Key Changes bullet absorbs, so it defaults to absent and most PRs ship without it.** A drafted note passes both questions from Step 4 or it goes, because a fact that is interesting, hard-won, or expensive to discover is still not a fact this section exists to hold. Agents reach for it far too readily and the failure is always the same shape, a true and well-written paragraph that a bullet could have carried in a sentence.
+
+Two shapes recur and both are deletions rather than rewrites:
+
+- A summary of how the code behaves, however it was measured. A matchup run's pair counts, a before-and-after residual tally, a note that nothing regressed, and a verification report of any kind all describe behavior and none of them is essential.
+- A note the diff already answers, covering a design choice the code makes obvious, a bullet restated at greater length, alternatives considered and rejected, and any accounting for why a file went untouched, since the absence of an edit is not a change.
+
+When a note clears the bar, give it a `####` subsection in title case. Read `.claude/docs/pr-template.md` → Exemplars and Their Omissions before drafting one, since the machinery each exemplar leaves unmentioned is the more useful half of the lesson.
+
+Judge one note at a time rather than the section as a whole, because reading the notes as a group raises the wrong question. Reviewing them as a group raises the question of whether the section runs too long, which consolidation answers, whereas each note on its own faces the two questions that decide it. Before drafting the body, write the roster of candidate notes with a one-line verdict apiece naming which test it failed or why it cleared both, and carry only the survivors into the draft:
+
+```
+The station list comes from the catalog  -> CUT, restates a Key Changes bullet
+Interpolation uses the gauge cadence     -> CUT, restates a Key Changes bullet
+Two builders moved to figures            -> CUT, narrates a defect found during the build
+Pair counts per station                  -> CUT, a behavior summary
+Stakeholder file placed by hand          -> KEEP, a data-access constraint no bullet holds
+```
+
+A roster landing on all-CUT is the common outcome and the section is then absent, which is what most PRs ship.
+
+When the implementation introduced code that is genuinely hard to test (*a network fetch against NASA Earthdata, a credential prompt, a platform-specific path*), surface that in Implementation Notes and explain whether the code isolates the network call behind a function the tests replace, or marks the branch with a coverage exclusion. The project gates coverage at **95%** on the project total through `fail_under`, so a reviewer seeing a coverage failure on an otherwise-reasonable PR should be able to read the Implementation Notes and understand the constraint without asking. This is the lone carve-out from the two tests above, and it stays narrow, meaning it covers what the coverage gate cannot reach rather than what the test suite found.
+
+## Step 6: Pre-Flight the PR Body
+
+Before presenting the draft to the user, lint the PR body mechanically, then run the git-tracked cross-check for any path the lint cannot reach. Presume the draft carries one violation the lint will catch and one it cannot, so the cross-check runs even when the lint prints `clean`.
+
+1. Write the body to a scratch file outside the worktree with the section anchors composed from a variable, per the recipe at `.claude/docs/git-workflow.md` → Opening the PR, then run the lint on that file, which checks what `.claude/docs/pr-template.md` → The Lint describes. A clean draft prints `clean` and exits zero, while every finding prints `<path>:line: kind -> snippet` and exits nonzero, so fix each one in the file before continuing:
+
+```bash
+DRAFT=$(mktemp /tmp/tidemark-pr-body.XXXXXX)
+mise run drafts:lint "$DRAFT"
+```
+
+The same lint takes an unfiled spec's path (*`docs/unfiled/<slug>.md`*) when run by hand before that spec is filed as the GitHub issue body, and `-` reads a draft from stdin where no file exists yet.
+
+2. For each remaining backticked path in the body, confirm it is tracked from the issue's worktree, because a path that looks in-repo (*`src/tidemark/gauges/typo.py`*) yet is untracked clears the lint and must still not ship:
+
+```bash
+git ls-files | grep -F <path>
+```
+
+3. If any path is not in `git ls-files`, either inline the content the citation was carrying or rewrite the sentence to not need the citation.
+
+The lint already covers the unambiguous parent-level offenders (*`docs/unfiled/`, `docs/class/`, `docs/identity/`, and the `~/Documents/`, `~/.claude/`, and `/Users/` home or absolute paths*), skipping external URLs and runtime cache paths, so the `git ls-files` cross-check carries anything outside that set (*a bare `memory/` citation, an untracked in-repo path*). GitHub issue numbers (*`#3`, `#6`*) and tracked in-repo paths (*`src/tidemark/cli/login.py`, `pyproject.toml`, `.mise/config.toml`, `docs/index.md`, `.github/README.md`*) are fine.
+
+## Step 7: Present the Publish Recipe
+
+Present the draft and the recipe together in one pass, the body rendered once as the exact Markdown the scratch file holds and the three commands beneath it, because the `--body-file` call carries only the path, so the rendered body is what the user reviews and the recipe is what publishes it. The recipe follows `.claude/docs/git-workflow.md` → Opening the PR. Both `git push` and `gh pr create` are GitHub-mutating, so neither runs without explicit approval per `CLAUDE.md` → Agent Authorization.
+
+Lead with what the recipe itself does not carry:
+
+1. A one-sentence summary of spec versus implementation (*"All requirements met as written"* or *"N requirements met, M departed"*)
+2. The Step 3 result, naming the scratch clone and that `mise ci` and the named tasks reproduced every figure
+3. The assignee the PR mirrors from the issue, the milestone that gets appended after creation, and confirmation that the Step 6 lint printed `clean` and that every cited path returned from `git ls-files`
+4. Any reversal from an earlier position in the conversation, such as a drafted note dropped once a Key Changes bullet absorbed what it carried
+
+Then show the recipe in three parts, the push, the create call reading the linted scratch file from Step 6, and the milestone PATCH:
+
+```bash
+cd ~/Documents/Projects/tidemark/worktrees/<NN>-<slug> && git push origin <NN>/<slug>
+```
+
+```bash
+gh pr create --repo nucapstone/tidemark --base main \
+  --title '[<N>] <Descriptive title>' \
+  --label "<emoji> <label>" \
+  --assignee <login> \
+  --body-file "$DRAFT"
+
+rm -f "$DRAFT"
+```
+
+```bash
+gh api repos/nucapstone/tidemark/issues/<PR_NUMBER> -X PATCH -F milestone=<MILESTONE_NUMBER>
+```
+
+The title is single-quoted, because it backticks its code tokens and a double-quoted shell string would read those backticks as command substitution and strip the token silently. The body travels as the scratch file rather than inline, and `rm -f "$DRAFT"` runs the moment `gh` returns so the filed PR is the only copy. Multi-label PRs repeat `--label` per label, and the assignee is whichever teammate the issue carries.
+
+The `gh pr create` call never takes the milestone flag, because a milestone closes as soon as its weekly release ships, so by delivery time the one the issue carries can already be closed, and `--milestone` resolves only open ones and fails with `could not add to milestone '<version>': '<version>' not found`. Drop the flag, then PATCH the milestone on by number using the PR number the create call returned. Resolve that number with `gh api 'repos/nucapstone/tidemark/milestones?state=all' --jq '.[] | "\(.number): \(.title)"'`, since `state=all` is what surfaces a closed milestone at all. Never reopen a shipped milestone or mint a successor to work around this.
+
+Then raise the approval modal per `/build` → The Approval Modal, leading with **Push and open the PR** and carrying **Stop here**. On **Push and open the PR**, run the three commands sequentially, then verify with `gh pr view <N> --json milestone,labels,assignees`, surface the returned PR URL, and re-run Step 3's clone against the pushed branch so the reproducibility claim rests on what GitHub holds. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
+
+## Step 8: Post-Merge Cleanup
+
+The PR now lives on GitHub awaiting review and squash-merge, which the user handles. This skill's run does not end at the open PR. Once the user reports the PR merged (*"merged", "this is on main now", "cleanup", or similar*), invoke the `cleanup` skill with this issue number to remove the worktree and delete the local branch:
+
+```
+/cleanup $ARGUMENTS
+```
+
+The `cleanup` skill verifies the merge, checks the worktree is clean, and runs `git worktree remove` + `git branch -D` against the bare clone. Do not run those commands inline from here, because the cleanup skill carries the merge-verification and clean-worktree gates that make the force-delete safe. If the user has not yet reported a merge when delivery wraps, stop at the open PR and leave cleanup for when the merge lands.
