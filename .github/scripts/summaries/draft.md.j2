@@ -1,5 +1,6 @@
-## 🌊 Tidemark Draft
-
+{% extends "base.md.j2" %}
+{% block workflow %}Draft{% endblock %}
+{% block body %}
 {% set cut = needs.cut.outputs %}
 {% set release = "[*Tidemark* " ~ cut.version ~ "](" ~ cut.url ~ ")" %}
 {% if cut.state == "created" -%}
@@ -11,3 +12,4 @@
 {% else -%}
 {{ check_mark }} The job that cuts the draft failed at {{ commit_link }}.
 {% endif %}
+{% endblock %}
