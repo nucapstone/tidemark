@@ -17,6 +17,10 @@ The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite m
 
 [Where the Data Comes From](data.md) names the service behind each part of the station catalog, which gauges the catalog covers, and what the table still leaves empty.
 
+## Reproducing the Work
+
+Every stage runs from the command line. [The Command Line](commands.md) names each `tidemark` subcommand, what it does, and what each of its parameters accepts, and [Every Task](tasks.md) names each `mise` task the development loop runs. Both pages are rendered from the code itself, so each one says what the installed command and the task tree say.
+
 ## The Team
 
 *Tidemark* is the work of Emma Morse and James Parkington, advised by Philip Bogden at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), with Dr. Hannah Baranes of the Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/) as the stakeholder.

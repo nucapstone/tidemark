@@ -1,0 +1,15 @@
+Usage: tidemark render [OPTIONS]
+
+Rewrites the generated block on each reference page under docs/, meaning the    
+page that names every tidemark subcommand and the page that names every mise    
+task.                                                                           
+
+Each block sits between a pair of Markdown comment markers, and a rewrite       
+replaces only what lies between that pair, so every hand-written sentence around
+a block survives untouched.
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --check  Renders the same blocks without writing any page, prints how far    │
+│          each page has drifted from what its generator renders now, and      │
+│          exits 1 where any of them differs. [default: False]                 │
+╰──────────────────────────────────────────────────────────────────────────────╯

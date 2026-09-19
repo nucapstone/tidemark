@@ -1,0 +1,252 @@
+"""
+Pins the reference pages under `docs/`, covering how a page splices its
+generated block out of the prose around it, what it reports when that block
+no longer holds the rendered answer, and what a rewrite leaves behind.
+"""
+
+from pathlib import Path
+from pytest  import Config, MonkeyPatch, fixture, mark, raises
+from shutil  import copytree
+from typing  import ClassVar
+
+from tidemark.docs.pages import Commands, Page, Tasks
+
+
+class Pinned(Page):
+    """
+    A page whose block is one fixed line, so a test exercises the splice
+    without running either generator. It is declared here rather than in
+    `pages.py`, so `Page.every` never returns it.
+    """
+
+    marker: ClassVar[str] = "pinned"
+
+    @classmethod
+    def generated(cls) -> str:
+        """
+        Renders the one line this page's block holds.
+
+        Returns:
+            The fixed answer every test in this module compares against.
+        """
+        return "the rendered answer"
+
+
+def test_every_page_names_the_reference_pages():
+    """
+    Asserts that the render, the drift check, and the repository audit all
+    read the commands page and the tasks page from one list.
+    """
+    assert [type(page) for page in Page.every()] == [Commands, Tasks]
+    assert [page.path  for page in Page.every()] == [
+        Path("docs/commands.md"),
+        Path("docs/tasks.md")
+    ]
+
+
+@fixture
+def discoverable(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    tmp_path     : Path
+) -> Path:
+    """
+    Copies the task tree into a scratch directory, marks that directory
+    trusted for mise, and enters it.
+
+    mise reads its own configuration from the home directory the operating
+    system reports rather than from `HOME`, so a render run from the
+    worktree reads the developer's configuration however the suite isolates
+    the environment, whereas one run from here reads the repository's tasks
+    alone.
+    """
+    copytree(pytestconfig.rootpath / ".mise/tasks", tmp_path / ".mise/tasks")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
+
+    return tmp_path
+
+
+@fixture
+def page(tmp_path: Path) -> Pinned:
+    """
+    Writes a page carrying hand-written prose on both sides of a block that
+    already holds the rendered answer.
+
+    Returns:
+        That page, pointed at a file inside `tmp_path`.
+    """
+    written = tmp_path / "pinned.md"
+    written.write_text(
+        "\n".join(
+            [
+                "Prose above the block.", "", "<!-- pinned -->", "the rendered answer",
+                "<!-- /pinned -->", "", "Prose below the block.", ""
+            ]
+        ),
+        encoding = "utf-8"
+    )
+
+    return Pinned(path=written)
+
+
+def test_rewriting_a_page_missing_its_markers_refuses(tmp_path: Path):
+    """
+    Asserts that a rewrite refuses a page carrying no marker pair rather
+    than replacing the whole body, naming the pair the page needs.
+    """
+    written = tmp_path / "unpaired.md"
+    written.write_text("Prose with no markers at all.\n", encoding="utf-8")
+
+    with raises(ValueError, match="carries no"):
+        Pinned(path=written).write()
+
+
+def test_the_base_page_renders_nothing_of_its_own(tmp_path: Path):
+    """
+    Asserts that the base renders no answer, since each subclass names the
+    generator its own block comes from.
+    """
+    with raises(NotImplementedError):
+        Page(path=tmp_path / "base.md").generated()
+
+
+def test_the_commands_block_nests_its_table_of_contents():
+    """
+    Asserts that the commands block renders its table-of-contents heading
+    beside the subcommand headings rather than two levels up, since cyclopts
+    renders that one heading at a fixed depth.
+    """
+    rendered = Commands.generated().splitlines()
+
+    assert "#### Table of Contents" in rendered
+    assert "## Table of Contents"   not in rendered
+
+
+def test_the_tasks_block_names_a_task_from_each_group(discoverable: Path):
+    """
+    Asserts that the tasks block reaches every group mise discovers under
+    `.mise/tasks/`, rather than one directory of it.
+    """
+    rendered = Tasks.generated()
+
+    for task in ("data:catalog", "docs:render", "gha:cut", "lock:check", "py:test"):
+        assert f"`{task}`" in rendered
+
+
+@mark.parametrize(
+    "body",
+    [
+        "Prose with no markers at all.\n",
+        "<!-- pinned -->\nAn opening marker and no closing one.\n",
+        "A closing marker and no opening one.\n<!-- /pinned -->\n"
+    ],
+    ids = ["neither", "opening-only", "closing-only"]
+)
+def test_a_page_missing_either_marker_reports_the_pair(body: str, tmp_path: Path):
+    """
+    Asserts that a page carrying fewer than both markers locates no block,
+    reports the pair it needs, and reads as starting at its first line.
+    """
+    written = tmp_path / "unpaired.md"
+    written.write_text(body, encoding="utf-8")
+    unpaired = Pinned(path=written)
+
+    assert unpaired.pieces is None
+    assert unpaired.line   == 1
+    assert unpaired.drift  == [unpaired.unpaired]
+
+
+def stale(page: Pinned):
+    """
+    Changes the page's block so it no longer matches what its generator
+    renders.
+    """
+    page.path.write_text(
+        page.path.read_text(encoding="utf-8").replace("the rendered", "a stale"),
+        encoding = "utf-8"
+    )
+
+
+def test_a_page_holding_the_rendered_answer_reports_no_drift(page: Pinned):
+    """
+    Asserts that a page whose block already holds what its generator renders
+    reports nothing.
+    """
+    assert page.drift == []
+
+
+def test_a_rewrite_keeps_the_prose_on_both_sides(page: Pinned):
+    """
+    Asserts that rewriting a stale block replaces what sits between the
+    markers and leaves every hand-written sentence around it untouched.
+    """
+    stale(page)
+    page.write()
+    written = page.path.read_text(encoding="utf-8")
+
+    assert "Prose above the block." in written
+    assert "Prose below the block." in written
+    assert "a stale answer"     not in written
+    assert page.drift              == []
+
+
+def test_a_second_rewrite_leaves_the_page_unchanged(page: Pinned):
+    """
+    Asserts that rewriting a page that already holds the rendered answer
+    writes it back byte for byte, so a rerun produces no diff to review.
+    """
+    before = page.path.read_text(encoding="utf-8")
+    page.write()
+
+    assert page.path.read_text(encoding="utf-8") == before
+
+
+def test_a_stale_block_reports_both_sides_of_the_difference(page: Pinned):
+    """
+    Asserts that a block the generator no longer renders reports the
+    committed line and the rendered one.
+    """
+    stale(page)
+
+    assert "-a stale answer" in page.drift
+    assert "+the rendered answer" in page.drift
+
+
+def test_blank_lines_around_the_block_count_as_drift(page: Pinned):
+    """
+    Asserts that a page differing from the rendered answer only in the blank
+    lines around its block reads as drifted, so a check that passes promises
+    a rewrite would change nothing.
+    """
+    page.path.write_text(
+        page.path.read_text(encoding="utf-8").replace(
+            "the rendered answer",
+            "\n\nthe rendered answer\n\n"
+        ),
+        encoding = "utf-8"
+    )
+
+    assert page.drift == [
+        f"{page.path} differs only in the blank lines around its block"
+    ]
+
+    page.write()
+
+    assert page.drift == []
+
+
+def test_the_line_names_where_the_opening_marker_sits(page: Pinned):
+    """
+    Asserts that a page reports the line its opening marker sits on, counted
+    from one, which the repository audit annotates its finding to.
+    """
+    assert page.line == 3
+
+
+def test_the_splice_returns_the_page_byte_for_byte(page: Pinned):
+    """
+    Asserts that joining the three pieces a page splits into returns exactly
+    what the file holds.
+    """
+    assert "".join(page.pieces) == page.path.read_text(encoding="utf-8")

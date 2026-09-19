@@ -74,6 +74,8 @@ The station catalog is the one input the package ships rather than fetches, sinc
 
 A provided file comes from the stakeholder rather than a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. No task reads a provided file yet, and the loader that reads the first one will name the file it expects here.
 
+[Every Task](../docs/tasks.md) names each `data:` task above beside every other task the repository carries, and [The Command Line](../docs/commands.md) describes the subcommand each one runs.
+
 ---
 
 ## 🪸 Layout
@@ -87,8 +89,8 @@ tidemark/
 ├── docs/               The public-facing site, written to be served by GitHub Pages
 │   └── figures/        Committed figures the site and the report embed
 ├── src/tidemark/       The package, holding nothing at its root and one subpackage per
-│                       subject as each lands: cli, gauges, storage, and in time swot,
-│                       geodesy, matchup, figures, and pipeline
+│                       subject as each lands: cli, docs, gauges, storage, and in time
+│                       swot, geodesy, matchup, figures, and pipeline
 └── tests/              The test suite, its shared helpers, and its fixtures
 ```
 
@@ -107,9 +109,9 @@ tidemark/
 | `mise format` | Rewrites the Python source to the house style |
 | `mise check` | Reports every rewrite the formatter would make and every lint finding |
 | `mise relock` | Re-resolves `uv.lock` and `.mise/mise.lock` after a manifest edit |
-| `mise audit` | Checks the pins, the citation and the license against the manifest, the label registry, the action manifests, and the task tree for drift |
+| `mise audit` | Checks the pins, the citation and the license against the manifest, the label registry, the action manifests, the task tree, and the rendered reference pages for drift |
 
-`.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
+[Every Task](../docs/tasks.md) names all of them, with what each group is for and the usage, alias, and dependencies of every task, rendered from the task tree itself. `.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
 
 ---
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --exact --locked
 # MISE alias       = "audit"
-# MISE description = "Audit the pins, the registries, the gates, and the task tree"
+# MISE description = "Audit every pin, registry, gate, task, and rendered page"
 """
 Audits repository invariants no other gate covers, exiting nonzero if any of
 them fails.
@@ -27,6 +27,9 @@ them fails.
                its lockfile or its script no longer declares.
     tasks      Every task passes `mise tasks validate`, so no alias is shared
                and no dependency names a task that does not exist.
+    pages      Every reference page under `docs/` still holds what its
+               generator renders, between the pair of markers its block
+               sits in.
 
 Findings surface as `::error::` annotations naming the divergence or file.
 """
@@ -43,11 +46,17 @@ from subprocess         import run
 from tomllib            import loads as from_toml
 from yaml               import AnchorToken, safe_dump, safe_load, scan
 
+from tidemark.docs.pages import Page
+
 
 def action_pins() -> list[tuple[str, str, str]]:
     """
-    Returns one parity pair per repeat of a third-party action pin,
-    comparing every later home's commit against the first home's.
+    Gathers every third-party action pin that appears in more than one file
+    under `.github/`.
+
+    Returns:
+        One parity pair per repeat, comparing every later home's commit
+        against the first home's.
     """
     homes = defaultdict(list)
     for path in sorted(Path(".github").rglob("*.yml")):
@@ -64,8 +73,11 @@ def action_pins() -> list[tuple[str, str, str]]:
 
 def annotation(message: str, **location) -> str:
     """
-    Returns a GitHub Actions error annotation for `message`, locating it to
-    a file and line when `location` is given.
+    Formats `message` as a GitHub Actions error annotation.
+
+    Returns:
+        That annotation, locating the message to a file and line where
+        `location` names them.
     """
     props = ",".join(f"{key}={value}" for key, value in location.items())
     return f"::error {props}::{message}" if props else f"::error::{message}"
@@ -73,9 +85,11 @@ def annotation(message: str, **location) -> str:
 
 def extract(message: str, pattern: str, text: str) -> str:
     """
-    Returns the first capture of `pattern` in `text`, or prints an
-    annotation naming `message` and returns an empty string when nothing
-    matches.
+    Searches `text` for `pattern`.
+
+    Returns:
+        The first capture, or an empty string where nothing matches, in
+        which case it prints an annotation naming `message` first.
     """
     if match := search(pattern, text):
         return match[1]
@@ -178,7 +192,11 @@ def labels() -> Iterator[str]:
 
 def major_minor(value: str) -> str:
     """
-    Returns the first `<major>.<minor>` version number in `value`.
+    Parses the first `<major>.<minor>` version number out of `value`.
+
+    Returns:
+        That version number, or an empty string where `value` carries
+        none.
     """
     return extract(f"cannot parse major.minor from {value!r}", r"(\d+\.\d+)", value)
 
@@ -202,9 +220,32 @@ def manifests() -> Iterator[str]:
 
 def manifests_at() -> list[Path]:
     """
-    Returns every composite action manifest under `.github/actions/`.
+    Finds every composite action manifest the repository declares.
+
+    Returns:
+        Each `action.yml` under `.github/actions/`, sorted by path.
     """
     return sorted(Path(".github/actions").glob("*/action.yml"))
+
+
+def pages() -> Iterator[str]:
+    """
+    Yields an annotation for every reference page under `docs/` missing
+    the pair of markers its generated block sits between, and for every
+    such page whose block no longer holds what its generator renders, so a
+    renamed subcommand or task fails the pull request rather than reaching
+    the published site stale.
+    """
+    for page in Page.every():
+        if page.pieces is None:
+            yield annotation(file=str(page.path), line=page.line, message=page.unpaired)
+        elif drifted := page.drift:
+            yield annotation(
+                file    = str(page.path),
+                line    = page.line,
+                message = "the generated block is stale, so run "
+                f"mise run docs:render: {drifted}"
+            )
 
 
 def parity() -> Iterator[str]:
@@ -289,7 +330,10 @@ def parity() -> Iterator[str]:
 
 def read(path: str | Path) -> str:
     """
-    Returns the text of the file at `path`.
+    Reads the file at `path` as UTF-8 text.
+
+    Returns:
+        Its whole contents.
     """
     return Path(path).read_text(encoding="utf-8")
 
@@ -388,8 +432,10 @@ def tasks() -> Iterator[str]:
 
 def workflows() -> dict[Path, dict]:
     """
-    Returns the `jobs` mapping of every workflow, keyed by the path of the
-    file it was read from.
+    Parses every workflow under `.github/workflows/`.
+
+    Returns:
+        Each one's `jobs` mapping, keyed by the path it was read from.
     """
     return {
         path: safe_load(read(path))["jobs"]
@@ -402,7 +448,7 @@ if __name__ == "__main__":
 
     errors = [
         error
-        for check in (parity, labels, gate, manifests, summaries, syncs, tasks)
+        for check in (parity, labels, gate, manifests, summaries, syncs, tasks, pages)
         for error in check()
     ]
     for error in errors:

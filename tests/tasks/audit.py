@@ -10,6 +10,8 @@ from re              import subn
 from shutil          import copy, copytree
 from types           import ModuleType
 
+from tidemark.docs.pages import Tasks
+
 
 @fixture
 def audit(load_task: Callable[[str], ModuleType]) -> ModuleType:
@@ -26,7 +28,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
     directory trusted for mise, and enters it.
     """
     root = pytestconfig.rootpath
-    for name in (".github", ".mise/tasks"):
+    for name in (".github", ".mise/tasks", "docs"):
         copytree(root / name, tmp_path / name)
     for name in ("CITATION.cff", "LICENSE.md", "pyproject.toml"):
         copy(root / name, tmp_path)
@@ -146,6 +148,22 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             'alias       = "test"',
             "is used by multiple tasks",
             id = "tasks-alias-shared"
+        ),
+        param(
+            "pages",
+            "docs/tasks.md",
+            r"Run the full local CI sweep",
+            "Run the entire local CI sweep",
+            "the generated block is stale",
+            id = "pages-drifted"
+        ),
+        param(
+            "pages",
+            "docs/commands.md",
+            r"<!-- /tidemark-commands -->",
+            "<!-- rendered -->",
+            "carries no <!-- tidemark-commands -->",
+            id = "pages-unpaired"
         )
     ]
 )
@@ -170,6 +188,27 @@ def test_drift_fails_its_check(
     assert message in "\n".join(getattr(audit, check)())
 
 
+def test_a_drifted_page_is_annotated_to_its_opening_marker(
+    audit : ModuleType,
+    tree  : Path
+):
+    """
+    Asserts that the annotation a drifted page earns names the file and the
+    line its opening marker sits on, which is what puts the finding beside
+    the block in a pull request.
+    """
+    target = tree / "docs/tasks.md"
+    target.write_text(
+        target.read_text(encoding="utf-8").replace(
+            "Run the full local CI sweep",
+            "Run it"
+        ),
+        encoding = "utf-8"
+    )
+
+    assert f"file=docs/tasks.md,line={Tasks().line}" in "\n".join(audit.pages())
+
+
 def test_gate_audits_a_yaml_workflow(audit: ModuleType, tree: Path):
     """
     Asserts that the audit reads a workflow whose file ends in `.yaml`,
@@ -183,3 +222,12 @@ def test_gate_audits_a_yaml_workflow(audit: ModuleType, tree: Path):
     source.unlink()
 
     assert "ends on no gate job" in "\n".join(audit.gate())
+
+
+def test_pages_read_as_current_on_an_untouched_tree(audit: ModuleType, tree: Path):
+    """
+    Asserts that both reference pages hold what their generators render over
+    a scratch copy of the repository, so the drift cases above fail for the
+    reason each one names rather than because the copy renders differently.
+    """
+    assert list(audit.pages()) == []
