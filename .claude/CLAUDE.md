@@ -341,9 +341,9 @@ Each worktree is the repository:
 │                       declares under [doctor.checks] what mise doctor project runs, and
 │                       defines the hooks:hook task each hook event calls
 │   ├── mise.lock       The download URL and checksum of each tool per platform
-│   └── tasks/          data/ (catalog · clean · login), gha/ (cut · labels · prune ·
-│                       rulesets · summarize), lock/ (check · sync), py/ (check ·
-│                       coverage · format · test · total), repo/ (audit · ci)
+│   └── tasks/          data/ (catalog · clean · login), docs/ (render), gha/ (cut ·
+│                       labels · prune · rulesets · summarize), lock/ (check · sync),
+│                       py/ (check · coverage · format · test · total), repo/ (audit · ci)
 ├── .github/
 │   ├── workflows/      ci.yml (🌊 CI), draft.yml (🌊 Draft), pages.yml (🌊 Pages), and
 │                       warm.yml (🌊 Warm)
@@ -365,10 +365,11 @@ Each worktree is the repository:
 │   ├── assets/         logo.svg and badges/ (python · coverage · docs)
 │   └── figures/        The committed figures the pages and the report embed
 ├── src/tidemark/       A namespace package holding nothing at its root, one subpackage
-│                       per subject (cli, gauges, geodesy, figures, matchup, pipeline,
-│                       storage, swot), each landing with its first module and splitting
-│                       by role inside, so schemas.py holds that subject's typed records
-│                       and frames.py the pandera schema for each table it writes
+│                       per subject (cli, docs, gauges, geodesy, figures, matchup,
+│                       pipeline, storage, swot), each landing with its first module
+│                       and splitting by role inside, so schemas.py holds that
+│                       subject's typed records and frames.py the pandera schema for
+│                       each table it writes
 ├── tests/              A mirror of src/tidemark/, so cli/, gauges/, and storage/ each
 │                       hold one module per module under test, with conftest.py, the
 │                       shared helpers under common/, isolation.py, the task tests
@@ -418,12 +419,13 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.csv` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
+| | `docs:render` | `tidemark render`, which rewrites the generated block on `docs/commands.md` and `docs/tasks.md`, and under `-- --check` reports how far each has drifted from what its generator renders without writing |
 | | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, run by the runner's own `python3`, and the step summary, rendered through `uv run --exact --script` from the templates under `.github/scripts/summaries/` |
 | | `gha:labels`, `gha:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` so no shell sits between the event and the interpreter |
 
-The GitHub-side plumbing under `gha/` takes no alias and surfaces only as `mise run gha:<name>`, a runner script taking a verb and a registry sync taking its registry's name. The tasks under `.mise/tasks/data/` take no alias either, since a full name such as `mise run data:clean` says what the task acts on. After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.
+The GitHub-side plumbing under `gha/` takes no alias and surfaces only as `mise run gha:<name>`, a runner script taking a verb and a registry sync taking its registry's name. The tasks under `.mise/tasks/data/` and `.mise/tasks/docs/` take no alias either, since a full name such as `mise run data:clean` says what the task acts on. After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.
 
 ---
 

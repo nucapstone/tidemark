@@ -21,7 +21,7 @@ A label is one sea-and-tide emoji, a one-word name, a hex distinct from every ex
 
 | **Thing** | **Rule** | **Example** |
 |---|---|---|
-| Subpackage | Named for the thing it reads or produces rather than for a step, where a stage that moves data between two subjects lives in the subpackage whose output it produces, and each subpackage lands with its first module, since nothing sits at the package root and no directory stays empty | `swot`, `gauges`, `geodesy`, `matchup`, `figures`, `storage`, `pipeline`, `cli` |
+| Subpackage | Named for the thing it reads or produces rather than for a step, where a stage that moves data between two subjects lives in the subpackage whose output it produces, and each subpackage lands with its first module, since nothing sits at the package root and no directory stays empty | `swot`, `gauges`, `geodesy`, `matchup`, `figures`, `storage`, `pipeline`, `cli`, `docs` |
 | Module | A noun for the role it plays inside its subpackage, so the same role name recurs across subpackages while no two classes share a name unless one is the plural of the other | `schemas.py`, `catalog.py`, `records.py`, `passes.py`, `datums.py` |
 | Record class | Named for the service it reads where two subpackages describe the same kind of thing, so a reader never confuses one source's view for another's | `CoopsStation`, `HohonuStation`, `ErddapDataset` |
 | Function | A verb phrase naming the operation on a named object, the verb literal rather than figurative per `.claude/docs/writing-style.md` | `load_station`, `find_passes`, `to_navd88`, `pair_passes` |
@@ -45,7 +45,7 @@ The `tidemark` command is the cyclopts `App` declared as `app = App(...)` in `sr
 | **Part** | **Rule** | **Example** |
 |---|---|---|
 | Name | `<group>:<verb>`, the group being the surface the task acts on and the verb the operation, so the name reads as a sentence | *`py:test`, `lock:sync`, `repo:audit`* |
-| Alias | A one-word `alias` in the frontmatter on every developer task, keeping the short invocation, whereas a `data` task takes none, since its full name says what it acts on | *`mise test`, `mise relock`, `mise ci`, and `mise run data:clean` with no alias* |
+| Alias | A one-word `alias` in the frontmatter on every developer task, keeping the short invocation, whereas a `data` or `docs` task takes none, since its full name says what it acts on | *`mise test`, `mise relock`, `mise ci`, and `mise run data:clean` with no alias* |
 | GHA plumbing | No alias under `gha/`, surfacing only as `mise run gha:<name>`, because the group holds the GitHub-side plumbing, a runner script such as `gha:cut` or `gha:summarize` taking a verb and expecting the runner's environment, and a registry sync such as `gha:labels` taking its registry's name and mutating GitHub only with approval | *`mise run gha:cut`* |
 | New group | Arrives with the surface it acts on rather than as a home for one task | *The `data` group, which arrived with the `data/` layout and holds `data:catalog`, `data:clean`, and `data:login`* |
 

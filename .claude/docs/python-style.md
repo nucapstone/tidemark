@@ -69,6 +69,7 @@ The code is a namespace package under `src/tidemark/`, installed into the enviro
 ```
 src/tidemark/
 ├── cli/            The cyclopts App and one module per subcommand
+├── docs/           The reference pages under docs/ and the block each regenerates
 ├── figures/        The chart theme and the figure builders
 ├── gauges/         Station catalog, gauge records, NOAA reference gauges
 ├── geodesy/        Vertical datums and the transforms between them
