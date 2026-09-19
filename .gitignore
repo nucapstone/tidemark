@@ -9,6 +9,9 @@ __pycache__/
 data/*
 !data/.gitkeep
 
+.dodsrc
+.urs_cookies
+
 docs/coverage.json
 /site/
 
@@ -18,3 +21,5 @@ docs/coverage.json
 
 .vscode/
 .idea/
+
+!.claude/
