@@ -6,7 +6,7 @@
 # ///
 """
 Renders a Tidemark step summary and gates the workflow's exit code, reading
-one Jinja template per workflow from `.github/scripts/templates/`.
+one Jinja template per workflow from `.github/scripts/summaries/`.
 
 The one argument names the template, and the script renders it against
 `NEEDS`, the workflow's `needs` context read as JSON, so a summary can name
@@ -48,7 +48,7 @@ def gate(workflow: str) -> int:
     succeeded = all(job["result"] == "success" for job in needs.values())
     summary   = Environment(
         keep_trailing_newline = True,
-        loader                = FileSystemLoader(".github/scripts/templates"),
+        loader                = FileSystemLoader(".github/scripts/summaries"),
         lstrip_blocks         = True,
         trim_blocks           = True
     ).get_template(f"{workflow}.md.j2").render(
@@ -70,6 +70,6 @@ if __name__ == "__main__":
     parser = ArgumentParser(prog="summarize")
     parser.add_argument(
         "workflow",
-        help = "a template's stem under .github/scripts/templates/"
+        help = "a template's stem under .github/scripts/summaries/"
     )
     raise SystemExit(gate(parser.parse_args().workflow))

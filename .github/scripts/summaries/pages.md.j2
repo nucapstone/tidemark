@@ -1,8 +1,10 @@
-## 🌊 Tidemark Pages
-
+{% extends "base.md.j2" %}
+{% block workflow %}Pages{% endblock %}
+{% block body %}
 {% set deploy = needs.deploy.outputs %}
 {% if succeeded -%}
 {{ check_mark }} Deployed {{ commit_link }} on `{{ ref }}` to *[{{ deploy.url }}]({{ deploy.url }})*.
 {% else -%}
 {{ check_mark }} The site did not deploy from {{ commit_link }} on `{{ ref }}`.
 {% endif %}
+{% endblock %}
