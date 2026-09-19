@@ -2,10 +2,12 @@
 Pins `tidemark login`, covering the calls it makes into `earthaccess`, the
 line it prints, the tokens it refuses, and the source `--check` names.
 
-Pins what each way a login can fail reports as well, meaning the one line
-it writes, the sentence naming how to supply a login that closes every one
-of them, the one reprompt the command makes after a rejection, and that a
-record `earthaccess` logs never reaches standard error.
+Pins how a reported failure reads as well:
+
+- The one line it writes, and the sentence closing every one of them
+- The console it goes to
+- The one reprompt the command makes after a rejection
+- That a record `earthaccess` logs never reaches standard error
 """
 
 from collections.abc        import Iterator
@@ -77,13 +79,14 @@ def unsigned(claims: dict[str, int]) -> str:
     [
         ((),           [account(token=unsigned({}))]),
         ((),           [rejection(), rejection()]),
+        ((),           [EOFError("EOF when reading a line")]),
         (("--check",), [rejection()]),
         (
             ("--check",),
             [LoginStrategyUnavailable("unset"), LoginStrategyUnavailable("unset")]
         )
     ],
-    ids = ["token", "prompt", "source", "unset"]
+    ids = ["token", "prompt", "no-answer", "source", "unset"]
 )
 def test_every_login_failure_names_the_task_and_the_account_page(
     flags : tuple[str, ...],
@@ -91,7 +94,7 @@ def test_every_login_failure_names_the_task_and_the_account_page(
     login : MagicMock
 ):
     """
-    Asserts that each way `tidemark login` can fail exits 1 and closes on
+    Asserts that each failure `tidemark login` reports exits 1 and closes on
     the sentence naming the task that saves a login and the page a free NASA
     Earthdata account is registered on.
     """
@@ -99,7 +102,7 @@ def test_every_login_failure_names_the_task_and_the_account_page(
     result            = invoke("login", *flags)
 
     assert result.code == 1
-    assert result.unwrapped.endswith(
+    assert result.reported.endswith(
         "Run `mise run data:login` to save a new login, or register a free account "
         "at https://urs.earthdata.nasa.gov."
     )
@@ -190,7 +193,7 @@ def test_login_check_reports_a_rejected_login(
     result            = invoke("login", "--check")
 
     assert result.code == 1
-    assert result.unwrapped.startswith(line)
+    assert result.reported.startswith(line)
 
 
 def test_login_check_reports_a_rejection_earthaccess_left_unframed(login: MagicMock):
@@ -203,7 +206,7 @@ def test_login_check_reports_a_rejection_earthaccess_left_unframed(login: MagicM
     result            = invoke("login", "--check")
 
     assert result.code == 1
-    assert result.unwrapped.startswith(
+    assert result.reported.startswith(
         "NASA Earthdata rejected the login the EARTHDATA_USERNAME and "
         "EARTHDATA_PASSWORD pair supplies (rejected)."
     )
@@ -218,7 +221,7 @@ def test_login_check_reports_no_available_login(login: MagicMock):
     result            = invoke("login", "--check")
 
     assert result.code == 1
-    assert result.unwrapped.startswith(
+    assert result.reported.startswith(
         "No NASA Earthdata login is set in EARTHDATA_TOKEN, in the "
         "EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair, or in the "
         "urs.earthdata.nasa.gov entry in ~/.netrc."
@@ -281,8 +284,9 @@ def test_login_names_the_account_or_the_token_expiry(
     login.return_value = found
     result             = invoke("login")
 
-    assert result.code == 0
+    assert result.code      == 0
     assert result.unwrapped == line
+    assert result.errors    == ""
 
 
 def test_login_prompts_again_after_a_rejected_login(login: MagicMock):
@@ -305,9 +309,14 @@ def test_login_prompts_again_after_a_rejected_login(login: MagicMock):
     [
         unsigned({"exp": 946684800}),
         unsigned({}),
+        unsigned({"exp": 4102444800000}),
+        unsigned({"exp": 10**18}),
+        unsigned({"exp": 2**63}),
         "not-a-token"
     ],
-    ids = ["expired", "no-expiry", "malformed"]
+    ids = [
+        "expired", "no-expiry", "milliseconds", "unreadable", "overflowing", "malformed"
+    ]
 )
 def test_login_refuses_an_unusable_token(
     flags : tuple[str, ...],
@@ -323,7 +332,24 @@ def test_login_refuses_an_unusable_token(
     result             = invoke("login", *flags)
 
     assert result.code == 1
-    assert result.output.startswith("The token in EARTHDATA_TOKEN is unusable")
+    assert result.reported.startswith("The token in EARTHDATA_TOKEN is unusable")
+
+
+def test_login_refuses_when_nothing_answers_the_prompt(login: MagicMock):
+    """
+    Asserts that `tidemark login` exits 1 naming the two variables that
+    carry a login when nothing answers the prompt, which is what happens
+    when the command runs with no terminal behind it.
+    """
+    login.side_effect = EOFError("EOF when reading a line")
+    result            = invoke("login")
+
+    assert result.code == 1
+    assert result.reported.startswith(
+        "Nothing answered the prompt for a NASA Earthdata login, so set "
+        "EARTHDATA_TOKEN or the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair to "
+        "log in where no terminal can answer."
+    )
 
 
 def test_login_reports_a_second_rejection_without_prompting_again(login: MagicMock):
@@ -336,30 +362,13 @@ def test_login_reports_a_second_rejection_without_prompting_again(login: MagicMo
     result            = invoke("login")
 
     assert result.code == 1
-    assert result.unwrapped.startswith(
+    assert result.reported.startswith(
         "NASA Earthdata rejected the login typed at the prompt (401 Unauthorized)."
     )
     assert login.call_args_list == [
         call(persist=True),
         call(persist=True, strategy="interactive")
     ]
-
-
-@mark.parametrize(
-    "answered, read",
-    [
-        ("401 Unauthorized", "401 Unauthorized"),
-        ('{\n  "error": "invalid_grant"\n}', '{ "error": "invalid_grant" }')
-    ],
-    ids = ["one-line", "several-lines"]
-)
-def test_reason_reads_an_answer_spanning_several_lines_as_one(answered: str, read: str):
-    """
-    Asserts that `reason` returns what Earthdata answered with every run of
-    whitespace collapsed, so a response body spanning several lines reaches
-    the message as one line.
-    """
-    assert reason(rejection(answered)) == read
 
 
 def test_login_saves_a_prompted_login(login: MagicMock):
@@ -371,3 +380,40 @@ def test_login_saves_a_prompted_login(login: MagicMock):
     assert invoke("login").code == 0
 
     login.assert_called_once_with(persist=True)
+
+
+def test_login_writes_a_rejection_to_the_error_console(login: MagicMock):
+    """
+    Asserts that a rejected login reaches the console the app writes errors
+    through rather than the one a command returns its line on, so a shell
+    reading standard output alone never takes a failure for a login.
+    """
+    login.side_effect = rejection()
+    result            = invoke("login", "--check")
+
+    assert result.code   == 1
+    assert result.output == ""
+    assert result.reported.startswith(
+        "NASA Earthdata rejected the login the EARTHDATA_USERNAME and "
+        "EARTHDATA_PASSWORD pair supplies (401 Unauthorized)."
+    )
+
+
+@mark.parametrize(
+    "answered, read",
+    [
+        ("401 Unauthorized", "401 Unauthorized"),
+        ('{\n  "error": "invalid_grant"\n}', '{ "error": "invalid_grant" }'),
+        ("", "no reason given"),
+        ("   ", "no reason given")
+    ],
+    ids = ["one-line", "several-lines", "empty", "blank"]
+)
+def test_reason_reads_what_earthdata_answered_as_one_line(answered: str, read: str):
+    """
+    Asserts that `reason` returns what Earthdata answered with every run of
+    whitespace collapsed, so a response body spanning several lines reaches
+    the message as one line. An empty answer reads as a phrase rather than
+    as the framing line above it.
+    """
+    assert reason(rejection(answered)) == read

@@ -2,10 +2,11 @@
 Logs in to NASA Earthdata, or names the source that already supplies a
 login. The `data:login` task runs this command.
 
-Each way the login can fail prints one line naming what went wrong beside
-the two ways to supply a login, then exits 1. The handler attached below
-takes the records `earthaccess` writes, which would otherwise reach Python's
-handler of last resort.
+A rejected login, an unusable token, and an unanswered prompt each print
+one line naming what went wrong beside the two ways to supply a login, then
+exit 1. The handler attached below receives the records `earthaccess` writes
+and discards them, so Python's handler of last resort never writes them to
+standard error.
 """
 
 from datetime               import UTC, datetime
@@ -44,8 +45,9 @@ def expires_on(token: str) -> str:
     check off along with the signature.
 
     Raises:
-        InvalidTokenError: When the token has expired, carries no expiry, or
-                           does not decode.
+        InvalidTokenError: When the token has expired, does not decode, or
+                           carries no expiry or one too far ahead to read as
+                           a date.
     """
     claims = decode(
         token,
@@ -55,22 +57,33 @@ def expires_on(token: str) -> str:
             "require"          : ["exp"]
         }
     )
-    return f"{datetime.fromtimestamp(claims['exp'], UTC):%Y-%m-%d}"
+
+    try:
+        expiry = datetime.fromtimestamp(claims["exp"], UTC)
+    # `fromtimestamp` raises one of these three for a timestamp outside its range.
+    except (OSError, OverflowError, ValueError) as error:
+        raise InvalidTokenError(
+            "the exp claim names a time too far ahead to read as a date"
+        ) from error
+
+    return f"{expiry:%Y-%m-%d}"
 
 
 def log_in() -> int | str:
     """
     Logs in to NASA Earthdata through `earthaccess.login` with
-    `persist=True`, and prompts once for a login when Earthdata rejects the
-    one it found.
+    `persist=True`, which reads the environment, then `~/.netrc`, then
+    prompts, and prompts once more when Earthdata rejects the login it
+    found.
 
     Returns the line naming the account it logged in as, or the date the
     token from `EARTHDATA_TOKEN` expires, and 1 when Earthdata rejects the
     login typed at that prompt as well.
 
     Raises:
-        InvalidTokenError: When the token has expired, carries no expiry, or
-                           does not decode.
+        InvalidTokenError: When the token has expired, does not decode, or
+                           carries no expiry or one too far ahead to read as
+                           a date.
     """
     try:
         auth = authenticate(persist=True)
@@ -97,25 +110,40 @@ def login(*, check: bool = False) -> int | str:
     Logs in to NASA Earthdata, or names the source that already supplies
     a login.
 
-    Reads the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME`
-    and `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry
-    in `~/.netrc`, and prompts once when none of them is set or Earthdata
-    rejects the login it found, the typed login replacing the `~/.netrc`
-    entry. Prints the account it logged in as, or the expiry date of a token
-    from `EARTHDATA_TOKEN`, and exits 1 when Earthdata rejects the typed
-    login as well, or when that token has expired, carries no expiry, or
-    does not decode.
+    Reads these sources in order:
+
+    - The `EARTHDATA_TOKEN` variable
+    - The `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair
+    - The `urs.earthdata.nasa.gov` entry in `~/.netrc`
+
+    Prompts when none of them is set or Earthdata rejects the login it
+    found, and once more after a rejected login, saving what is typed to
+    `~/.netrc` in place of the entry there. Prints the account it logged
+    in as, or the date a token from `EARTHDATA_TOKEN` expires, and exits
+    1 when:
+
+    - Earthdata rejects the typed login as well
+    - Nothing answers the prompt
+    - The token has expired, does not decode, or carries no expiry or one
+      too far ahead to read as a date
 
     Args:
         check: Reads the same sources without prompting and without writing
                `~/.netrc`, names the one that supplies the login, and exits
                1 when none of them does, when Earthdata rejects the one it
                found, or when the token from `EARTHDATA_TOKEN` has expired,
-               carries no expiry, or does not decode. The `earthdata` check
-               in `mise doctor project` runs this mode.
+               does not decode, or carries no expiry or one too far ahead
+               to read as a date. The `earthdata` check in `mise doctor
+               project` runs this mode.
     """
     try:
         return report_source() if check else log_in()
+    except EOFError:
+        return refuse(
+            problem = "Nothing answered the prompt for a NASA Earthdata login, so set "
+            "EARTHDATA_TOKEN or the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair to "
+            "log in where no terminal can answer."
+        )
     except InvalidTokenError as error:
         return refuse(
             problem = f"The token in EARTHDATA_TOKEN is unusable ({error}), so replace "
@@ -129,12 +157,19 @@ def reason(error: LoginAttemptFailure) -> str:
     `error` with every run of whitespace collapsed to one space.
 
     `earthaccess` raises the rejection with a line of its own framing above
-    the response body, so this returns that body as one line, and the whole
-    message where the framing is absent.
-    """
-    message = str(error)
+    the response body, so this returns:
 
-    return " ".join(message.partition("\n")[2].split()) or message
+    - That body as one line
+    - The whole message where the framing is absent
+    - `no reason given` where Earthdata answered with nothing
+    """
+    message         = str(error)
+    _, framed, body = message.partition("\n")
+
+    if not framed:
+        body = message
+
+    return " ".join(body.split()) or "no reason given"
 
 
 def refuse(problem: str) -> int:
@@ -155,17 +190,22 @@ def refuse(problem: str) -> int:
 
 def report_source() -> int | str:
     """
-    Names the source that supplies a NASA Earthdata login, reading
-    the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and
-    `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in
-    `~/.netrc`, without prompting and without writing `~/.netrc`.
+    Names the source that supplies a NASA Earthdata login, without prompting
+    and without writing `~/.netrc`.
+
+    Reads these sources in order:
+
+    - The `EARTHDATA_TOKEN` variable
+    - The `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair
+    - The `urs.earthdata.nasa.gov` entry in `~/.netrc`
 
     Returns the line naming that source, or 1 when none of them supplies a
     login or Earthdata rejects the one it found.
 
     Raises:
         InvalidTokenError: When the token in `EARTHDATA_TOKEN` has expired,
-                           carries no expiry, or does not decode.
+                           does not decode, or carries no expiry or one too
+                           far ahead to read as a date.
     """
     for strategy, supplier in (
         ("environment", "the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair"),

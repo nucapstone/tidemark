@@ -2,19 +2,28 @@ Usage: tidemark login [OPTIONS]
 
 Logs in to NASA Earthdata, or names the source that already supplies a login.   
 
-Reads the EARTHDATA_TOKEN variable, then the EARTHDATA_USERNAME and             
-EARTHDATA_PASSWORD pair, then the urs.earthdata.nasa.gov entry in ~/.netrc, and 
-prompts once when none of them is set or Earthdata rejects the login it found,  
-the typed login replacing the ~/.netrc entry. Prints the account it logged in   
-as, or the expiry date of a token from EARTHDATA_TOKEN, and exits 1 when        
-Earthdata rejects the typed login as well, or when that token has expired,      
-carries no expiry, or does not decode.
+Reads these sources in order:                                                   
+
+ • The EARTHDATA_TOKEN variable                                                 
+ • The EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair                           
+ • The urs.earthdata.nasa.gov entry in ~/.netrc                                 
+
+Prompts when none of them is set or Earthdata rejects the login it found, and   
+once more after a rejected login, saving what is typed to ~/.netrc in place of  
+the entry there. Prints the account it logged in as, or the date a token from   
+EARTHDATA_TOKEN expires, and exits 1 when:                                      
+
+ • Earthdata rejects the typed login as well                                    
+ • Nothing answers the prompt                                                   
+ • The token has expired, does not decode, or carries no expiry or one too far  
+   ahead to read as a date
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --check  Reads the same sources without prompting and without writing        │
 │          ~/.netrc, names the one that supplies the login, and exits 1 when   │
 │          none of them does, when Earthdata rejects the one it found, or when │
-│          the token from EARTHDATA_TOKEN has expired, carries no expiry, or   │
-│          does not decode. The earthdata check in mise doctor project runs    │
-│          this mode. [default: False]                                         │
+│          the token from EARTHDATA_TOKEN has expired, does not decode, or     │
+│          carries no expiry or one too far ahead to read as a date. The       │
+│          earthdata check in mise doctor project runs this mode. [default:    │
+│          False]                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯

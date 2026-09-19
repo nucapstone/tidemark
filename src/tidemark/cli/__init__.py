@@ -6,9 +6,10 @@ services that publish the gauge metadata. Each subcommand is a function in
 its own module, registered here, so importing a subcommand never imports
 the app.
 
-The console built here leaves rich's syntax highlighting off, and the error
-console cyclopts derives from it inherits that setting, so a line a command
-returns and a message it writes both print as ordinary prose.
+The console built here leaves rich's syntax highlighting and its markup
+reader off, and the error console cyclopts derives from it inherits both
+settings, so a line a command returns and a message it writes both print as
+ordinary prose, a bracket in what a service answered included.
 """
 
 from cyclopts           import App, Parameter
@@ -20,7 +21,7 @@ from tidemark.cli.clean   import clean
 from tidemark.cli.login   import login
 
 app = App(
-    console           = Console(highlight=False),
+    console           = Console(highlight=False, markup=False),
     default_parameter = Parameter(negative=()),
     help              = metadata("tidemark")["Summary"],
     name              = "tidemark"

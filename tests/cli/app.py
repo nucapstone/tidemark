@@ -24,19 +24,22 @@ def test_help_text(snapshot: SnapshotAssertion):
     assert result.output == snapshot
 
 
-@mark.parametrize("output", [app.console, app.error_console], ids=["out", "error"])
-def test_neither_console_highlights_ordinary_prose(output: Console):
+@mark.parametrize("console", [app.console, app.error_console], ids=["out", "error"])
+def test_neither_console_styles_ordinary_prose(console: Console):
     """
     Asserts that both consoles the app carries render a message with no
-    style of their own, leaving the `~/.netrc` path, the `401` status code,
-    and the parentheses around it unstyled.
+    style of their own, leaving the `~/.netrc` path, the `401` status
+    code, and the parentheses around it unstyled. A bracketed word in what
+    a service answered stays in the line too, rather than being read as a
+    style tag and dropped.
     """
-    rendered = output.render_str(
+    rendered = console.render_str(
         "rejected the login the urs.earthdata.nasa.gov entry in ~/.netrc supplies "
-        "(401 Unauthorized)"
+        "([bold] 401 Unauthorized)"
     )
 
     assert rendered.spans == []
+    assert "[bold]" in rendered.plain
 
 
 def test_version_reports_installed_package():
