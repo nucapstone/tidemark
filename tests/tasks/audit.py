@@ -56,6 +56,30 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         ),
         param(
             "parity",
+            ".github/README.md",
+            r"badge/dynamic/json\?url=[^&]+",
+            "badge/dynamic/json?url=https://example.invalid/coverage.json",
+            "Coverage badge",
+            id = "parity-coverage-badge"
+        ),
+        param(
+            "parity",
+            ".github/README.md",
+            r"docs\.svg[^\n]*\]\(\S+?\)",
+            "docs.svg)![Docs](https://example.invalid/)",
+            "Docs badge",
+            id = "parity-docs-badge"
+        ),
+        param(
+            "parity",
+            "pyproject.toml",
+            r'Documentation = "\S+"',
+            'Documentation = "https://example.invalid/"',
+            "Documentation",
+            id = "parity-documentation-url"
+        ),
+        param(
+            "parity",
             ".mise/tasks/gha/summarize.py",
             r'jinja2==\S+?"',
             'jinja2==3.0.0"',

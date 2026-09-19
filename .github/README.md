@@ -84,7 +84,7 @@ tidemark/
 │                       ruleset registries, and the release-notes categories
 ├── .mise/              Tool pins, the doctor checks, and the task tree mise runs
 ├── data/               Fetched and stakeholder-provided inputs, gitignored
-├── docs/               The public-facing site, written to be served by GitHub Pages
+├── docs/               The public-facing site, built with MkDocs and served by GitHub Pages
 │   └── figures/        Committed figures the site and the report embed
 ├── src/tidemark/       The package, holding nothing at its root and one subpackage per
 │                       subject as each lands: cli, gauges, storage, and in time swot,
@@ -109,7 +109,7 @@ tidemark/
 | `mise relock` | Re-resolves `uv.lock` and `.mise/mise.lock` after a manifest edit |
 | `mise audit` | Checks the pins, the citation and the license against the manifest, the label registry, the action manifests, and the task tree for drift |
 
-`.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
+`mise run docs:build` renders `docs/` into `site/` with the same command the `🌊 Pages` workflow runs, so the published pages can be read locally before they ship. `.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
 
 ---
 

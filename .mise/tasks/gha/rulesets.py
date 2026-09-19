@@ -1,24 +1,28 @@
 #!/usr/bin/env -S uv run --exact --locked
-# MISE description = "Apply the rulesets and the merge, Actions, and Pages settings"
+# MISE description = "Apply the rulesets and the repository settings they leave out"
 """
 Creates or updates every ruleset `.github/rulesets/*.json` declares on the
 repository `gh` resolves, from `GH_REPO` when it is set and from the working
-tree otherwise, and sets the merge, Actions, and Pages settings the rulesets
-leave to the repository itself.
+tree otherwise, and sets the merge, homepage, Actions, and Pages settings
+the rulesets leave to the repository itself.
 
 A ruleset is matched to a live one by name, updated in place through `PUT`
 when it exists and created through `POST` otherwise. The merge settings
-allow the squash merge alone, delete the head branch on merge, and title
-the squash commit from the pull request, and the Actions settings require
-every action to be pinned to a commit and give a workflow token read access
-alone. The Pages setting publishes the site from a GitHub Actions workflow,
-updating the live site through `PUT` and creating one through `POST` when
-the repository has none.
+allow the squash merge alone, delete the head branch on merge, and title the
+squash commit from the pull request.
+
+The homepage field takes the `Homepage` address `pyproject.toml` declares
+under `[project.urls]`. The Actions settings require every action to be
+pinned to a commit and give a workflow token read access alone, and the
+Pages setting publishes the site from a GitHub Actions workflow, updating
+the live site through `PUT` and creating one through `POST` when the
+repository has none.
 """
 
 from json       import dumps, loads as from_json
 from pathlib    import Path
 from subprocess import check_output, run
+from tomllib    import loads as from_toml
 
 
 def gh(*args: str, body: dict | None = None) -> str:
@@ -35,7 +39,8 @@ def gh(*args: str, body: dict | None = None) -> str:
 
 if __name__ == "__main__":
 
-    live = {
+    manifest = from_toml(Path("pyproject.toml").read_text(encoding="utf-8"))
+    live     = {
         ruleset["name"]: ruleset["id"]
         for ruleset in from_json(gh("api", "repos/{owner}/{repo}/rulesets"))
     }
@@ -62,7 +67,8 @@ if __name__ == "__main__":
         "--delete-branch-on-merge",
         "--enable-merge-commit=false",
         "--enable-rebase-merge=false",
-        "--enable-squash-merge"
+        "--enable-squash-merge",
+        f"--homepage={manifest['project']['urls']['Homepage']}"
     )
     gh(
         "api",
@@ -100,4 +106,4 @@ if __name__ == "__main__":
         "PUT" if pages.returncode == 0 else "POST",
         body = {"build_type": "workflow"}
     )
-    print("merge, Actions, and Pages settings applied")
+    print("merge, homepage, Actions, and Pages settings applied")

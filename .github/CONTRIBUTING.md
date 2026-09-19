@@ -212,7 +212,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict each workflow gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
 
-A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/figures/`, where the repository view renders it now and the Pages site renders it once the site's build joins the `🌊 Pages` workflow.
+A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/figures/`, which the repository view and the published site both render.
 
 ---
 

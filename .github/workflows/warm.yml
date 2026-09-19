@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   sweep:
-    name            : 🧽 Sweep
+    name            : 🦪 Sweep
     runs-on         : &ubuntu ubuntu-latest
     timeout-minutes : &timeout 15
 

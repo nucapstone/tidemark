@@ -41,6 +41,7 @@ from pathlib            import Path
 from re                 import MULTILINE, findall, finditer, fullmatch, search
 from subprocess         import run
 from tomllib            import loads as from_toml
+from urllib.parse       import urljoin
 from yaml               import AnchorToken, safe_dump, safe_load, scan
 
 
@@ -216,10 +217,19 @@ def parity() -> Iterator[str]:
     The title of `LICENSE.md` is compared with the manifest's license
     followed by `License`, which is SPDX's full name for the MIT license the
     manifest declares.
+
+    Each badge address is compared with the `Homepage` the manifest
+    declares, the Coverage badge's against that address joined with
+    `coverage.json`, the file the `🌊 Pages` workflow writes into `docs/`
+    for the site build to copy into the deployment. The `Documentation`
+    address is compared with `Homepage` as well, both of them naming the
+    published site.
     """
     manifest = from_toml(read("pyproject.toml"))
     project  = manifest["project"]
     readme   = project["readme"]
+    landing  = read(readme)
+    homepage = project["urls"]["Homepage"]
     cited    = safe_load(read("CITATION.cff"))
     notice   = read("LICENSE.md")
 
@@ -230,9 +240,33 @@ def parity() -> Iterator[str]:
             extract(
                 message = f"{readme} carries no Python badge line",
                 pattern = r"python\.svg.*?(\d+\.\d+)\+",
-                text    = read(readme)
+                text    = landing
             ),
             major_minor(project["requires-python"])
+        ),
+        (
+            f"{readme} Docs badge ↔ pyproject.toml Homepage",
+            # The greedy prefix pushes the capture to the line's last link
+            extract(
+                message = f"{readme} carries no Docs badge line",
+                pattern = r"docs\.svg[^\n]*\]\((\S+?)\)",
+                text    = landing
+            ),
+            homepage
+        ),
+        (
+            f"{readme} Coverage badge ↔ pyproject.toml Homepage",
+            extract(
+                message = f"{readme} carries no Coverage badge line",
+                pattern = r"badge/dynamic/json\?url=([^&]+)",
+                text    = landing
+            ),
+            urljoin(homepage, "coverage.json")
+        ),
+        (
+            "pyproject.toml Documentation ↔ pyproject.toml Homepage",
+            project["urls"]["Documentation"],
+            homepage
         ),
         *(
             (f"CITATION.cff {key} ↔ pyproject.toml {key}", cited[key], project[key])
