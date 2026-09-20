@@ -12,7 +12,7 @@ from jwt         import InvalidTokenError, decode
 from netrc       import NetrcParseError
 from os          import environ
 from pathlib     import Path
-from pydantic    import BaseModel, Field
+from pydantic    import BaseModel, Field, SecretStr
 from rich.prompt import InvalidResponse, Prompt
 from tinynetrc   import Netrc
 from typing      import ClassVar, Self, TYPE_CHECKING
@@ -28,7 +28,7 @@ class Credential(BaseModel, extra="forbid"):
     writes the `urs.earthdata.nasa.gov` entry the library reads back.
     """
 
-    password : str
+    password : SecretStr
     username : str
 
     @property
@@ -38,7 +38,7 @@ class Credential(BaseModel, extra="forbid"):
         reads a username and password from.
         """
         return {
-            "EARTHDATA_PASSWORD" : self.password,
+            "EARTHDATA_PASSWORD" : self.password.get_secret_value(),
             "EARTHDATA_USERNAME" : self.username
         }
 
@@ -53,15 +53,31 @@ class Credential(BaseModel, extra="forbid"):
         authenticated, which the check just made it.
 
         Raises:
-            LoginAttemptFailure: When Earthdata rejects the credential,
-                                 which leaves every file as it was.
+            LoginAttemptFailure      : When Earthdata rejects the
+                                       credential, which leaves every file
+                                       as it was.
+            LoginStrategyUnavailable : When the entry just written does not
+                                       parse, which restores the file as it
+                                       was before the write.
         """
-        self.checked()
-        self.written()
+        self.check()
 
-        return Auth().login(strategy="netrc")
+        path   = netrc_path()
+        before = path.read_bytes() if path.exists() else None
 
-    def checked(self):
+        self.write()
+
+        try:
+            return Auth().login(strategy="netrc")
+        except (LoginAttemptFailure, LoginStrategyUnavailable):
+            if before is None:
+                path.unlink()
+            else:
+                path.write_bytes(before)
+
+            raise
+
+    def check(self):
         """
         Logs in through the environment strategy, which reads the variable
         pair that is the only supported way to hand `earthaccess` a username
@@ -93,9 +109,9 @@ class Credential(BaseModel, extra="forbid"):
     @classmethod
     def entered(cls) -> Self:
         """
-        Returns the credential typed at the prompt, which opens on the
-        page a free account is registered on and offers the username the
-        `urs.earthdata.nasa.gov` entry already holds.
+        Returns the credential typed at the prompt, which opens on a line
+        naming where a free account is registered and offers the username
+        the `urs.earthdata.nasa.gov` entry already holds.
 
         A first login has no username to offer and passes rich's own
         no-default sentinel in its place, since `PromptBase.__call__`
@@ -127,10 +143,10 @@ class Credential(BaseModel, extra="forbid"):
         """
         try:
             return Netrc(netrc_path())[PROD.edl_hostname]["login"] or ""
-        except (FileNotFoundError, NetrcParseError):
+        except FileNotFoundError:
             return ""
 
-    def written(self):
+    def write(self):
         """
         Writes the `urs.earthdata.nasa.gov` entry at the path
         `earthaccess.auth.netrc_path` returns, readable by its owner alone,
@@ -139,13 +155,13 @@ class Credential(BaseModel, extra="forbid"):
         """
         path = netrc_path()
 
-        path.touch()
-        path.chmod(0o600)
+        path.touch(mode=0o600)
+        path.chmod(0o600)  # touch sets the mode on creation alone.
 
         with Netrc(path) as entry:
             entry[PROD.edl_hostname] = {
                 "login"    : self.username,
-                "password" : self.password
+                "password" : self.password.get_secret_value()
             }
 
         cookies = Path.home() / ".urs_cookies"
@@ -348,9 +364,10 @@ def login(*, check: bool = False) -> int | str:
     `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in
     `~/.netrc`, and prompts when none of them is set or Earthdata rejects
     the login it found, the typed login replacing the `~/.netrc` entry.
-    Prints the account it logged in as beside the day its token expires and
-    how many days remain, and exits 1 when a token from `EARTHDATA_TOKEN`
-    has expired, carries no expiry, or does not decode.
+    Prints the account it logged in as beside the day its token expires
+    and how many days remain. Exits 1 when a token from `EARTHDATA_TOKEN`
+    has expired, carries no expiry, or does not decode, and when `~/.netrc`
+    holds a line the standard library cannot read.
 
     Args:
         check: Reads the same sources without prompting and without writing
@@ -367,6 +384,20 @@ def login(*, check: bool = False) -> int | str:
             f"The token in EARTHDATA_TOKEN is unusable ({error}). Generate a new one "
             "at https://urs.earthdata.nasa.gov, or unset EARTHDATA_TOKEN to log in "
             "through ~/.netrc."
+        )
+        return 1
+    except NetrcParseError as error:
+        console().print(
+            f"{error.filename} does not parse at line {error.lineno}, so correct or "
+            "remove that file and run `mise run data:login` again."
+        )
+        return 1
+    except (LoginAttemptFailure, LoginStrategyUnavailable):
+        console().print(
+            "NASA Earthdata did not accept the credential read back from the entry "
+            "just written, which now holds what it held before. A password carrying "
+            "a space or a backslash cannot be saved there, so change it at "
+            "https://urs.earthdata.nasa.gov and run `mise run data:login` again."
         )
         return 1
 
