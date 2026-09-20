@@ -1,12 +1,13 @@
 """
 Pins how `hooks.paths.Checkout` resolves the repository it sits in, the
-workspace above it, and the tree a git call has to stay inside to count as
-reaching shared state, which the file-editing hook and the `Bash` hook both
-read.
+workspace above it, the entry a session started there reads, the worktree
+beside it that holds a written file, and the tree a git call has to stay
+inside to count as reaching shared state, which the file-editing hook and
+the `Bash` hook both read.
 """
 
 from pathlib import Path
-from pytest  import mark
+from pytest  import mark, param
 
 from hooks.paths import Checkout
 
@@ -59,3 +60,52 @@ def test_workspace_resolves_only_beside_a_bare_clone(
     """
     checkout = Checkout(root=tmp_path / parent / "24-slug")
     assert (checkout.workspace == tmp_path) is resolves
+
+
+@CLONES
+def test_entry_resolves_only_beside_a_bare_clone(
+    parent   : str,
+    resolves : bool,
+    tmp_path : Path
+):
+    """
+    Pins that the `.claude` a session started above the worktrees reads sits
+    at the workspace root, and that a plain clone names none, since nothing
+    sits above one to link into.
+    """
+    checkout = Checkout(root=tmp_path / parent / "24-slug")
+    assert checkout.entry == (tmp_path / ".claude" if resolves else None)
+
+
+@mark.parametrize(
+    ("relative", "names"),
+    [
+        param("worktrees/28-other/pyproject.toml", "28-other", id="a-sibling-worktree"),
+        param("worktrees/24-slug/pyproject.toml", "24-slug", id="this-checkout"),
+        param("worktrees", None, id="the-directory-holding-them"),
+        param("worktrees/README.md", None, id="a-file-directly-inside-it"),
+        param("docs/class/cadence.md", None, id="a-tree-beside-the-worktrees")
+    ]
+)
+def test_sibling_names_the_worktree_holding_the_path(
+    names    : str | None,
+    relative : str,
+    tmp_path : Path
+):
+    """
+    Pins which worktree a written file is matched against, so a file written
+    into one worktree from another reads that worktree's own rules.
+    """
+    checkout = Checkout(root=tmp_path / "worktrees" / "24-slug")
+    assert checkout.sibling(tmp_path / relative) == (
+        tmp_path / "worktrees" / names if names else None
+    )
+
+
+def test_sibling_names_nothing_in_a_plain_clone(tmp_path: Path):
+    """
+    Pins that a checkout with no workspace above it matches no worktree
+    beside it, since a plain clone sits in no `worktrees` directory.
+    """
+    checkout = Checkout(root=tmp_path / "checkouts" / "tidemark")
+    assert checkout.sibling(tmp_path / "checkouts" / "other" / "pyproject.toml") is None

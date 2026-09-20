@@ -45,7 +45,22 @@ uv run tidemark
 
 `mise trust` marks the clone's own `.mise/config.toml` as one mise may read, which a default install does without asking and a paranoid-mode install requires. `uv run` then syncs the environment from `uv.lock` before it runs the command, so no separate install step exists. Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
 
-`mise doctor project` runs one check for each thing a clone needs beyond the interpreter and `uv`, and prints a pass or a failure for each one. It confirms that `.venv` was built on the interpreter mise pins rather than on a copy of Python that `uv` downloaded for itself, that `uv.lock` still resolves what `pyproject.toml` declares, and that the clone carries its full history rather than a shallow copy of it. It also confirms that a NASA Earthdata login is available and has not expired, and that each of the services a fetch reaches is answering. When a check fails, the report names the command that supplies what is missing, or the status page to read when a service is down. The checks only look at the machine and never install or change anything, so on a fresh clone the `venv` check fails until `uv run` builds `.venv`, and the Earthdata check fails until the login described under Data is saved.
+`mise doctor project` runs one check for each thing a clone needs beyond the interpreter and `uv`, and prints a pass or a failure for each one. It confirms that `.venv` was built on the interpreter mise pins rather than on a copy of Python that `uv` downloaded for itself, that `uv.lock` still resolves what `pyproject.toml` declares, and that the clone carries its full history rather than a shallow copy of it. It also confirms that a NASA Earthdata login is available and has not expired, and that each of the services a fetch reaches is answering. For the bare clone described below, it confirms as well that the directory holding the worktrees carries a `.claude` whose links still reach a worktree, which is what a session started there reads its settings, hooks, and skills from. That check passes in a plain clone, where nothing sits above the checkout to link into. When a check fails, the report names the command that supplies what is missing, or the status page to read when a service is down. The checks only look at the machine and never install or change anything, so on a fresh clone the `venv` check fails until `uv run` builds `.venv`, and the Earthdata check fails until the login described under Data is saved.
+
+The layout above keeps one branch checked out at a time. A second arrangement keeps every branch checked out at once, with the history in a bare clone at `.bare/` and one working copy per branch under `worktrees/`. An agent session reads its settings, its hooks, and its skills only from the directory it starts in. The last command below links this checkout's own copies of them into the directory holding the worktrees, so a session started there runs the project's own commands under its own hooks:
+
+```bash
+git clone --bare https://github.com/nucapstone/tidemark.git tidemark/.bare
+git -C tidemark/.bare config remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"
+git -C tidemark/.bare fetch origin
+git -C tidemark/.bare worktree add ../worktrees/main main
+cd tidemark/worktrees/main
+mise trust
+mise install
+mise run workspace:link
+```
+
+`git clone --bare` leaves `remote.origin.fetch` unset, so the second line is what lets a later `git fetch` update the remote-tracking branches each new worktree is created from. `mise doctor project` and `uv run tidemark` then run from that worktree exactly as they do in a plain clone. `mise run workspace:link` runs again from whichever worktree the level above should link into, and the `workspace` check in `mise doctor project` reports when nothing is linked there or when the worktree it linked into has since been removed. The task links no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it and that would put one branch's instructions over the branch each of those sessions edits. A session started above the worktrees therefore carries no project instructions of its own.
 
 ---
 
@@ -108,6 +123,18 @@ tidemark/
 │                       subject as each lands: cli, gauges, pipeline, storage, and in
 │                       time swot, geodesy, matchup, and figures
 └── tests/              The test suite, its shared helpers, and its fixtures
+```
+
+A bare clone wraps that same tree in one more level, where the worktrees sit side by side and the directory above them carries the links `mise run workspace:link` creates:
+
+```
+tidemark/
+├── .bare/              The history every worktree reads and writes through
+├── .claude/            hooks, settings.json, and skills, each a link into the worktree
+│                       mise run workspace:link last ran in
+└── worktrees/
+    ├── main/           A working copy on main, laid out exactly as above
+    └── <branch>/       One working copy per branch
 ```
 
 ---
