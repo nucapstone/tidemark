@@ -160,7 +160,7 @@ The citation takes each part from the study's BibTeX entry:
 | Authors | `Surname` for one author, `Surname & Surname` for two, or `Surname et al.` for three or more |
 | Year | The year, followed by a period |
 | Title | Title case inside double quotes, followed by a period unless the title ends in its own question mark or exclamation mark |
-| Journal | Italics, with `Volume(Issue): Pages` or the article number, leaving out `(Issue)` where the entry has no `number` and writing a range of pages or of issues with an en dash (*`393–402` for the entry's `393--402`*), because GitHub shows two hyphens as they are |
+| Journal | Italics, with `Volume(Issue): Pages` or the article number, leaving out `(Issue)` where the entry has no `number` and writing a range of pages or of issues with an en dash (*`393–402` for the entry's `393--402`*), because GitHub and the published site both show two hyphens as they are |
 | Link | The DOI inside angle brackets, `<https://doi.org/…>`, which GitHub and the published site both turn into a link, as each does for a bare URL |
 
 A study is added to `docs/references.bib` only after someone on the team has read it in full and found that it can guide the method:
@@ -168,12 +168,10 @@ A study is added to `docs/references.bib` only after someone on the team has rea
 1. Request the study's BibTeX from Crossref with `curl -sL -H "Accept: application/x-bibtex" https://doi.org/<doi>`.
 2. Save the entry in its alphabetical place under the key `<surname><year>`, built from the first author's surname in lowercase letters with accents, spaces, and punctuation removed (*`gomezenri2026` for Gómez-Enri*). A second study by the same first author in the same year adds a `b` to its key, and the key already in the file stays as it is, since issues, pull requests, and pages already cite it.
 3. Keep only the `author`, `title`, `journal`, `year`, `volume`, `number`, `pages`, and `doi` fields, written the way the entries already there write them.
-4. Write the title in title case, since Crossref returns some titles in sentence case, and put braces around only the words whose capitals carry meaning (*`{SWOT}`, `{Bass Strait}`*), so a citation style can set the rest of the title in its own case.
+4. Write the title in title case, since Crossref returns some titles in sentence case.
 5. Take the page range or article number from the paper itself, since Crossref leaves `pages` out for some journals and gives the article's page count instead of its number for others.
 6. Add an `annote` explaining what the study did, how similar it is to *Tidemark*, and how much it can guide our method.
 7. Add a `priority` marking how strongly the study should shape the method, using the three values the JabRef reference manager defines for that field, `prio1` for high, `prio2` for medium, and `prio3` for low.
-
-The file is UTF-8, so an author's name keeps its accents as the paper prints them, and a LaTeX document reads the file through biber, since the older `bibtex` program sorts and abbreviates accented names incorrectly.
 
 ---
 
