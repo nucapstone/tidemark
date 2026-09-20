@@ -32,7 +32,7 @@ SWOT observes a given stretch of coast only when the satellite passes overhead, 
 
 ## 🚤 Quickstart
 
-[mise](https://mise.jdx.dev) provisions the Python interpreter and `uv` from `.mise/config.toml`, so one install brings the whole toolchain. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html), clone the repository and install the rest:
+[mise](https://mise.jdx.dev) provisions the Python interpreter and `uv` from `.mise/config.toml`, beside the Bun and Node.js the site under `docs/` builds with, so one install brings the whole toolchain. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html), clone the repository and install the rest:
 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
@@ -71,7 +71,7 @@ The task prompts for the username and password only when none of those is set or
 
 Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas changing the request empties the directory before the fetch writes. `mise run data:clean` removes everything under `data/` except `data/provided/`, after a confirmation prompt.
 
-The station catalog is the one input the package ships rather than fetches, since the table is small enough to review as a diff and every later stage looks a gauge up by the one key the table indexes it under. `mise run data:catalog` rebuilds it from the services that publish the gauge metadata. `mise run data:catalog -- --check` reads those same services and reports how far the live answer has drifted from the committed table without writing anything, which is what to run before a release. [Where the Data Comes From](../docs/data.md) names the service behind each column, the rules that keep a gauge in the table, and what it leaves open.
+The station catalog is the one input the package ships rather than fetches, since the table is small enough to review as a diff and every later stage looks a gauge up by the one key the table indexes it under. `mise run data:catalog` rebuilds it from the services that publish the gauge metadata. `mise run data:catalog -- --check` reads those same services and reports how far the live answer has drifted from the committed table without writing anything, which is what to run before a release. [Where the Data Comes From](../docs/pages/sources/stations.md) names the service behind each column, the rules that keep a gauge in the table, and what it leaves open.
 
 A provided file comes from the stakeholder rather than a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. No task reads a provided file yet, and the loader that reads the first one will name the file it expects here.
 
@@ -89,11 +89,14 @@ tidemark/
 │                       ruleset registries, and the release-notes categories
 ├── .mise/              Tool pins, the doctor checks, and the task tree mise runs
 ├── data/               Fetched and stakeholder-provided inputs, gitignored
-├── docs/               The public-facing site, built with MkDocs and served by GitHub Pages
+├── docs/               The public-facing site, built with VitePress and served by GitHub Pages
+│   ├── .vitepress/     The site's configuration, its theme, its tests, and its tools' settings
+│   ├── pages/          Every page, the front page beside one directory per section
+│   ├── public/         Files copied verbatim to the root of the deployment
 │   └── figures/        Committed figures the site and the report embed
 ├── src/tidemark/       The package, holding nothing at its root and one subpackage per
-│                       subject as each lands: cli, gauges, storage, and in time swot,
-│                       geodesy, matchup, figures, and pipeline
+│                       subject as each lands: cli, gauges, identity, storage, and in
+│                       time swot, geodesy, matchup, figures, and pipeline
 └── tests/              The test suite, its shared helpers, and its fixtures
 ```
 
@@ -110,12 +113,12 @@ tidemark/
 | `mise ci` | The full local sweep every pull request must pass |
 | `mise coverage` | The suite under coverage, failing when the project total falls below 95% |
 | `mise format` | Rewrites the Python source to the house style |
-| `mise lockfile` | Verifies `uv.lock` and `.mise/mise.lock` still match their manifests, which the `🪝 Lockfile` row checks on every pull request |
-| `mise relock` | Re-resolves `uv.lock` and `.mise/mise.lock` after a manifest edit |
+| `mise lockfile` | Verifies `uv.lock`, `.mise/mise.lock`, and `docs/bun.lock` still match their manifests, which the `🪝 Lockfile` row checks on every pull request |
+| `mise relock` | Re-resolves `uv.lock`, `.mise/mise.lock`, and `docs/bun.lock` after a manifest edit |
 | `mise test` | The test suite |
 | `mise total` | The last coverage run's project total, the whole number the badge above shows |
 
-`mise run docs:build` renders `docs/` into `site/` with the same command the `🌊 Pages` workflow runs, so the published pages can be read locally before they ship. `.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
+`mise build` renders `docs/` into `docs/.vitepress/dist` with the same task the `🌊 Pages` workflow runs, so the published pages can be read locally before they ship, and `mise dev` serves them with a page reloading as it is edited. The site's own code is held to `mise typecheck`, `mise cruft`, `mise run site:lint`, and `mise run site:coverage`, and the built pages to `mise links`, each of which `mise ci` runs beside the package's checks. `.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
 
 ---
 

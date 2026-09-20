@@ -72,6 +72,7 @@ src/tidemark/
 ├── figures/        The chart theme and the figure builders
 ├── gauges/         Station catalog, gauge records, NOAA reference gauges
 ├── geodesy/        Vertical datums and the transforms between them
+├── identity/       The palette, declared once for the figures and the site alike
 ├── matchup/        Pass-to-gauge pairing, comparison statistics, the error budget
 ├── pipeline/       The typed config and the Hamilton driver
 ├── storage/        The data/ directory per source and the manifest each fetch writes
@@ -183,6 +184,28 @@ The choice among the record kinds follows what the data is rather than taste, an
 - A Pydantic model expresses a per-field rule as a constraint or a field validator, and a rule reading more than one field as a model validator running after construction, since a field validator cannot see its siblings
 - A value derived from other fields becomes a computed field rather than a plain property wherever the dump has a reader, because `tidemark.pipeline` hands the config's dump to the Hamilton driver and a computed field travels with it
 - Validation that must report rather than raise runs through a `TypeAdapter` inside a `try`, so a malformed row becomes a finding instead of ending the run
+
+
+### Descriptions Are Written Once
+
+A field's description is written on the field and read everywhere else, rather than restated in the prose that documents it, so the page, the JSON Schema, and the error a reader sees all say the same sentence.
+
+- A Pydantic model sets `use_attribute_docstrings=True` and writes each field's description as the docstring beneath it, framed like every other docstring with the quotes on lines of their own and never as a one-liner, which `model_json_schema()` then emits as that field's `description`, so the sentence a reader finds in the source is the sentence the schema carries
+- A pandera `DataFrameModel` writes the same sentence as `Field(description=...)`, which `to_schema()` carries on each column beside its dtype
+- A description reads as a noun phrase naming what the field holds rather than as a sentence about the field, since it renders in a schema and in a table rather than in prose
+
+On Prose 0.9.1 the formatter orders a record's fields with the ones whose line carries no assignment first, which keeps a required `Field(...)` among the assigned ones, and sorts each group alphabetically, and it moves a field's own line without the attribute docstring beneath it. A reorder therefore leaves each description under the wrong field, and `model_json_schema()` then publishes it there while `mise check` and the suite both stay green. Write the fields in the order the formatter keeps, re-read the class after `mise format` whenever a field is added, and pin a description to its field in a test wherever a record reaches a page, which `tests/identity/schemas.py` does for `Step`.
+
+The two mechanisms differ in what survives, which is worth knowing before either is relied on. Pydantic reads an attribute docstring out of the source file, so a model defined in a string passed to `python -c` reports no description at all, whereas one in a module reports every description. Pandera keeps a column's description on the object `to_schema()` returns and drops it from the mapping `to_json_schema()` produces, so a reader of the table goes through `to_schema()`.
+
+```python
+class Station(BaseModel, use_attribute_docstrings=True):
+
+    station: str
+    """
+    The key every later stage reads a gauge by.
+    """
+```
 
 ---
 

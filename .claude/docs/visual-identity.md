@@ -18,7 +18,7 @@ The mark is a lowercase serif m whose three arches end in wave crests, supplied 
 | **Asset** | **Path** | **What It Is** |
 |---|---|---|
 | The mark | `docs/assets/logo.svg` | The monogram alone in Toronto, with even padding on every side |
-| The favicon | `docs/assets/favicon.svg` | The same mark centered in a square viewBox, so a browser tab shows it undistorted |
+| The favicon | `docs/public/favicon.svg` | The same mark centered in a square viewBox, so a browser tab shows it undistorted |
 | The title | `docs/assets/title.svg` | *Tidemark* set in Young Serif with the monogram standing in for the m, the mark in Toronto and the letters in Toronto Mid at half its chroma, `#8792ac`, the left half of the mark drawn beneath the e and the right half over the a, so the left tail runs under the e and the right crest crosses the a's bowl |
 | The badge glyphs | `docs/assets/badges/python.svg`, `coverage.svg`, `docs.svg` | Small dark-gray logo boxes, each a 32×28 SVG holding a brand-faithful glyph |
 
@@ -53,7 +53,7 @@ Cararra and Emperor are the two GMRI grays kept, the mid gray and the near black
 
 ### Brand Ramp
 
-The ramp is derived from Toronto so the brand stays a single hue across both modes, each step a `color-mix` in the oklch space:
+The ramp is derived from Toronto so the brand stays a single hue across both modes, each step a `color-mix` in the oklch space. `Palette.shipped()` in `tidemark.identity.schemas` declares each step as its color beside its share and its direction, the site reads the colors from the file `docs:render` writes out of that declaration, and the site's suite holds each color to its mix, so the table below defines the colors and is never pasted into a stylesheet, because the build's CSS minifier folds a literal mix toward black into a different color than a browser computes:
 
 | **Slot** | **Mix** |
 |---|---|
@@ -63,7 +63,16 @@ The ramp is derived from Toronto so the brand stays a single hue across both mod
 | Toronto Mid | `color-mix(in oklch, #5069ad, white 27%)` |
 | Toronto Pale | `color-mix(in oklch, #5069ad, white 45%)` |
 
-Toronto is the brand color under both schemes, so the wordmark, links, and buttons keep the same hex on Cararra and on the near black rather than swapping to a paler step, with the mid step as the hover in light mode and the pale step as the hover in dark mode. Toronto Mid, with its OKLab chroma halved, which resolves to `#8792ac`, is the fill of the letters around the monogram in the title, where the monogram itself stays Toronto, so the mark reads as the anchor of the word on both grounds from one file with no scheme swap. Whatever site framework lands wires its brand tokens to this ramp.
+Toronto is the brand color under both schemes, so the wordmark, buttons, badges, rules, and every other fill keep the same hex on Cararra and on the near black rather than swapping to a paler step. Body-size text is the one refinement, measured on 2026-09-19 against the **4.5:1** contrast that WCAG asks of text, where a fill needs only 3:1:
+
+| **Text** | **On Cararra** | **On Near Black** |
+|---|---|---|
+| Toronto Deep `#37497b` | 7.74 | 1.99 |
+| Toronto `#5069ad` | 4.69 | 3.29 |
+| Toronto Mid `#7c91c4` | 2.77 | 5.56 |
+| Toronto Pale `#9babd3` | 2.03 | 7.59 |
+
+A link therefore reads Toronto on the light ground with Deep as its hover, and Mid on the dark ground with Pale as its hover, which the site's suite holds in `docs/.vitepress/tests/shared/palette.test.ts`. The user settled this pairing on 2026-09-20, refining the earlier one, which read Toronto as the link under both schemes with Mid as the light hover. Every ground a page sets text on is declared in `palette.json` beside the ramp (*`ground-lift` for the light scheme's raised surfaces, `dark-lift` and `dark-sink` for the dark scheme's*), so the same suite holds a link at the ratio on each of them. Toronto Mid, with its OKLab chroma halved, which resolves to `#8792ac`, is the fill of the letters around the monogram in the title, where the monogram itself stays Toronto, so the mark reads as the anchor of the word on both grounds from one file with no scheme swap. The site wires the default theme's brand variables to this ramp.
 
 ### Label Colors
 
@@ -112,10 +121,12 @@ A field scientist's notebook typeset with care, plain about what the data show, 
 
 ## Open Items
 
-- The repository's `docs/` stays plain Markdown written to publish as-is, which MkDocs renders into the Pages site through the `docs:build` task, and the palette above is ready to wire into whichever framework the frontend milestone settles on
+- The repository's `docs/` stays plain Markdown written to publish as-is, which VitePress renders into the Pages site through the `site:build` task, and the palette above reaches the default theme through `docs/.vitepress/theme/styles/tokens.css`, per `.claude/docs/docs-site.md` → The Theme
+- The label-only hues, the wordmark's letter color `#8792ac`, and the fills inside the marks under `docs/assets/` are still literal copies that no check holds against `palette.json`, which the identity page's issue extends `repo:audit` to cover
 - The tagline settled on 2026-09-14, and the glyph treatment and the standalone mark are settled by the monogram, leaving the wordmark issue in the backlog to load the faces on the site and record the construction
 - The sand settled as Cashmere `#e3c3a3` on 2026-09-13, picked over Whiskey from the eight neighbors on the identity page, and the user named it the secondary on 2026-09-14, so its token is `secondary` and Celadon's is `success`, with the README carrying no tagline beneath the title by the same decision
 - Celadon and Monte Carlo read as too close for the user on 2026-09-13, sitting 4 apart in OKLab, so Monte Carlo gave way on 2026-09-14 to Seacaller `#4b8488`, which is Monte Carlo taken 28% toward black and 20° toward cyan and named Seacaller, one word at the user's ask, for the nearest entry in the color.pizza list, Sea Caller `#45868b` at a distance of 1.25, once the Name That Color match Smalt Blue read as flat, putting the pair 21 apart with Celadon untouched
 - The wordmark's letter color settled on 2026-09-14 as Toronto Mid with its chroma halved, `#8792ac`, which is `CHROMA = 0.5` in `docs/identity/render.py` with `LETTERS` at 27% and `TURN` at 0, picked from the greens and grays on the identity page after the violet turns were dropped
 - The label set settled on 2026-09-13 after two adversarial reviews and the user's notes, and its colors follow the order in Label Colors above, with `🧭 model` added on 2026-09-14 for the estimator work in Cashmere and `🌗 analysis` narrowed to the matchup, the error budget, and the figures
 - The marks settled on 2026-09-14, the user keeping the first pass except the shark on `🦈 Audit`, the mask on `🤿 Suite` and the testing header, the full moon on the releasing header, and the gate renamed `⚓ All Clear` in the workflow, the ruleset context, and every doc, with `gha:brief` renamed `gha:summarize` the same day because a step summary is what both of its subcommands render
+- The site rows' marks settled on 2026-09-20, the user picking the bubbles on `🫧 Surfaces`, the boatbuilder's saw on `🪚 Build`, the sponge on `🧽 Lint`, the signal flag on `🚩 Types`, the goggles on `🥽 Vitest` beside the mask on `🤿 Suite`, the bailer on `🪣 Cruft`, and the anchor chain on `⛓️ Links` ahead of `⚓ All Clear`, after a first set of reef animals read as too tropical and a second set of general programming glyphs read as unrelated to the rows' names, and the backpack of `🎒 Setting Up` went to the two Kit jobs of `🌊 Warm` the same day, since both install the toolchain

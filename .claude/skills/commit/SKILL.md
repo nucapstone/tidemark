@@ -28,7 +28,7 @@ type(scope): concise description of the change
 ```
 
 - Types are `feat`, `fix`, `refactor`, `chore`, `docs`, or `test`
-- Scopes are the package module the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`*), or `cli`, `docs`, `build`, or `tests`, matching `.github/CONTRIBUTING.md` → Committing
+- Scopes are the package module the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `identity`*), or `cli`, `docs`, `build`, or `tests`, matching `.github/CONTRIBUTING.md` → Committing
 - Title stays lowercase after the prefix, encompassing and descriptive
 - Scope is optional when the change is cross-cutting or does not fit a single domain
 - Body is a hyphenated list of thematic changes, each opening with a capitalized imperative verb (*"Add", "Wire", "Fetch", "Plot", "Pin"*) rather than the present-tense narration used in PR bodies. The capital-first rule yields only when the bullet's head is a backticked identifier whose natural casing is lowercase (*a bullet opening with `gh issue develop`, `uv lock`, or a snake-case symbol name stays lowercase*) or another token whose lowercase form is non-negotiable. The exception is rare in practice. Include as many bullets as necessary, and prefer more granular bullets over one sprawling one. Strive for **~15 words per bullet**, where each backticked code reference counts toward the budget the same as a word, long enough to be specific and short enough to scan at a glance

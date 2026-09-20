@@ -306,6 +306,7 @@ A reference to another file takes a Markdown link with the relative path, or an 
 | Markdown prose conventions | `writing-style.md`, this file |
 | In-code `#` and docstring rules | `code-comments.md` |
 | Python conventions beyond what the formatter settles | `python-style.md` |
+| TypeScript conventions for the site under `docs/` | `typescript-style.md` |
 | The test suite's kinds, layout, and tooling | `testing.md` |
 | matplotlib and seaborn conventions and the palette in a figure | `plotting.md` |
 | What the repository carries, data access, caches, and the six-month rule | `reproducibility.md` |

@@ -116,4 +116,4 @@ Before the draft is presented, `mise run drafts:lint` scans it and prints `clean
 | Connective | An em-dash, a semicolon joining two clauses |
 | Banned word | `footgun`, `namely` |
 
-A path that clears the lint is still confirmed against `git ls-files` from inside the worktree, because a path that looks in-repo yet is untracked must not ship either. The repository's own `docs/` is tracked, so `docs/index.md` is a legitimate citation and the lint leaves it alone.
+A path that clears the lint is still confirmed against `git ls-files` from inside the worktree, because a path that looks in-repo yet is untracked must not ship either. The repository's own `docs/` is tracked, so `docs/pages/index.md` is a legitimate citation and the lint leaves it alone.

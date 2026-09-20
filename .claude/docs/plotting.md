@@ -65,7 +65,7 @@ plt.rcParams.update({
 sns.set_palette([PALETTE[name] for name in ("toronto", "cashmere", "celadon", "ube", "chambray", "seacaller")])
 ```
 
-The eight hexes in `PALETTE` are the categorical colors `visual-identity.md` declares under its role tokens, where `toronto` is `primary`, `cashmere` is `secondary`, `celadon` is `success`, `chambray` is `cool`, `ube` is `violet`, `seacaller` is `teal`, `eureka` is `warning`, and `apricot` is `critical`, so a palette change lands in that file first and reaches this block second.
+The eight hexes in `PALETTE` are the categorical colors `visual-identity.md` declares under its role tokens, where `toronto` is `primary`, `cashmere` is `secondary`, `celadon` is `success`, `chambray` is `cool`, `ube` is `violet`, `seacaller` is `teal`, `eureka` is `warning`, and `apricot` is `critical`, so a palette change lands in that file first and reaches this block second. `Palette.shipped()` in `tidemark.identity.schemas` now declares those hexes, the four neutrals, and each ramp step once, and its `colors` property names every one of them, so the theme module reads them from there when it lands rather than restating the block above.
 
 `plt.rcParams.update(...)` is the source of truth for the theme, and `sns.set_palette(...)` only sets the categorical color cycle without touching typography or backgrounds, so matplotlib's rcParams remain the values every later seaborn call reads. A font missing on a reader's machine falls through the chain silently, so the figure the site embeds is the one rendered here and committed, and a re-render elsewhere is allowed to differ in typeface without counting as a reproducibility failure.
 

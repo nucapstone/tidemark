@@ -31,11 +31,12 @@ REPOSITORY = {
     "config"       : Payload.edit(ROOT / "pyproject.toml", "Edit"),
     "hooks"        : Payload.edit(ROOT / ".claude/settings.json", "Edit"),
     "instructions" : Payload.edit(ROOT / ".claude/CLAUDE.md", "Edit"),
-    "published"    : Payload.edit(ROOT / "docs/index.md", "Edit"),
+    "published"    : Payload.edit(ROOT / "docs/pages/index.md", "Edit"),
     "python"       : Payload.edit(ROOT / "src/tidemark/storage/cache.py", "Edit"),
     "session"      : Payload.session("startup"),
     "skill"        : Payload.skill("build"),
     "tasks"        : Payload.edit(ROOT / ".mise/tasks/py/test", "Edit"),
+    "typescript"   : Payload.edit(ROOT / "docs/.vitepress/config.ts", "Edit"),
     "workflows"    : Payload.edit(ROOT / ".github/workflows/ci.yml", "Edit")
 }
 DENIALS = {
