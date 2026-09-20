@@ -21,7 +21,7 @@ from tinynetrc        import Netrc
 from types            import SimpleNamespace
 from unittest.mock    import MagicMock, call, patch
 
-from tidemark.cli.login import Credential, Entered, Expiry
+from tidemark.cli.login import Credential, Entered, Expiry, Unsaved
 
 
 def account(
@@ -270,7 +270,7 @@ def test_a_password_the_file_cannot_carry_leaves_it_as_it_was(authenticate: Magi
     with Netrc(netrc_path()) as entry:
         entry["github.com"] = {"login": "someone", "password": "elsewhere"}
 
-    with raises(LoginStrategyUnavailable):
+    with raises(Unsaved):
         Credential(password="two words", username="jybbs").accepted()
 
     kept = Netrc(netrc_path())["github.com"]
@@ -287,7 +287,7 @@ def test_a_password_the_file_cannot_carry_leaves_no_file_behind(
     Asserts that the same password leaves no `~/.netrc` at all where none
     was there to restore, rather than one the library cannot read.
     """
-    with raises(LoginStrategyUnavailable):
+    with raises(Unsaved):
         Credential(password="two words", username="jybbs").accepted()
 
     assert not netrc_path().exists()
@@ -439,14 +439,15 @@ def test_login_refuses_an_unusable_token(
     assert result.unwrapped.startswith("The token in EARTHDATA_TOKEN is unusable")
 
 
-def test_login_ends_on_a_rejected_source_rather_than_moving_on(
+def test_login_ends_on_a_rejected_variable_pair(
     authenticate : MagicMock,
     typed        : MagicMock
 ):
     """
-    Asserts that `tidemark login` exits 1 naming the source Earthdata
+    Asserts that `tidemark login` exits 1 naming the variable pair Earthdata
     rejected and never reaches the prompt, since `earthaccess.login` reads
-    that same source first and raises on it before every later fetch.
+    those variables first and raises on them in every later fetch, whatever
+    the command might write to `~/.netrc`.
     """
     authenticate.side_effect = LoginAttemptFailure("rejected")
     result = invoke("login")
@@ -455,9 +456,35 @@ def test_login_ends_on_a_rejected_source_rather_than_moving_on(
     assert typed.call_count == 0
     assert result.unwrapped == (
         "NASA Earthdata rejected the login the EARTHDATA_USERNAME and "
-        "EARTHDATA_PASSWORD pair supplies. Every fetch reads these sources in this "
-        "order, so correct or unset it and run `mise run data:login` again."
+        "EARTHDATA_PASSWORD pair supplies. Every fetch reads those variables before "
+        "~/.netrc, so correct or unset both and run `mise run data:login` again."
     )
+
+
+def test_login_help_text(snapshot: SnapshotAssertion):
+    """
+    Asserts that `tidemark login --help` exits zero and prints the help
+    text the fixture file holds, so a change to the `--check` help text is
+    reviewed as a diff.
+    """
+    result = invoke("login", "--help")
+
+    assert result.code == 0
+    assert result.output == snapshot
+
+
+def test_login_leaves_a_dodsrc_it_did_not_write_alone(prompted: MagicMock):
+    """
+    Asserts that a `~/.dodsrc` already on the machine keeps what it holds,
+    since a reader may point it at paths of their own, and that the login
+    writes that file only where none is there to read.
+    """
+    settings = Path.home() / ".dodsrc"
+
+    settings.write_text("HTTP.VERBOSE=1\n", encoding="utf-8")
+
+    assert invoke("login").code == 0
+    assert settings.read_text(encoding="utf-8") == "HTTP.VERBOSE=1\n"
 
 
 @mark.parametrize(
@@ -490,32 +517,6 @@ def test_the_expiry_phrase_names_the_day_and_what_is_left(closing: str, days: in
     ).stated == f"expires on {ending:%Y-%m-%d}, {closing}"
 
 
-def test_login_help_text(snapshot: SnapshotAssertion):
-    """
-    Asserts that `tidemark login --help` exits zero and prints the help
-    text the fixture file holds, so a change to the `--check` help text is
-    reviewed as a diff.
-    """
-    result = invoke("login", "--help")
-
-    assert result.code == 0
-    assert result.output == snapshot
-
-
-def test_login_leaves_a_dodsrc_it_did_not_write_alone(prompted: MagicMock):
-    """
-    Asserts that a `~/.dodsrc` already on the machine keeps what it holds,
-    since a reader may point it at paths of their own, and that the login
-    writes that file only where none is there to read.
-    """
-    settings = Path.home() / ".dodsrc"
-
-    settings.write_text("HTTP.VERBOSE=1\n", encoding="utf-8")
-
-    assert invoke("login").code == 0
-    assert settings.read_text(encoding="utf-8") == "HTTP.VERBOSE=1\n"
-
-
 def test_login_names_what_a_token_running_short_needs(authenticate: MagicMock):
     """
     Asserts that `tidemark login` exits zero and closes on what a reader of
@@ -529,6 +530,29 @@ def test_login_names_what_a_token_running_short_needs(authenticate: MagicMock):
     assert result.unwrapped.endswith(
         "in 7 days, and every later login asks Earthdata for a token again"
     )
+
+
+def test_login_prompts_after_a_rejected_netrc_entry(
+    prompted : MagicMock,
+    reads    : MagicMock,
+    typed    : MagicMock
+):
+    """
+    Asserts that `tidemark login` reports a rejected
+    `urs.earthdata.nasa.gov` entry and goes on to the prompt, since a
+    changed Earthdata password is what usually rejects it and the typed
+    login is what replaces it.
+    """
+    prompted.side_effect = [
+        LoginStrategyUnavailable("unset"),
+        LoginAttemptFailure("rejected"),
+        account(expires=upcoming(60), username="jybbs")
+    ]
+    result = invoke("login")
+
+    assert result.code == 0
+    assert typed.call_count == 2
+    assert "so the login typed below replaces it" in result.unwrapped
 
 
 def test_login_reports_a_password_the_entry_cannot_carry(authenticate: MagicMock):
@@ -551,8 +575,33 @@ def test_login_reports_a_password_the_entry_cannot_carry(authenticate: MagicMock
 
     assert result.code == 1
     assert result.unwrapped.endswith(
-        "change it at https://urs.earthdata.nasa.gov and run `mise run data:login` "
-        "again."
+        "or type a password holding no space, since a backslash is read back "
+        "without it."
+    )
+
+
+def test_login_reports_a_typed_credential_earthdata_rejects(
+    authenticate : MagicMock,
+    typed        : MagicMock
+):
+    """
+    Asserts that a mistyped password is reported as the typed login
+    Earthdata rejected, since the check runs before anything is written and
+    the file is never the reason.
+    """
+    authenticate.side_effect = [
+        LoginStrategyUnavailable("unset"),
+        LoginStrategyUnavailable("unset"),
+        LoginAttemptFailure("rejected")
+    ]
+    result = invoke("login")
+
+    assert result.code == 1
+    assert not netrc_path().exists()
+    assert result.unwrapped.endswith(
+        "NASA Earthdata rejected the login typed at the prompt, so nothing was "
+        "written. Check the username and password at https://urs.earthdata.nasa.gov "
+        "and run `mise run data:login` again."
     )
 
 

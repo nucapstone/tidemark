@@ -58,12 +58,11 @@ class Credential(BaseModel, extra="forbid"):
         authenticated, which the check just made it.
 
         Raises:
-            LoginAttemptFailure      : When Earthdata rejects the
-                                       credential, which leaves every file
-                                       as it was.
-            LoginStrategyUnavailable : When the entry just written does not
-                                       parse, which restores the file as it
-                                       was before the write.
+            LoginAttemptFailure : When Earthdata rejects the credential,
+                                  which leaves every file as it was.
+            Unsaved             : When the entry just written does not read
+                                  back, which restores the file as it was
+                                  before the write.
         """
         self.check()
 
@@ -74,13 +73,13 @@ class Credential(BaseModel, extra="forbid"):
 
         try:
             return Auth().login(strategy="netrc")
-        except (LoginAttemptFailure, LoginStrategyUnavailable):
+        except (LoginAttemptFailure, LoginStrategyUnavailable) as error:
             if before is None:
                 path.unlink()
             else:
                 path.write_bytes(before)
 
-            raise
+            raise Unsaved from error
 
     def check(self):
         """
@@ -324,6 +323,14 @@ class Expiry(BaseModel, extra="forbid"):
         return cls.claimed(auth.token["access_token"])
 
 
+class Unsaved(Exception):
+    """
+    Raised where Earthdata accepted a credential and `earthaccess` could not
+    read back the entry written for it, which leaves `~/.netrc` holding what
+    it held before that write.
+    """
+
+
 def console() -> Console:
     """
     Returns the console the app writes errors through, imported here because
@@ -342,17 +349,20 @@ def log_in() -> int | str:
 
     Returns the line naming the account it logged in as, or the source the
     token came from, with the day that token expires and how much of its
-    life is left, or 1 where Earthdata rejects a login one of those sources
-    supplies. A rejection ends the run rather than moving on, because
-    `earthaccess.login` reads the same sources in the same order and raises
-    on that one before it reaches the source this command would fall back
-    to.
+    life is left, or 1 where Earthdata rejects the variable pair.
+
+    A rejected pair ends the run, because `earthaccess.login` reads those
+    variables first in every fetch and nothing written here is reached past
+    them, whereas a rejected `urs.earthdata.nasa.gov` entry goes on to the
+    prompt, whose typed login replaces that entry.
 
     Raises:
         InvalidTokenError   : When the token has expired, carries no expiry,
                               or does not decode.
         LoginAttemptFailure : When Earthdata rejects the typed credential
                               as well.
+        Unsaved             : When the entry written for the typed
+                              credential does not read back.
     """
     for strategy, supplier in SUPPLIERS:
         try:
@@ -360,12 +370,19 @@ def log_in() -> int | str:
         except LoginStrategyUnavailable:
             continue
         except LoginAttemptFailure:
+            if strategy == "environment":
+                console().print(
+                    f"NASA Earthdata rejected the login {supplier} supplies. Every "
+                    "fetch reads those variables before ~/.netrc, so correct or unset "
+                    "both and run `mise run data:login` again."
+                )
+                return 1
+
             console().print(
-                f"NASA Earthdata rejected the login {supplier} supplies. Every fetch "
-                "reads these sources in this order, so correct or unset it and run "
-                "`mise run data:login` again."
+                f"NASA Earthdata rejected the login {supplier} supplies, so the login "
+                "typed below replaces it."
             )
-            return 1
+            continue
         break
     else:
         auth = Credential.entered().accepted()
@@ -386,14 +403,14 @@ def login(*, check: bool = False) -> int | str:
     Logs in to NASA Earthdata, or names the source that already supplies
     a login.
 
-    Reads the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME`
-    and `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry
-    in `~/.netrc`, and prompts when none of them is set, the typed login
-    replacing the `~/.netrc` entry. Prints the account it logged in as
-    beside the day its token expires and how many days remain. Exits 1 when
-    Earthdata rejects a login one of those sources supplies, when a token
-    from `EARTHDATA_TOKEN` has expired, carries no expiry, or does not
-    decode, and when `~/.netrc` holds a line the standard library cannot
+    Reads the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and
+    `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in
+    `~/.netrc`, and prompts when none of them is set or Earthdata rejects
+    that entry, the typed login replacing it. Prints the account it logged
+    in as beside the day its token expires and how many days remain. Exits
+    1 when Earthdata rejects the variable pair or the typed login, when a
+    token from `EARTHDATA_TOKEN` has expired, carries no expiry, or does
+    not decode, and when `~/.netrc` holds a line the standard library cannot
     read.
 
     Args:
@@ -419,12 +436,19 @@ def login(*, check: bool = False) -> int | str:
             "remove that file and run `mise run data:login` again."
         )
         return 1
-    except (LoginAttemptFailure, LoginStrategyUnavailable):
+    except LoginAttemptFailure:
         console().print(
-            "NASA Earthdata did not accept the credential read back from the entry "
-            "just written, which now holds what it held before. A password carrying "
-            "a space or a backslash cannot be saved there, so change it at "
+            "NASA Earthdata rejected the login typed at the prompt, so nothing was "
+            "written. Check the username and password at "
             "https://urs.earthdata.nasa.gov and run `mise run data:login` again."
+        )
+        return 1
+    except Unsaved:
+        console().print(
+            "The password typed at the prompt cannot be written as a ~/.netrc line, "
+            "which now holds what it held before. Set EARTHDATA_TOKEN to a token "
+            "generated at https://urs.earthdata.nasa.gov, or type a password holding "
+            "no space, since a backslash is read back without it."
         )
         return 1
 
