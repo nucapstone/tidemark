@@ -10,11 +10,11 @@ them fails.
                the hatchling build requirement is an exact pin.
     labels     Every label the release-notes categories name exists in the
                registry, every registry label sits in exactly one category,
-               the file declares nothing but its rows, every row carries a
-               name, a description, and a color of six lowercase hex digits
-               and nothing besides, no two labels share a name or a color,
-               and the label table in `.github/CONTRIBUTING.md` mirrors the
-               registry.
+               the file declares nothing but its rows, a row carries a
+               name, a description, and a color of six lowercase hex
+               digits and no other key, no two labels share a name or a
+               color, and the label table in `.github/CONTRIBUTING.md`
+               mirrors the registry.
     gate       Every workflow ends on a gate job that waits for every other
                job in it, and each gate job's name is the status check the
                main-branch ruleset requires.
@@ -73,8 +73,9 @@ class Job(BaseModel, extra="allow"):
       as a single id or as a list of them
 
     Every other key a job carries survives the parse, because the
-    step-summary check looks for `GITHUB_STEP_SUMMARY` anywhere in a job's
-    steps, which this model leaves unnamed.
+    step-summary check renders the whole job back to YAML and searches that
+    text for `GITHUB_STEP_SUMMARY`, which a job writes under keys this model
+    never names.
     """
 
     name  : str | None = None
@@ -101,6 +102,9 @@ class Registry(BaseModel, extra="forbid"):
     """
 
     labels: list[Label]
+
+
+Workflows = dict[Path, dict[str, Job]]
 
 
 def action_pins() -> list[tuple[str, str, str]]:
@@ -206,7 +210,8 @@ def labels() -> Iterator[str]:
     - A label a release-notes category names that the registry does not
       declare
     - A registry label that sits in no category, or in more than one
-    - A key the file or one of its rows carries that a label never declares
+    - A key at the top level of the file other than its rows
+    - A key on a row beside the name, the description, and the color
     - A name or a color that two labels share
     - A table row that names or describes a label differently from the
       registry
@@ -388,7 +393,7 @@ def read(path: str | Path) -> str:
     return Path(path).read_text(encoding="utf-8")
 
 
-def report(findings: list[tuple]) -> Iterator[str]:
+def report(findings: list[tuple[set[str], str]]) -> Iterator[str]:
     """
     Yields an annotation for each finding whose values are not empty, giving
     the finding's message followed by those values.
@@ -450,13 +455,13 @@ def syncs() -> Iterator[str]:
     exemption, opening on `--no-sync` so a lockfile lagging its manifest
     never fails the hook, per `.claude/docs/ci.md`.
     """
-    declared = from_toml(read(".mise/config.toml")).get("tasks", {})
-    for name, spec in sorted(declared.items()):
+    config = ".mise/config.toml"
+    for name, spec in sorted(from_toml(read(config)).get("tasks", {}).items()):
         if name != "hooks:hook" and any(
             map(unsynced, spec.get("run", "").splitlines())
         ):
             yield annotation(
-                file    = ".mise/config.toml",
+                file    = config,
                 message = f"the {name} task runs uv without --exact --locked "
                 "or --exact --script as its first arguments"
             )
@@ -516,12 +521,12 @@ def unsynced(line: str) -> bool:
 
 
 @cache
-def workflows() -> dict[Path, dict[str, Job]]:
+def workflows() -> Workflows:
     """
     Returns the jobs of every workflow, each parsed into a `Job`, keyed by
     the path of the file it was read from.
     """
-    return TypeAdapter(dict[Path, dict[str, Job]]).validate_python(
+    return TypeAdapter(Workflows).validate_python(
         {
             path: safe_load(read(path))["jobs"]
             for path in sorted(Path(".github/workflows").iterdir())

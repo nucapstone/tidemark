@@ -30,7 +30,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         copytree(root / name, tmp_path / name)
     for name in ("CITATION.cff", "LICENSE.md", "pyproject.toml"):
         copy(root / name, tmp_path)
-    copy(root / ".mise" / "config.toml", tmp_path / ".mise")
+    copy(root / ".mise/config.toml", tmp_path / ".mise")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
     return tmp_path
@@ -46,6 +46,22 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             "        - 🦈 shark\n",
             "release.yml names labels the registry lacks",
             id = "labels-undeclared"
+        ),
+        param(
+            "labels",
+            ".github/release.yml",
+            r"        - 🌗 analysis\n",
+            "",
+            "registry labels in no release.yml category: 🌗 analysis",
+            id = "labels-uncategorized"
+        ),
+        param(
+            "labels",
+            ".github/release.yml",
+            r"        - ⛵ tooling\n",
+            "        - ⛵ tooling\n        - 🌗 analysis\n",
+            "labels in more than one release.yml category: 🌗 analysis",
+            id = "labels-two-categories"
         ),
         param(
             "labels",
@@ -104,6 +120,14 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             id = "labels-color-shared"
         ),
         param(
+            "labels",
+            ".github/CONTRIBUTING.md",
+            r"Matchup, the error budget, and the figures that show them \|",
+            "Matchup and the error budget |",
+            "label rows that differ from .github/labels.toml: 🌗 analysis",
+            id = "labels-guide-drift"
+        ),
+        param(
             "parity",
             "CITATION.cff",
             r"license         : \S+",
@@ -148,8 +172,16 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             ".github/workflows/pages.yml",
             r"needs           : \[build, deploy\]",
             "needs           : build",
-            "does not wait for",
+            "the gate job does not wait for deploy",
             id = "gate-unwatched"
+        ),
+        param(
+            "gate",
+            ".github/workflows/pages.yml",
+            r"    needs           : \[build, deploy\]\n",
+            "",
+            "the gate job does not wait for build and deploy",
+            id = "gate-needs-absent"
         ),
         param(
             "gate",

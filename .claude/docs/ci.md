@@ -32,9 +32,11 @@ The CI rows, each a `mise run` of one task:
 - The hatchling build requirement is not an exact pin
 - The Jinja version the summary task declares diverges from the one `uv.lock` resolves
 - An action is pinned to two different commits in two homes
-- The label registry and `release.yml` disagree in either direction, or a hex is malformed or shared by two labels
+- The label registry and `release.yml` disagree in either direction, or a registry label sits in more than one category
+- The registry carries a key beside its rows, a row leaves out its name, description, or color, a row carries a further key, or a color is not six lowercase hex digits
+- Two labels share a name or a color
 - The label table in `.github/CONTRIBUTING.md` diverges from the registry
-- A workflow ends on no gate job, a gate job does not wait for every other job, or a required check names no gate job
+- A workflow ends on no gate job, a gate job sets no name or does not wait for every other job, or a required check names no gate job
 - A job other than a gate, or a step inside a composite action, writes to the step summary
 - An action manifest carries a YAML anchor, which the runner's manifest parser rejects
 - A task fails `mise tasks validate`
