@@ -1,0 +1,91 @@
+"""
+Pins what the palette's record guarantees, meaning that each description
+documents its own field, that a malformed palette is refused, and that every
+color is reachable by one name.
+"""
+
+from pydantic import ValidationError
+from pytest   import mark, param, raises
+
+from tidemark.identity.schemas import Palette, Step
+
+
+def test_each_step_description_sits_on_its_own_field():
+    """
+    Asserts each description names the field it documents, because the
+    formatter reorders a record's fields without moving the attribute
+    docstrings beneath them, which would publish each description under
+    another field's name.
+    """
+    described = {name: field.description for name, field in Step.model_fields.items()}
+
+    assert "color of the step" in described["hex"]
+    assert "percentage" in described["share"]
+    assert "darkens" in described["toward"]
+
+
+@mark.parametrize(
+    "edit, message",
+    [
+        param(
+            {"hues": {"toronto": "#5069AD"}},
+            "String should match",
+            id = "uppercase-hex"
+        ),
+        param(
+            {"hues": {"toronto": "5069ad"}},
+            "String should match",
+            id = "hex-without-hash"
+        ),
+        param({"ramps": {"indigo": {}}}, "no color is named indigo", id="unknown-base"),
+        param(
+            {"ramps": {"toronto": {"mid": {"hex": "#7c91c4", "share": 100, "toward": "white"}}}},
+            "less than 100",
+            id = "share-out-of-range"
+        ),
+        param(
+            {"ramps": {"toronto": {"mid": {"hex": "#7c91c4", "share": 27, "toward": "gray"}}}},
+            "'black' or 'white'",
+            id = "unknown-end-color"
+        ),
+        param(
+            {"ramps": {"toronto": {"mid": {"share": 27, "toward": "white"}}}},
+            "Field required",
+            id = "step-without-its-color"
+        )
+    ]
+)
+def test_a_malformed_palette_is_refused(edit: dict[str, object], message: str):
+    """
+    Asserts that one drifted field makes the palette refuse to validate,
+    naming the rule the field broke.
+    """
+    with raises(ValidationError, match=message):
+        Palette.model_validate(Palette.shipped().model_dump() | edit)
+
+
+def test_every_color_is_reachable_by_one_name():
+    """
+    Asserts `colors` holds each hue and neutral under its own name and each
+    ramp step under its color's name joined to its own.
+    """
+    palette = Palette.shipped()
+    colors  = palette.colors
+
+    assert colors["toronto"] == palette.hues["toronto"]
+    assert colors["ground"] == palette.neutrals["ground"]
+    assert colors["toronto-deep"] == palette.ramps["toronto"]["deep"].hex
+    assert len(colors) == len(palette.hues) + len(palette.neutrals) + sum(
+        map(len, palette.ramps.values())
+    )
+
+
+def test_the_palette_leads_with_toronto():
+    """
+    Asserts the brand ramp mixes from Toronto, the lead color every surface
+    wires its brand tokens to.
+    """
+    palette = Palette.shipped()
+
+    assert palette.hues["toronto"] == "#5069ad"
+    assert "toronto" in palette.ramps

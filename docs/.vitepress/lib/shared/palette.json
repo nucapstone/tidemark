@@ -1,0 +1,61 @@
+{
+  "hues": {
+    "apricot": "#e8876f",
+    "cashmere": "#e3c3a3",
+    "celadon": "#8cc5a3",
+    "chambray": "#7db3e0",
+    "eureka": "#e8c840",
+    "seacaller": "#4b8488",
+    "toronto": "#5069ad",
+    "ube": "#8a80cb"
+  },
+  "neutrals": {
+    "dark": "#1a1a1a",
+    "grid": "#535353",
+    "ground": "#f2f1ee",
+    "muted": "#999999"
+  },
+  "ramps": {
+    "dark": {
+      "lift": {
+        "hex": "#232323",
+        "share": 5,
+        "toward": "white"
+      },
+      "sink": {
+        "hex": "#0e0e0e",
+        "share": 25,
+        "toward": "black"
+      }
+    },
+    "ground": {
+      "lift": {
+        "hex": "#f8f8f6",
+        "share": 50,
+        "toward": "white"
+      }
+    },
+    "toronto": {
+      "deep": {
+        "hex": "#37497b",
+        "share": 22,
+        "toward": "black"
+      },
+      "mid": {
+        "hex": "#7c91c4",
+        "share": 27,
+        "toward": "white"
+      },
+      "night": {
+        "hex": "#1f2a4b",
+        "share": 45,
+        "toward": "black"
+      },
+      "pale": {
+        "hex": "#9babd3",
+        "share": 45,
+        "toward": "white"
+      }
+    }
+  }
+}
