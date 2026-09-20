@@ -91,7 +91,7 @@ def erddap_dataset(
     longitude  : float = -69.8148
 ) -> ErddapDataset:
     """
-    Poses one row of the ERDDAP's `allDatasets` table.
+    Builds one row of the ERDDAP's `allDatasets` table.
 
     Returns:
         The record that reads such a row, positioned at Bath unless a
@@ -110,7 +110,7 @@ def erddap_dataset(
 
 def coops_listing(*stations: tuple[str, str]) -> Answered:
     """
-    Poses the CO-OPS station listing.
+    Builds the station listing CO-OPS answers with.
 
     Returns:
         That listing, carrying each `(identifier, state)` pair.
@@ -129,7 +129,7 @@ def coops_station(
     removed    : str   = ""
 ) -> Answered:
     """
-    Poses the CO-OPS single-station response.
+    Builds the single-station response CO-OPS answers with.
 
     Returns:
         That response, omitting the details block `expand` folds in
@@ -152,7 +152,7 @@ def coops_station(
 
 def erddap_info(datum: str | None = "NAVD88") -> Answered:
     """
-    Poses the information table an ERDDAP keeps for one dataset.
+    Builds the information table an ERDDAP keeps for one dataset.
 
     Returns:
         That table, naming `datum` as the datum its water level sits on,
@@ -185,7 +185,7 @@ def hohonu_page(
     sensors   : Sequence[dict[str, str]] = ()
 ) -> Answered:
     """
-    Poses the page the Hohonu dashboard renders.
+    Builds the page the Hohonu dashboard renders.
 
     Returns:
         That page, carrying no `__NEXT_DATA__` element where `embedded`

@@ -7,7 +7,9 @@ blocks or reports how far each has drifted from what the generators produce
 now.
 """
 
+from abc        import ABC, abstractmethod
 from difflib    import unified_diff
+from functools  import cached_property
 from pathlib    import Path
 from pydantic   import BaseModel
 from subprocess import check_output
@@ -33,7 +35,7 @@ class Spliced(NamedTuple):
     rest  : str
 
 
-class Page(BaseModel, extra="forbid"):
+class Page(BaseModel, ABC, extra="forbid"):
     """
     One page under `docs/` holding a generated block between a pair of
     Markdown comment markers.
@@ -83,21 +85,32 @@ class Page(BaseModel, extra="forbid"):
         if (pieces := self.pieces) is None:
             return [self.unpaired]
 
-        rendered = self.generated().strip()
-
-        if pieces.block == f"\n{rendered}\n":
+        if pieces.block == self.filled:
             return []
 
         return list(
             unified_diff(
                 pieces.block.strip().splitlines(),
-                rendered.splitlines(),
+                self.rendered.splitlines(),
                 fromfile = "committed",
                 lineterm = "",
                 n        = 0,
                 tofile   = "live"
             )
         ) or [f"{self.path} differs only in the blank lines around its block"]
+
+    @property
+    def filled(self) -> str:
+        """
+        Renders the text that sits between a page's two markers when nothing
+        has drifted.
+
+        Returns:
+            The generator's answer with one newline before it and one
+            after, which is both the text a rewrite writes and the text a
+            check compares the committed block against.
+        """
+        return f"\n{self.rendered}\n"
 
     @property
     def line(self) -> int:
@@ -141,7 +154,20 @@ class Page(BaseModel, extra="forbid"):
         if not (opener and closer):
             return None
 
-        return Spliced(head + opener, block, closer + tail)
+        return Spliced(above=head + opener, block=block, rest=closer + tail)
+
+    @cached_property
+    def rendered(self) -> str:
+        """
+        Renders this page's answer once and keeps it, so reading this
+        property a second time returns the first answer rather than running
+        the generator again.
+
+        Returns:
+            The generator's answer, with the blank lines above and below it
+            removed.
+        """
+        return self.generated().strip()
 
     @property
     def unpaired(self) -> str:
@@ -155,7 +181,7 @@ class Page(BaseModel, extra="forbid"):
         return f"{self.path} carries no {self.opens} and {self.closes} pair"
 
     @classmethod
-    def every(cls) -> list["Page"]:
+    def every(cls) -> list[Page]:
         """
         Gathers one instance of every page a render rewrites.
 
@@ -167,15 +193,15 @@ class Page(BaseModel, extra="forbid"):
         return [Commands(), Tasks()]
 
     @classmethod
+    @abstractmethod
     def generated(cls) -> str:
         """
         Renders what this page's generated block should hold.
 
-        Raises:
-            NotImplementedError: Always, since each subclass renders its
-                                 own answer.
+        Returns:
+            The text that belongs between this page's two markers, which
+            each subclass reads from the generator that owns its answer.
         """
-        raise NotImplementedError
 
     def write(self):
         """
@@ -190,7 +216,7 @@ class Page(BaseModel, extra="forbid"):
             raise ValueError(self.unpaired)
 
         self.path.write_text(
-            f"{pieces.above}\n{self.generated().strip()}\n{pieces.rest}",
+            f"{pieces.above}{self.filled}{pieces.rest}",
             encoding = "utf-8"
         )
 
@@ -211,18 +237,24 @@ class Commands(Page):
         Renders every subcommand the app registers, one heading level below
         the page section the block sits in.
 
+        Two behaviors of cyclopts shape this render:
+
+        - It decides whether to render the app's usage block from how deep
+          `app_stack` is, so a render asked for while a subcommand is
+          running describes the app as a subcommand and drops that block.
+          Reading from the root frame alone renders one text either way.
+        - It renders the table-of-contents heading two levels deep whatever
+          heading level it is given, which would otherwise file every
+          subcommand under that heading rather than under the app.
+
         Returns:
-            The block cyclopts renders, its table-of-contents heading
-            moved down to sit beside the subcommand headings.
+            The block cyclopts renders, its table-of-contents heading moved
+            down to sit beside the subcommand headings.
         """
         # The app is imported here rather than at the top because
         # `tidemark.cli` imports the module that reads this one.
         from tidemark.cli import app
 
-        # cyclopts decides whether to render the app's usage block from how
-        # deep `app_stack` is, so a render asked for while a subcommand is
-        # running describes the app as a subcommand and drops that block.
-        # Reading from the root frame alone renders one text either way.
         depth               = 3
         running             = app.app_stack.stack
         app.app_stack.stack = running[:1]
@@ -232,9 +264,6 @@ class Commands(Page):
         finally:
             app.app_stack.stack = running
 
-        # cyclopts renders the table-of-contents heading two levels deep
-        # whatever heading level it is given, which would otherwise file
-        # every subcommand under that heading rather than under the app.
         return rendered.replace(
             "## Table of Contents",
             f"{'#' * (depth + 1)} Table of Contents"

@@ -4,8 +4,9 @@ scratch copy of the files it reads with one of them drifted.
 """
 
 from collections.abc import Callable
+from common.files    import rewritten
 from pathlib         import Path
-from pytest          import Config, MonkeyPatch, fixture, mark, param
+from pytest          import Config, fixture, mark, param
 from re              import subn
 from shutil          import copy, copytree
 from types           import ModuleType
@@ -22,20 +23,22 @@ def audit(load_task: Callable[[str], ModuleType]) -> ModuleType:
 
 
 @fixture
-def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path:
+def tree(pytestconfig: Config, trusted: Path) -> Path:
     """
-    Copies every file the audit reads into a scratch directory, marks the
-    directory trusted for mise, and enters it.
+    Copies every file the audit reads into the temporary directory the
+    `trusted` fixture entered.
+
+    Returns:
+        That directory.
     """
     root = pytestconfig.rootpath
     for name in (".github", ".mise/tasks", "docs"):
-        copytree(root / name, tmp_path / name)
+        copytree(root / name, trusted / name)
     for name in ("CITATION.cff", "LICENSE.md", "pyproject.toml"):
-        copy(root / name, tmp_path)
-    copy(root / ".mise" / "config.toml", tmp_path / ".mise")
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
-    return tmp_path
+        copy(root / name, trusted)
+    copy(root / ".mise" / "config.toml", trusted / ".mise")
+
+    return trusted
 
 
 @mark.parametrize(
@@ -206,13 +209,10 @@ def test_a_drifted_page_is_annotated_to_its_opening_marker(
     line its opening marker sits on, which is what puts the finding beside
     the block in a pull request.
     """
-    target = tree / "docs/tasks.md"
-    target.write_text(
-        target.read_text(encoding="utf-8").replace(
-            "Run the full local CI sweep",
-            "Run it"
-        ),
-        encoding = "utf-8"
+    rewritten(
+        tree / "docs/tasks.md",
+        after  = "Run it",
+        before = "Run the full local CI sweep"
     )
 
     assert f"file=docs/tasks.md,line={Tasks().line}" in "\n".join(audit.pages())

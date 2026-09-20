@@ -7,7 +7,8 @@ network call, `checkout` returns the root the hooks resolve a written file
 against, `data` points a `Store` at a directory the test owns, `load_task`
 imports a task script as a module, `scratch` returns a directory outside
 every checkout, `shipped` points `stations.csv` at a copy the test owns,
-`snapshot` pins an expected output as a plain file under `fixtures/`, and
+`snapshot` pins an expected output as a plain file under `fixtures/`,
+`trusted` enters a temporary directory and marks it trusted for mise, and
 `workspace` points the hooks' parent-level rules at a directory the test
 owns.
 
@@ -60,9 +61,8 @@ class PlainFile(SingleFileSnapshotExtension):
 @fixture
 def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
     """
-    Hands a test the means to answer a record's requests without one
-    reaching a service, undone when the test ends so no patch reaches the
-    next one.
+    Answers a record's requests without any of them reaching a service,
+    undone when the test ends so no patch reaches the next one.
 
     Returns:
         A function pointing a record's session at a stand-in that returns
@@ -163,8 +163,8 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
 @fixture
 def load_task(pytestconfig: Config) -> Callable[[str], ModuleType]:
     """
-    Hands a test the means to import a task script as a module, so it calls
-    that script's checks directly.
+    Imports a task script as a module, so a test calls that script's checks
+    directly.
 
     Returns:
         A loader taking a path under the worktree root.
@@ -200,6 +200,26 @@ def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
     Routes every snapshot through the plain-file extension.
     """
     return snapshot.use_extension(PlainFile)
+
+
+@fixture
+def trusted(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Enters `tmp_path` and marks it trusted for mise.
+
+    mise reads its own configuration from the home directory the operating
+    system reports rather than from `HOME`, so a task list rendered inside
+    a worktree picks up whatever the developer has configured, however
+    thoroughly the suite clears the environment. A task list rendered from
+    here reads only the tasks a fixture copied in beside it.
+
+    Returns:
+        That directory.
+    """
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
+
+    return tmp_path
 
 
 @fixture

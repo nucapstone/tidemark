@@ -47,7 +47,8 @@ class Catalog(BaseModel, extra="forbid"):
     @property
     def low_cost(self) -> StationFrame:
         """
-        Narrows the table to the gauges a survey places.
+        Narrows the table to the gauges whose sensor elevation comes from
+        a survey.
 
         Returns:
             The gauges whose sensor elevation a survey establishes, which
@@ -58,7 +59,8 @@ class Catalog(BaseModel, extra="forbid"):
     @property
     def reference(self) -> StationFrame:
         """
-        Narrows the table to the gauges an agency has already placed.
+        Narrows the table to the gauges whose vertical reference an agency
+        has already established.
 
         Returns:
             The gauges whose vertical reference an agency established,

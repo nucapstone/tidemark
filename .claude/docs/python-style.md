@@ -102,7 +102,7 @@ The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the 
 | One `App` | `app = App(...)` in `cli/__init__.py` is the whole interface, and `[project.scripts]` points `tidemark` at `tidemark.cli:app` |
 | A stage is a command | A stage a reader reproduces from the command line is a typed function registered with `@app.command`, and a task under `.mise/tasks/` runs `uv run tidemark <verb> <noun>` rather than a bare script path |
 | The docstring is the help | cyclopts renders a command's docstring summary and its `Args` block as the help text, so the docstring follows `code-comments.md` and the help follows from it |
-| Names run verb then noun | `tidemark fetch swot`, `tidemark match passes`, with a command group per verb where several nouns share it, per `taxonomy.md` |
+| Names open on a lowercase verb | `tidemark catalog`, `tidemark render`, taking a noun argument where the verb needs one (*`tidemark fetch swot`, `tidemark match passes`*), with a command group per verb where several nouns share it, per `taxonomy.md` |
 | Parameters are typed | Every parameter carries a type hint the app parses from, with a `Path` for a file, a `pd.Timestamp` parsed from a string for an instant, and a `dataclass` for a bundle of run settings, so a reader sees the contract in the signature |
 | Output is plain | A command prints what a reader pastes into the next step and writes files only under `data/` and `docs/figures/`, leaving rich tables and progress display to a later decision once a stage runs long enough to need one |
 
@@ -137,7 +137,7 @@ A subpackage's work belongs on its objects, so a module holds class definitions 
 | Enum member | `SCREAMING_CASE` | `Datum.NAVD88` |
 | DataFrame | `df` or specific | `df`, `levels_df` |
 | Dataset | Specific | `swath`, `granule` |
-| Subcommand | One verb, then its noun | `tidemark fetch swot` |
+| Subcommand | One lowercase verb, then a noun where the verb needs one | `tidemark render`, `tidemark fetch swot` |
 
 The judgment calls beyond the casing:
 

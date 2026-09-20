@@ -19,7 +19,7 @@ The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite m
 
 ## Reproducing the Work
 
-Every stage runs from the command line. [The Command Line](commands.md) names each `tidemark` subcommand, what it does, and what each of its parameters accepts, and [Every Task](tasks.md) names each `mise` task the development loop runs. Both pages are rendered from the code itself, so each one says what the installed command and the task tree say.
+Every stage runs from the command line. [The Command Line](commands.md) names each `tidemark` subcommand, what it does, and what each of its parameters accepts, and [Every Task](tasks.md) names each `mise` task the development loop runs. Each page is written by hand around one block the code regenerates, so the reference on it says what the installed command and the task tree say.
 
 ## The Team
 

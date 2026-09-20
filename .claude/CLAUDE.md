@@ -362,6 +362,8 @@ Each worktree is the repository:
 ├── docs/               The public-facing site, plain Markdown written for GitHub Pages
 │   ├── index.md        The front page
 │   ├── data.md         Where each part of the station catalog comes from
+│   ├── commands.md     Every tidemark subcommand, around a block cyclopts renders
+│   ├── tasks.md        Every mise task, around a block mise renders
 │   ├── assets/         logo.svg and badges/ (python · coverage · docs)
 │   └── figures/        The committed figures the pages and the report embed
 ├── src/tidemark/       A namespace package holding nothing at its root, one subpackage
@@ -370,8 +372,8 @@ Each worktree is the repository:
 │                       and splitting by role inside, so schemas.py holds that
 │                       subject's typed records and frames.py the pandera schema for
 │                       each table it writes
-├── tests/              A mirror of src/tidemark/, so cli/, gauges/, and storage/ each
-│                       hold one module per module under test, with conftest.py, the
+├── tests/              A mirror of src/tidemark/, so cli/, docs/, gauges/, and storage/
+│                       each hold one module per module under test, with conftest.py, the
 │                       shared helpers under common/, isolation.py, the task tests
 │                       under tasks/, hooks/ holding one module per hook, and each
 │                       package's own fixtures/ beside it
@@ -407,7 +409,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 
 | **Alias** | **Task** | **What It Does** |
 |---|---|---|
-| `mise audit` | `repo:audit` | Pin parity, the label registry, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task invokes, locked against `uv.lock` or read from a script's inline metadata |
+| `mise audit` | `repo:audit` | Pin parity, the label registry, the ruleset gate, manifest hygiene, task validity, the rendered reference pages under `docs/`, and an exact sync on every `uv run` a task invokes, locked against `uv.lock` or read from a script's inline metadata |
 | `mise check` | `py:check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
 | `mise ci` | `repo:ci` | The full local sweep, depending on `lock:check`, `py:check`, `py:coverage`, and `repo:audit` |
 | `mise coverage` | `py:coverage` | The suite under coverage, failing below the 95% `fail_under` target and forwarding any further arguments |

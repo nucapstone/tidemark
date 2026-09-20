@@ -123,7 +123,7 @@ class Fetched(BaseModel, extra="ignore"):
     @classmethod
     def payload(cls, response: Response) -> dict[str, object]:
         """
-        Reads the values the record fills its fields from.
+        Reads the values that fill the record's fields.
 
         Returns:
             The JSON the response carries, which is what most services

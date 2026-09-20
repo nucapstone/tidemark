@@ -79,7 +79,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 | `py:format` | `mise format` | `prose format` over the paths `py:check` reads, forwarding flags such as `--diff` |
 | `py:test` | `mise test` | The suite, forwarding any further arguments to pytest |
 | `py:total` | `mise total` | Prints the last coverage run's project total as the whole number the README badge reads |
-| `repo:audit` | `mise audit` | The parity, registry, gate, manifest, and task checks |
+| `repo:audit` | `mise audit` | The parity, registry, gate, manifest, task, and rendered-page checks |
 | `repo:ci` | `mise ci` | `lock:check`, `py:check`, `py:coverage`, and `repo:audit` |
 
 - Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and points uv at the pinned interpreter only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv sync` builds the environment on a uv-managed interpreter and a bare `uv run pytest` writes `.hypothesis/` and `__pycache__/` beside the source

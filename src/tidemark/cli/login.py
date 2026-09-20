@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 def console() -> Console:
     """
-    Reaches the console the app writes errors through, importing the app
+    Returns the console the app writes errors through, importing the app
     here because the app imports this module to register the command.
 
     Returns:

@@ -4,6 +4,7 @@ under `--check`, and the status each mode exits with.
 """
 
 from common.cli       import invoke
+from common.files     import rewritten
 from pathlib          import Path
 from pytest           import CaptureFixture, MonkeyPatch, fixture, mark
 from syrupy.assertion import SnapshotAssertion
@@ -17,11 +18,20 @@ def rendering(monkeypatch: MonkeyPatch, tmp_path: Path) -> list[Page]:
     Points every page a render rewrites at a file inside `tmp_path` carrying
     its marker pair with nothing between them.
 
+    The task list here is a fixed string rather than a real render, because
+    mise reads its configuration from the home directory the operating
+    system reports rather than from `HOME`. The `trusted` fixture in
+    `tests/conftest.py` handles that for the tests that do render the real
+    list.
+
     Returns:
         Those pages, in the order the render walks them.
     """
     monkeypatch.chdir(tmp_path)
-    pages = [Commands(path=Path("commands.md")), Tasks(path=Path("tasks.md"))]
+    pages = [
+        page.model_copy(update={"path": Path(page.path.name)})
+        for page in Page.every()
+    ]
 
     for page in pages:
         page.path.write_text(
@@ -29,10 +39,6 @@ def rendering(monkeypatch: MonkeyPatch, tmp_path: Path) -> list[Page]:
             encoding = "utf-8"
         )
 
-    # mise reads its own configuration from the home directory the operating
-    # system reports rather than from `HOME`, so rendering the task list here
-    # would read the developer's configuration. `tests/tasks/audit.py` covers
-    # that generator from a scratch directory instead.
     monkeypatch.setattr(Page, "every", classmethod(lambda cls: pages))
     monkeypatch.setattr(Tasks, "generated", classmethod(lambda cls: "the task list"))
 
@@ -48,20 +54,23 @@ def test_a_clean_check_says_every_page_is_current(
     generators render says so rather than printing nothing.
     """
     invoke("render")
+    invoke("render", "--check")
 
-    assert invoke("render", "--check").code == 0
     assert "Every page is current" in capsys.readouterr().out
 
 
-def test_render_check_writes_no_page(rendering: list[Page]):
+def test_render_check_reports_a_page_missing_its_markers(
+    capsys    : CaptureFixture,
+    rendering : list[Page]
+):
     """
-    Asserts that `--check` reports drift without touching any page, so
-    running it against a stale page leaves that page stale.
+    Asserts that a check run over a page carrying no marker pair names the
+    pair and exits 1, rather than raising the way a rewrite would.
     """
-    before = [page.path.read_bytes() for page in rendering]
+    rendering[0].path.write_text("No markers here.\n", encoding="utf-8")
 
     assert invoke("render", "--check").code == 1
-    assert [page.path.read_bytes() for page in rendering] == before
+    assert "carries no" in capsys.readouterr().out
 
 
 @mark.parametrize(
@@ -81,15 +90,20 @@ def test_render_check_exits_on_whether_the_pages_are_current(
     invoke("render")
 
     if stale:
-        rendering[0].path.write_text(
-            rendering[0].path.read_text(encoding="utf-8").replace(
-                "Table of Contents",
-                "Contents"
-            ),
-            encoding = "utf-8"
-        )
+        rewritten(rendering[0].path, after="Contents", before="Table of Contents")
 
     assert invoke("render", "--check").code == expected
+
+
+def test_render_check_writes_no_page(rendering: list[Page]):
+    """
+    Asserts that `--check` reports drift without touching any page, so
+    running it against a stale page leaves that page stale.
+    """
+    before = [page.path.read_bytes() for page in rendering]
+
+    assert invoke("render", "--check").code == 1
+    assert [page.path.read_bytes() for page in rendering] == before
 
 
 def test_render_fills_every_page_and_names_each_one(rendering: list[Page]):

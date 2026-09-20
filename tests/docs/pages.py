@@ -4,10 +4,11 @@ generated block out of the prose around it, what it reports when that block
 no longer holds the rendered answer, and what a rewrite leaves behind.
 """
 
-from pathlib import Path
-from pytest  import Config, MonkeyPatch, fixture, mark, raises
-from shutil  import copytree
-from typing  import ClassVar
+from common.files import rewritten
+from pathlib      import Path
+from pytest       import Config, fixture, mark, raises
+from shutil       import copytree
+from typing       import ClassVar
 
 from tidemark.docs.pages import Commands, Page, Tasks
 
@@ -32,39 +33,44 @@ class Pinned(Page):
         return "the rendered answer"
 
 
+UNPAIRED_BODIES = mark.parametrize(
+    "body",
+    [
+        "Prose with no markers at all.\n",
+        "<!-- pinned -->\nAn opening marker and no closing one.\n",
+        "A closing marker and no opening one.\n<!-- /pinned -->\n"
+    ],
+    ids = ["neither", "opening-only", "closing-only"]
+)
+
+
 def test_every_page_names_the_reference_pages():
     """
     Asserts that the render, the drift check, and the repository audit all
     read the commands page and the tasks page from one list.
     """
-    assert [type(page) for page in Page.every()] == [Commands, Tasks]
-    assert [page.path  for page in Page.every()] == [
+    pages = Page.every()
+
+    assert [type(page) for page in pages] == [Commands, Tasks]
+    assert [page.path  for page in pages] == [
         Path("docs/commands.md"),
         Path("docs/tasks.md")
     ]
 
 
 @fixture
-def discoverable(
-    monkeypatch  : MonkeyPatch,
-    pytestconfig : Config,
-    tmp_path     : Path
-) -> Path:
+def discoverable(pytestconfig: Config, trusted: Path) -> Path:
     """
-    Copies the task tree into a scratch directory, marks that directory
-    trusted for mise, and enters it.
+    Copies the task tree into the temporary directory the `trusted` fixture
+    entered, so a render made from there reads the repository's own tasks
+    and nothing else.
 
-    mise reads its own configuration from the home directory the operating
-    system reports rather than from `HOME`, so a render run from the
-    worktree reads the developer's configuration however the suite isolates
-    the environment, whereas one run from here reads the repository's tasks
-    alone.
+    Returns:
+        That directory.
     """
-    copytree(pytestconfig.rootpath / ".mise/tasks", tmp_path / ".mise/tasks")
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
+    copytree(pytestconfig.rootpath / ".mise/tasks", trusted / ".mise/tasks")
 
-    return tmp_path
+    return trusted
 
 
 @fixture
@@ -76,39 +82,54 @@ def page(tmp_path: Path) -> Pinned:
     Returns:
         That page, pointed at a file inside `tmp_path`.
     """
-    written = tmp_path / "pinned.md"
-    written.write_text(
-        "\n".join(
-            [
-                "Prose above the block.", "", "<!-- pinned -->", "the rendered answer",
-                "<!-- /pinned -->", "", "Prose below the block.", ""
-            ]
-        ),
+    pinned = Pinned(path=tmp_path / "pinned.md")
+    pinned.path.write_text(
+        f"Prose above the block.\n\n{pinned.opens}\n{pinned.generated()}\n"
+        f"{pinned.closes}\n\nProse below the block.\n",
         encoding = "utf-8"
     )
 
-    return Pinned(path=written)
+    return pinned
 
 
-def test_rewriting_a_page_missing_its_markers_refuses(tmp_path: Path):
+@UNPAIRED_BODIES
+def test_rewriting_a_page_missing_its_markers_refuses(body: str, tmp_path: Path):
     """
-    Asserts that a rewrite refuses a page carrying no marker pair rather
-    than replacing the whole body, naming the pair the page needs.
+    Asserts that a rewrite refuses a page carrying fewer than both markers
+    rather than replacing the whole body. It names the pair the page needs
+    and leaves the file exactly as it stood.
     """
     written = tmp_path / "unpaired.md"
-    written.write_text("Prose with no markers at all.\n", encoding="utf-8")
+    written.write_text(body, encoding="utf-8")
 
     with raises(ValueError, match="carries no"):
         Pinned(path=written).write()
 
+    assert written.read_text(encoding="utf-8") == body
 
-def test_the_base_page_renders_nothing_of_its_own(tmp_path: Path):
+
+def test_every_task_group_carries_a_lead_in(pytestconfig: Config):
     """
-    Asserts that the base renders no answer, since each subclass names the
-    generator its own block comes from.
+    Asserts that the hand-written half of the tasks page introduces every
+    group mise discovers under `.mise/tasks/`, so a group added later
+    reaches the page's prose rather than only its generated block.
     """
-    with raises(NotImplementedError):
-        Page(path=tmp_path / "base.md").generated()
+    root     = pytestconfig.rootpath
+    groups   = [path for path in (root / ".mise/tasks").iterdir() if path.is_dir()]
+    page     = (root / "docs/tasks.md").read_text(encoding="utf-8")
+    lead_ins = page.partition("## The Groups")[2].partition("## Every Task")[0]
+
+    assert lead_ins.count("\n### ") == len(groups)
+
+
+def test_the_base_page_cannot_be_built(tmp_path: Path):
+    """
+    Asserts that the base cannot be built at all, since a page that names
+    neither a generator nor a marker has no answer to render and nowhere to
+    put one.
+    """
+    with raises(TypeError, match="abstract"):
+        Page(path=tmp_path / "base.md")
 
 
 def test_the_commands_block_nests_its_table_of_contents():
@@ -127,22 +148,19 @@ def test_the_tasks_block_names_a_task_from_each_group(discoverable: Path):
     """
     Asserts that the tasks block reaches every group mise discovers under
     `.mise/tasks/`, rather than one directory of it.
+
+    The groups are read from the copied task tree rather than listed here.
     """
+    groups = sorted(
+        path.name for path in (discoverable / ".mise/tasks").iterdir() if path.is_dir()
+    )
     rendered = Tasks.generated()
 
-    for task in ("data:catalog", "docs:render", "gha:cut", "lock:check", "py:test"):
-        assert f"`{task}`" in rendered
+    assert groups
+    assert [group for group in groups if f"`{group}:" not in rendered] == []
 
 
-@mark.parametrize(
-    "body",
-    [
-        "Prose with no markers at all.\n",
-        "<!-- pinned -->\nAn opening marker and no closing one.\n",
-        "A closing marker and no opening one.\n<!-- /pinned -->\n"
-    ],
-    ids = ["neither", "opening-only", "closing-only"]
-)
+@UNPAIRED_BODIES
 def test_a_page_missing_either_marker_reports_the_pair(body: str, tmp_path: Path):
     """
     Asserts that a page carrying fewer than both markers locates no block,
@@ -162,10 +180,7 @@ def stale(page: Pinned):
     Changes the page's block so it no longer matches what its generator
     renders.
     """
-    page.path.write_text(
-        page.path.read_text(encoding="utf-8").replace("the rendered", "a stale"),
-        encoding = "utf-8"
-    )
+    rewritten(page.path, after="a stale", before="the rendered")
 
 
 def test_a_page_holding_the_rendered_answer_reports_no_drift(page: Pinned):
@@ -219,12 +234,10 @@ def test_blank_lines_around_the_block_count_as_drift(page: Pinned):
     lines around its block reads as drifted, so a check that passes promises
     a rewrite would change nothing.
     """
-    page.path.write_text(
-        page.path.read_text(encoding="utf-8").replace(
-            "the rendered answer",
-            "\n\nthe rendered answer\n\n"
-        ),
-        encoding = "utf-8"
+    rewritten(
+        page.path,
+        after  = "\n\nthe rendered answer\n\n",
+        before = "the rendered answer"
     )
 
     assert page.drift == [

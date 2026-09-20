@@ -240,10 +240,10 @@ def pages() -> Iterator[str]:
     """
     for page in Page.every():
         if page.pieces is None:
-            yield annotation(file=str(page.path), line=page.line, message=page.unpaired)
+            yield annotation(file=page.path, line=page.line, message=page.unpaired)
         elif drifted := page.drift:
             yield annotation(
-                file    = str(page.path),
+                file    = page.path,
                 line    = page.line,
                 message = "the generated block is stale, so run "
                 f"mise run docs:render: {drifted}"
