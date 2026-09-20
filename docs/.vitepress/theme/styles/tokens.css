@@ -21,6 +21,8 @@
   --vp-button-brand-hover-bg  : var(--tm-toronto-deep);
 
   --vp-nav-logo-height        : 1.75rem;
+
+  --tm-glide                  : cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .dark {

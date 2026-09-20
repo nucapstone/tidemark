@@ -1,11 +1,11 @@
 import { defineConfig } from 'vitest/config'
 
-import { palettePlugin } from './lib/config/palette-plugin.ts'
+import { stylesheets } from './lib/config/stylesheets.ts'
 import { cacheDir }      from './lib/shared/paths.ts'
 
 export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
-  plugins  : [palettePlugin()],
+  plugins  : [stylesheets()],
 
   test: {
     expect              : { requireAssertions: true },

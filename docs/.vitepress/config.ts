@@ -2,10 +2,11 @@ import path from 'node:path'
 
 import { defineConfig } from 'vitepress'
 
-import { withFrontPage }               from './lib/config/front-page.ts'
+import { withPageData }                from './lib/config/page-data.ts'
 import { fontPreloads, siteHead }      from './lib/config/head.ts'
 import { buildNav, buildSidebar }      from './lib/config/navigation.ts'
-import { palettePlugin }               from './lib/config/palette-plugin.ts'
+import { stylesheets }                 from './lib/config/stylesheets.ts'
+import { markdownRules }               from './lib/markdown/rules.ts'
 import { PAGES_DIR, SITE_TITLE }       from './lib/shared/constants.ts'
 import { projectFacts }                from './lib/shared/manifest.ts'
 import { cacheDir, docsDir, pagesDir } from './lib/shared/paths.ts'
@@ -24,6 +25,8 @@ export default defineConfig({
   srcDir      : PAGES_DIR,
   title       : SITE_TITLE,
 
+  markdown: { config: markdownRules },
+
   sitemap: { hostname: homepage },
 
   themeConfig: {
@@ -34,13 +37,13 @@ export default defineConfig({
     siteTitle : false
   },
 
-  vite: { plugins: [palettePlugin()], publicDir: path.join(docs, 'public') },
+  vite: { plugins: [stylesheets()], publicDir: path.join(docs, 'public') },
 
   transformHead({ assets }) {
     return fontPreloads(assets)
   },
 
   transformPageData(page) {
-    return withFrontPage(page)
+    return withPageData(page)
   }
 })
