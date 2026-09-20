@@ -29,7 +29,7 @@ Whether the site adopts a static-site framework, and which one, is an open issue
 
 ## Citing a Study
 
-A claim resting on published research cites the study with a Markdown footnote, which GitHub renders in a file view, an issue, and a pull request. The kramdown renderer behind GitHub Pages renders it too, so a citation needs no framework. `.github/CONTRIBUTING.md` → Citing a Study owns the form and the steps for adding a study. A study read and set aside, or never read, is documented nowhere here, and a paper's PDF stays in the parent-level `docs/papers/` under its key rather than in the repository.
+A claim resting on published research cites the study with a Markdown footnote, which GitHub renders in a file view, an issue, and a pull request, and which the published site renders as well, so a citation needs no framework. `.github/CONTRIBUTING.md` → Citing a Study owns the form and the steps for adding a study. A study read and set aside, or never read, is documented nowhere here, and a paper's PDF stays in the parent-level `docs/papers/` under its key rather than in the repository.
 
 ## Structure Before Labels
 

@@ -362,6 +362,7 @@ Each worktree is the repository:
 ├── docs/               The public-facing site, plain Markdown written for GitHub Pages
 │   ├── index.md        The front page
 │   ├── data.md         Where each part of the station catalog comes from
+│   ├── references.bib  The studies the method draws on, each annotated and prioritized
 │   ├── assets/         logo.svg and badges/ (python · coverage · docs)
 │   └── figures/        The committed figures the pages and the report embed
 ├── src/tidemark/       A namespace package holding nothing at its root, one subpackage

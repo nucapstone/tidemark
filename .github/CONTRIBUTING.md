@@ -145,10 +145,10 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 ## 📚 Citing a Study
 
-When a sentence in an issue, a pull request, a comment, the README, or a page under `docs/` rests on a published study, it gets a footnote named after that study's key in `docs/references.bib`. GitHub numbers footnotes in the order they appear on a page, so readers never see the key itself, and two branches that add citations to the same page never give one label to two different studies. The footnote marker goes right after the claim, and its definition, written once per page, is the full citation:
+When a sentence in an issue, a pull request, a comment, the README, or a page under `docs/` rests on a published study, it gets a footnote named after that study's key in `docs/references.bib`. Neither renderer shows the key itself, so two branches adding citations to one page never give a single label to two different studies. The definitions are written in the order their claims first appear, which keeps the source reading the way the page does, since GitHub and the published site both number a footnote from its first reference and neither one reads the order the definitions sit in. The footnote marker goes right after the claim, and its definition, written once per page, is the full citation:
 
 ```markdown
-The per-pass difference near a coastal gauge is measured in decimeters[^lichtman2025].
+Against the water level gauges around the Severn Estuary, SWOT's water levels showed a root mean square difference of 0.14 m[^lichtman2025].
 
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 ```
@@ -160,17 +160,20 @@ The citation takes each part from the study's BibTeX entry:
 | Authors | `Surname` for one author, `Surname & Surname` for two, or `Surname et al.` for three or more |
 | Year | The year, followed by a period |
 | Title | Title case inside double quotes, followed by a period unless the title ends in its own question mark or exclamation mark |
-| Journal | Italics, with `Volume(Issue): Pages` or the article number, leaving out `(Issue)` where the entry has no `number` and writing a page range with an en dash (*`393–402`* for the entry's `393--402`), because GitHub shows two hyphens as they are |
-| Link | The DOI inside angle brackets, `<https://doi.org/…>`, the one form that both GitHub and the kramdown renderer behind GitHub Pages turn into a link |
+| Journal | Italics, with `Volume(Issue): Pages` or the article number, leaving out `(Issue)` where the entry has no `number` and writing a range of pages or of issues with an en dash (*`393–402` for the entry's `393--402`*), because GitHub shows two hyphens as they are |
+| Link | The DOI inside angle brackets, `<https://doi.org/…>`, which GitHub and the published site both turn into a link, as each does for a bare URL |
 
 A study is added to `docs/references.bib` only after someone on the team has read it in full and found that it can guide the method:
 
 1. Request the study's BibTeX from Crossref with `curl -sL -H "Accept: application/x-bibtex" https://doi.org/<doi>`.
-2. Save the entry in its alphabetical place under the key `<surname><year>`, built from the first author's surname in lowercase letters with accents, spaces, and punctuation removed (*`gomezenri2026` for Gómez-Enri*).
+2. Save the entry in its alphabetical place under the key `<surname><year>`, built from the first author's surname in lowercase letters with accents, spaces, and punctuation removed (*`gomezenri2026` for Gómez-Enri*). A second study by the same first author in the same year adds a `b` to its key, and the key already in the file stays as it is, since issues, pull requests, and pages already cite it.
 3. Keep only the `author`, `title`, `journal`, `year`, `volume`, `number`, `pages`, and `doi` fields, written the way the entries already there write them.
-4. Wrap the title in a second pair of braces so BibTeX keeps its capitals, and take the page range or article number from the paper itself, since Crossref leaves `pages` out for some journals and gives the article's page count instead of its number for others.
-5. Add an `annote` explaining what the study did, how similar it is to *Tidemark*, and how much it can guide our method.
-6. Add a `priority` marking how strongly the study should shape the method, using the three values the JabRef reference manager defines for that field, `prio1` for high, `prio2` for medium, and `prio3` for low.
+4. Write the title in title case, since Crossref returns some titles in sentence case, and put braces around only the words whose capitals carry meaning (*`{SWOT}`, `{Bass Strait}`*), so a citation style can set the rest of the title in its own case.
+5. Take the page range or article number from the paper itself, since Crossref leaves `pages` out for some journals and gives the article's page count instead of its number for others.
+6. Add an `annote` explaining what the study did, how similar it is to *Tidemark*, and how much it can guide our method.
+7. Add a `priority` marking how strongly the study should shape the method, using the three values the JabRef reference manager defines for that field, `prio1` for high, `prio2` for medium, and `prio3` for low.
+
+The file is UTF-8, so an author's name keeps its accents as the paper prints them, and a LaTeX document reads the file through biber, since the older `bibtex` program sorts and abbreviates accented names incorrectly.
 
 ---
 

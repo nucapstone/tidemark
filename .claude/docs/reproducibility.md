@@ -25,8 +25,9 @@ tidemark/
 ├── pyproject.toml      The manifest, the dev group, and the tool tables
 ├── uv.lock             The locked resolution a reader's uv sync installs
 ├── data/               Fetched and stakeholder-provided inputs, gitignored past its .gitkeep
-├── docs/               The pages written for GitHub Pages, the badge and logo assets, and
-│                       under figures/ the committed PNGs the pages and the report embed
+├── docs/               The pages written for GitHub Pages, the annotated bibliography, the
+│                       badge and logo assets, and under figures/ the committed PNGs the
+│                       pages and the report embed
 ├── src/tidemark/       The namespace package, one subpackage per pipeline stage as each lands
 └── tests/              The suite, its conftest and common/ helpers, and its fixtures/
 ```
