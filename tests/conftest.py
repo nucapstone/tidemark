@@ -211,7 +211,8 @@ def trusted(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     so mise stops counting the developer's own `~/.config/mise/config.toml`
     as its global config, meets it again on the path it walks up from a
     worktree, and stops there rather than rendering anything. Entering
-    `tmp_path` keeps that walk inside a directory the test owns.
+    `tmp_path` starts that walk outside the developer's home directory, so
+    it never meets that file.
 
     Returns:
         That directory.
