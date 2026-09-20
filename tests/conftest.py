@@ -207,11 +207,11 @@ def trusted(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     """
     Enters `tmp_path`, marks it trusted for mise, and roots `Store` there.
 
-    A task list rendered inside a worktree reaches the developer's own
-    `~/.config/mise/config.toml`, because that file sits on the path mise
-    walks up from the working directory and mise reads it there as one more
-    project config. Rendering from here instead reaches only the tasks a
-    fixture copied in beside it.
+    The autouse `environment` fixture points `HOME` at an empty directory,
+    so mise stops counting the developer's own `~/.config/mise/config.toml`
+    as its global config, meets it again on the path it walks up from a
+    worktree, and stops there rather than rendering anything. Entering
+    `tmp_path` keeps that walk inside a directory the test owns.
 
     Returns:
         That directory.

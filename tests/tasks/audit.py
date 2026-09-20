@@ -26,7 +26,8 @@ def audit(load_task: Callable[[str], ModuleType]) -> ModuleType:
 def tree(pytestconfig: Config, trusted: Path) -> Path:
     """
     Copies every file the audit reads into the temporary directory the
-    `trusted` fixture entered.
+    `trusted` fixture entered, taking each reference page on its own rather
+    than the whole of `docs/`.
 
     Returns:
         That directory.
@@ -38,8 +39,6 @@ def tree(pytestconfig: Config, trusted: Path) -> Path:
         copy(root / name, trusted)
     copy(root / ".mise" / "config.toml", trusted / ".mise")
 
-    # Only each reference page, since `docs/` also holds the site's own
-    # dependencies once the build lands.
     for page in Page.every():
         (trusted / page.relative).parent.mkdir(exist_ok=True, parents=True)
         copy(root / page.relative, trusted / page.relative)

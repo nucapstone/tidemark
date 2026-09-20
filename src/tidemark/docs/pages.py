@@ -1,10 +1,9 @@
 """
 Rewrites the generated block each reference page under `docs/` carries,
-so the page listing every `tidemark` subcommand and the page listing every
-`mise` task are both regenerated from the code rather than kept in step
-by hand. `tidemark render`, which the `docs:render` task runs, writes both
-blocks or reports how far each has drifted from what the generators produce
-now.
+meaning the page listing every `tidemark` subcommand and the page listing
+every `mise` task. `tidemark render`, which the `docs:render` task runs,
+writes both blocks or reports how far each has drifted from what the
+generators produce now.
 """
 
 from abc           import ABC, abstractmethod

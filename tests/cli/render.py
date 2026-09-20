@@ -18,11 +18,12 @@ def rendering(monkeypatch: MonkeyPatch, tmp_path: Path) -> list[Page]:
     Points every page a render rewrites at a file inside `tmp_path` carrying
     its marker pair with nothing between them.
 
-    The task list here is a fixed string rather than a real render, because
-    a render from anywhere inside a worktree reaches the developer's own
-    `~/.config/mise/config.toml` on the path mise walks up. The `trusted`
-    fixture in `tests/conftest.py` handles that for the tests that do render
-    the real list.
+    The task list here is a fixed string rather than a real render,
+    because a render from inside a worktree stops on the developer's own
+    `~/.config/mise/config.toml`, which mise meets on the path it walks
+    up once the suite has repointed `HOME`. The `trusted` fixture in
+    `tests/conftest.py` handles that for the tests that render the real
+    list.
 
     Returns:
         Those pages, in the order the render walks them.
