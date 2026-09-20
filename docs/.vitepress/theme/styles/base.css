@@ -615,7 +615,7 @@
 
 /* The key names each mark in the mark's own color and, when a reader reaches for one,
    fills its panel with that mark's water until the sentence is uncovered. */
-.tm-key {
+.tm-chart-key {
   position       : absolute;
   right          : 0.7rem;
   bottom         : 0.7rem;
@@ -626,7 +626,7 @@
   gap            : 0.1rem;
 }
 
-.tm-key-row {
+.tm-chart-key-row {
   position        : relative;
   display         : flex;
   align-items     : center;
@@ -636,26 +636,26 @@
   border-radius   : 6px;
 }
 
-.tm-key-row.tr-anchor { --tm-stand : var(--tm-celadon-ink); }
+.tm-chart-key-row.tr-anchor { --tm-stand : var(--tm-celadon-ink); }
 
-.tm-key-row.tr-target { --tm-stand : var(--tm-apricot-ink); }
+.tm-chart-key-row.tr-target { --tm-stand : var(--tm-apricot-ink); }
 
-.dark .tm-key-row.tr-anchor { --tm-stand : var(--tm-celadon); }
+.dark .tm-chart-key-row.tr-anchor { --tm-stand : var(--tm-celadon); }
 
-.dark .tm-key-row.tr-target { --tm-stand : var(--tm-apricot); }
+.dark .tm-chart-key-row.tr-target { --tm-stand : var(--tm-apricot); }
 
-.tm-key-row:focus-visible {
+.tm-chart-key-row:focus-visible {
   outline        : 2px solid var(--tm-stand);
   outline-offset : 1px;
 }
 
-.tm-key-mark svg {
+.tm-chart-key-mark svg {
   display : block;
   width   : 18px;
   height  : 18px;
 }
 
-.tm-key-name {
+.tm-chart-key-name {
   font-family    : var(--vp-font-family-mono);
   font-size      : 0.625rem;
   letter-spacing : 0.13em;
@@ -664,7 +664,7 @@
   color          : var(--tm-stand);
 }
 
-.tm-key-panel {
+.tm-chart-key-panel {
   position       : absolute;
   right          : 0;
   bottom         : calc(100% + 0.45rem);
@@ -682,7 +682,7 @@
   transition     : opacity 200ms var(--tm-glide);
 }
 
-.tm-key-sea {
+.tm-chart-key-sea {
   position   : absolute;
   inset      : auto 0 0 0;
   height     : 0;
@@ -691,7 +691,7 @@
 }
 
 /* The crest rides the waterline up, scalloped so the level reads as water rather than as a fill. */
-.tm-key-sea::after {
+.tm-chart-key-sea::after {
   content    : "";
   position   : absolute;
   inset      : -5px 0 auto 0;
@@ -701,7 +701,7 @@
   mask       : radial-gradient(circle at 50% -1px, transparent 4.5px, #000 5px) 0 100% / 13px 6px repeat-x;
 }
 
-.tm-key-said {
+.tm-chart-key-said {
   position    : relative;
   display     : block;
   font-size   : 0.78rem;
@@ -711,19 +711,19 @@
   transition  : clip-path 700ms var(--tm-glide);
 }
 
-.tm-key-row:hover .tm-key-panel,
-.tm-key-row:focus-within .tm-key-panel { opacity : 1; transition-delay : 130ms; }
+.tm-chart-key-row:hover .tm-chart-key-panel,
+.tm-chart-key-row:focus-within .tm-chart-key-panel { opacity : 1; transition-delay : 130ms; }
 
-.tm-key-row:hover .tm-key-sea,
-.tm-key-row:focus-within .tm-key-sea { height : 100%; transition-delay : 130ms; }
+.tm-chart-key-row:hover .tm-chart-key-sea,
+.tm-chart-key-row:focus-within .tm-chart-key-sea { height : 100%; transition-delay : 130ms; }
 
-.tm-key-row:hover .tm-key-said,
-.tm-key-row:focus-within .tm-key-said { clip-path : inset(0 0 0 0); transition-delay : 130ms; }
+.tm-chart-key-row:hover .tm-chart-key-said,
+.tm-chart-key-row:focus-within .tm-chart-key-said { clip-path : inset(0 0 0 0); transition-delay : 130ms; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tm-key-panel,
-  .tm-key-sea,
-  .tm-key-said { transition-duration : 1ms; }
+  .tm-chart-key-panel,
+  .tm-chart-key-sea,
+  .tm-chart-key-said { transition-duration : 1ms; }
 }
 
 .tm-coast-plate svg {

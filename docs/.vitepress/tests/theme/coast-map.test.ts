@@ -62,7 +62,7 @@ const seated = (map: ReturnType<typeof mounted>): Record<string, string> =>
 
 /** One row of the key, found by the mark it names. */
 const keyed = (drawn: Rendered, mark: string): Rendered =>
-  through(drawn).find(node => (node.props?.class as string | undefined) === `tm-key-row tr-${mark}`)!
+  through(drawn).find(node => (node.props?.class as string | undefined) === `tm-chart-key-row tr-${mark}`)!
 
 const glyph = (mark: string): string =>
   through(keyed(mounted().draw(), mark))

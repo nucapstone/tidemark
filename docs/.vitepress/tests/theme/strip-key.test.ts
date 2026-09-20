@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { type VNode, isVNode }                             from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi }  from 'vitest'
 
@@ -121,5 +122,20 @@ describe('the sentence it writes', () => {
       .slice(0, READINGS.length)
       .map(node => String((node.props?.style as Record<string, string> | undefined)?.['--tm-write']))
     expect(paced).toStrictEqual(READINGS.map(reading => `${reading.says.length * 17}ms`))
+  })
+})
+
+/** Every key class one component names, which two components must never share. */
+const keyClasses = (from: string): Set<string> =>
+  new Set([...readFileSync(new URL(from, import.meta.url), 'utf8').matchAll(/tm-[a-z-]*key[a-z-]*/gu)]
+    .map(([found]) => found))
+
+describe('the classes the two keys carry', () => {
+  // A class both keys named would style each other's rows, which reads on the page as one
+  // key's sentences stacked on top of one another.
+  it('keeps the chart\u2019s key off every class the strip\u2019s key already owns', () => {
+    const strip = keyClasses('../../theme/components/strip-key.ts')
+    const chart = keyClasses('../../theme/components/coast-map.ts')
+    expect([...chart].filter(one => strip.has(one))).toStrictEqual([])
   })
 })

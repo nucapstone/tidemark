@@ -83,15 +83,15 @@ const standing = (station: Station): string => STANDING[station.anchor ? 'anchor
  * that mark's own water, and the sentence is uncovered by the level rising to
  * it, so the color a reader sees in the corner is the color on the coast.
  */
-const key = (): VNode => h('div', { class: 'tm-key' }, KEY.map(mark => h('div', {
-  class    : `tm-key-row ${of(mark.anchor ? 'anchor' : 'target')}`,
+const key = (): VNode => h('div', { class: 'tm-chart-key' }, KEY.map(mark => h('div', {
+  class    : `tm-chart-key-row ${of(mark.anchor ? 'anchor' : 'target')}`,
   tabindex : 0
 }, [
-  h('span', { class: 'tm-key-mark', innerHTML: keyMark(mark.anchor) }),
-  h('span', { class: 'tm-key-name' }, mark.name),
-  h('span', { class: 'tm-key-panel' }, [
-    h('i', { class: 'tm-key-sea' }),
-    h('span', { class: 'tm-key-said' }, mark.said)
+  h('span', { class: 'tm-chart-key-mark', innerHTML: keyMark(mark.anchor) }),
+  h('span', { class: 'tm-chart-key-name' }, mark.name),
+  h('span', { class: 'tm-chart-key-panel' }, [
+    h('i', { class: 'tm-chart-key-sea' }),
+    h('span', { class: 'tm-chart-key-said' }, mark.said)
   ])
 ])))
 
