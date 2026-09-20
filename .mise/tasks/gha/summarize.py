@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --exact --script
+#!/usr/bin/env -S uv run --exact --locked --script
 # MISE description = "Render a workflow step summary and exit with its gate verdict"
 # /// script
 # dependencies    = ["jinja2==3.1.6"]
@@ -11,8 +11,11 @@ one Jinja template per workflow from `.github/scripts/summaries/`.
 The one argument names the template, and the script renders it against
 `NEEDS`, the workflow's `needs` context read as JSON, so a summary can name
 any output a job it waited on declares. The script exits nonzero when any
-of those jobs ended in anything other than success, and each summary renders
-into `$GITHUB_STEP_SUMMARY` when it is set and to stdout otherwise.
+of those jobs ended in anything other than success, where a skipped job
+counts as passing only when the `changes` job reported that job's surface
+untouched, which is how `🌊 CI` skips the rows of a surface a pull request
+leaves alone. Each summary renders into `$GITHUB_STEP_SUMMARY` when it is
+set and to stdout otherwise.
 """
 
 from argparse   import ArgumentParser
@@ -42,8 +45,20 @@ def gate(workflow: str) -> int:
     otherwise prints it to stdout through `nullcontext()`.
     """
     needs     = from_json(environ["NEEDS"])
-    succeeded = all(job["result"] == "success" for job in needs.values())
-    summary   = Environment(
+    untouched = sorted(
+        surface
+        for surface, touched in (
+            needs.get("changes", {})
+                 .get("outputs", {})
+                 .items()
+        )
+        if touched == "false"
+    )
+    succeeded = all(
+        job["result"] == "success" or (job["result"] == "skipped" and name in untouched)
+        for name, job in needs.items()
+    )
+    summary = Environment(
         keep_trailing_newline = True,
         loader                = FileSystemLoader(".github/scripts/summaries"),
         lstrip_blocks         = True,
@@ -53,7 +68,8 @@ def gate(workflow: str) -> int:
         commit_link = commit_link(),
         needs       = needs,
         ref         = environ["REF"],
-        succeeded   = succeeded
+        succeeded   = succeeded,
+        untouched   = untouched
     )
 
     path = environ.get("GITHUB_STEP_SUMMARY")

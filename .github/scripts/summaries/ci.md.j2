@@ -1,2 +1,6 @@
 {% extends "base.md.j2" %}
 {% block workflow %}CI{% endblock %}
+{% block body %}{{ super() }}{% for surface in untouched %}
+
+The `{{ surface }}` rows were skipped, since the change touches no file they read.
+{% endfor %}{% endblock %}

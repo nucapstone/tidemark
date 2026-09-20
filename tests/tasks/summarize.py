@@ -39,6 +39,23 @@ def pages(build: str, deploy: str) -> dict:
     return jobs(build=build) | {"deploy": {"outputs": address, "result": deploy}}
 
 
+def surfaced(package: str, site: str, touched: set[str]) -> dict:
+    """
+    Returns the `needs` context of a `🌊 CI` run whose `package` and `site`
+    jobs finished with the results given, beside a `changes` job that
+    succeeded and reported the surfaces in `touched` as touched and the rest
+    as not.
+    """
+    return jobs(check="success", package=package, site=site) | {
+        "changes": {
+            "outputs" : {
+                surface: str(surface in touched).lower() for surface in ("package", "site")
+            },
+            "result"  : "success"
+        }
+    }
+
+
 @fixture
 def summarize(
     load_task    : Callable[[str], ModuleType],
@@ -74,6 +91,39 @@ def summarize(
             1,
             "❌ Run [`0123456`]",
             id = "ci-failed"
+        ),
+        param(
+            "ci",
+            surfaced("success", "skipped", {"package"}),
+            0,
+            "The `site` rows were skipped",
+            id = "ci-site-untouched"
+        ),
+        param(
+            "ci",
+            surfaced("skipped", "success", {"site"}),
+            0,
+            "The `package` rows were skipped",
+            id = "ci-package-untouched"
+        ),
+        param(
+            "ci",
+            surfaced("success", "skipped", {"package", "site"}),
+            1,
+            "❌ Run [`0123456`]",
+            id = "ci-skipped-a-touched-surface"
+        ),
+        param(
+            "ci",
+            jobs(
+                changes = "failure",
+                check   = "success",
+                package = "skipped",
+                site    = "skipped"
+            ),
+            1,
+            "❌ Run [`0123456`]",
+            id = "ci-surfaces-job-failed"
         ),
         param(
             "draft",

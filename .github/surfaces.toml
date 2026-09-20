@@ -1,0 +1,8 @@
+[surfaces]
+package = [".claude/**", ".mise/tasks/**", "src/**", "tests/**", "uv.lock"]
+site    = [
+    ".github/CONTRIBUTING.md",
+    ".github/README.md",
+    ".mise/tasks/site/**",
+    "docs/**"
+]
