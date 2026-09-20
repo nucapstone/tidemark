@@ -20,6 +20,11 @@ from typing      import ClassVar, Self, TYPE_CHECKING
 if TYPE_CHECKING:
     from rich.console import Console
 
+SUPPLIERS = (
+    ("environment", "the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair"),
+    ("netrc",       "the urs.earthdata.nasa.gov entry in ~/.netrc")
+)
+
 
 class Credential(BaseModel, extra="forbid"):
     """
@@ -209,15 +214,16 @@ class Expiry(BaseModel, extra="forbid"):
     one phrase. `today` is the day the remaining life is measured from,
     which defaults to the current date in UTC.
 
-    Earthdata Login issues a token that lasts 60 days, and `notice` is how
-    little has to remain before that phrase also names the task that saves a
-    new login. Seven days is this project's own choice rather than anything
-    Earthdata documents, and it leaves time to save a new login before a
-    fetch starts failing.
+    Earthdata Login issues a token that lasts 60 days, and `notice` is
+    how little has to remain before that phrase closes on `renewal`, which
+    each constructor fills with what a reader of its own source can do.
+    Seven days is this project's own choice rather than anything Earthdata
+    documents, and it leaves time to act before a fetch starts failing.
     """
 
-    day   : date
-    today : date = Field(default_factory=lambda: datetime.now(UTC).date())
+    day     : date
+    renewal : str
+    today   : date = Field(default_factory=lambda: datetime.now(UTC).date())
 
     notice: ClassVar[timedelta] = timedelta(days=7)
 
@@ -248,7 +254,7 @@ class Expiry(BaseModel, extra="forbid"):
         phrase = f"expires on {self.day:%Y-%m-%d}, in {self.span}"
 
         if self.remaining <= self.notice:
-            return f"{phrase}, so run `mise run data:login` to replace it"
+            return f"{phrase}, {self.renewal}"
 
         return phrase
 
@@ -261,7 +267,10 @@ class Expiry(BaseModel, extra="forbid"):
         Args:
             expiration: The `expiration_date` that response carries.
         """
-        return cls(day=date.strptime(expiration, "%m/%d/%Y"))
+        return cls(
+            day     = date.strptime(expiration, "%m/%d/%Y"),
+            renewal = "and every later login asks Earthdata for a token again"
+        )
 
     @classmethod
     def claimed(cls, token: str) -> Self:
@@ -285,7 +294,13 @@ class Expiry(BaseModel, extra="forbid"):
                 "require"          : ["exp"]
             }
         )
-        return cls(day=datetime.fromtimestamp(claims["exp"], UTC).date())
+        return cls(
+            day     = datetime.fromtimestamp(claims["exp"], UTC).date(),
+            renewal = (
+                "so generate a new one at https://urs.earthdata.nasa.gov and set "
+                "EARTHDATA_TOKEN to it"
+            )
+        )
 
     @classmethod
     def sourced(cls, auth: Auth) -> Self:
@@ -319,15 +334,19 @@ def console() -> Console:
     return app.error_console
 
 
-def log_in() -> str:
+def log_in() -> int | str:
     """
     Logs in to NASA Earthdata from the sources `earthaccess` reads without
     prompting, and prompts for a credential of its own when none of them
-    supplies a login Earthdata accepts.
+    is set.
 
     Returns the line naming the account it logged in as, or the source the
     token came from, with the day that token expires and how much of its
-    life is left.
+    life is left, or 1 where Earthdata rejects a login one of those sources
+    supplies. A rejection ends the run rather than moving on, because
+    `earthaccess.login` reads the same sources in the same order and raises
+    on that one before it reaches the source this command would fall back
+    to.
 
     Raises:
         InvalidTokenError   : When the token has expired, carries no expiry,
@@ -335,11 +354,18 @@ def log_in() -> str:
         LoginAttemptFailure : When Earthdata rejects the typed credential
                               as well.
     """
-    for strategy in ("environment", "netrc"):
+    for strategy, supplier in SUPPLIERS:
         try:
             auth = authenticate(strategy=strategy)
-        except (LoginAttemptFailure, LoginStrategyUnavailable):
+        except LoginStrategyUnavailable:
             continue
+        except LoginAttemptFailure:
+            console().print(
+                f"NASA Earthdata rejected the login {supplier} supplies. Every fetch "
+                "reads these sources in this order, so correct or unset it and run "
+                "`mise run data:login` again."
+            )
+            return 1
         break
     else:
         auth = Credential.entered().accepted()
@@ -360,14 +386,15 @@ def login(*, check: bool = False) -> int | str:
     Logs in to NASA Earthdata, or names the source that already supplies
     a login.
 
-    Reads the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and
-    `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in
-    `~/.netrc`, and prompts when none of them is set or Earthdata rejects
-    the login it found, the typed login replacing the `~/.netrc` entry.
-    Prints the account it logged in as beside the day its token expires
-    and how many days remain. Exits 1 when a token from `EARTHDATA_TOKEN`
-    has expired, carries no expiry, or does not decode, and when `~/.netrc`
-    holds a line the standard library cannot read.
+    Reads the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME`
+    and `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry
+    in `~/.netrc`, and prompts when none of them is set, the typed login
+    replacing the `~/.netrc` entry. Prints the account it logged in as
+    beside the day its token expires and how many days remain. Exits 1 when
+    Earthdata rejects a login one of those sources supplies, when a token
+    from `EARTHDATA_TOKEN` has expired, carries no expiry, or does not
+    decode, and when `~/.netrc` holds a line the standard library cannot
+    read.
 
     Args:
         check: Reads the same sources without prompting and without writing
@@ -427,10 +454,7 @@ def report_source() -> int | str:
         InvalidTokenError: When the token in `EARTHDATA_TOKEN` has expired,
                            carries no expiry, or does not decode.
     """
-    for strategy, supplier in (
-        ("environment", "the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair"),
-        ("netrc",       "the urs.earthdata.nasa.gov entry in ~/.netrc")
-    ):
+    for strategy, supplier in SUPPLIERS:
         try:
             auth = authenticate(strategy=strategy)
         except LoginStrategyUnavailable:

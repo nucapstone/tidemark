@@ -152,7 +152,8 @@ def unsigned(claims: dict[str, int]) -> str:
         (
             3,
             "A login to NASA Earthdata comes from EARTHDATA_TOKEN and expires on "
-            "{day}, in 3 days, so run `mise run data:login` to replace it",
+            "{day}, in 3 days, so generate a new one at "
+            "https://urs.earthdata.nasa.gov and set EARTHDATA_TOKEN to it",
             0,
             True
         ),
@@ -321,6 +322,21 @@ def test_a_rejected_credential_never_reaches_the_file(authenticate: MagicMock):
     assert not netrc_path().exists()
 
 
+def test_each_source_closes_on_what_its_own_reader_can_do():
+    """
+    Asserts that the phrase closes on the clause its constructor supplied,
+    in that an account login asks Earthdata again on its own whereas a token
+    in `EARTHDATA_TOKEN` is one a reader generates and sets.
+    """
+    assert Expiry.answered(f"{upcoming(1):%m/%d/%Y}").stated.endswith(
+        "and every later login asks Earthdata for a token again"
+    )
+    assert Expiry.claimed(issued(1)).stated.endswith(
+        "so generate a new one at https://urs.earthdata.nasa.gov and set "
+        "EARTHDATA_TOKEN to it"
+    )
+
+
 def test_login_check_never_prompts_or_writes_netrc(authenticate: MagicMock):
     """
     Asserts that `tidemark login --check` reads the environment and the
@@ -335,23 +351,6 @@ def test_login_check_never_prompts_or_writes_netrc(authenticate: MagicMock):
         call(strategy="netrc")
     ]
     assert not netrc_path().exists()
-
-
-def test_login_check_reports_no_available_login(authenticate: MagicMock):
-    """
-    Asserts that `tidemark login --check` exits 1 naming every source it
-    read and the task that saves a login when none of them is set.
-    """
-    authenticate.side_effect = LoginStrategyUnavailable("unset")
-    result = invoke("login", "--check")
-
-    assert result.code == 1
-    assert result.unwrapped == (
-        "No NASA Earthdata login is set in EARTHDATA_TOKEN, in the "
-        "EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair, or in the "
-        "urs.earthdata.nasa.gov entry in ~/.netrc. Run `mise run data:login` to save "
-        "one."
-    )
 
 
 @mark.parametrize(
@@ -396,16 +395,21 @@ def test_login_names_the_account_or_the_token_expiry(
     assert result.unwrapped == line.format(day=f"{upcoming(days):%Y-%m-%d}")
 
 
-def test_login_help_text(snapshot: SnapshotAssertion):
+def test_login_check_reports_no_available_login(authenticate: MagicMock):
     """
-    Asserts that `tidemark login --help` exits zero and prints the help
-    text the fixture file holds, so a change to the `--check` help text is
-    reviewed as a diff.
+    Asserts that `tidemark login --check` exits 1 naming every source it
+    read and the task that saves a login when none of them is set.
     """
-    result = invoke("login", "--help")
+    authenticate.side_effect = LoginStrategyUnavailable("unset")
+    result = invoke("login", "--check")
 
-    assert result.code == 0
-    assert result.output == snapshot
+    assert result.code == 1
+    assert result.unwrapped == (
+        "No NASA Earthdata login is set in EARTHDATA_TOKEN, in the "
+        "EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair, or in the "
+        "urs.earthdata.nasa.gov entry in ~/.netrc. Run `mise run data:login` to save "
+        "one."
+    )
 
 
 @mark.parametrize("flags", [(), ("--check",)], ids=["login", "check"])
@@ -435,18 +439,25 @@ def test_login_refuses_an_unusable_token(
     assert result.unwrapped.startswith("The token in EARTHDATA_TOKEN is unusable")
 
 
-def test_login_leaves_a_dodsrc_it_did_not_write_alone(prompted: MagicMock):
+def test_login_ends_on_a_rejected_source_rather_than_moving_on(
+    authenticate : MagicMock,
+    typed        : MagicMock
+):
     """
-    Asserts that a `~/.dodsrc` already on the machine keeps what it holds,
-    since a reader may point it at paths of their own, and that the login
-    writes that file only where none is there to read.
+    Asserts that `tidemark login` exits 1 naming the source Earthdata
+    rejected and never reaches the prompt, since `earthaccess.login` reads
+    that same source first and raises on it before every later fetch.
     """
-    settings = Path.home() / ".dodsrc"
+    authenticate.side_effect = LoginAttemptFailure("rejected")
+    result = invoke("login")
 
-    settings.write_text("HTTP.VERBOSE=1\n", encoding="utf-8")
-
-    assert invoke("login").code == 0
-    assert settings.read_text(encoding="utf-8") == "HTTP.VERBOSE=1\n"
+    assert result.code == 1
+    assert typed.call_count == 0
+    assert result.unwrapped == (
+        "NASA Earthdata rejected the login the EARTHDATA_USERNAME and "
+        "EARTHDATA_PASSWORD pair supplies. Every fetch reads these sources in this "
+        "order, so correct or unset it and run `mise run data:login` again."
+    )
 
 
 @mark.parametrize(
@@ -454,9 +465,9 @@ def test_login_leaves_a_dodsrc_it_did_not_write_alone(prompted: MagicMock):
     [
         (60, "in 60 days"),
         (8,  "in 8 days"),
-        (7,  "in 7 days, so run `mise run data:login` to replace it"),
-        (1,  "in 1 day, so run `mise run data:login` to replace it"),
-        (0,  "in 0 days, so run `mise run data:login` to replace it")
+        (7,  "in 7 days, so do something about it"),
+        (1,  "in 1 day, so do something about it"),
+        (0,  "in 0 days, so do something about it")
     ],
     ids = ["fresh", "outside", "inside", "last", "today"]
 )
@@ -472,15 +483,43 @@ def test_the_expiry_phrase_names_the_day_and_what_is_left(closing: str, days: in
     anchor = date(2026, 9, 20)
     ending = anchor + timedelta(days=days)
 
-    assert Expiry(day=ending, today=anchor).stated == (
-        f"expires on {ending:%Y-%m-%d}, {closing}"
-    )
+    assert Expiry(
+        day     = ending,
+        renewal = "so do something about it",
+        today   = anchor
+    ).stated == f"expires on {ending:%Y-%m-%d}, {closing}"
 
 
-def test_login_names_the_task_once_a_token_runs_short(authenticate: MagicMock):
+def test_login_help_text(snapshot: SnapshotAssertion):
     """
-    Asserts that `tidemark login` exits zero and closes on the task that
-    saves a new login once a week or less remains of the sixty days an
+    Asserts that `tidemark login --help` exits zero and prints the help
+    text the fixture file holds, so a change to the `--check` help text is
+    reviewed as a diff.
+    """
+    result = invoke("login", "--help")
+
+    assert result.code == 0
+    assert result.output == snapshot
+
+
+def test_login_leaves_a_dodsrc_it_did_not_write_alone(prompted: MagicMock):
+    """
+    Asserts that a `~/.dodsrc` already on the machine keeps what it holds,
+    since a reader may point it at paths of their own, and that the login
+    writes that file only where none is there to read.
+    """
+    settings = Path.home() / ".dodsrc"
+
+    settings.write_text("HTTP.VERBOSE=1\n", encoding="utf-8")
+
+    assert invoke("login").code == 0
+    assert settings.read_text(encoding="utf-8") == "HTTP.VERBOSE=1\n"
+
+
+def test_login_names_what_a_token_running_short_needs(authenticate: MagicMock):
+    """
+    Asserts that `tidemark login` exits zero and closes on what a reader of
+    an account login can do once a week or less remains of the sixty days an
     Earthdata Login token lasts.
     """
     authenticate.return_value = account(expires=upcoming(7), username="jybbs")
@@ -488,29 +527,8 @@ def test_login_names_the_task_once_a_token_runs_short(authenticate: MagicMock):
 
     assert result.code == 0
     assert result.unwrapped.endswith(
-        "in 7 days, so run `mise run data:login` to replace it"
+        "in 7 days, and every later login asks Earthdata for a token again"
     )
-
-
-def test_login_prompts_again_after_a_rejected_login(
-    authenticate : MagicMock,
-    reads        : MagicMock,
-    typed        : MagicMock
-):
-    """
-    Asserts that `tidemark login` prompts for a credential of its own when
-    Earthdata rejects the login a source already supplied, rather than
-    leaving `earthaccess` to run the prompt.
-    """
-    authenticate.side_effect = [
-        LoginAttemptFailure("rejected"),
-        LoginAttemptFailure("rejected"),
-        account(expires=upcoming(60), username="jybbs")
-    ]
-
-    assert invoke("login").code == 0
-    assert typed.call_count == 2
-    assert reads.return_value.login.call_args == call(strategy="netrc")
 
 
 def test_login_reports_a_password_the_entry_cannot_carry(authenticate: MagicMock):
