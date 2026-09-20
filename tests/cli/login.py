@@ -18,7 +18,7 @@ from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from jwt              import encode
 from logging          import getLogger
 from pytest           import CaptureFixture, MonkeyPatch, fixture, mark
-from requests         import RequestException
+from requests         import ConnectionError
 from syrupy.assertion import SnapshotAssertion
 from types            import SimpleNamespace
 from unittest.mock    import MagicMock, call, patch
@@ -81,7 +81,7 @@ def unsigned(claims: dict[str, int]) -> str:
         ((),           [EOFError("EOF when reading a line")]),
         (("--check",), [rejection()]),
         (("--check",), [unavailable(), unavailable()]),
-        (("--check",), [RequestException("connection refused")])
+        (("--check",), [ConnectionError()])
     ],
     ids = ["token", "prompt", "no-answer", "source", "unset", "unreachable"]
 )
@@ -142,6 +142,28 @@ def test_login_check_names_the_source_of_an_available_login(
 
     assert result.code == 0
     assert result.unwrapped == line
+
+
+def test_login_check_names_the_kind_of_failure_it_could_not_reach_earthdata_with(
+    authenticate: MagicMock
+):
+    """
+    Asserts that an unreachable Earthdata reports the kind of failure rather
+    than what `requests` raised, whose text runs to a few hundred characters
+    of the library's own internals and would restore the several-line report
+    this command replaced.
+    """
+    authenticate.side_effect = ConnectionError(
+        "HTTPSConnectionPool(host='urs.earthdata.nasa.gov', port=443): Max retries "
+        "exceeded with url: /api/users/find_or_create_token"
+    )
+    result = invoke("login", "--check")
+
+    assert result.code == 1
+    assert result.reported.startswith(
+        "NASA Earthdata could not be reached (ConnectionError), so check"
+    )
+    assert "HTTPSConnectionPool" not in result.reported
 
 
 def test_login_check_never_prompts_or_writes_netrc(authenticate: MagicMock):
@@ -329,6 +351,31 @@ def test_login_names_the_account_or_the_token_expiry(
     assert result.code      == 0
     assert result.unwrapped == line
     assert result.errors    == ""
+
+
+@mark.parametrize(
+    "token",
+    [
+        unsigned({"exp": 4102444800000}),
+        unsigned({"exp": 10**18}),
+        unsigned({"exp": 2**63}),
+        unsigned({"exp": float("inf")}),
+        unsigned({"exp": [1]})
+    ],
+    ids = ["milliseconds", "unreadable", "overflowing", "infinite", "wrong-type"]
+)
+def test_login_says_why_a_token_expiry_cannot_be_read(
+    authenticate : MagicMock,
+    token        : str
+):
+    """
+    Asserts that a token whose `exp` claim no date can be read from reports
+    that reason, whether the claim overflows the range a date covers or
+    carries a value that is not a time at all.
+    """
+    authenticate.return_value = account(token=token)
+
+    assert "carries no time a date can be read from" in invoke("login").reported
 
 
 def test_login_refuses_when_nothing_answers_the_prompt(authenticate: MagicMock):

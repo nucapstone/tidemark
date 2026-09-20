@@ -56,9 +56,9 @@ def expires_on(token: str) -> str:
     check off along with the signature.
 
     Raises:
-        InvalidTokenError: When the token has expired, does not decode, or
-                           carries no expiry or one too far ahead to read as
-                           a date.
+        InvalidTokenError: When the token has expired, does not decode,
+                           or carries no expiry or one no date can be read
+                           from.
     """
     try:
         claims = decode(
@@ -70,10 +70,10 @@ def expires_on(token: str) -> str:
             }
         )
         expiry = datetime.fromtimestamp(claims["exp"], UTC)
-    # pyjwt checks that `exp` reads as a number and leaves the rest to `fromtimestamp`.
+    # pyjwt catches only `ValueError` around `int(exp)`, so other types escape raw.
     except (OSError, OverflowError, TypeError, ValueError) as error:
         raise InvalidTokenError(
-            "the exp claim names a time too far ahead to read as a date"
+            "the exp claim carries no time a date can be read from"
         ) from error
 
     return f"{expiry:%Y-%m-%d}"
@@ -91,9 +91,9 @@ def log_in() -> int | str:
     further login as well.
 
     Raises:
-        InvalidTokenError: When the token has expired, does not decode, or
-                           carries no expiry or one too far ahead to read as
-                           a date.
+        InvalidTokenError: When the token has expired, does not decode,
+                           or carries no expiry or one no date can be read
+                           from.
     """
     try:
         auth = authenticate(persist=True)
@@ -141,7 +141,7 @@ def login(*, check: bool = False) -> int | str:
     - Earthdata rejects the typed login as well
     - Nothing answers the prompt
     - The token has expired, does not decode, or carries no expiry or one
-      too far ahead to read as a date
+      no date can be read from
     - Earthdata cannot be reached at all
 
     Args:
@@ -149,10 +149,9 @@ def login(*, check: bool = False) -> int | str:
                `~/.netrc`, and names the one that supplies the login. Exits
                1 when none of them does, when Earthdata rejects the one it
                found, when the token from `EARTHDATA_TOKEN` has expired,
-               does not decode, or carries no expiry or one too far ahead
-               to read as a date, or when Earthdata cannot be reached at
-               all. The `earthdata` check in `mise doctor project` runs
-               this mode.
+               does not decode, or carries no expiry or one no date can be
+               read from, or when Earthdata cannot be reached at all. The
+               `earthdata` check in `mise doctor project` runs this mode.
     """
     try:
         return report_source() if check else log_in()
@@ -169,7 +168,8 @@ def login(*, check: bool = False) -> int | str:
         )
     except RequestException as error:
         return refuse(
-            problem = f"NASA Earthdata could not be reached ({error}), so check "
+            problem = "NASA Earthdata could not be reached "
+            f"({type(error).__name__}), so check "
             "https://status.earthdata.nasa.gov before trying again."
         )
 

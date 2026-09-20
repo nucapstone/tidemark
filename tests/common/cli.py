@@ -3,6 +3,7 @@ Holds the runner the command's tests share and the record it returns.
 """
 
 from dataclasses  import dataclass
+from functools    import partial
 from pytest       import raises
 from rich.console import Console
 
@@ -51,18 +52,15 @@ def invoke(*argv: str) -> CliRun:
     invocation, whether it ran a command, printed the help or the version,
     or refused a token.
     """
-    console = Console(
+    plain = partial(
+        Console,
         emoji     = False,
         highlight = False,
         markup    = False,
         width     = 80
     )
-    error_console = Console(
-        emoji     = False,
-        highlight = False,
-        markup    = False,
-        width     = 80
-    )
+
+    console, error_console = plain(), plain()
 
     with (
         raises(SystemExit) as exit,
