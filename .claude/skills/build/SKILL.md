@@ -236,7 +236,7 @@ Each round runs through the same sub-steps:
 2. Read every in-scope file in full, since a diff alone leaves the surrounding code unread.
 3. Present findings as a numbered list, and list only the findings you would recommend applying. Drop every finding you would lean toward skipping rather than surfacing it with a skip recommendation attached, because a list padded with items the reviewer has to reject wastes their attention. A genuine fork, wherein two apply-sets are both defensible, still earns its place as a modal option per **The Approval Modal**, whereas a finding already judged not worth applying never reaches the list. Calibrate the change block per finding, so that under ~8 changed lines a fenced ```diff``` block lets the `+` / `-` markers land the exact edit, and a larger structural rewrite takes a native ```python fenced block showing the After state with a short prose lead naming what was removed. Do not apply anything yet.
 4. Raise an `AskUserQuestion` approval modal carrying the selection, per **The Approval Modal** below, following its message-then-nudge-then-modal sequence so the findings from sub-step 3 are on screen before the modal opens.
-5. Apply the approved set, run `mise format` over the touched files and `mise test`, re-run any figure task the touched code serves and re-read its image, re-derive the roster, and open the next pass in the same turn, per **What Stops a Turn** below.
+5. Apply the approved set, run `mise format` over the touched files and `mise test`, re-run any figure task the touched code serves and re-read its image, re-derive the roster, and open the next pass in the same turn, per **The End of a Turn** below.
 
 When a round produces **8 or more findings**, or when the question is judgment-shaped (*"are these primitives genuinely better, or is the current code already idiomatic?"*), reach for a **multi-agent fan-out**, spawning 2 or 3 `general-purpose` or `Explore` subagents in parallel, each independently weighing the findings against the same installed-primitive lens, then aggregate the consensus. Surface disagreements rather than averaging them.
 
@@ -244,7 +244,7 @@ The same sub-step discipline applies to **Phase A** and to **Steps 10a, 10b, 10c
 
 Never claim the tightening has *"reached the floor"*, *"hit primitive surface"*, exhausted *"real wins"*, or *"we're done"*. Subsequent passes always find more, and the user has flagged this overclaim repeatedly. Report the findings (*or the empty list*) for the current round and stop, letting the user's trigger or silence decide whether further rounds are warranted.
 
-### What Stops a Turn
+### The End of a Turn
 
 A pass stops the turn only when it produces findings that need a selection, and never otherwise. Every other pass reports what it did and the next pass opens in the same turn, so a run moves from Phase A to `/commit` through as few stops as the findings themselves require.
 

@@ -2,7 +2,7 @@
 
 The repository is graded on whether a peer can reproduce its results from the command line, end to end, six months from now, and the same bar is what makes it worth handing to the stakeholder after the semester. This file holds what the repository carries, how a dependency and a data file arrive, where every cache lives, what the task tree promises, and how the promise is proven from a fresh clone.
 
-## What the Repository Carries
+## The Repository's Contents
 
 ```
 tidemark/
@@ -169,7 +169,7 @@ The README resembles a good open-source project's, and the class names its secti
 
 A README instruction is a command a reader pastes, so it is exact, and a README result is a claim the figure supports, so it is measured.
 
-## What Never Enters the Repository
+## Never in the Repository
 
 | **Never Committed** | **Why** | **Mechanism** |
 |---|---|---|

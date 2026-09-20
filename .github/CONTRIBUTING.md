@@ -171,6 +171,20 @@ The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a mer
 
 ---
 
+## 🏝️ Previewing the Site
+
+No branch gets a deployed preview. The `🌊 Pages` workflow builds and deploys only on a push to `main`, and the `github-pages` environment accepts a deployment from `main` alone, so a run dispatched from a branch builds the site and then stops at the deploy step. A reviewer who wants to see a change before it merges reads it locally.
+
+| **Command** | **What It Gives You** |
+|---|---|
+| `mise dev` | *The site at the address it prints, reloading each page as the file behind it is edited* |
+| `mise build` | *The same render the deploy runs, written to `docs/.vitepress/dist`* |
+| `mise links` | *Every link, asset, and heading fragment in that render checked against the files the build wrote* |
+
+The dev server reads the pages under `docs/pages/` directly, so a page shows its edit without a rebuild, whereas `mise build` is what proves the render the workflow will publish. Run `mise build` before asking for review on a change to the theme or the configuration, since the dev server resolves a few things a production render does not.
+
+---
+
 ## 🌕 Releasing Every Week
 
 A release ships once a week ahead of the Thursday class and carries whatever merged since the last one. The version lives in `pyproject.toml` alone, and a week's release takes the next minor (*`0.1.0`, then `0.2.0`*) whereas a fix shipped mid-week takes a patch.
@@ -206,7 +220,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | Integration | `pytest` over small fixtures committed beside the tests | *The stage modules, once a stage reads real granules and records* |
 | Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, and the NOAA CO-OPS API | *Marked `network`, run alone with `mise test -- -m network` before a release and deselected from every other run* |
 | End-to-end | The pipeline tasks from a fresh clone | *The tasks the README names, run before a release* |
-| Regression | The committed numbers and the figures under `docs/figures/` | *The snapshot files and the figures, compared once the first figure lands* |
+| Regression | The committed numbers and the figures under `docs/pages/figures/` | *The snapshot files and the figures, compared once the first figure lands* |
 
 | **Piece** | **Purpose** |
 |---|---|
@@ -225,7 +239,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict each workflow gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
 
-A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/figures/`, which the repository view and the published site both render.
+A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/pages/figures/`, which the repository view and the published site both render.
 
 ---
 

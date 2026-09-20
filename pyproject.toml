@@ -29,8 +29,8 @@ version         = "0.1.0"
 tidemark = "tidemark.cli:app"
 
 [project.urls]
-Documentation = "https://nucapstone.github.io/tidemark/"
-Homepage      = "https://nucapstone.github.io/tidemark/"
+Documentation = "https://tidemark.fyi/"
+Homepage      = "https://tidemark.fyi/"
 Repository    = "https://github.com/nucapstone/tidemark"
 
 [dependency-groups]

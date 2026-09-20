@@ -16,6 +16,20 @@
     "muted": "#999999"
   },
   "ramps": {
+    "apricot": {
+      "ink": {
+        "hex": "#bb6c58",
+        "share": 15,
+        "toward": "black"
+      }
+    },
+    "celadon": {
+      "ink": {
+        "hex": "#4c6d59",
+        "share": 35,
+        "toward": "black"
+      }
+    },
     "dark": {
       "lift": {
         "hex": "#232323",
@@ -32,6 +46,20 @@
       "lift": {
         "hex": "#f8f8f6",
         "share": 50,
+        "toward": "white"
+      }
+    },
+    "muted": {
+      "ink": {
+        "hex": "#848484",
+        "share": 10,
+        "toward": "black"
+      }
+    },
+    "seacaller": {
+      "lift": {
+        "hex": "#78a2a5",
+        "share": 25,
         "toward": "white"
       }
     },
@@ -54,6 +82,18 @@
       "pale": {
         "hex": "#9babd3",
         "share": 45,
+        "toward": "white"
+      }
+    },
+    "ube": {
+      "ink": {
+        "hex": "#5a5387",
+        "share": 26,
+        "toward": "black"
+      },
+      "lift": {
+        "hex": "#9e97d5",
+        "share": 18,
         "toward": "white"
       }
     }

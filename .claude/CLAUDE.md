@@ -286,7 +286,7 @@ No two `docs/` trees collide, in that `.claude/docs/` holds the agent references
 
 Claude Code reads settings, hooks, and skills only from the directory a session starts in, and `.claude/` is tracked at the repository root, so a session launched in a worktree reads that worktree's own checkout of them. A session launched at the parent level reads them through the `.claude/` that `mise run workspace:link` puts there, whose `hooks`, `settings.json`, and `skills` each link into the checkout of the worktree the task ran in. That entry carries no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it, which would lay the linked worktree's instructions over the branch each of those sessions is editing. The tracked `!.claude/` line in `.gitignore` states that the directory belongs to the repository, which overrides the `/.claude` line an older clone still carries in `.bare/info/exclude` for the worktrees whose link predates this layout.
 
-### What Claude Code Reads
+### The Paths Claude Code Reads
 
 Claude Code reads some paths under `.claude/` on its own and ignores the rest, so the table separates the two.
 
@@ -388,8 +388,12 @@ Each worktree is the repository:
 │   ├── bunfig.toml     Pins bun to exact installs that run no install script, and
 │   │                   routes its cache under .cache/
 │   ├── .vitepress/     config.ts, lib/ holding the pure modules the config and the
-│   │                   theme read, theme/ extending the default theme with the palette
-│   │                   and the typefaces, tests/ mirroring both, and every tool's own
+│   │                   theme read, split into config/, glossary/ holding the words the
+│   │                   site explains, markdown/ holding the rules that mark the project's
+│   │                   own name and each of those words, and shared/, with theme/
+│   │                   extending the default theme with the palette, the typefaces, and
+│   │                   the component a marked word opens, tests/ mirroring all of it,
+│   │                   and every tool's own
 │   │                   configuration (tsconfig.json · vitest.config.ts · knip.ts ·
 │   │                   .oxlintrc.json)
 │   ├── assets/         logo.svg, title.svg, and badges/ (python · coverage · docs)
@@ -465,6 +469,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | | `site:coverage` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/` |
 | `mise cruft` | `site:cruft` | knip over the site, reporting an unused file, export, or dependency and an import cycle, where `docs/.vitepress/knip.ts` names the tools a site task runs from `node_modules/.bin` that no file imports |
 | `mise dev` | `site:dev` | The VitePress dev server over `docs/`, which reloads a page as it is edited |
+| `mise figures` | `site:figures` | Writes each drawing a page embeds to `docs/pages/figures/` from the module that draws it, which the site's suite pins so a hand edit fails |
 | | `site:install` | `bun install --frozen-lockfile --ignore-scripts` followed by `bun prune`, which removes from `docs/node_modules` a package `docs/bun.lock` no longer names, the pair every other `site` task depends on |
 | `mise links` | `site:links` | lychee over the built site with no network, checking every link, asset, and heading fragment against the files the build wrote, which covers what `site:build`'s own check leaves out |
 | | `site:lint` | Oxlint over the site's TypeScript and Vue, with its correctness, pedantic, performance, and suspicious categories all denied, as annotations on the changed line under GitHub Actions |

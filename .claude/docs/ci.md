@@ -29,13 +29,13 @@ The CI rows, each a `mise run` of one task:
 - The `hooks:hook` task is the one `uv run` that opens on `--no-sync` rather than on `--exact --locked`, because it runs on every editing tool call and a lockfile lagging its manifest would otherwise fail the hook, which the `|| exit 1` in `.claude/hooks/hook.sh` turns into a non-blocking error and so disables every denial until the relock lands. It is declared inline in `.mise/config.toml`, which is also why the audit's sweep over `.mise/tasks/` does not reach it. The flag means the hooks read the environment as it stands, so a clone that has not run `uv sync` yet reports a non-blocking error on each tool call until it does
 - Each concern takes its own row because the user chose a distinct red check per cause, and folding two into a broader row would leave one red check that no longer names which cause broke
 - The site's rows sit in the same workflow rather than in one of their own filtered to `docs/`, because a required check whose workflow a path filter skipped stays pending and blocks the merge, per The All Clear Gate below, and Rows Skip With Their Surface sets out how the same saving is reached inside one workflow
-- The `🪚 Build` row is what runs VitePress's dead-link check before a merge, since `🌊 Pages` builds only on a push to `main`, and the `⛓️ Links` row covers what that check leaves out, per `.claude/docs/docs-site.md` → What the Build Checks
+- The `🪚 Build` row is what runs VitePress's dead-link check before a merge, since `🌊 Pages` builds only on a push to `main`, and the `⛓️ Links` row covers what that check leaves out, per `.claude/docs/docs-site.md` → The Build’s Own Checks
 - The `⛓️ Links` row runs with no network, so its verdict depends on the change under review rather than on whether another site is up that day. An external address is therefore checked by no row, and the task takes no flag for it yet, since lychee refuses `--offline` given twice and the task already passes it
 - The rows and `repo:ci` list the same tasks in two homes, which the audit's `rows` check holds in step
 - `site:lint` and `site:coverage` take no alias, since `mise check` and `mise coverage` already name the package's, so each surfaces as `mise run site:<verb>`, per `.claude/docs/taxonomy.md` → Mise Tasks
 - A lint finding from the `🪻 Prose` row is fixed in the source or held out with a `# prose: skip` trailing the construct where its shape carries meaning the tool cannot see, per `.claude/docs/python-style.md`
 
-### What the Audit Row Checks
+### The Audit Row's Checks
 
 - The README's Python badge diverges from `requires-python`
 - The `CITATION.cff` version, authors, license, or repository address diverges from the manifest's

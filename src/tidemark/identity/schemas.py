@@ -106,12 +106,22 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "muted"  : "#999999"
             },
             ramps = {
+                "apricot" : {"ink": Step(hex="#bb6c58", share=15, toward="black")},
+                "celadon" : {"ink": Step(hex="#4c6d59", share=35, toward="black")},
+
+                "ube": {
+                    "ink"  : Step(hex="#5a5387", share=26, toward="black"),
+                    "lift" : Step(hex="#9e97d5", share=18, toward="white")
+                },
+
                 "dark": {
                     "lift" : Step(hex="#232323", share=5, toward="white"),
                     "sink" : Step(hex="#0e0e0e", share=25, toward="black")
                 },
 
-                "ground": {"lift": Step(hex="#f8f8f6", share=50, toward="white")},
+                "ground"    : {"lift": Step(hex="#f8f8f6", share=50, toward="white")},
+                "muted"     : {"ink": Step(hex="#848484", share=10, toward="black")},
+                "seacaller" : {"lift": Step(hex="#78a2a5", share=25, toward="white")},
 
                 "toronto": {
                     "deep"  : Step(hex="#37497b", share=22, toward="black"),

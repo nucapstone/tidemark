@@ -119,6 +119,47 @@ The sequence alternates cool and warm so adjacent slots stay distinct, and the s
 
 A field scientist's notebook typeset with care, plain about what the data show, precise about datums and instruments, and quiet about everything else.
 
+## The Tide Recorder
+
+Every schematic drawing the site carries is in one style, named for the instrument a tide gauge used to be, a pen resting on a drum of paper. A drawing states an idea the prose cannot, and it is never data, so a figure carrying a measured result adopts the same chrome through `plotting.md` rather than the other way round.
+
+### The Style Itself
+
+| **Element** | **What It Means** |
+|---|---|
+| A rail at each edge, carrying a ladder of ticks at ten, fifty, and a hundred | *The tape the pen runs on, and the only scale a strip claims* |
+| The same ladder stood on end as a tide staff | *The one honest axis on a drawing of a coast, since a section has no time in it* |
+| One heavy continuous trace | *What an instrument records without pause, which on this project is the gauge* |
+| A thin full-height stroke with a dot at each rail | *One satellite pass, drawn as the pen touching down* |
+| A bar from the trace to an open ring | *A reading taken at that pass, and the gap between the two instruments* |
+| A solid dimension line with arrowheads | *A length that is measured* |
+| The same line dashed | *The unknown, which on this project is the sensor’s height* |
+| An open numbered disc on its own paper, with a leader | *A number the page’s own list explains, never a label the drawing carries* |
+| A nib at the end of a trace, with blank tape beyond it | *The work is unfinished, which is the honest state of every result here* |
+
+### Rules the Drawings Keep
+
+- A drawing claims no result the pages disclaim, so nothing converges on an answer while `background/network.md` still says that nothing on the site claims one
+- No sentence sits inside a drawing, because a pass stroke crosses any label and no word survives a phone. A caption in HTML or the page’s own numbered list carries the words, and a legend swatch is the mark itself drawn at swatch size rather than a shape built again in CSS
+- Color carries one meaning each, in that the trace is Toronto, a satellite mark is Apricot, the measured and unknown lengths are Toronto Deep, the ground is Cashmere, and everything built by hand is the grid gray
+- An informative mark clears the 3:1 non-text ratio on both grounds, which is why the light scheme takes `apricot-ink` and `muted-ink` rather than the hues themselves, and the dark scheme takes `seacaller-lift`. `tests/shared/recorder.test.ts` holds each one
+- No mark carries an opacity below one where a reader has to see it, since opacity is how a stroke quietly falls under the ratio
+
+### Building a Drawing
+
+The modules under `docs/.vitepress/lib/shared/` divide by concern, and a new drawing adds no new machinery:
+
+| **Module** | **Holds** |
+|---|---|
+| `svg.ts` | The primitives, where `el` escapes every attribute and `fmt` rounds to a tenth, so a drawing is well formed and byte stable wherever it is built |
+| `paint.ts` | Every mark as one object, from which the rule set, the site’s themed sheet, a committed file’s own sheet, and a legend swatch are all derived, so a misspelt mark fails to compile |
+| `recorder.ts` | The plate, the strip, and the coast as option records, the geometry each one derives, and the builders every drawing shares |
+| `drawings.ts` | The four compositions, each one a short arrangement of those builders |
+
+- A coordinate follows from an option record rather than being typed in, so the passes space themselves from their count, each gap scatters by the golden angle, and a frame is a window expressed as a share of the plate it is cut from
+- The splash carries its drawing inline, where the theme paints it and the site’s dark class reaches it. Every other drawing is a committed file under `docs/figures/`, written by `mise figures` and pinned by a snapshot, since a page is bare Markdown that has to read the same on GitHub
+- A committed file paints its own paper and its own dark scheme, because an image cannot read the site’s theme and WebKit ignores the site’s own toggle for one
+
 ## Open Items
 
 - The repository's `docs/` stays plain Markdown written to publish as-is, which VitePress renders into the Pages site through the `site:build` task, and the palette above reaches the default theme through `docs/.vitepress/theme/styles/tokens.css`, per `.claude/docs/docs-site.md` → The Theme

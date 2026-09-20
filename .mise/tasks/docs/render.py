@@ -9,7 +9,7 @@ a reader. Run with `--check` it writes nothing, prints the lines of each
 page that have drifted, and exits nonzero, which is what the `🦈 Audit`
 row calls.
 
-Three regions are rendered today, the station table's columns
+The regions rendered today are the station table's columns
 from `StationSchema`, the service records from every record in
 `tidemark.gauges.schemas` that no other record extends, and the
 checks `mise doctor project` runs from the `[doctor.checks]` tables of
@@ -23,11 +23,13 @@ from dataclasses     import dataclass
 from difflib         import unified_diff
 from inspect         import cleandoc, getmembers, isclass
 from json            import dumps as to_json
+from pandas          import isna
 from pathlib         import Path
 from pydantic        import BaseModel
 from tomllib         import loads as from_toml
 
 from tidemark.gauges           import schemas
+from tidemark.gauges.catalog   import Catalog
 from tidemark.gauges.frames    import StationSchema
 from tidemark.identity.schemas import Palette
 
@@ -189,6 +191,35 @@ def palette() -> str:
     return to_json(Palette.shipped().model_dump(), indent=2, sort_keys=True) + "\n"
 
 
+def positions() -> str:
+    """
+    Returns every gauge the catalog carries as the JSON the site's map
+    reads, holding what each one is, where it sits, who runs it, and whether
+    its vertical reference is already established. Nothing is rounded,
+    since the map projects the positions itself and a card states them as
+    published.
+    """
+    # The frame is indexed by each gauge's own id rather than carrying one as a column.
+    ordered = Catalog.shipped().stations.sort_values("name")
+    return to_json(
+        [
+            {
+                "anchor"    : bool(row["anchor"]),
+                "datum"     : said(row["datum"]),
+                "latitude"  : float(row["latitude"]),
+                "longitude" : float(row["longitude"]),
+                "name"      : row["name"],
+                "operator"  : row["operator"],
+                "retired"   : said(row["retired"]),
+                "station"   : station,
+                "vendor"    : said(row["vendor"])
+            }
+            for station, row in ordered.iterrows()
+        ],
+        indent = 2
+    ) + "\n"
+
+
 def records() -> str:
     """
     Returns one section per service record, its heading naming the record,
@@ -221,6 +252,14 @@ def records() -> str:
         )
         for model in documented
     )
+
+
+def said(value: object) -> str | None:
+    """
+    Returns a cell as the site reads it, which is the text it holds or
+    nothing at all where the services left it empty.
+    """
+    return None if isna(value) or not str(value).strip() else str(value)
 
 
 def stations() -> str:
@@ -290,6 +329,11 @@ def regions() -> list[Region]:
             name     = "palette",
             page     = Path("docs/.vitepress/lib/shared/palette.json"),
             rendered = palette
+        ),
+        Document(
+            name     = "positions",
+            page     = Path("docs/.vitepress/lib/shared/stations.json"),
+            rendered = positions
         ),
         Region(
             name     = "checks",

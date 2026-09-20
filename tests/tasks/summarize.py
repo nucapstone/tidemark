@@ -35,7 +35,7 @@ def pages(build: str, deploy: str) -> dict:
     and whose `deploy` job, naming the published address, finished with
     `deploy`.
     """
-    address = {"url": "https://nucapstone.github.io/tidemark/"}
+    address = {"url": "https://tidemark.fyi/"}
     return jobs(build=build) | {"deploy": {"outputs": address, "result": deploy}}
 
 

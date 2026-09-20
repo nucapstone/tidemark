@@ -29,7 +29,7 @@ Any prose this skill produces follows `.claude/docs/writing-style.md` → Talkin
 
 Run every step this skill names, in sequence, exactly as written. Never abridge, reorder, or improvise on the procedure.
 
-## What Counts as Precedent
+## The Bar for Precedent
 
 A statement is precedent when a reader could cite it back to the author as something the project has already said, whatever file carries it.
 
@@ -43,7 +43,7 @@ A statement is precedent when a reader could cite it back to the author as somet
 
 A statement that marks itself as standing until something settles it is a placeholder rather than precedent, so a field docstring reading *"provisional until the radius sweep lands"* and a page sentence reading *"we have not yet chosen the reference"* each mark a decision the project has not taken. Content that settles a placeholder is never a finding.
 
-## Where Precedent Lives
+## The Home of Precedent
 
 Precedent is read out of what the repository already carries rather than out of a file kept for the purpose. This skill therefore adds no registry, no manifest entry, and no dependency, because a registry would hold a second copy of every pinned value and that second copy is the drift the review exists to catch.
 

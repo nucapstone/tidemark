@@ -2,7 +2,7 @@
 
 GitHub's Issue Dependencies feature (*the **Mark as blocked by** UI introduced in late 2025*) is the canonical surface for issue-to-issue prerequisite relationships on the repository, so every entry in a spec's `depends` frontmatter gets a matching blocking edge on GitHub and the issue sidebar mirrors what the spec codified. This file holds what the feature exposes, the recipe for adding and removing an edge, and the check that proves an edge landed, and whenever a spec gains, drops, or changes a `depends` entry, GitHub is updated the same turn.
 
-## What Holds
+## The Limits That Hold
 
 - The feature is exposed only through GraphQL, not through the `gh issue` commands or any REST endpoint
 - The mutation is `addBlockedBy`, and `addIssueDependency` does not exist
