@@ -2,7 +2,7 @@
 
 Every request ***Tidemark*** sends to a public service is answered in that service's own shape, and the package reads each answer through a typed record, a [Pydantic](https://docs.pydantic.dev/) model that names the fields it expects and refuses a response that lacks one. A service that renames a field therefore stops a rebuild with an error naming the field, rather than writing an empty column into the [station table](../sources/stations.md).
 
-Three services answer the catalog, and [Where the Data Comes From](../sources/stations.md#the-services) says what each one is for.
+Each service that answers the catalog reads through a record of its own, and [Inside the Station Catalog](../sources/stations.md#the-services) says what each one is for.
 
 | **Service** | **Records** | **Documented At** |
 |---|---|---|

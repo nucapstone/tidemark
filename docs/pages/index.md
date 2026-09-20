@@ -10,15 +10,15 @@ Installing a new tide gauge on the Maine coast waits on a survey. The gauge itse
 
 The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite measures sea level near the coast from orbit. It sees a given stretch of shore only when it passes overhead, so it cannot replace a gauge for forecasting, but every pass over an existing gauge is a second reading of the same water surface. ***Tidemark*** compares those readings across Maine's gauge network to find out whether enough passes can establish a sensor's elevation as well as a survey does.
 
-## Where to Start
+## Reading Order
 
 Each section answers one kind of question, and the table names the page that opens it.
 
 | **Section** | **What It Answers** | **Start With** |
 |---|---|---|
-| [Background](background/index.md) | *Why a gauge's reading is unusable until its sensor has been surveyed, and what a satellite could change* | [The Survey Behind Every Gauge](background/network.md) |
-| [Sources](sources/index.md) | *Which service publishes each of the project's inputs, and what that service leaves unanswered* | [Where the Data Comes From](sources/stations.md) |
-| [Related Work](related-work/index.md) | *How other teams have measured and worked around each place an error can enter the comparison* | [Where the Comparison Can Go Wrong](related-work/errors.md) |
+| [Background](background/index.md) | *Why a gauge's reading is unusable until its sensor has been surveyed, and what a satellite could change* | [The Unsurveyed Gauge](background/network.md) |
+| [Sources](sources/index.md) | *Which service publishes each of the project's inputs, and what that service leaves unanswered* | [Inside the Station Catalog](sources/stations.md) |
+| [Related Work](related-work/index.md) | *How other teams have measured and worked around each place an error can enter the comparison* | [The Four Error Sources](related-work/errors.md) |
 | [Reference](reference/index.md) | *What each service's response carries, field by field* | [The Service Records](reference/records.md) |
 | [Reproduce](reproduce/index.md) | *How to get from an empty directory to a machine ready to fetch the data* | [From a Fresh Clone](reproduce/clone.md) |
 
@@ -31,8 +31,8 @@ Each section answers one kind of question, and the table names the page that ope
 | NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at every Maine station NOAA still operates, and at Wells, which it removed in 2022* | Public API |
 | The stakeholder | *Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP* | Shared by hand |
 
-[Where the Data Comes From](sources/stations.md) names the service behind each part of the station catalog, which gauges the catalog covers, and what the table still leaves empty.
+[Inside the Station Catalog](sources/stations.md) names the service behind each of its columns, and [Gauges and Gaps](sources/coverage.md) sets out which gauges reach it and what the table still leaves empty.
 
 ## The Team
 
-*Tidemark* is the work of Kaylee Faherty, Emma Morse, and James Parkington, advised by a faculty member at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), with a researcher in the Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/) as the stakeholder.
+*Tidemark* is the work of Kaylee Faherty, Emma Morse, and James Parkington, advised by Professor Bogden at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), with a researcher in the Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/) as the stakeholder.

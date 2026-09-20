@@ -56,9 +56,9 @@ After creating the account, log in once:
 mise run data:login
 ```
 
-The task prompts for a username and password only when none of the three is set or Earthdata rejects the one it found. It saves what is typed to `~/.netrc`, so every later fetch authenticates without a prompt, and then prints the account it logged in as. A token in `EARTHDATA_TOKEN` lasts 60 days from when [Earthdata Login](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) issues it, so for a token the task prints the date it expires and exits with an error once that date has passed, whereas a username and password never expire this way, because each login gets a fresh token.
+The task prompts for a username and password only when none of the three is set or Earthdata rejects the one it found. It saves what is typed to `~/.netrc`, so every later fetch authenticates without a prompt, and then prints the account it logged in as. A token in `EARTHDATA_TOKEN` lasts **60 days** from when [Earthdata Login](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) issues it, so for a token the task prints the date it expires and exits with an error once that date has passed, whereas a username and password never expire this way, because each login gets a fresh token.
 
-## Where the Data Lands
+## The Data Directory
 
 Each source's files sit in their own directory under `data/`, which git ignores, so nothing a fetch writes or the stakeholder shares enters the repository.
 
@@ -67,10 +67,10 @@ Each source's files sit in their own directory under `data/`, which git ignores,
 | SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | `data/swot/` | *A fetch, with the login above* |
 | The [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | `data/gauges/` | *A fetch from the public [ERDDAP](https://data.neracoos.org/erddap/)* |
 | NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | `data/coops/` | *A fetch from the public API* |
-| The station catalog | `src/tidemark/gauges/stations.csv` | *Shipped in the package, as [Where the Data Comes From](../sources/stations.md) explains* |
+| The station catalog | `src/tidemark/gauges/stations.csv` | *Shipped in the package, as [Inside the Station Catalog](../sources/stations.md) explains* |
 | The stakeholder | `data/provided/` | *Requested from the authors and placed by hand* |
 
-- Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas a changed request empties the directory before the fetch writes
-- `mise run data:clean` removes everything under `data/` except `data/provided/`, after a confirmation prompt
-- `mise run data:catalog -- --check` reads the services behind the station catalog and reports how far their live answer has drifted from the committed table without writing anything, and [The Service Records](../reference/records.md) lists what each of those services returns
-- A provided file comes from the stakeholder rather than from a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone
+- Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas a changed request empties the directory before the fetch writes.
+- `mise run data:clean` removes everything under `data/` except `data/provided/`, after a confirmation prompt.
+- `mise run data:catalog -- --check` reads the services behind the station catalog and reports how far their live answer has drifted from the committed table without writing anything, and [The Service Records](../reference/records.md) lists what each of those services returns.
+- A provided file comes from the stakeholder rather than from a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone.

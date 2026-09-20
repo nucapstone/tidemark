@@ -1,10 +1,10 @@
-# The Survey Behind Every Gauge
+# The Unsurveyed Gauge
 
 A coastal flood forecast reaches a Maine town only where a tide gauge can check it, and a new gauge tells a forecaster nothing until a survey crew has measured how high its sensor sits. ***Tidemark*** asks whether a satellite can supply that height instead. This page sets out what the survey is for and what it achieves, drawing on the account that the team who installed Maine's low-cost gauge network published in 2026[^baranes2026].
 
-## Where the Forecasts Reach
+## Forecast Coverage
 
-The [National Weather Service](https://www.weather.gov/) offices in Gray and Caribou model the total water level along the whole Maine coast, yet they release a forecast only where a gauge or a human observer can validate the model. That left **16** forecast locations in the state when the network's installation began in late 2022[^baranes2026]. Coverage thins toward the rural east, which shows in how many Coastal Flood Warnings a county received between January 2006 and November 2025:
+The [National Weather Service](https://www.weather.gov/) offices in Gray and Caribou model the total water level along the whole Maine coast, yet they release a forecast only where a gauge or a human observer can validate the model. That left **16** forecast locations in the state when the network's installation began in late 2022. Coverage thins toward the rural east, which shows in how many Coastal Flood Warnings a county received between January 2006 and November 2025:
 
 | **Region** | **Counties** | **Warnings per County** |
 |---|---|---|
@@ -12,24 +12,28 @@ The [National Weather Service](https://www.weather.gov/) offices in Gray and Car
 | Midcoast | *Sagadahoc, Lincoln, Knox, and Waldo* | 45 |
 | Downeast | *Hancock and Washington* | 19 |
 
-A gauge a few towns away is a poor stand-in, because the shape of the coast limits how far one reading applies. In the storm of January 2024, the new gauge at Machias recorded a peak **30 centimeters** above the nearest federal gauge, 20 kilometers to the east. That difference put the water over the Route 1 dike, which flood planning based on the distant gauge had assumed would hold[^baranes2026].
+A gauge a few towns away is a poor stand-in, because the shape of the coast limits how far one reading applies. In the storm of January 2024, the new gauge at Machias recorded a peak **30 centimeters** above the nearest federal gauge, 20 kilometers to the east. That difference put the water over the Route 1 dike, which flood planning based on the distant gauge had assumed would hold.
 
 ## Two Kinds of Gauge
 
-NOAA's [National Water Level Observation Network](https://oceanservice.noaa.gov/facts/nwlon.html) (*NWLON*) is the standard every other gauge is judged against. Its stations are built to track sea level rise to the millimeter, which makes them costly, and Maine has five of them. The low-cost gauges that [Hohonu](https://www.hohonu.io/) and Greenstream make strike a different bargain, giving up that precision for a price a town can carry[^baranes2026].
+NOAA's [National Water Level Observation Network](https://oceanservice.noaa.gov/facts/nwlon.html) (*NWLON*) is the standard every other gauge is judged against. Its stations are built to track sea level rise to the millimeter, which makes them costly, and Maine has five of them. The low-cost gauges that [Hohonu](https://www.hohonu.io/) and Greenstream make strike a different bargain, giving up that precision for a price a town can carry.
 
 | **Gauge** | **Built For** | **Installation** | **Yearly Upkeep** |
 |---|---|---|---|
 | An NWLON station | *Long-term sea level trends and tidal datums* | $75,000 to more than $1,000,000 | $25,000 to $50,000 |
 | A low-cost gauge | *Flood monitoring, forecasting, and local flood thresholds* | A sensor costing hundreds of dollars, beside the siting, the survey, and the staff time around it | For a Hohonu gauge, a subscription under which the maker replaces or upgrades a failing sensor |
 
-The saving has a price the network's own team states plainly, in that a low-cost record cannot measure long-term sea level change and may not be reliable enough for a high-consequence operational use. Every reading the network publishes also passes the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests, which flag a value that falls out of range, spikes, changes too fast, or sits flat, and [Where the Data Comes From](../sources/stations.md) describes how the project reads those gauges.
+The saving has a price the network's own team states plainly, in that a low-cost record cannot measure long-term sea level change and may not be reliable enough for a high-consequence operational use. Every reading the network publishes also passes the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests, which flag a value that falls out of range, spikes, changes too fast, or sits flat, and [Inside the Station Catalog](../sources/stations.md) describes how the project reads those gauges.
 
-## What the Sensor Measures
+## Distance and Survey
 
-A low-cost gauge is an ultrasonic or a radar sensor fixed above the water and looking down, and what it reports is the distance from the sensor to the surface. That distance becomes a water surface elevation, a height that can be compared with a road, a dike, or a forecast, only once the elevation of the sensor itself is known[^baranes2026].
+A low-cost gauge is an ultrasonic or a radar sensor fixed above the water and looking down, and what it reports is the **distance** from the sensor down to the surface. That distance becomes a water surface elevation, a height that can be compared with a road, a dike, or a forecast, only once the **elevation of the sensor itself** is known.
 
-The network's crews establish that elevation by survey, following the protocol the [Southeast Coastal Ocean Observing Regional Association](https://secoora.org/) (*SECOORA*) wrote for gauges of this kind. They set GNSS receivers, which fix a position from navigation satellites such as GPS, over the site. They then measure the sensor against an established benchmark of the National Spatial Reference System, or against a new benchmark fixed by a long static measurement processed afterward, and tie in three control points on stable ground around it.
+The network's crews establish that elevation by survey, following the protocol the [Southeast Coastal Ocean Observing Regional Association](https://secoora.org/) (*SECOORA*) wrote for gauges of this kind:
+
+1. Set GNSS receivers, which fix a position from navigation satellites such as GPS, over the site.
+2. Measure the sensor against a benchmark, either an established one of the National Spatial Reference System or a new one fixed by a long static measurement processed afterward.
+3. Tie in three control points on stable ground around the site.
 
 The result places the sensor on the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml) (*NAVD 88*), the reference surveyors use for heights on land, and the protocol is designed to hold the total vertical uncertainty under **five centimeters**. The paper does not report the uncertainty its own surveys reached, so five centimeters is the design target an estimate from orbit has to meet rather than a measured figure.
 
@@ -39,9 +43,13 @@ A surveyed gauge reports heights above NAVD 88, whereas the Weather Service's gu
 
 The two sources do not always agree. At Bath, which sits on a tidal river, the offset measured from the record came out **32 centimeters** smaller than the one VDatum gives, and the authors could not yet say whether the river, the model's resolution, or something else explains the gap. We take that as a caution for our own work, since a height moved from one datum to another carries whatever error the offset does.
 
-## What a Satellite Could Change
+## The Height From Orbit
 
 The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite measures the height of the water surface from orbit, against a reference of its own that has to be brought onto NAVD 88 before anything is compared. Where one of its passes crosses a gauge, the satellite's height for that patch of water and the gauge's distance down to it describe one surface at one moment, so the two added together point at the sensor's elevation.
+
+![A satellite above a stretch of water and a sensor on a post, with the water’s height and the sensor’s reading stacked beside the dashed height the two of them add up to.](../figures/measurement_sum.svg)
+
+The drawing above stacks those two lengths against the height they add up to, and `mise figures` writes it from the module that draws it.
 
 A single pass is noisy. Whether enough passes settle on an answer inside the survey's five centimeters is the question this project exists to test, and nothing on this site claims an answer yet. The [front page](../index.md) sets out the question in brief, and the [Sources](../sources/index.md) section follows each input back to the service that publishes it.
 
