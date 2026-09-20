@@ -23,11 +23,10 @@ type Verbose = Annotated[
 ]
 
 
-def listen(verbose: bool) -> int | None:
+def listen(verbose: bool):
     """
     Removes every place loguru writes its records, then, when `verbose` is
-    set, adds standard error as the one place it writes them. Returns the
-    identifier loguru gives that place, or `None` when `verbose` is not set.
+    set, adds standard error as the one place it writes them.
 
     Standard error is read inside the call rather than imported beside the
     module, so the records reach whatever stream is current when a command
@@ -41,4 +40,5 @@ def listen(verbose: bool) -> int | None:
 
     logger.remove()
 
-    return logger.add(stderr, level="DEBUG") if verbose else None
+    if verbose:
+        logger.add(stderr, level="DEBUG")

@@ -10,13 +10,10 @@ Each subset step carries the one `checked` decorator this module declares,
 which holds the returned table to `StationSchema`, so a frame a later change
 breaks fails at the step that produced it rather than three steps later.
 
-None of these steps sets a cache `format`, so Hamilton keeps each result in
-the format it pickles rather than as Parquet. Its Parquet reader asks pandas
-for the nullable extension types, which turns the table's `bool` column
-into `boolean` and its `float64` columns into `Float64`, and a step reading
-a kept result would then return a table `StationSchema` rejects while the
-check that would catch it is itself read back rather than run. Pickling
-returns each column as the type the step produced.
+Each subset step sets its caching to `RECOMPUTE`, because Hamilton takes a
+step's fingerprint from that step's own source alone, and each of these is a
+single call into `Catalog`. Without it, an edit to the property a step reads
+would leave that step serving the result it kept before the edit.
 """
 
 from hamilton.function_modifiers import cache, check_output
@@ -42,6 +39,7 @@ def catalog() -> Catalog:
     return Catalog.shipped()
 
 
+@cache(behavior="recompute")
 @checked
 def anchors(catalog: Catalog) -> StationFrame:
     """
@@ -56,6 +54,7 @@ def anchors(catalog: Catalog) -> StationFrame:
     return catalog.reference
 
 
+@cache(behavior="recompute")
 @checked
 def stations(catalog: Catalog) -> StationFrame:
     """
@@ -75,6 +74,7 @@ def stations(catalog: Catalog) -> StationFrame:
     return catalog.stations
 
 
+@cache(behavior="recompute")
 @checked
 def targets(catalog: Catalog) -> StationFrame:
     """

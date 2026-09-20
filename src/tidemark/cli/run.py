@@ -45,12 +45,10 @@ def run(
 
     results = graph.compute(*steps)
 
-    if not results:
-        return "The graph declares no step yet, so nothing was computed."
-
-    recomputed = sum(entry.recomputed for entry in graph.kept if entry.step in results)
+    computed = len(set(graph.executed) & set(results))
 
     return (
-        f"Computed {len(results)} of the graph's steps, {recomputed} of them "
-        f"again, with every result under {Graph.destination()}"
+        f"Returned {len(results)} of the graph's steps, computing {computed} and "
+        f"reading {len(results) - computed} back, with every result under "
+        f"{Graph.destination()}"
     )

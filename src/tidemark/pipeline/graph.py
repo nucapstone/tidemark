@@ -9,24 +9,34 @@ draws them as `docs/figures/pipeline.png`.
 
 Hamilton keeps each result under `.cache/hamilton/`, filed under a
 fingerprint of the code and inputs that produced it, so a rerun repeats
-only a step whose code or inputs changed. The step standing for a fetch sets
-its caching to `DISABLE`, because the file the fetch wrote under `data/`
-is already the one copy the analysis needs. A step that supplies the path
-a table is saved to returns that path as a `str`, because Hamilton cannot
-take a fingerprint of a `Path`, and a step Hamilton holds no fingerprint for
-makes every step after it run again.
+only a step whose code or inputs changed, where that fingerprint covers
+the step's own source alone. A step that reads a file the graph did not
+write, or that delegates its work elsewhere, therefore sets its caching to
+`RECOMPUTE`, so it runs on every run and makes each step reading its result
+run again whenever that result moves. A step that supplies the path a table
+is saved to returns that path as a `str`, because Hamilton cannot take a
+fingerprint of a `Path`.
+
+No frame-returning step sets a cache `format`, so Hamilton keeps each result
+in the format it pickles rather than as Parquet. Its Parquet reader asks
+pandas for the nullable extension types, which turns a `bool` column into
+`boolean` and a `float64` column into `Float64`, and a step reading a kept
+result would then return a frame its own schema rejects while the check that
+would catch it is itself read back rather than run. Pickling returns each
+column as the type the step produced.
 """
 
-from functools       import cached_property
-from hamilton.driver import Builder, Driver, Variable
-from importlib       import import_module
-from itertools       import chain
-from loguru          import logger
-from pathlib         import Path
-from pydantic        import BaseModel, Field
-from pygraphviz      import AGraph
-from types           import ModuleType
-from typing          import Self
+from functools                import cached_property
+from hamilton.caching.adapter import CachingEventType
+from hamilton.driver          import Builder, Driver, Variable
+from hamilton.function_modifiers.validation import DATA_VALIDATOR_ORIGINAL_OUTPUT_TAG
+from importlib  import import_module
+from itertools  import chain
+from loguru     import logger
+from pathlib    import Path
+from pydantic   import BaseModel, Field
+from pygraphviz import AGraph
+from typing     import Self
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.storage.cache   import Store
@@ -64,29 +74,6 @@ class CachedStep(BaseModel, extra="ignore"):
         return next(
             self.directory.glob(f"{self.fingerprint}.*"),
             self.directory / self.fingerprint
-        )
-
-    @classmethod
-    def recorded(
-        cls,
-        record     : dict[str, str],
-        *,
-        directory  : Path,
-        recomputed : bool
-    ) -> Self:
-        """
-        Returns the entry `record` describes, which is one row of Hamilton's
-        metadata store.
-
-        Args:
-            record     : One row of the metadata store, naming the step and
-                         the fingerprint among the fields it carries.
-            directory  : The directory Hamilton writes its results into.
-            recomputed : Whether the most recent run computed the step
-                         again.
-        """
-        return cls.model_validate(
-            record | {"directory": directory, "recomputed": recomputed}
         )
 
 
@@ -134,8 +121,8 @@ class Graph(BaseModel, extra="forbid"):
         }
 
         return [
-            CachedStep.recorded(
-                record,
+            CachedStep(
+                **record,
                 directory  = self.driver.cache.result_store.path,
                 recomputed = step in recomputed
             )
@@ -151,14 +138,19 @@ class Graph(BaseModel, extra="forbid"):
         Left out are the inputs a caller supplies and the two nodes Hamilton
         adds around each step carrying `@check_output`, which hold the
         result before the check ran and the outcome of the check itself.
-        Hamilton names the step each of those belongs to in a tag, which is
-        how they are found.
+        Hamilton tags the validator node, which names the node holding the
+        unchecked result as its one dependency, so both are found from it.
         """
-        source     = "hamilton.data_quality.source_node"
         variables  = self.variables
-        validators = [variable for variable in variables if source in variable.tags]
-        hidden     = {variable.name for variable in validators} | {
-            f"{variable.tags[source]}_raw" for variable in validators
+        validators = [
+            variable
+            for variable in variables
+            if DATA_VALIDATOR_ORIGINAL_OUTPUT_TAG in variable.tags
+        ]
+        hidden = {
+            name
+            for variable in validators
+            for name in (variable.name, *variable.required_dependencies)
         }
 
         return [
@@ -175,9 +167,10 @@ class Graph(BaseModel, extra="forbid"):
 
         The settings reach the steps as the `config` input rather than
         through Hamilton's own configuration, so a step reads the whole
-        `PipelineConfig` under one name and the cache recomputes that
-        step when a setting it reads moves. Building the driver opens the
-        metadata store, so it is built once and reused.
+        `PipelineConfig` under one name. The cache therefore recomputes such
+        a step when any setting moves rather than only the ones it reads,
+        since one input carries one fingerprint over every field. Building
+        the driver opens the metadata store, so it is built once and reused.
         """
         logger.debug(
             "Building the graph over {} against the cache at {}",
@@ -185,44 +178,49 @@ class Graph(BaseModel, extra="forbid"):
             self.destination()
         )
         return (
-            Builder().with_modules(*self.imported)
+            Builder().with_modules(*map(import_module, self.stages))
                      .with_cache(path=self.destination())
                      .build()
         )
 
     @property
-    def imported(self) -> list[ModuleType]:
+    def executed(self) -> list[str]:
         """
-        Returns the module each dotted name in `stages` resolves to, which
-        is where Hamilton reads the step functions.
-        """
-        return [import_module(name) for name in self.stages]
+        Returns the name of each step the most recent run computed rather
+        than read back from the cache.
 
-    @property
-    def inputs(self) -> dict[str, object]:
+        The adapter keeps this record in memory for the process that ran,
+        so it answers after `compute` and nowhere else, which is where
+        `tidemark run` reads it.
         """
-        Returns the values a caller supplies to the steps, which is the
-        settings under `config` where a step reads them, and nothing at
-        all where no step does, since Hamilton refuses an input no step
-        declares.
-        """
-        supplied = {
-            variable.name for variable in self.variables if variable.is_external_input
-        }
+        adapter = self.driver.cache
 
-        return {"config": self.config} if "config" in supplied else {}
+        return [
+            step
+            for step, events in adapter.logs(adapter.last_run_id).items()
+            if any(
+                event.event_type is CachingEventType.EXECUTE_NODE for event in events
+            )
+        ]
 
     @property
     def kept(self) -> list[CachedStep]:
         """
-        Returns what the cache records for each step a reader can ask for,
-        ordered by step name.
+        Returns what the cache records for each step whose result a later
+        run reads back, ordered by step name.
 
-        The two nodes Hamilton adds around a checked step stay out, because
-        each holds the same result as the step it belongs to or the outcome
-        of its check.
+        Left out are the two nodes Hamilton adds around a checked step,
+        and every step set to recompute, whose entry names the first result
+        it ever produced rather than the one the most recent run computed,
+        because the metadata store ignores a second entry under a cache key
+        it already holds.
         """
-        declared = set(self.declared)
+        rereadable = {
+            variable.name
+            for variable in self.variables
+            if variable.tags.get("cache.behavior") != "recompute"
+        }
+        declared = set(self.declared) & rereadable
 
         return [entry for entry in self.cached if entry.step in declared]
 
@@ -231,21 +229,33 @@ class Graph(BaseModel, extra="forbid"):
         """
         Returns the lines `tidemark cache` prints, naming the file holding
         each step's kept result and, beneath them, the steps the most recent
-        run computed again.
+        run computed.
+
+        A graph whose every step recomputes keeps no result for the next
+        run to read, so the report says that rather than printing an empty
+        table.
         """
         kept = self.kept
 
-        if not kept:
+        if not self.cached:
             return [f"The cache at {self.destination()} holds no run yet."]
 
-        width      = max(len(entry.step) for entry in kept)
-        recomputed = ", ".join(entry.step for entry in kept if entry.recomputed)
+        if not kept:
+            return [
+                f"Cache: {self.destination()}",
+                "",
+                "Every step the graph declares runs again on each run, so none of "
+                "them keeps a result the next run reads back."
+            ]
+
+        width    = max(len(entry.step) for entry in kept)
+        computed = ", ".join(entry.step for entry in kept if entry.recomputed)
 
         return [
             f"Cache: {self.destination()}",
             *(f"  {entry.step:<{width}}  {entry.path.name}" for entry in kept),
             "",
-            f"Recomputed by the most recent run: {recomputed or 'nothing'}"
+            f"Computed by the most recent run: {computed or 'nothing'}"
         ]
 
     @cached_property
@@ -272,7 +282,7 @@ class Graph(BaseModel, extra="forbid"):
         targets = list(wanted) or self.declared
         logger.debug("Computing {}", ", ".join(targets) or "no step")
 
-        return self.driver.execute(targets, inputs=self.inputs)
+        return self.driver.execute(targets, inputs={"config": self.config})
 
     @classmethod
     def destination(cls) -> Path:
@@ -301,8 +311,15 @@ class Graph(BaseModel, extra="forbid"):
         path.parent.mkdir(exist_ok=True, parents=True)
         AGraph(
             string = self.driver.display_all_functions(
-                deduplicate_inputs = True,
-                show_legend        = False
+                custom_style_function = self.styled,
+                deduplicate_inputs    = True,
+                graphviz_kwargs       = {
+                    # Near black, mid gray, and the light neutral of the palette.
+                    "edge_attr"  : {"color": "#999999"},
+                    "graph_attr" : {"bgcolor": "#1a1a1a"},
+                    "node_attr"  : {"fontcolor": "#f2f1ee"}
+                },
+                show_legend = False
             ).source
         ).draw(str(path), format="png", prog="dot")
 
@@ -323,6 +340,26 @@ class Graph(BaseModel, extra="forbid"):
         settings = config or PipelineConfig()
 
         return cls(config=settings, stages=stages) if stages else cls(config=settings)
+
+    @staticmethod
+    def styled(*, node: object, node_class: str) -> tuple[dict[str, str], None, None]:
+        """
+        Returns the Graphviz attributes each box in the drawing takes, which
+        are the project's primary against the light neutral of its palette.
+
+        Hamilton passes the node and the class it sorted that node into, and
+        reads back the attributes beside a legend name and a legend label,
+        neither of which the drawing carries.
+
+        Args:
+            node       : The node Hamilton is about to draw.
+            node_class : The class Hamilton sorted that node into.
+        """
+        return {
+            "color"     : "#5069ad",
+            "fillcolor" : "#5069ad",
+            "fontcolor" : "#f2f1ee"
+        }, None, None
 
     def unknown(self, *wanted: str) -> list[str]:
         """

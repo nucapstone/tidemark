@@ -42,8 +42,8 @@ def test_a_typed_value_outranks_the_file(data: Store):
 
 def test_falls_back_to_the_defaults_without_a_file(data: Store):
     """
-    Asserts that a run finding no `pyproject.toml`, which is what an install
-    from a built wheel leaves, takes every field's own default.
+    Asserts that a run finding no `pyproject.toml` beside the package's own
+    `data/` takes every field's own default.
     """
     config = PipelineConfig()
 

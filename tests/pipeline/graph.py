@@ -8,9 +8,11 @@ what the drawing writes.
 
 import pandas as pd
 
-from loguru  import logger
-from pathlib import Path
-from pytest  import fixture, mark, raises
+from hamilton.data_quality.base import DataValidationError
+from importlib import import_module, reload
+from loguru    import logger
+from pathlib   import Path
+from pytest    import MonkeyPatch, fixture, mark, raises
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import CachedStep, Graph
@@ -49,16 +51,8 @@ def test_a_frame_outside_its_schema_fails_at_its_own_step(config: PipelineConfig
     Asserts that a step returning a frame the schema rejects raises rather
     than passing the frame to the steps beneath it.
     """
-    with raises(Exception, match="strays"):
+    with raises(DataValidationError, match="strays"):
         Graph.over(config, "common.malformed").compute("strays")
-
-
-def test_a_graph_no_step_reads_config_in_passes_no_input(config: PipelineConfig):
-    """
-    Asserts that a graph whose steps name no `config` is computed with no
-    input at all, since Hamilton refuses an input no step declares.
-    """
-    assert Graph.over(config, "common.malformed").inputs == {}
 
 
 def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
@@ -97,10 +91,11 @@ def test_a_kept_result_prefers_the_file_a_saver_wrote(
     for name in ["version", *alongside]:
         (directory / name).write_bytes(b"")
 
-    assert CachedStep.recorded(
-        {"data_version": "version", "node_name": "samples"},
-        directory  = directory,
-        recomputed = False
+    assert CachedStep(
+        data_version = "version",
+        directory    = directory,
+        node_name    = "samples",
+        recomputed   = False
     ).path.name == expected
 
 
@@ -129,6 +124,19 @@ def test_a_moved_setting_recomputes_the_step_that_reads_it(data: Store):
     assert recomputed("SECOND_COLLECTION") == {"samples_path"}
 
 
+def test_a_parquet_kept_result_comes_back_under_nullable_types(config: PipelineConfig):
+    """
+    Asserts that a step kept as Parquet returns pandas' nullable extension
+    types on a second run rather than the types the first run produced,
+    which is why no frame step the package ships sets a cache `format`.
+    """
+    cold = Graph.over(config, STAGES).compute("samples")["samples"]
+    warm = Graph.over(config, STAGES).compute("samples")["samples"]
+
+    assert str(cold.dtypes["height_m"]) == "float64"
+    assert str(warm.dtypes["height_m"]) == "Float64"
+
+
 def test_a_rerun_recomputes_only_what_the_disabled_fetch_forces(config: PipelineConfig):
     """
     Asserts that a second run reads the validated frame and the saved file
@@ -141,6 +149,64 @@ def test_a_rerun_recomputes_only_what_the_disabled_fetch_forces(config: Pipeline
     assert "samples_raw"   in recomputed
     assert "samples"       not in recomputed
     assert "saved_samples" not in recomputed
+
+
+def test_a_step_delegating_to_a_helper_never_serves_a_stale_result(
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a step whose body is one call into a helper returns the
+    helper's new answer once that helper changes, rather than the result the
+    first run kept.
+
+    Hamilton fingerprints a step from that step's own source alone, so a
+    delegate's fingerprint never moves when the code it calls does, which is
+    why every step the package ships sets its caching to recompute.
+    """
+    monkeypatch.syspath_prepend(tmp_path)
+    helper = tmp_path / "delegated.py"
+    helper.write_text("def derive():\n    return 7\n", encoding="utf-8")
+    (tmp_path / "delegating.py").write_text(
+        '"""A stage whose one step delegates to a helper."""\n\n'
+        "import delegated\n\n"
+        "from hamilton.function_modifiers import cache\n\n\n"
+        '@cache(behavior="recompute")\n'
+        "def derived() -> int:\n"
+        '    """\n    Returns whatever the helper derives.\n    """\n'
+        "    return delegated.derive()\n",
+        encoding = "utf-8"
+    )
+
+    assert Graph.over(None, "delegating").compute("derived")["derived"] == 7
+
+    helper.write_text("def derive():\n    return 700\n", encoding="utf-8")
+    reload(import_module("delegated"))
+
+    assert Graph.over(None, "delegating").compute("derived")["derived"] == 700
+
+
+def test_a_step_is_computed_again_when_any_setting_moves(data: Store):
+    """
+    Asserts that a step re-executes once a setting it never reads moves,
+    since the settings arrive as one input whose fingerprint covers every
+    field rather than as one input per field.
+    """
+    def executed(**settings: object) -> list[str]:
+        """
+        Computes the path step under `settings` and returns the steps the
+        run computed rather than read back.
+        """
+        graph = Graph.over(PipelineConfig(**settings), STAGES)
+        graph.compute("samples_path")
+
+        return graph.executed
+
+    executed()
+
+    assert executed()                == []
+    assert executed(radius_m = 4321) == ["samples_path"]
 
 
 def test_a_step_naming_config_receives_it(config: PipelineConfig):
@@ -164,9 +230,8 @@ def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
     kept = run_twice(config)
 
     assert kept
-    for entry in kept:
-        assert entry.path.is_file()
-        assert entry.path.parent == Graph.destination()
+    assert all(entry.path.is_file() for entry in kept)
+    assert all(entry.path.parent == Graph.destination() for entry in kept)
 
     assert {entry.step: entry.path.suffix for entry in kept}["samples"] == ".parquet"
 
@@ -276,8 +341,11 @@ def test_the_graph_records_what_it_builds_and_computes(config: PipelineConfig):
     logger.remove()
     logger.add(records.append, level="DEBUG")
 
-    Graph.over(config, STAGES).compute("granules")
-    logger.remove()
+    try:
+        Graph.over(config, STAGES).compute("granules")
+    finally:
+        logger.remove()
+
     written = " ".join(str(record) for record in records)
 
     assert "Building the graph" in written
@@ -304,7 +372,7 @@ def test_the_report_names_nothing_where_a_rerun_reuses_every_step(
     """
     run_twice(config)
 
-    assert "Recomputed by the most recent run: nothing" in "\n".join(
+    assert "Computed by the most recent run: nothing" in "\n".join(
         Graph.over(config, STAGES).report
     )
 
@@ -315,15 +383,13 @@ def test_the_settings_reach_the_graph_as_one_input(config: PipelineConfig):
     rather than as one input per field, so a step reads every choice under
     one name.
     """
-    graph  = Graph.over(config, STAGES)
     inputs = {
         variable.name
-        for variable in graph.driver.list_available_variables()
+        for variable in Graph.over(config, STAGES).variables
         if variable.is_external_input
     }
 
-    assert inputs       == {"config"}
-    assert graph.inputs == {"config": config}
+    assert inputs == {"config"}
 
 
 def test_unknown_names_each_step_the_graph_does_not_declare(config: PipelineConfig):

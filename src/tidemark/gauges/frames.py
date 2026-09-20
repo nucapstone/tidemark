@@ -1,8 +1,8 @@
 """
-Describes the station table the package ships as `stations.parquet`, so read
-and write of that table is checked against one declaration of its columns,
-the type each one holds, and the values each one accepts. `Catalog` holds a
-frame this schema validated, and `tidemark catalog` writes one.
+Describes the station table the package ships as `stations.parquet`, so
+every read and write of that table is checked against one declaration of its
+columns, the type each one holds, and the values each one accepts. `Catalog`
+holds a frame this schema validated, and `tidemark catalog` writes one.
 """
 
 from pandera.pandas import DataFrameModel, Field, dataframe_check

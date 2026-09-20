@@ -4,15 +4,15 @@ a field with a default and a note on where that default comes from. Every
 analysis step that lists `config` among its arguments receives the same
 `PipelineConfig`.
 
-`tidemark run` and `tidemark cache` each take the settings as an argument,
-which cyclopts renders as one command-line flag per field. A setting is also
-read from a `[tool.tidemark]` table in the repository's `pyproject.toml`
-where that table sets it, and keeps its own default otherwise.
+`tidemark run` takes the settings as an argument, which cyclopts renders
+as one command-line flag per field. A setting is also read from a
+`[tool.tidemark]` table in the repository's `pyproject.toml` where that
+table sets it, and keeps its own default otherwise.
 """
 
 from enum              import StrEnum, auto
 from pydantic          import Field
-from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
 from typing import Annotated
 
@@ -53,7 +53,14 @@ class Reference(StrEnum):
     NAVD88    = auto()
 
 
-class PipelineConfig(BaseSettings):
+class PipelineConfig(
+    BaseSettings,
+    alias_generator             = to_kebab,
+    extra                       = "forbid",
+    validate_by_name            = True,
+    pyproject_toml_table_header = ("tool", "tidemark"),
+    use_attribute_docstrings    = True
+):
     """
     Holds the settings every analysis step after the fetch reads.
 
@@ -61,14 +68,6 @@ class PipelineConfig(BaseSettings):
     setting in `pyproject.toml`, so a single run can change one setting
     without editing the file.
     """
-
-    model_config = SettingsConfigDict(
-        alias_generator  = to_kebab,
-        extra            = "forbid",
-        populate_by_name = True,
-        pyproject_toml_table_header = ("tool", "tidemark"),
-        use_attribute_docstrings    = True
-    )
 
     bounding_box: tuple[float, float, float, float] = (-71.2, 43.0, -66.8, 45.2)
     """

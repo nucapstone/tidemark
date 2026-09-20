@@ -7,7 +7,9 @@ the schema itself generates.
 from copy       import deepcopy
 from hypothesis import given, settings
 from hypothesis.strategies import SearchStrategy
-from pandas                import DataFrame
+from pandas                import DataFrame, read_parquet
+from pathlib               import Path
+from pytest                import mark
 
 from tidemark.gauges          import steps
 from tidemark.gauges.catalog  import Catalog
@@ -78,17 +80,18 @@ def test_a_kept_result_comes_back_as_the_table_it_was(data: Store):
     assert StationSchema.validate(warm, lazy=True) is not None
 
 
-def test_a_rerun_reads_every_gauge_step_back(data: Store):
+def test_a_rerun_computes_every_gauge_step_again(data: Store):
     """
-    Asserts that a second run computes only the step reading the file
-    and reads every step below it back, which is what the catalog step's
-    `RECOMPUTE` caching buys over turning its caching off.
+    Asserts that a second run computes every step the module declares rather
+    than reading any of them back, since each one reads the shipped table or
+    a property over it and so declares `RECOMPUTE`.
     """
     Graph.over(PipelineConfig()).compute()
     graph = Graph.over(PipelineConfig())
     graph.compute()
 
-    assert {entry.step for entry in graph.cached if entry.recomputed} == {"catalog"}
+    assert set(graph.declared) <= set(graph.executed)
+    assert graph.kept == []
 
 
 def test_each_subset_returns_what_its_name_promises():
@@ -107,7 +110,28 @@ def test_each_subset_returns_what_its_name_promises():
     )
 
 
-def test_every_subset_step_is_checked_against_the_schema(data: Store):
+def test_every_gauge_step_is_read_again_on_every_run(data: Store):
+    """
+    Asserts that each step the module declares carries `recompute`, so the
+    shipped table is read on every run and an edit to a `Catalog` property
+    reaches the results.
+
+    Hamilton fingerprints a step from that step's own source alone, and each
+    of these is a single call into `Catalog`, so without `recompute` an edit
+    to the property would leave the step serving what it kept before.
+    """
+    graph     = Graph.over(PipelineConfig())
+    behaviors = {
+        variable.name: variable.tags.get("cache.behavior")
+        for variable in graph.variables
+    }
+
+    assert set(graph.declared) == {"anchors", "catalog", "stations", "targets"}
+    assert all(behaviors[step] == "recompute" for step in graph.declared)
+
+
+@mark.parametrize("step", ["anchors", "stations", "targets"])
+def test_every_subset_step_is_checked_against_the_schema(data: Store, step: str):
     """
     Asserts that each subset step carries the validator node the shared
     check adds, so a frame breaking `StationSchema` fails at the step that
@@ -115,22 +139,20 @@ def test_every_subset_step_is_checked_against_the_schema(data: Store):
     """
     declared = {variable.name for variable in Graph.over(PipelineConfig()).variables}
 
-    for step in ("anchors", "stations", "targets"):
-        assert f"{step}_pandera_schema_validator" in declared
+    assert f"{step}_pandera_schema_validator" in declared
 
 
-def test_the_catalog_step_is_read_again_on_every_run(data: Store):
+def test_the_catalog_step_never_serves_a_stale_table(data: Store, shipped: Path):
     """
-    Asserts that the step reading the shipped table declares `recompute`,
-    so the file is read on every run and an edit to it reaches the results,
-    while Hamilton still fingerprints what the step returns.
+    Asserts that a second run reads the shipped table again rather than
+    returning the rows the first run kept, so an edit to that file reaches
+    the results.
     """
-    behaviors = {
-        variable.name: variable.tags.get("cache.behavior")
-        for variable in Graph.over(PipelineConfig()).driver.list_available_variables()
-    }
+    first = Graph.over(PipelineConfig()).compute("stations")["stations"]
+    read_parquet(shipped).iloc[1:].to_parquet(shipped)
+    second = Graph.over(PipelineConfig()).compute("stations")["stations"]
 
-    assert behaviors["catalog"] == "recompute"
+    assert len(second) == len(first) - 1
 
 
 def test_the_catalog_step_reads_the_shipped_table():

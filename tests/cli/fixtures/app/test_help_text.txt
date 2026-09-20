@@ -5,7 +5,7 @@ surface heights against Maine's tide gauge records.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
 │ cache        Lists the file under .cache/hamilton/ holding each step's kept  │
-│              result, and the steps the most recent run computed again.       │
+│              result, and the steps the most recent run computed.             │
 │ catalog      Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA │
 │              CO-OPS metadata API, and the Hohonu dashboard.                  │
 │ clean        Removes every entry under data/ except data/provided/, which    │

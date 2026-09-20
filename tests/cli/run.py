@@ -47,7 +47,7 @@ def test_run_computes_every_step_by_default(data: Store):
     result = invoke("run")
 
     assert result.code == 0
-    assert result.output.strip().startswith("Computed 4 of the graph's steps")
+    assert result.output.strip().startswith("Returned 4 of the graph's steps")
 
 
 def test_run_computes_the_steps_it_is_given(data: Store):
@@ -58,24 +58,24 @@ def test_run_computes_the_steps_it_is_given(data: Store):
     result = invoke("run", "stations")
 
     assert result.code == 0
-    assert result.output.strip().startswith("Computed 1 of the graph's steps")
+    assert result.output.strip().startswith("Returned 1 of the graph's steps")
 
 
 @mark.parametrize("named", [(), ("stations",)])
 def test_run_counts_only_the_steps_it_names(data: Store, named: tuple[str, ...]):
     """
-    Asserts that the count of steps computed again never exceeds the count
-    of steps computed, whether a reader names a step or names none, so the
-    summary leaves out both the nodes Hamilton files around a checked step
-    and the upstream steps a named one pulled in behind it.
+    Asserts that the steps computed and the steps read back together account
+    for every step returned, whether a reader names one or names none, so
+    the summary leaves out both the nodes Hamilton files around a checked
+    step and the upstream steps a named one pulled in behind it.
     """
     reported = search(
-        r"Computed (\d+) of the graph's steps, (\d+) of them again",
+        r"Returned (\d+) of the graph's steps, computing (\d+) and reading (\d+)",
         invoke("run", *named).output
     )
 
     assert reported
-    assert int(reported[2]) <= int(reported[1])
+    assert int(reported[2]) + int(reported[3]) == int(reported[1])
 
 
 def test_run_help_text(snapshot: SnapshotAssertion):
@@ -103,28 +103,6 @@ def test_run_refuses_a_name_the_graph_declares_no_step_for(
 
     assert "stationz is not a step this graph declares" in printed
     assert "anchors" in printed
-
-
-def test_run_reports_an_empty_graph(data: Store):
-    """
-    Asserts that a graph over no stage module says so rather than reporting
-    that it computed nothing.
-    """
-    class Bare(Graph):
-        """
-        A graph naming no stage module, which is the graph before the first
-        stage lands.
-        """
-
-        stages: tuple[str, ...] = ()
-
-    with patch("tidemark.cli.run.Graph", Bare):
-        result = invoke("run")
-
-    assert result.code == 0
-    assert result.output.strip() == (
-        "The graph declares no step yet, so nothing was computed."
-    )
 
 
 def test_the_default_graph_reads_the_gauge_steps(data: Store):

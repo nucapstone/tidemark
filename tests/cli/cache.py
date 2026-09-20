@@ -7,9 +7,7 @@ from common.cli       import invoke
 from pytest           import CaptureFixture
 from syrupy.assertion import SnapshotAssertion
 
-from tidemark.pipeline.config import PipelineConfig
-from tidemark.pipeline.graph  import Graph
-from tidemark.storage.cache   import Store
+from tidemark.storage.cache import Store
 
 
 def test_cache_help_text(snapshot: SnapshotAssertion):
@@ -37,20 +35,18 @@ def test_cache_leaves_out_the_nodes_the_check_adds(data: Store):
     assert "pandera"      not in output
 
 
-def test_cache_lists_each_step_and_the_recomputed_set(data: Store):
+def test_cache_names_the_directory_and_says_no_step_keeps_a_result(data: Store):
     """
-    Asserts that `tidemark cache` prints one line per kept result beside
-    the name of the file holding it, and names the steps the most recent run
-    computed again.
+    Asserts that `tidemark cache` names the cache directory and says every
+    step runs again on each run, rather than printing an empty table, since
+    each step the graph ships reads a file the graph did not write.
     """
     assert invoke("run", "stations").code == 0
     result = invoke("cache")
-    kept   = Graph.over(PipelineConfig()).kept
 
     assert result.code == 0
-    assert kept
-    assert all(entry.path.name in result.output for entry in kept)
-    assert "Recomputed by the most recent run:" in result.output
+    assert "Cache:" in result.output
+    assert "runs again on each run" in result.unwrapped
 
 
 def test_cache_reports_no_run_before_one_has_happened(data: Store):

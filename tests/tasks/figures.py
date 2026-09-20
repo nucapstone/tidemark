@@ -15,11 +15,11 @@ def test_the_pipeline_task_draws_the_figure_the_site_embeds(
 ):
     """
     Asserts that running the task writes `docs/figures/pipeline.png` under
-    the repository root, so a task that stops drawing fails here rather than
-    leaving the committed figure behind the steps it is meant to show.
+    the repository root and returns that path, so a task that stops drawing
+    fails here rather than leaving the committed figure behind the steps it
+    is meant to show.
     """
-    load_task(".mise/tasks/figures/pipeline.py")
-    drawn = Store.repository() / "docs" / "figures" / "pipeline.png"
+    drawn = load_task(".mise/tasks/figures/pipeline.py").main()
 
-    assert drawn.is_file()
+    assert drawn == Store.repository() / "docs" / "figures" / "pipeline.png"
     assert drawn.read_bytes().startswith(b"\x89PNG")
