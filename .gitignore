@@ -12,8 +12,10 @@ data/*
 .dodsrc
 .urs_cookies
 
-docs/coverage.json
-/site/
+docs/public/coverage.json
+docs/.vitepress/.temp/
+docs/.vitepress/dist/
+docs/node_modules/
 
 .DS_Store
 *.swp

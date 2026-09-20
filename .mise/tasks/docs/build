@@ -1,4 +1,0 @@
-#!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Build the site under docs/ into site/, which the Pages workflow deploys"
-
-uv run --exact --locked mkdocs build --strict "$@"

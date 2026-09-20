@@ -1,0 +1,11 @@
+.vp-doc :is(h1, h2, h3, h4, h5, h6),
+.VPHero :is(.name, .text),
+.VPFeature .title {
+  font-family : var(--tm-font-display);
+  font-weight : 400;
+}
+
+/* The hero restates the front page's opening, so the site hides what precedes the first section. */
+.VPHomeContent :has(> h1) > :not(h2, h2 ~ *) {
+  display : none;
+}
