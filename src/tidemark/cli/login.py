@@ -21,14 +21,13 @@ class Login(Protocol):
     `earthaccess.login` returns.
 
     A protocol declares those two attributes beside the code that reads
-    them, and any object carrying both satisfies it by its shape rather than
-    by what it inherits. The `Auth` class in `earthaccess` carries both,
-    where the token stays `None` until a login supplies one, so the mapping
-    named here is the one that class holds once a login has succeeded. The
+    them, and any object carrying both satisfies it by its shape rather
+    than by what it inherits. The `Auth` class in `earthaccess` carries
+    both, with its token holding `None` until a login supplies one, and the
     stand-in the tests build carries the same pair.
     """
 
-    token    : Mapping[str, str]
+    token    : Mapping[str, str] | None
     username : str | None
 
 
@@ -40,6 +39,30 @@ def console() -> Console:
     from tidemark.cli import app
 
     return app.error_console
+
+
+def expires_on(token: str) -> str:
+    """
+    Returns the date the Earthdata `token` expires, read from the `exp`
+    claim it carries.
+
+    Skips the signature check, which Earthdata runs when a request carries
+    the token, and sets `verify_exp` back on, since pyjwt turns every other
+    check off along with the signature.
+
+    Raises:
+        InvalidTokenError: When the token has expired, carries no expiry, or
+                           does not decode.
+    """
+    claims = decode(
+        token,
+        options = {
+            "verify_exp"       : True,
+            "verify_signature" : False,
+            "require"          : ["exp"]
+        }
+    )
+    return f"{datetime.fromtimestamp(claims['exp'], UTC):%Y-%m-%d}"
 
 
 def log_in() -> str:
@@ -65,7 +88,7 @@ def log_in() -> str:
 
     return (
         "Logged in to NASA Earthdata with EARTHDATA_TOKEN, which expires on "
-        f"{expires_on(auth)}"
+        f"{expires_on(auth.token['access_token'])}"
     )
 
 
@@ -143,29 +166,5 @@ def report_source() -> int | str:
 
     return (
         "A login to NASA Earthdata comes from EARTHDATA_TOKEN and expires on "
-        f"{expires_on(auth)}"
+        f"{expires_on(auth.token['access_token'])}"
     )
-
-
-def expires_on(auth: Login) -> str:
-    """
-    Returns the date the Earthdata access token on `auth` expires, read from
-    the `exp` claim it carries.
-
-    Skips the signature check, which Earthdata runs when a request carries
-    the token, and sets `verify_exp` back on, since pyjwt turns every other
-    check off along with the signature.
-
-    Raises:
-        InvalidTokenError: When the token has expired, carries no expiry, or
-                           does not decode.
-    """
-    claims = decode(
-        auth.token["access_token"],
-        options = {
-            "verify_exp"       : True,
-            "verify_signature" : False,
-            "require"          : ["exp"]
-        }
-    )
-    return f"{datetime.fromtimestamp(claims['exp'], UTC):%Y-%m-%d}"

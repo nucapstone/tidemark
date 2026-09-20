@@ -260,7 +260,6 @@ def test_the_login_contract_names_what_the_command_reads(
     Asserts that the object `earthaccess.login` returns and the stand-in
     these tests build both satisfy `Login`, and that an object carrying
     only one of the two attributes does not. The check reads whether each
-    attribute is present rather than what it holds, so it pins the shape the
-    command depends on rather than the token's contents.
+    attribute is present and never what it holds.
     """
     assert isinstance(carried, Login) is satisfies

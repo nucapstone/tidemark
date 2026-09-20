@@ -78,7 +78,7 @@ The things the repository needs on GitHub are written down in the repository and
 
 | **Registry** | **Declares** | **Applied By** | **Audited By** |
 |---|---|---|---|
-| `.github/labels.toml` | Every label's name, color, and description | *`mise run gha:labels`, through `gh label create --force`, reporting a live label the registry lacks rather than deleting it* | The label check in `repo:audit`, both ways against `release.yml`, plus hex shape and uniqueness |
+| `.github/labels.toml` | Every label's name, color, and description | *`mise run gha:labels`, through `gh label create --force`, reporting a live label the registry lacks rather than deleting it* | The label check in `repo:audit`, both ways against `release.yml`, plus each row's keys, its hex shape, and the uniqueness of names and colors |
 | `.github/release.yml` | The release-notes categories in priority order, so a pull request with two labels files under the earlier one | *GitHub, at `--generate-notes` time* | The same check |
 | `.github/rulesets/main.json` | Main-branch protection, meaning a pull request with squash as the only merge method, a linear history, no deletion, no force push, and `⚓ All Clear` required | *`mise run gha:rulesets`, creating each ruleset by `POST` or updating it in place by name through `PUT`* | The gate check in `repo:audit` |
 | `.github/rulesets/tags.json` | Tag protection covering every tag, meaning no update and no deletion | *`mise run gha:rulesets`* | |

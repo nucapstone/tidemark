@@ -36,7 +36,7 @@ Findings surface as `::error::` annotations naming the divergence or file.
 """
 
 from collections        import defaultdict
-from collections.abc    import Iterator, Sequence
+from collections.abc    import Collection, Iterable, Iterator, Sequence
 from functools          import cache
 from importlib.metadata import version
 from json               import loads as from_json
@@ -54,12 +54,12 @@ from re         import MULTILINE, findall, finditer, fullmatch, search
 from subprocess import run
 from tomllib    import loads as from_toml
 from typing     import Annotated
-from yaml       import AnchorToken, safe_dump, safe_load, scan
+from yaml       import AnchorToken, safe_load, scan
 
-Hex = Annotated[str, Field(pattern=r"^[0-9a-f]{6}$")]
+type Hex = Annotated[str, Field(pattern=r"^[0-9a-f]{6}$")]
 
 # GitHub reads a job's `needs` key as one job id or a list of them.
-Needed = Annotated[list[str], BeforeValidator(always_iterable)]
+type Needed = Annotated[list[str], BeforeValidator(always_iterable)]
 
 
 class Job(BaseModel, extra="allow"):
@@ -73,7 +73,7 @@ class Job(BaseModel, extra="allow"):
       as a single id or as a list of them
 
     Every other key a job carries survives the parse, because the
-    step-summary check renders the whole job back to YAML and searches that
+    step-summary check serializes the whole job to JSON and searches that
     text for `GITHUB_STEP_SUMMARY`, which a job writes under keys this model
     never names.
     """
@@ -104,7 +104,7 @@ class Registry(BaseModel, extra="forbid"):
     labels: list[Label]
 
 
-Workflows = dict[Path, dict[str, Job]]
+type Workflows = dict[Path, dict[str, Job]]
 
 
 def action_pins() -> list[tuple[str, str, str]]:
@@ -181,8 +181,7 @@ def gate() -> Iterator[str]:
         if unwatched := jobs.keys() - closing.needs - {"gate"}:
             yield annotation(
                 file    = path,
-                message = f"the gate job does not wait for "
-                f"{serial(sorted(unwatched))}"
+                message = f"the gate job does not wait for {serial(sorted(unwatched))}"
             )
 
     yield from report(
@@ -212,6 +211,8 @@ def labels() -> Iterator[str]:
     - A registry label that sits in no category, or in more than one
     - A key at the top level of the file other than its rows
     - A key on a row beside the name, the description, and the color
+    - A row that leaves out its name, its description, or its color
+    - A color that is not six lowercase hex digits
     - A name or a color that two labels share
     - A table row that names or describes a label differently from the
       registry
@@ -393,7 +394,7 @@ def read(path: str | Path) -> str:
     return Path(path).read_text(encoding="utf-8")
 
 
-def report(findings: list[tuple[set[str], str]]) -> Iterator[str]:
+def report(findings: Iterable[tuple[Collection[str], str]]) -> Iterator[str]:
     """
     Yields an annotation for each finding whose values are not empty, giving
     the finding's message followed by those values.
@@ -426,7 +427,7 @@ def summaries() -> Iterator[str]:
         (path, f"the {job} job")
         for path, jobs in workflows().items()
         for job, spec in jobs.items()
-        if job != "gate" and "GITHUB_STEP_SUMMARY" in safe_dump(spec.model_dump())
+        if job != "gate" and "GITHUB_STEP_SUMMARY" in spec.model_dump_json()
     ] + [
         (path, "the action")
         for path in manifests_at()

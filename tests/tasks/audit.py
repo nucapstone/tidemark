@@ -30,7 +30,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         copytree(root / name, tmp_path / name)
     for name in ("CITATION.cff", "LICENSE.md", "pyproject.toml"):
         copy(root / name, tmp_path)
-    copy(root / ".mise/config.toml", tmp_path / ".mise")
+    copy(root / ".mise" / "config.toml", tmp_path / ".mise")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
     return tmp_path
@@ -296,6 +296,26 @@ def test_gate_audits_a_yaml_workflow(audit: ModuleType, tree: Path):
     source.unlink()
 
     assert "ends on no gate job" in "\n".join(audit.gate())
+
+
+def test_labels_reports_every_malformed_row(audit: ModuleType, tree: Path):
+    """
+    Asserts that one run of the label check names every row that fails the
+    parse, so a second malformed color is not hidden behind the first.
+    """
+    catalog = tree / ".github/labels.toml"
+    catalog.write_text(
+        (
+            catalog.read_text(encoding="utf-8")
+                   .replace('"e8c840"', '"orange"')
+                   .replace('"e8876f"', '"E8876F"')
+        ),
+        encoding = "utf-8"
+    )
+    found = "\n".join(audit.labels())
+
+    assert "labels.0.color" in found
+    assert "labels.1.color" in found
 
 
 def test_syncs_passes_an_inline_task_that_invokes_no_uv(
