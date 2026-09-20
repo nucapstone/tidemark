@@ -56,7 +56,7 @@ The most common lint finding is `inlinable-bindings`, which no skip marker reach
 | **Key** | **Value** | **Effect** |
 |---|---|---|
 | `[tool.prose].target-version` | `"3.14"` | The version-gated rewrites (*`modernize-annotations`, `prefer-fstring`, `prune-inert-imports`*) run rather than sit idle |
-| `[tool.prose.imports].first-party` | `["tidemark"]` | An import from the package's own modules lands in the local-package group beneath the external `from` imports |
+| `[tool.prose.imports].first-party` | `["drafts", "hooks", "tidemark"]` | An import from the package's own modules, or from the two flat packages under `.claude/`, lands in the local-package group beneath the external `from` imports |
 
 Everything else runs at its default, including the 88-character code budget and the 76-character docstring-prose budget. Before adding an entry, measure what the default does to the file with a diff, since most of what looks like it needs an override turns out to be harmless or advisory-only.
 

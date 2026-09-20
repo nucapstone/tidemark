@@ -68,7 +68,7 @@ def test_every_advisory_and_denial_has_a_reachability_case():
     Pins that the cases below cover every key the table declares, so a new
     advisory cannot land without a payload proving something produces it.
     """
-    covered = set(REPOSITORY) | set(ABOVE) | set(DENIALS)
+    covered = set(REPOSITORY) | set(ABOVE) | set(DENIALS) | {"entry"}
     assert covered == set(Advice.declared().context) | set(Advice.declared().deny)
 
 
@@ -139,6 +139,15 @@ def test_every_parent_level_advisory_is_reachable(
     clone's worktrees still produces that place's advisory.
     """
     assert key in Payload.edit(workspace / relative, "Edit").verdict().advice
+
+
+def test_the_entry_advisory_is_reachable(workspace: Path):
+    """
+    Pins that a session whose workspace carries no `.claude` still produces
+    the advisory naming what puts one there, the one advisory no path rule
+    and no tool call reaches.
+    """
+    assert "entry" in Payload.session("startup").verdict().advice
 
 
 @mark.parametrize(("key", "payload"), sorted(DENIALS.items()))
