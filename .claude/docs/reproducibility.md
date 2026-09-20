@@ -17,8 +17,8 @@ tidemark/
 │   └── CONTRIBUTING.md The path a unit of work takes from issue to weekly release
 ├── .gitattributes      Marks `uv.lock` and `.mise/mise.lock` generated so a diff collapses them
 ├── .mise/              Tool pins, the cache environment, the doctor checks, and the hook
-│                       routing task in config.toml, the lockfile, and the task tree under
-│                       tasks/
+│                       routing task and the workspace linking task in config.toml, the
+│                       lockfile, and the task tree under tasks/
 ├── .gitignore          The venv, .cache/, and everything under data/
 ├── CITATION.cff        The citation, its version, authors, and license
 ├── LICENSE.md          The MIT License text
@@ -72,7 +72,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 | `drafts:lint` | | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
 | `gha:cut`, `gha:prune`, `gha:summarize`, `gha:surfaces` | | The draft cut, the superseded cache entries, the workflow summary, and the surfaces a pull request touches, run by the workflows on the runner's own interpreter |
 | `gha:labels`, `gha:rulesets` | | The label and ruleset registries applied to the repository, each a GitHub mutation that waits for approval |
-| `hooks:hook` | | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` so no shell sits between the event and the interpreter |
+| `hooks:hook` | | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from `.claude/hooks/hook.sh` with the checkout that payload belongs to |
 | `lock:check` | `mise lockfile` | Verifies `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies against their manifests, every run, since the task declares no `sources` to skip on |
 | `lock:sync` | `mise relock` | Re-resolves every lockfile, `uv.lock` and each script's lockfile through `uv lock --no-locked`, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `py:check` | `mise check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
@@ -91,6 +91,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 | `site:lint` | | Oxlint over the site's TypeScript and Vue |
 | `site:test` | | The site's Vitest suite, forwarding any further arguments |
 | `site:typecheck` | `mise typecheck` | `vue-tsc` over the site's TypeScript and Vue |
+| `workspace:link` | | Links a worktree's `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them |
 
 - Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and sets `UV_LOCKED` only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv run pytest` writes `.hypothesis/` and `__pycache__/` beside the source and rewrites a `uv.lock` that lags the manifest rather than refusing it
 - An operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks built first are the ones that shorten the local loop and the ones a workflow or a remote run calls, since a CI row and a laptop then run the same command

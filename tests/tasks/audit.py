@@ -338,6 +338,14 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             id = "syncs-indented"
         ),
         param(
+            "syncs",
+            ".mise/config.toml",
+            r"mkdir -p \"\$entry\"",
+            "uv run pip install anything",
+            "the workspace:link task runs uv without --exact --locked",
+            id = "syncs-inline-task-body-inexact"
+        ),
+        param(
             "tasks",
             ".mise/tasks/py/check",
             r'alias       = "check"',
@@ -420,3 +428,15 @@ def test_renders_reports_what_the_render_task_said(
     fp.register(["mise", "run", "docs:render", "--check"], returncode=1, **answer)
 
     assert list(audit.renders()) == [message]
+
+
+def test_syncs_passes_an_inline_task_that_invokes_no_uv(
+    audit : ModuleType,
+    tree  : Path
+):
+    """
+    Asserts that an inline task whose body reaches uv nowhere clears the
+    check, since the rule holds every `uv run` to the arguments it opens on
+    rather than holding every task to being one.
+    """
+    assert [line for line in audit.syncs() if "workspace:link" in line] == []

@@ -36,6 +36,7 @@ uv is held to the same standard as mise, in that it never downloads an interpret
 | `lockfile` | *`uv.lock` and `docs/bun.lock` resolve what `pyproject.toml` and `docs/package.json` declare* | Run `mise run lock:sync` to re-resolve every lockfile against its manifest |
 | `urs` | *Earthdata Login answers, so a fetch can get the token it needs* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `venv` | *`.venv` was built on the interpreter `.mise/config.toml` pins* | Run `mise x -- uv sync`, which builds `.venv` on the interpreter mise pins |
+| `workspace` | *The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its settings, hooks, and skills from* | Run `mise run workspace:link` to link this checkout's settings, hooks, and skills into that directory |
 
 <!-- /tidemark-checks -->
 
