@@ -56,7 +56,7 @@ The most common lint finding is `inlinable-bindings`, which no skip marker reach
 The formatter moves code as well as reshaping it, and a move produces a diff that reads as a deliberate restructuring when none was intended.
 
 - A module-level function moves to the end of the file once one of its parameters is annotated with a class that same module declares, so changing a signature to take a local record lifts the function out of the alphabetical run its neighbors keep. Verified by moving such a function back into position and running `mise format`, which sent it to the end again, whereas reverting the annotation held it in place
-- A record's fields are reordered alphabetically while their attribute docstrings stay where they sat, so each docstring ends up describing whichever field moved into its place. Verified on a two-field model whose `zebra` and `alpha` fields swapped, leaving each documented as the other
+- A record's fields are reordered, the ones whose line carries no assignment first and each group alphabetically, while their attribute docstrings stay where they sat, so each field ends up carrying the sentence written for whichever field moved into its place. Verified on a four-field record where `zebra`, `beta = "x"`, `mid`, and `alpha = 1` came back as `mid`, `zebra`, `alpha`, `beta` with all four docstrings left behind. A constraint inlined onto a field sorts with the assigned group on the strength of the `=` alone, even where the field stays required
 
 So a definition in a new position is checked against an annotation change before any intent is read into it, and an attribute docstring is reread after any field is added or renamed, because nothing reports that mismatch and the wrong sentence survives every gate.
 
