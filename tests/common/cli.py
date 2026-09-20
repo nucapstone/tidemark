@@ -42,11 +42,17 @@ class CliRun:
 def invoke(*argv: str) -> CliRun:
     """
     Runs `tidemark` with `argv` through two rich consoles, one for each
-    stream, both captured and eighty columns wide. Reads the exit status
-    from the `SystemExit` the app raises after every invocation, whether it
-    ran a command, printed the help or the version, or refused a token.
+    stream, so a test reads the line the command returned apart from the
+    message it wrote. Each console is captured, is eighty columns wide, and
+    carries the highlight and markup settings the app builds its own console
+    with, so a test reads the line a terminal would show.
+
+    Reads the exit status from the `SystemExit` the app raises after every
+    invocation, whether it ran a command, printed the help or the version,
+    or refused a token.
     """
-    console, error_console = Console(width=80), Console(width=80)
+    console       = Console(highlight=False, markup=False, width=80)
+    error_console = Console(highlight=False, markup=False, width=80)
 
     with (
         raises(SystemExit) as exit,

@@ -8,10 +8,13 @@ Reads these sources in order:
  • The EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair                           
  • The urs.earthdata.nasa.gov entry in ~/.netrc                                 
 
-Prompts when none of them is set or Earthdata rejects the login it found, and   
-once more after a rejected login, saving what is typed to ~/.netrc in place of  
-the entry there. Prints the account it logged in as, or the date a token from   
-EARTHDATA_TOKEN expires, and exits 1 when:                                      
+Prompts for a username and password when none of those sources is set, and saves
+what is typed to ~/.netrc in place of the entry there. When Earthdata rejects   
+the login it found, it prompts once more and then reports rather than prompting 
+again.                                                                          
+
+Prints the account it logged in as, or the date a token from EARTHDATA_TOKEN    
+expires, and exits 1 when:                                                      
 
  • Earthdata rejects the typed login as well                                    
  • Nothing answers the prompt                                                   
@@ -20,7 +23,7 @@ EARTHDATA_TOKEN expires, and exits 1 when:
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --check  Reads the same sources without prompting and without writing        │
-│          ~/.netrc, names the one that supplies the login, and exits 1 when   │
+│          ~/.netrc, and names the one that supplies the login. Exits 1 when   │
 │          none of them does, when Earthdata rejects the one it found, or when │
 │          the token from EARTHDATA_TOKEN has expired, does not decode, or     │
 │          carries no expiry or one too far ahead to read as a date. The       │

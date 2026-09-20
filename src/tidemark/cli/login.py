@@ -2,10 +2,17 @@
 Logs in to NASA Earthdata, or names the source that already supplies a
 login. The `data:login` task runs this command.
 
-A rejected login, an unusable token, and an unanswered prompt each print
-one line naming what went wrong beside the two ways to supply a login, then
-exit 1. The handler attached below receives the records `earthaccess` writes
-and discards them, so Python's handler of last resort never writes them to
+Each failure prints one line naming what went wrong and then exits 1. Every
+one of those lines closes on the task that saves a login beside the page a
+free account is registered on. The failures are:
+
+- A login Earthdata rejected
+- No login set in any of the sources read
+- A token that has expired, does not decode, or carries no readable expiry
+- A prompt nothing answered
+
+The handler attached below receives the records `earthaccess` writes and
+discards them, so Python's handler of last resort never writes them to
 standard error.
 """
 
@@ -116,11 +123,13 @@ def login(*, check: bool = False) -> int | str:
     - The `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair
     - The `urs.earthdata.nasa.gov` entry in `~/.netrc`
 
-    Prompts when none of them is set or Earthdata rejects the login it
-    found, and once more after a rejected login, saving what is typed to
-    `~/.netrc` in place of the entry there. Prints the account it logged
-    in as, or the date a token from `EARTHDATA_TOKEN` expires, and exits
-    1 when:
+    Prompts for a username and password when none of those sources is set,
+    and saves what is typed to `~/.netrc` in place of the entry there. When
+    Earthdata rejects the login it found, it prompts once more and then
+    reports rather than prompting again.
+
+    Prints the account it logged in as, or the date a token from
+    `EARTHDATA_TOKEN` expires, and exits 1 when:
 
     - Earthdata rejects the typed login as well
     - Nothing answers the prompt
@@ -129,7 +138,7 @@ def login(*, check: bool = False) -> int | str:
 
     Args:
         check: Reads the same sources without prompting and without writing
-               `~/.netrc`, names the one that supplies the login, and exits
+               `~/.netrc`, and names the one that supplies the login. Exits
                1 when none of them does, when Earthdata rejects the one it
                found, or when the token from `EARTHDATA_TOKEN` has expired,
                does not decode, or carries no expiry or one too far ahead
@@ -163,23 +172,20 @@ def reason(error: LoginAttemptFailure) -> str:
     - The whole message where the framing is absent
     - `no reason given` where Earthdata answered with nothing
     """
-    message         = str(error)
-    _, framed, body = message.partition("\n")
+    answered = str(error).split("\n", 1)[-1].split()
 
-    if not framed:
-        body = message
-
-    return " ".join(body.split()) or "no reason given"
+    return " ".join(answered) if answered else "no reason given"
 
 
 def refuse(problem: str) -> int:
     """
-    Prints `problem` to the error console beside the two ways to supply a
-    NASA Earthdata login, and returns the 1 the command exits with.
+    Prints `problem` to the error console, followed by the task that saves
+    a NASA Earthdata login and the page a free account is registered on, and
+    returns the 1 the command exits with.
 
     Args:
         problem: One sentence naming what went wrong, ending in a period,
-                 since the two ways follow it as a second sentence.
+                 because a second sentence follows it.
     """
     console().print(
         f"{problem} Run `mise run data:login` to save a new login, or register a "
