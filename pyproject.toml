@@ -38,7 +38,6 @@ dev = [
     "coverage",
     "hypothesis",
     "jinja2",
-    "mkdocs",
     "more-itertools",
     "packaging",
     "prose-formatter",
@@ -106,3 +105,15 @@ python_files   = ["*.py"]
 pythonpath     = [".claude", "tests"]
 strict         = true
 testpaths      = ["tests"]
+
+[tool.uv]
+build-constraint-dependencies = [
+    "packaging==26.3",
+    "pathspec==1.1.1",
+    "pluggy==1.6.0",
+    "tomlkit==0.15.1",
+    "trove-classifiers==2026.6.1.19"
+]
+python-downloads              = "never"
+python-preference             = "only-system"
+required-version              = "==0.12.13"
