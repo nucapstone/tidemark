@@ -12,7 +12,7 @@ from jwt         import InvalidTokenError, decode
 from netrc       import NetrcParseError
 from os          import environ
 from pathlib     import Path
-from pydantic    import BaseModel
+from pydantic    import BaseModel, Field
 from rich.prompt import InvalidResponse, Prompt
 from tinynetrc   import Netrc
 from typing      import ClassVar, Self, TYPE_CHECKING
@@ -63,8 +63,9 @@ class Credential(BaseModel, extra="forbid"):
 
     def checked(self):
         """
-        Logs in through the environment strategy, the one public call
-        `earthaccess` exposes that takes a username and password.
+        Logs in through the environment strategy, which reads the variable
+        pair that is the only supported way to hand `earthaccess` a username
+        and password, since no public call takes one.
 
         `EARTHDATA_TOKEN` is cleared alongside the pair, because
         `Auth._get_credentials` reads a token ahead of a username and
@@ -125,11 +126,9 @@ class Credential(BaseModel, extra="forbid"):
         a first login finds.
         """
         try:
-            entry = Netrc(netrc_path())[PROD.edl_hostname]
+            return Netrc(netrc_path())[PROD.edl_hostname]["login"] or ""
         except (FileNotFoundError, NetrcParseError):
             return ""
-
-        return entry["login"] or ""
 
     def written(self):
         """
@@ -178,7 +177,10 @@ class Entered(Prompt):
                              sends the prompt round again.
         """
         if not (entered := super().process_response(value)):
-            raise InvalidResponse("Earthdata accepts neither field empty.")
+            raise InvalidResponse(
+                "Neither field may be empty, because Earthdata rejects a login "
+                "missing either one."
+            )
 
         return entered
 
@@ -188,7 +190,8 @@ class Expiry(BaseModel, extra="forbid"):
     The day a NASA Earthdata token stops working, read either from the
     answer Earthdata returns beside a token it issues or from the `exp`
     claim the token itself carries, so a login through either source prints
-    one phrase.
+    one phrase. `today` is the day the remaining life is measured from,
+    which defaults to the current date in UTC.
 
     Earthdata Login issues a token that lasts 60 days, and `notice` is how
     little has to remain before that phrase also names the task that saves a
@@ -197,17 +200,17 @@ class Expiry(BaseModel, extra="forbid"):
     fetch starts failing.
     """
 
-    day: date
+    day   : date
+    today : date = Field(default_factory=lambda: datetime.now(UTC).date())
 
     notice: ClassVar[timedelta] = timedelta(days=7)
 
     @property
     def remaining(self) -> timedelta:
         """
-        Returns how long the token has left, measured from the current date
-        in UTC.
+        Returns how long the token has left, measured from `today`.
         """
-        return self.day - datetime.now(UTC).date()
+        return self.day - self.today
 
     @property
     def span(self) -> str:
@@ -242,7 +245,7 @@ class Expiry(BaseModel, extra="forbid"):
         Args:
             expiration: The `expiration_date` that response carries.
         """
-        return cls(day=datetime.strptime(expiration, "%m/%d/%Y").date())
+        return cls(day=date.strptime(expiration, "%m/%d/%Y"))
 
     @classmethod
     def claimed(cls, token: str) -> Self:
@@ -251,7 +254,8 @@ class Expiry(BaseModel, extra="forbid"):
 
         Skips the signature check, which Earthdata runs when a request
         carries the token, and sets `verify_exp` back on, since pyjwt turns
-        every other check off along with the signature.
+        the expiry check off along with the signature, whereas `require`
+        holds either way and refuses a token carrying no `exp`.
 
         Raises:
             InvalidTokenError: When the token has expired, carries no

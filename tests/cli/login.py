@@ -20,7 +20,7 @@ from tinynetrc        import Netrc
 from types            import SimpleNamespace
 from unittest.mock    import MagicMock, call, patch
 
-from tidemark.cli.login import Credential, Entered
+from tidemark.cli.login import Credential, Entered, Expiry
 
 
 def account(
@@ -61,14 +61,30 @@ def upcoming(days: int) -> date:
 
 
 @fixture
-def login() -> Iterator[MagicMock]:
+def authenticate() -> Iterator[MagicMock]:
     """
     Replaces the `authenticate` function that `tidemark.cli.login` imports
     from `earthaccess` with a mock built from its signature, and yields the
     mock, whose return values a test sets and whose calls a test reads.
     """
-    with patch("tidemark.cli.login.authenticate", autospec=True) as login:
-        yield login
+    with patch("tidemark.cli.login.authenticate", autospec=True) as mock:
+        yield mock
+
+
+@fixture
+def prompted(authenticate: MagicMock, reads: MagicMock, typed: MagicMock) -> MagicMock:
+    """
+    Answers the environment and the `~/.netrc` strategies with nothing and
+    accepts the credential typed at the prompt, which is the path every test
+    of the prompt runs, and returns the `authenticate` mock so a test reads
+    the strategies it asked for.
+    """
+    authenticate.side_effect = [
+        LoginStrategyUnavailable("unset"),
+        LoginStrategyUnavailable("unset"),
+        account(expires=upcoming(60), username="jybbs")
+    ]
+    return authenticate
 
 
 @fixture
@@ -143,9 +159,9 @@ def unsigned(claims: dict[str, int]) -> str:
     ids = ["token", "expiring", "pair", "netrc"]
 )
 def test_login_check_names_the_source_of_an_available_login(
-    found : list[SimpleNamespace | Exception],
-    line  : str,
-    login : MagicMock
+    found        : list[SimpleNamespace | Exception],
+    line         : str,
+    authenticate : MagicMock
 ):
     """
     Asserts that `tidemark login --check` exits zero and names
@@ -153,8 +169,8 @@ def test_login_check_names_the_source_of_an_available_login(
     pair, or the `urs.earthdata.nasa.gov` entry in `~/.netrc` as the source
     the login comes from, with a token's expiry date beside it.
     """
-    login.side_effect = found
-    result            = invoke("login", "--check")
+    authenticate.side_effect = found
+    result = invoke("login", "--check")
 
     assert result.code == 0
     assert result.unwrapped == line
@@ -187,28 +203,43 @@ def test_a_malformed_netrc_offers_no_username():
     ids = ["pair", "netrc"]
 )
 def test_login_check_reports_a_rejected_login(
-    found : list[Exception],
-    line  : str,
-    login : MagicMock
+    found        : list[Exception],
+    line         : str,
+    authenticate : MagicMock
 ):
     """
     Asserts that `tidemark login --check` exits 1 naming the source whose
     login Earthdata rejected, rather than prompting for another.
     """
-    login.side_effect = found
-    result            = invoke("login", "--check")
+    authenticate.side_effect = found
+    result = invoke("login", "--check")
 
     assert result.code == 1
     assert result.unwrapped == line
 
 
-def test_a_rejected_credential_never_reaches_the_file(login: MagicMock):
+def test_a_rejected_credential_leaves_no_password_behind(authenticate: MagicMock):
+    """
+    Asserts that the environment is put back even where Earthdata rejects
+    the credential, so a password never outlives the check that a later
+    process could read it from.
+    """
+    authenticate.side_effect = LoginAttemptFailure("rejected")
+
+    with raises(LoginAttemptFailure):
+        Credential(password="secret", username="jybbs").checked()
+
+    assert "EARTHDATA_PASSWORD" not in environ
+    assert "EARTHDATA_USERNAME" not in environ
+
+
+def test_a_rejected_credential_never_reaches_the_file(authenticate: MagicMock):
     """
     Asserts that a credential Earthdata rejects leaves no
     `urs.earthdata.nasa.gov` entry behind, since `accepted` checks the
     credential before it writes anything.
     """
-    login.side_effect = LoginAttemptFailure("rejected")
+    authenticate.side_effect = LoginAttemptFailure("rejected")
 
     with raises(LoginAttemptFailure):
         Credential(password="secret", username="jybbs").accepted()
@@ -216,19 +247,20 @@ def test_a_rejected_credential_never_reaches_the_file(login: MagicMock):
     assert not netrc_path().exists()
 
 
-def test_login_check_never_prompts_or_writes_netrc(login: MagicMock):
+def test_login_check_never_prompts_or_writes_netrc(authenticate: MagicMock):
     """
     Asserts that `tidemark login --check` reads the environment and the
     `~/.netrc` strategies alone, never the interactive one that prompts, and
     passes no `persist`, so it leaves the `~/.netrc` entry as it found it.
     """
-    login.side_effect = LoginStrategyUnavailable("unset")
+    authenticate.side_effect = LoginStrategyUnavailable("unset")
     invoke("login", "--check")
 
-    assert login.call_args_list == [
+    assert authenticate.call_args_list == [
         call(strategy="environment"),
         call(strategy="netrc")
     ]
+    assert not netrc_path().exists()
 
 
 @mark.parametrize(
@@ -248,29 +280,29 @@ def test_login_check_never_prompts_or_writes_netrc(login: MagicMock):
     ids = ["account", "token"]
 )
 def test_login_names_the_account_or_the_token_expiry(
-    found : SimpleNamespace,
-    line  : str,
-    login : MagicMock
+    found        : SimpleNamespace,
+    line         : str,
+    authenticate : MagicMock
 ):
     """
     Asserts that `tidemark login` prints the account it logged in as or the
     source its token came from, each beside the day that token expires and
     how much of its life is left.
     """
-    login.return_value = found
-    result             = invoke("login")
+    authenticate.return_value = found
+    result = invoke("login")
 
     assert result.code == 0
     assert result.unwrapped == line
 
 
-def test_login_check_reports_no_available_login(login: MagicMock):
+def test_login_check_reports_no_available_login(authenticate: MagicMock):
     """
     Asserts that `tidemark login --check` exits 1 naming every source it
     read and the task that saves a login when none of them is set.
     """
-    login.side_effect = LoginStrategyUnavailable("unset")
-    result            = invoke("login", "--check")
+    authenticate.side_effect = LoginStrategyUnavailable("unset")
+    result = invoke("login", "--check")
 
     assert result.code == 1
     assert result.unwrapped == (
@@ -292,20 +324,20 @@ def test_login_check_reports_no_available_login(login: MagicMock):
     ids = ["expired", "no-expiry", "malformed"]
 )
 def test_login_refuses_an_unusable_token(
-    flags : tuple[str, ...],
-    login : MagicMock,
-    token : str
+    flags        : tuple[str, ...],
+    authenticate : MagicMock,
+    token        : str
 ):
     """
     Asserts that `tidemark login`, with or without `--check`, exits 1 with a
     message naming `EARTHDATA_TOKEN` when the token has expired, carries no
     expiry, or does not decode.
     """
-    login.return_value = account(token=token)
-    result             = invoke("login", *flags)
+    authenticate.return_value = account(token=token)
+    result = invoke("login", *flags)
 
     assert result.code == 1
-    assert result.output.startswith("The token in EARTHDATA_TOKEN is unusable")
+    assert result.unwrapped.startswith("The token in EARTHDATA_TOKEN is unusable")
 
 
 def test_login_help_text(snapshot: SnapshotAssertion):
@@ -326,36 +358,29 @@ def test_login_help_text(snapshot: SnapshotAssertion):
         (60, "in 60 days"),
         (8,  "in 8 days"),
         (7,  "in 7 days, so run `mise run data:login` to replace it"),
-        (1,  "in 1 day, so run `mise run data:login` to replace it")
+        (1,  "in 1 day, so run `mise run data:login` to replace it"),
+        (0,  "in 0 days, so run `mise run data:login` to replace it")
     ],
-    ids = ["fresh", "outside", "inside", "last"]
+    ids = ["fresh", "outside", "inside", "last", "today"]
 )
-def test_login_names_the_task_once_a_token_runs_short(
-    closing : str,
-    days    : int,
-    login   : MagicMock
-):
+def test_the_expiry_phrase_names_the_day_and_what_is_left(closing: str, days: int):
     """
-    Asserts that `tidemark login` reports how much of a token's life is
-    left, exits zero whatever that is, and closes on the task that saves
-    a new login once a week or less remains of the sixty days an Earthdata
-    Login token lasts.
-    """
-    login.return_value = account(expires=upcoming(days), username="jybbs")
-    result             = invoke("login")
+    Asserts that the phrase names the day a token stops working beside the
+    whole days left, reads one day as a day rather than as days, and closes
+    on the task that saves a new login once a week or less remains.
 
-    assert result.code == 0
-    assert result.unwrapped == (
-        "Logged in to NASA Earthdata as jybbs, with a token that expires on "
-        f"{upcoming(days):%Y-%m-%d}, {closing}"
+    Poses the day it measures against rather than reading the clock, so a
+    run straddling UTC midnight reads the same as any other.
+    """
+    anchor = date(2026, 9, 20)
+    ending = anchor + timedelta(days=days)
+
+    assert Expiry(day=ending, today=anchor).stated == (
+        f"expires on {ending:%Y-%m-%d}, {closing}"
     )
 
 
-def test_login_leaves_a_dodsrc_it_did_not_write_alone(
-    login : MagicMock,
-    reads : MagicMock,
-    typed : MagicMock
-):
+def test_login_leaves_a_dodsrc_it_did_not_write_alone(prompted: MagicMock):
     """
     Asserts that a `~/.dodsrc` already on the machine keeps what it holds,
     since a reader may point it at paths of their own, and that the login
@@ -365,27 +390,36 @@ def test_login_leaves_a_dodsrc_it_did_not_write_alone(
 
     settings.write_text("HTTP.VERBOSE=1\n", encoding="utf-8")
 
-    login.side_effect = [
-        LoginStrategyUnavailable("unset"),
-        LoginStrategyUnavailable("unset"),
-        account(expires=upcoming(60), username="jybbs")
-    ]
-
     assert invoke("login").code == 0
     assert settings.read_text(encoding="utf-8") == "HTTP.VERBOSE=1\n"
 
 
+def test_login_names_the_task_once_a_token_runs_short(authenticate: MagicMock):
+    """
+    Asserts that `tidemark login` exits zero and closes on the task that
+    saves a new login once a week or less remains of the sixty days an
+    Earthdata Login token lasts.
+    """
+    authenticate.return_value = account(expires=upcoming(7), username="jybbs")
+    result = invoke("login")
+
+    assert result.code == 0
+    assert result.unwrapped.endswith(
+        "in 7 days, so run `mise run data:login` to replace it"
+    )
+
+
 def test_login_prompts_again_after_a_rejected_login(
-    login : MagicMock,
-    reads : MagicMock,
-    typed : MagicMock
+    authenticate : MagicMock,
+    reads        : MagicMock,
+    typed        : MagicMock
 ):
     """
     Asserts that `tidemark login` prompts for a credential of its own when
     Earthdata rejects the login a source already supplied, rather than
     leaving `earthaccess` to run the prompt.
     """
-    login.side_effect = [
+    authenticate.side_effect = [
         LoginAttemptFailure("rejected"),
         LoginAttemptFailure("rejected"),
         account(expires=upcoming(60), username="jybbs")
@@ -401,19 +435,13 @@ def test_the_prompt_refuses_an_entry_holding_only_whitespace(entry: str):
     """
     Asserts that the prompt raises the response `PromptBase.__call__`
     catches to ask again, rather than accepting a field Earthdata would
-    reject, and that it keeps an entry with whitespace around it.
+    reject.
     """
     with raises(InvalidResponse):
         Entered("Username").process_response(entry)
 
-    assert Entered("Username").process_response("  jybbs  ") == "jybbs"
 
-
-def test_login_saves_a_prompted_login(
-    login : MagicMock,
-    reads : MagicMock,
-    typed : MagicMock
-):
+def test_login_saves_a_prompted_login(prompted: MagicMock, reads: MagicMock):
     """
     Asserts that `tidemark login` checks a typed credential through
     the environment strategy before anything reaches disk, writes the
@@ -421,14 +449,8 @@ def test_login_saves_a_prompted_login(
     leaves that file readable by its owner alone, creates the two files a
     netCDF reader needs, and reads the entry back through the library.
     """
-    login.side_effect = [
-        LoginStrategyUnavailable("unset"),
-        LoginStrategyUnavailable("unset"),
-        account(expires=upcoming(60), username="jybbs")
-    ]
-
     assert invoke("login").code == 0
-    assert login.call_args_list[-1] == call(strategy="environment")
+    assert prompted.call_args_list[-1] == call(strategy="environment")
     assert reads.return_value.login.call_args == call(strategy="netrc")
 
     saved = Netrc(netrc_path())[PROD.edl_hostname]
@@ -441,8 +463,8 @@ def test_login_saves_a_prompted_login(
 
 
 def test_the_check_hides_a_token_and_puts_the_environment_back(
-    login       : MagicMock,
-    monkeypatch : MonkeyPatch
+    authenticate : MagicMock,
+    monkeypatch  : MonkeyPatch
 ):
     """
     Asserts that checking a typed credential clears `EARTHDATA_TOKEN` for
@@ -462,7 +484,7 @@ def test_the_check_hides_a_token_and_puts_the_environment_back(
     seen = {}
 
     monkeypatch.setenv("EARTHDATA_TOKEN", "held")
-    login.side_effect = record
+    authenticate.side_effect = record
 
     Credential(password="secret", username="jybbs").checked()
 
@@ -474,22 +496,24 @@ def test_the_check_hides_a_token_and_puts_the_environment_back(
     assert "EARTHDATA_USERNAME" not in environ
 
 
+def test_the_prompt_keeps_an_entry_typed_with_spaces_around_it():
+    """
+    Asserts that the prompt returns what was typed without the whitespace
+    around it, so a username pasted with a space after it still reaches
+    Earthdata as the account name.
+    """
+    assert Entered("Username").process_response("  jybbs  ") == "jybbs"
+
+
 def test_the_prompt_keeps_the_password_off_the_screen(
-    login : MagicMock,
-    reads : MagicMock,
-    typed : MagicMock
+    prompted : MagicMock,
+    typed    : MagicMock
 ):
     """
     Asserts that the prompt reads the username with no password flag and
     the password with `password=True`, and that a first login offers rich's
     no-default sentinel rather than a username it does not have.
     """
-    login.side_effect = [
-        LoginStrategyUnavailable("unset"),
-        LoginStrategyUnavailable("unset"),
-        account(expires=upcoming(60), username="jybbs")
-    ]
-
     assert invoke("login").code == 0
 
     username, password = typed.call_args_list
@@ -499,6 +523,25 @@ def test_the_prompt_keeps_the_password_off_the_screen(
     assert "password" not in username.kwargs
     assert password.args               == ("Password",)
     assert password.kwargs["password"] is True
+
+
+def test_the_prompt_offers_the_remembered_username_as_its_default(
+    prompted : MagicMock,
+    typed    : MagicMock
+):
+    """
+    Asserts that a `urs.earthdata.nasa.gov` entry already naming an account
+    reaches the prompt as its default, so someone whose password alone has
+    changed fills in one field rather than two.
+    """
+    netrc_path().touch()
+
+    with Netrc(netrc_path()) as entry:
+        entry[PROD.edl_hostname] = {"login": "jybbs", "password": "stale"}
+
+    assert invoke("login").code == 0
+
+    assert typed.call_args_list[0].kwargs["default"] == "jybbs"
 
 
 def test_the_prompt_offers_the_username_the_entry_already_holds():
@@ -523,20 +566,11 @@ def test_the_prompt_offers_the_username_the_entry_already_holds():
     assert Credential.remembered() == "jybbs"
 
 
-def test_the_prompt_opens_on_where_to_register(
-    login : MagicMock,
-    reads : MagicMock,
-    typed : MagicMock
-):
+def test_the_prompt_opens_on_where_to_register(prompted: MagicMock):
     """
     Asserts that the prompt opens on the page a free account is registered
     on, above the two fields it then asks for.
     """
-    login.side_effect = [
-        LoginStrategyUnavailable("unset"),
-        LoginStrategyUnavailable("unset"),
-        account(expires=upcoming(60), username="jybbs")
-    ]
     result = invoke("login")
 
     assert result.code == 0
