@@ -575,8 +575,9 @@ def test_login_reports_a_password_the_entry_cannot_carry(authenticate: MagicMock
 
     assert result.code == 1
     assert result.unwrapped.endswith(
-        "or type a password holding no space, since a backslash is read back "
-        "without it."
+        "so set EARTHDATA_TOKEN to a token generated at "
+        "https://urs.earthdata.nasa.gov, or change the password there to one "
+        "holding neither."
     )
 
 

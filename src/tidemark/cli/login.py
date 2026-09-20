@@ -359,8 +359,8 @@ def log_in() -> int | str:
     Raises:
         InvalidTokenError   : When the token has expired, carries no expiry,
                               or does not decode.
-        LoginAttemptFailure : When Earthdata rejects the typed credential
-                              as well.
+        LoginAttemptFailure : When Earthdata rejects the typed credential at
+                              the check, before anything is written.
         Unsaved             : When the entry written for the typed
                               credential does not read back.
     """
@@ -445,10 +445,12 @@ def login(*, check: bool = False) -> int | str:
         return 1
     except Unsaved:
         console().print(
-            "The password typed at the prompt cannot be written as a ~/.netrc line, "
-            "which now holds what it held before. Set EARTHDATA_TOKEN to a token "
-            "generated at https://urs.earthdata.nasa.gov, or type a password holding "
-            "no space, since a backslash is read back without it."
+            "The login typed at the prompt did not read back from the ~/.netrc "
+            "entry written for it, and that file now holds what it held before. A "
+            "space in the password ends the value early and a backslash is dropped "
+            "when the entry is read, so set EARTHDATA_TOKEN to a token generated at "
+            "https://urs.earthdata.nasa.gov, or change the password there to one "
+            "holding neither."
         )
         return 1
 
