@@ -111,15 +111,27 @@ def test_rewriting_a_page_missing_its_markers_refuses(body: str, tmp_path: Path)
 def test_every_task_group_carries_a_lead_in(pytestconfig: Config):
     """
     Asserts that the hand-written half of the tasks page introduces every
-    group mise discovers under `.mise/tasks/`, so a group added later
-    reaches the page's prose rather than only its generated block.
-    """
-    root     = pytestconfig.rootpath
-    groups   = [path for path in (root / ".mise/tasks").iterdir() if path.is_dir()]
-    page     = (root / "docs/tasks.md").read_text(encoding="utf-8")
-    lead_ins = page.partition("## The Groups")[2].partition("## Every Task")[0]
+    group its generated half lists, so a group added later reaches the
+    page's prose rather than only its block.
 
-    assert lead_ins.count("\n### ") == len(groups)
+    The groups come from the block rather than from `.mise/tasks/`, because
+    a task declared inline in `.mise/config.toml` reaches the block without
+    a directory of its own.
+    """
+    path     = pytestconfig.rootpath / "docs/tasks.md"
+    lead_ins = (
+        path.read_text(encoding="utf-8")
+            .partition("## The Groups")[2]
+            .partition("## Every Task")[0]
+    )
+    listed = {
+        line.removeprefix("## `").partition(":")[0]
+        for line in Tasks(path=path).pieces.block.splitlines()
+        if line.startswith("## `")
+    }
+
+    assert listed
+    assert lead_ins.count("\n### ") == len(listed)
 
 
 def test_the_base_page_cannot_be_built(tmp_path: Path):

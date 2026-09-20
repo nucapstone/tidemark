@@ -51,6 +51,10 @@ The `py:` group is the inner loop, covering the test suite, the suite under cove
 
 The `repo:` group holds the gates. `repo:audit` checks the invariants no other gate covers, and `repo:ci` runs the full local sweep that mirrors what GitHub Actions runs on a pull request.
 
+### Workspace
+
+The `workspace:` group reaches the directory that holds every worktree, which is not itself a checkout. Its one task links this checkout's settings, hooks, and skills into that directory, so a session started there reads the same configuration a session inside a worktree reads.
+
 ## Every Task in Full
 
 mise renders the list below from each task's frontmatter. `mise run docs:render` rewrites it, and `mise run docs:render -- --check` reports how far it has drifted without writing anything. The repository audit runs that same check on every pull request, so a renamed task or a reworded description fails the pull request rather than reaching this page stale.
@@ -174,4 +178,10 @@ Audit every pin, registry, gate, task, and rendered page
 - **Aliases:** `ci`
 
 Run the full local CI sweep
+
+## `workspace:link`
+
+- **Usage:** `workspace:link`
+
+Link this checkout's settings, hooks, and skills into the directory holding every worktree
 <!-- /mise-tasks -->

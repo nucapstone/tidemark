@@ -154,6 +154,14 @@ def tree(pytestconfig: Config, trusted: Path) -> Path:
             id = "syncs-inline-task-inexact"
         ),
         param(
+            "syncs",
+            ".mise/config.toml",
+            r"mkdir -p \"\$entry\"",
+            "uv run pip install anything",
+            "the workspace:link task runs uv without --exact --locked",
+            id = "syncs-inline-task-body-inexact"
+        ),
+        param(
             "tasks",
             ".mise/tasks/py/check",
             r'alias       = "check"',
@@ -240,3 +248,15 @@ def test_pages_read_as_current_on_an_untouched_tree(audit: ModuleType, tree: Pat
     reason each one names rather than because the copy renders differently.
     """
     assert list(audit.pages()) == []
+
+
+def test_syncs_passes_an_inline_task_that_invokes_no_uv(
+    audit : ModuleType,
+    tree  : Path
+):
+    """
+    Asserts that an inline task whose body reaches uv nowhere clears the
+    check, since the rule holds every `uv run` to the arguments it opens on
+    rather than holding every task to being one.
+    """
+    assert [line for line in audit.syncs() if "workspace:link" in line] == []
