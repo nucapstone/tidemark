@@ -1,4 +1,5 @@
 /.cache/
+_site/
 
 *.pyc
 __pycache__/
@@ -9,9 +10,14 @@ __pycache__/
 data/*
 !data/.gitkeep
 
+.dodsrc
+.urs_cookies
+
 .DS_Store
 *.swp
 *.swo
 
 .vscode/
 .idea/
+
+!.claude/

@@ -6,6 +6,10 @@ step each, so a later stage names the subset it reads rather than filtering
 the table again. Each subset comes from the `Catalog` property that already
 defines it, and `docs/data.md` explains what separates the two kinds.
 
+Each subset step carries the one `checked` decorator this module declares,
+which holds the returned table to `StationSchema`, so a frame a later change
+breaks fails at the step that produced it rather than three steps later.
+
 None of these steps sets a cache `format`, so Hamilton keeps each result in
 the format it pickles rather than as Parquet. Its Parquet reader asks pandas
 for the nullable extension types, which turns the table's `bool` column
@@ -19,6 +23,8 @@ from hamilton.function_modifiers import cache, check_output
 
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import StationFrame, StationSchema
+
+checked = check_output(importance="fail", schema=StationSchema)
 
 
 @cache(behavior="recompute")
@@ -36,7 +42,7 @@ def catalog() -> Catalog:
     return Catalog.shipped()
 
 
-@check_output(importance="fail", schema=StationSchema)
+@checked
 def anchors(catalog: Catalog) -> StationFrame:
     """
     Returns the gauges whose vertical reference an agency has already
@@ -50,7 +56,7 @@ def anchors(catalog: Catalog) -> StationFrame:
     return catalog.reference
 
 
-@check_output(importance="fail", schema=StationSchema)
+@checked
 def stations(catalog: Catalog) -> StationFrame:
     """
     Returns every gauge the catalog covers, which is the table the two
@@ -69,7 +75,7 @@ def stations(catalog: Catalog) -> StationFrame:
     return catalog.stations
 
 
-@check_output(importance="fail", schema=StationSchema)
+@checked
 def targets(catalog: Catalog) -> StationFrame:
     """
     Returns the gauges whose sensor elevation rests on a survey, which

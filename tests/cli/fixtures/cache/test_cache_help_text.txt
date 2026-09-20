@@ -12,14 +12,21 @@ steps the most recent run computed again.
 │                               from Eastport to Wells. [default: (-71.2,      │
 │                               43.0, -66.8, 45.2)]                            │
 │ --config.collection-short-na  The Earthdata name of the SWOT data collection │
-│   me                          every granule is taken from. The default is    │
-│                               the Level 2 Low Rate Sea Surface Height Expert │
-│                               collection, chosen while the choice among      │
+│   me                          every granule is taken from. The default names │
+│                               PO.DAAC's SWOT Level 2 KaRIn Low Rate Sea      │
+│                               Surface Height Data Product - Expert, Version  │
+│                               D, which carries every variable the mission    │
+│                               publishes for a pass beside the corrections    │
+│                               applied to it, chosen while the choice among   │
 │                               SWOT's products is still open. [default:       │
 │                               SWOT_L2_LR_SSH_EXPERT_D]                       │
 │ --config.collection-version   The version of the collection that Earthdata   │
 │                               publishes, which the granule search sends      │
-│                               beside the collection's name. [default: D]     │
+│                               beside the collection's name. PO.DAAC ends     │
+│                               each Version D collection's short name with    │
+│                               the same letter this setting carries, so       │
+│                               moving to a later version changes both this    │
+│                               setting and the name above. [default: D]       │
 │ --config.min-coast-distance-  The distance in meters from the nearest coast  │
 │   m                           that a SWOT sample has to exceed to be         │
 │                               compared against a gauge. The default of zero  │

@@ -16,7 +16,7 @@ from tidemark.storage.cache   import Store
 
 listen(verbose=False)
 print(
-    Graph(config=PipelineConfig()).draw(
+    Graph.over(PipelineConfig()).draw(
         Store.repository() / "docs" / "figures" / "pipeline.png"
     )
 )

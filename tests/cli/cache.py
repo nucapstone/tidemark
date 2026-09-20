@@ -4,9 +4,12 @@ what it says before one has happened.
 """
 
 from common.cli       import invoke
+from pytest           import CaptureFixture
 from syrupy.assertion import SnapshotAssertion
 
-from tidemark.storage.cache import Store
+from tidemark.pipeline.config import PipelineConfig
+from tidemark.pipeline.graph  import Graph
+from tidemark.storage.cache   import Store
 
 
 def test_cache_help_text(snapshot: SnapshotAssertion):
@@ -36,14 +39,17 @@ def test_cache_leaves_out_the_nodes_the_check_adds(data: Store):
 
 def test_cache_lists_each_step_and_the_recomputed_set(data: Store):
     """
-    Asserts that `tidemark cache` prints one line per kept result beside the
-    file holding it, and names the steps the most recent run computed again.
+    Asserts that `tidemark cache` prints one line per kept result beside
+    the name of the file holding it, and names the steps the most recent run
+    computed again.
     """
     assert invoke("run", "stations").code == 0
     result = invoke("cache")
+    kept   = Graph.over(PipelineConfig()).kept
 
     assert result.code == 0
-    assert "stations" in result.output
+    assert kept
+    assert all(entry.path.name in result.output for entry in kept)
     assert "Recomputed by the most recent run:" in result.output
 
 
@@ -56,3 +62,19 @@ def test_cache_reports_no_run_before_one_has_happened(data: Store):
 
     assert result.code == 0
     assert "holds no run yet" in result.output
+
+
+def test_verbose_writes_the_steps_records_to_standard_error(
+    capsys : CaptureFixture,
+    data   : Store
+):
+    """
+    Asserts that `--verbose` puts the records the analysis steps write
+    on standard error and that a run without it writes none, so the flag
+    reaches this command as well as `tidemark run`.
+    """
+    assert invoke("cache", "--verbose").code == 0
+    assert "Building the graph" in capsys.readouterr().err
+
+    assert invoke("cache").code == 0
+    assert capsys.readouterr().err == ""

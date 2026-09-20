@@ -11,15 +11,16 @@ Hamilton keeps each result under `.cache/hamilton/`, filed under a
 fingerprint of the code and inputs that produced it, so a rerun repeats
 only a step whose code or inputs changed. The step standing for a fetch sets
 its caching to `DISABLE`, because the file the fetch wrote under `data/`
-is already the one copy the analysis needs. A step that supplies the path a
-table is saved to returns that path as a `str`, because Hamilton cannot take
-a fingerprint of a `Path`, and a step without one makes every step after it
-run again.
+is already the one copy the analysis needs. A step that supplies the path
+a table is saved to returns that path as a `str`, because Hamilton cannot
+take a fingerprint of a `Path`, and a step Hamilton holds no fingerprint for
+makes every step after it run again.
 """
 
 from functools       import cached_property
-from hamilton.driver import Builder, Driver
+from hamilton.driver import Builder, Driver, Variable
 from importlib       import import_module
+from itertools       import chain
 from loguru          import logger
 from pathlib         import Path
 from pydantic        import BaseModel, Field
@@ -39,7 +40,7 @@ class CachedStep(BaseModel, extra="ignore"):
     it.
 
     Hamilton records the name and the fingerprint under its own spellings,
-    which the two aliases read, and the remaining fields are what the report
+    which the aliases read, and the remaining fields are what the report
     adds around them.
     """
 
@@ -94,9 +95,11 @@ class Graph(BaseModel, extra="forbid"):
     The analysis steps Hamilton runs, the settings they read, and the cache
     their results are kept in.
 
-    `over` builds one from a `PipelineConfig`, `declared` names every step
-    it can compute, `compute` runs them, `cached` reports what the cache
-    holds, and `draw` writes the steps and the order among them as a PNG.
+    `over` builds one from a `PipelineConfig` or from the default each
+    setting declares, `declared` names every step it can compute, `compute`
+    runs them, `cached` reports what the cache holds, `kept` narrows that to
+    the declared steps, and `draw` writes the steps and the order among them
+    as a PNG.
 
     A stage is held as the dotted name of the module declaring its steps
     rather than as the module itself, so every field is a value this model
@@ -114,7 +117,7 @@ class Graph(BaseModel, extra="forbid"):
 
         Every node the cache holds an entry for is reported, including the
         two Hamilton adds around a checked step, since what the cache holds
-        is the question this answers. `report` narrows that to the steps a
+        is the question this answers. `kept` narrows that to the steps a
         reader named.
         """
         store = self.driver.cache.metadata_store
@@ -123,10 +126,12 @@ class Graph(BaseModel, extra="forbid"):
         if not runs:
             return []
 
-        logger.debug("Reading {} runs from {}", len(runs), store.__class__.__name__)
+        logger.debug("Reading {} runs from {}", len(runs), type(store).__name__)
         history    = [store.get_run(run_id) for run_id in runs]
         recomputed = {record["node_name"] for record in history[-1]}
-        versions   = {record["node_name"]: record for run in history for record in run}
+        versions   = {
+            record["node_name"]: record for record in chain.from_iterable(history)
+        }
 
         return [
             CachedStep.recorded(
@@ -149,13 +154,11 @@ class Graph(BaseModel, extra="forbid"):
         Hamilton names the step each of those belongs to in a tag, which is
         how they are found.
         """
-        variables = self.driver.list_available_variables()
-        source    = "hamilton.data_quality.source_node"
-        checked   = {
-            variable.tags[source] for variable in variables if source in variable.tags
-        }
-        hidden = {f"{step}_raw" for step in checked} | {
-            variable.name for variable in variables if source in variable.tags
+        source     = "hamilton.data_quality.source_node"
+        variables  = self.variables
+        validators = [variable for variable in variables if source in variable.tags]
+        hidden     = {variable.name for variable in validators} | {
+            f"{variable.tags[source]}_raw" for variable in validators
         }
 
         return [
@@ -190,8 +193,8 @@ class Graph(BaseModel, extra="forbid"):
     @property
     def imported(self) -> list[ModuleType]:
         """
-        Returns the module each name in `stages` imports to, which is where
-        Hamilton reads the step functions from.
+        Returns the module each dotted name in `stages` resolves to, which
+        is where Hamilton reads the step functions.
         """
         return [import_module(name) for name in self.stages]
 
@@ -199,16 +202,29 @@ class Graph(BaseModel, extra="forbid"):
     def inputs(self) -> dict[str, object]:
         """
         Returns the values a caller supplies to the steps, which is the
-        settings under `config` where a step reads them and nothing where
-        none does, since Hamilton refuses an input no step declares.
+        settings under `config` where a step reads them, and nothing at
+        all where no step does, since Hamilton refuses an input no step
+        declares.
         """
         supplied = {
-            variable.name
-            for variable in self.driver.list_available_variables()
-            if variable.is_external_input
+            variable.name for variable in self.variables if variable.is_external_input
         }
 
         return {"config": self.config} if "config" in supplied else {}
+
+    @property
+    def kept(self) -> list[CachedStep]:
+        """
+        Returns what the cache records for each step a reader can ask for,
+        ordered by step name.
+
+        The two nodes Hamilton adds around a checked step stay out, because
+        each holds the same result as the step it belongs to or the outcome
+        of its check.
+        """
+        declared = set(self.declared)
+
+        return [entry for entry in self.cached if entry.step in declared]
 
     @property
     def report(self) -> list[str]:
@@ -216,13 +232,8 @@ class Graph(BaseModel, extra="forbid"):
         Returns the lines `tidemark cache` prints, naming the file holding
         each step's kept result and, beneath them, the steps the most recent
         run computed again.
-
-        The two nodes Hamilton adds around a checked step stay out, because
-        each holds the same result as the step it belongs to or the outcome
-        of its check.
         """
-        declared = set(self.declared)
-        kept     = [entry for entry in self.cached if entry.step in declared]
+        kept = self.kept
 
         if not kept:
             return [f"The cache at {self.destination()} holds no run yet."]
@@ -236,6 +247,18 @@ class Graph(BaseModel, extra="forbid"):
             "",
             f"Recomputed by the most recent run: {recomputed or 'nothing'}"
         ]
+
+    @cached_property
+    def variables(self) -> list[Variable]:
+        """
+        Returns every node the driver declares, which `declared` and
+        `inputs` each read.
+
+        The list is read from the driver once and then kept, because
+        the driver is built once and the steps it holds cannot change
+        afterwards.
+        """
+        return self.driver.list_available_variables()
 
     def compute(self, *wanted: str) -> dict[str, object]:
         """
@@ -268,8 +291,9 @@ class Graph(BaseModel, extra="forbid"):
         The drawing starts from the graph description that Hamilton's
         display function returns and is laid out by the Graphviz libraries
         that come inside the pygraphviz package. The `config` a step reads
-        appears once however many steps read it, and the legend is left off,
-        since every box the drawing carries is a step or an input to one.
+        is drawn as one box no matter how many steps read it, and the legend
+        is left off, since every box the drawing carries is a step or an
+        input to one.
 
         Args:
             path: The file the PNG is written to.
@@ -285,28 +309,41 @@ class Graph(BaseModel, extra="forbid"):
         return path
 
     @classmethod
-    def over(cls, config: PipelineConfig, *stages: str) -> Self:
+    def over(cls, config: PipelineConfig | None = None, *stages: str) -> Self:
         """
         Returns the graph over the steps `stages` names, or over the steps
         the package ships when no module is named.
 
         Args:
-            config : The settings every step reads.
+            config : The settings every step reads, or nothing to take the
+                     default each setting declares.
             stages : The dotted name of each module whose functions define
                      the steps.
         """
-        return cls(config=config, stages=stages) if stages else cls(config=config)
+        settings = config or PipelineConfig()
+
+        return cls(config=settings, stages=stages) if stages else cls(config=settings)
 
     def unknown(self, *wanted: str) -> list[str]:
         """
-        Returns one line for each name in `wanted` that the graph declares
-        no step for, and an empty list where it declares them all.
+        Returns the lines `tidemark run` prints for a name the graph
+        declares no step for, and an empty list where it declares them all.
+
+        The last line names every step the graph does declare, so a reader
+        who mistyped a name sees what to type instead without running a
+        second command.
 
         Args:
             wanted: The names a caller asked to compute.
         """
-        return [
+        declared = self.declared
+        missing  = [
             f"{name} is not a step this graph declares"
             for name in wanted
-            if name not in self.declared
+            if name not in declared
         ]
+
+        return [
+            *missing,
+            f"The graph declares {', '.join(declared)}"
+        ] if missing else []

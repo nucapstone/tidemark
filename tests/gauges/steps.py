@@ -69,14 +69,9 @@ def test_a_kept_result_comes_back_as_the_table_it_was(data: Store):
     Asserts that a second run returns each column under the type the first
     run produced, so the schema accepts a kept result as readily as a
     computed one.
-
-    Hamilton's Parquet reader asks pandas for the nullable extension types,
-    which would turn `bool` into `boolean` and `float64` into `Float64`,
-    and the check that would catch it is read back rather than run. No frame
-    step therefore sets a cache `format`.
     """
-    cold = Graph(config=PipelineConfig()).compute("stations")["stations"]
-    warm = Graph(config=PipelineConfig()).compute("stations")["stations"]
+    cold = Graph.over(PipelineConfig()).compute("stations")["stations"]
+    warm = Graph.over(PipelineConfig()).compute("stations")["stations"]
 
     assert cold.dtypes.equals(warm.dtypes)
     assert cold.index.dtype == warm.index.dtype
@@ -89,8 +84,8 @@ def test_a_rerun_reads_every_gauge_step_back(data: Store):
     and reads every step below it back, which is what the catalog step's
     `RECOMPUTE` caching buys over turning its caching off.
     """
-    Graph(config=PipelineConfig()).compute()
-    graph = Graph(config=PipelineConfig())
+    Graph.over(PipelineConfig()).compute()
+    graph = Graph.over(PipelineConfig())
     graph.compute()
 
     assert {entry.step for entry in graph.cached if entry.recomputed} == {"catalog"}
@@ -112,6 +107,18 @@ def test_each_subset_returns_what_its_name_promises():
     )
 
 
+def test_every_subset_step_is_checked_against_the_schema(data: Store):
+    """
+    Asserts that each subset step carries the validator node the shared
+    check adds, so a frame breaking `StationSchema` fails at the step that
+    produced it rather than several steps later.
+    """
+    declared = {variable.name for variable in Graph.over(PipelineConfig()).variables}
+
+    for step in ("anchors", "stations", "targets"):
+        assert f"{step}_pandera_schema_validator" in declared
+
+
 def test_the_catalog_step_is_read_again_on_every_run(data: Store):
     """
     Asserts that the step reading the shipped table declares `recompute`,
@@ -120,7 +127,7 @@ def test_the_catalog_step_is_read_again_on_every_run(data: Store):
     """
     behaviors = {
         variable.name: variable.tags.get("cache.behavior")
-        for variable in Graph(config=PipelineConfig()).driver.list_available_variables()
+        for variable in Graph.over(PipelineConfig()).driver.list_available_variables()
     }
 
     assert behaviors["catalog"] == "recompute"

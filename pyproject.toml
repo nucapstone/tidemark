@@ -3,7 +3,11 @@ build-backend = "hatchling.build"
 requires      = ["hatchling==1.32.0"]
 
 [project]
-authors         = [{ name = "Emma Morse" }, { name = "James Parkington" }]
+authors         = [
+    { name = "Kaylee Faherty" },
+    { name = "Emma Morse" },
+    { name = "James Parkington" }
+]
 dependencies    = [
     "apache-hamilton[visualization]",
     "cyclopts",
@@ -48,7 +52,9 @@ dev = [
     "pytest-subprocess",
     "pyyaml",
     "rich",
-    "syrupy"
+    "syrupy",
+    "tree-sitter",
+    "tree-sitter-bash"
 ]
 
 [tool.coverage.report]
@@ -59,10 +65,11 @@ show_missing = true
 [tool.coverage.run]
 branch    = true
 data_file = ".cache/coverage/data"
-source    = ["src/tidemark"]
+source    = [".claude/drafts", ".claude/hooks", "src/tidemark"]
 
 [tool.hatch.build.targets.sdist]
 only-include = [
+    ".claude",
     ".github",
     ".mise",
     "CITATION.cff",
@@ -80,7 +87,7 @@ packages = ["src/tidemark"]
 target-version = "3.14"
 
 [tool.prose.imports]
-first-party = ["tidemark"]
+first-party = ["drafts", "hooks", "tidemark"]
 
 [tool.pytest]
 addopts        = [
@@ -102,6 +109,6 @@ markers        = [
 ]
 norecursedirs  = ["common", "fixtures"]
 python_files   = ["*.py"]
-pythonpath     = ["tests"]
+pythonpath     = [".claude", "tests"]
 strict         = true
 testpaths      = ["tests"]

@@ -10,7 +10,7 @@ import pandas as pd
 
 from loguru  import logger
 from pathlib import Path
-from pytest  import fixture, raises
+from pytest  import fixture, mark, raises
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import CachedStep, Graph
@@ -37,9 +37,9 @@ def run_twice(config: PipelineConfig) -> list[CachedStep]:
     Args:
         config: The settings every step reads.
     """
-    for _ in range(2):
-        graph = Graph.over(config, STAGES)
-        graph.compute("saved_samples")
+    Graph.over(config, STAGES).compute("saved_samples")
+    graph = Graph.over(config, STAGES)
+    graph.compute("saved_samples")
 
     return graph.cached
 
@@ -69,43 +69,42 @@ def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
     assert Graph(config=config, stages=()).declared == []
 
 
-def test_a_kept_result_falls_back_to_the_plain_file(config: PipelineConfig):
+@mark.parametrize(
+    "alongside, expected",
+    [
+        ([],                  "version"),
+        (["version.parquet"], "version.parquet")
+    ]
+)
+def test_a_kept_result_prefers_the_file_a_saver_wrote(
+    data      : Store,
+    alongside : list[str],
+    expected  : str
+):
     """
-    Asserts that a fingerprint with no suffixed file resolves to the
-    plain file, which holds the pickled value of a step carrying no cache
-    `format`.
+    Asserts that a fingerprint carrying a file under a saver's suffix, which
+    is what Hamilton writes for a step with a cache `format`, resolves to
+    that file, since it holds the value while the plain file holds only
+    its loader.
+
+    Asserts as well that a fingerprint carrying the plain file alone
+    resolves to it, which is where a step with no cache `format` keeps its
+    pickled value.
     """
     directory = Graph.destination()
     directory.mkdir(parents=True)
-    (directory / "version").write_bytes(b"")
+
+    for name in ["version", *alongside]:
+        (directory / name).write_bytes(b"")
 
     assert CachedStep.recorded(
         {"data_version": "version", "node_name": "samples"},
         directory  = directory,
         recomputed = False
-    ).path.name == "version"
+    ).path.name == expected
 
 
-def test_a_kept_result_prefers_the_file_under_a_saver_suffix(config: PipelineConfig):
-    """
-    Asserts that a fingerprint carrying both the plain file and one under
-    a saver's suffix, which is what Hamilton writes for a step with a cache
-    `format`, resolves to the suffixed file holding the value rather than
-    the plain file holding its loader.
-    """
-    directory = Graph.destination()
-    directory.mkdir(parents=True)
-    (directory / "version").write_bytes(b"")
-    (directory / "version.parquet").write_bytes(b"")
-
-    assert CachedStep.recorded(
-        {"data_version": "version", "node_name": "samples"},
-        directory  = directory,
-        recomputed = False
-    ).path.name == "version.parquet"
-
-
-def test_a_moved_setting_recomputes_the_step_that_reads_it(config: PipelineConfig):
+def test_a_moved_setting_recomputes_the_step_that_reads_it(data: Store):
     """
     Asserts that a step reading `config` is computed again once a setting it
     reads moves, and reused while the settings stand, so a threshold changed
@@ -295,6 +294,21 @@ def test_the_report_names_an_empty_cache(config: PipelineConfig):
     ]
 
 
+def test_the_report_names_nothing_where_a_rerun_reuses_every_step(
+    config: PipelineConfig
+):
+    """
+    Asserts that the report says nothing was recomputed where a second run
+    read every declared step back, since the one step it computed again is a
+    node the report leaves out.
+    """
+    run_twice(config)
+
+    assert "Recomputed by the most recent run: nothing" in "\n".join(
+        Graph.over(config, STAGES).report
+    )
+
+
 def test_the_settings_reach_the_graph_as_one_input(config: PipelineConfig):
     """
     Asserts that the settings reach the steps as the single `config` input
@@ -320,7 +334,8 @@ def test_unknown_names_each_step_the_graph_does_not_declare(config: PipelineConf
     """
     graph = Graph.over(config, STAGES)
 
-    assert graph.unknown("granules")         == []
+    assert graph.unknown("granules") == []
     assert graph.unknown("granules", "nope") == [
-        "nope is not a step this graph declares"
+        "nope is not a step this graph declares",
+        "The graph declares granules, saved_samples, samples, samples_path"
     ]

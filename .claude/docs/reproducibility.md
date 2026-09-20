@@ -1,0 +1,180 @@
+# Reproducibility and Repository Shape
+
+The repository is graded on whether a peer can reproduce its results from the command line, end to end, six months from now, and the same bar is what makes it worth handing to the stakeholder after the semester. This file holds what the repository carries, how a dependency and a data file arrive, where every cache lives, what the task tree promises, and how the promise is proven from a fresh clone.
+
+## What the Repository Carries
+
+```
+tidemark/
+├── .claude/            The project instructions, the agent references under docs/, the
+│                       skills, the draft lint and the prose rules it reads, the hook
+│                       modules each editing tool call runs through, and the advisory
+│                       table and grammar query they read
+├── .github/            Workflows, the action manifest, the label registry, the release-notes
+│   │                   categories, the rulesets, the code owners, and the issue and
+│   │                   pull request templates a teammate filing in the browser starts from
+│   ├── README.md       About, aims, quickstart, data, layout, development, attribution
+│   └── CONTRIBUTING.md The path a unit of work takes from issue to weekly release
+├── .gitattributes      Marks `uv.lock` and `.mise/mise.lock` generated so a diff collapses them
+├── .mise/              Tool pins, the cache environment, the doctor checks, and the hook
+│                       routing task in config.toml, the lockfile, and the task tree under
+│                       tasks/
+├── .gitignore          The venv, .cache/, and everything under data/
+├── CITATION.cff        The citation, its version, authors, and license
+├── LICENSE.md          The MIT License text
+├── pyproject.toml      The manifest, the dev group, and the tool tables
+├── uv.lock             The locked resolution a reader's uv sync installs
+├── data/               Fetched and stakeholder-provided inputs, gitignored past its .gitkeep
+├── docs/               The pages written for GitHub Pages, the badge and logo assets, and
+│                       under figures/ the committed PNGs the pages and the report embed
+├── src/tidemark/       The namespace package, one subpackage per pipeline stage as each lands
+└── tests/              The suite, its conftest and common/ helpers, and its fixtures/
+```
+
+The package layout beneath `src/tidemark/` lives at `python-style.md` → Package Layout, and the suite's shape at `testing.md`.
+
+## The Manifest
+
+`pyproject.toml` is the one manifest, and `uv.lock` beside it is what a reader's `uv sync` installs.
+
+| **Table** | **Holds** |
+|---|---|
+| `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, and the runtime dependencies |
+| `[project.scripts]` | `tidemark`, pointing at the cyclopts `App` in `tidemark.cli` |
+| `[project.urls]` | `Documentation`, `Homepage`, and `Repository`, the labels the [well-known project URLs](https://packaging.python.org/en/latest/specifications/well-known-project-urls/) specification normalizes |
+| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the total the `🌊 Pages` workflow publishes, `pyyaml` for the audit and its test, `rich` for the suite's console, and `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, every one of which a task or a workflow runs through `uv run` |
+| `[tool.coverage.report]` | `fail_under = 95`, the project gate `py:coverage` enforces, `precision = 2` so the gate compares the total to two decimals, and `show_missing` so a local run names the uncovered lines |
+| `[tool.coverage.run]` | Branch coverage over `.claude/hooks` and `src/tidemark`, with the data file under `.cache/coverage/` |
+| `[tool.hatch.build.targets.sdist]` | `only-include` naming the tracked top-level paths, so the archive carries the package, the tests, the hooks the tests import, the tasks, and the workflows without the caches or `data/` from any working tree. Hatchling adds the readme, the license, `pyproject.toml`, and `.gitignore` on its own |
+| `[tool.hatch.build.targets.wheel]` | The package path, so the editable install finds a namespace package |
+| `[tool.prose]` and `[tool.prose.imports]` | The formatter's target version and the first-party package name |
+| `[tool.pytest]` | The strict options, the registered marks, the cache path, and `pythonpath` naming `.claude` so `hooks` imports without an install, per `testing.md` |
+
+A dependency lands as follows:
+
+1. Edit the array directly, adding the bare unpinned name in its alphabetical position, because `uv add` writes a lower-bound specifier onto the entry and appends out of order, and `uv.lock` carries the resolved version
+2. Run `mise relock` to reconcile `uv.lock` and `.mise/mise.lock` in one pass
+3. Run `mise x -- uv sync` when the environment does not yet carry the new dependency
+4. Commit the manifest and the lockfile together, because the `🪝 Lockfile` row of `🌊 CI` fails a pull request whose manifest and lockfile disagree
+
+The manifest carries no second formatter or linter, because `prose format` is the house style and `mise check` gates on it, per `python-style.md` → Running the Formatter.
+
+## The Task Tree
+
+The task tree under `.mise/tasks/` is the reproducibility contract, in that every command a reader runs to rebuild a result is a task mise discovers, listed by `mise tasks` and described by its own frontmatter. `mise ci` runs the full local sweep, and the rows a pull request must pass are the same tasks run one per row, per `ci.md`.
+
+| **Task** | **Alias** | **Runs** |
+|---|---|---|
+| `data:catalog` | | `tidemark catalog`, which rebuilds the shipped station catalog, and reports its drift from the services under `--check` |
+| `data:clean` | | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
+| `data:login` | | `tidemark login`, which reads the Earthdata login from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc`, and saves the username and password typed at its prompt to `~/.netrc` |
+| `drafts:lint` | | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
+| `figures:pipeline` | | Draws the analysis steps and the order among them as `docs/figures/pipeline.png`, which the front page embeds |
+| `gha:cut`, `gha:prune`, `gha:summarize` | | The draft cut, the superseded cache entries, and the workflow summary, run by the workflows on the runner's own interpreter |
+| `gha:labels`, `gha:rulesets` | | The label and ruleset registries applied to the repository, each a GitHub mutation that waits for approval |
+| `hooks:hook` | | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` so no shell sits between the event and the interpreter |
+| `lock:check` | `mise lockfile` | Verifies `uv.lock` and `.mise/mise.lock` against their manifests, every run, since the task declares no `sources` to skip on |
+| `lock:sync` | `mise relock` | Re-resolves both lockfiles |
+| `py:check` | `mise check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
+| `py:coverage` | `mise coverage` | The suite under coverage, failing below `fail_under` and forwarding any further arguments to pytest |
+| `py:format` | `mise format` | `prose format` over the paths `py:check` reads, forwarding flags such as `--diff` |
+| `py:test` | `mise test` | The suite, forwarding any further arguments to pytest |
+| `py:total` | `mise total` | Prints the last coverage run's project total as the whole number the README badge reads |
+| `repo:audit` | `mise audit` | The parity, registry, gate, manifest, and task checks |
+| `repo:ci` | `mise ci` | `lock:check`, `py:check`, `py:coverage`, and `repo:audit` |
+
+- Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and points uv at the pinned interpreter only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv sync` builds the environment on a uv-managed interpreter and a bare `uv run pytest` writes `.hypothesis/` and `__pycache__/` beside the source
+- An operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks built first are the ones that shorten the local loop and the ones a workflow or a remote run calls, since a CI row and a laptop then run the same command
+- A data fetch is a task under `.mise/tasks/data/` rather than a function's side effect, and from then on a function reads a file that task already produced
+- A fetch task declares its `sources` and `outputs`, so mise skips it while the files it wrote are newer than its inputs, and `mise run --force` refetches. The subcommand the task runs calls `tidemark.cache.prepare` on the directory it fills before writing, so a changed request empties that directory rather than mixing two requests' files in it
+- A fetch task names the product, the bounding box, the date range, and the path it writes in its own body, and the README names the task beside the figure it feeds
+- A bash task is config with zero comments beyond its `#MISE` frontmatter, shaped per `bash-style.md`. A Python task script carries a `.py` suffix that mise strips from the task name, so the formatter formats and lints it, and it opens on its `# MISE` frontmatter beneath the shebang and then a module docstring like any other module
+
+## Caches
+
+Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitignore` covers in one line, so nothing else lands in the tree.
+
+| **Tool** | **Path** | **Set Where** |
+|---|---|---|
+| pytest | `.cache/pytest/` | `[tool.pytest].cache_dir` in `pyproject.toml` |
+| coverage | `.cache/coverage/data` | `[tool.coverage.run].data_file` |
+| The formatter | `.cache/prose/` | `PROSE_CACHE_DIR` in the mise `[env]` block |
+| The interpreter's bytecode | `.cache/pycache/` | `PYTHONPYCACHEPREFIX` in the mise `[env]` block |
+| Hypothesis | `.cache/hypothesis/` | `HYPOTHESIS_STORAGE_DIRECTORY` in the mise `[env]` block |
+| Hamilton | `.cache/hamilton/` | The driver's `with_cache` path in `tidemark.pipeline` |
+| The advisory ledger | `.cache/ledger/` | `HOOKS_STATE_DIR` in the mise `[env]` block |
+
+The mise `[env]` block also sets `UV_PYTHON_PREFERENCE = "system"`, so `uv` resolves the interpreter mise pins rather than downloading its own, and there is no `.python-version`, because the pin lives in `.mise/config.toml` and `requires-python` in the manifest.
+
+## The Pipeline DAG
+
+Every stage after the fetch is an [Apache Hamilton](https://hamilton.apache.org/) node, meaning a function whose parameters name its inputs, declared in the subpackage of what it produces and driven from `tidemark.pipeline`. The run order therefore comes out of the functions rather than out of a written order, the graph renders to `docs/figures/pipeline.png`, and the content-addressed cache under `.cache/hamilton/` reruns only a node whose code or inputs changed. A node that returns a frame keeps its result in the format Hamilton pickles rather than as Parquet, because the Parquet reader asks pandas for the nullable extension types and a kept result would come back as a table its own schema rejects, and the frames a reader opens by name are written to their `data/` paths through `@save_to.parquet`, so the derived layer is the cache's own output rather than a second write. The seam sits at the fetch, in that a fetched file's cache is `data/` itself, skipped by the task's `sources` and `outputs`, so every fetch node's caching is `DISABLE` and the graph begins at the first node that reads a cached file. Every analytic choice is a field of `PipelineConfig` in `tidemark.pipeline.config`, a [Pydantic](https://docs.pydantic.dev/) model with `extra="forbid"` that nodes take as `config`, so a threshold is one named field with a docstring rather than a literal.
+
+| **Layer** | **Form** | **Why** |
+|---|---|---|
+| The station catalog | A Parquet table the package ships, rebuilt by `mise run data:catalog` and checked for drift by the same task under `-- --check` | *One format across every table the project writes, with each column carrying its own type so a station id keeps its leading digits* |
+| Fetched SWOT passes | One NetCDF per pass, cut to the box and the variable list by [PO.DAAC](https://podaac.jpl.nasa.gov/)'s Harmony subsetter | *The file NASA sent, with its attributes and flag meanings intact* |
+| Fetched gauge and reference series | Parquet per station and span | *The services stream CSV and JSON, so Parquet is the first binary form* |
+| Every derived frame | Parquet, beginning with the table of every SWOT sample inside the box | *Every later step filters a frame by station and flag rather than slicing a grid* |
+
+Each fetched directory carries a `manifest.json` naming the request that produced it, so a changed box or variable list regenerates the directory rather than mixing two requests. A single Zarr store over the passes was weighed and set aside, because the consumers are point queries around gauges rather than array slices, and it would trade the per-pass provenance for a tenth of a second on an open that already takes two seconds.
+
+## Data Access
+
+| **Source** | **Arrives Through** | **Credential** | **Lands Under** |
+|---|---|---|---|
+| SWOT granules | `earthaccess`, with `mise run data:login` saving the credentials to `~/.netrc` once through `earthaccess.login(persist=True)`, so later fetches skip the prompt | *A free NASA Earthdata account, read from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc` in that order, never entering the repository, the `[env]` block, or a task file* | `data/` through a fetch task |
+| The gauge records | The NERACOOS ERDDAP through `erddapy` where a station publishes there, or the stakeholder's files placed by hand at the path the README names | *None, or the stakeholder's handoff* | `data/`, never committed, with the README saying how to obtain a provided file and where to place it |
+| The NOAA CO-OPS reference records | The public data API through a fetch task | *None* | `data/` |
+
+A sample cleansed of anything the stakeholder has not cleared may be committed under `tests/fixtures/` where a test needs a real shape to read, kept small enough that a reviewer can read it, per `testing.md`.
+
+## The README
+
+The README resembles a good open-source project's, and the class names its sections outright, so each one lands in this order:
+
+1. A one-paragraph statement of what the project tests, in the stakeholder's own vocabulary
+2. **Aims**, the framing paragraph and a numbered list of the questions the work puts to the data, in the order it answers them
+3. **Quickstart**, meaning the clone, `mise install`, and the first command, with nothing assumed beyond mise and a pointer to the mise installation page
+4. **Data**, one table naming each source, what it provides, how it is accessed, and the directory under `data/` it lands in, followed by the Earthdata login through `mise run data:login`, the manifest and `mise run data:clean`, and how a peer obtains a stakeholder-provided file
+5. **Layout**, the tree above
+6. **Development**, naming `mise ci` and the tasks reached for most, and pointing at `.github/CONTRIBUTING.md` for the workflow
+7. **Results**, once the first figure lands, one subsection per finding, each naming the task or subcommand that reproduces it, embedding the figure from `docs/figures/`, and interpreting it per `writing-style.md` → Results Prose
+8. **Attribution**, citing every data source, the stakeholder, and the instructor
+
+A README instruction is a command a reader pastes, so it is exact, and a README result is a claim the figure supports, so it is measured.
+
+## What Never Enters the Repository
+
+| **Never Committed** | **Why** | **Mechanism** |
+|---|---|---|
+| A notebook | The class rules `.ipynb` files out for projects | *Prototyping happens in a scratch file under a `mktemp -d` directory, and the answer lands as a function* |
+| Data | GitHub warns at 50 MB and blocks a file over 100 MB, and a stakeholder's record must never sit in history | *`data/` is gitignored past its `.gitkeep` and filled by tasks* |
+| A credential | The Earthdata login belongs to the reader | *The file `earthaccess.auth.netrc_path()` names, or an environment variable the README names, with `.dodsrc` and `.urs_cookies` gitignored because `earthaccess` writes both under the home directory and copies the first into the working directory on Windows* |
+| Build output and caches | A rerun regenerates them | *`.venv/` and `.cache/` are gitignored from the first commit* |
+| A paper's PDF | The DOI its entry in `docs/references.bib` carries resolves to the publisher's page, and a paywalled paper's license bars redistributing it | *The parent-level `docs/papers/`, outside every clone, so no ignore rule is needed* |
+
+A large file committed by accident is removed from history rather than merely deleted, which is the expensive lesson the class warns about.
+
+## The Six-Month Rule
+
+Before a release is called ready, prove it reproduces from nothing:
+
+1. Clone the repository into a fresh temporary directory outside the workspace
+2. Unset `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` and set `TERM=dumb`, so the scratch shell prints the way the runner does
+3. Run `mise trust`, so the clone's config is trusted under mise's paranoid mode too, where every non-global config needs explicit trust
+4. Run the README's quickstart under `mise x --`, since the scratch shell has not activated mise, then `mise ci`
+5. Once the data tasks exist, run them and the subcommands the README names, and diff the regenerated `docs/figures/` against the committed ones
+
+```bash
+scratch=$(mktemp -d /tmp/tidemark-repro.XXXXXX)
+git clone https://github.com/nucapstone/tidemark.git "$scratch/repo"
+cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
+mise trust && mise install && mise x -- uv run tidemark && mise ci
+```
+
+The runner sets none of the color variables, whereas the agent's shell exports `FORCE_COLOR=3`. `rich`'s `Console.is_terminal` returns true whenever `FORCE_COLOR` is non-empty, even for a console writing into a buffer, so a console built without `color_system=None` writes escape codes the runner never prints. `no_color=True` alone removes the color and keeps the bold, so a snapshot recorded in that shell holds bold codes the runner's output lacks. `TERM=dumb` in turn stops `rich` from choosing a color system when a command writes to a real terminal. Paste the block whole, because an `unset` applies only to the commands that follow it in the same shell.
+
+`mise doctor project` serves a different purpose, in that it reports whether the machine in front of a teammate meets the requirements a clone carries, one check per requirement declared under `[doctor.checks]` in `.mise/config.toml`. It stays out of the block above on purpose, because the Earthdata check finds no credential in a scratch shell and would stop the chain at its first failure. Run it separately when the question is what a machine lacks rather than whether the repository reproduces.
+
+A figure that differs only in typeface passes, since the reader's machine may lack Avenir Next or Literata, whereas a figure that differs in data or layout fails and the README or the task is what needs fixing. This check runs inside `/build` → Step 13: Verify and again in `/deliver` before the PR opens, because a clone that reproduces is what the instructor and the stakeholder both read.

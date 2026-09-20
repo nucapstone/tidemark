@@ -4,7 +4,7 @@ and how it answers a name the graph declares no step for.
 """
 
 from common.cli       import invoke
-from pytest           import CaptureFixture
+from pytest           import CaptureFixture, mark
 from re               import search
 from syrupy.assertion import SnapshotAssertion
 from unittest.mock    import patch
@@ -61,15 +61,17 @@ def test_run_computes_the_steps_it_is_given(data: Store):
     assert result.output.strip().startswith("Computed 1 of the graph's steps")
 
 
-def test_run_counts_only_the_steps_it_names(data: Store):
+@mark.parametrize("named", [(), ("stations",)])
+def test_run_counts_only_the_steps_it_names(data: Store, named: tuple[str, ...]):
     """
     Asserts that the count of steps computed again never exceeds the count
-    of steps computed, so the summary leaves out the nodes Hamilton files
-    around a checked step and reads as a true sentence.
+    of steps computed, whether a reader names a step or names none, so the
+    summary leaves out both the nodes Hamilton files around a checked step
+    and the upstream steps a named one pulled in behind it.
     """
     reported = search(
         r"Computed (\d+) of the graph's steps, (\d+) of them again",
-        invoke("run").output
+        invoke("run", *named).output
     )
 
     assert reported
@@ -131,7 +133,7 @@ def test_the_default_graph_reads_the_gauge_steps(data: Store):
     the steps the package ships, so `tidemark run` computes something on a
     fresh clone.
     """
-    assert Graph(config=PipelineConfig()).stages == ("tidemark.gauges.steps",)
+    assert Graph.over(PipelineConfig()).stages == ("tidemark.gauges.steps",)
 
 
 def test_verbose_writes_the_steps_records_to_standard_error(

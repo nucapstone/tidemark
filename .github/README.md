@@ -11,12 +11,12 @@
 
 ## 🌊 About
 
-***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures the distance from its sensor down to the water, and turning that distance into a water surface elevation needs the exact elevation of the sensor, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so where a satellite pass crosses a gauge, the two readings of the same water surface can be compared, and enough passes could establish the sensor's elevation to the accuracy a flood forecast needs.
+***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (SWOT) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures the distance from its sensor down to the water, and turning that distance into a water surface elevation needs the exact elevation of the sensor, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so where a satellite pass crosses a gauge, the two readings of the same water surface can be compared, and enough passes could establish the sensor's elevation to the accuracy a flood forecast needs.
 
 The comparison runs against the network of low-cost tide gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, with the NOAA reference gauges along the same coast as the standard whose datums are already known.
 
 > [!NOTE]
-> *Tidemark* is at the start of its first release line. The package, the data access, and the comparison method are landing one issue at a time, and each week's release is presented in the DS5500 capstone at the Roux Institute.
+> *Tidemark* is at the start of its first release line. The package, the data access, and the comparison method are landing one issue at a time, and each week's release collects what landed since the last one.
 
 ---
 
@@ -37,12 +37,13 @@ SWOT observes a given stretch of coast only when the satellite passes overhead, 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
 cd tidemark
+mise trust
 mise install
 mise doctor project
 uv run tidemark
 ```
 
-`uv run` syncs the environment from `uv.lock` before it runs the command, so no separate install step exists. Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
+`mise trust` marks the clone's own `.mise/config.toml` as one mise may read, which a default install does without asking and a paranoid-mode install requires. `uv run` then syncs the environment from `uv.lock` before it runs the command, so no separate install step exists. Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
 
 `mise doctor project` runs one check for each thing a clone needs beyond the interpreter and `uv`, and prints a pass or a failure for each one. It confirms that `.venv` was built on the interpreter mise pins rather than on a copy of Python that `uv` downloaded for itself, that `uv.lock` still resolves what `pyproject.toml` declares, and that the clone carries its full history rather than a shallow copy of it. It also confirms that a NASA Earthdata login is available and has not expired, and that each of the services a fetch reaches is answering. When a check fails, the report names the command that supplies what is missing, or the status page to read when a service is down. The checks only look at the machine and never install or change anything, so on a fresh clone the `venv` check fails until `uv run` builds `.venv`, and the Earthdata check fails until the login described under Data is saved.
 
@@ -52,13 +53,13 @@ uv run tidemark
 
 Each source's files sit in their own directory under `data/`, which is gitignored, so nothing a fetch writes or the stakeholder shares enters the repository.
 
-| Source | What it provides | Access | Directory |
+| **Source** | **What It Provides** | **Access** | **Directory** |
 |---|---|---|---|
-| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | Water surface heights along each pass over the Gulf of Maine | Free Earthdata account | `data/swot/` |
-| [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | Water level records from Maine's low-cost tide gauges | Public [ERDDAP](https://data.neracoos.org/erddap/) | `data/gauges/` |
-| The station catalog | Where each gauge sits, which kind of sensor measures the water there, and which of them have a surveyed elevation | Shipped in the package | `src/tidemark/gauges/stations.parquet` |
-| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | Water levels with established datums at every Maine station NOAA operates, plus Wells, which it removed in 2022 | Public API | `data/coops/` |
-| The stakeholder | Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP | Shared by hand | `data/provided/` |
+| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | *Water surface heights along each pass over the Gulf of Maine* | Free Earthdata account | `data/swot/` |
+| [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | *Water level records from Maine's low-cost tide gauges* | Public [ERDDAP](https://data.neracoos.org/erddap/) | `data/gauges/` |
+| The station catalog | *Where each gauge sits, which kind of sensor measures the water there, and which of them have a surveyed elevation* | Shipped in the package | `src/tidemark/gauges/stations.parquet` |
+| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at every Maine station NOAA still operates, plus Wells, which it removed in 2022* | Public API | `data/coops/` |
+| The stakeholder | *Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP* | Shared by hand | `data/provided/` |
 
 Fetching SWOT passes needs a NASA Earthdata login, which [`earthaccess`](https://earthaccess.readthedocs.io/) reads from the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in `~/.netrc`. After creating a free account at [urs.earthdata.nasa.gov](https://urs.earthdata.nasa.gov/), log in once:
 
@@ -74,11 +75,11 @@ The station catalog is the one input the package ships rather than fetches, sinc
 
 A provided file comes from the stakeholder rather than a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. No task reads a provided file yet, and the loader that reads the first one will name the file it expects here.
 
-The steps that turn the fetched files into results run together through `tidemark run`. Each step is a Python function whose arguments name the earlier results it needs, and [Apache Hamilton](https://hamilton.apache.org/) reads those names to work out which step has to run before which. Hamilton also keeps a copy of every result under `.cache/hamilton/`, so a rerun repeats only a step whose code or inputs changed and reuses every other result as it stands. `tidemark cache` lists the file under `.cache/hamilton/` that holds each result, along with the steps the most recent run repeated.
+The steps that turn the fetched files into results run together through `tidemark run`, and [How the Analysis Runs](../docs/index.md) describes the graph [Apache Hamilton](https://hamilton.apache.org/) reads out of them. Hamilton keeps a copy of every result under `.cache/hamilton/`, so a rerun repeats only a step whose code or inputs changed and reuses every other result as it stands. `tidemark cache` lists the file under `.cache/hamilton/` that holds each result, along with the steps the most recent run repeated.
 
 Every setting the analysis depends on is written once in `src/tidemark/pipeline/config.py`, with a default and a note on where that default comes from. The settings include the box around the Maine coast that the SWOT search covers and the distance from a gauge within which a SWOT measurement is compared against that gauge. To try a different value for a single run, pass it as a flag, such as `--config.radius-m 2000` for a distance of 2 km, and to change it for every run, set it in a `[tool.tidemark]` table in `pyproject.toml`.
 
-The steps the graph declares today read the station catalog and separate the two kinds of gauge the comparison treats differently, which [Where the Data Comes From](../docs/data.md) explains. `tidemark run` computes all of them, and naming one on the command line computes that one alone:
+`tidemark run` computes every step the graph declares, and naming one on the command line computes that one alone:
 
 ```bash
 tidemark run targets
@@ -92,11 +93,16 @@ tidemark run targets
 
 ```
 tidemark/
-├── .github/            This README, the contributing guide, the workflows, the label and
+├── .claude/            The project instructions, the agent references and skills, the
+│                       hooks that check each editing tool call, and the draft lint
+├── .github/            This README, the contributing guide, the issue and pull request
+│                       templates, the code owners, the workflows and the composite action
+│                       they install through, the step-summary templates, the label and
 │                       ruleset registries, and the release-notes categories
 ├── .mise/              Tool pins, the doctor checks, and the task tree mise runs
 ├── data/               Fetched and stakeholder-provided inputs, gitignored
-├── docs/               The public-facing site, written to be served by GitHub Pages
+├── docs/               The pages written for GitHub Pages, which serves the coverage
+│                       number today and the pages themselves once the site build lands
 │   └── figures/        Committed figures the site and the report embed
 ├── src/tidemark/       The package, holding nothing at its root and one subpackage per
 │                       subject as each lands: cli, gauges, pipeline, storage, and in
@@ -110,16 +116,17 @@ tidemark/
 
 `mise tasks` lists every task, and `mise ci` runs the full local sweep that mirrors GitHub Actions. The aliases used most often:
 
-| Alias | What it does |
+| **Alias** | **What It Does** |
 |---|---|
-| `mise ci` | The full local sweep every pull request must pass |
-| `mise test` | The test suite |
-| `mise coverage` | The suite under coverage, failing when the project total falls below 95% |
-| `mise total` | The last coverage run's project total, the whole number the badge above shows |
-| `mise format` | Rewrites the Python source to the house style |
+| `mise audit` | Checks the pins, the citation and the license against the manifest, the label registry, the workflow gates and their required checks, the action manifests, and the task tree for drift |
 | `mise check` | Reports every rewrite the formatter would make and every lint finding |
+| `mise ci` | The full local sweep every pull request must pass |
+| `mise coverage` | The suite under coverage, failing when the project total falls below 95% |
+| `mise format` | Rewrites the Python source to the house style |
+| `mise lockfile` | Verifies `uv.lock` and `.mise/mise.lock` still match their manifests, which the `🪝 Lockfile` row checks on every pull request |
 | `mise relock` | Re-resolves `uv.lock` and `.mise/mise.lock` after a manifest edit |
-| `mise audit` | Checks the pins, the citation and the license against the manifest, the label registry, the action manifests, and the task tree for drift |
+| `mise test` | The test suite |
+| `mise total` | The last coverage run's project total, the whole number the badge above shows |
 
 `.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
 
@@ -127,4 +134,4 @@ tidemark/
 
 ## 🐚 Attribution
 
-*Tidemark* is written by Emma Morse and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Philip Bogden, with Dr. Hannah Baranes of the Coastal Dynamics Lab at the Gulf of Maine Research Institute as the stakeholder. SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.
+*Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by a faculty member of the institute, with a researcher in the Coastal Dynamics Lab at the Gulf of Maine Research Institute as the stakeholder. SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.

@@ -2,16 +2,15 @@
 Computes the analysis steps that follow the fetch, reusing every result
 Hamilton has already kept under `.cache/hamilton/`.
 
-The help for a parameter named below sits in its `Parameter` rather than in
-the docstring's `Args` block, because `docstring_parser` reads the aligned
-name the formatter writes as part of the name, so an `Args` entry for one of
-several parameters matches none of them and renders blank.
+The help for `steps` and for `--verbose` sits in each one's annotation
+rather than in the `Args` block below, for the reason `tidemark.cli.logs`
+sets out.
 """
 
 from cyclopts import Parameter
 from typing   import Annotated
 
-from tidemark.cli.logs        import listen
+from tidemark.cli.logs        import Verbose, listen
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import Graph
 
@@ -22,31 +21,26 @@ def run(
         Parameter(help="The names of the steps to compute, or none for every step.")
     ],
     config  : PipelineConfig | None = None,
-    verbose : Annotated[
-        bool,
-        Parameter(
-            help = "Print the records the analysis steps write to standard error."
-        )
-    ] = False
+    verbose : Verbose               = False
 ) -> int | str:
     """
     Computes every analysis step, or only the steps named on the command
     line, reusing each result Hamilton has already kept rather than
     computing it again.
 
-    Prints one line for each name the graph declares no step for and exits
-    1 without computing anything, so a mistyped name is reported rather than
-    raising partway through a run.
+    Prints one line for each name the graph declares no step for, beside
+    a line naming the steps it does declare, and exits 1 without computing
+    anything, so a mistyped name is reported rather than raising partway
+    through a run.
 
     Args:
         config: The settings every step reads.
     """
     listen(verbose)
-    graph   = Graph.over(config or PipelineConfig())
-    unknown = graph.unknown(*steps)
+    graph = Graph.over(config)
 
-    if unknown:
-        print("\n".join([*unknown, f"The graph declares {', '.join(graph.declared)}"]))
+    if unknown := graph.unknown(*steps):
+        print("\n".join(unknown))
         return 1
 
     results = graph.compute(*steps)
@@ -54,14 +48,9 @@ def run(
     if not results:
         return "The graph declares no step yet, so nothing was computed."
 
-    declared   = set(graph.declared)
-    recomputed = [
-        entry.step
-        for entry in graph.cached
-        if entry.recomputed and entry.step in declared
-    ]
+    recomputed = sum(entry.recomputed for entry in graph.kept if entry.step in results)
 
     return (
-        f"Computed {len(results)} of the graph's steps, {len(recomputed)} of them "
+        f"Computed {len(results)} of the graph's steps, {recomputed} of them "
         f"again, with every result under {Graph.destination()}"
     )
