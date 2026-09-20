@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest'
+
+import { CHART, COASTLINE, STATIONS, type Station, coastChart, projection } from '../../lib/shared/coast.ts'
+import { fmt } from '../../lib/shared/svg.ts'
+
+const place = projection()
+
+const at = (station: Pick<Station, 'latitude' | 'longitude'>): [number, number] =>
+  place(station) as [number, number]
+
+const radians = (degrees: number): number => degrees * Math.PI / 180
+
+/** How far two places are apart on the ground, in kilometers, by the haversine. */
+function apart(one: Station, other: Station): number {
+  const [dLat, dLon] = [radians(other.latitude - one.latitude), radians(other.longitude - one.longitude)]
+  const held = Math.sin(dLat / 2) ** 2
+    + Math.cos(radians(one.latitude)) * Math.cos(radians(other.latitude)) * Math.sin(dLon / 2) ** 2
+  return 6371 * 2 * Math.asin(Math.sqrt(held))
+}
+
+const far = (one: Station, other: Station): number =>
+  Math.hypot(at(one)[0] - at(other)[0], at(one)[1] - at(other)[1])
+
+/** Whether a place falls inside any ring of the shore, by the crossing count along a ray. */
+const within = ({ latitude, longitude }: Pick<Station, 'latitude' | 'longitude'>): boolean =>
+  COASTLINE.some(ring => ring.reduce((hit, [x1, y1], i) => {
+    const [x2, y2] = ring[(i + 1) % ring.length]!
+    const crosses = (y1! > latitude) !== (y2! > latitude)
+      && x1! + (latitude - y1!) * (x2! - x1!) / (y2! - y1!) > longitude
+    return crosses ? !hit : hit
+  }, false))
+
+describe('the catalog the map reads', () => {
+  it('carries every gauge the package ships', () => {
+    expect(STATIONS.length).toBeGreaterThan(20)
+  })
+
+  it.each(STATIONS.slice(0, 4))('$name is placed on the Maine coast', station => {
+    expect(station.latitude).toBeGreaterThan(42)
+    expect(station.latitude).toBeLessThan(46)
+    expect(station.longitude).toBeGreaterThan(-72)
+    expect(station.longitude).toBeLessThan(-66)
+  })
+
+  it('names an operator and a position for every gauge', () => {
+    const unnamed = STATIONS.filter(one => [one.operator, one.name].some(said => !said))
+    expect(unnamed).toStrictEqual([])
+  })
+
+  it('holds some gauges as anchors and leaves the rest to be placed', () => {
+    const anchors = STATIONS.filter(one => one.anchor)
+    expect(anchors.length).toBeGreaterThan(0)
+    expect(anchors.length).toBeLessThan(STATIONS.length)
+  })
+})
+
+describe('projecting the coast', () => {
+  it('keeps every gauge inside the plate it is drawn on', () => {
+    const strays = STATIONS.filter(station => {
+      const [x, y] = at(station)
+      return [x >= 0, x <= CHART.width, y >= 0, y <= CHART.height].includes(false)
+    })
+    expect(strays.map(one => one.name)).toStrictEqual([])
+  })
+
+  it('puts a gauge further north higher up the plate', () => {
+    const ordered = STATIONS.toSorted((one, other) => other.latitude - one.latitude)
+    expect(at(ordered[0]!)[1]).toBeLessThan(at(ordered.at(-1)!)[1])
+  })
+
+  it('puts a gauge further east further to the right', () => {
+    const ordered = STATIONS.toSorted((one, other) => one.longitude - other.longitude)
+    expect(at(ordered[0]!)[0]).toBeLessThan(at(ordered.at(-1)!)[0])
+  })
+
+  // No flat map of a curved surface holds scale exactly, so the bound is what this coast
+  // costs rather than zero. A map that ignored the convergence of the meridians would
+  // stretch the coast east to west and be out by far more than this.
+  it('holds one scale to within a few parts in a hundred, wherever on the coast it is read', () => {
+    const pairs = STATIONS.flatMap((one, index) =>
+      STATIONS.slice(index + 1).map(other => ({ ground: apart(one, other), plate: far(one, other) })))
+    const scales = pairs.filter(pair => pair.ground > 5).map(pair => pair.plate / pair.ground)
+    const spread = (Math.max(...scales) - Math.min(...scales)) / Math.min(...scales)
+    expect(spread).toBeLessThan(0.03)
+  })
+
+  // A conformal map keeps every angle, which is what makes the shape of the coast true.
+  it('keeps the bearing between two gauges as it is on the ground', () => {
+    const [one, other] = [STATIONS[0]!, STATIONS.at(-1)!]
+    const ground = Math.atan2(
+      (other.longitude - one.longitude) * Math.cos((one.latitude + other.latitude) * Math.PI / 360),
+      other.latitude - one.latitude
+    )
+    const plate = Math.atan2(at(other)[0] - at(one)[0], at(one)[1] - at(other)[1])
+    expect(Math.abs(ground - plate)).toBeLessThan(0.01)
+  })
+})
+
+describe('the map', () => {
+  const drawing = coastChart()
+
+  it('draws a pin for every gauge, each naming the gauge it stands for', () => {
+    expect([...drawing.matchAll(/data-station="/gu)]).toHaveLength(STATIONS.length)
+  })
+
+  it('draws no hole in itself', () => {
+    expect(drawing).not.toMatch(/NaN|undefined|null/u)
+  })
+
+  it('sets an anchor apart from a gauge still to be placed', () => {
+    expect(drawing).toContain('tr-anchor')
+    expect(drawing).toContain('tr-target')
+  })
+
+  it('says how many gauges it holds, for a reader who cannot see it', () => {
+    expect(drawing).toContain(`${STATIONS.length} of them`)
+  })
+
+})
+
+describe('the shore behind the gauges', () => {
+  const drawing = coastChart()
+
+  it('tones the water and leaves the land as paper, the way a chart does', () => {
+    expect(drawing.indexOf('tm-coast-sea')).toBeLessThan(drawing.indexOf('tm-coast-land'))
+    expect(drawing).toContain('tr-ground')
+  })
+
+  it('holds the shore inside the plate, so the state never spills past the paper', () => {
+    expect(drawing).toContain('clip-path="url(#tm-coast-plate)"')
+  })
+
+  it('traces the shore through the same projection that places the gauges', () => {
+    const [longitude, latitude] = COASTLINE[0]![0]!
+    const [x, y] = projection()({ latitude, longitude })
+    expect(drawing).toContain(`${fmt(x)} ${fmt(y)}`)
+  })
+
+  it('carries the islands beside the mainland, since the gauges sit among them', () => {
+    expect(COASTLINE.length).toBeGreaterThan(50)
+    expect(COASTLINE[0]!.length).toBeGreaterThan(1000)
+  })
+
+  it('takes the shore from a boundary clipped to it, which puts the water off the land', () => {
+    const outside = STATIONS.filter(station => !within(station))
+    expect(outside.length).toBeGreaterThan(0)
+  })
+
+  it('takes the shape the gauges cover, so they fill the plate rather than a band across it', () => {
+    const spots = STATIONS.map(station => projection()(station))
+    const across = Math.max(...spots.map(([x]) => x)) - Math.min(...spots.map(([x]) => x))
+    const down = Math.max(...spots.map(([, y]) => y)) - Math.min(...spots.map(([, y]) => y))
+    expect(across / (CHART.width - 2 * CHART.margin)).toBeGreaterThan(0.9)
+    expect(down / (CHART.height - 2 * CHART.margin)).toBeGreaterThan(0.9)
+  })
+})

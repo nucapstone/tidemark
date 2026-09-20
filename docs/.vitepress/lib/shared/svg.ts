@@ -1,0 +1,45 @@
+export type Point = readonly [x: number, y: number]
+
+type Value = number | string
+
+const ESCAPES: Record<string, string> = { '"': '&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }
+
+/** Rounds to a tenth, so a drawing renders the same byte for byte wherever it is built. */
+export function fmt(value: Value): string {
+  if (typeof value === 'string') return value
+  const rounded = Math.round(value * 10) / 10
+  return Object.is(rounded, -0) ? '0' : String(rounded)
+}
+
+export function escape(value: Value): string {
+  return fmt(value).replaceAll(/["&<>]/gu, character => ESCAPES[character]!)
+}
+
+export function el(
+  name       : string,
+  attributes : Readonly<Record<string, Value>> = {},
+  children   : readonly string[] = []
+): string {
+  const pairs = Object.entries(attributes).map(([key, value]) => ` ${key}="${escape(value)}"`).join('')
+  return children.length > 0 ? `<${name}${pairs}>${children.join('')}</${name}>` : `<${name}${pairs}/>`
+}
+
+export function words(content: string, attributes: Readonly<Record<string, Value>> = {}): string {
+  return el('text', attributes, [escape(content)])
+}
+
+export function range(from: number, to: number, step: number): number[] {
+  const count = Math.floor((to - from) / step + 1e-9) + 1
+  return Array.from({ length: Math.max(count, 0) }, (_, index) => from + index * step)
+}
+
+export function trail(points: readonly Point[]): string {
+  return points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${fmt(x)} ${fmt(y)}`).join(' ')
+}
+
+/** A run of ticks as one path, since a line apiece is most of a drawing's weight. */
+export function ticks(at: readonly number[], from: number, reach: number, across = true): string {
+  return at.map(value => across
+    ? `M${fmt(value)} ${fmt(from)} v${fmt(reach)}`
+    : `M${fmt(from)} ${fmt(value)} h${fmt(reach)}`).join(' ')
+}

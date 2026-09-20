@@ -1,0 +1,188 @@
+<svg width="600" height="660" aria-label="A satellite above a stretch of water and a sensor on a post, with the water’s height and the sensor’s reading stacked beside the dashed height the two of them add up to" class="tr" role="img" viewBox="0 0 600 660" xmlns="http://www.w3.org/2000/svg">
+<style>
+.tr-paper { fill: #f8f8f6; stroke: #848484; stroke-width: 1; }
+.tr-anchor { fill: none; stroke: #4c6d59; stroke-width: 1.75; stroke-linecap: round; }
+.tr-arm { stroke: #535353; stroke-width: 1.25; fill: none; }
+.tr-arrow { fill: #37497b; stroke: none; }
+.tr-beam-stop { stop-color: #bb6c58; }
+.tr-built { fill: none; stroke: #535353; stroke-width: 3; stroke-linecap: round; }
+.tr-cone { fill: #5069ad; fill-opacity: 0.12; stroke: #5069ad; stroke-width: 0.75; stroke-linejoin: round; }
+.tr-craft { fill: #f8f8f6; stroke: #535353; stroke-width: 1.25; stroke-linejoin: round; }
+.tr-disc { fill: #f8f8f6; stroke: #37497b; stroke-width: 1.25; }
+.tr-datum { fill: none; stroke: #535353; stroke-width: 1.25; stroke-dasharray: 8 5; }
+.tr-footprint { fill: none; stroke: #bb6c58; stroke-width: 4; stroke-opacity: 0.5; }
+.tr-gap { fill: none; stroke: #bb6c58; stroke-width: 3; }
+.tr-ghost { fill: none; stroke: #5069ad; stroke-width: 1.25; stroke-dasharray: 5 5; }
+.tr-ground { fill: none; stroke: #535353; stroke-width: 1.25; stroke-linecap: round; }
+.tr-halo { fill: #f8f8f6; }
+.tr-key { overflow: visible; vertical-align: middle; }
+.tr-known { fill: none; stroke: #37497b; stroke-width: 1.5; }
+.tr-land { fill: color-mix(in oklch, #e3c3a3 38%, #f8f8f6); stroke: none; }
+.tr-leader { stroke: #37497b; stroke-width: 0.75; stroke-opacity: 0.75; fill: none; }
+.tr-nib { fill: #e8c840; stroke: #535353; stroke-width: 1; stroke-linejoin: round; }
+.tr-pass { fill: none; stroke: #848484; stroke-width: 1; }
+.tr-rail { fill: none; stroke: #848484; stroke-width: 1; }
+.tr-reach { fill: transparent; stroke: none; }
+.tr-ring { fill: #f8f8f6; stroke: #bb6c58; stroke-width: 2; }
+.tr-riser { fill: none; stroke: #4b8488; stroke-width: 1; stroke-opacity: 0.45; }
+.tr-sea { fill: #5069ad; fill-opacity: 0.08; stroke: none; }
+.tr-sensor { fill: #5069ad; stroke: none; }
+.tr-serif { fill: #535353; font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle; }
+.tr-step-edge { fill: none; stroke: #4b8488; stroke-width: 2; stroke-linejoin: miter; }
+.tr-target { fill: #f8f8f6; stroke: #bb6c58; stroke-width: 1.75; }
+.tr-step-wash { fill: #4b8488; fill-opacity: 0.16; stroke: none; }
+.tr-swath { fill: url(#tr-beam); stroke: none; }
+.tr-tick { fill: none; stroke: #848484; stroke-width: 0.75; }
+.tr-tick-mid { fill: none; stroke: #535353; stroke-width: 1; }
+.tr-tick-top { fill: none; stroke: #535353; stroke-width: 1; }
+.tr-trace { fill: none; stroke: #5069ad; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.tr-unknown { fill: none; stroke: #37497b; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.tr-wash-stop { stop-color: #5069ad; }
+.tr-witness { stroke: #37497b; stroke-width: 0.75; stroke-opacity: 0.6; fill: none; }
+.tr-tone-gauge .tr-known { stroke: #5069ad; }
+.tr-tone-gauge .tr-arrow { fill: #5069ad; }
+.tr-tone-gauge .tr-witness { stroke: #5069ad; }
+.tr-tone-satellite .tr-known { stroke: #bb6c58; }
+.tr-tone-satellite .tr-arrow { fill: #bb6c58; }
+.tr-tone-satellite .tr-witness { stroke: #bb6c58; }
+.tr-pip text { fill: #37497b; font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle; }
+.tr-lit[data-lit="gauge"] .tr-pass { opacity: 0.12; }
+.tr-lit[data-lit="gauge"] .tr-gap { opacity: 0.12; }
+.tr-lit[data-lit="gauge"] .tr-ring { opacity: 0.12; }
+.tr-lit[data-lit="gauge"] .tr-step-wash { opacity: 0.12; }
+.tr-lit[data-lit="gauge"] .tr-step-edge { opacity: 0.12; }
+.tr-lit[data-lit="gauge"] .tr-riser { opacity: 0.12; }
+.tr-lit[data-lit="satellite"] .tr-trace { opacity: 0.12; }
+.tr-lit[data-lit="satellite"] .tr-step-wash { opacity: 0.12; }
+.tr-lit[data-lit="satellite"] .tr-step-edge { opacity: 0.12; }
+.tr-lit[data-lit="satellite"] .tr-riser { opacity: 0.12; }
+.tr-lit[data-lit="foot"] .tr-trace { opacity: 0.12; }
+.tr-lit[data-lit="foot"] .tr-pass { opacity: 0.12; }
+.tr-lit[data-lit="foot"] .tr-gap { opacity: 0.12; }
+.tr-lit[data-lit="foot"] .tr-ring { opacity: 0.12; }
+.tr-lit .tr-step-wash { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-lit .tr-step-edge { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-lit .tr-riser { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-lit .tr-trace { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-lit .tr-pass { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-lit .tr-gap { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-lit .tr-ring { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-focus [data-role] { opacity: 0.22; }
+.tr-focus .tr-land { opacity: 0.4; }
+.tr-focus * { vector-effect: non-scaling-stroke; }
+.tr-focus-gauge [data-role="gauge"] { opacity: 1; }
+.tr-focus-satellite [data-role="satellite"] { opacity: 1; }
+.tr-focus-height [data-role="height"] { opacity: 1; }
+.tr-focus-water [data-role="water"] { opacity: 1; }
+.tr-focus-gauge [data-role="sensor"] { opacity: 1; }
+.tr-focus-height [data-role="sensor"] { opacity: 1; }
+@media (prefers-color-scheme: dark) {
+.tr-paper { fill: #232323; stroke: #999999; }
+.tr-anchor { fill: none; stroke: #8cc5a3; stroke-width: 1.75; stroke-linecap: round; }
+.tr-arm { stroke: #f2f1ee; stroke-width: 1.25; fill: none; }
+.tr-arrow { fill: #9babd3; stroke: none; }
+.tr-beam-stop { stop-color: #e8876f; }
+.tr-built { fill: none; stroke: #f2f1ee; stroke-width: 3; stroke-linecap: round; }
+.tr-cone { fill: #7c91c4; fill-opacity: 0.12; stroke: #7c91c4; stroke-width: 0.75; stroke-linejoin: round; }
+.tr-craft { fill: #232323; stroke: #f2f1ee; stroke-width: 1.25; stroke-linejoin: round; }
+.tr-disc { fill: #232323; stroke: #9babd3; stroke-width: 1.25; }
+.tr-datum { fill: none; stroke: #f2f1ee; stroke-width: 1.25; stroke-dasharray: 8 5; }
+.tr-footprint { fill: none; stroke: #e8876f; stroke-width: 4; stroke-opacity: 0.5; }
+.tr-gap { fill: none; stroke: #e8876f; stroke-width: 3; }
+.tr-ghost { fill: none; stroke: #7c91c4; stroke-width: 1.25; stroke-dasharray: 5 5; }
+.tr-ground { fill: none; stroke: #f2f1ee; stroke-width: 1.25; stroke-linecap: round; }
+.tr-halo { fill: #232323; }
+.tr-key { overflow: visible; vertical-align: middle; }
+.tr-known { fill: none; stroke: #9babd3; stroke-width: 1.5; }
+.tr-land { fill: color-mix(in oklch, #e3c3a3 38%, #232323); stroke: none; }
+.tr-leader { stroke: #9babd3; stroke-width: 0.75; stroke-opacity: 0.75; fill: none; }
+.tr-nib { fill: #e8c840; stroke: #f2f1ee; stroke-width: 1; stroke-linejoin: round; }
+.tr-pass { fill: none; stroke: #999999; stroke-width: 1; }
+.tr-rail { fill: none; stroke: #999999; stroke-width: 1; }
+.tr-reach { fill: transparent; stroke: none; }
+.tr-ring { fill: #232323; stroke: #e8876f; stroke-width: 2; }
+.tr-riser { fill: none; stroke: #78a2a5; stroke-width: 1; stroke-opacity: 0.45; }
+.tr-sea { fill: #7c91c4; fill-opacity: 0.08; stroke: none; }
+.tr-sensor { fill: #7c91c4; stroke: none; }
+.tr-serif { fill: #f2f1ee; font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle; }
+.tr-step-edge { fill: none; stroke: #78a2a5; stroke-width: 2; stroke-linejoin: miter; }
+.tr-target { fill: #232323; stroke: #e8876f; stroke-width: 1.75; }
+.tr-step-wash { fill: #78a2a5; fill-opacity: 0.16; stroke: none; }
+.tr-swath { fill: url(#tr-beam); stroke: none; }
+.tr-tick { fill: none; stroke: #999999; stroke-width: 0.75; }
+.tr-tick-mid { fill: none; stroke: #f2f1ee; stroke-width: 1; }
+.tr-tick-top { fill: none; stroke: #f2f1ee; stroke-width: 1; }
+.tr-trace { fill: none; stroke: #7c91c4; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.tr-unknown { fill: none; stroke: #9babd3; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.tr-wash-stop { stop-color: #7c91c4; }
+.tr-witness { stroke: #9babd3; stroke-width: 0.75; stroke-opacity: 0.6; fill: none; }
+.tr-tone-gauge .tr-known { stroke: #7c91c4; }
+.tr-tone-gauge .tr-arrow { fill: #7c91c4; }
+.tr-tone-gauge .tr-witness { stroke: #7c91c4; }
+.tr-tone-satellite .tr-known { stroke: #e8876f; }
+.tr-tone-satellite .tr-arrow { fill: #e8876f; }
+.tr-tone-satellite .tr-witness { stroke: #e8876f; }
+.tr-pip text { fill: #9babd3; font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle; }
+.tr-lit[data-lit="gauge"] .tr-pass { opacity: 0.12; }
+.tr-lit[data-lit="gauge"] .tr-gap { opacity: 0.12; }
+.tr-lit[data-lit="gauge"] .tr-ring { opacity: 0.12; }
+.tr-lit[data-lit="gauge"] .tr-step-wash { opacity: 0.12; }
+.tr-lit[data-lit="gauge"] .tr-step-edge { opacity: 0.12; }
+.tr-lit[data-lit="gauge"] .tr-riser { opacity: 0.12; }
+.tr-lit[data-lit="satellite"] .tr-trace { opacity: 0.12; }
+.tr-lit[data-lit="satellite"] .tr-step-wash { opacity: 0.12; }
+.tr-lit[data-lit="satellite"] .tr-step-edge { opacity: 0.12; }
+.tr-lit[data-lit="satellite"] .tr-riser { opacity: 0.12; }
+.tr-lit[data-lit="foot"] .tr-trace { opacity: 0.12; }
+.tr-lit[data-lit="foot"] .tr-pass { opacity: 0.12; }
+.tr-lit[data-lit="foot"] .tr-gap { opacity: 0.12; }
+.tr-lit[data-lit="foot"] .tr-ring { opacity: 0.12; }
+.tr-lit .tr-step-wash { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-lit .tr-step-edge { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-lit .tr-riser { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-lit .tr-trace { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-lit .tr-pass { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-lit .tr-gap { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-lit .tr-ring { transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tr-focus [data-role] { opacity: 0.22; }
+.tr-focus .tr-land { opacity: 0.4; }
+.tr-focus * { vector-effect: non-scaling-stroke; }
+.tr-focus-gauge [data-role="gauge"] { opacity: 1; }
+.tr-focus-satellite [data-role="satellite"] { opacity: 1; }
+.tr-focus-height [data-role="height"] { opacity: 1; }
+.tr-focus-water [data-role="water"] { opacity: 1; }
+.tr-focus-gauge [data-role="sensor"] { opacity: 1; }
+.tr-focus-height [data-role="sensor"] { opacity: 1; }
+}
+</style>
+<rect class="tr-paper" height="659" rx="6" width="599" x="0.5" y="0.5"/>
+<clipPath id="tr-paper"><rect height="659" rx="6" width="599" x="0.5" y="0.5"/></clipPath>
+<g clip-path="url(#tr-paper)">
+<path class="tr-rail" d="M28 40 V626"/>
+<path class="tr-tick" d="M28 590 h4 M28 580 h4 M28 570 h4 M28 560 h4 M28 540 h4 M28 530 h4 M28 520 h4 M28 510 h4 M28 490 h4 M28 480 h4 M28 470 h4 M28 460 h4 M28 440 h4 M28 430 h4 M28 420 h4 M28 410 h4 M28 390 h4 M28 380 h4 M28 370 h4 M28 360 h4 M28 340 h4 M28 330 h4 M28 320 h4 M28 310 h4 M28 290 h4 M28 280 h4 M28 270 h4 M28 260 h4 M28 240 h4 M28 230 h4 M28 220 h4 M28 210 h4 M28 190 h4 M28 180 h4 M28 170 h4 M28 160 h4 M28 140 h4 M28 130 h4 M28 120 h4 M28 110 h4 M28 90 h4 M28 80 h4 M28 70 h4 M28 60 h4 M28 40 h4"/>
+<path class="tr-tick-mid" d="M28 550 h7 M28 450 h7 M28 350 h7 M28 250 h7 M28 150 h7 M28 50 h7"/>
+<path class="tr-tick-top" d="M28 600 h11 M28 500 h11 M28 400 h11 M28 300 h11 M28 200 h11 M28 100 h11"/>
+<g class="tr-craft" transform="translate(250 60)"><path d="M-56 0 H56"/><rect height="22" rx="2" transform="translate(-56 0) rotate(-12)" width="5" x="-2.5" y="-11"/><rect height="22" rx="2" transform="translate(56 0) rotate(12)" width="5" x="-2.5" y="-11"/><rect height="18" rx="2.5" width="18" x="-9" y="-9"/><path d="M-4 9 L4 9 L7 15 L-7 15 Z"/></g>
+<path class="tr-sea" d="M110 380 L114 380.9 L118 381.8 L122 382.5 L126 383.2 L130 383.6 L134 383.9 L138 384 L142 383.9 L146 383.5 L150 383 L154 382.4 L158 381.6 L162 380.7 L166 379.8 L170 378.9 L174 378 L178 377.3 L182 376.7 L186 376.3 L190 376 L194 376 L198 376.2 L202 376.6 L206 377.1 L210 377.8 L214 378.7 L218 379.5 L222 380.5 L226 381.3 L230 382.2 L234 382.9 L238 383.4 L242 383.8 L246 384 L250 384 L254 383.7 L258 383.3 L262 382.7 L266 382 L270 381.1 L274 380.2 L278 379.3 L282 378.4 L286 377.6 L290 377 L294 376.5 L298 376.1 L302 376 L306 376.1 L310 376.4 L314 376.8 L318 377.5 L322 378.2 L326 379.1 L330 380 L334 380.9 L338 381.8 L342 382.5 L346 383.2 L350 383.6 L354 383.9 L358 384 L362 383.9 L366 383.5 L370 383 L374 382.4 L378 381.6 L382 380.7 L386 379.8 L390 378.9 L394 378 L398 377.3 L402 376.7 L406 376.3 L410 376 L414 376 L418 376.2 L422 376.6 L426 377.1 L430 377.8 L434 378.7 L438 379.5 L442 380.5 L446 381.3 L450 382.2 L454 382.9 L458 383.4 L462 383.8 L466 384 L470 384 L470 600 L110 600 Z"/>
+<defs><linearGradient gradientUnits="userSpaceOnUse" id="tr-beam" x1="0" x2="0" y1="76" y2="384"><stop class="tr-beam-stop" offset="0" stop-opacity="0"/><stop class="tr-beam-stop" offset="1" stop-opacity="0.2"/></linearGradient></defs>
+<path class="tr-swath" d="M246 76 L130 383.6 L130 383.6 L134 383.9 L138 384 L142 383.9 L146 383.5 L150 383 L154 382.4 L158 381.6 L162 380.7 L166 379.8 L170 378.9 L174 378 L178 377.3 L182 376.7 L186 376.3 L190 376 L194 376 L198 376.2 L202 376.6 L206 377.1 L210 377.8 L214 378.7 Z"/>
+<path class="tr-footprint" d="M130 383.6 L134 383.9 L138 384 L142 383.9 L146 383.5 L150 383 L154 382.4 L158 381.6 L162 380.7 L166 379.8 L170 378.9 L174 378 L178 377.3 L182 376.7 L186 376.3 L190 376 L194 376 L198 376.2 L202 376.6 L206 377.1 L210 377.8 L214 378.7"/>
+<path class="tr-swath" d="M254 76 L284 378 L284 378 L288 377.3 L292 376.7 L296 376.3 L300 376 L304 376 L308 376.2 L312 376.6 L316 377.1 L320 377.8 L324 378.7 L328 379.5 L332 380.5 L336 381.3 L340 382.2 L344 382.9 L348 383.4 L352 383.8 L356 384 L360 384 L364 383.7 L368 383.3 Z"/>
+<path class="tr-footprint" d="M284 378 L288 377.3 L292 376.7 L296 376.3 L300 376 L304 376 L308 376.2 L312 376.6 L316 377.1 L320 377.8 L324 378.7 L328 379.5 L332 380.5 L336 381.3 L340 382.2 L344 382.9 L348 383.4 L352 383.8 L356 384 L360 384 L364 383.7 L368 383.3"/>
+<path class="tr-trace" d="M110 380 L114 380.9 L118 381.8 L122 382.5 L126 383.2 L130 383.6 L134 383.9 L138 384 L142 383.9 L146 383.5 L150 383 L154 382.4 L158 381.6 L162 380.7 L166 379.8 L170 378.9 L174 378 L178 377.3 L182 376.7 L186 376.3 L190 376 L194 376 L198 376.2 L202 376.6 L206 377.1 L210 377.8 L214 378.7 L218 379.5 L222 380.5 L226 381.3 L230 382.2 L234 382.9 L238 383.4 L242 383.8 L246 384 L250 384 L254 383.7 L258 383.3 L262 382.7 L266 382 L270 381.1 L274 380.2 L278 379.3 L282 378.4 L286 377.6 L290 377 L294 376.5 L298 376.1 L302 376 L306 376.1 L310 376.4 L314 376.8 L318 377.5 L322 378.2 L326 379.1 L330 380 L334 380.9 L338 381.8 L342 382.5 L346 383.2 L350 383.6 L354 383.9 L358 384 L362 383.9 L366 383.5 L370 383 L374 382.4 L378 381.6 L382 380.7 L386 379.8 L390 378.9 L394 378 L398 377.3 L402 376.7 L406 376.3 L410 376 L414 376 L418 376.2 L422 376.6 L426 377.1 L430 377.8 L434 378.7 L438 379.5 L442 380.5 L446 381.3 L450 382.2 L454 382.9 L458 383.4 L462 383.8 L466 384 L470 384"/>
+<path class="tr-built" d="M380 244 H546 M454 249 V340"/>
+<path class="tr-cone" d="M388 265 L384 379 H400 L396 265 Z"/>
+<path class="tr-sensor" d="M382 249 h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z"/>
+<path class="tr-datum" d="M60 600 H540"/>
+<g class="tr-tone-satellite"><line class="tr-witness" x1="470" x2="512" y1="380" y2="380"/></g>
+<g class="tr-tone-gauge"><line class="tr-witness" x1="410" x2="512" y1="256" y2="256"/></g>
+<g class="tr-tone-satellite"><line class="tr-known" x1="506" x2="506" y1="593" y2="387"/><path class="tr-arrow" d="M506 380 l-2.6 9 h5.2 Z"/><path class="tr-arrow" d="M506 600 l-2.6 -9 h5.2 Z"/></g>
+<g class="tr-tone-gauge"><line class="tr-known" x1="506" x2="506" y1="373" y2="263"/><path class="tr-arrow" d="M506 256 l-2.6 9 h5.2 Z"/><path class="tr-arrow" d="M506 380 l-2.6 -9 h5.2 Z"/></g>
+<line class="tr-unknown" x1="550" x2="550" y1="593" y2="263"/>
+<path class="tr-arrow" d="M550 256 l-2.6 9 h5.2 Z"/>
+<path class="tr-arrow" d="M550 600 l-2.6 -9 h5.2 Z"/>
+<text class="tr-serif" x="482" y="496">h</text>
+<text class="tr-serif" x="482" y="324">d</text>
+<text class="tr-serif" x="574" y="434">z</text>
+</g>
+</svg>
