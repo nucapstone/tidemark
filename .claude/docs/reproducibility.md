@@ -68,6 +68,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 | `data:catalog` | | `tidemark catalog`, which rebuilds the shipped station catalog, and reports its drift from the services under `--check` |
 | `data:clean` | | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | `data:login` | | `tidemark login`, which reads the Earthdata login from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc`, and saves the username and password typed at its prompt to `~/.netrc` |
+| `docs:render` | | `tidemark render`, which rewrites the generated block on `docs/commands.md` and `docs/tasks.md`, and under `-- --check` reports how far each has drifted from what its generator renders without writing |
 | `drafts:lint` | | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
 | `gha:cut`, `gha:prune`, `gha:summarize` | | The draft cut, the superseded cache entries, and the workflow summary, run by the workflows on the runner's own interpreter |
 | `gha:labels`, `gha:rulesets` | | The label and ruleset registries applied to the repository, each a GitHub mutation that waits for approval |

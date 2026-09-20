@@ -322,8 +322,8 @@ class ErddapDataset(Positioned):
     @property
     def place(self) -> str:
         """
-        Strips the maker's name off the end of the dataset's title, since
-        most of these titles close that way.
+        Cuts the dataset's title at the maker's name, which removes that
+        name, the words after it such as `tide gauge`, and a trailing comma.
 
         Returns:
             The place the gauge sits.

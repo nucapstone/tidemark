@@ -108,7 +108,7 @@ mise run data:catalog -- --check
 
 The check prints every station the live answer adds, drops, or changes, and exits 1 when anything differs, so it fails a release that would otherwise ship a stale table. A rebuild reads the search once and the dataset listing once, then one page per gauge for the datum, one per mapped gauge for the sensor, and one per reference station, which comes to around fifty requests over the shared session.
 
-[The Command Line](commands.md) describes the `tidemark catalog` subcommand both of those tasks run, beside every other subcommand the package carries.
+[The Command Line](commands.md#tidemark-catalog) describes the `tidemark catalog` subcommand both of those tasks run, beside every other subcommand the package carries.
 
 Both modes print a notice for anything the services left unread, and a notice is information rather than a failure, so a rebuild writes the table whatever it found.
 

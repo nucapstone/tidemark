@@ -47,7 +47,7 @@ The `tidemark` command is the cyclopts `App` declared as `app = App(...)` in `sr
 | Name | `<group>:<verb>`, the group being the surface the task acts on and the verb the operation, so the name reads as a sentence | *`py:test`, `lock:sync`, `repo:audit`* |
 | Alias | A one-word `alias` in the frontmatter on every developer task, keeping the short invocation, whereas a `data` or `docs` task takes none, since its full name says what it acts on | *`mise test`, `mise relock`, `mise ci`, and `mise run data:clean` with no alias* |
 | GHA plumbing | No alias under `gha/`, surfacing only as `mise run gha:<name>`, because the group holds the GitHub-side plumbing, a runner script such as `gha:cut` or `gha:summarize` taking a verb and expecting the runner's environment, and a registry sync such as `gha:labels` taking its registry's name and mutating GitHub only with approval | *`mise run gha:cut`* |
-| New group | Arrives with the surface it acts on rather than as a home for one task | *The `data` group, which arrived with the `data/` layout and holds `data:catalog`, `data:clean`, and `data:login`* |
+| New group | Arrives with the surface it acts on, which may be one task where that surface is its own, since a later task joins the group rather than forcing a rename | *The `data` group, which arrived with the `data/` layout, and the `docs` group, which arrived with the reference pages* |
 
 ## Config Keys and Environment Variables
 

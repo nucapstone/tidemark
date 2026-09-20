@@ -1,6 +1,6 @@
-# Every Task
+# The Task Reference
 
-[mise](https://mise.jdx.dev) runs the development loop. Each task is an executable file at `.mise/tasks/<group>/<name>` that mise discovers on its own, so `mise tasks` lists them and no separate runner configuration exists. This page says what each group is for, then lists every task with its usage, its short alias where it has one, and the tasks it waits on.
+[mise](https://mise.jdx.dev) runs the development loop. Most tasks are an executable file at `.mise/tasks/<group>/<name>` that mise discovers on its own, and the rest are declared inline in `.mise/config.toml`, so `mise tasks` lists them and no separate runner configuration exists. This page says what each group is for, then lists every task with its usage, its short alias where it has one, and the tasks it waits on. A task declaring `hide = true` stays out of both, since it exists for a workflow or a hook rather than for a reader.
 
 The list further down is not written by hand. mise renders it from the frontmatter each task file carries, and `mise run docs:render` brings it forward after a task changes.
 
@@ -37,7 +37,7 @@ The `docs:` group regenerates the reference pages, meaning the block on [The Com
 
 ### GitHub Actions
 
-The `gha:` group holds the plumbing the workflows run rather than anything a developer runs by hand, which is why no task in it carries an alias. Two of them change state on GitHub, so they wait for a decision rather than running inside any sweep.
+The `gha:` group holds the GitHub-side plumbing, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, and `gha:summarize` on the runner, whereas `gha:labels` and `gha:rulesets` apply a registry to the repository and run by hand once a maintainer has approved the change.
 
 ### Locks
 
@@ -53,7 +53,7 @@ The `repo:` group holds the gates. `repo:audit` checks the invariants no other g
 
 ### Workspace
 
-The `workspace:` group reaches the directory that holds every worktree, which is not itself a checkout. Its one task links this checkout's settings, hooks, and skills into that directory, so a session started there reads the same configuration a session inside a worktree reads.
+The `workspace:` group reaches the directory that holds every worktree, which is not itself a checkout. Its task links this checkout's settings, hooks, and skills into that directory, so a session started there reads the same configuration a session inside a worktree reads.
 
 ## Every Task in Full
 

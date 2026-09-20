@@ -90,7 +90,7 @@ The station catalog is the one input the package ships rather than fetches, sinc
 
 A provided file comes from the stakeholder rather than a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. No task reads a provided file yet, and the loader that reads the first one will name the file it expects here.
 
-[Every Task](../docs/tasks.md) names each `data:` task above beside every other task the repository carries, and [The Command Line](../docs/commands.md) describes the subcommand each one runs.
+[The Task Reference](../docs/tasks.md) names each `data:` task above beside every other task the repository carries, and [The Command Line](../docs/commands.md) describes the subcommand each one runs.
 
 ---
 
@@ -145,7 +145,7 @@ tidemark/
 | `mise test` | The test suite |
 | `mise total` | The last coverage run's project total, the whole number the badge above shows |
 
-[Every Task](../docs/tasks.md) names all of them, with what each group is for and the usage, alias, and dependencies of every task, rendered from the task tree itself. `.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
+[The Task Reference](../docs/tasks.md) names all of them, with what each group is for and the usage, alias, and dependencies of every task, rendered from the task tree itself. `.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
 
 ---
 

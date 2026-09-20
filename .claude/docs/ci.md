@@ -39,6 +39,7 @@ The CI rows, each a `mise run` of one task:
 - An action manifest carries a YAML anchor, which the runner's manifest parser rejects
 - A task fails `mise tasks validate`
 - A `uv run` a task invokes does not open its arguments on `--exact --locked`, or on `--exact --script` for a script declaring its own dependencies
+- A reference page under `docs/` carries no marker pair, or its generated block no longer holds what its generator renders
 
 ## The All Clear Gate
 

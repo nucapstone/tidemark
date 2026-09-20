@@ -6,7 +6,9 @@ task.
 
 Each block sits between a pair of Markdown comment markers, and a rewrite       
 replaces only what lies between that pair, so every hand-written sentence around
-a block survives untouched.
+a block survives untouched. It prints one line naming each page it wrote, and   
+exits 1 without writing anything where a page carries no such pair, naming the  
+pair that page needs.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --check  Renders the same blocks without writing any page, prints how far    │

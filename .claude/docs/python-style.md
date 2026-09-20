@@ -104,7 +104,7 @@ The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the 
 | The docstring is the help | cyclopts renders a command's docstring summary and its `Args` block as the help text, so the docstring follows `code-comments.md` and the help follows from it |
 | Names open on a lowercase verb | `tidemark catalog`, `tidemark render`, taking a noun argument where the verb needs one (*`tidemark fetch swot`, `tidemark match passes`*), with a command group per verb where several nouns share it, per `taxonomy.md` |
 | Parameters are typed | Every parameter carries a type hint the app parses from, with a `Path` for a file, a `pd.Timestamp` parsed from a string for an instant, and a `dataclass` for a bundle of run settings, so a reader sees the contract in the signature |
-| Output is plain | A command prints what a reader pastes into the next step and writes files only under `data/` and `docs/figures/`, leaving rich tables and progress display to a later decision once a stage runs long enough to need one |
+| Output is plain | A command prints what a reader pastes into the next step and writes files only under `data/`, `docs/figures/`, and the pages under `docs/` a generator owns, leaving rich tables and progress display to a later decision once a stage runs long enough to need one |
 
 The rejection contract is that any token list the app does not declare exits with status `1` and names the unknown command, which cyclopts enforces and its own suite tests, so `tests/cli/app.py` does not re-test it.
 
@@ -255,7 +255,7 @@ Access calls live inside the fetch tasks and the loaders, never inside an analys
 ## Reproducibility in Code
 
 - A function using randomness takes a seed explicitly and passes it to whatever consumes it, never leaving it to global state
-- A function never reads a path a task did not produce, never writes outside `docs/figures/` and the paths the README names, and never depends on the working directory being anything other than the repository root
+- A function never reads a path a task did not produce, never writes outside `docs/figures/`, the pages a generator owns, and the paths the README names, and resolves every one of them from the repository root rather than from the working directory
 - **Never silence warnings or noisy logs one by one.** An enumerated `warnings.filterwarnings(message=...)` list or a loop over `logging` loggers is out, and the cause is addressed by installing the dependency the warning names, passing the argument it needs, or using the tool's documented setting, with a noise source that has no clean fix left as normal framework output
 
 ```python

@@ -11,7 +11,7 @@ from re              import subn
 from shutil          import copy, copytree
 from types           import ModuleType
 
-from tidemark.docs.pages import Tasks
+from tidemark.docs.pages import Page, Tasks
 
 
 @fixture
@@ -32,11 +32,17 @@ def tree(pytestconfig: Config, trusted: Path) -> Path:
         That directory.
     """
     root = pytestconfig.rootpath
-    for name in (".github", ".mise/tasks", "docs"):
+    for name in (".github", ".mise/tasks"):
         copytree(root / name, trusted / name)
     for name in ("CITATION.cff", "LICENSE.md", "pyproject.toml"):
         copy(root / name, trusted)
     copy(root / ".mise" / "config.toml", trusted / ".mise")
+
+    # Only each reference page, since `docs/` also holds the site's own
+    # dependencies once the build lands.
+    for page in Page.every():
+        (trusted / page.relative).parent.mkdir(exist_ok=True, parents=True)
+        copy(root / page.relative, trusted / page.relative)
 
     return trusted
 

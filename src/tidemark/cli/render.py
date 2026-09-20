@@ -15,17 +15,14 @@ def render(*, check: bool = False) -> int | str:
 
     Each block sits between a pair of Markdown comment markers, and a
     rewrite replaces only what lies between that pair, so every hand-written
-    sentence around a block survives untouched.
+    sentence around a block survives untouched. It prints one line naming
+    each page it wrote, and exits 1 without writing anything where a page
+    carries no such pair, naming the pair that page needs.
 
     Args:
         check: Renders the same blocks without writing any page, prints how
                far each page has drifted from what its generator renders
                now, and exits 1 where any of them differs.
-
-    Returns:
-        One line naming each page written, or the status the run exits
-        with, meaning 1 where any page carries no marker pair and, under
-        `--check`, 1 where any page has drifted.
     """
     pages = Page.every()
 
@@ -38,7 +35,7 @@ def render(*, check: bool = False) -> int | str:
         for page in pages:
             page.write()
 
-        return "\n".join(f"Wrote {page.path}" for page in pages)
+        return "\n".join(f"Wrote {page.relative}" for page in pages)
 
     differences = [line for page in pages for line in page.drift]
     print("\n".join(differences or ["Every page is current"]))

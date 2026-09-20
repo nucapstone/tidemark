@@ -4,11 +4,12 @@ generated block out of the prose around it, what it reports when that block
 no longer holds the rendered answer, and what a rewrite leaves behind.
 """
 
-from common.files import rewritten
-from pathlib      import Path
-from pytest       import Config, fixture, mark, raises
-from shutil       import copytree
-from typing       import ClassVar
+from common.files       import rewritten
+from cyclopts.docs.base import iterate_commands
+from pathlib            import Path
+from pytest             import Config, fixture, mark, raises
+from shutil             import copytree
+from typing             import ClassVar
 
 from tidemark.docs.pages import Commands, Page, Tasks
 
@@ -44,18 +45,27 @@ UNPAIRED_BODIES = mark.parametrize(
 )
 
 
-def test_every_page_names_the_reference_pages():
+def test_a_page_naming_its_own_marker_keeps_that_prose(tmp_path: Path):
     """
-    Asserts that the render, the drift check, and the repository audit all
-    read the commands page and the tasks page from one list.
+    Asserts that a page whose prose names its own marker inline splices on
+    the marker's own line rather than on the mention, so a rewrite leaves
+    that paragraph and the real marker where they stood.
     """
-    pages = Page.every()
+    written = tmp_path / "self-naming.md"
+    written.write_text(
+        f"Prose naming `{Pinned.marker}` inline.\n\n"
+        "<!-- pinned -->\nthe rendered answer\n<!-- /pinned -->\n\nTail.\n",
+        encoding = "utf-8"
+    )
+    page = Pinned(path=written)
 
-    assert [type(page) for page in pages] == [Commands, Tasks]
-    assert [page.path  for page in pages] == [
-        Path("docs/commands.md"),
-        Path("docs/tasks.md")
-    ]
+    assert page.line  == 3
+    assert page.drift == []
+
+    page.write()
+
+    assert "Prose naming" in page.path.read_text(encoding="utf-8")
+    assert "inline."     in page.path.read_text(encoding="utf-8")
 
 
 @fixture
@@ -108,6 +118,36 @@ def test_rewriting_a_page_missing_its_markers_refuses(body: str, tmp_path: Path)
     assert written.read_text(encoding="utf-8") == body
 
 
+def test_every_page_names_the_reference_pages():
+    """
+    Asserts that the render, the drift check, and the repository audit all
+    read the commands page and the tasks page from one list.
+    """
+    pages = Page.every()
+
+    assert [type(page)     for page in pages] == [Commands, Tasks]
+    assert [page.relative  for page in pages] == [
+        Path("docs/commands.md"),
+        Path("docs/tasks.md")
+    ]
+
+
+def test_every_subcommand_carries_a_worked_example():
+    """
+    Asserts that the commands page works through every subcommand the app
+    registers, since cyclopts renders no examples and a subcommand added
+    later would otherwise reach the page with none.
+    """
+    from tidemark.cli import app
+
+    written    = Commands().path.read_text(encoding="utf-8")
+    examples   = written.split("## Worked Examples")[-1]
+    registered = [name for name, _ in iterate_commands(app)]
+
+    assert registered
+    assert [name for name in registered if f"`tidemark {name}`" not in examples] == []
+
+
 def test_every_task_group_carries_a_lead_in(pytestconfig: Config):
     """
     Asserts that the hand-written half of the tasks page introduces every
@@ -131,7 +171,9 @@ def test_every_task_group_carries_a_lead_in(pytestconfig: Config):
     }
 
     assert listed
-    assert lead_ins.count("\n### ") == len(listed)
+    assert [
+        group for group in sorted(listed) if f"`{group}:` group" not in lead_ins
+    ] == []
 
 
 def test_the_base_page_cannot_be_built(tmp_path: Path):
@@ -144,16 +186,13 @@ def test_the_base_page_cannot_be_built(tmp_path: Path):
         Page(path=tmp_path / "base.md")
 
 
-def test_the_commands_block_nests_its_table_of_contents():
+def test_the_commands_block_carries_no_table_of_contents():
     """
-    Asserts that the commands block renders its table-of-contents heading
-    beside the subcommand headings rather than two levels up, since cyclopts
-    renders that one heading at a fixed depth.
+    Asserts that the block leaves out the table of contents cyclopts renders
+    by default, which the page's own section heading stands in for and which
+    cyclopts renders at a fixed depth whatever heading level it is given.
     """
-    rendered = Commands.generated().splitlines()
-
-    assert "#### Table of Contents" in rendered
-    assert "## Table of Contents"   not in rendered
+    assert "Table of Contents" not in Commands.generated()
 
 
 def test_the_tasks_block_names_a_task_from_each_group(discoverable: Path):
@@ -271,7 +310,11 @@ def test_the_line_names_where_the_opening_marker_sits(page: Pinned):
 
 def test_the_splice_returns_the_page_byte_for_byte(page: Pinned):
     """
-    Asserts that joining the three pieces a page splits into returns exactly
-    what the file holds.
+    Asserts that joining the three pieces a page splits into, in the order
+    the record declares them, returns exactly what the file holds.
     """
-    assert "".join(page.pieces) == page.path.read_text(encoding="utf-8")
+    pieces = page.pieces
+
+    assert pieces.above + pieces.block + pieces.rest == page.path.read_text(
+        encoding = "utf-8"
+    )

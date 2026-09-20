@@ -205,19 +205,20 @@ def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
 @fixture
 def trusted(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     """
-    Enters `tmp_path` and marks it trusted for mise.
+    Enters `tmp_path`, marks it trusted for mise, and roots `Store` there.
 
-    mise reads its own configuration from the home directory the operating
-    system reports rather than from `HOME`, so a task list rendered inside
-    a worktree picks up whatever the developer has configured, however
-    thoroughly the suite clears the environment. A task list rendered from
-    here reads only the tasks a fixture copied in beside it.
+    A task list rendered inside a worktree reaches the developer's own
+    `~/.config/mise/config.toml`, because that file sits on the path mise
+    walks up from the working directory and mise reads it there as one more
+    project config. Rendering from here instead reaches only the tasks a
+    fixture copied in beside it.
 
     Returns:
         That directory.
     """
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
+    monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
 
     return tmp_path
 

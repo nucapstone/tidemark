@@ -12,7 +12,7 @@ Every subcommand runs through `uv run`, which builds the environment from `uv.lo
 uv run tidemark catalog
 ```
 
-Each subcommand also has a [mise](https://mise.jdx.dev) task wrapping it, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [Every Task](tasks.md) names all of them.
+Each subcommand also has a [mise](https://mise.jdx.dev) task wrapping it, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names all of them.
 
 `--help` on the command lists the subcommands, `--help` on a subcommand describes that one alone, and `--version` reports the installed version:
 
@@ -34,13 +34,6 @@ tidemark COMMAND
 ```
 
 Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records.
-
-#### Table of Contents
-
-- [`catalog`](#tidemark-catalog)
-- [`clean`](#tidemark-clean)
-- [`login`](#tidemark-login)
-- [`render`](#tidemark-render)
 
 **Commands**:
 
@@ -110,7 +103,9 @@ Rewrites the generated block on each reference page under `docs/`, meaning the p
 
 Each block sits between a pair of Markdown comment markers, and a
 rewrite replaces only what lies between that pair, so every hand-written
-sentence around a block survives untouched.
+sentence around a block survives untouched. It prints one line naming
+each page it wrote, and exits 1 without writing anything where a page
+carries no such pair, naming the pair that page needs.
 
 **Parameters**:
 
@@ -161,7 +156,7 @@ mise run data:clean
 
 ### Regenerating These Pages
 
-`tidemark render` rewrites the generated block on this page and on [Every Task](tasks.md), reading the subcommands from the code and the tasks from mise:
+`tidemark render` rewrites the generated block on this page and on [The Task Reference](tasks.md), reading the subcommands from the code and the tasks from mise:
 
 ```bash
 mise run docs:render

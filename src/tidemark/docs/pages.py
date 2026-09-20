@@ -7,16 +7,22 @@ blocks or reports how far each has drifted from what the generators produce
 now.
 """
 
-from abc        import ABC, abstractmethod
-from difflib    import unified_diff
-from functools  import cached_property
-from pathlib    import Path
-from pydantic   import BaseModel
-from subprocess import check_output
-from typing     import ClassVar, NamedTuple
+from abc           import ABC, abstractmethod
+from cyclopts.docs import generate_markdown_docs
+from dataclasses   import dataclass
+from difflib       import unified_diff
+from functools     import cached_property
+from pathlib       import Path
+from pydantic      import BaseModel, Field
+from re            import escape, search
+from subprocess    import check_output
+from typing        import ClassVar
+
+from tidemark.storage.cache import Store
 
 
-class Spliced(NamedTuple):
+@dataclass(frozen=True, kw_only=True)
+class Spliced:
     """
     A page split on the pair of markers its generated block sits between,
     in three parts:
@@ -26,8 +32,7 @@ class Spliced(NamedTuple):
     - The block itself, which is everything between the two markers
     - The rest, running from the closing marker to the end of the page
 
-    Joining the three returns the page byte for byte. The names run in the
-    alphabetical order the formatter sorts a positional run into.
+    Joining the three in that order returns the page byte for byte.
     """
 
     above : str
@@ -97,7 +102,7 @@ class Page(BaseModel, ABC, extra="forbid"):
                 n        = 0,
                 tofile   = "live"
             )
-        ) or [f"{self.path} differs only in the blank lines around its block"]
+        ) or [f"{self.relative} differs only in the blank lines around its block"]
 
     @property
     def filled(self) -> str:
@@ -141,20 +146,42 @@ class Page(BaseModel, ABC, extra="forbid"):
         asked for, so a read that follows a write sees what the write left
         rather than what stood before it.
 
+        Each marker matches only as a whole line, so a page whose prose
+        names its own marker inline keeps that paragraph rather than losing
+        it to the splice.
+
         Returns:
             The text through the opening marker, the generated block, and
             the text from the closing marker on, so joining the three
             returns the page byte for byte, or `None` where the page
             carries neither marker or only one of them.
         """
-        page                = self.path.read_text(encoding="utf-8")
-        head, opener, rest  = page.partition(self.opens)
-        block, closer, tail = rest.partition(self.closes)
+        found = search(
+            rf"(?ms)\A(?P<above>.*?^{escape(self.opens)}$)"
+            rf"(?P<block>.*?)"
+            rf"(?P<rest>^{escape(self.closes)}$.*)\Z",
+            self.path.read_text(encoding="utf-8")
+        )
 
-        if not (opener and closer):
-            return None
+        return Spliced(**found.groupdict()) if found else None
 
-        return Spliced(above=head + opener, block=block, rest=closer + tail)
+    @property
+    def relative(self) -> Path:
+        """
+        Places this page against the repository root.
+
+        Returns:
+            The path a reader and an annotation both cite, which GitHub
+            resolves against the checkout rather than against the machine
+            that ran the audit, and the path itself for a page sitting
+            outside the repository, as a test's scratch page does.
+        """
+        root = Store.repository()
+
+        if not self.path.is_relative_to(root):
+            return self.path
+
+        return self.path.relative_to(root)
 
     @cached_property
     def rendered(self) -> str:
@@ -172,13 +199,13 @@ class Page(BaseModel, ABC, extra="forbid"):
     @property
     def unpaired(self) -> str:
         """
-        Spells the complaint a page missing its markers earns.
+        Words the line reported for a page missing its markers.
 
         Returns:
-            One line naming the page and the pair of comments its
-            generated block has to sit between.
+            One line naming the page and the pair of comments its generated
+            block has to sit between.
         """
-        return f"{self.path} carries no {self.opens} and {self.closes} pair"
+        return f"{self.relative} carries no {self.opens} and {self.closes} pair"
 
     @classmethod
     def every(cls) -> list[Page]:
@@ -186,9 +213,8 @@ class Page(BaseModel, ABC, extra="forbid"):
         Gathers one instance of every page a render rewrites.
 
         Returns:
-            One instance of each page, so the render, the drift check, and
-            the repository audit all read one list rather than three that
-            can fall out of step.
+            One instance of each page, which the render, the drift check,
+            and the repository audit all read.
         """
         return [Commands(), Tasks()]
 
@@ -229,65 +255,63 @@ class Commands(Page):
 
     marker: ClassVar[str] = "tidemark-commands"
 
-    path: Path = Path("docs/commands.md")
+    path: Path = Field(
+        default_factory = lambda: Store.repository() / "docs/commands.md"
+    )
 
     @classmethod
     def generated(cls) -> str:
         """
-        Renders every subcommand the app registers, one heading level below
-        the page section the block sits in.
+        Renders every subcommand the app registers, one heading level
+        below the page section the block sits in, leaving out the table of
+        contents that section already stands in for.
 
-        Two behaviors of cyclopts shape this render:
-
-        - It decides whether to render the app's usage block from how deep
-          `app_stack` is, so a render asked for while a subcommand is
-          running describes the app as a subcommand and drops that block.
-          Reading from the root frame alone renders one text either way.
-        - It renders the table-of-contents heading two levels deep whatever
-          heading level it is given, which would otherwise file every
-          subcommand under that heading rather than under the app.
+        cyclopts decides whether to render the app's usage block from how
+        deep `app_stack` is, so a render asked for while a subcommand runs
+        describes the app as a subcommand and drops that block. Reading from
+        the root frame alone renders one text either way.
 
         Returns:
-            The block cyclopts renders, its table-of-contents heading moved
-            down to sit beside the subcommand headings.
+            The block cyclopts renders for the app and for each subcommand
+            beneath it.
         """
-        # The app is imported here rather than at the top because
         # `tidemark.cli` imports the module that reads this one.
         from tidemark.cli import app
 
-        depth               = 3
         running             = app.app_stack.stack
         app.app_stack.stack = running[:1]
 
         try:
-            rendered = app.generate_docs(heading_level=depth)
+            return generate_markdown_docs(app, generate_toc=False, heading_level=3)
         finally:
             app.app_stack.stack = running
-
-        return rendered.replace(
-            "## Table of Contents",
-            f"{'#' * (depth + 1)} Table of Contents"
-        )
 
 
 class Tasks(Page):
     """
-    The page naming every `mise` task, whose block mise renders from the
-    frontmatter each task file carries.
+    The page naming every `mise` task it renders, whose block mise builds
+    from the frontmatter each task declares, whether that is a file under
+    `.mise/tasks/` or an inline table in `.mise/config.toml`. A task
+    carrying `hide = true` reaches neither the block nor the page.
     """
 
     marker: ClassVar[str] = "mise-tasks"
 
-    path: Path = Path("docs/tasks.md")
+    path: Path = Field(default_factory=lambda: Store.repository() / "docs/tasks.md")
 
     @classmethod
     def generated(cls) -> str:
         """
-        Renders every task mise discovers under `.mise/tasks/`.
+        Renders every task mise discovers, reading from the repository root
+        so the answer does not follow the working directory.
 
         Returns:
             The block `mise generate task-docs` prints, naming each task's
             usage, its alias where it declares one, the tasks it depends
             on, and its description.
         """
-        return check_output(["mise", "generate", "task-docs"], text=True)
+        return check_output(
+            ["mise", "generate", "task-docs"],
+            cwd      = Store.repository(),
+            encoding = "utf-8"
+        )

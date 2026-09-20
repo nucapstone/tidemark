@@ -6,7 +6,7 @@ under `--check`, and the status each mode exits with.
 from common.cli       import invoke
 from common.files     import rewritten
 from pathlib          import Path
-from pytest           import CaptureFixture, MonkeyPatch, fixture, mark
+from pytest           import CaptureFixture, MonkeyPatch, fixture
 from syrupy.assertion import SnapshotAssertion
 
 from tidemark.docs.pages import Commands, Page, Tasks
@@ -19,10 +19,10 @@ def rendering(monkeypatch: MonkeyPatch, tmp_path: Path) -> list[Page]:
     its marker pair with nothing between them.
 
     The task list here is a fixed string rather than a real render, because
-    mise reads its configuration from the home directory the operating
-    system reports rather than from `HOME`. The `trusted` fixture in
-    `tests/conftest.py` handles that for the tests that do render the real
-    list.
+    a render from anywhere inside a worktree reaches the developer's own
+    `~/.config/mise/config.toml` on the path mise walks up. The `trusted`
+    fixture in `tests/conftest.py` handles that for the tests that do render
+    the real list.
 
     Returns:
         Those pages, in the order the render walks them.
@@ -54,9 +54,20 @@ def test_a_clean_check_says_every_page_is_current(
     generators render says so rather than printing nothing.
     """
     invoke("render")
-    invoke("render", "--check")
 
+    assert invoke("render", "--check").code == 0
     assert "Every page is current" in capsys.readouterr().out
+
+
+def test_render_check_exits_one_on_a_drifted_page(rendering: list[Page]):
+    """
+    Asserts that `tidemark render --check` exits 1 once a page it has just
+    written no longer holds what its generator renders.
+    """
+    invoke("render")
+    rewritten(rendering[0].path, after="tidemark THING", before="tidemark COMMAND")
+
+    assert invoke("render", "--check").code == 1
 
 
 def test_render_check_reports_a_page_missing_its_markers(
@@ -71,28 +82,6 @@ def test_render_check_reports_a_page_missing_its_markers(
 
     assert invoke("render", "--check").code == 1
     assert "carries no" in capsys.readouterr().out
-
-
-@mark.parametrize(
-    "stale, expected",
-    [(False, 0), (True, 1)],
-    ids = ["current", "drifted"]
-)
-def test_render_check_exits_on_whether_the_pages_are_current(
-    expected  : int,
-    rendering : list[Page],
-    stale     : bool
-):
-    """
-    Asserts that `tidemark render --check` exits zero where every page holds
-    what its generator renders and 1 where any has drifted.
-    """
-    invoke("render")
-
-    if stale:
-        rewritten(rendering[0].path, after="Contents", before="Table of Contents")
-
-    assert invoke("render", "--check").code == expected
 
 
 def test_render_check_writes_no_page(rendering: list[Page]):
@@ -114,11 +103,8 @@ def test_render_fills_every_page_and_names_each_one(rendering: list[Page]):
     result = invoke("render")
 
     assert result.code == 0
-
-    for page in rendering:
-        assert str(page.path) in result.output
-        assert page.pieces.block.strip()
-        assert page.drift == []
+    assert [page for page in rendering if str(page.relative) not in result.output] == []
+    assert [page for page in rendering if page.drift] == []
 
 
 def test_render_help_text(snapshot: SnapshotAssertion):
