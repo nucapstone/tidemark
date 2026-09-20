@@ -75,19 +75,18 @@ class Credential(BaseModel, extra="forbid"):
         Raises:
             LoginAttemptFailure: When Earthdata rejects the credential.
         """
-        held = {
-            name: environ.pop(name, None)
-            for name in ("EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME")
-        }
-        environ.update(self.environment)
+        pair = self.environment
+        held = {name: environ.pop(name, None) for name in (*pair, "EARTHDATA_TOKEN")}
+
+        environ.update(pair)
 
         try:
             authenticate(strategy="environment")
         finally:
             for name, value in held.items():
-                environ.pop(name, None)
-
-                if value is not None:
+                if value is None:
+                    environ.pop(name, None)
+                else:
                     environ[name] = value
 
     @classmethod
@@ -102,17 +101,19 @@ class Credential(BaseModel, extra="forbid"):
         returns any other default on an empty entry before the check for
         one runs.
         """
-        prompting().print(
+        asking = prompting()
+
+        asking.print(
             "Log in to NASA Earthdata, registering a free account at "
             "https://urs.earthdata.nasa.gov first if you do not have one."
         )
 
         username = Entered.ask(
             "Username",
-            console = prompting(),
+            console = asking,
             default = cls.remembered() or ...
         )
-        password = Entered.ask("Password", console=prompting(), password=True)
+        password = Entered.ask("Password", console=asking, password=True)
 
         return cls(password=password, username=username)
 
@@ -124,7 +125,7 @@ class Credential(BaseModel, extra="forbid"):
         a first login finds.
         """
         try:
-            entry = Netrc(str(netrc_path()))[PROD.edl_hostname]
+            entry = Netrc(netrc_path())[PROD.edl_hostname]
         except (FileNotFoundError, NetrcParseError):
             return ""
 
@@ -139,17 +140,18 @@ class Credential(BaseModel, extra="forbid"):
         """
         path = netrc_path()
 
-        path.touch(exist_ok=True)
+        path.touch()
         path.chmod(0o600)
 
-        entry = Netrc(str(path))
-
-        entry[PROD.edl_hostname] = {"login": self.username, "password": self.password}
-        entry.save()
+        with Netrc(path) as entry:
+            entry[PROD.edl_hostname] = {
+                "login"    : self.username,
+                "password" : self.password
+            }
 
         cookies = Path.home() / ".urs_cookies"
 
-        cookies.touch(exist_ok=True)
+        cookies.touch()
 
         settings = Path.home() / ".dodsrc"
 
@@ -175,9 +177,7 @@ class Entered(Prompt):
             InvalidResponse: When nothing but whitespace was typed, which
                              sends the prompt round again.
         """
-        entered = super().process_response(value)
-
-        if not entered:
+        if not (entered := super().process_response(value)):
             raise InvalidResponse("Earthdata accepts neither field empty.")
 
         return entered
@@ -190,9 +190,11 @@ class Expiry(BaseModel, extra="forbid"):
     claim the token itself carries, so a login through either source prints
     one phrase.
 
-    Earthdata Login issues a token that lasts sixty days, and `notice` is
-    how little has to remain before that phrase also names the task that
-    saves a new login.
+    Earthdata Login issues a token that lasts 60 days, and `notice` is how
+    little has to remain before that phrase also names the task that saves a
+    new login. Seven days is this project's own choice rather than anything
+    Earthdata documents, and it leaves time to save a new login before a
+    fetch starts failing.
     """
 
     day: date
@@ -224,13 +226,12 @@ class Expiry(BaseModel, extra="forbid"):
         its life is left, which closes on the task that saves a new login
         once that is down to `notice`.
         """
-        if self.remaining <= self.notice:
-            return (
-                f"expires on {self.day:%Y-%m-%d}, in {self.span}, so run "
-                "`mise run data:login` to replace it"
-            )
+        phrase = f"expires on {self.day:%Y-%m-%d}, in {self.span}"
 
-        return f"expires on {self.day:%Y-%m-%d}, in {self.span}"
+        if self.remaining <= self.notice:
+            return f"{phrase}, so run `mise run data:login` to replace it"
+
+        return phrase
 
     @classmethod
     def answered(cls, expiration: str) -> Self:
@@ -265,6 +266,27 @@ class Expiry(BaseModel, extra="forbid"):
             }
         )
         return cls(day=datetime.fromtimestamp(claims["exp"], UTC).date())
+
+    @classmethod
+    def sourced(cls, auth: Auth) -> Self:
+        """
+        Returns the expiry for `auth`, read from the answer Earthdata
+        returned beside a token it issued where the login names an account,
+        and from the `exp` claim the token carries where `EARTHDATA_TOKEN`
+        supplied it alone.
+
+        Args:
+            auth: The login `earthaccess` returned.
+
+        Raises:
+            InvalidTokenError: When a token from `EARTHDATA_TOKEN` has
+                               expired, carries no expiry, or does not
+                               decode.
+        """
+        if auth.username:
+            return cls.answered(auth.token["expiration_date"])
+
+        return cls.claimed(auth.token["access_token"])
 
 
 def console() -> Console:
@@ -302,16 +324,15 @@ def log_in() -> str:
     else:
         auth = Credential.entered().accepted()
 
+    expiry = Expiry.sourced(auth)
+
     if auth.username:
         return (
             f"Logged in to NASA Earthdata as {auth.username}, with a token that "
-            f"{Expiry.answered(auth.token['expiration_date']).stated}"
+            f"{expiry.stated}"
         )
 
-    return (
-        "Logged in to NASA Earthdata with EARTHDATA_TOKEN, which "
-        f"{Expiry.claimed(auth.token['access_token']).stated}"
-    )
+    return f"Logged in to NASA Earthdata with EARTHDATA_TOKEN, which {expiry.stated}"
 
 
 def login(*, check: bool = False) -> int | str:
@@ -323,9 +344,9 @@ def login(*, check: bool = False) -> int | str:
     `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in
     `~/.netrc`, and prompts when none of them is set or Earthdata rejects
     the login it found, the typed login replacing the `~/.netrc` entry.
-    Prints the account it logged in as beside the day its token expires
-    and how much of that life is left, and exits 1 when a token from
-    `EARTHDATA_TOKEN` has expired, carries no expiry, or does not decode.
+    Prints the account it logged in as beside the day its token expires and
+    how many days remain, and exits 1 when a token from `EARTHDATA_TOKEN`
+    has expired, carries no expiry, or does not decode.
 
     Args:
         check: Reads the same sources without prompting and without writing
@@ -394,13 +415,12 @@ def report_source() -> int | str:
         )
         return 1
 
+    expiry = Expiry.sourced(auth)
+
     if auth.username:
         return (
             f"A login to NASA Earthdata as {auth.username} comes from {supplier} "
-            f"and {Expiry.answered(auth.token['expiration_date']).stated}"
+            f"and {expiry.stated}"
         )
 
-    return (
-        "A login to NASA Earthdata comes from EARTHDATA_TOKEN and "
-        f"{Expiry.claimed(auth.token['access_token']).stated}"
-    )
+    return f"A login to NASA Earthdata comes from EARTHDATA_TOKEN and {expiry.stated}"
