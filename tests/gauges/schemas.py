@@ -12,10 +12,12 @@ from common.services     import (
     erddap_info,
     hohonu_page
 )
-from pydantic import ValidationError
+from inspect  import getmembers, isclass
+from pydantic import BaseModel, ValidationError
 from pytest   import mark, raises
 from requests import HTTPError
 
+from tidemark.gauges import schemas
 from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
@@ -355,3 +357,23 @@ def test_the_session_carries_this_project_in_its_user_agent():
     """
     assert CoopsRoster.connection() is HohonuStation.connection()
     assert "tidemark" in HohonuStation.connection().headers["User-Agent"]
+
+
+@mark.parametrize(
+    "record",
+    [
+        model
+        for _, model in getmembers(schemas, isclass)
+        if issubclass(model, BaseModel) and model.__module__ == schemas.__name__
+    ],
+    ids = lambda model: model.__name__
+)
+def test_every_field_a_record_declares_carries_a_description(record: type[BaseModel]):
+    """
+    Asserts that each field says what it holds, since a reference page
+    renders a record from its descriptions and a field added without its
+    attribute docstring would reach that page empty.
+    """
+    assert [
+        name for name, field in record.model_fields.items() if not field.description
+    ] == []

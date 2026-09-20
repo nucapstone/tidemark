@@ -1,0 +1,314 @@
+#!/usr/bin/env -S uv run --exact --locked
+# MISE description = "Render the tables each page reads from the package's declarations"
+"""
+Rewrites each region of a page under `docs/` that a declaration in the
+package already describes, so a column renamed in a schema or a field added
+to a record reaches the page documenting it. A region sits between a pair
+of HTML comments named for it, which neither GitHub nor the site shows
+a reader. Run with `--check` it writes nothing, prints the lines of each
+page that have drifted, and exits nonzero, which is what the `🦈 Audit`
+row calls.
+
+Three regions are rendered today, the station table's columns
+from `StationSchema`, the service records from every record in
+`tidemark.gauges.schemas` that no other record extends, and the
+checks `mise doctor project` runs from the `[doctor.checks]` tables of
+`.mise/config.toml`. One file is written whole, the palette the site reads,
+from `Palette.shipped()`.
+"""
+
+from argparse        import ArgumentParser
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses     import dataclass
+from difflib         import unified_diff
+from inspect         import cleandoc, getmembers, isclass
+from json            import dumps as to_json
+from pathlib         import Path
+from pydantic        import BaseModel
+from tomllib         import loads as from_toml
+
+from tidemark.gauges           import schemas
+from tidemark.gauges.frames    import StationSchema
+from tidemark.identity.schemas import Palette
+
+
+@dataclass(frozen=True, kw_only=True)
+class Region:
+    """
+    One generated region of a page, bracketed by a pair of HTML comments
+    named for it.
+    """
+
+    name     : str
+    page     : Path
+    rendered : Callable[[], str]
+
+    @property
+    def closes(self) -> str:
+        """
+        Returns the comment that ends the region, which carries a leading
+        slash the way a closing HTML tag does.
+        """
+        return f"<!-- /tidemark-{self.name} -->"
+
+    @property
+    def committed(self) -> str:
+        """
+        Returns the page as it stands on disk.
+        """
+        return self.page.read_text(encoding="utf-8")
+
+    @property
+    def drift(self) -> list[str]:
+        """
+        Returns the lines by which the page differs from its freshly
+        rendered form, as a unified diff with no context, and an empty list
+        where the two agree.
+        """
+        return list(
+            unified_diff(
+                self.committed.splitlines(),
+                self.spliced(self.committed).splitlines(),
+                "committed",
+                "rendered",
+                lineterm = "",
+                n        = 0
+            )
+        )
+
+    @property
+    def opens(self) -> str:
+        """
+        Returns the comment that begins the region.
+        """
+        return f"<!-- tidemark-{self.name} -->"
+
+    def spliced(self, text: str) -> str:
+        """
+        Returns `text` with the region between the markers replaced by its
+        freshly rendered form, raising where the page carries anything other
+        than one opening marker followed by one closing marker.
+
+        Each marker is counted across the whole page, so a page whose prose
+        names a marker of its own, in backticks for instance, is refused
+        rather than split at that mention with the text after it lost.
+        """
+        counted = text.count(self.opens) == text.count(self.closes) == 1
+        if not counted or text.index(self.opens) > text.index(self.closes):
+            raise ValueError(
+                f"{self.page} carries no single ordered pair of {self.name} markers"
+            )
+        head = text.partition(self.opens)[0]
+        tail = text.partition(self.closes)[2]
+        return f"{head}{self.opens}\n\n{self.rendered()}\n\n{self.closes}{tail}"
+
+    def write(self) -> bool:
+        """
+        Rewrites the page where it has drifted and returns whether it did.
+        """
+        committed = self.committed
+        rendered  = self.spliced(committed)
+        if rendered != committed:
+            self.page.write_text(rendered, encoding="utf-8")
+        return rendered != committed
+
+
+@dataclass(frozen=True, kw_only=True)
+class Document(Region):
+    """
+    One file the task writes whole, which carries no markers because its
+    format has no comment to hold them.
+    """
+
+    @property
+    def committed(self) -> str:
+        """
+        Returns the file as it stands on disk, or nothing where the task has
+        yet to write it.
+        """
+        return self.page.read_text(encoding="utf-8") if self.page.exists() else ""
+
+    def spliced(self, text: str) -> str:
+        """
+        Returns the freshly rendered file, whatever `text` held.
+        """
+        return self.rendered()
+
+
+def cell(text: str) -> str:
+    """
+    Returns a description as one table cell holds it, on a single line and
+    without the closing period a docstring carries.
+    """
+    return " ".join(text.split()).removesuffix(".")
+
+
+def checks() -> str:
+    """
+    Returns the table of the checks `mise doctor project` runs, one row
+    per check `.mise/config.toml` declares, giving what the check confirms
+    beside the hint mise prints when it fails.
+    """
+    config = from_toml(Path(".mise/config.toml").read_text(encoding="utf-8"))
+    return table(
+        headers = ["Check", "What It Confirms", "When It Fails"],
+        rows    = [
+            [f"`{name}`", f"*{cell(check['description'])}*", cell(check["hint"])]
+            for name, check in config["doctor"]["checks"].items()
+        ]
+    )
+
+
+def kind(schema: dict) -> str:
+    """
+    Returns a plain name for the type a JSON Schema property declares, which
+    reads a reference as the record it names, a union as its alternatives,
+    and an array as a list of whatever it holds.
+    """
+    named = {
+        "boolean" : "true or false",
+        "integer" : "whole number",
+        "null"    : "empty",
+        "number"  : "number",
+        "string"  : "text"
+    }
+    if reference := schema.get("$ref"):
+        return f"`{reference.rpartition('/')[2]}`"
+    if alternatives := schema.get("anyOf"):
+        return " or ".join(map(kind, alternatives))
+    if schema.get("type") == "array":
+        return f"list of {kind(schema['items'])}"
+    return schema.get("format") or named[schema["type"]]
+
+
+def palette() -> str:
+    """
+    Returns the palette as the JSON the site imports, its keys sorted so the
+    file reads the same however the declaration is ordered.
+    """
+    return to_json(Palette.shipped().model_dump(), indent=2, sort_keys=True) + "\n"
+
+
+def records() -> str:
+    """
+    Returns one section per service record, its heading naming the record,
+    its opening sentence taken from the record's docstring, and its table
+    naming each field, the type it holds, and what it means.
+    """
+    documented = [
+        model
+        for _, model in getmembers(schemas, isclass)
+        if issubclass(model, BaseModel)
+        and model.__module__ == schemas.__name__
+        and model.model_fields
+        and not model.__subclasses__()
+    ]
+    return "\n\n".join(
+        "\n\n".join(
+            [
+                f"{'#' * 3} `{model.__name__}`",
+                cell(cleandoc(model.__doc__).partition("\n\n")[0]) + ".",
+                table(
+                    headers = ["Field", "Holds", "Meaning"],
+                    rows    = [
+                        [f"`{name}`", kind(schema), f"*{cell(schema['description'])}*"]
+                        for name, schema in model.model_json_schema(by_alias=False)[
+                            "properties"
+                        ].items()
+                    ]
+                )
+            ]
+        )
+        for model in documented
+    )
+
+
+def stations() -> str:
+    """
+    Returns the table naming each column of the station table, what it
+    holds, and the service that fills it, the index leading the columns
+    it keys.
+    """
+    schema = StationSchema.to_schema()
+    return table(
+        headers = ["Column", "Holds", "Filled From"],
+        rows    = [
+            [
+                f"`{column.name}`",
+                f"*{cell(column.description)}*",
+                column.metadata["source"]
+            ]
+            for column in (schema.index, *schema.columns.values())
+        ]
+    )
+
+
+def table(headers: Sequence[str], rows: Iterable[Sequence[str]]) -> str:
+    """
+    Returns a Markdown table whose header cells are bold, the form every
+    table under `docs/` takes.
+    """
+    lines = [[f"**{header}**" for header in headers], *rows]
+    ruled = [f"| {' | '.join(line)} |" for line in lines]
+    return "\n".join([ruled[0], "|" + "---|" * len(headers), *ruled[1:]])
+
+
+def main(regions: Sequence[Region], tokens: Sequence[str] | None = None) -> int:
+    """
+    Writes every drifted page, or under `--check` prints each page's drift
+    beneath an annotation naming it, and returns the exit status.
+    """
+    parser = ArgumentParser(description=cleandoc(__doc__).partition("\n\n")[0])
+    parser.add_argument(
+        "--check",
+        action = "store_true",
+        help   = "report drift, write nothing"
+    )
+    if not parser.parse_args(tokens).check:
+        for region in regions:
+            if region.write():
+                print(f"🖋️ Rendered {region.page}.")
+        return 0
+
+    drifted = [(region, drift) for region in regions if (drift := region.drift)]
+    for region, drift in drifted:
+        print(
+            f"::error file={region.page}::the {region.name} region has drifted from "
+            "the declaration it is rendered from, so run `mise run docs:render`"
+        )
+        print("\n".join(drift))
+    return 1 if drifted else 0
+
+
+def regions() -> list[Region]:
+    """
+    Returns every region the task renders, each naming the page it sits on
+    and the function that renders it.
+    """
+    return [
+        Document(
+            name     = "palette",
+            page     = Path("docs/.vitepress/lib/shared/palette.json"),
+            rendered = palette
+        ),
+        Region(
+            name     = "checks",
+            page     = Path("docs/pages/reproduce/clone.md"),
+            rendered = checks
+        ),
+        Region(
+            name     = "records",
+            page     = Path("docs/pages/reference/records.md"),
+            rendered = records
+        ),
+        Region(
+            name     = "stations",
+            page     = Path("docs/pages/sources/stations.md"),
+            rendered = stations
+        )
+    ]
+
+
+if __name__ == "__main__":
+
+    raise SystemExit(main(regions()))
