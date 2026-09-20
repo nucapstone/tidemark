@@ -51,6 +51,15 @@ A rule anchored on a name no marker can trail is unreachable this way, which is 
 
 The most common lint finding is `inlinable-bindings`, which no skip marker reaches, so a binding whose name is doing the teaching (*the `tidal_range` before the threshold, the `offset` before the subtraction*) is kept by restructuring until nothing reads a value exactly once, whereas a genuinely scratch binding is inlined.
 
+### What the Formatter Moves
+
+The formatter moves code as well as reshaping it, and a move produces a diff that reads as a deliberate restructuring when none was intended.
+
+- A module-level function moves to the end of the file once one of its parameters is annotated with a class that same module declares, so changing a signature to take a local record lifts the function out of the alphabetical run its neighbors keep. Verified by moving such a function back into position and running `mise format`, which sent it to the end again, whereas reverting the annotation held it in place
+- A record's fields are reordered alphabetically while their attribute docstrings stay where they sat, so each docstring ends up describing whichever field moved into its place. Verified on a two-field model whose `zebra` and `alpha` fields swapped, leaving each documented as the other
+
+So a definition in a new position is checked against an annotation change before any intent is read into it, and an attribute docstring is reread after any field is added or renamed, because nothing reports that mismatch and the wrong sentence survives every gate.
+
 ## Configured Divergences
 
 | **Key** | **Value** | **Effect** |
@@ -182,7 +191,7 @@ The choice among the record kinds follows what the data is rather than taste, an
 
 - A Pydantic model expresses a per-field rule as a constraint or a field validator, and a rule reading more than one field as a model validator running after construction, since a field validator cannot see its siblings
 - A value derived from other fields becomes a computed field rather than a plain property wherever the dump has a reader, because `tidemark.pipeline` hands the config's dump to the Hamilton driver and a computed field travels with it
-- Validation that must report rather than raise runs through a `TypeAdapter` inside a `try`, so a malformed row becomes a finding instead of ending the run
+- Validation that must report rather than raise runs inside a `try`, through a `TypeAdapter` over the rows alone or through a model's `model_validate` where a model declares the shape the file wraps them in, so a malformed row becomes a finding instead of ending the run
 
 ---
 

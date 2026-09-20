@@ -58,7 +58,6 @@ from yaml       import AnchorToken, safe_load, scan
 
 type Hex = Annotated[str, Field(pattern=r"^[0-9a-f]{6}$")]
 
-# GitHub reads a job's `needs` key as one job id or a list of them.
 type Needed = Annotated[list[str], BeforeValidator(always_iterable)]
 
 
