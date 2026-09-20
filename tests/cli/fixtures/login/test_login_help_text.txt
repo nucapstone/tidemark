@@ -9,9 +9,9 @@ Reads these sources in order:
  • The urs.earthdata.nasa.gov entry in ~/.netrc                                 
 
 Prompts for a username and password when none of those sources is set, and saves
-what is typed to ~/.netrc in place of the entry there. When Earthdata rejects   
-the login it found, it prompts once more and then reports rather than prompting 
-again.                                                                          
+what is typed to ~/.netrc in place of the entry there. When Earthdata rejects a 
+login, found or typed, it says what Earthdata answered and prompts one further  
+time.                                                                           
 
 Prints the account it logged in as, or the date a token from EARTHDATA_TOKEN    
 expires, and exits 1 when:                                                      
@@ -19,14 +19,15 @@ expires, and exits 1 when:
  • Earthdata rejects the typed login as well                                    
  • Nothing answers the prompt                                                   
  • The token has expired, does not decode, or carries no expiry or one too far  
-   ahead to read as a date
+   ahead to read as a date                                                      
+ • Earthdata cannot be reached at all
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --check  Reads the same sources without prompting and without writing        │
 │          ~/.netrc, and names the one that supplies the login. Exits 1 when   │
-│          none of them does, when Earthdata rejects the one it found, or when │
+│          none of them does, when Earthdata rejects the one it found, when    │
 │          the token from EARTHDATA_TOKEN has expired, does not decode, or     │
-│          carries no expiry or one too far ahead to read as a date. The       │
-│          earthdata check in mise doctor project runs this mode. [default:    │
-│          False]                                                              │
+│          carries no expiry or one too far ahead to read as a date, or when   │
+│          Earthdata cannot be reached at all. The earthdata check in mise     │
+│          doctor project runs this mode. [default: False]                     │
 ╰──────────────────────────────────────────────────────────────────────────────╯

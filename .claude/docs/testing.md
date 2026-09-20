@@ -42,7 +42,7 @@ A research repository leans on the property-based, snapshot, and regression kind
 | `invoke(*argv)` | Runs the cyclopts `app` with `argv` through one rich `Console` per stream, passed as `console` and as `error_console`, so the line a command returns and the message it writes land in captures of their own. It then reads the exit status from the `SystemExit` the app raises after every invocation through `pytest.raises`, which fails the test when the app returns without exiting. It returns a frozen `CliRun` with `code`, `errors`, and `output`, beside the `reported` and `unwrapped` properties that collapse each stream's whitespace for a one-line comparison |
 | `Console(highlight=False, markup=False, width=80)` and `console.capture()` | The shape each console the runner builds takes, carrying the highlight and markup settings the app builds its own console with, so a test reads what a terminal would show. Neither writes any ANSI style, bold as well as color, because the autouse `environment` fixture clears `FORCE_COLOR` and `TTY_COMPATIBLE` and sets `TERM` to `dumb`, so a snapshot compares byte for byte whatever the shell sets, while the command keeps its styling and terminal width for anyone running it |
 
-A CLI test pins what *Tidemark* defines on the command, meaning the help text its docstrings render and the version its metadata carries, and leaves the parsing cyclopts owns (*rejecting an undeclared token, a help flag winning over the tokens beside it*) to cyclopts's own suite.
+A CLI test pins what *Tidemark* defines on the command, meaning the help text its docstrings render, the version its metadata carries, and the settings the consoles it builds carry, and leaves the parsing cyclopts owns (*rejecting an undeclared token, a help flag winning over the tokens beside it*) to cyclopts's own suite.
 
 ### The Shared Fixtures
 
@@ -104,7 +104,7 @@ The native `[tool.pytest]` table in `pyproject.toml` carries the suite's configu
 | `strict` | `true` | Every strictness option pytest 9 has, so an unknown option, an unregistered mark, an expected failure that passes, and a duplicated parametrize id each fail the run |
 | `testpaths` | `["tests"]` | The suite root |
 
-Coverage runs through `[tool.coverage.run]` with `branch = true`, `source = [".claude/hooks", "src/tidemark"]`, and the data file at `.cache/coverage/data`. The hooks sit inside the gate rather than beside it, because they decide every editing tool call and a dropped branch there would otherwise pass the `🤿 Suite` row unseen.
+Coverage runs through `[tool.coverage.run]` with `branch = true`, `source = [".claude/drafts", ".claude/hooks", "src/tidemark"]`, and the data file at `.cache/coverage/data`. The hooks sit inside the gate rather than beside it, because they decide every editing tool call and a dropped branch there would otherwise pass the `🤿 Suite` row unseen.
 
 ## Packages
 

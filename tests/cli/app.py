@@ -29,17 +29,18 @@ def test_neither_console_styles_ordinary_prose(console: Console):
     """
     Asserts that both consoles the app carries render a message with no
     style of their own, leaving the `~/.netrc` path, the `401` status
-    code, and the parentheses around it unstyled. A bracketed word in what
-    a service answered stays in the line too, rather than being read as a
-    style tag and dropped.
+    code, and the parentheses around it unstyled. A bracketed word and a
+    colon-wrapped word in what a service answered both stay in the line,
+    rather than being read as a style tag or an emoji code and replaced.
     """
     rendered = console.render_str(
         "rejected the login the urs.earthdata.nasa.gov entry in ~/.netrc supplies "
-        "([bold] 401 Unauthorized)"
+        "([bold] :x: 401 Unauthorized)"
     )
 
     assert rendered.spans == []
     assert "[bold]" in rendered.plain
+    assert ":x:" in rendered.plain
 
 
 def test_version_reports_installed_package():

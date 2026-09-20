@@ -10,25 +10,29 @@ free account is registered on. The failures are:
 - No login set in any of the sources read
 - A token that has expired, does not decode, or carries no readable expiry
 - A prompt nothing answered
+- Earthdata not answering at all
 
-The handler attached below receives the records `earthaccess` writes and
-discards them, so Python's handler of last resort never writes them to
-standard error.
+A rejected login that is followed by a prompt prints a notice first, so the
+reader sees what Earthdata answered before being asked for another login.
+
+`earthaccess` attaches no handler of its own and reports a rejected login
+through `logger.exception` where no exception is being handled, so Python's
+handler of last resort writes that record to standard error with a bare
+`NoneType: None` beneath it. The handler attached below receives those
+records and discards them.
 """
 
 from datetime               import UTC, datetime
 from earthaccess            import login as authenticate
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
-from jwt     import InvalidTokenError, decode
-from logging import NullHandler, getLogger
-from typing  import TYPE_CHECKING
+from jwt      import InvalidTokenError, decode
+from logging  import NullHandler, getLogger
+from requests import RequestException
+from typing   import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from rich.console import Console
 
-# earthaccess attaches no handler of its own and logs a rejected login with
-# `logger.exception` where no exception is being handled, so Python's handler of
-# last resort writes that record to standard error with a bare `NoneType: None`.
 getLogger("earthaccess").addHandler(NullHandler())
 
 
@@ -56,19 +60,18 @@ def expires_on(token: str) -> str:
                            carries no expiry or one too far ahead to read as
                            a date.
     """
-    claims = decode(
-        token,
-        options = {
-            "verify_exp"       : True,
-            "verify_signature" : False,
-            "require"          : ["exp"]
-        }
-    )
-
     try:
+        claims = decode(
+            token,
+            options = {
+                "verify_exp"       : True,
+                "verify_signature" : False,
+                "require"          : ["exp"]
+            }
+        )
         expiry = datetime.fromtimestamp(claims["exp"], UTC)
-    # `fromtimestamp` raises one of these three for a timestamp outside its range.
-    except (OSError, OverflowError, ValueError) as error:
+    # pyjwt checks that `exp` reads as a number and leaves the rest to `fromtimestamp`.
+    except (OSError, OverflowError, TypeError, ValueError) as error:
         raise InvalidTokenError(
             "the exp claim names a time too far ahead to read as a date"
         ) from error
@@ -80,12 +83,12 @@ def log_in() -> int | str:
     """
     Logs in to NASA Earthdata through `earthaccess.login` with
     `persist=True`, which reads the environment, then `~/.netrc`, then
-    prompts, and prompts once more when Earthdata rejects the login it
-    found.
+    prompts. When Earthdata rejects a login, found or typed, this prints
+    what Earthdata answered and prompts one further time.
 
     Returns the line naming the account it logged in as, or the date the
-    token from `EARTHDATA_TOKEN` expires, and 1 when Earthdata rejects the
-    login typed at that prompt as well.
+    token from `EARTHDATA_TOKEN` expires, and 1 when Earthdata rejects that
+    further login as well.
 
     Raises:
         InvalidTokenError: When the token has expired, does not decode, or
@@ -94,7 +97,11 @@ def log_in() -> int | str:
     """
     try:
         auth = authenticate(persist=True)
-    except LoginAttemptFailure:
+    except LoginAttemptFailure as found:
+        console().print(
+            f"NASA Earthdata rejected the login ({reason(found)}), so enter another."
+        )
+
         try:
             auth = authenticate(persist=True, strategy="interactive")
         except LoginAttemptFailure as error:
@@ -124,9 +131,9 @@ def login(*, check: bool = False) -> int | str:
     - The `urs.earthdata.nasa.gov` entry in `~/.netrc`
 
     Prompts for a username and password when none of those sources is set,
-    and saves what is typed to `~/.netrc` in place of the entry there. When
-    Earthdata rejects the login it found, it prompts once more and then
-    reports rather than prompting again.
+    and saves what is typed to `~/.netrc` in place of the entry there.
+    When Earthdata rejects a login, found or typed, it says what Earthdata
+    answered and prompts one further time.
 
     Prints the account it logged in as, or the date a token from
     `EARTHDATA_TOKEN` expires, and exits 1 when:
@@ -135,15 +142,17 @@ def login(*, check: bool = False) -> int | str:
     - Nothing answers the prompt
     - The token has expired, does not decode, or carries no expiry or one
       too far ahead to read as a date
+    - Earthdata cannot be reached at all
 
     Args:
         check: Reads the same sources without prompting and without writing
                `~/.netrc`, and names the one that supplies the login. Exits
                1 when none of them does, when Earthdata rejects the one it
-               found, or when the token from `EARTHDATA_TOKEN` has expired,
+               found, when the token from `EARTHDATA_TOKEN` has expired,
                does not decode, or carries no expiry or one too far ahead
-               to read as a date. The `earthdata` check in `mise doctor
-               project` runs this mode.
+               to read as a date, or when Earthdata cannot be reached at
+               all. The `earthdata` check in `mise doctor project` runs
+               this mode.
     """
     try:
         return report_source() if check else log_in()
@@ -157,6 +166,11 @@ def login(*, check: bool = False) -> int | str:
         return refuse(
             problem = f"The token in EARTHDATA_TOKEN is unusable ({error}), so replace "
             "it with a new token or unset it to log in through ~/.netrc."
+        )
+    except RequestException as error:
+        return refuse(
+            problem = f"NASA Earthdata could not be reached ({error}), so check "
+            "https://status.earthdata.nasa.gov before trying again."
         )
 
 
@@ -172,9 +186,9 @@ def reason(error: LoginAttemptFailure) -> str:
     - The whole message where the framing is absent
     - `no reason given` where Earthdata answered with nothing
     """
-    answered = str(error).split("\n", 1)[-1].split()
+    framing = "Authentication with Earthdata Login failed with:"
 
-    return " ".join(answered) if answered else "no reason given"
+    return " ".join(str(error).removeprefix(framing).split()) or "no reason given"
 
 
 def refuse(problem: str) -> int:
@@ -184,8 +198,7 @@ def refuse(problem: str) -> int:
     returns the 1 the command exits with.
 
     Args:
-        problem: One sentence naming what went wrong, ending in a period,
-                 because a second sentence follows it.
+        problem: One sentence naming what went wrong, ending in a period.
     """
     console().print(
         f"{problem} Run `mise run data:login` to save a new login, or register a "
@@ -213,9 +226,12 @@ def report_source() -> int | str:
                            does not decode, or carries no expiry or one too
                            far ahead to read as a date.
     """
-    for strategy, supplier in (
-        ("environment", "the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair"),
-        ("netrc",       "the urs.earthdata.nasa.gov entry in ~/.netrc")
+    for strategy, supplier, remedy in (
+        (
+            "environment", "the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair",
+            ", so correct or unset both variables"
+        ),
+        ("netrc", "the urs.earthdata.nasa.gov entry in ~/.netrc", "")
     ):
         try:
             auth = authenticate(strategy=strategy)
@@ -224,7 +240,7 @@ def report_source() -> int | str:
         except LoginAttemptFailure as error:
             return refuse(
                 problem = f"NASA Earthdata rejected the login {supplier} supplies "
-                f"({reason(error)})."
+                f"({reason(error)}){remedy}."
             )
         break
     else:

@@ -13,13 +13,14 @@ Pins how a reported failure reads as well:
 
 from collections.abc        import Iterator
 from common.cli             import invoke
+from earthaccess.auth       import Auth
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from jwt              import encode
 from logging          import getLogger
 from pytest           import CaptureFixture, MonkeyPatch, fixture, mark
+from requests         import RequestException
 from syrupy.assertion import SnapshotAssertion
 from types            import SimpleNamespace
-from typing           import NoReturn
 from unittest.mock    import MagicMock, call, patch
 
 from tidemark.cli.login import reason
@@ -42,18 +43,6 @@ def authenticate() -> Iterator[MagicMock]:
     """
     with patch("tidemark.cli.login.authenticate", autospec=True) as authenticate:
         yield authenticate
-
-
-def logging_rejection(**_: object) -> NoReturn:
-    """
-    Raises the rejection `earthaccess` raises, writing it to the library's
-    own logger outside an exception handler first, which is the order
-    `earthaccess.auth` does both in.
-    """
-    error = rejection()
-
-    getLogger("earthaccess.auth").exception(error)
-    raise error
 
 
 def rejection(answered: str = "401 Unauthorized") -> LoginAttemptFailure:
@@ -91,9 +80,10 @@ def unsigned(claims: dict[str, int]) -> str:
         ((),           [rejection(), rejection()]),
         ((),           [EOFError("EOF when reading a line")]),
         (("--check",), [rejection()]),
-        (("--check",), [unavailable(), unavailable()])
+        (("--check",), [unavailable(), unavailable()]),
+        (("--check",), [RequestException("connection refused")])
     ],
-    ids = ["token", "prompt", "no-answer", "source", "unset"]
+    ids = ["token", "prompt", "no-answer", "source", "unset", "unreachable"]
 )
 def test_every_login_failure_names_the_task_and_the_account_page(
     authenticate : MagicMock,
@@ -175,7 +165,8 @@ def test_login_check_never_prompts_or_writes_netrc(authenticate: MagicMock):
         (
             [rejection()],
             "NASA Earthdata rejected the login the EARTHDATA_USERNAME and "
-            "EARTHDATA_PASSWORD pair supplies (401 Unauthorized)."
+            "EARTHDATA_PASSWORD pair supplies (401 Unauthorized), so correct "
+            "or unset both variables."
         ),
         (
             [unavailable(), rejection()],
@@ -218,7 +209,8 @@ def test_login_check_reports_a_rejection_earthaccess_left_unframed(
     assert result.code == 1
     assert result.reported.startswith(
         "NASA Earthdata rejected the login the EARTHDATA_USERNAME and "
-        "EARTHDATA_PASSWORD pair supplies (rejected)."
+        "EARTHDATA_PASSWORD pair supplies (rejected), so correct or unset "
+        "both variables."
     )
 
 
@@ -264,23 +256,50 @@ def test_login_keeps_a_bracketed_answer_in_the_line_it_reports(authenticate: Mag
 
 
 def test_login_keeps_the_library_log_off_standard_error(
-    authenticate : MagicMock,
-    capsys       : CaptureFixture[str],
-    monkeypatch  : MonkeyPatch
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch
 ):
     """
     Asserts that a record `earthaccess` writes while the command runs
     reaches the handler `tidemark.cli.login` attached to the library's
     logger rather than Python's handler of last resort, which writes the
     record to standard error along with a bare `NoneType: None` line.
-    """
-    # pytest keeps its own log handler on the root logger, which would otherwise
-    # satisfy the handler lookup in place of the one under test.
-    monkeypatch.setattr(getLogger(), "handlers", [])
-    authenticate.side_effect = logging_rejection
 
-    assert invoke("login", "--check").code == 1
+    Runs the library's own rejection path with the token request answered
+    offline, rather than posing a record on the logger by hand, so the
+    logger's name and the order it writes and raises in both come from
+    `earthaccess` itself.
+
+    Empties the root logger's handlers first, because pytest keeps its own
+    there and `Logger.callHandlers` reaches the handler of last resort only
+    when it finds none.
+    """
+    monkeypatch.setattr(getLogger(), "handlers", [])
+    monkeypatch.setenv("EARTHDATA_USERNAME", "someone")
+    monkeypatch.setenv("EARTHDATA_PASSWORD", "wrong")
+
+    with patch.object(
+        Auth,
+        "_find_or_create_token",
+        return_value = SimpleNamespace(ok=False, text="401 Unauthorized")
+    ):
+        assert invoke("login", "--check").code == 1
+
     assert capsys.readouterr().err == ""
+
+
+def test_login_prompts_again_after_a_rejected_login(authenticate: MagicMock):
+    """
+    Asserts that `tidemark login` prompts for a login and saves it to
+    `~/.netrc` when Earthdata rejects the one it found.
+    """
+    authenticate.side_effect = [rejection(), account(username="jybbs")]
+
+    assert invoke("login").code == 0
+    assert authenticate.call_args_list == [
+        call(persist=True),
+        call(persist=True, strategy="interactive")
+    ]
 
 
 @mark.parametrize(
@@ -312,52 +331,6 @@ def test_login_names_the_account_or_the_token_expiry(
     assert result.errors    == ""
 
 
-def test_login_prompts_again_after_a_rejected_login(authenticate: MagicMock):
-    """
-    Asserts that `tidemark login` prompts for a login and saves it to
-    `~/.netrc` when Earthdata rejects the one it found.
-    """
-    authenticate.side_effect = [rejection(), account(username="jybbs")]
-
-    assert invoke("login").code == 0
-    assert authenticate.call_args_list == [
-        call(persist=True),
-        call(persist=True, strategy="interactive")
-    ]
-
-
-@mark.parametrize("flags", [(), ("--check",)], ids=["login", "check"])
-@mark.parametrize(
-    "token",
-    [
-        unsigned({"exp": 946684800}),
-        unsigned({}),
-        unsigned({"exp": 4102444800000}),
-        unsigned({"exp": 10**18}),
-        unsigned({"exp": 2**63}),
-        "not-a-token"
-    ],
-    ids = [
-        "expired", "no-expiry", "milliseconds", "unreadable", "overflowing", "malformed"
-    ]
-)
-def test_login_refuses_an_unusable_token(
-    authenticate : MagicMock,
-    flags        : tuple[str, ...],
-    token        : str
-):
-    """
-    Asserts that `tidemark login`, with or without `--check`, exits 1 with a
-    message naming `EARTHDATA_TOKEN` when the token has expired, carries no
-    expiry, or does not decode.
-    """
-    authenticate.return_value = account(token=token)
-    result = invoke("login", *flags)
-
-    assert result.code == 1
-    assert result.reported.startswith("The token in EARTHDATA_TOKEN is unusable")
-
-
 def test_login_refuses_when_nothing_answers_the_prompt(authenticate: MagicMock):
     """
     Asserts that `tidemark login` exits 1 naming the two variables that
@@ -375,6 +348,42 @@ def test_login_refuses_when_nothing_answers_the_prompt(authenticate: MagicMock):
     )
 
 
+@mark.parametrize("flags", [(), ("--check",)], ids=["login", "check"])
+@mark.parametrize(
+    "token",
+    [
+        unsigned({"exp": 946684800}),
+        unsigned({}),
+        unsigned({"exp": 4102444800000}),
+        unsigned({"exp": 10**18}),
+        unsigned({"exp": 2**63}),
+        unsigned({"exp": float("inf")}),
+        unsigned({"exp": [1]}),
+        "not-a-token"
+    ],
+    ids = [
+        "expired", "no-expiry", "milliseconds", "unreadable",
+        "overflowing", "infinite", "wrong-type", "malformed"
+    ]
+)
+def test_login_refuses_an_unusable_token(
+    authenticate : MagicMock,
+    flags        : tuple[str, ...],
+    token        : str
+):
+    """
+    Asserts that `tidemark login`, with or without `--check`, exits 1 with a
+    message naming `EARTHDATA_TOKEN` when the token has expired, carries no
+    expiry, carries one no date can be read from, or does not decode at all.
+    """
+    authenticate.return_value = account(token=token)
+    result = invoke("login", *flags)
+
+    assert result.code == 1
+    assert result.reported.startswith("The token in EARTHDATA_TOKEN is unusable")
+    assert "so replace it with a new token or unset it" in result.reported
+
+
 def test_login_reports_a_second_rejection_without_prompting_again(
     authenticate: MagicMock
 ):
@@ -388,12 +397,34 @@ def test_login_reports_a_second_rejection_without_prompting_again(
 
     assert result.code == 1
     assert result.reported.startswith(
-        "NASA Earthdata rejected the login typed at the prompt (401 Unauthorized)."
+        "NASA Earthdata rejected the login (401 Unauthorized), so enter another."
+    )
+    assert "rejected the login typed at the prompt (401 Unauthorized)." in (
+        result.reported
     )
     assert authenticate.call_args_list == [
         call(persist=True),
         call(persist=True, strategy="interactive")
     ]
+
+
+def test_login_reports_the_rejection_when_nothing_answers_the_reprompt(
+    authenticate: MagicMock
+):
+    """
+    Asserts that `tidemark login` names what Earthdata answered before
+    it prompts, so a run with no terminal behind it still reports why the
+    login it found was turned down rather than only that the prompt went
+    unanswered.
+    """
+    authenticate.side_effect = [rejection(), EOFError("EOF when reading a line")]
+    result = invoke("login")
+
+    assert result.code == 1
+    assert result.reported.startswith(
+        "NASA Earthdata rejected the login (401 Unauthorized), so enter another."
+    )
+    assert "Nothing answered the prompt" in result.reported
 
 
 def test_login_saves_a_prompted_login(authenticate: MagicMock):
@@ -422,7 +453,8 @@ def test_login_writes_a_rejection_to_the_error_console(authenticate: MagicMock):
     assert result.output == ""
     assert result.reported.startswith(
         "NASA Earthdata rejected the login the EARTHDATA_USERNAME and "
-        "EARTHDATA_PASSWORD pair supplies (401 Unauthorized)."
+        "EARTHDATA_PASSWORD pair supplies (401 Unauthorized), so correct or "
+        "unset both variables."
     )
 
 
@@ -437,9 +469,13 @@ def test_login_writes_a_rejection_to_the_error_console(authenticate: MagicMock):
         (rejection(""),                   "no reason given"),
         (rejection("   "),                "no reason given"),
         (LoginAttemptFailure("rejected"), "rejected"),
+        (LoginAttemptFailure("denied\nretry later"), "denied retry later"),
         (LoginAttemptFailure(""),         "no reason given")
     ],
-    ids = ["one-line", "several-lines", "empty", "blank", "unframed", "nothing"]
+    ids = [
+        "one-line", "several-lines", "empty", "blank",
+        "unframed", "unframed-several-lines", "nothing"
+    ]
 )
 def test_reason_reads_what_earthdata_answered_as_one_line(
     raised : LoginAttemptFailure,
