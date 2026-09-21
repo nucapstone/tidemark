@@ -1,0 +1,18 @@
+import type { PageData } from 'vitepress'
+
+import { withFrontPage } from './front-page.ts'
+import { withClosing }   from './openings.ts'
+
+/**
+ * Everything the configuration adds to one page as VitePress renders it, so a
+ * page carries no framework option of its own. The front page takes a layout
+ * and the rest may take a closing drawing, and no page takes both.
+ *
+ * Args:
+ *   page : The page VitePress is about to render.
+ */
+export function withPageData(
+  page: Pick<PageData, 'frontmatter' | 'relativePath'>
+): Partial<PageData> | undefined {
+  return withFrontPage(page) ?? withClosing(page)
+}

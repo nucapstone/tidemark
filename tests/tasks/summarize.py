@@ -35,7 +35,7 @@ def pages(build: str, deploy: str) -> dict:
     and whose `deploy` job, naming the published address, finished with
     `deploy`.
     """
-    address = {"url": "https://nucapstone.github.io/tidemark/"}
+    address = {"url": "https://tidemark.fyi/"}
     return jobs(build=build) | {"deploy": {"outputs": address, "result": deploy}}
 
 
@@ -74,6 +74,20 @@ def summarize(
             1,
             "❌ Run [`0123456`]",
             id = "ci-failed"
+        ),
+        param(
+            "site",
+            jobs(check="success"),
+            0,
+            "🌊 Tidemark Site",
+            id = "site-passed"
+        ),
+        param(
+            "site",
+            jobs(check="failure"),
+            1,
+            "❌ Run [`0123456`]",
+            id = "site-failed"
         ),
         param(
             "draft",

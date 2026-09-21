@@ -1,0 +1,6 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE depends     = ["site:install"]
+#MISE description = "Run the site suite under coverage, failing below the 95% thresholds"
+#MISE dir         = "docs"
+
+node_modules/.bin/vitest run --config .vitepress/vitest.config.ts --coverage "$@"

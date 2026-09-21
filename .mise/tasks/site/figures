@@ -1,0 +1,10 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "figures"
+#MISE depends     = ["site:install"]
+#MISE description = "Write each drawing a page embeds to docs/pages/figures/ from the module that draws it"
+#MISE dir         = "docs"
+
+node_modules/.bin/vitest run \
+  --config .vitepress/vitest.config.ts \
+  --update \
+  .vitepress/tests/shared/figures.test.ts

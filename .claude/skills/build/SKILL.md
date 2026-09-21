@@ -61,7 +61,7 @@ These rules supersede the procedure below wherever the two conflict.
 
 5. Apply the style guides as you write, so `.claude/docs/python-style.md`, `.claude/docs/code-comments.md`, `.claude/docs/plotting.md`, and `.claude/docs/writing-style.md` govern each line as it is written and `mise format` settles mechanical form, whereas the vertical alignment and the singleton rule the formatter gives the Python are kept by hand in the project's TOML, YAML, and bash frontmatter. The Step 11 `/style` cross-check is a safety net rather than the first line of defense.
 
-6. Read every figure and every table the build writes before the README or a `docs/` page quotes it, always opening the rendered image under `docs/figures/` and confirming the picture supports the claim. Never chain a figure task into a commit blindly. A figure rendering output the round did not intend is a finding about the implementation rather than an artifact to commit.
+6. Read every figure and every table the build writes before the README or a `docs/` page quotes it, always opening the rendered image under `docs/pages/figures/` and confirming the picture supports the claim. Never chain a figure task into a commit blindly. A figure rendering output the round did not intend is a finding about the implementation rather than an artifact to commit.
 
 7. No comments that restate the code, in that comments and docstrings state logic rather than motivation, so the why goes to the PR body's Implementation Notes instead. A `#` comment lands only where a line makes a non-default choice, no multi-paragraph docstring, no *"added for X"* references, no emojis. Full rules at `.claude/docs/code-comments.md`.
 
@@ -204,7 +204,7 @@ Walk the spec requirement by requirement and decide, for each, which module carr
 
 ## Step 6: Implement
 
-Work requirement by requirement, landing each function under the subpackage of `src/tidemark/` whose docstring names its concern (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`*) together with the test that pins it under `tests/`, rather than batching all code first and all tests last. A module opens with a docstring naming what it provides and the task or subcommand that runs it, a function opens on the verb of the operation, and a figure builder writes only to `docs/figures/` at a stable name the page embeds. A fetch lands as a mise task or a subcommand that writes under `data/` and never as a side effect of an import, and a shared shape moves to the subpackage that owns it the moment two modules need it. `mise format` runs over each file as it lands, `mise test` runs the suite, and where a change draws a figure, the task that draws it runs and the image is opened to confirm the picture and the prose agree, fixing the prose rather than rationalizing around the output when they disagree.
+Work requirement by requirement, landing each function under the subpackage of `src/tidemark/` whose docstring names its concern (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`*) together with the test that pins it under `tests/`, rather than batching all code first and all tests last. A module opens with a docstring naming what it provides and the task or subcommand that runs it, a function opens on the verb of the operation, and a figure builder writes only to `docs/pages/figures/` at a stable name the page embeds. A fetch lands as a mise task or a subcommand that writes under `data/` and never as a side effect of an import, and a shared shape moves to the subpackage that owns it the moment two modules need it. `mise format` runs over each file as it lands, `mise test` runs the suite, and where a change draws a figure, the task that draws it runs and the image is opened to confirm the picture and the prose agree, fixing the prose rather than rationalizing around the output when they disagree.
 
 Every command the build runs goes through its mise task or through `mise x --`, and an operation the build runs by hand more than once becomes a task, or an argument an existing task forwards, in the same buildout, per `CLAUDE.md` → Tooling.
 
@@ -236,7 +236,7 @@ Each round runs through the same sub-steps:
 2. Read every in-scope file in full, since a diff alone leaves the surrounding code unread.
 3. Present findings as a numbered list, and list only the findings you would recommend applying. Drop every finding you would lean toward skipping rather than surfacing it with a skip recommendation attached, because a list padded with items the reviewer has to reject wastes their attention. A genuine fork, wherein two apply-sets are both defensible, still earns its place as a modal option per **The Approval Modal**, whereas a finding already judged not worth applying never reaches the list. Calibrate the change block per finding, so that under ~8 changed lines a fenced ```diff``` block lets the `+` / `-` markers land the exact edit, and a larger structural rewrite takes a native ```python fenced block showing the After state with a short prose lead naming what was removed. Do not apply anything yet.
 4. Raise an `AskUserQuestion` approval modal carrying the selection, per **The Approval Modal** below, following its message-then-nudge-then-modal sequence so the findings from sub-step 3 are on screen before the modal opens.
-5. Apply the approved set, run `mise format` over the touched files and `mise test`, re-run any figure task the touched code serves and re-read its image, re-derive the roster, and open the next pass in the same turn, per **What Stops a Turn** below.
+5. Apply the approved set, run `mise format` over the touched files and `mise test`, re-run any figure task the touched code serves and re-read its image, re-derive the roster, and open the next pass in the same turn, per **The End of a Turn** below.
 
 When a round produces **8 or more findings**, or when the question is judgment-shaped (*"are these primitives genuinely better, or is the current code already idiomatic?"*), reach for a **multi-agent fan-out**, spawning 2 or 3 `general-purpose` or `Explore` subagents in parallel, each independently weighing the findings against the same installed-primitive lens, then aggregate the consensus. Surface disagreements rather than averaging them.
 
@@ -244,7 +244,7 @@ The same sub-step discipline applies to **Phase A** and to **Steps 10a, 10b, 10c
 
 Never claim the tightening has *"reached the floor"*, *"hit primitive surface"*, exhausted *"real wins"*, or *"we're done"*. Subsequent passes always find more, and the user has flagged this overclaim repeatedly. Report the findings (*or the empty list*) for the current round and stop, letting the user's trigger or silence decide whether further rounds are warranted.
 
-### What Stops a Turn
+### The End of a Turn
 
 A pass stops the turn only when it produces findings that need a selection, and never otherwise. Every other pass reports what it did and the next pass opens in the same turn, so a run moves from Phase A to `/commit` through as few stops as the findings themselves require.
 
@@ -326,11 +326,11 @@ Run the final pre-commit checks so the branch reflects the final code and passes
 mise ci
 ```
 
-Show the user the raw formatter output and the exact commands that produced it rather than only summarizing, capturing the real exit code without masking it behind a pipe. Then prove the six-month rule from a fresh clone of the bare clone per `.claude/docs/reproducibility.md` → The Six-Month Rule, running the quickstart the README states and the task the change added, and diff any regenerated figure under `docs/figures/` against the committed one. If any gate fails, fix the underlying issue rather than the check, re-run the gate, and re-derive Round 3 against any touched file before continuing.
+Show the user the raw formatter output and the exact commands that produced it rather than only summarizing, capturing the real exit code without masking it behind a pipe. Then prove the six-month rule from a fresh clone of the bare clone per `.claude/docs/reproducibility.md` → The Six-Month Rule, running the quickstart the README states and the task the change added, and diff any regenerated figure under `docs/pages/figures/` against the committed one. If any gate fails, fix the underlying issue rather than the check, re-run the gate, and re-derive Round 3 against any touched file before continuing.
 
 ## Step 13a: Docs and README Scan
 
-Land the `docs/` updates the change needs, meaning the page that describes the method the change implemented or the figure it produced, written for the stakeholder and a general reader per `.claude/docs/docs-site.md`, and embed any new figure from `docs/figures/` with the paragraph that interprets it. Then scan `.github/README.md` for a task, a path, a layout entry, or a claim the change made stale, because the README is the reproduction contract the grader reads. Present the updates as a numbered list and raise the approval modal before writing them.
+Land the `docs/` updates the change needs, meaning the page that describes the method the change implemented or the figure it produced, written for the stakeholder and a general reader per `.claude/docs/docs-site.md`, and embed any new figure from `docs/pages/figures/` with the paragraph that interprets it. Then scan `.github/README.md` for a task, a path, a layout entry, or a claim the change made stale, because the README is the reproduction contract the grader reads. Present the updates as a numbered list and raise the approval modal before writing them.
 
 ## Step 13b: Adjudicate the Claims
 

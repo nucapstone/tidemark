@@ -42,7 +42,7 @@ Optional and usually absent. Keep only what a reviewer has to know before readin
 | Related Issues | `- Closes #N` lines and nothing else, because a *"Builds on"*, *"Depends on"*, *"Related to"*, or *"Extends"* bullet describes a dependency that belongs in GitHub's native issue dependencies |
 | Citations | A study the body cites takes a Markdown footnote named for its key in `docs/references.bib`, the definitions after the Related Issues list in the form `.github/CONTRIBUTING.md` → Citing a Study sets out |
 
-## What a PR Body Describes
+## A PR Body's Subject
 
 A PR body describes only what changed, because the reader has the diff and wants the punch list of what landed rather than the author's thought process. The litmus test before publishing is whether a section could be deleted without changing the reader's understanding of what the diff does.
 
@@ -116,4 +116,4 @@ Before the draft is presented, `mise run drafts:lint` scans it and prints `clean
 | Connective | An em-dash, a semicolon joining two clauses |
 | Banned word | `footgun`, `namely` |
 
-A path that clears the lint is still confirmed against `git ls-files` from inside the worktree, because a path that looks in-repo yet is untracked must not ship either. The repository's own `docs/` is tracked, so `docs/index.md` is a legitimate citation and the lint leaves it alone.
+A path that clears the lint is still confirmed against `git ls-files` from inside the worktree, because a path that looks in-repo yet is untracked must not ship either. The repository's own `docs/` is tracked, so `docs/pages/index.md` is a legitimate citation and the lint leaves it alone.

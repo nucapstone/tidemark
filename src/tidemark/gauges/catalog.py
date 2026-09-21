@@ -34,11 +34,11 @@ class Catalog(BaseModel, extra="forbid"):
     Constructing one validates the table against `StationSchema`, so every
     catalog holds a frame whose columns, types, and values that schema
     accepts. A property returns each subset a later stage reads, meaning
-    the low-cost gauges the NERACOOS ERDDAP publishes, the NOAA reference
-    stations whose datums are already established, and the gauges that
-    carry no surveyed sensor elevation yet, whereas `written` returns the
-    whole table in the order the file writes it. `drift` compares this table
-    against another one station at a time.
+    the low-cost gauges the NERACOOS ERDDAP publishes, the NOAA stations
+    and USGS gauges whose vertical references another agency has already
+    established, and the gauges that carry no surveyed sensor elevation yet,
+    whereas `written` returns the whole table in the order the file writes
+    it. `drift` compares this table against another one station at a time.
     """
 
     stations : StationFrame
