@@ -2,7 +2,7 @@
 
 Everything ***Tidemark*** computes after fetching a file is a step, meaning a Python function that returns one result. A step's arguments name the earlier results it needs, and [Apache Hamilton](https://hamilton.apache.org/) reads those names to work out which step has to run before which. Nothing in the project writes that order down, so a new step joins the analysis by declaring the function and naming what it reads.
 
-This page sets out how a step is declared, what the project keeps between runs, where an analytic choice is written down, and what happens when a step returns a table in a shape the next step cannot use.
+This page sets out how a step is declared, what the project keeps between runs, and where an analytic choice is written down, closing on what happens when a step returns a table in a shape the next step cannot use.
 
 ## Declaring a Step
 
@@ -31,15 +31,3 @@ The settings reach the steps as a single input, which the cache fingerprints alo
 ## Checking Each Table
 
 Every step that returns a table is checked against a schema naming the columns the table carries and the values each column accepts. A table that breaks its schema stops the run at the step that computed it, rather than several steps later where the symptom would be a missing column or an impossible number with nothing left to say which step introduced it.
-
-## Drawing the Steps
-
-The drawing below is written from the graph itself rather than kept by hand, so it cannot show an arrangement of steps the code no longer has:
-
-```bash
-mise run docs:draw
-```
-
-Hamilton emits the drawing's boxes in the order a set iterates them, which moves from one process to the next, so the task fixes that order before it draws. The committed figure therefore reproduces byte for byte through this task, and a redraw that changes the file is a sign the steps themselves changed.
-
-![The station catalog feeding the two gauge tables the comparison reads, each table checked against its schema before the next step takes it.](../figures/pipeline.png)

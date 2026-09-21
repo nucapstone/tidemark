@@ -2,7 +2,7 @@
 
 Every matplotlib and seaborn figure in *Tidemark* keeps to the conventions below, so a chart reads as clearly as well-formatted code and the stakeholder or a peer interprets it from the site page without the surrounding prose. The figure a function writes to `docs/pages/figures/` is the figure the site and the report embed. The palette and the type stack come from `visual-identity.md`, and the theme below is written down here until `src/tidemark/figures/` lands with the first figure and becomes the one place it lives.
 
-A drawing another library renders takes the palette rather than this theme, since the rcParams below reach matplotlib alone. `Graph.draw` in `tidemark.pipeline` is the one such drawing today, reading each color it uses from `Palette.shipped()` by name and passing the near black as the Graphviz background, the primary as each box's fill, the light neutral as its text, and the mid gray as the arrows between them.
+A drawing another library renders takes the palette rather than this theme, since the rcParams below reach matplotlib alone. No drawing outside this theme does so today.
 
 ## Library Choice
 
@@ -71,7 +71,7 @@ plt.rcParams.update({
 sns.set_palette([PALETTE[name] for name in ("toronto", "cashmere", "celadon", "ube", "chambray", "seacaller")])
 ```
 
-The eight hexes in `PALETTE` are the categorical colors `visual-identity.md` declares under its role tokens, where `toronto` is `primary`, `cashmere` is `secondary`, `celadon` is `success`, `chambray` is `cool`, `ube` is `violet`, `seacaller` is `teal`, `eureka` is `warning`, and `apricot` is `critical`, so a palette change lands in that file first and reaches this block second. `Palette.shipped()` in `tidemark.identity.schemas` now declares those hexes, the four neutrals, and each ramp step once, and its `colors` property names every one of them, which is where `Graph.draw` already reads the four it uses and where the theme module reads them when it lands, rather than either one restating the block above.
+The eight hexes in `PALETTE` are the categorical colors `visual-identity.md` declares under its role tokens, where `toronto` is `primary`, `cashmere` is `secondary`, `celadon` is `success`, `chambray` is `cool`, `ube` is `violet`, `seacaller` is `teal`, `eureka` is `warning`, and `apricot` is `critical`, so a palette change lands in that file first and reaches this block second. `Palette.shipped()` in `tidemark.identity.schemas` now declares those hexes, the four neutrals, and each ramp step once, and its `colors` property names every one of them, so the theme module reads them from there when it lands rather than restating the block above.
 
 `plt.rcParams.update(...)` is the source of truth for the theme, and `sns.set_palette(...)` only sets the categorical color cycle without touching typography or backgrounds, so matplotlib's rcParams remain the values every later seaborn call reads. A font missing on a reader's machine falls through the chain silently, so the figure the site embeds is the one rendered here and committed, and a re-render elsewhere is allowed to differ in typeface without counting as a reproducibility failure.
 

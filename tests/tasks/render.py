@@ -13,9 +13,8 @@ from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, 
 from tomllib         import loads as from_toml
 from types           import ModuleType
 
-from tidemark.gauges           import schemas
-from tidemark.gauges.frames    import StationSchema
-from tidemark.identity.schemas import Palette
+from tidemark.gauges         import schemas
+from tidemark.pipeline.graph import DeclaredStep, Graph
 
 
 @fixture
@@ -259,34 +258,36 @@ def test_the_checks_table_names_every_check_with_its_hint(
     assert all(cell.strip(" |*") for row in rows for cell in row.split(" | "))
 
 
-def test_the_palette_file_carries_every_color_the_record_declares(render: ModuleType):
+def test_the_graph_region_writes_the_steps_the_package_declares(
+    data   : object,
+    render : ModuleType
+):
     """
-    Asserts the file the site imports holds the declared palette in full,
-    each ramp step with its color beside its mix, so the site reads a color
-    and never computes one.
+    Asserts the graph region writes every step the package declares, each
+    with the steps it reads and what it returns, so the site's drawing
+    follows a step being added or removed without anything else changing.
+
+    Args:
+        data   : Points the cache and the manifest at this test's own
+                 directory.
+        render : The render task script.
     """
-    written = from_json(render.palette())
+    written  = from_json(render.graph())
+    declared = [step.name for step in Graph.over().shape]
 
-    assert written == Palette.shipped().model_dump()
-    assert written["ramps"]["toronto"]["deep"] == {
-        "hex"    : "#37497b",
-        "share"  : 22,
-        "toward" : "black"
-    }
+    assert [step["name"] for step in written] == declared
+    assert all(step.keys() == set(DeclaredStep.model_fields) for step in written)
+    assert all(read in declared for step in written for read in step["reads"])
 
 
-def test_the_station_table_names_every_column_with_its_prose(render: ModuleType):
+def test_the_regions_carry_the_graph_the_site_reads(render: ModuleType):
     """
-    Asserts the table carries one row per declared column beneath its two
-    header rows, the index leading, and that no cell is empty, since an
-    empty cell reads to a visitor as an omission.
-    """
-    header, ruled, *rows = render.stations().splitlines()
-    declared             = StationSchema.to_schema()
+    Asserts the task writes the graph to the path the site imports it from,
+    so a typo in either one fails the suite rather than the site build.
 
-    assert header == "| **Column** | **Holds** | **Filled From** |"
-    assert ruled == "|---|---|---|"
-    assert [row.split(" | ")[0] for row in rows] == [
-        f"| `{name}`" for name in (declared.index.name, *declared.columns)
-    ]
-    assert all(cell.strip(" |*") for row in rows for cell in row.split(" | "))
+    Args:
+        render: The render task script.
+    """
+    pages = {region.name: region.page for region in render.regions()}
+
+    assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")

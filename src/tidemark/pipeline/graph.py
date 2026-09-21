@@ -4,8 +4,7 @@ step is a Python function whose arguments name the earlier results it needs,
 and Hamilton reads those names to work out the order the steps run in.
 Hamilton calls each step a node, the steps together a graph, and the object
 that runs the graph a driver. `tidemark run` computes the steps, `tidemark
-cache` reports the results they have kept, and the `docs:draw` task draws
-them as `docs/pages/figures/pipeline.png`.
+cache` reports the results they have kept.
 
 Hamilton keeps each result under `.cache/hamilton/`, filed under a
 fingerprint of the code and inputs that produced it, so a rerun repeats
@@ -26,23 +25,25 @@ would catch it is itself read back rather than run. Pickling returns each
 column as the type the step produced.
 """
 
+from collections.abc          import Iterator
 from functools                import cached_property
 from hamilton.caching.adapter import CachingEventType
 from hamilton.driver          import Builder, Driver, Variable
-from hamilton.function_modifiers.validation import DATA_VALIDATOR_ORIGINAL_OUTPUT_TAG
-from importlib  import import_module
-from itertools  import chain
-from loguru     import logger
-from pathlib    import Path
-from pydantic   import BaseModel, Field
-from pygraphviz import AGraph
-from typing     import Self
+from hamilton.function_modifiers.validation import IS_DATA_VALIDATOR_TAG
+from hamilton.htypes import is_parallelizable_type
+from importlib       import import_module
+from inspect         import cleandoc
+from itertools       import chain
+from loguru          import logger
+from pandas          import DataFrame
+from pathlib         import Path
+from pydantic        import BaseModel, Field
+from typing          import Literal, Self, get_args, get_origin
 
-from tidemark.identity.schemas import Palette
-from tidemark.pipeline.config  import PipelineConfig
-from tidemark.storage.cache    import Store
+from tidemark.pipeline.config import PipelineConfig
+from tidemark.storage.cache   import Store
 
-COLORS = Palette.shipped().colors
+StepKind = Literal["object", "table"]
 
 
 class CachedStep(BaseModel, extra="ignore"):
@@ -80,6 +81,19 @@ class CachedStep(BaseModel, extra="ignore"):
         )
 
 
+class DeclaredStep(BaseModel, extra="forbid", frozen=True):
+    """
+    One step as the site's drawing of the analysis graph reads it, meaning
+    its name, what it returns, the steps it reads, and the sentence its
+    docstring opens on.
+    """
+
+    kind  : StepKind
+    name  : str
+    reads : tuple[str, ...]
+    says  : str
+
+
 class Graph(BaseModel, extra="forbid"):
     """
     The analysis steps Hamilton runs, the settings they read, and the cache
@@ -88,8 +102,8 @@ class Graph(BaseModel, extra="forbid"):
     `over` builds one from a `PipelineConfig` or from the default each
     setting declares, `declared` names every step it can compute, `compute`
     runs them, `cached` reports what the cache holds, `kept` narrows that to
-    the declared steps, and `draw` writes the steps and the order among them
-    as a PNG.
+    the declared steps, and `shape` describes the steps and the order among
+    them for the site to draw.
 
     A stage is held as the dotted name of the module declaring its steps
     rather than as the module itself, so every field is a value this model
@@ -146,9 +160,7 @@ class Graph(BaseModel, extra="forbid"):
         """
         variables  = self.variables
         validators = [
-            variable
-            for variable in variables
-            if DATA_VALIDATOR_ORIGINAL_OUTPUT_TAG in variable.tags
+            variable for variable in variables if IS_DATA_VALIDATOR_TAG in variable.tags
         ]
         hidden = {
             name
@@ -261,17 +273,59 @@ class Graph(BaseModel, extra="forbid"):
             f"Computed by the most recent run: {computed or 'nothing'}"
         ]
 
+    @property
+    def shape(self) -> list[DeclaredStep]:
+        """
+        Returns every step a reader can ask for, naming the steps it reads
+        and what it returns, which is what the site draws the analysis graph
+        from.
+
+        Hamilton adds a node holding a checked step's unchecked result and
+        another holding the outcome of the check, neither of which a reader
+        names, so a dependency running through them is followed until it
+        reaches a step `declared` holds. Nothing here is written down twice,
+        in that a step joins the drawing by being declared and leaves it by
+        being removed.
+        """
+        declared = self.declared
+        wanted   = set(declared)
+        holding  = {variable.name: variable for variable in self.variables}
+
+        def sources(name: str) -> Iterator[str]:
+
+            for dependency in holding[name].required_dependencies:
+                if dependency in wanted:
+                    yield dependency
+                elif dependency in holding:
+                    yield from sources(dependency)
+
+        read = {name: tuple(sorted(set(sources(name)))) for name in declared}
+
+        return [
+            DeclaredStep(
+                kind  = kind_of(holding[name]),
+                name  = name,
+                reads = read[name],
+                says  = summary_of(holding[name])
+            )
+            for name in sorted(declared)
+        ]
+
     @cached_property
     def variables(self) -> list[Variable]:
         """
-        Returns every node the driver declares, which `declared` and
-        `inputs` each read.
+        Returns every node the graph declares, which `declared` and `shape`
+        each read.
 
-        The list is read from the driver once and then kept, because
-        the driver is built once and the steps it holds cannot change
-        afterwards.
+        The nodes are read from a driver built without a cache, because
+        opening the metadata store writes a database, and naming the steps
+        is a question about the modules rather than about a run. The list
+        is read once and then kept, since the steps a module holds cannot
+        change afterwards.
         """
-        return self.driver.list_available_variables()
+        described = Builder().with_modules(*map(import_module, self.stages)).build()
+
+        return described.list_available_variables()
 
     def compute(self, *wanted: str) -> dict[str, object]:
         """
@@ -296,37 +350,6 @@ class Graph(BaseModel, extra="forbid"):
         """
         return Store.repository() / ".cache" / "hamilton"
 
-    def draw(self, path: Path) -> Path:
-        """
-        Draws the steps and the order among them as a PNG at `path`, and
-        returns `path`.
-
-        The drawing starts from the graph description that Hamilton's
-        display function returns and is laid out by the Graphviz libraries
-        that come inside the pygraphviz package. The `config` a step reads
-        is drawn as one box no matter how many steps read it, and the legend
-        is left off, since every box the drawing carries is a step or an
-        input to one.
-
-        Args:
-            path: The file the PNG is written to.
-        """
-        path.parent.mkdir(exist_ok=True, parents=True)
-        AGraph(
-            string = self.driver.display_all_functions(
-                custom_style_function = self.styled,
-                deduplicate_inputs    = True,
-                graphviz_kwargs       = {
-                    "edge_attr"  : {"color": COLORS["muted"]},
-                    "graph_attr" : {"bgcolor": COLORS["dark"]},
-                    "node_attr"  : {"fontcolor": COLORS["ground"]}
-                },
-                show_legend = False
-            ).source
-        ).draw(str(path), format="png", prog="dot")
-
-        return path
-
     @classmethod
     def over(cls, config: PipelineConfig | None = None, *stages: str) -> Self:
         """
@@ -342,26 +365,6 @@ class Graph(BaseModel, extra="forbid"):
         settings = config or PipelineConfig()
 
         return cls(config=settings, stages=stages) if stages else cls(config=settings)
-
-    @staticmethod
-    def styled(*, node: object, node_class: str) -> tuple[dict[str, str], None, None]:
-        """
-        Returns the Graphviz attributes each box in the drawing takes, which
-        are the project's primary against the light neutral of its palette.
-
-        Hamilton passes the node and the class it sorted that node into, and
-        reads back the attributes beside a legend name and a legend label,
-        neither of which the drawing carries.
-
-        Args:
-            node       : The node Hamilton is about to draw.
-            node_class : The class Hamilton sorted that node into.
-        """
-        return {
-            "color"     : COLORS["toronto"],
-            "fillcolor" : COLORS["toronto"],
-            "fontcolor" : COLORS["ground"]
-        }, None, None
 
     def unknown(self, *wanted: str) -> list[str]:
         """
@@ -386,3 +389,46 @@ class Graph(BaseModel, extra="forbid"):
             *missing,
             f"The graph declares {', '.join(declared)}"
         ] if missing else []
+
+
+def kind_of(variable: Variable) -> StepKind:
+    """
+    Returns what a step produces, read from its return annotation alone.
+
+    A step annotated as a frame returns a table, and a step returning
+    anything else returns an object. Whether a step reads any other step is
+    a separate question `reads` already answers.
+
+    Args:
+        variable: The node Hamilton holds for the step.
+    """
+    # A step computed once per item carries that item's type inside its own.
+    inner = get_args(variable.type)[0] if is_parallelizable_type(
+        variable.type
+    ) else variable.type
+
+    # A pandera frame annotated with its schema is a generic, whose origin is the frame.
+    returns = get_origin(inner) or inner
+
+    return "table" if isinstance(returns, type) and issubclass(
+        returns,
+        DataFrame
+    ) else "object"
+
+
+def summary_of(variable: Variable) -> str:
+    """
+    Returns the opening paragraph of a step's docstring as one line, which
+    is what the site's drawing shows for it, and an empty string for a node
+    Hamilton generated and no author wrote a docstring for.
+
+    The split is on the blank line the formatter leaves after the summary
+    rather than on a full stop, which an abbreviation inside the summary
+    would otherwise cut the line at.
+
+    Args:
+        variable: The node Hamilton holds for the step.
+    """
+    said = cleandoc(variable.documentation or "").partition("\n\n")[0]
+
+    return " ".join(said.split()).removesuffix(".")

@@ -3,7 +3,7 @@ Pins the graph's contract, covering where the cache lands, which steps a
 module declares, which of them a run computes, what a step naming `config`
 receives, how a rerun reads a frame back rather than computing it again,
 what the cache reports afterwards, how a frame outside its schema fails, and
-what the drawing writes.
+what the shape the site draws from holds.
 """
 
 import pandas as pd
@@ -12,10 +12,11 @@ from hamilton.data_quality.base import DataValidationError
 from importlib import import_module, reload
 from loguru    import logger
 from pathlib   import Path
-from pytest    import MonkeyPatch, fixture, mark, raises
+from pytest    import MonkeyPatch, fixture, mark, param, raises
+from types     import SimpleNamespace
 
 from tidemark.pipeline.config import PipelineConfig
-from tidemark.pipeline.graph  import CachedStep, Graph
+from tidemark.pipeline.graph  import CachedStep, Graph, summary_of
 from tidemark.storage.cache   import Store
 
 STAGES = "common.stages"
@@ -151,6 +152,21 @@ def test_a_rerun_recomputes_only_what_the_disabled_fetch_forces(config: Pipeline
     assert "saved_samples" not in recomputed
 
 
+def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineConfig):
+    """
+    Asserts each step brings its own opening paragraph, with the wrapping
+    closed up and the full stop dropped, so the drawing takes its words from
+    the package.
+    """
+    named = {step.name: step.says for step in Graph.over(config, STAGES).shape}
+
+    assert named["granules"] == (
+        "Returns one granule name per pass, standing in for a fetch whose "
+        "files sit under `data/`"
+    )
+    assert "\n" not in named["samples"]
+
+
 def test_a_step_delegating_to_a_helper_never_serves_a_stale_result(
     data        : Store,
     monkeypatch : MonkeyPatch,
@@ -207,6 +223,21 @@ def test_a_step_is_computed_again_when_any_setting_moves(data: Store):
 
     assert executed()                == []
     assert executed(radius_m = 4321) == ["samples_path"]
+
+
+def test_a_step_is_named_by_what_it_returns(config: PipelineConfig):
+    """
+    Asserts a step annotated as a frame is a table and a step returning
+    anything else is an object, each read from the annotation alone.
+
+    Whether a step reads any other step is left to `reads`, so a step
+    computing a path from the settings is not named for where it sits.
+    """
+    named = {step.name: step.kind for step in Graph.over(config, STAGES).shape}
+
+    assert named["samples"] == "table"
+    assert named["granules"] == "object"
+    assert named["samples_path"] == "object"
 
 
 def test_a_step_naming_config_receives_it(config: PipelineConfig):
@@ -275,30 +306,24 @@ def test_declared_leaves_out_the_nodes_the_check_adds(config: PipelineConfig):
     ]
 
 
-def test_draw_creates_the_directory_it_writes_into(
-    config   : PipelineConfig,
-    tmp_path : Path
-):
+def test_describing_the_graph_opens_no_cache(monkeypatch: MonkeyPatch, tmp_path: Path):
     """
-    Asserts that the drawing creates a missing parent directory rather than
-    raising, so a fresh clone draws the figure before `docs/pages/figures/`
-    holds one.
+    Asserts reading the shape writes nothing, because naming the steps is
+    a question about the modules rather than about a run, and the `--check`
+    pass of the render task promises to write nothing.
+
+    Args:
+        monkeypatch : Points the cache at a directory of this test's own.
+        tmp_path    : The directory the cache would land in.
     """
-    drawn = Graph(config=config, stages=()).draw(tmp_path / "absent" / "graph.png")
+    monkeypatch.setattr(
+        Graph,
+        "destination",
+        classmethod(lambda cls: tmp_path / "hamilton")
+    )
+    Graph.over(None, STAGES).shape
 
-    assert drawn.is_file()
-
-
-def test_draw_writes_the_steps_as_a_png(config: PipelineConfig, tmp_path: Path):
-    """
-    Asserts that the drawing writes a PNG of the steps the graph declares,
-    laying Hamilton's own description out through the Graphviz libraries
-    pygraphviz's wheel carries rather than a system install.
-    """
-    drawn = Graph.over(config, STAGES).draw(tmp_path / "figures" / "pipeline.png")
-
-    assert drawn.is_file()
-    assert drawn.read_bytes().startswith(b"\x89PNG")
+    assert list(tmp_path.rglob("*")) == []
 
 
 def test_save_to_parquet_writes_the_frame_under_data(config: PipelineConfig):
@@ -392,16 +417,83 @@ def test_the_settings_reach_the_graph_as_one_input(config: PipelineConfig):
     assert inputs == {"config"}
 
 
-def test_unknown_names_each_step_the_graph_does_not_declare(config: PipelineConfig):
+def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
     """
-    Asserts that a name the graph declares no step for is reported and a
-    name it does declare is not, which is what `tidemark run` prints before
-    it refuses to compute.
+    Asserts the steps come back sorted by name rather than in the order
+    Hamilton holds its nodes, which a release of Hamilton is free to change
+    and which decides where the site seats the first layer.
+    """
+    shape = Graph.over(config, STAGES).shape
+
+    assert [step.name for step in shape] == sorted(step.name for step in shape)
+
+
+@mark.parametrize(
+    ("documentation", "expected"),
+    [
+        param(
+            "Returns a frame per pass, i.e. one per granule.",
+            "Returns a frame per pass, i.e. one per granule",
+            id = "an abbreviation inside the summary"
+        ),
+        param(
+            "Returns the rows.\n\nAnd a second paragraph nobody asked for.",
+            "Returns the rows",
+            id = "a second paragraph"
+        ),
+        param(
+            "Returns one thing.\nWrapped onto a second line.",
+            "Returns one thing. Wrapped onto a second line",
+            id = "a summary the formatter wrapped"
+        ),
+        param(None, "", id="a node no author wrote a docstring for")
+    ]
+)
+def test_a_summary_is_cut_at_the_paragraph_rather_than_the_full_stop(
+    documentation : str | None,
+    expected      : str
+):
+    """
+    Asserts the summary is cut at the blank line the formatter leaves rather
+    than at the first full stop, which an abbreviation inside the sentence
+    would otherwise cut it at.
+
+    Args:
+        documentation : The docstring Hamilton holds for the node.
+        expected      : The line the drawing shows for it.
+    """
+    assert summary_of(SimpleNamespace(documentation=documentation)) == expected
+
+
+def test_the_shape_names_each_step_and_what_it_reads(config: PipelineConfig):
+    """
+    Asserts the shape holds every step a reader can ask for and no other
+    node, resolving a dependency that runs through the nodes Hamilton adds
+    around a checked step until it reaches a step a reader names.
     """
     graph = Graph.over(config, STAGES)
+    shape = graph.shape
+    named = {step.name: step for step in shape}
 
-    assert graph.unknown("granules") == []
-    assert graph.unknown("granules", "nope") == [
-        "nope is not a step this graph declares",
-        "The graph declares granules, saved_samples, samples, samples_path"
+    assert sorted(named) == sorted(graph.declared)
+    assert named["samples"].reads == ("granules",)
+    assert named["granules"].reads == ()
+    assert all(read in named for step in shape for read in step.reads)
+
+
+def test_the_shipped_graph_draws_its_own_steps(data: Store):
+    """
+    Asserts the steps the package ships reach the shape, so the site's
+    drawing follows the package rather than a list kept beside it.
+
+    Args:
+        data: Points the cache and the manifest at this test's own
+              directory.
+    """
+    shape = Graph.over().shape
+
+    assert [step.name for step in shape] == [
+        "anchors", "catalog", "stations", "targets"
     ]
+    assert {step.name for step in shape if not step.reads} == {"catalog"}
+    assert all(step.reads == ("catalog",) for step in shape if step.name != "catalog")

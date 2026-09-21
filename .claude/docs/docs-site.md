@@ -64,6 +64,8 @@ The theme under `docs/.vitepress/theme/` extends the default theme and replaces 
 |---|---|
 | `src/tidemark/identity/schemas.py` | Holds the `Palette` record, whose `shipped()` declares every hue, every neutral, and each ramp step as its color beside the mix that produces it, the one place a color is written down, as the Pydantic record a figure reads directly |
 | `lib/shared/palette.json` | The same palette as `docs:render` writes it for the site, never edited by hand, which `repo:audit` holds to the declaration |
+| `lib/shared/stations.json` | Every gauge the catalog carries, written by `docs:render` for the map, never edited by hand |
+| `lib/shared/graph.json` | The analysis graph as `Graph.shape` describes it, written by `docs:render` for the drawing on the methods page, never edited by hand |
 | `lib/shared/palette.ts` | Imports that file and returns the palette as CSS custom properties named `--tm-<name>`, computing no color of its own, while `tests/shared/palette.test.ts` holds each ramp step's color to its recorded mix through culori's oklch interpolation |
 | `lib/config/stylesheets.ts` | Serves each generated stylesheet as a virtual module, the palette as `virtual:tidemark-palette.css` and the recorder's marks and motion as `virtual:tidemark-recorder.css`, so both join the hashed stylesheet rather than repeating in every page's head |
 | `theme/styles/tokens.css` | Sets the default theme's own `--vp-*` variables from the palette under both color schemes, which is the whole of the theming, since the default theme reads every color and face from those variables |

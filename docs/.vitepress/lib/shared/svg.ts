@@ -24,6 +24,34 @@ export function fmt(value: Value): string {
   return Object.is(rounded, -0) ? '0' : String(rounded)
 }
 
+/**
+ * Turns the corners of a path with a small arc, so an angle reads as one taken
+ * deliberately. A corner with no room for an arc on either leg stays sharp.
+ *
+ * Args:
+ *   points : The corners the path turns, in order.
+ *   radius : How wide an arc a corner takes where both its legs allow one.
+ */
+export function eased(points: readonly Point[], radius: number): string {
+  const at      = (point: Point) => `${fmt(point[0])} ${fmt(point[1])}`
+  const corners = points.slice(1, -1).map((turn, index) => {
+    const [fromX, fromY] = points[index]!
+    const [ontoX, ontoY] = points[index + 2]!
+    const into           = Math.hypot(turn[0] - fromX, turn[1] - fromY)
+    const away           = Math.hypot(ontoX - turn[0], ontoY - turn[1])
+    const reach          = Math.min(radius, into / 2, away / 2)
+
+    if (reach < 1.5) return `L${at(turn)}`
+
+    const back = [(turn[0] - fromX) / into * reach, (turn[1] - fromY) / into * reach] as const
+    const on   = [(ontoX - turn[0]) / away * reach, (ontoY - turn[1]) / away * reach] as const
+    return `L${at([turn[0] - back[0], turn[1] - back[1]])}`
+         + `Q${at(turn)} ${at([turn[0] + on[0], turn[1] + on[1]])}`
+  })
+
+  return [`M${at(points[0]!)}`, ...corners, `L${at(points.at(-1)!)}`].join('')
+}
+
 export function range(from: number, to: number, step: number): number[] {
   const count = Math.floor((to - from) / step + 1e-9) + 1
   return Array.from({ length: Math.max(count, 0) }, (_, index) => from + index * step)

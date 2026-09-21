@@ -19,7 +19,6 @@ dependencies    = [
     "pandera",
     "pydantic",
     "pydantic-settings",
-    "pygraphviz",
     "pyjwt",
     "requests"
 ]

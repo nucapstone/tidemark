@@ -13,8 +13,9 @@ The regions rendered today are the station table's columns
 from `StationSchema`, the service records from every record in
 `tidemark.gauges.schemas` that no other record extends, and the
 checks `mise doctor project` runs from the `[doctor.checks]` tables of
-`.mise/config.toml`. One file is written whole, the palette the site reads,
-from `Palette.shipped()`.
+`.mise/config.toml`. Three files are written whole, the palette from
+`Palette.shipped()`, the gauge positions from the catalog, and the analysis
+graph the site draws from `Graph.shape`.
 """
 
 from argparse        import ArgumentParser
@@ -32,6 +33,7 @@ from tidemark.gauges           import schemas
 from tidemark.gauges.catalog   import Catalog
 from tidemark.gauges.frames    import StationSchema
 from tidemark.identity.schemas import Palette
+from tidemark.pipeline.graph   import Graph
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -160,6 +162,23 @@ def checks() -> str:
             for name, check in config["doctor"]["checks"].items()
         ]
     )
+
+
+def graph() -> str:
+    """
+    Returns the analysis graph as the JSON the site draws it from, holding
+    each step a reader can ask for, the steps it reads, what it returns, and
+    the sentence its docstring opens on.
+
+    The drawing therefore follows the package rather than a list kept
+    beside it, so a step added to a stage module reaches the site and a step
+    removed leaves it.
+    """
+    return to_json(
+        [step.model_dump() for step in Graph.over().shape],
+        indent    = 2,
+        sort_keys = True
+    ) + "\n"
 
 
 def kind(schema: dict) -> str:
@@ -336,6 +355,11 @@ def regions() -> list[Region]:
     and the function that renders it.
     """
     return [
+        Document(
+            name     = "graph",
+            page     = Path("docs/.vitepress/lib/shared/graph.json"),
+            rendered = graph
+        ),
         Document(
             name     = "palette",
             page     = Path("docs/.vitepress/lib/shared/palette.json"),

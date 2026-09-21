@@ -39,11 +39,9 @@ Each section answers one kind of question, and the table names the page that ope
 
 Each step of the analysis is a Python function whose arguments name the earlier results it needs, and [Apache Hamilton](https://hamilton.apache.org/) reads those names to work out which step has to run before which. `tidemark run` computes them together, and Hamilton keeps a copy of every result, so a rerun repeats only a step whose code or inputs changed and reuses the rest as they stand.
 
-The steps in place today read the station catalog and separate the two kinds of gauge the comparison treats differently, which [Gauges and Gaps](sources/coverage.md) explains. Each table a step returns is checked against a schema naming the columns it carries and the values each one accepts, which is why the drawing shows a check between the table a step computed and the table the next step reads.
+The steps in place today read the station catalog and separate the two kinds of gauge the comparison treats differently, which [Gauges and Gaps](sources/coverage.md) explains. Each table a step returns is checked against a schema naming the columns it carries and the values each one accepts, so a table that breaks its schema stops the run at the step that computed it rather than several steps later.
 
-![The station catalog feeding the two gauge tables the comparison reads, each table checked against its schema before the next step takes it.](figures/pipeline.png)
-
-[The Analysis Graph](methods/graph.md) takes each part of this in full, covering how a step is declared, what a rerun repeats and what it computes again, where every analytic choice is written down, and how the drawing is kept in step with the code.
+[The Analysis Graph](methods/graph.md) takes each part of this in full, covering how a step is declared, what a rerun repeats and what it computes again, and where every analytic choice is written down.
 
 ## The Team
 

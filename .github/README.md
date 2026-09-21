@@ -92,8 +92,6 @@ Every setting the analysis depends on is written once in `src/tidemark/pipeline/
 tidemark run targets
 ```
 
-`mise run docs:draw` draws the steps and the order among them as `docs/pages/figures/pipeline.png`, which the [front page](../docs/pages/index.md) carries, so the drawing is redrawn whenever a step is added.
-
 ---
 
 ## 🪸 Layout
