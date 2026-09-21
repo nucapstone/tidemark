@@ -1,6 +1,6 @@
 # Plotting Conventions
 
-Every matplotlib and seaborn figure in *Tidemark* keeps to the conventions below, so a chart reads as clearly as well-formatted code and the stakeholder or a peer interprets it from the site page without the surrounding prose. The figure a function writes to `docs/figures/` is the figure the site and the report embed. The palette and the type stack come from `visual-identity.md`, and the theme below is written down here until `src/tidemark/figures/` lands with the first figure and becomes the one place it lives.
+Every matplotlib and seaborn figure in *Tidemark* keeps to the conventions below, so a chart reads as clearly as well-formatted code and the stakeholder or a peer interprets it from the site page without the surrounding prose. The figure a function writes to `docs/pages/figures/` is the figure the site and the report embed. The palette and the type stack come from `visual-identity.md`, and the theme below is written down here until `src/tidemark/figures/` lands with the first figure and becomes the one place it lives.
 
 ## Library Choice
 
@@ -8,6 +8,10 @@ Every matplotlib and seaborn figure in *Tidemark* keeps to the conventions below
 |---|---|
 | seaborn on top of matplotlib | A statistical plot, because seaborn's defaults handle styling, palettes, and scaling without ceremony |
 | Raw matplotlib | A chart type seaborn lacks, such as custom subplots, a dual axis, manual annotation, or a time series with reference lines at the pass instants |
+
+## Sharing the Drawings’ Voice
+
+A figure carrying a measured result and a schematic explaining an idea sit on the same pages, so the figure adopts the chrome the schematics already set at `visual-identity.md` → The Tide Recorder. Axes take the rails and their ladder of ticks, a series takes the trace’s weight and color, a satellite reading takes the open ring, and an uncertainty takes the bar. What separates them is the claim rather than the look, so a figure states its source in the sentence before it and a schematic says plainly that it draws no result.
 
 ## Chart Theme
 
@@ -65,7 +69,7 @@ plt.rcParams.update({
 sns.set_palette([PALETTE[name] for name in ("toronto", "cashmere", "celadon", "ube", "chambray", "seacaller")])
 ```
 
-The eight hexes in `PALETTE` are the categorical colors `visual-identity.md` declares under its role tokens, where `toronto` is `primary`, `cashmere` is `secondary`, `celadon` is `success`, `chambray` is `cool`, `ube` is `violet`, `seacaller` is `teal`, `eureka` is `warning`, and `apricot` is `critical`, so a palette change lands in that file first and reaches this block second.
+The eight hexes in `PALETTE` are the categorical colors `visual-identity.md` declares under its role tokens, where `toronto` is `primary`, `cashmere` is `secondary`, `celadon` is `success`, `chambray` is `cool`, `ube` is `violet`, `seacaller` is `teal`, `eureka` is `warning`, and `apricot` is `critical`, so a palette change lands in that file first and reaches this block second. `Palette.shipped()` in `tidemark.identity.schemas` now declares those hexes, the four neutrals, and each ramp step once, and its `colors` property names every one of them, so the theme module reads them from there when it lands rather than restating the block above.
 
 `plt.rcParams.update(...)` is the source of truth for the theme, and `sns.set_palette(...)` only sets the categorical color cycle without touching typography or backgrounds, so matplotlib's rcParams remain the values every later seaborn call reads. A font missing on a reader's machine falls through the chain silently, so the figure the site embeds is the one rendered here and committed, and a re-render elsewhere is allowed to differ in typeface without counting as a reproducibility failure.
 
@@ -110,7 +114,7 @@ def save_chart(fig, path: Path, *, h_pad: float = 1.08):
 
     Args:
         fig   : Matplotlib figure to lay out and save.
-        path  : Destination under `docs/figures/`, whose parent is created on demand.
+        path  : Destination under `docs/pages/figures/`, whose parent is created on demand.
         h_pad : Vertical row padding passed to `fig.tight_layout`, where
                 multi-row subplot grids typically need `2` or higher.
     """
@@ -123,7 +127,7 @@ def save_chart(fig, path: Path, *, h_pad: float = 1.08):
 | **Every Chart** | **Call** |
 |---|---|
 | Sets its title, axis labels, and legend text in serif, leaving tick values in sans-serif | *`apply_serif(ax, title=..., ...)`* |
-| Ends by laying out, saving under `docs/figures/`, and closing | *`save_chart(fig, Path("docs/figures") / "portland_pass_matchup.png")`* |
+| Ends by laying out, saving under `docs/pages/figures/`, and closing | *`save_chart(fig, Path("docs/pages/figures") / "portland_pass_matchup.png")`* |
 | With a multi-row grid, pads the rows | *`save_chart(fig, path, h_pad=2.5)`* |
 
 `bbox_inches="tight"` is what keeps axis labels from being cropped, and closing the figure keeps a builder that draws several charts from holding every one open.
@@ -139,7 +143,7 @@ for text in grid.legend.get_texts():
     text.set_fontfamily("serif")
 grid.legend.get_title().set_fontfamily("serif")
 
-save_chart(grid.figure, Path("docs/figures") / "residuals_by_station.png")
+save_chart(grid.figure, Path("docs/pages/figures") / "residuals_by_station.png")
 ```
 
 ## Chart-Type Selection
@@ -172,7 +176,7 @@ for ax, station in zip(axes.flat, stations):
     sns.histplot(residuals_df.loc[residuals_df["station"] == station, "residual_m"], ax=ax, kde=True)
     apply_serif(ax, title=station)
 
-save_chart(fig, Path("docs/figures") / "residual_histograms.png", h_pad=2.5)
+save_chart(fig, Path("docs/pages/figures") / "residual_histograms.png", h_pad=2.5)
 ```
 
 ## Titles, Labels, and Units
@@ -205,7 +209,7 @@ Never annotate every point, because an annotation on every point leaves no point
 
 ## Embedding on the Site
 
-Each figure is committed under `docs/figures/` at a name that starts with its subject (*`portland_pass_matchup.png`, `residuals_by_station.png`*), and a page embeds it with the HTML form so the width can be set:
+Each figure is committed under `docs/pages/figures/` at a name that starts with its subject (*`portland_pass_matchup.png`, `residuals_by_station.png`*), and a page embeds it with the HTML form so the width can be set:
 
 ```markdown
 <img src="figures/portland_pass_matchup.png" width=600>

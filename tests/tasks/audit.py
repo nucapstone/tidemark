@@ -3,15 +3,13 @@ Pins that each repository audit check can still fail, running it over a
 scratch copy of the files it reads with one of them drifted.
 """
 
-from collections.abc import Callable
-from common.files    import rewritten
-from pathlib         import Path
-from pytest          import Config, fixture, mark, param
-from re              import subn
-from shutil          import copy, copytree
-from types           import ModuleType
-
-from tidemark.docs.pages import Page, Tasks
+from collections.abc   import Callable
+from pathlib           import Path
+from pytest            import Config, MonkeyPatch, fixture, mark, param
+from pytest_subprocess import FakeProcess
+from re                import subn
+from shutil            import copy, copytree
+from types             import ModuleType
 
 
 @fixture
@@ -23,27 +21,23 @@ def audit(load_task: Callable[[str], ModuleType]) -> ModuleType:
 
 
 @fixture
-def tree(pytestconfig: Config, trusted: Path) -> Path:
+def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path:
     """
-    Copies every file the audit reads into the temporary directory the
-    `trusted` fixture entered, taking each reference page on its own rather
-    than the whole of `docs/`.
-
-    Returns:
-        That directory.
+    Copies every file the audit reads into a scratch directory, marks the
+    directory trusted for mise, and enters it.
     """
     root = pytestconfig.rootpath
     for name in (".github", ".mise/tasks"):
-        copytree(root / name, trusted / name)
+        copytree(root / name, tmp_path / name)
     for name in ("CITATION.cff", "LICENSE.md", "pyproject.toml"):
-        copy(root / name, trusted)
-    copy(root / ".mise" / "config.toml", trusted / ".mise")
-
-    for page in Page.every():
-        (trusted / page.relative).parent.mkdir(exist_ok=True, parents=True)
-        copy(root / page.relative, trusted / page.relative)
-
-    return trusted
+        copy(root / name, tmp_path)
+    for name in ("config.toml", "mise.lock"):
+        copy(root / ".mise" / name, tmp_path / ".mise")
+    (tmp_path / "docs").mkdir()
+    copy(root / "docs" / "package.json", tmp_path / "docs")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
+    return tmp_path
 
 
 @mark.parametrize(
@@ -65,6 +59,31 @@ def tree(pytestconfig: Config, trusted: Path) -> Path:
             "CITATION.cff license",
             id = "parity-citation-license"
         ),
+        param(
+            "parity",
+            ".github/README.md",
+            r"badge/dynamic/json\?url=[^&]+",
+            "badge/dynamic/json?url=https://example.invalid/coverage.json",
+            "Coverage badge",
+            id = "parity-coverage-badge"
+        ),
+        param(
+            "parity",
+            ".github/README.md",
+            r"docs\.svg[^\n]*\]\(\S+?\)",
+            "docs.svg)![Docs](https://example.invalid/)",
+            "Docs badge",
+            id = "parity-docs-badge"
+        ),
+        param(
+            "parity",
+            "pyproject.toml",
+            r'Documentation = "\S+"',
+            'Documentation = "https://example.invalid/"',
+            "Documentation",
+            id = "parity-documentation-url"
+        ),
+
         param(
             "parity",
             ".mise/tasks/gha/summarize.py",
@@ -127,6 +146,38 @@ def tree(pytestconfig: Config, trusted: Path) -> Path:
             id = "summaries-action"
         ),
         param(
+            "kits",
+            ".github/workflows/site.yml",
+            r"lychee bun node",
+            "lychee bun",
+            "jobs install tool subsets no 🌊 Warm job saves",
+            id = "kits-subset-unsaved"
+        ),
+        param(
+            "kits",
+            ".github/workflows/warm.yml",
+            r"tools : python uv\n",
+            "tools : python\n",
+            "🌊 Warm saves tool subsets no job installs",
+            id = "kits-subset-unread"
+        ),
+        param(
+            "locked",
+            ".mise/mise.lock",
+            r'\[tools\.uv\."platforms\.linux-x64"\]\n(?:.+\n)+',
+            "",
+            ".mise/mise.lock locks no checksum and url for uv on linux-x64",
+            id = "locked-platform-dropped"
+        ),
+        param(
+            "locked",
+            ".mise/config.toml",
+            r'\nuv(\s+)= "[^"]+"',
+            r'\nuv\1= "0.0.0"',
+            ".mise/mise.lock locks no uv at 0.0.0",
+            id = "locked-version-unlocked"
+        ),
+        param(
             "manifests",
             ".github/actions/provision/action.yml",
             r"    - name : Install",
@@ -135,20 +186,92 @@ def tree(pytestconfig: Config, trusted: Path) -> Path:
             id = "manifests-anchor"
         ),
         param(
+            "parity",
+            "docs/package.json",
+            r'"vitest"(\s+): "[^"]+"',
+            r'"vitest"\1: "0.0.0"',
+            "@vitest/coverage-v8 ↔ vitest",
+            id = "parity-coverage-provider"
+        ),
+        param(
+            "parity",
+            "docs/package.json",
+            r'"culori"(\s+): "',
+            r'"culori"\1: "^',
+            "docs/package.json pins no exact version for culori",
+            id = "parity-site-range"
+        ),
+        param(
+            "parity",
+            ".mise/config.toml",
+            r'node(\s+)= "\d+',
+            r'node\1= "1',
+            "@types/node ↔ .mise/config.toml node",
+            id = "parity-node-types"
+        ),
+        param(
+            "parity",
+            "pyproject.toml",
+            r'required-version(\s+)= "==[^"]+"',
+            r'required-version\1= "==0.0.0"',
+            "required-version ↔ .mise/config.toml uv",
+            id = "parity-uv-version"
+        ),
+        param(
+            "parity",
+            "pyproject.toml",
+            r'"pluggy==',
+            '"pluggy>=',
+            "pyproject.toml constrains no exact version of pluggy",
+            id = "parity-build-constraint-range"
+        ),
+        param(
+            "provisions",
+            ".github/workflows/pages.yml",
+            r"with : \{ caches: bun \}",
+            "with : { cache: bun }",
+            "passes the provisioning action undeclared inputs: ['cache']",
+            id = "provisions-input-undeclared"
+        ),
+        param(
+            "provisions",
+            ".github/workflows/warm.yml",
+            r"      - docs/bun\.lock\n",
+            "",
+            "the push filter omits files a cache key hashes: ['docs/bun.lock']",
+            id = "provisions-keyed-file-unwatched"
+        ),
+        param(
+            "rows",
+            ".github/workflows/site.yml",
+            r" +- command : mise run site:cruft\n +name +: \S+ \w+\n",
+            "",
+            "repo:ci depends on tasks no row runs: ['site:cruft']",
+            id = "rows-dropped-from-the-matrix"
+        ),
+        param(
+            "rows",
+            ".mise/tasks/repo/ci",
+            r'#MISE   "site:lint",\n',
+            "",
+            "a row runs tasks repo:ci does not depend on: ['site:lint']",
+            id = "rows-dropped-from-the-sweep"
+        ),
+        param(
             "syncs",
             ".mise/tasks/py/test",
             r"uv run --exact --locked",
             "uv run --locked",
-            "runs uv without --exact --locked or --exact --script",
+            "runs uv without --exact --locked as its first arguments",
             id = "syncs-inexact"
         ),
         param(
             "syncs",
             ".mise/tasks/gha/summarize.py",
-            r"uv run --exact --script",
-            "uv run --script",
-            "runs uv without --exact --locked or --exact --script",
-            id = "syncs-script-inexact"
+            r"uv run --exact --locked --script",
+            "uv run --exact --script",
+            "runs uv without --exact --locked as its first arguments",
+            id = "syncs-script-unlocked"
         ),
         param(
             "syncs",
@@ -157,6 +280,54 @@ def tree(pytestconfig: Config, trusted: Path) -> Path:
             "uv run python -m drafts.lint",
             "the drafts:lint task runs uv without --exact --locked",
             id = "syncs-inline-task-inexact"
+        ),
+        param(
+            "syncs",
+            ".mise/tasks/site/install",
+            r"bun install --frozen-lockfile",
+            "bun install",
+            "installs through bun without --frozen-lockfile or --lockfile-only",
+            id = "syncs-bun-unfrozen"
+        ),
+        param(
+            "syncs",
+            ".mise/tasks/site/build",
+            r"node_modules/\.bin/vitepress",
+            "bunx --no-install vitepress",
+            "runs a tool through bunx rather than from node_modules/.bin",
+            id = "syncs-bunx"
+        ),
+        param(
+            "syncs",
+            ".mise/tasks/lock/check",
+            r" --frozen-lockfile",
+            "",
+            "installs through bun without --frozen-lockfile or --lockfile-only",
+            id = "syncs-bun-unfrozen-inside-a-substitution"
+        ),
+        param(
+            "syncs",
+            ".mise/tasks/site/test",
+            r"node_modules/\.bin/vitest",
+            "  exec bunx vitest",
+            "runs a tool through bunx rather than from node_modules/.bin",
+            id = "syncs-bunx-indented-behind-exec"
+        ),
+        param(
+            "syncs",
+            ".mise/tasks/site/install",
+            r"bun install --frozen-lockfile --ignore-scripts",
+            "cd docs && bun install",
+            "installs through bun without --frozen-lockfile or --lockfile-only",
+            id = "syncs-bun-chained-after-a-cd"
+        ),
+        param(
+            "syncs",
+            ".mise/tasks/py/test",
+            r"uv run --exact --locked",
+            "  uv run",
+            "runs uv without --exact --locked as its first arguments",
+            id = "syncs-indented"
         ),
         param(
             "syncs",
@@ -173,22 +344,6 @@ def tree(pytestconfig: Config, trusted: Path) -> Path:
             'alias       = "test"',
             "is used by multiple tasks",
             id = "tasks-alias-shared"
-        ),
-        param(
-            "pages",
-            "docs/tasks.md",
-            r"Run the full local CI sweep",
-            "Run the entire local CI sweep",
-            "the generated block is stale",
-            id = "pages-drifted"
-        ),
-        param(
-            "pages",
-            "docs/commands.md",
-            r"<!-- /tidemark-commands -->",
-            "<!-- rendered -->",
-            "carries no <!-- tidemark-commands -->",
-            id = "pages-unpaired"
         )
     ]
 )
@@ -213,24 +368,6 @@ def test_drift_fails_its_check(
     assert message in "\n".join(getattr(audit, check)())
 
 
-def test_a_drifted_page_is_annotated_to_its_opening_marker(
-    audit : ModuleType,
-    tree  : Path
-):
-    """
-    Asserts that the annotation a drifted page earns names the file and the
-    line its opening marker sits on, which is what puts the finding beside
-    the block in a pull request.
-    """
-    rewritten(
-        tree / "docs/tasks.md",
-        after  = "Run it",
-        before = "Run the full local CI sweep"
-    )
-
-    assert f"file=docs/tasks.md,line={Tasks().line}" in "\n".join(audit.pages())
-
-
 def test_gate_audits_a_yaml_workflow(audit: ModuleType, tree: Path):
     """
     Asserts that the audit reads a workflow whose file ends in `.yaml`,
@@ -246,13 +383,43 @@ def test_gate_audits_a_yaml_workflow(audit: ModuleType, tree: Path):
     assert "ends on no gate job" in "\n".join(audit.gate())
 
 
-def test_pages_read_as_current_on_an_untouched_tree(audit: ModuleType, tree: Path):
+@mark.parametrize(
+    "answer, message",
+    [
+        param(
+            {"stdout": "::error file=docs/pages/index.md::drifted\n-stale\n"},
+            "::error file=docs/pages/index.md::drifted",
+            id = "drift-the-task-annotates"
+        ),
+        param(
+            {
+                "stderr": "Traceback (most recent call last):\n"
+                "ValueError: no single ordered pair of stations markers\n"
+            },
+            "::error::ValueError: no single ordered pair of stations markers",
+            id = "failure-read-from-the-last-line-of-standard-error"
+        ),
+        param(
+            {},
+            "::error::docs:render --check failed and printed nothing",
+            id = "silent-failure"
+        )
+    ]
+)
+def test_renders_reports_what_the_render_task_said(
+    answer  : dict[str, str],
+    audit   : ModuleType,
+    fp      : FakeProcess,
+    message : str
+):
     """
-    Asserts that both reference pages hold what their generators render over
-    a scratch copy of the repository, so the drift cases above fail for the
-    reason each one names rather than because the copy renders differently.
+    Asserts a failed `docs:render --check` reaches the audit as the task's
+    own annotation where it printed one, and otherwise as what it wrote to
+    standard error, so a broken page is never reported as drift.
     """
-    assert list(audit.pages()) == []
+    fp.register(["mise", "run", "docs:render", "--check"], returncode=1, **answer)
+
+    assert list(audit.renders()) == [message]
 
 
 def test_syncs_passes_an_inline_task_that_invokes_no_uv(

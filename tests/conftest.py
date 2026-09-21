@@ -7,8 +7,7 @@ network call, `checkout` returns the root the hooks resolve a written file
 against, `data` points a `Store` at a directory the test owns, `load_task`
 imports a task script as a module, `scratch` returns a directory outside
 every checkout, `shipped` points `stations.csv` at a copy the test owns,
-`snapshot` pins an expected output as a plain file under `fixtures/`,
-`trusted` enters a temporary directory and marks it trusted for mise, and
+`snapshot` pins an expected output as a plain file under `fixtures/`, and
 `workspace` points the hooks' parent-level rules at a directory the test
 owns.
 
@@ -200,28 +199,6 @@ def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
     Routes every snapshot through the plain-file extension.
     """
     return snapshot.use_extension(PlainFile)
-
-
-@fixture
-def trusted(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
-    """
-    Enters `tmp_path`, marks it trusted for mise, and roots `Store` there.
-
-    The autouse `environment` fixture points `HOME` at an empty directory,
-    so mise stops counting the developer's own `~/.config/mise/config.toml`
-    as its global config, meets it again on the path it walks up from a
-    worktree, and stops there rather than rendering anything. Entering
-    `tmp_path` starts that walk outside the developer's home directory, so
-    it never meets that file.
-
-    Returns:
-        That directory.
-    """
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
-    monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
-
-    return tmp_path
 
 
 @fixture

@@ -1,0 +1,128 @@
+{
+  "colors": {
+    "apricot": "#e8876f",
+    "apricot-ink": "#bb6c58",
+    "cashmere": "#e3c3a3",
+    "celadon": "#8cc5a3",
+    "celadon-ink": "#4c6d59",
+    "chambray": "#7db3e0",
+    "dark": "#1a1a1a",
+    "dark-lift": "#232323",
+    "dark-sink": "#0e0e0e",
+    "eureka": "#e8c840",
+    "grid": "#535353",
+    "ground": "#f2f1ee",
+    "ground-lift": "#f8f8f6",
+    "muted": "#999999",
+    "muted-ink": "#848484",
+    "seacaller": "#4b8488",
+    "seacaller-lift": "#78a2a5",
+    "toronto": "#5069ad",
+    "toronto-deep": "#37497b",
+    "toronto-mid": "#7c91c4",
+    "toronto-night": "#1f2a4b",
+    "toronto-pale": "#9babd3",
+    "ube": "#8a80cb",
+    "ube-ink": "#5a5387",
+    "ube-lift": "#9e97d5"
+  },
+  "hues": {
+    "apricot": "#e8876f",
+    "cashmere": "#e3c3a3",
+    "celadon": "#8cc5a3",
+    "chambray": "#7db3e0",
+    "eureka": "#e8c840",
+    "seacaller": "#4b8488",
+    "toronto": "#5069ad",
+    "ube": "#8a80cb"
+  },
+  "neutrals": {
+    "dark": "#1a1a1a",
+    "grid": "#535353",
+    "ground": "#f2f1ee",
+    "muted": "#999999"
+  },
+  "ramps": {
+    "apricot": {
+      "ink": {
+        "hex": "#bb6c58",
+        "share": 15,
+        "toward": "black"
+      }
+    },
+    "celadon": {
+      "ink": {
+        "hex": "#4c6d59",
+        "share": 35,
+        "toward": "black"
+      }
+    },
+    "dark": {
+      "lift": {
+        "hex": "#232323",
+        "share": 5,
+        "toward": "white"
+      },
+      "sink": {
+        "hex": "#0e0e0e",
+        "share": 25,
+        "toward": "black"
+      }
+    },
+    "ground": {
+      "lift": {
+        "hex": "#f8f8f6",
+        "share": 50,
+        "toward": "white"
+      }
+    },
+    "muted": {
+      "ink": {
+        "hex": "#848484",
+        "share": 10,
+        "toward": "black"
+      }
+    },
+    "seacaller": {
+      "lift": {
+        "hex": "#78a2a5",
+        "share": 25,
+        "toward": "white"
+      }
+    },
+    "toronto": {
+      "deep": {
+        "hex": "#37497b",
+        "share": 22,
+        "toward": "black"
+      },
+      "mid": {
+        "hex": "#7c91c4",
+        "share": 27,
+        "toward": "white"
+      },
+      "night": {
+        "hex": "#1f2a4b",
+        "share": 45,
+        "toward": "black"
+      },
+      "pale": {
+        "hex": "#9babd3",
+        "share": 45,
+        "toward": "white"
+      }
+    },
+    "ube": {
+      "ink": {
+        "hex": "#5a5387",
+        "share": 26,
+        "toward": "black"
+      },
+      "lift": {
+        "hex": "#9e97d5",
+        "share": 18,
+        "toward": "white"
+      }
+    }
+  }
+}

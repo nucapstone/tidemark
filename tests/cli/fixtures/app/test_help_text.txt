@@ -11,9 +11,6 @@ surface heights against Maine's tide gauge records.
 │              directory in git.                                               │
 │ login        Logs in to NASA Earthdata, or names the source that already     │
 │              supplies a login.                                               │
-│ render       Rewrites the generated block on each reference page under       │
-│              docs/, meaning the page that names every tidemark subcommand    │
-│              and the page that names every mise task.                        │
 │ --help (-h)  Display this message and exit.                                  │
 │ --version    Display application version.                                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯

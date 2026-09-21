@@ -8,6 +8,12 @@ env:
 
 on:
   pull_request:
+    paths:
+      - '**'
+      - '!docs/.vitepress/**'
+      - '!docs/assets/**'
+      - '!docs/pages/**'
+      - '!docs/public/**'
 
   workflow_dispatch:
 
@@ -18,6 +24,7 @@ concurrency:
 jobs:
   check:
     name            : ${{ matrix.name }}
+    env             : { CACHES: "${{ matrix.caches }}", TOOLS: "${{ matrix.tools }}" }
     runs-on         : &ubuntu ubuntu-latest
     timeout-minutes : &timeout 15
 
@@ -26,23 +33,27 @@ jobs:
 
       matrix:
         include:
-          - command : mise run lock:check
+          - caches  : bun
+            command : mise run lock:check
             name    : 🪝 Lockfile
           - command : mise run repo:audit
             name    : 🦈 Audit
+            tools   : &package-tools python uv
           - command : mise run py:check
             name    : 🪻 Prose
+            tools   : *package-tools
           - command : mise run py:coverage
             name    : 🤿 Suite
+            tools   : *package-tools
 
     steps:
       - &checkout
         name : Check out repository
         uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - &provision
-        name : Provision the toolchain
+      - name : Provision the tools and caches the job reads
         uses : ./.github/actions/provision
+        with : { caches: "${{ env.CACHES }}", tools: "${{ env.TOOLS }}" }
 
       - name : ${{ matrix.command }}
         run  : ${{ matrix.command }}
@@ -57,7 +68,9 @@ jobs:
     steps:
       - *checkout
 
-      - *provision
+      - name : Provision the tools the summary reads
+        uses : ./.github/actions/provision
+        with : { tools: *package-tools }
 
       - name : Summarize and gate
         env  : { NEEDS: "${{ toJSON(needs) }}" }

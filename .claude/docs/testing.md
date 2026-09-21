@@ -22,8 +22,8 @@ A research repository leans on the property-based, snapshot, and regression kind
 | **Path** | **Holds** |
 |---|---|
 | `tests/conftest.py` | The Hypothesis profiles, the autouse isolation fixture, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, and the shared fixtures listed under The Shared Fixtures below |
-| `tests/<subpackage>/<module>.py` | One module per module under test, mirroring `src/tidemark/` and named with no `test_` prefix, so `tests/cli/app.py`, `tests/docs/pages.py`, `tests/gauges/schemas.py`, and `tests/storage/cache.py` today and `tests/geodesy/datums.py` when that stage lands |
-| `tests/common/` | The helpers a test module imports, on the import path through `[tool.pytest].pythonpath`, meaning `common/hooks.py` holding the repository root the hooks resolve and the `Payload` record that builds one payload per hook event and routes it to its hook, `common/cli.py` holding `CliRun` and `invoke`, `common/files.py` holding the substitution a test makes in a file the code under test reads, and `common/services.py` holding the responses each station-catalog service answers with, so a test exercises the real request path offline and poses a malformed answer as easily as a well-formed one |
+| `tests/<subpackage>/<module>.py` | One module per module under test, mirroring `src/tidemark/` and named with no `test_` prefix, so `tests/cli/app.py`, `tests/gauges/schemas.py`, `tests/identity/schemas.py`, and `tests/storage/cache.py` today and `tests/geodesy/datums.py` when that stage lands |
+| `tests/common/` | The helpers a test module imports, on the import path through `[tool.pytest].pythonpath`, meaning `common/hooks.py` holding the repository root the hooks resolve and the `Payload` record that builds one payload per hook event and routes it to its hook, `common/cli.py` holding `CliRun` and `invoke`, and `common/services.py` holding the responses each station-catalog service answers with, so a test exercises the real request path offline and poses a malformed answer as easily as a well-formed one |
 | `tests/hooks/<module>.py` | One module per module under `.claude/hooks/`, pinning the verdict each payload must produce, with `paths.py` covering how the path model resolves its own root, the workspace, the entry, and the worktree beside it that holds a written file, `advice.py` proving every advisory and denial the table declares is reachable, and `settings.py` running the routing script end to end through `/bin/sh` |
 | `tests/<subpackage>/fixtures/<module>/` | The syrupy snapshots, one plain `.txt` file per test named after it, committed and reviewed as diffs |
 | `tests/<subpackage>/fixtures/` | The small committed inputs an integration test reads, landing with the first data issue, each cleansed of anything the stakeholder has not cleared and small enough that a reviewer can read it. They sit at the subpackage's own level so a snapshot directory named for a module never collides with one (*`tests/gauges/fixtures/one-week-of-portland.csv` beside `tests/gauges/fixtures/schemas/`*) |
@@ -79,6 +79,21 @@ A hook test pins the verdict a payload must produce, and `tests/hooks/advice.py`
 ## Task Scripts
 
 A task under `.mise/tasks/` sits outside `[tool.coverage.run].source`, and CI runs it on every pull request while the audit's `tasks` check validates its definition, so a task that crashes already fails a visible row. A pytest case therefore covers only what a run cannot show, meaning one case per audit check proving the check can still fail and the verdict a gate job exits with, since a check that stops failing or a status that flips passes without a visible symptom. Any logic a task needs beyond that moves into `src/tidemark/`, where coverage measures it, leaving the task a thin wrapper.
+
+## The Site's Suite
+
+The TypeScript under `docs/.vitepress/` has a suite of its own, because coverage.py cannot measure it, and the `🥽 Vitest` row gates it the way the `🤿 Suite` row gates the package. `.claude/docs/typescript-style.md` → Test Tree sets how a case is written, and the table below is what runs it.
+
+| **Piece** | **Where** | **What It Does** |
+|---|---|---|
+| Vitest | `docs/.vitepress/vitest.config.ts` | Collects `docs/.vitepress/tests/**/*.test.ts`, restores every mock and stubbed variable after each case, writes a snapshot beside its test file rather than under a directory named for the tool, and under GitHub Actions adds the reporter that annotates a failing line |
+| Coverage | The same file | Vitest's v8 provider over `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, failing below **95%** on statements, branches, functions, or lines, with the lcov and HTML reports under `.cache/coverage/site` |
+| `tests/checkout.ts` | The suite's root | The `checkout` fixture, a scratch repository a case fills with the files it names, which a module under `lib/` then reads through the `import.meta.url` it is handed |
+| The palette plugin | The same configuration | Serves `virtual:tidemark-palette.css` to the suite as it does to the build, so a test importing the theme resolves the stylesheet the theme imports |
+
+- The published total the README's badge reads still measures the package and the hooks alone, and pooling the site's coverage into it belongs to the frontend milestone
+- A theme test mocks `vitepress/theme-without-fonts`, because the default theme imports virtual modules only a VitePress build provides, so the suite pins what the theme adds and the `🪚 Build` row proves the real theme loads
+- The suite needs no DOM today, since nothing under `theme/` is a Vue single-file component yet, and the first one brings `@vue/test-utils` and a DOM implementation with it as an environment change that waits for the user's go-ahead
 
 ## Marks
 

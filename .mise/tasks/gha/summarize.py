@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --exact --script
+#!/usr/bin/env -S uv run --exact --locked --script
 # MISE description = "Render a workflow step summary and exit with its gate verdict"
 # /// script
 # dependencies    = ["jinja2==3.1.6"]
@@ -11,8 +11,10 @@ one Jinja template per workflow from `.github/scripts/summaries/`.
 The one argument names the template, and the script renders it against
 `NEEDS`, the workflow's `needs` context read as JSON, so a summary can name
 any output a job it waited on declares. The script exits nonzero when any
-of those jobs ended in anything other than success, and each summary renders
-into `$GITHUB_STEP_SUMMARY` when it is set and to stdout otherwise.
+of those jobs ended in anything other than success, since each workflow's
+own `paths` filter decides whether it runs at all rather than skipping a job
+once it has. Each summary renders into `$GITHUB_STEP_SUMMARY` when it is set
+and to stdout otherwise.
 """
 
 from argparse   import ArgumentParser

@@ -22,17 +22,25 @@ from typing            import Annotated, ClassVar, Self
 Retired = Annotated[date | None, BeforeValidator(lambda given: given or None)]
 
 
-class CoopsEntry(BaseModel, extra="ignore"):
+class CoopsEntry(BaseModel, extra="ignore", use_attribute_docstrings=True):
     """
     One station in the CO-OPS listing, which reports only the stations NOAA
     still operates.
     """
 
-    identifier : str        = Field(validation_alias="id")
-    state      : str | None = None
+    identifier: str = Field(validation_alias="id")
+    """
+    The station id NOAA files this gauge under, which the listing spells `id`.
+    """
+
+    state: str | None = None
+    """
+    The two-letter state code the listing carries, which is absent where the
+    listing files none.
+    """
 
 
-class Fetched(BaseModel, extra="ignore"):
+class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
     """
     A record that one request to a public service returns.
 
@@ -132,15 +140,18 @@ class Fetched(BaseModel, extra="ignore"):
         return response.json()
 
 
-class HohonuSensor(BaseModel, extra="ignore"):
+class HohonuSensor(BaseModel, extra="ignore", use_attribute_docstrings=True):
     """
     One water level sensor the Hohonu dashboard lists against a gauge.
     """
 
     sensor_type: str
+    """
+    How this sensor measures the water, in the dashboard's own wording.
+    """
 
 
-class Positioned(BaseModel, extra="ignore"):
+class Positioned(BaseModel, extra="ignore", use_attribute_docstrings=True):
     """
     A record naming where its gauge sits.
 
@@ -149,8 +160,15 @@ class Positioned(BaseModel, extra="ignore"):
     is the order every pair in this package takes, which is longitude first.
     """
 
-    latitude  : float
-    longitude : float
+    latitude: float
+    """
+    Where the gauge sits in degrees north.
+    """
+
+    longitude: float
+    """
+    Where the gauge sits in degrees east and negative west of Greenwich.
+    """
 
     @property
     def position(self) -> tuple[float, float]:
@@ -184,6 +202,9 @@ class CoopsRoster(Fetched):
     service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi"
 
     stations: list[CoopsEntry]
+    """
+    Every water level station the listing returned, with one entry for each.
+    """
 
     @property
     def maine(self) -> list[str]:
@@ -221,13 +242,33 @@ class CoopsStation(Fetched, Positioned):
 
     service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi"
 
-    identifier : str     = Field(validation_alias=AliasPath("stations", 0, "id"))
-    latitude   : float   = Field(validation_alias=AliasPath("stations", 0, "lat"))
-    longitude  : float   = Field(validation_alias=AliasPath("stations", 0, "lng"))
-    name       : str     = Field(validation_alias=AliasPath("stations", 0, "name"))
-    retired    : Retired = Field(
+    identifier: str = Field(validation_alias=AliasPath("stations", 0, "id"))
+    """
+    The station id NOAA files this gauge under, read from the first entry of
+    the response's `stations` list.
+    """
+
+    latitude: float = Field(validation_alias=AliasPath("stations", 0, "lat"))
+    """
+    Where the station sits in degrees north, which the response spells `lat`.
+    """
+
+    longitude: float = Field(validation_alias=AliasPath("stations", 0, "lng"))
+    """
+    Where the station sits in degrees east, which the response spells `lng`.
+    """
+
+    name: str = Field(validation_alias=AliasPath("stations", 0, "name"))
+    """
+    The place the station sits, as NOAA names it.
+    """
+
+    retired: Retired = Field(
         validation_alias = AliasPath("stations", 0, "details", "removed")
     )
+    """
+    The date NOAA removed the station, which stays empty while it operates.
+    """
 
     @property
     def key(self) -> str:
@@ -286,11 +327,35 @@ class ErddapDataset(Positioned):
     of them.
     """
 
-    institution : str
-    title       : str
-    identifier  : str   = Field(validation_alias="datasetID")
-    latitude    : float = Field(validation_alias="minLatitude")
-    longitude   : float = Field(validation_alias="minLongitude")
+    institution: str
+    """
+    The organization the server's listing names for the dataset, which the
+    catalog records as the gauge's operator.
+    """
+
+    title: str
+    """
+    The dataset's title, from which the record reads the gauge's place name
+    and, together with the id, its state.
+    """
+
+    identifier: str = Field(validation_alias="datasetID")
+    """
+    The dataset id the server files this gauge under, which the listing
+    spells `datasetID`.
+    """
+
+    latitude: float = Field(validation_alias="minLatitude")
+    """
+    Where the gauge sits in degrees north, which the listing spells
+    `minLatitude`.
+    """
+
+    longitude: float = Field(validation_alias="minLongitude")
+    """
+    Where the gauge sits in degrees east, which the listing spells
+    `minLongitude`.
+    """
 
     @property
     def anchor(self) -> bool:
@@ -410,7 +475,15 @@ class ErddapVariables(Fetched):
     columns: list[str] = Field(
         validation_alias = AliasPath("table", "columnNames")
     )
+    """
+    The column names of the information table, read from `table.columnNames`.
+    """
+
     rows: list[list[str]] = Field(validation_alias=AliasPath("table", "rows"))
+    """
+    Every row of the information table, each a list of cells in the order
+    `columns` gives.
+    """
 
     @property
     def datum(self) -> str | None:
@@ -454,9 +527,17 @@ class HohonuStation(Fetched, Positioned):
     latitude: float = Field(
         validation_alias = AliasPath("props", "pageProps", "station", "latitude")
     )
+    """
+    Where the gauge sits in degrees north, read from the embedded page data.
+    """
+
     longitude: float = Field(
         validation_alias = AliasPath("props", "pageProps", "station", "longitude")
     )
+    """
+    Where the gauge sits in degrees east, read from the embedded page data.
+    """
+
     sensors: list[HohonuSensor] = Field(
         validation_alias = AliasPath(
             "props",
@@ -465,6 +546,10 @@ class HohonuStation(Fetched, Positioned):
             "installation_sensors"
         )
     )
+    """
+    Every sensor installed at the gauge, which the page data spells
+    `installation_sensors`.
+    """
 
     @property
     def sensed(self) -> str | None:
@@ -526,6 +611,9 @@ class ErddapCatalog(Fetched):
     service: ClassVar[str] = "https://data.neracoos.org/erddap"
 
     datasets: list[ErddapDataset]
+    """
+    Every dataset the `allDatasets` table returned, with one entry for each.
+    """
 
     @property
     def maine(self) -> list[ErddapDataset]:

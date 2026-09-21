@@ -28,7 +28,7 @@ type(scope): concise description of the change
 ```
 
 - Types are `feat`, `fix`, `refactor`, `chore`, `docs`, or `test`
-- Scopes are the package module the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`*), or `cli`, `docs`, `build`, or `tests`, matching `.github/CONTRIBUTING.md` → Committing
+- Scopes are the package module the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `identity`*), or `cli`, `docs`, `build`, or `tests`, matching `.github/CONTRIBUTING.md` → Committing
 - Title stays lowercase after the prefix, encompassing and descriptive
 - Scope is optional when the change is cross-cutting or does not fit a single domain
 - Body is a hyphenated list of thematic changes, each opening with a capitalized imperative verb (*"Add", "Wire", "Fetch", "Plot", "Pin"*) rather than the present-tense narration used in PR bodies. The capital-first rule yields only when the bullet's head is a backticked identifier whose natural casing is lowercase (*a bullet opening with `gh issue develop`, `uv lock`, or a snake-case symbol name stays lowercase*) or another token whose lowercase form is non-negotiable. The exception is rare in practice. Include as many bullets as necessary, and prefer more granular bullets over one sprawling one. Strive for **~15 words per bullet**, where each backticked code reference counts toward the budget the same as a word, long enough to be specific and short enough to scan at a glance
@@ -42,7 +42,7 @@ type(scope): concise description of the change
 
 - Inside this skill's own sequence, never use `git -C` and never chain the git commands with `&&`, so `cd` into the worktree first and run `git add`, `git commit`, and `git push` as separate sequential commands whose status is read one at a time, whereas the worktree recipes in `.claude/docs/git-workflow.md` carry `-C .bare` by design
 - Always pass the commit message through a single-quoted HEREDOC (*`-m "$(cat <<'EOF' ... EOF)"`*), even for title-only commits. Never pass the message inline with `git commit -m "..."`, because a double-quoted shell string treats backticks as command substitution and any backtick in the title or body (*`` `load_station` ``, `` `DataFrame` ``, file paths, type names*) would trigger an injection or silently strip to empty. The HEREDOC's `'EOF'` quoting preserves backticks literally
-- Never stage a file under `data/`, a notebook, a credential, or a scratch file, per `.claude/docs/reproducibility.md`, and read the untracked list for a figure under `docs/figures/` a page embeds, because the figure sits untracked until it is added
+- Never stage a file under `data/`, a notebook, a credential, or a scratch file, per `.claude/docs/reproducibility.md`, and read the untracked list for a figure under `docs/pages/figures/` a page embeds, because the figure sits untracked until it is added
 - Never add a `Co-Authored-By` line to the commit message
 - Never run `git push` without explicit user request
 

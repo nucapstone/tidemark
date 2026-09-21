@@ -23,7 +23,7 @@ The Quickstart in `.github/README.md` covers installing mise, the pinned interpr
 | **Convention** | **Rule** |
 |---|---|
 | Diagnostics | `mise doctor project` runs the checks that `.mise/config.toml` declares under `[doctor.checks]`, which the Quickstart in `.github/README.md` describes. A stage that later needs something else from the machine, such as the geoid grid the datum transform will read, adds its own check under `[doctor.checks]` in the same pull request as the code that reads it, and describes what the check confirms in the Quickstart's paragraph on `mise doctor project`. No workflow runs these checks, because a runner holds no NASA Earthdata login, and a check that reaches a live service would fail a pull request whenever that service is down |
-| Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so every cache sits under that one directory, covering `.cache/pytest`, `.cache/coverage`, `.cache/prose`, `.cache/pycache`, `.cache/hypothesis`, and `.cache/ledger` today |
+| Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so every cache sits under that one directory, covering `.cache/pytest`, `.cache/coverage`, `.cache/prose`, `.cache/pycache`, `.cache/hypothesis`, and `.cache/ledger` for the package, and `.cache/bun`, `.cache/vitepress`, and `.cache/vitest` for the site |
 | Environment | Every command runs through its mise task or `mise x --`, which applies the `[env]` block, so `uv` builds `.venv` from `uv.lock` on the interpreter mise pins |
 | Data | Nothing under `data/` is committed and no credential enters the repository, with the README's Data section naming each source's directory and what `mise run data:clean` removes |
 | Agent tooling | `.claude/` is tracked, so a clone carries the project instructions, the skills, and the hook modules that check each editing tool call. A plain clone provisions nothing further for them, in that `uv sync` installs the parsing libraries they read as part of the dev group, `[tool.pytest].pythonpath` reaches them without an install, and `mise test` and `mise check` cover them beside the rest of the tree. A bare clone takes one step more, `mise run workspace:link`, which links a worktree's `hooks`, `settings.json`, and `skills` into the directory holding every worktree so a session started there reads them, and the `workspace` check reports when nothing is linked there or when the worktree it named is gone |
@@ -72,7 +72,7 @@ type(scope): concise description
 | **Part** | **Rule** |
 |---|---|
 | Type | `feat`, `fix`, `refactor`, `chore`, `docs`, or `test` |
-| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`*) |
+| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `identity`*) |
 | Title | Lowercase after the prefix, encompassing and descriptive |
 | Body | One hyphen bullet per thematic change, opening on a capitalized imperative verb unless it opens on a backticked identifier, near fifteen words counting a backticked token as one, never hand-wrapped |
 | One bullet | Folds into a stronger title instead of standing alone |
@@ -145,21 +145,43 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 ## ⛵ Checks Every Pull Request Runs
 
-`mise ci` runs locally the same checks `🌊 CI` runs on every pull request, one row apiece, and the `⚓ All Clear` gate that the branch ruleset requires passes only when every row does.
+`mise ci` runs locally the same checks a pull request runs, one row apiece, split across `🌊 CI` for the package and `🌊 Site` for the frontend. Each workflow ends on the `⚓ All Clear` gate the branch ruleset requires, which passes only when every row of that run does. Each also carries the path filter its own rows read, so a pull request touching only the site's content starts no `🌊 CI` run and one touching nothing the site reads starts no `🌊 Site` run, while every pull request still fires one of the two.
 
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
-| `🪝 Lockfile` | `mise lockfile` | `uv.lock` and `.mise/mise.lock` match their manifests |
-| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the task tree, and the rendered reference pages, each check named in the audit task's own report |
+| `🪝 Lockfile` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, and `docs/bun.lock` match their manifests |
+| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the task tree, the flags that hold every install to its lockfile, and the tables the pages render from the package's own declarations, each check named in the audit task's own report |
 | `🪻 Prose` | `mise check` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml` |
-| `⚓ All Clear` | | The gate, rendering the run summary and failing when any row failed |
+| `🪚 Build` | `mise build` | VitePress renders every page under `docs/`, failing on a link between pages that leads nowhere |
+| `🧽 Lint` | `mise run site:lint` | Oxlint reports no finding in the site's TypeScript |
+| `🚩 Types` | `mise typecheck` | `tsc` reports no type error in the site's TypeScript |
+| `🥽 Vitest` | `mise run site:coverage` | The site's suite passes under coverage, which stays at or above **95%** on statements, branches, functions, and lines |
+| `🪣 Cruft` | `mise cruft` | knip reports no unused file, export, or dependency in the site and no import cycle |
+| `⛓️ Links` | `mise links` | Every link, asset, and heading fragment in the built site names a file or a heading the build wrote |
+| `⚓ All Clear` | | The gate both `🌊 CI` and `🌊 Site` end on, rendering that run's summary and failing when any of its rows failed |
 
-After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version.
+After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version, whereas one lands in `docs/package.json` at an exact version, which `docs/bunfig.toml` sets as Bun's default.
 
-Every row above begins by installing the pinned interpreter and `uv` and then building the environment from `uv.lock`, which takes a few seconds on each row. GitHub Actions can keep those downloads in a cache between runs, but a run restores only a cache that its own branch or `main` saved. A cache saved by one pull request would therefore never be restored by another.
+The site's tools install only from `docs/bun.lock`. Every site task runs its tool from `docs/node_modules/.bin`, so a tool the lockfile lacks stops the task with an error rather than being downloaded at its newest release, and the `🦈 Audit` row fails a task that runs `bunx` instead.
 
-The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a merge that changes the setup action under `.github/actions/`, the workflow itself, the tool pins in `.mise/config.toml`, their checksums in `.mise/mise.lock`, `pyproject.toml`, or `uv.lock`. Each run performs the same full sweep as `mise ci` and then saves the installed tools, the packages `uv` downloaded, and the formatter's cache. Every later pull request restores that copy without saving anything of its own.
+Every row above begins by installing the pinned tools and then building the environment from `uv.lock`, which takes a few seconds on each row. GitHub Actions can keep those downloads in a cache between runs, but a run restores only a cache that its own branch or `main` saved. A cache saved by one pull request would therefore never be restored by another.
+
+The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a merge that changes the setup action under `.github/actions/`, the workflow itself, the tool pins in `.mise/config.toml`, their checksums in `.mise/mise.lock`, or `docs/bun.lock`. Each run installs the tools and the site's packages and then saves them, beside one smaller copy of the tools for the package's rows and one for the site's. The Python packages are not cached, because uv downloads pre-built wheels about as fast as a cache restores them. Every later pull request restores only the copies its rows read, without saving anything of its own.
+
+---
+
+## 🏝️ Previewing the Site
+
+No branch gets a deployed preview. The `🌊 Pages` workflow builds and deploys only on a push to `main`, and the `github-pages` environment accepts a deployment from `main` alone, so a run dispatched from a branch builds the site and then stops at the deploy step. A reviewer who wants to see a change before it merges reads it locally.
+
+| **Command** | **What It Gives You** |
+|---|---|
+| `mise dev` | *The site at the address it prints, reloading each page as the file behind it is edited* |
+| `mise build` | *The same render the deploy runs, written to `docs/.vitepress/dist`* |
+| `mise links` | *Every link, asset, and heading fragment in that render checked against the files the build wrote* |
+
+The dev server reads the pages under `docs/pages/` directly, so a page shows its edit without a rebuild, whereas `mise build` is what proves the render the workflow will publish. Run `mise build` before asking for review on a change to the theme or the configuration, since the dev server resolves a few things a production render does not.
 
 ---
 
@@ -198,7 +220,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | Integration | `pytest` over small fixtures committed beside the tests | *The stage modules, once a stage reads real granules and records* |
 | Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, and the NOAA CO-OPS API | *Marked `network`, run alone with `mise test -- -m network` before a release and deselected from every other run* |
 | End-to-end | The pipeline tasks from a fresh clone | *The tasks the README names, run before a release* |
-| Regression | The committed numbers and the figures under `docs/figures/` | *The snapshot files and the figures, compared once the first figure lands* |
+| Regression | The committed numbers and the figures under `docs/pages/figures/` | *The snapshot files and the figures, compared once the first figure lands* |
 
 | **Piece** | **Purpose** |
 |---|---|
@@ -217,7 +239,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict each workflow gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
 
-A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/figures/`, where the repository view renders it now and the Pages site renders it once the site's build joins the `🌊 Pages` workflow.
+A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/pages/figures/`, which the repository view and the published site both render.
 
 ---
 
@@ -234,6 +256,38 @@ A change carries its tests in the same pull request as the code, and a figure a 
 
 ---
 
+## 📚 Citing a Study
+
+When a sentence in an issue, a pull request, a comment, the README, or a page under `docs/` rests on a published study, it gets a footnote named after that study's key in `docs/references.bib`. Neither renderer shows the key itself, so two branches adding citations to one page never give a single label to two different studies. The definitions are written in the order their claims first appear, which keeps the source reading the way the page does, since GitHub and the published site both number a footnote from its first reference and neither one reads the order the definitions sit in. The footnote marker goes right after the claim, and its definition, written once per page, is the full citation:
+
+```markdown
+Against the water level gauges around the Severn Estuary, SWOT's water levels showed a root mean square difference of 0.14 m[^lichtman2025].
+
+[^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
+```
+
+The citation takes each part from the study's BibTeX entry:
+
+| **Part** | **Form** |
+|---|---|
+| Authors | `Surname` for one author, `Surname & Surname` for two, or `Surname et al.` for three or more |
+| Year | The year, followed by a period |
+| Title | Title case inside double quotes, followed by a period unless the title ends in its own question mark or exclamation mark |
+| Journal | Italics, with `Volume(Issue): Pages` or the article number, leaving out `(Issue)` where the entry has no `number` and writing a range of pages or of issues with an en dash (*`393–402` for the entry's `393--402`*), because GitHub and the published site both show two hyphens as they are |
+| Link | The DOI inside angle brackets, `<https://doi.org/…>`, which GitHub and the published site both turn into a link, as each does for a bare URL |
+
+A study is added to `docs/references.bib` only after someone on the team has read it in full and found that it can guide the method:
+
+1. Request the study's BibTeX from Crossref with `curl -sL -H "Accept: application/x-bibtex" https://doi.org/<doi>`.
+2. Save the entry in its alphabetical place under the key `<surname><year>`, built from the first author's surname in lowercase letters with accents, spaces, and punctuation removed (*`gomezenri2026` for Gómez-Enri*). A second study by the same first author in the same year adds a `b` to its key, and the key already in the file stays as it is, since issues, pull requests, and pages already cite it.
+3. Keep only the `author`, `title`, `journal`, `year`, `volume`, `number`, `pages`, and `doi` fields, written the way the entries already there write them.
+4. Write the title in title case, since Crossref returns some titles in sentence case.
+5. Take the page range or article number from the paper itself, since Crossref leaves `pages` out for some journals and gives the article's page count instead of its number for others.
+6. Add an `annote` explaining what the study did, how similar it is to *Tidemark*, and how much it can guide our method.
+7. Add a `priority` marking how strongly the study should shape the method, using the three values the JabRef reference manager defines for that field, `prio1` for high, `prio2` for medium, and `prio3` for low.
+
+---
+
 ## ⛴️ The Command Line
 
 `tidemark` is a [cyclopts](https://cyclopts.readthedocs.io/) app declared in `src/tidemark/cli/__init__.py`, and every pipeline stage lands as a subcommand in its own module under `cli/`:
@@ -241,7 +295,6 @@ A change carries its tests in the same pull request as the code, and a figure a 
 | **Rule** | **Shape** |
 |---|---|
 | Registration | A typed function the app registers by calling the decorator as a function (*`app.command(catalog)`*), whose docstring is its help text, so a subcommand module carries no decorator and stays importable on its own |
-| Name | One lowercase verb naming the operation (*`tidemark catalog`, `tidemark render`*), taking a noun argument where the verb needs one |
+| Name | One verb, then a noun (*`tidemark fetch swot`, `tidemark match passes`*) |
 | Parameters | Typed, with defaults, so the help lists each one with its type and the tokens it accepts |
 | Help | `--help` on the app and on every subcommand, and `--version` from the package metadata |
-| Reference | [The Command Line](../docs/commands.md) carries a section per subcommand rendered from that docstring, which `mise run docs:render` brings forward and the `🦈 Audit` row gates against drift |

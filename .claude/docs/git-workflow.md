@@ -58,7 +58,7 @@ Before the recipe runs, confirm on GitHub that the issue carries an assignee and
    git -C ~/Documents/Projects/tidemark/.bare worktree add -b 12/gauge-catalog ../worktrees/12-gauge-catalog origin/12/gauge-catalog
    ```
 
-4. Enter the worktree and create its environment with `mise x -- uv sync`, which builds it from `uv.lock` against the interpreter mise pins. `UV_PYTHON_PREFERENCE = "system"` in the `[env]` block of `.mise/config.toml` points uv at that interpreter only under mise, and a bare `uv sync` builds the environment on a uv-managed download instead:
+4. Enter the worktree and create its environment with `mise x -- uv sync`, which builds it from `uv.lock` against the interpreter mise pins. The `[tool.uv]` table in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never`, so uv builds on that interpreter or stops with an error, and `UV_LOCKED` in the `[env]` block of `.mise/config.toml` makes the sync refuse a `uv.lock` that lags the manifest rather than rewrite it:
 
    ```bash
    cd ~/Documents/Projects/tidemark/worktrees/12-gauge-catalog

@@ -2,7 +2,7 @@
 
 The rules below apply to comments inside Python source (*`#` and `"""..."""`*) and differ from the Markdown rules at `writing-style.md`. A comment is published prose whatever the register of the conversation that produced it, so the shorter set at `writing-style.md` → Talking to the User never reaches a docstring. A findings list proposing a comment is a message, whereas the comment it proposes is an artifact.
 
-## What a Reader Needs
+## The Bar for a Reader
 
 The repository is graded on whether a peer can reproduce its results six months from now and read the code that produced them, so the bar is:
 

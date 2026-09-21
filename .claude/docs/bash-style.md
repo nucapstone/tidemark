@@ -4,7 +4,7 @@ The conventions below cover the bash task scripts under `.mise/tasks/`, which mi
 
 The Python task scripts under `.mise/tasks/gha/` and `.mise/tasks/repo/` carry a `.py` suffix, which mise strips from the task name, so the formatter formats and lints them as source. They follow `.claude/docs/python-style.md` rather than this guide, keeping only the frontmatter rule below.
 
-## Where Bash Draws the Line
+## The Line Bash Draws
 
 - Bash forbids whitespace on either side of `=` in an assignment, so the `=` column the formatter builds across a run of Python assignments cannot exist across a run of plain bash assignments, and a `local` declaration follows the same rule
 - Leading whitespace that right-aligns the names is legal and is not used, because it reads as nesting at the top level and pads the name side rather than the operator side

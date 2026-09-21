@@ -1,4 +1,0 @@
-#!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Rewrite the generated block on each reference page under `docs/`"
-
-uv run --exact --locked tidemark render "$@"
