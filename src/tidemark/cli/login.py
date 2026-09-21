@@ -51,6 +51,9 @@ def expires_on(token: str) -> str:
     Returns the date the Earthdata `token` expires, read from the `exp`
     claim it carries.
 
+    `earthaccess` accepts whatever `EARTHDATA_TOKEN` holds as the login
+    without decoding it, so this is the only place a token's expiry is read.
+
     Skips the signature check, which Earthdata runs when a request carries
     the token, and sets `verify_exp` back on, since pyjwt turns every other
     check off along with the signature.
@@ -166,6 +169,7 @@ def login(*, check: bool = False) -> int | str:
             problem = f"The token in EARTHDATA_TOKEN is unusable ({error}), so replace "
             "it with a new token or unset it to log in through ~/.netrc."
         )
+    # `earthaccess` leaves its own `session.post` unguarded, so the error escapes.
     except RequestException as error:
         return refuse(
             problem = "NASA Earthdata could not be reached "
