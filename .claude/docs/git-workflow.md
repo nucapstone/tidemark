@@ -10,8 +10,9 @@ The recipes below are the executable procedure for the bare-clone-and-worktrees 
 | `worktrees/main/` | A worktree on `main`, materialized only when wanted, via `git -C .bare worktree add ../worktrees/main main` |
 | `worktrees/<issue>-<slug>/` | One worktree per issue branch `<issue>/<slug>`, dash-separated where the branch is slash-separated |
 | `worktrees/release-<version>/` | The worktree for the branch `release/<version>`, the dots preserved |
+| `.claude/` | The `hooks`, `settings.json`, and `skills` of one worktree, linked here by `mise run workspace:link` so a session started at this level reads them |
 
-The parent `tidemark/` directory is not itself a git repository. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute, so the clone and every build directory stay out of iCloud sync and a new worktree inherits the exclusion from its parent with no per-worktree step, whereas the parent-level `docs/` syncs because nothing in it is on GitHub. `.claude/` is tracked in the repository, so every worktree checks out its own copy and a session launched there reads the settings, hooks, and skills from that checkout.
+The parent `tidemark/` directory is not itself a git repository. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute, so the clone and every build directory stay out of iCloud sync and a new worktree inherits the exclusion from its parent with no per-worktree step, whereas the parent-level `docs/` syncs because nothing in it is on GitHub. `.claude/` is tracked in the repository, so every worktree checks out its own copy and a session launched there reads the settings, hooks, and skills from that checkout. A session launched at the parent reads them through the `.claude/` that `mise run workspace:link` links into it from one worktree, and `.claude/hooks/hook.sh` then resolves each payload against the checkout its `cwd` sits in.
 
 ## Documentation Ceremony
 
@@ -57,7 +58,7 @@ Before the recipe runs, confirm on GitHub that the issue carries an assignee and
    git -C ~/Documents/Projects/tidemark/.bare worktree add -b 12/gauge-catalog ../worktrees/12-gauge-catalog origin/12/gauge-catalog
    ```
 
-4. Enter the worktree and create its environment with `mise x -- uv sync`, which builds it from `uv.lock` against the interpreter mise pins. `UV_PYTHON_PREFERENCE = "system"` in the `[env]` block of `.mise/config.toml` points uv at that interpreter only under mise, and a bare `uv sync` builds the environment on a uv-managed download instead:
+4. Enter the worktree and create its environment with `mise x -- uv sync`, which builds it from `uv.lock` against the interpreter mise pins. The `[tool.uv]` table in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never`, so uv builds on that interpreter or stops with an error, and `UV_LOCKED` in the `[env]` block of `.mise/config.toml` makes the sync refuse a `uv.lock` that lags the manifest rather than rewrite it:
 
    ```bash
    cd ~/Documents/Projects/tidemark/worktrees/12-gauge-catalog
@@ -84,6 +85,8 @@ Removal runs through `/cleanup <issue>` at `.claude/skills/cleanup/`, which reso
 git -C ~/Documents/Projects/tidemark/.bare worktree remove ../worktrees/12-gauge-catalog
 git -C ~/Documents/Projects/tidemark/.bare branch -D 12/gauge-catalog
 ```
+
+Where the worktree removed is the one the level above links into, `mise run workspace:link` runs again from a surviving worktree, because the links left at the parent still name a checkout that is gone and the `workspace` check in `mise doctor project` fails until they are repointed.
 
 ## Resolving a Mid-Flight Main Merge
 

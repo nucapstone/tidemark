@@ -31,11 +31,12 @@ REPOSITORY = {
     "config"       : Payload.edit(ROOT / "pyproject.toml", "Edit"),
     "hooks"        : Payload.edit(ROOT / ".claude/settings.json", "Edit"),
     "instructions" : Payload.edit(ROOT / ".claude/CLAUDE.md", "Edit"),
-    "published"    : Payload.edit(ROOT / "docs/index.md", "Edit"),
+    "published"    : Payload.edit(ROOT / "docs/pages/index.md", "Edit"),
     "python"       : Payload.edit(ROOT / "src/tidemark/storage/cache.py", "Edit"),
     "session"      : Payload.session("startup"),
     "skill"        : Payload.skill("build"),
     "tasks"        : Payload.edit(ROOT / ".mise/tasks/py/test", "Edit"),
+    "typescript"   : Payload.edit(ROOT / "docs/.vitepress/config.ts", "Edit"),
     "workflows"    : Payload.edit(ROOT / ".github/workflows/ci.yml", "Edit")
 }
 DENIALS = {
@@ -68,7 +69,7 @@ def test_every_advisory_and_denial_has_a_reachability_case():
     Pins that the cases below cover every key the table declares, so a new
     advisory cannot land without a payload proving something produces it.
     """
-    covered = set(REPOSITORY) | set(ABOVE) | set(DENIALS)
+    covered = set(REPOSITORY) | set(ABOVE) | set(DENIALS) | {"entry"}
     assert covered == set(Advice.declared().context) | set(Advice.declared().deny)
 
 
@@ -139,6 +140,15 @@ def test_every_parent_level_advisory_is_reachable(
     clone's worktrees still produces that place's advisory.
     """
     assert key in Payload.edit(workspace / relative, "Edit").verdict().advice
+
+
+def test_the_entry_advisory_is_reachable(workspace: Path):
+    """
+    Pins that a session whose workspace carries no `.claude` still produces
+    the advisory naming what puts one there, the one advisory no path rule
+    and no tool call reaches.
+    """
+    assert "entry" in Payload.session("startup").verdict().advice
 
 
 @mark.parametrize(("key", "payload"), sorted(DENIALS.items()))

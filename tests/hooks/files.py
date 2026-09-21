@@ -49,7 +49,7 @@ from hooks.protocol import Verdict
             ("published",),
             id = "issue-template"
         ),
-        param("docs/index.md", ("published",), id="site-page"),
+        param("docs/pages/index.md", ("published",), id="site-page"),
         param("LICENSE.md", (), id="license"),
         param("src/tidemark/storage/cache.py", ("python",), id="package-module"),
         param("tests/storage/cache.py", ("python",), id="test-module"),
@@ -108,6 +108,42 @@ def test_files_adds_the_advisory_for_a_path_above_the_checkout(
     assert Payload.edit(workspace / relative, "Edit").verdict() == Verdict(
         advice = advice
     )
+
+
+def test_files_adds_nothing_for_a_path_beside_the_worktrees(workspace: Path):
+    """
+    Pins that a file sitting in the directory that holds the worktrees,
+    rather than inside one of them, takes no advisory, since it is in no
+    checkout and matches none of the rules the workspace declares.
+    """
+    assert Payload.edit(
+        workspace / "worktrees" / "README.md",
+        "Edit"
+    ).verdict() == Verdict()
+
+
+@mark.parametrize(
+    ("relative", "advice"),
+    [
+        param("pyproject.toml", ("config",), id="the-manifest"),
+        param("docs/index.md", ("published",), id="a-site-page"),
+        param("src/tidemark/storage/cache.py", ("python",), id="a-package-module")
+    ]
+)
+def test_files_matches_a_sibling_worktree_against_the_repository_rules(
+    advice    : tuple[str, ...],
+    relative  : str,
+    workspace : Path
+):
+    """
+    Pins that a file written into another worktree of the same bare clone
+    takes the advisory its place inside that worktree earns, under every
+    rule the repository declares rather than one of them.
+    """
+    assert Payload.edit(
+        workspace / "worktrees" / "28-other" / relative,
+        "Edit"
+    ).verdict() == Verdict(advice=advice)
 
 
 @mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])

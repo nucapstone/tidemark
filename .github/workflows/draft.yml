@@ -49,8 +49,9 @@ jobs:
     steps:
       - *checkout
 
-      - name : Provision the toolchain
+      - name : Provision the tools the summary reads
         uses : ./.github/actions/provision
+        with : { tools: python uv }
 
       - name : Summarize and gate
         env  : { NEEDS: "${{ toJSON(needs) }}" }

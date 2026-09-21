@@ -31,9 +31,9 @@ run         = "curl --fail --max-time 10 --output /dev/null --silent https://har
 timeout     = "15s"
 
 [doctor.checks.lockfile]
-description = "`uv.lock` resolves the dependencies `pyproject.toml` declares"
+description = "`uv.lock` and `docs/bun.lock` resolve what `pyproject.toml` and `docs/package.json` declare"
 hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest."
-run         = "uv lock --check"
+run         = "uv lock --check && bun install --cwd docs --dry-run --frozen-lockfile"
 timeout     = "30s"
 
 [doctor.checks.urs]
@@ -48,12 +48,18 @@ hint        = "Run `mise x -- uv sync`, which builds `.venv` on the interpreter 
 run         = '''test "$(.venv/bin/python -c "import sys; print(sys.base_prefix)")" = "$(python -c "import sys; print(sys.prefix)")"'''
 timeout     = "10s"
 
+[doctor.checks.workspace]
+description = "The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its settings, hooks, and skills from"
+hint        = "Run `mise run workspace:link` to link this checkout's settings, hooks, and skills into that directory."
+run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || test -d ../../.claude/skills'''
+timeout     = "5s"
+
 [env]
 HOOKS_STATE_DIR              = "{{config_root}}/.cache/ledger"
 HYPOTHESIS_STORAGE_DIRECTORY = "{{config_root}}/.cache/hypothesis"
 PROSE_CACHE_DIR              = "{{config_root}}/.cache/prose"
 PYTHONPYCACHEPREFIX          = "{{config_root}}/.cache/pycache"
-UV_PYTHON_PREFERENCE         = "system"
+UV_LOCKED                    = "1"
 
 [settings]
 auto_install       = false
@@ -73,7 +79,36 @@ quiet       = true
 raw         = true
 run         = "uv run --no-sync --quiet python -m hooks.route"
 
+[tasks."workspace:link"]
+description = "Link this checkout's settings, hooks, and skills into the directory holding every worktree"
+run         = '''
+trees=$(dirname "$MISE_PROJECT_ROOT")
+entry=$(dirname "$trees")/.claude
+
+test "$(basename "$trees")" = worktrees || {
+  echo "This checkout is not a worktree of a bare clone, so nothing sits above it to link into." >&2
+  exit 1
+}
+
+mkdir -p "$entry"
+for piece in hooks settings.json skills; do
+  test ! -d "$entry/$piece" || test -L "$entry/$piece" || {
+    echo "A $piece directory already sits in $entry, so move it aside before linking." >&2
+    exit 1
+  }
+
+  ln -sfn "$MISE_PROJECT_ROOT/.claude/$piece" "$entry/$piece"
+  echo "Linked $piece into $entry"
+done
+'''
+
+[tool_config]
+locked = true
+
 [tools]
-gh     = "2.101.0"
-python = "3.14.6"
-uv     = "0.12.13"
+"aqua:lycheeverse/lychee" = "0.24.2"
+bun                       = "1.4.2"
+gh                        = "2.101.0"
+node                      = "26.9.0"
+python                    = "3.14.6"
+uv                        = "0.12.13"

@@ -1,0 +1,14 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "cruft"
+#MISE depends     = ["site:install"]
+#MISE description = "Report the site's unused files, exports, and dependencies and its import cycles"
+#MISE dir         = "docs"
+
+node_modules/.bin/knip \
+  --config .vitepress/knip.ts \
+  --cycles \
+  --dependencies \
+  --exports \
+  --files \
+  --treat-config-hints-as-errors \
+  "$@"
