@@ -145,6 +145,8 @@ Every stage after the fetch is an [Apache Hamilton](https://hamilton.apache.org/
 
 Each fetched directory carries a `manifest.json` naming the request that produced it, so a changed box or variable list regenerates the directory rather than mixing two requests. A single Zarr store over the passes was weighed and set aside, because the consumers are point queries around gauges rather than array slices, and it would trade the per-pass provenance for a tenth of a second on an open that already takes two seconds.
 
+The drawing at `docs/pages/figures/pipeline.png` is the one committed file under `docs/` that no check holds to its source. `mise run docs:draw` pins `PYTHONHASHSEED`, so a redraw reproduces the committed bytes on one machine, whereas Graphviz sizes each box from the fonts installed where it runs, which leaves those bytes unproven between a laptop and the runner. Folding the drawing into `docs:render` as a `Document` was weighed and set aside on that ground, since `repo:audit` would then fail a pull request over an installed font rather than over a change to the steps.
+
 ## Data Access
 
 | **Source** | **Arrives Through** | **Credential** | **Lands Under** |

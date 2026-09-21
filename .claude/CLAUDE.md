@@ -384,12 +384,15 @@ Each worktree is the repository:
 │   │   │                         part of the station catalog comes from
 │   │   ├── related-work/         A section, an index.md overview beside one page per error source,
 │   │   │                         how other teams measured and worked around it
+│   │   ├── methods/              A section, an index.md overview beside graph.md, how the analysis
+│   │   │                         is computed and why each part of it is built that way
 │   │   ├── reference/            A section of lookup tables, an index.md overview beside
 │   │   │                         records.md, what each service's response carries
 │   │   ├── reproduce/            A section, an index.md overview beside clone.md, the path from a
 │   │   │                         clone to a machine ready to fetch
-│   │   └── figures/              The committed drawings the pages embed, each written by mise
-│   │                             figures and pinned by a snapshot
+│   │   └── figures/              The committed drawings the pages embed, the site's own written by
+│   │                             mise figures and pinned by a snapshot, and the analysis graph
+│   │                             written by docs:draw
 │   ├── package.json              The site's dependencies, each pinned to an exact version
 │   ├── bun.lock                  Locked resolution of the site's dependencies
 │   ├── bunfig.toml               Pins bun to exact installs that run no install script, and routes

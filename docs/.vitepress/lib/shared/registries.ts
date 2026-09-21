@@ -3,6 +3,7 @@ export const SECTIONS = [
   { label: 'Background',   slug: 'background'   },
   { label: 'Sources',      slug: 'sources'      },
   { label: 'Related Work', slug: 'related-work' },
+  { label: 'Methods',      slug: 'methods'      },
   { label: 'Reference',    slug: 'reference'    },
   { label: 'Reproduce',    slug: 'reproduce'    }
 ] as const
