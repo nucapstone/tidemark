@@ -1,0 +1,26 @@
+# How the Repository Checks Itself
+
+A reader who reruns ***Tidemark*** should reach the same answer, and a reader who does not rerun it should still be able to see why the answer holds. This page covers what a change has to pass before it reaches `main` and what those checks guarantee about the numbers and the tables published here, whereas [From a Fresh Clone](clone.md) covers getting a machine to the point where it can run any of them.
+
+## One Gate per Change
+
+Nothing reaches `main` except through a pull request, and a pull request merges only once a single check named `⚓ All Clear` has passed. That check is a job that waits for every other job in its run and reports their verdicts together, so a green mark means each concern passed rather than that the last one did.
+
+Each concern takes a row of its own rather than being folded into a broader one, covering the lockfiles, the repository's own declarations, the formatter and the linter over the Python, the Python suite under coverage, and the site's build, linter, type check, suite, unused-code sweep, and link check. A failure therefore names which concern broke rather than only that something did.
+
+## The Declarations Check Each Other
+
+Most of what a repository states about itself sits in more than one file, and a statement that drifts in one of them is the kind of error every test still passes. One row exists for that alone, and it reads each declaration against the others rather than against a description written by hand.
+
+- The version, the authors, the license, and the address in `CITATION.cff` are held against the same fields in `pyproject.toml`, and the title and copyright line of `LICENSE.md` against the license and the authors there
+- Each pinned tool is held against the lockfile entry recording where it came from, and an action pinned in one workflow against the commit another names for it
+- The label registry is held against the release-notes categories in both directions, so a label that files a pull request under a section of the notes cannot go missing from the registry that creates it
+- A table on this site written from one of the package's own declarations is held against that declaration, so a page cannot describe a field the code no longer reads
+
+Each of those reads a file the repository already keeps rather than a copy of it, so a row that fails names the two places that disagree and the values they hold. Where a file is malformed rather than merely out of step, the check names the key and what it expected there and carries on, which keeps one bad line from hiding every other disagreement behind it.
+
+## Published Rather Than Claimed
+
+The Python suite and the site's suite each run under coverage on every pull request, and each fails below **95%**. The figure this site shows for the Python total is the one the last run on `main` measured rather than a number written into a page, in that the run writes it out and the badge reads it from there.
+
+Nothing a fetch downloads is committed, as [From a Fresh Clone](clone.md) sets out, so every figure and every table rests on a request a reader can send again rather than on files that arrived with the repository.
