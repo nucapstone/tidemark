@@ -1,0 +1,86 @@
+# From a Fresh Clone
+
+Reproducing ***Tidemark*** starts from an empty directory and two things the repository cannot supply, which are [mise](https://mise.jdx.dev), the tool that installs everything else, and a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) account for the satellite data. This page covers the path from a clone to a machine ready to fetch, in the order a new reader takes it.
+
+## Install the Toolchain
+
+mise reads `.mise/config.toml` and installs the Python interpreter, [uv](https://docs.astral.sh/uv/), and the [Bun](https://bun.com/) and [Node.js](https://nodejs.org/) this site builds with, each at a pinned version whose download address and checksum `.mise/mise.lock` records. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html), clone the repository (*which needs access to `nucapstone/tidemark` while the repository is private*) and install the rest:
+
+```bash
+git clone https://github.com/nucapstone/tidemark.git
+cd tidemark
+mise trust
+mise install
+uv run tidemark
+```
+
+1. `mise trust` marks the clone's own configuration as one mise may read
+2. `mise install` takes each pinned tool from the address the lockfile records for the machine's platform, and stops where the lockfile has none rather than finding the tool some other way
+3. `uv run tidemark` builds `.venv` from `uv.lock` on the interpreter mise installed and then prints the command's help, so no separate install step exists
+
+uv is held to the same standard as mise, in that it never downloads an interpreter of its own, and it refuses a `uv.lock` that lags `pyproject.toml` rather than rewriting it. A clone therefore runs on the versions the lockfiles name or stops with an error that says which file is behind.
+
+## Check the Machine
+
+`mise doctor project` runs one check for each thing a clone needs beyond the tools, and prints a pass or a failure for each. The checks only look at the machine and never install or change anything, so on a fresh clone the `venv` check fails until `uv run` has built `.venv`, and the `earthdata` check fails until the login below is saved. When a check fails, mise prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
+
+<!-- tidemark-checks -->
+
+| **Check** | **What It Confirms** | **When It Fails** |
+|---|---|---|
+| `clone` | *The clone carries its full history rather than a shallow copy of it* | Run `git fetch --unshallow origin` to download the rest of the history |
+| `coops` | *The NOAA CO-OPS Data API answers, so a fetch can read the reference gauge records* | Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning the fetch |
+| `earthdata` | *A NASA Earthdata login is available and has not expired* | Once the `urs` and `venv` checks pass, run `mise run data:login` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well |
+| `erddap` | *The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauge records* | Check https://data.neracoos.org/erddap/status.html for an outage before rerunning the fetch |
+| `harmony` | *NASA's Harmony service answers, so a fetch can cut a SWOT pass down to the area around the gauges* | Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch |
+| `lockfile` | *`uv.lock` and `docs/bun.lock` resolve what `pyproject.toml` and `docs/package.json` declare* | Run `mise run lock:sync` to re-resolve every lockfile against its manifest |
+| `urs` | *Earthdata Login answers, so a fetch can get the token it needs* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
+| `venv` | *`.venv` was built on the interpreter `.mise/config.toml` pins* | Run `mise x -- uv sync`, which builds `.venv` on the interpreter mise pins |
+| `workspace` | *The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its settings, hooks, and skills from* | Run `mise run workspace:link` to link this checkout's settings, hooks, and skills into that directory |
+
+<!-- /tidemark-checks -->
+
+The table above is written from the `[doctor.checks]` tables in `.mise/config.toml` rather than by hand, so a check added there reaches this page through `mise run docs:render`.
+
+## Save the Earthdata Login
+
+Fetching SWOT passes needs a NASA Earthdata login, which [`earthaccess`](https://earthaccess.readthedocs.io/) looks for in three places, in this order:
+
+1. The `EARTHDATA_TOKEN` variable
+2. The `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair
+3. The `urs.earthdata.nasa.gov` entry in `~/.netrc`
+
+After creating the account, log in once:
+
+```bash
+mise run data:login
+```
+
+The task prompts for a username and password when none of the three is set, and when Earthdata rejects the `urs.earthdata.nasa.gov` entry, which the typed login then replaces. Where Earthdata rejects the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair instead, it names that source and stops, because every fetch reads those variables first and would never reach what the task wrote to `~/.netrc`.
+
+The prompt itself:
+
+1. Opens on a line naming where a free account is registered, so a first-time reader is not asked for a credential they have not created yet
+2. Offers the username the `urs.earthdata.nasa.gov` entry already holds, so someone whose password alone has changed fills in one field rather than two
+3. Refuses an entry holding nothing but whitespace, which Earthdata would turn down anyway
+
+What is typed is checked against Earthdata before anything reaches disk, after which the task writes the `urs.earthdata.nasa.gov` entry itself and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt. A password holding a space or a backslash cannot be written as a `~/.netrc` line, so the task restores the file as it was and says to set `EARTHDATA_TOKEN` instead.
+
+It then prints the account it logged in as beside the day that login's token expires and how many days remain, closing on what a reader of that source can do once a week or less is left, which is this project's own threshold rather than one Earthdata sets. A token in `EARTHDATA_TOKEN` lasts **60 days** from when [Earthdata Login](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) issues it, so the task exits with an error once that date has passed. A username and password never expire this way, because every login asks Earthdata for a token again, and Earthdata allows two valid tokens at a time.
+
+## The Data Directory
+
+Each source's files sit in their own directory under `data/`, which git ignores, so nothing a fetch writes or the stakeholder shares enters the repository.
+
+| **Source** | **Directory** | **How It Arrives** |
+|---|---|---|
+| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | `data/swot/` | *A fetch, with the login above* |
+| The [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | `data/gauges/` | *A fetch from the public [ERDDAP](https://data.neracoos.org/erddap/)* |
+| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | `data/coops/` | *A fetch from the public API* |
+| The station catalog | `src/tidemark/gauges/stations.csv` | *Shipped in the package, as [Inside the Station Catalog](../sources/stations.md) explains* |
+| The stakeholder | `data/provided/` | *Requested from the authors and placed by hand* |
+
+- Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas a changed request empties the directory before the fetch writes.
+- `mise run data:clean` removes everything under `data/` except `data/provided/`, after a confirmation prompt.
+- `mise run data:catalog -- --check` reads the services behind the station catalog and reports how far their live answer has drifted from the committed table without writing anything, and [The Service Records](../reference/records.md) lists what each of those services returns.
+- A provided file comes from the stakeholder rather than from a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone.

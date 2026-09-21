@@ -58,7 +58,7 @@ The tag and the manifest version are both plain numeric semver (*`0.2.0`*) with 
 
 8. Remove the release worktree with `/cleanup <version>`.
 
-## What GitHub's Draft Semantics Change
+## GitHub's Draft Semantics
 
 | **Flag** | **Effect** |
 |---|---|
