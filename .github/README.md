@@ -109,7 +109,7 @@ tidemark/
 ├── docs/               The public-facing site, built with VitePress and served by GitHub Pages
 │   ├── .vitepress/     The site's configuration, its theme, its tests, and its tools' settings
 │   ├── pages/          Every page, the front page beside one directory per section, with the
-│   │                   drawings they embed under figures/
+│   │                   drawings they embed as files under figures/
 │   ├── assets/         The wordmark, the logo, and the badges this README reaches back for
 │   └── public/         Files copied verbatim to the root of the deployment
 ├── src/tidemark/       The package, holding nothing at its root and one subpackage per

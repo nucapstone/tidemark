@@ -12,7 +12,7 @@ A step is an ordinary function in the subpackage of whatever it produces, so the
 tidemark run targets
 ```
 
-Hamilton calls a step a node, the steps together a graph, and the object that runs them a driver, which is the vocabulary its own documentation uses. Reading the order out of the functions rather than out of a written list means the two cannot disagree, since there is only one of them.
+Hamilton calls a step a node, the steps together a graph, and the object that runs them a driver, which is the vocabulary its own documentation uses. Reading the order out of the functions rather than out of a written list means the two cannot disagree, since there is only one of them. The drawing below is read from those same declarations, so it holds the steps the package declares today and takes in each further step as that step lands.
 
 ## The Cache Between Runs
 

@@ -141,12 +141,15 @@ export const label = (plan: Laid): string =>
  *
  * The lane is made wide enough for the longest identifier the graph declares,
  * so the plate widens when a step with a longer name joins rather than the name
- * running into its own border. The plate is as tall as the layers make it.
+ * running into its own border. The plate is as tall as the layers make it, and
+ * a graph declaring no step lays an empty plate rather than one measured from
+ * nothing.
  */
 export function laid(steps: readonly Step[] = STEPS): Laid {
   const bands   = layered(steps)
-  const widest  = Math.max(...bands.map(band => band.length))
-  const longest = Math.max(...steps.map(step => step.name.length))
+  const rows    = Math.max(1, bands.length)
+  const widest  = Math.max(1, ...bands.map(band => band.length))
+  const longest = Math.max(1, ...steps.map(step => step.name.length))
   const w       = Math.ceil(longest * BOX.text * BOX.advance) + BOX.pad * 2
   const lane    = w + BOX.gutter
   const width   = widest * lane + EDGE * 2
@@ -166,7 +169,7 @@ export function laid(steps: readonly Step[] = STEPS): Laid {
   return {
     at,
     bands,
-    height : TOP + bands.length * (BOX.height + GAP) - GAP + TOP,
+    height : TOP + rows * (BOX.height + GAP) - GAP + TOP,
     steps,
     width
   }

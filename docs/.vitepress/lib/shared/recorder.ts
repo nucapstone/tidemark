@@ -161,17 +161,21 @@ export function passesAt(strip: Strip = STRIP): number[] {
  *   spec     : How wide and how tall the plate is.
  *   mark     : A further class the plate carries, for a drawing with styling
  *     of its own.
+ *   held     : Any further attribute the plate carries, for a drawing sized
+ *     against something other than the column it sits in.
  */
 export function plate(
   label    : string,
   children : readonly string[],
   spec     : { height: number, width: number } = PLATE,
-  mark     = ''
+  mark     = '',
+  held     : Readonly<Record<string, number | string>> = {}
 ): string {
   return svg.el('svg', {
     'aria-label' : label,
     class        : mark ? `tr ${mark}` : 'tr',
     role         : 'img',
+    ...held,
     viewBox      : `0 0 ${svg.fmt(spec.width)} ${svg.fmt(spec.height)}`,
     xmlns        : 'http://www.w3.org/2000/svg'
   }, [`\n${children.filter(Boolean).join('\n')}\n`])

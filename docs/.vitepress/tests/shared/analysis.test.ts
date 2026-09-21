@@ -49,6 +49,12 @@ describe('the plate the steps are laid on', () => {
     }
   })
 
+  it('lays an empty plate for a graph declaring no step, rather than one measured from nothing', () => {
+    const empty = analysis.laid([])
+    expect(empty.width).toBeGreaterThan(0)
+    expect(empty.height).toBeGreaterThan(0)
+  })
+
   it('centers each layer, so a row of one sits over the middle of a row of three', () => {
     const { plan } = seats()
     expect(plan.at.get('source')!.x).toBeCloseTo(plan.width / 2, 0)

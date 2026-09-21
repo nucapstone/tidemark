@@ -77,9 +77,9 @@ const key = (marks: readonly analysis.Mark[]): VNode => h('div', {
  * at a time.
  *
  * Reaching for a step holds every step it touches at full strength, drops the
- * rest, and raises the tide behind it. Nothing here is written down about the
- * graph, which is read from `graph.json` as the `docs:render` task wrote it out
- * of the package.
+ * rest, and raises the tide behind it, once per step rather than once per
+ * pointer move. Nothing here is written down about the graph, which is read
+ * from `graph.json` as the `docs:render` task wrote it out of the package.
  */
 export const AnalysisGraph = defineComponent({
   name : 'AnalysisGraph',
@@ -94,7 +94,6 @@ export const AnalysisGraph = defineComponent({
       if (drawn) light(drawn, name, plan)
     }
 
-    // The work is done once per step rather than once per pointer move.
     const reach = (event: Event): void => {
       const name = reached(event.target)
       if (name !== held) { held = name; show(name) }

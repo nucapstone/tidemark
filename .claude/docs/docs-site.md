@@ -14,7 +14,7 @@ The repository's `docs/` folder is the public-facing site, and the class guidanc
 | `docs/.vitepress/` | `config.ts`, the pure modules under `lib/` that the configuration and the theme read, the theme under `theme/`, the suite under `tests/`, and the configuration each of the site's tools reads, so `docs/` itself holds the pages' folder, the assets, and the three files Bun reads from the directory it runs in (*`package.json`, `bun.lock`, `bunfig.toml`*) |
 | `docs/assets/` | The logo, the wordmark, and the badge glyphs the README embeds, each reached from a page by a relative path that climbs out of `docs/pages/` (*`../assets/title.svg` from the front page*) |
 | `docs/public/` | `favicon.svg` beside the generated `coverage.json`, which VitePress copies to the root of the deployment under their original names, and which the configuration names through `vite.publicDir`, since VitePress otherwise looks for the folder inside `srcDir` |
-| `docs/pages/figures/` | Every drawing a page embeds and every committed figure, each written by `mise figures` from the module that draws it and pinned by a snapshot, so a hand edit fails the suite. The drawing style is `visual-identity.md` → The Tide Recorder |
+| `docs/pages/figures/` | Every drawing a page embeds as a file, each written by `mise figures` from the module that draws it and pinned by a snapshot, so a hand edit fails the suite. A drawing a reader reaches into is rendered by the theme instead and no file is written for it. The drawing style is `visual-identity.md` → The Tide Recorder |
 
 ## The Page Stays Bare
 
@@ -51,6 +51,8 @@ A drawing reaches a page from the theme rather than from the page's own Markdown
 | Under the page's last words | `CLOSES` in `lib/config/openings.ts`, which `withClosing` reads onto the page's frontmatter | *The theme's `doc-after` slot* |
 
 A placement names its section by that section's own words, so renaming a heading either carries its drawing along or fails the build rather than leaving the drawing somewhere a reader no longer expects it.
+
+A drawing is drawn one of two ways. One a reader only looks at is written to `docs/pages/figures/` by `mise figures` and pinned by a snapshot. One a reader reaches into is a component under `theme/components/` that draws itself in the browser, which is what the gauge map and the analysis graph each are, and no file is written for it. Both are named in `lib/config/openings.ts` and placed the same way, so a page never says which kind it carries.
 
 ### The Build’s Own Checks
 

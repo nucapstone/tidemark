@@ -41,6 +41,14 @@ describe('the color a run is drawn in', () => {
     expect(drawn).toContain(`class="${plate.OVER}"`)
   })
 
+  it('stands on the same plate every other drawing stands on', () => {
+    expect(plate.analysisGraph()).toContain('class="tr tm-dag"')
+  })
+
+  it('draws a graph declaring no step without a length it could not measure', () => {
+    expect(plate.analysisGraph(analysis.laid([]))).not.toContain('NaN')
+  })
+
   it('caps itself at the size its own type was set at', () => {
     const plan = analysis.laid(CHAIN)
     expect(plate.analysisGraph(plan)).toContain(`max-width:${plan.width}px`)

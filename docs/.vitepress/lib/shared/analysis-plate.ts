@@ -1,5 +1,6 @@
 import * as analysis from './analysis.ts'
 import * as runs     from './analysis-runs.ts'
+import * as recorder from './recorder.ts'
 import * as svg      from './svg.ts'
 
 /**
@@ -98,6 +99,9 @@ const drawSteps = (plan: analysis.Laid, mark: (name: string) => analysis.Mark): 
  * Draws the analysis graph, as the steps the package declares and the runs
  * between them.
  *
+ * A narrower column scales the drawing down, and the cap holds a wider one from
+ * scaling it past the size its own type was set at.
+ *
  * Args:
  *   plan: The laid-out graph, which defaults to the steps the package declares.
  */
@@ -105,23 +109,14 @@ export function analysisGraph(plan: analysis.Laid = analysis.laid()): string {
   const drawn = runs.routed(plan)
   const mark  = (name: string) => analysis.markOf(analysis.by(plan.steps, name)!)
 
-  return svg.el('svg', {
-    'aria-label' : analysis.label(plan),
-    class        : 'tr tm-dag',
-    role         : 'img',
-    // Narrower columns scale it down, and nothing scales it past the size its
-    // own type was set at, which a wide column would otherwise do.
-    style        : `max-width:${svg.fmt(plan.width)}px`,
-    viewBox      : `0 0 ${svg.fmt(plan.width)} ${svg.fmt(plan.height)}`,
-    xmlns        : 'http://www.w3.org/2000/svg'
-  }, [
+  return recorder.plate(analysis.label(plan), [
     svg.el('defs', {}, drawn.map((run, index) =>
       gradient(`tm-dag-g${index}`, run, mark(run.from), mark(run.to)))),
     svg.el('g', { class: WASH }),
     svg.el('g', {}, drawRuns(plan, drawn, mark)),
     svg.el('g', {}, drawSteps(plan, mark)),
     svg.el('g', { class: OVER })
-  ])
+  ], plan, 'tm-dag', { style: `max-width:${svg.fmt(plan.width)}px` })
 }
 
 /**
