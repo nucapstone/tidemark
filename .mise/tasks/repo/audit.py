@@ -31,10 +31,9 @@ them fails.
     renders    Every region of a page under `docs/` that `docs:render`
                writes still matches the declaration it is read from, so a
                column renamed in a schema reaches the page documenting it.
-    rows       The tasks the `🌊 CI` rows run are the tasks `repo:ci`
-               depends on, so the local sweep and a pull request run the
-               same checks, and the jobs that skip with a surface are the
-               surfaces `.github/surfaces.toml` declares.
+    rows       The tasks the rows of every pull-request workflow run are
+               the tasks `repo:ci` depends on, so the local sweep and a
+               pull request run the same checks.
     summaries  No job other than a gate, and no step inside a composite
                action, writes to the step summary, so a run's summary page
                shows the gate's verdict and nothing else.
@@ -558,19 +557,20 @@ def report(findings: list[tuple]) -> Iterator[str]:
 
 def rows() -> Iterator[str]:
     """
-    Yields an annotation for every task a `🌊 CI` row runs that `repo:ci`
-    does not depend on, and for every task `repo:ci` depends on that no row
-    runs, reading the rows of every job that carries a matrix. It yields
-    one as well where the jobs that skip with a surface are not the surfaces
-    `.github/surfaces.toml` declares, since the gate reads a skipped job as
-    passing by that job's name.
+    Yields an annotation for every task a pull-request row runs that
+    `repo:ci` does not depend on, and for every task `repo:ci` depends on
+    that no row runs, reading the rows of every job that carries a matrix in
+    a workflow a pull request fires, so the local sweep and a pull request
+    run the same checks however the rows are split across workflows.
 
     The dependencies are read from the task's own `#MISE` frontmatter, which
     is TOML once the marker is removed from each line.
     """
-    jobs = workflows()[Path(".github/workflows/ci.yml")]
-    ran  = {
+    ran = {
         row["command"].removeprefix("mise run ")
+        # PyYAML reads the bare key `on` as the boolean `True`, per YAML 1.1.
+        for path, jobs in workflows().items()
+        if "pull_request" in safe_load(read(path))[True]
         for job in jobs.values()
         for row in matrix(job)
     }
@@ -583,16 +583,10 @@ def rows() -> Iterator[str]:
             )
         )["depends"]
     )
-    gated = {name for name, job in jobs.items() if "needs.changes.outputs" in job.get(
-        "if",
-        ""
-    )}
-    declared = set(from_toml(read(".github/surfaces.toml"))["surfaces"])
     yield from report(
         findings = [
-            (ran - swept, "the CI matrix runs tasks repo:ci does not depend on"),
-            (swept - ran, "repo:ci depends on tasks no CI row runs"),
-            (gated ^ declared, "the jobs CI skips by surface differ from surfaces.toml")
+            (ran - swept, "a row runs tasks repo:ci does not depend on"),
+            (swept - ran, "repo:ci depends on tasks no row runs")
         ]
     )
 

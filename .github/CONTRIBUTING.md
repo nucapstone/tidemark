@@ -145,7 +145,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 ## ⛵ Checks Every Pull Request Runs
 
-`mise ci` runs locally the same checks `🌊 CI` runs on a pull request, one row apiece, and the `⚓ All Clear` gate that the branch ruleset requires passes only when every row that ran does. A pull request that touches only the package skips the site's rows, and one that touches only the site skips `🪻 Prose` and `🤿 Suite`, by the path patterns `.github/surfaces.toml` declares, where a changed file no surface claims runs every row.
+`mise ci` runs locally the same checks a pull request runs, one row apiece, split across `🌊 CI` for the package and `🌊 Site` for the frontend. Each workflow ends on the `⚓ All Clear` gate the branch ruleset requires, which passes only when every row of that run does. Each also carries the path filter its own rows read, so a pull request touching only the site's content starts no `🌊 CI` run and one touching nothing the site reads starts no `🌊 Site` run, while every pull request still fires one of the two.
 
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
@@ -155,11 +155,11 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml` |
 | `🪚 Build` | `mise build` | VitePress renders every page under `docs/`, failing on a link between pages that leads nowhere |
 | `🧽 Lint` | `mise run site:lint` | Oxlint reports no finding in the site's TypeScript |
-| `🚩 Types` | `mise typecheck` | `vue-tsc` reports no type error in the site's TypeScript |
+| `🚩 Types` | `mise typecheck` | `tsc` reports no type error in the site's TypeScript |
 | `🥽 Vitest` | `mise run site:coverage` | The site's suite passes under coverage, which stays at or above **95%** on statements, branches, functions, and lines |
 | `🪣 Cruft` | `mise cruft` | knip reports no unused file, export, or dependency in the site and no import cycle |
 | `⛓️ Links` | `mise links` | Every link, asset, and heading fragment in the built site names a file or a heading the build wrote |
-| `⚓ All Clear` | | The gate, rendering the run summary and failing when any row failed |
+| `⚓ All Clear` | | The gate both `🌊 CI` and `🌊 Site` end on, rendering that run's summary and failing when any of its rows failed |
 
 After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version, whereas one lands in `docs/package.json` at an exact version, which `docs/bunfig.toml` sets as Bun's default.
 

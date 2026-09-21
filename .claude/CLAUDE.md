@@ -351,13 +351,12 @@ Each worktree is the repository:
 │   │                             the worktrees
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (catalog · clean · login), docs/ (render), gha/ (cut ·
-│                                 labels · prune · rulesets · summarize · surfaces), lock/ (check ·
-│                                 sync), py/ (check · coverage · format · test · total), repo/
+│                                 labels · prune · rulesets · summarize), lock/ (check · sync), py/ (check · coverage · format · test · total), repo/
 │                                 (audit · ci), site/ (build · coverage · cruft · dev · figures ·
 │                                 install · links · lint · test · typecheck)
 ├── .github/
-│   ├── workflows/                ci.yml (🌊 CI), draft.yml (🌊 Draft), pages.yml (🌊 Pages), and
-│   │                             warm.yml (🌊 Warm)
+│   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
+│   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
 │   ├── actions/                  provision/action.yml, the composite every CI row installs through,
 │   │                             taking the tool subset and the package caches the row reads
 │   ├── scripts/                  summaries/, one Jinja template per workflow's step summary
@@ -369,7 +368,6 @@ Each worktree is the repository:
 │   ├── CONTRIBUTING.md           The path a unit of work takes from issue to weekly release
 │   ├── PULL_REQUEST_TEMPLATE.md  The house sections a hand-opened PR starts from
 │   ├── labels.toml               The label registry
-│   ├── surfaces.toml             The path patterns each CI surface reads, which decide the rows a
 │   │                             pull request skips
 │   ├── release.yml               The release-notes categories
 │   └── rulesets/                 main.json and tags.json
@@ -480,9 +478,9 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | `mise links` | `site:links` | lychee over the built site with no network, checking every link, asset, and heading fragment against the files the build wrote, which covers what `site:build`'s own check leaves out |
 | | `site:lint` | Oxlint over the site's TypeScript and Vue, with its correctness, pedantic, performance, and suspicious categories all denied, as annotations on the changed line under GitHub Actions |
 | | `site:test` | The site's Vitest suite, forwarding any further arguments |
-| `mise typecheck` | `site:typecheck` | `vue-tsc` over the site's TypeScript and Vue under the strict settings `@vue/tsconfig` sets |
+| `mise typecheck` | `site:typecheck` | `tsc` over the site's TypeScript under the strict settings `@vue/tsconfig` sets, refusing a single-file component it cannot read |
 | | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
-| | `gha:cut`, `gha:prune`, `gha:surfaces`, `gha:summarize` | The draft release, the superseded cache entries, and the surfaces a pull request touches, which decide the `🌊 CI` rows that skip, each run by the runner's own `python3`, and the step summary, rendered through `uv run --exact --locked --script` against `summarize.py.lock` from the templates under `.github/scripts/summaries/` |
+| | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, each run by the runner's own `python3`, and the step summary, rendered through `uv run --exact --locked --script` against `summarize.py.lock` from the templates under `.github/scripts/summaries/` |
 | | `gha:labels`, `gha:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from `.claude/hooks/hook.sh` with the checkout that payload belongs to |
 | | `workspace:link` | Links this checkout's `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them, and stops with a message when the checkout it runs in sits in no `worktrees` directory or a real directory already sits where a link belongs |

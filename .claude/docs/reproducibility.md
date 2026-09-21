@@ -70,7 +70,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 | `data:login` | | `tidemark login`, which reads the Earthdata login from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc`, and saves the username and password typed at its prompt to `~/.netrc` |
 | `docs:render` | | Rewrites each table a page renders from one of the package's declarations, and under `--check` writes no page, prints the lines that have drifted, and exits nonzero |
 | `drafts:lint` | | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
-| `gha:cut`, `gha:prune`, `gha:summarize`, `gha:surfaces` | | The draft cut, the superseded cache entries, the workflow summary, and the surfaces a pull request touches, run by the workflows on the runner's own interpreter |
+| `gha:cut`, `gha:prune`, `gha:summarize` | | The draft cut, the superseded cache entries, the workflow summary, and the surfaces a pull request touches, run by the workflows on the runner's own interpreter |
 | `gha:labels`, `gha:rulesets` | | The label and ruleset registries applied to the repository, each a GitHub mutation that waits for approval |
 | `hooks:hook` | | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from `.claude/hooks/hook.sh` with the checkout that payload belongs to |
 | `lock:check` | `mise lockfile` | Verifies `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies against their manifests, every run, since the task declares no `sources` to skip on |
@@ -90,7 +90,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 | `site:links` | `mise links` | lychee over the built site with no network, checking every link, asset, and heading fragment against the files the build wrote |
 | `site:lint` | | Oxlint over the site's TypeScript and Vue |
 | `site:test` | | The site's Vitest suite, forwarding any further arguments |
-| `site:typecheck` | `mise typecheck` | `vue-tsc` over the site's TypeScript and Vue |
+| `site:typecheck` | `mise typecheck` | `tsc` over the site's TypeScript |
 | `workspace:link` | | Links a worktree's `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them |
 
 - Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and sets `UV_LOCKED` only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv run pytest` writes `.hypothesis/` and `__pycache__/` beside the source and rewrites a `uv.lock` that lags the manifest rather than refusing it

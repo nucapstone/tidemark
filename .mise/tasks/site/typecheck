@@ -1,7 +1,15 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "typecheck"
 #MISE depends     = ["site:install"]
-#MISE description = "Type-check the site's TypeScript and Vue with vue-tsc"
+#MISE description = "Type-check the site's TypeScript with tsc, refusing a single-file component"
 #MISE dir         = "docs"
 
-node_modules/.bin/vue-tsc --noEmit --project .vitepress "$@"
+components=$(find .vitepress pages -name '*.vue' -not -path '*/node_modules/*')
+
+if [[ -n "$components" ]]; then
+  echo "tsc reads no single-file component, so restore vue-tsc before one of these lands:" >&2
+  echo "$components" >&2
+  exit 1
+fi
+
+node_modules/.bin/tsc --noEmit --project .vitepress "$@"

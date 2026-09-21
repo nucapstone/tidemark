@@ -14,10 +14,9 @@
     "knip"                                : "6.37.0",
     "oxlint"                              : "1.83.0",
     "smol-toml"                           : "1.8.0",
-    "typescript"                          : "6.0.3",
+    "typescript"                          : "7.0.2",
     "vitepress"                           : "2.0.0-alpha.20",
     "vitest"                              : "5.0.1",
-    "vue"                                 : "3.5.43",
-    "vue-tsc"                             : "3.3.11"
+    "vue"                                 : "3.5.43"
   }
 }

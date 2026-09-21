@@ -147,7 +147,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         ),
         param(
             "kits",
-            ".github/workflows/ci.yml",
+            ".github/workflows/site.yml",
             r"lychee bun node",
             "lychee bun",
             "jobs install tool subsets no 🌊 Warm job saves",
@@ -243,26 +243,18 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         ),
         param(
             "rows",
-            ".github/workflows/ci.yml",
+            ".github/workflows/site.yml",
             r" +- command : mise run site:cruft\n +name +: \S+ \w+\n",
             "",
-            "repo:ci depends on tasks no CI row runs: ['site:cruft']",
+            "repo:ci depends on tasks no row runs: ['site:cruft']",
             id = "rows-dropped-from-the-matrix"
-        ),
-        param(
-            "rows",
-            ".github/surfaces.toml",
-            r"site    = \[",
-            "pages   = [",
-            "the jobs CI skips by surface differ from surfaces.toml: ['pages', 'site']",
-            id = "rows-surface-renamed"
         ),
         param(
             "rows",
             ".mise/tasks/repo/ci",
             r'#MISE   "site:lint",\n',
             "",
-            "the CI matrix runs tasks repo:ci does not depend on: ['site:lint']",
+            "a row runs tasks repo:ci does not depend on: ['site:lint']",
             id = "rows-dropped-from-the-sweep"
         ),
         param(

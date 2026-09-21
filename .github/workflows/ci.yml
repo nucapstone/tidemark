@@ -8,6 +8,12 @@ env:
 
 on:
   pull_request:
+    paths:
+      - '**'
+      - '!docs/.vitepress/**'
+      - '!docs/assets/**'
+      - '!docs/pages/**'
+      - '!docs/public/**'
 
   workflow_dispatch:
 
@@ -16,34 +22,11 @@ concurrency:
   group              : ${{ github.workflow }}-${{ github.head_ref || github.ref }}
 
 jobs:
-  changes:
-    name            : 🫧 Surfaces
-    permissions     : { contents: read, pull-requests: read }
-    runs-on         : &ubuntu ubuntu-latest
-    timeout-minutes : &timeout 15
-
-    outputs:
-      package : ${{ steps.surfaces.outputs.package }}
-      site    : ${{ steps.surfaces.outputs.site }}
-
-    steps:
-      - &checkout
-        name : Check out repository
-        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name : Report the surfaces the change touches
-        id   : surfaces
-        run  : ./.mise/tasks/gha/surfaces.py
-
-        env:
-          GH_TOKEN     : ${{ github.token }}
-          PULL_REQUEST : ${{ github.event.pull_request.number }}
-
   check:
     name            : ${{ matrix.name }}
     env             : { CACHES: "${{ matrix.caches }}", TOOLS: "${{ matrix.tools }}" }
-    runs-on         : *ubuntu
-    timeout-minutes : *timeout
+    runs-on         : &ubuntu ubuntu-latest
+    timeout-minutes : &timeout 15
 
     strategy:
       fail-fast: false
@@ -56,9 +39,17 @@ jobs:
           - command : mise run repo:audit
             name    : 🦈 Audit
             tools   : &package-tools python uv
+          - command : mise run py:check
+            name    : 🪻 Prose
+            tools   : *package-tools
+          - command : mise run py:coverage
+            name    : 🤿 Suite
+            tools   : *package-tools
 
-    steps: &row
-      - *checkout
+    steps:
+      - &checkout
+        name : Check out repository
+        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name : Provision the tools and caches the job reads
         uses : ./.github/actions/provision
@@ -67,58 +58,10 @@ jobs:
       - name : ${{ matrix.command }}
         run  : ${{ matrix.command }}
 
-  package:
-    name            : ${{ matrix.name }}
-    env             : { TOOLS: *package-tools }
-    if              : needs.changes.outputs.package == 'true'
-    needs           : changes
-    runs-on         : *ubuntu
-    timeout-minutes : *timeout
-
-    strategy:
-      fail-fast: false
-
-      matrix:
-        include:
-          - command : mise run py:check
-            name    : 🪻 Prose
-          - command : mise run py:coverage
-            name    : 🤿 Suite
-
-    steps: *row
-
-  site:
-    name            : ${{ matrix.name }}
-    env             : { CACHES: bun, TOOLS: "aqua:lycheeverse/lychee bun node" }
-    if              : needs.changes.outputs.site == 'true'
-    needs           : changes
-    runs-on         : *ubuntu
-    timeout-minutes : *timeout
-
-    strategy:
-      fail-fast: false
-
-      matrix:
-        include:
-          - command : mise run site:build
-            name    : 🪚 Build
-          - command : mise run site:lint
-            name    : 🧽 Lint
-          - command : mise run site:typecheck
-            name    : 🚩 Types
-          - command : mise run site:coverage
-            name    : 🥽 Vitest
-          - command : mise run site:cruft
-            name    : 🪣 Cruft
-          - command : mise run site:links
-            name    : ⛓️ Links
-
-    steps: *row
-
   gate:
     name            : ⚓ All Clear
     if              : always()
-    needs           : [changes, check, package, site]
+    needs           : check
     runs-on         : *ubuntu
     timeout-minutes : *timeout
 

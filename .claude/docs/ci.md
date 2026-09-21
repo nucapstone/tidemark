@@ -6,7 +6,8 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 
 | **Workflow** | **Fires On** | **Jobs** |
 |---|---|---|
-| `🌊 CI` (*`ci.yml`*) | Every pull request, with no path filter, and `workflow_dispatch` | *A `🫧 Surfaces` job that reports which surfaces the change touches, the `check` rows that always run, the `package` and `site` rows that skip with an untouched surface, then the `⚓ All Clear` gate* |
+| `🌊 CI` (*`ci.yml`*) | A pull request touching anything outside the four directories only the site reads, and `workflow_dispatch` | *One `check` matrix holding `🪝 Lockfile`, `🦈 Audit`, `🪻 Prose`, and `🤿 Suite`, then the `⚓ All Clear` gate* |
+| `🌊 Site` (*`site.yml`*) | A pull request touching `docs/`, the site's tasks or workflow, or the pins a build reads, and `workflow_dispatch` | *One `check` matrix holding the six site rows, then its own `⚓ All Clear` gate* |
 | `🌊 Draft` (*`draft.yml`*) | Every push to `main`, and `workflow_dispatch` | *One `🌊 Draft` job that creates, refreshes, or denies the draft release, then the `⚓ All Clear` gate that renders the step summary* |
 | `🌊 Pages` (*`pages.yml`*) | A push to `main`, and `workflow_dispatch` | *A `🌊 Build` job that runs the suite under coverage, writes the total into `docs/public/`, and renders the site with VitePress, a `🌊 Pages` job that deploys the result, then the `⚓ All Clear` gate* |
 | `🌊 Warm` (*`warm.yml`*) | A push to `main` touching the composite action, the workflow itself, the mise pins and their lockfile, or `docs/bun.lock`, which are the files a cache key is built from, and `workflow_dispatch` | *A `🦪 Sweep` job that installs every tool and the site's packages so the full tool archive and Bun's cache are saved, a `🎒 Package Kit` and a `🎒 Site Kit` job that each install one tool subset and save its archive, a `🧹 Prune` job that holds `actions: write` and deletes the replaced entries, then the `⚓ All Clear` gate that renders the step summary* |
@@ -21,14 +22,14 @@ The CI rows, each a `mise run` of one task:
 | `🤿 Suite` | `py:coverage` | `mise coverage` | A test fails under coverage, or the project total falls below the 95% `fail_under` target |
 | `🪚 Build` | `site:build` | `mise build` | VitePress fails to render a page, or a link between pages leads nowhere |
 | `🧽 Lint` | `site:lint` | | Oxlint reports a finding in the site's TypeScript or Vue |
-| `🚩 Types` | `site:typecheck` | `mise typecheck` | `vue-tsc` reports a type error in the site's TypeScript or Vue |
+| `🚩 Types` | `site:typecheck` | `mise typecheck` | `tsc` reports a type error in the site's TypeScript |
 | `🥽 Vitest` | `site:coverage` | | A site test fails, or the site's coverage falls below 95% on statements, branches, functions, or lines |
 | `🪣 Cruft` | `site:cruft` | `mise cruft` | knip reports an unused file, export, or dependency in the site, or an import cycle |
 | `⛓️ Links` | `site:links` | `mise links` | A link, an asset, or a heading fragment in the built site names nothing the build wrote |
 
 - The `hooks:hook` task is the one `uv run` that opens on `--no-sync` rather than on `--exact --locked`, because it runs on every editing tool call and a lockfile lagging its manifest would otherwise fail the hook, which the `|| exit 1` in `.claude/hooks/hook.sh` turns into a non-blocking error and so disables every denial until the relock lands. It is declared inline in `.mise/config.toml`, which is also why the audit's sweep over `.mise/tasks/` does not reach it. The flag means the hooks read the environment as it stands, so a clone that has not run `uv sync` yet reports a non-blocking error on each tool call until it does
 - Each concern takes its own row because the user chose a distinct red check per cause, and folding two into a broader row would leave one red check that no longer names which cause broke
-- The site's rows sit in the same workflow rather than in one of their own filtered to `docs/`, because a required check whose workflow a path filter skipped stays pending and blocks the merge, per The All Clear Gate below, and Rows Skip With Their Surface sets out how the same saving is reached inside one workflow
+- The site's rows sit in a workflow of their own, so the frontend and the package are read and managed apart, and each workflow carries the path filter its own rows read, per Workflows Skip With Their Paths below. Both end on a gate job of the same name, so the ruleset requires one check that whichever workflow ran reports, which is what lets a filter skip a whole workflow without stranding the merge
 - The `🪚 Build` row is what runs VitePress's dead-link check before a merge, since `🌊 Pages` builds only on a push to `main`, and the `⛓️ Links` row covers what that check leaves out, per `.claude/docs/docs-site.md` → The Build’s Own Checks
 - The `⛓️ Links` row runs with no network, so its verdict depends on the change under review rather than on whether another site is up that day. An external address is therefore checked by no row, and the task takes no flag for it yet, since lychee refuses `--offline` given twice and the task already passes it
 - The rows and `repo:ci` list the same tasks in two homes, which the audit's `rows` check holds in step
@@ -56,35 +57,33 @@ The CI rows, each a `mise run` of one task:
 - A workflow passes the provisioning action an input its manifest does not declare, which GitHub only warns about before running the action on its defaults, or the `🌊 Warm` push filter omits a file a cache key hashes
 - The tool subsets the workflows install differ from the subsets a `🌊 Warm` job saves
 - A table a page renders from one of the package's declarations has drifted from that declaration, which `docs:render --check` reports
-- A task a `🌊 CI` row runs is no dependency of `repo:ci`, or the reverse, or the jobs that skip with a surface are not the surfaces `.github/surfaces.toml` declares
+- A task a pull-request row runs is no dependency of `repo:ci`, or the reverse
 - The site's coverage provider and `vitest` differ in version, or the major of `@types/node` differs from the major of the `node` mise pins
 
 ## The All Clear Gate
 
-`ci.yml` ends on a `⚓ All Clear` job that runs `if: always()`, reads the `needs` context as JSON, renders a step summary, and exits with the verdict. The ruleset therefore requires one check per workflow rather than one per row, and a reader opens the run summary to see what passed in one line.
+Each pull-request workflow ends on a gate job named `⚓ All Clear` that runs `if: always()`, reads the `needs` context as JSON, renders a step summary, and exits with the verdict. The ruleset therefore requires one check per workflow rather than one per row, and a reader opens the run summary to see what passed in one line.
 
 - The gate provisions the toolchain through the composite action and then runs `mise run gha:summarize ci`, because `summarize.py` renders its template through jinja2, which it declares in its own inline script metadata and reaches through the `uv run --exact --locked --script` shebang rather than on the runner's interpreter, with `summarize.py.lock` beside it holding the version and hash of jinja2 and of the one package jinja2 depends on
 - The `ci` subcommand reads the whole `check` matrix as one result, so any failed row fails the gate, and the `draft` subcommand names which of the created, refreshed, and denied paths the cut took and exits nonzero on the denied path and on a run that reached none of them
 - The `🦈 Audit` row confirms that the context the ruleset requires is the name of a gate job some workflow carries, so renaming the gate fails the pull request before it can strand the ruleset
-- `ci.yml` carries no path filter, because a required check whose workflow a filter skipped stays pending and blocks the merge, so a docs-only pull request would never land
+- A required check whose workflow a filter skipped stays pending and blocks the merge, which is why `ci.yml` and `site.yml` name their gate alike and why `ci.yml`'s filter excludes only paths `site.yml` claims, so every pull request fires one of the two
 
-## Rows Skip With Their Surface
+## Workflows Skip With Their Paths
 
-A pull request that touches only the package runs no site row, and one that touches only the site runs neither `🪻 Prose` nor `🤿 Suite`, whereas `🪝 Lockfile` and `🦈 Audit` run on every pull request.
+A pull request that touches only the site's content starts no `🌊 CI` run, and one that touches nothing the site reads starts no `🌊 Site` run, so an untouched surface costs no runner at all.
 
 | **Piece** | **What It Does** |
 |---|---|
-| `.github/surfaces.toml` | Declares each surface as the path patterns its rows read, the one place a path is tied to a surface |
-| `gha:surfaces` | Reads the pull request's changed files from GitHub's own listing and reports each surface as touched or not, on the runner's own `python3` with nothing provisioned |
-| The `package` and `site` jobs | Each a matrix of rows behind `if: needs.changes.outputs.<surface> == 'true'`, so an untouched surface starts no runner at all |
-| The gate | Counts a skipped job as passing only where the `🫧 Surfaces` job succeeded and reported that job's surface untouched, so a job skipped because something upstream failed still fails the gate |
+| `ci.yml`'s filter | Takes `'**'` and excludes the four directories only the site reads, so a change anywhere else fires it |
+| `site.yml`'s filter | Names `docs/**`, the site's own tasks and workflow, the provisioning action, the tool pins a build reads, and the two Markdown files lychee checks |
+| The shared gate name | Both workflows end on a job named `⚓ All Clear`, so the ruleset requires one check and whichever workflow ran reports it |
 
-- A changed file that no surface claims marks every surface touched, which covers the workflows, the tool pins, the manifest, and anything not yet thought of, so the failure this design can have is running too much rather than too little
-- A file two surfaces read belongs to both (*a task under `.mise/tasks/site/`*), whereas the palette needs no entry, since a change to the palette in `src/tidemark/identity/schemas.py` changes the file `docs:render` writes under `docs/` in the same pull request, which `repo:audit` enforces
-- A manual run has no pull request behind it and runs every row
-- A job's id is its surface's name, which is how the gate matches a skipped job to the surface that excuses it, and the audit's `rows` check fails where the two sets differ
-- The alternative, a second workflow filtered to the site's paths, was weighed and set aside. It reads more simply and needs no script, but its gate would be a required check that never reports on a pull request the filter skips, which blocks the merge, and GitHub's documented way around that is a second no-op workflow under the inverse filter, a pair of files to keep in step rather than one registry
-- No workflow runs the rows on a push to `main`, so a row this design wrongly skipped is not run again after the merge, although `🌊 Pages` runs the suite and the site build on every such push and would fail on either
+- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, and `docs/package.json`, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason
+- Every pull request fires at least one of them, because `ci.yml` excludes only paths `site.yml` names, which is what keeps a required check from stranding on a pull request no workflow ran
+- The gate name is shared rather than distinct, so the ruleset carries one context instead of one per workflow, and the audit's `gate` check reads the gate names as a set and holds that set to the contexts the ruleset requires
+- A `workflow_dispatch` run carries no filter and runs every row of the workflow it names
+- No workflow runs the rows on a push to `main`, so a row a filter wrongly skipped is not run again after the merge, although `🌊 Pages` runs the suite and the site build on every such push and would fail on either
 
 ## Provisioning Runs Through One Composite
 
