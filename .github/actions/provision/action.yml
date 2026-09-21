@@ -1,10 +1,18 @@
 name        : Provision
-description : Use mise to install the toolchain that `.mise/config.toml` pins, and restore the caches of the installed tools, of the packages uv downloaded, and of the formatter, saving them again only when the `save` input is `'true'`.
+description : Use mise to install the tools that `.mise/config.toml` pins, all of them or the subset `tools` names, and restore the package caches `caches` names, saving every cache again only when the `save` input is `'true'`.
 
 inputs:
+  caches:
+    default     : ''
+    description : The package caches to restore, which is `bun` alone, holding the packages Bun downloaded, or nothing for a job that installs nothing through Bun. uv's cache is left out, because `uv cache prune --ci` keeps only the wheels built from source and the package builds none, so the entry it saved held almost nothing and every row downloaded its wheels regardless.
+
   save:
     default     : 'false'
     description : When `'true'`, every cache this action restores is saved again at the end of the job. Only the `🌊 Warm` workflow on `main` passes `'true'`, so pull requests restore the caches without saving any.
+
+  tools:
+    default     : ''
+    description : A space-separated subset of the tools `.mise/config.toml` pins, or nothing to install them all. The mise action hashes the names into its cache key, so each subset is a cache entry of its own, which `🌊 Warm` saves.
 
 runs:
   using: composite
@@ -21,40 +29,37 @@ runs:
     - name : Install mise tools
       uses : jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c
       with:
-        cache_save : ${{ inputs.save == 'true' }}
-        version    : ${{ steps.mise.outputs.version }}
+        cache_save   : ${{ inputs.save == 'true' }}
+        install_args : ${{ inputs.tools }}
+        version      : ${{ steps.mise.outputs.version }}
 
-    - name  : Build the key and paths for the uv and formatter caches
-      env   : { LOCK: "${{ hashFiles('uv.lock') }}" }
+    - name  : Build the key and path of Bun's package cache
+      env   : { LOCK: "${{ hashFiles('docs/bun.lock') }}" }
       id    : entry
+      if    : ${{ contains(inputs.caches, 'bun') }}
       shell : bash
       run   : |
-        [[ -n "$LOCK" ]] || { echo "::error::uv.lock is missing, and the uv cache key is built from its hash"; exit 1; }
-        downloads=$(mise x -- uv cache dir --color never) || downloads=""
-        rewrites=$(mise x -- printenv PROSE_CACHE_DIR) || rewrites=""
-        [[ -n "$downloads" && -n "$rewrites" ]] || { echo "::error::a cache directory resolved to nothing, which would shorten the path list and stop caching silently"; exit 1; }
-        prefix="uv-$RUNNER_OS-"
+        [[ -n "$LOCK" ]] || { echo "::error::docs/bun.lock is missing, and the cache key is built from its hash"; exit 1; }
+        installs=$(mise x -- bun pm cache --cwd docs) || installs=""
+        [[ -n "$installs" ]] || { echo "::error::Bun's cache directory resolved to nothing, which would stop caching silently"; exit 1; }
         {
-          echo "key=$prefix$LOCK"
-          echo "fallback=$prefix"
-          echo "paths<<ENTRY"
-          echo "$downloads"
-          echo "$rewrites"
-          echo "ENTRY"
+          echo "key=bun-$RUNNER_OS-$LOCK"
+          echo "fallback=bun-$RUNNER_OS-"
+          echo "path=$installs"
         } >> "$GITHUB_OUTPUT"
 
-    - name : Restore the uv and formatter caches
-      if   : ${{ inputs.save != 'true' }}
+    - name : Restore Bun's package cache
+      if   : ${{ steps.entry.outputs.key != '' && inputs.save != 'true' }}
       uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         key          : ${{ steps.entry.outputs.key }}
-        path         : ${{ steps.entry.outputs.paths }}
+        path         : ${{ steps.entry.outputs.path }}
         restore-keys : ${{ steps.entry.outputs.fallback }}
 
-    - name : Restore the uv and formatter caches and save them at the end of the job
-      if   : ${{ inputs.save == 'true' }}
+    - name : Restore Bun's package cache and save it at the end of the job
+      if   : ${{ steps.entry.outputs.key != '' && inputs.save == 'true' }}
       uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         key          : ${{ steps.entry.outputs.key }}
-        path         : ${{ steps.entry.outputs.paths }}
+        path         : ${{ steps.entry.outputs.path }}
         restore-keys : ${{ steps.entry.outputs.fallback }}

@@ -2,8 +2,8 @@
 <img src="../docs/assets/title.svg" alt="tidemark" width="640">
 
 [![Python](../docs/assets/badges/python.svg)![3.14+](https://img.shields.io/badge/3.14+-5069ad?style=for-the-badge)](https://www.python.org/)
-[![Coverage](../docs/assets/badges/coverage.svg)![percent](https://img.shields.io/badge/dynamic/json?url=https://nucapstone.github.io/tidemark/coverage.json&query=%24&suffix=%25&style=for-the-badge&label=&color=5069ad)](https://github.com/nucapstone/tidemark/actions/workflows/pages.yml?query=branch%3Amain)
-[![Docs](../docs/assets/badges/docs.svg)![Docs](https://img.shields.io/badge/Docs-5069ad?style=for-the-badge)](https://nucapstone.github.io/tidemark/)
+[![Coverage](../docs/assets/badges/coverage.svg)![percent](https://img.shields.io/badge/dynamic/json?url=https://tidemark.fyi/coverage.json&query=%24&suffix=%25&style=for-the-badge&label=&color=5069ad)](https://github.com/nucapstone/tidemark/actions/workflows/pages.yml?query=branch%3Amain)
+[![Docs](../docs/assets/badges/docs.svg)![Docs](https://img.shields.io/badge/Docs-5069ad?style=for-the-badge)](https://tidemark.fyi/)
 
 </div>
 
@@ -11,7 +11,7 @@
 
 ## 🌊 About
 
-***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (SWOT) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures the distance from its sensor down to the water, and turning that distance into a water surface elevation needs the exact elevation of the sensor, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so where a satellite pass crosses a gauge, the two readings of the same water surface can be compared, and enough passes could establish the sensor's elevation to the accuracy a flood forecast needs.
+***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (SWOT) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures the distance from its sensor down to the water, and turning that distance into a water surface elevation needs the exact elevation of the sensor, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so where a satellite pass crosses a gauge, the two readings of the same water surface can be compared, and enough passes could establish the sensor's elevation as closely as the survey it stands in for.
 
 The comparison runs against the network of low-cost tide gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, with the NOAA reference gauges along the same coast as the standard whose datums are already known.
 
@@ -32,20 +32,20 @@ SWOT observes a given stretch of coast only when the satellite passes overhead, 
 
 ## 🚤 Quickstart
 
-[mise](https://mise.jdx.dev) provisions the Python interpreter and `uv` from `.mise/config.toml`, so one install brings the whole toolchain. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html), clone the repository and install the rest:
+[mise](https://mise.jdx.dev) provisions the Python interpreter and `uv` from `.mise/config.toml`, beside the Bun and Node.js the site under `docs/` builds with, so one install brings the whole toolchain. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html), clone the repository and install the rest:
 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
 cd tidemark
 mise trust
 mise install
-mise doctor project
 uv run tidemark
+mise doctor project
 ```
 
 `mise trust` marks the clone's own `.mise/config.toml` as one mise may read, which a default install does without asking and a paranoid-mode install requires. `uv run` then syncs the environment from `uv.lock` before it runs the command, so no separate install step exists. Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
 
-`mise doctor project` runs one check for each thing a clone needs beyond the interpreter and `uv`, and prints a pass or a failure for each one. It confirms that `.venv` was built on the interpreter mise pins rather than on a copy of Python that `uv` downloaded for itself, that `uv.lock` still resolves what `pyproject.toml` declares, and that the clone carries its full history rather than a shallow copy of it. It also confirms that a NASA Earthdata login is available and has not expired, and that each of the services a fetch reaches is answering. For the bare clone described below, it confirms as well that the directory holding the worktrees carries a `.claude` whose links still reach a worktree, which is what a session started there reads its settings, hooks, and skills from. That check passes in a plain clone, where nothing sits above the checkout to link into. When a check fails, the report names the command that supplies what is missing, or the status page to read when a service is down. The checks only look at the machine and never install or change anything, so on a fresh clone the `venv` check fails until `uv run` builds `.venv`, and the Earthdata check fails until the login described under Data is saved.
+`mise doctor project` runs one check for each thing a clone needs beyond the interpreter and `uv`, and prints a pass or a failure for each one, naming the command that supplies what is missing. It runs after `uv run` has built `.venv`, so the one check still failing on a fresh clone is `earthdata`, which the login under Data supplies. [From a Fresh Clone](../docs/pages/reproduce/clone.md) lists every check and what each one confirms.
 
 The layout above keeps one branch checked out at a time. A second arrangement keeps every branch checked out at once, with the history in a bare clone at `.bare/` and one working copy per branch under `worktrees/`. An agent session reads its settings, its hooks, and its skills only from the directory it starts in. The last command below links this checkout's own copies of them into the directory holding the worktrees, so a session started there runs the project's own commands under its own hooks:
 
@@ -60,7 +60,7 @@ mise install
 mise run workspace:link
 ```
 
-`git clone --bare` leaves `remote.origin.fetch` unset, so the second line is what lets a later `git fetch` update the remote-tracking branches each new worktree is created from. `mise doctor project` and `uv run tidemark` then run from that worktree exactly as they do in a plain clone. `mise run workspace:link` runs again from whichever worktree the level above should link into, and the `workspace` check in `mise doctor project` reports when nothing is linked there or when the worktree it linked into has since been removed. The task links no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it and that would put one branch's instructions over the branch each of those sessions edits. A session started above the worktrees therefore carries no project instructions of its own.
+`git clone --bare` leaves `remote.origin.fetch` unset, so the second line is what lets a later `git fetch` update the remote-tracking branches each new worktree is created from. `uv run tidemark` and `mise doctor project` then run from that worktree exactly as they do in a plain clone. `mise run workspace:link` runs again from whichever worktree the level above should link into, and the `workspace` check in `mise doctor project` reports when nothing is linked there or when the worktree it linked into has since been removed. The task links no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it and that would put one branch's instructions over the branch each of those sessions edits. A session started above the worktrees therefore carries no project instructions of its own.
 
 ---
 
@@ -76,21 +76,11 @@ Each source's files sit in their own directory under `data/`, which is gitignore
 | NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at every Maine station NOAA still operates, plus Wells, which it removed in 2022* | Public API | `data/coops/` |
 | The stakeholder | *Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP* | Shared by hand | `data/provided/` |
 
-Fetching SWOT passes needs a NASA Earthdata login, which [`earthaccess`](https://earthaccess.readthedocs.io/) reads from the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in `~/.netrc`. After creating a free account at [urs.earthdata.nasa.gov](https://urs.earthdata.nasa.gov/), log in once:
+Fetching SWOT passes needs a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) account and one login, saved by `mise run data:login`. Each fetch records the request that filled its directory, so a rerun of the same request skips the files already on disk, and `mise run data:clean` empties `data/` apart from what the stakeholder provided. [From a Fresh Clone](../docs/pages/reproduce/clone.md) covers the login, where each fetch writes, and how a provided file arrives.
 
-```bash
-mise run data:login
-```
+The station catalog is the one input the package ships rather than fetches, since every later stage looks a gauge up by the one key the table indexes it under. `mise run data:catalog` rebuilds it from the services that publish the gauge metadata, and `-- --check` reports how far their live answer has drifted without writing. [Inside the Station Catalog](../docs/pages/sources/stations.md) names the service behind each column.
 
-The task prompts for the username and password only when none of those is set or Earthdata rejects the one it found, and saves what is typed to `~/.netrc` (*`earthaccess` also creates `~/.urs_cookies` and `~/.dodsrc` when they are missing*), so every later fetch authenticates without a prompt. It then prints the account it logged in as. A token in `EARTHDATA_TOKEN` lasts 60 days from when [Earthdata Login](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) issues it, so for a token the task prints the date it expires and exits with an error once that date has passed. A username and password never expire this way, because each login gets a fresh token.
-
-Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas changing the request empties the directory before the fetch writes. `mise run data:clean` removes everything under `data/` except `data/provided/`, after a confirmation prompt.
-
-The station catalog is the one input the package ships rather than fetches, since every later stage looks a gauge up by the one key the table indexes it under. It is written as Parquet, the format every table this project ships or fetches takes, so each column carries its own type and a station id keeps its leading digits without the reader naming them. `mise run data:catalog` rebuilds it from the services that publish the gauge metadata. `mise run data:catalog -- --check` reads those same services and reports how far the live answer has drifted from the committed table without writing anything, which is what to run before a release. [Where the Data Comes From](../docs/data.md) names the service behind each column, the rules that keep a gauge in the table, and what it leaves open.
-
-A provided file comes from the stakeholder rather than a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. No task reads a provided file yet, and the loader that reads the first one will name the file it expects here.
-
-The steps that turn the fetched files into results run together through `tidemark run`, and [How the Analysis Runs](../docs/index.md) describes the graph [Apache Hamilton](https://hamilton.apache.org/) reads out of them. Hamilton keeps a copy of every result under `.cache/hamilton/`, so a rerun repeats only a step whose code or inputs changed and reuses every other result as it stands. `tidemark cache` names the file holding each result a later run reads back, beside the steps the most recent run computed. A step reading a file the graph did not write runs on every run instead, which is every step in place today, so the report names none of them yet.
+The steps that turn the fetched files into results run together through `tidemark run`, and [The Analysis Graph](../docs/pages/index.md) describes the graph [Apache Hamilton](https://hamilton.apache.org/) reads out of them. Hamilton keeps a copy of every result under `.cache/hamilton/`, so a rerun repeats only a step whose code or inputs changed and reuses every other result as it stands. `tidemark cache` names the file holding each result a later run reads back, beside the steps the most recent run computed. A step reading a file the graph did not write runs on every run instead, which is every step in place today, so the report names none of them yet.
 
 Nothing empties `.cache/hamilton/`, since `mise run data:clean` reaches `data/` alone. Removing that directory makes the next run compute every step again, which is what to do when a result saved under an older version of a library no longer loads.
 
@@ -102,7 +92,7 @@ Every setting the analysis depends on is written once in `src/tidemark/pipeline/
 tidemark run targets
 ```
 
-`mise run figures:pipeline` draws the steps and the order among them as `docs/figures/pipeline.png`, which the [front page](../docs/index.md) carries, so the drawing is redrawn whenever a step is added.
+`mise run docs:draw` draws the steps and the order among them as `docs/pages/figures/pipeline.png`, which the [front page](../docs/pages/index.md) carries, so the drawing is redrawn whenever a step is added.
 
 ---
 
@@ -118,12 +108,15 @@ tidemark/
 │                       ruleset registries, and the release-notes categories
 ├── .mise/              Tool pins, the doctor checks, and the task tree mise runs
 ├── data/               Fetched and stakeholder-provided inputs, gitignored
-├── docs/               The pages written for GitHub Pages, which serves the coverage
-│                       number today and the pages themselves once the site build lands
-│   └── figures/        Committed figures the site and the report embed
+├── docs/               The public-facing site, built with VitePress and served by GitHub Pages
+│   ├── .vitepress/     The site's configuration, its theme, its tests, and its tools' settings
+│   ├── pages/          Every page, the front page beside one directory per section, with the
+│   │                   drawings they embed under figures/
+│   ├── assets/         The wordmark, the logo, and the badges this README reaches back for
+│   └── public/         Files copied verbatim to the root of the deployment
 ├── src/tidemark/       The package, holding nothing at its root and one subpackage per
-│                       subject as each lands: cli, gauges, pipeline, storage, and in
-│                       time swot, geodesy, matchup, and figures
+│                       subject as each lands: cli, gauges, identity, pipeline, storage,
+│                       and in time swot, geodesy, matchup, and figures
 └── tests/              The test suite, its shared helpers, and its fixtures
 ```
 
@@ -152,15 +145,29 @@ tidemark/
 | `mise ci` | The full local sweep every pull request must pass |
 | `mise coverage` | The suite under coverage, failing when the project total falls below 95% |
 | `mise format` | Rewrites the Python source to the house style |
-| `mise lockfile` | Verifies `uv.lock` and `.mise/mise.lock` still match their manifests, which the `🪝 Lockfile` row checks on every pull request |
-| `mise relock` | Re-resolves `uv.lock` and `.mise/mise.lock` after a manifest edit |
+| `mise lockfile` | Verifies `uv.lock`, `.mise/mise.lock`, and `docs/bun.lock` still match their manifests, which the `🪝 Lockfile` row checks on every pull request |
+| `mise relock` | Re-resolves `uv.lock`, `.mise/mise.lock`, and `docs/bun.lock` after a manifest edit |
 | `mise test` | The test suite |
 | `mise total` | The last coverage run's project total, the whole number the badge above shows |
 
-`.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
+`mise build` renders `docs/` into `docs/.vitepress/dist` with the same task the `🌊 Pages` workflow runs, so the published pages can be read locally before they ship, and `mise dev` serves them with a page reloading as it is edited. The site's own code is held to `mise typecheck`, `mise cruft`, `mise run site:lint`, and `mise run site:coverage`, and the built pages to `mise links`, each of which `mise ci` runs beside the package's checks. `.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
+
+---
+
+## 📚 Further Reading
+
+The [site](https://tidemark.fyi/) does the explaining this README keeps short, and each section below opens on an overview.
+
+| **Section** | **What It Covers** |
+|---|---|
+| [Background](../docs/pages/background/index.md) | *Why a gauge’s reading waits on a survey of its sensor, and what a satellite could change* |
+| [Sources](../docs/pages/sources/index.md) | *Which service publishes each input, and what that service leaves unanswered* |
+| [Related Work](../docs/pages/related-work/index.md) | *How other teams measured and worked around each place an error enters the comparison* |
+| [Reference](../docs/pages/reference/index.md) | *What each service’s response carries, field by field* |
+| [Reproduce](../docs/pages/reproduce/index.md) | *The path from an empty directory to a machine ready to fetch the data* |
 
 ---
 
 ## 🐚 Attribution
 
-*Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by a faculty member of the institute, with a researcher in the Coastal Dynamics Lab at the Gulf of Maine Research Institute as the stakeholder. SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.
+*Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Professor Bogden, with a researcher in the Coastal Dynamics Lab at the Gulf of Maine Research Institute as the stakeholder. SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.

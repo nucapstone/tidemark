@@ -4,7 +4,8 @@ Declares the station catalog as the first steps of the analysis graph, which
 a second, and the two kinds of gauge the comparison treats differently are a
 step each, so a later stage names the subset it reads rather than filtering
 the table again. Each subset comes from the `Catalog` property that already
-defines it, and `docs/data.md` explains what separates the two kinds.
+defines it, and `docs/pages/sources/coverage.md` explains what separates the
+two kinds.
 
 Each subset step carries the one `checked` decorator this module declares,
 which holds the returned table to `StationSchema`, so a frame a later change

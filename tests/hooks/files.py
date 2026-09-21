@@ -49,7 +49,7 @@ from hooks.protocol import Verdict
             ("published",),
             id = "issue-template"
         ),
-        param("docs/index.md", ("published",), id="site-page"),
+        param("docs/pages/index.md", ("published",), id="site-page"),
         param("LICENSE.md", (), id="license"),
         param("src/tidemark/storage/cache.py", ("python",), id="package-module"),
         param("tests/storage/cache.py", ("python",), id="test-module"),
@@ -126,7 +126,7 @@ def test_files_adds_nothing_for_a_path_beside_the_worktrees(workspace: Path):
     ("relative", "advice"),
     [
         param("pyproject.toml", ("config",), id="the-manifest"),
-        param("docs/index.md", ("published",), id="a-site-page"),
+        param("docs/pages/index.md", ("published",), id="a-site-page"),
         param("src/tidemark/storage/cache.py", ("python",), id="a-package-module")
     ]
 )

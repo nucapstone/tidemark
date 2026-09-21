@@ -281,8 +281,8 @@ def test_draw_creates_the_directory_it_writes_into(
 ):
     """
     Asserts that the drawing creates a missing parent directory rather than
-    raising, so a fresh clone draws the figure before `docs/figures/` holds
-    one.
+    raising, so a fresh clone draws the figure before `docs/pages/figures/`
+    holds one.
     """
     drawn = Graph(config=config, stages=()).draw(tmp_path / "absent" / "graph.png")
 

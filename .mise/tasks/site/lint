@@ -1,0 +1,12 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE depends     = ["site:install"]
+#MISE description = "Lint the site's TypeScript and Vue with oxlint, as annotations under GitHub Actions"
+
+format=default
+[[ -z "${GITHUB_ACTIONS:-}" ]] || format=github
+
+docs/node_modules/.bin/oxlint \
+  --config docs/.vitepress/.oxlintrc.json \
+  --format "$format" \
+  "$@" \
+  docs/.vitepress

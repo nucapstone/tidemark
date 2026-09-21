@@ -43,7 +43,7 @@ Everything before the `### Requirements` header is the lead, and it stays compac
 | A metaphor stands in for an operation (*a defect "sits in" a surface, an action "floats to" a version, a pass "lands on" a gauge, a loader "hands" a frame "fresh columns"*) | The literal verb (*is in, installs, crosses, adds*) |
 | Four findings share one clause, or a dropped `that` sends a reader into the wrong reading of a relative clause (*"the gauges the stakeholder provides"*) | One operation per sentence, and the `that` restored wherever the embedded subject is a compound noun |
 
-## What a Spec Never Carries
+## Never in a Spec
 
 | **Never** | **Because** |
 |---|---|
@@ -60,7 +60,7 @@ Before drafting a new spec, confirm that no other open issue already plans the s
 
 A bug spec stays terse and high-level, stating the bug, the fix, and the before-and-after diff, and it skips the `### Requirements` scaffold. The full solution and implementation detail belong in the worktree at build time rather than packed into the spec.
 
-## When Requirements Earn a Section
+## Requirements as Their Own Section
 
 A `### Requirements` header and its numbered scaffold earn their place only when the spec carries three or more non-standard steps, and below that the header, the `---` divider, and the numbering all come out, so the requirement or two reads as one passage inside the lead.
 

@@ -4,8 +4,8 @@ step is a Python function whose arguments name the earlier results it needs,
 and Hamilton reads those names to work out the order the steps run in.
 Hamilton calls each step a node, the steps together a graph, and the object
 that runs the graph a driver. `tidemark run` computes the steps, `tidemark
-cache` reports the results they have kept, and the `figures:pipeline` task
-draws them as `docs/figures/pipeline.png`.
+cache` reports the results they have kept, and the `docs:draw` task draws
+them as `docs/pages/figures/pipeline.png`.
 
 Hamilton keeps each result under `.cache/hamilton/`, filed under a
 fingerprint of the code and inputs that produced it, so a rerun repeats
@@ -38,8 +38,11 @@ from pydantic   import BaseModel, Field
 from pygraphviz import AGraph
 from typing     import Self
 
-from tidemark.pipeline.config import PipelineConfig
-from tidemark.storage.cache   import Store
+from tidemark.identity.schemas import Palette
+from tidemark.pipeline.config  import PipelineConfig
+from tidemark.storage.cache    import Store
+
+COLORS = Palette.shipped().colors
 
 
 class CachedStep(BaseModel, extra="ignore"):
@@ -314,10 +317,9 @@ class Graph(BaseModel, extra="forbid"):
                 custom_style_function = self.styled,
                 deduplicate_inputs    = True,
                 graphviz_kwargs       = {
-                    # Near black, mid gray, and the light neutral of the palette.
-                    "edge_attr"  : {"color": "#999999"},
-                    "graph_attr" : {"bgcolor": "#1a1a1a"},
-                    "node_attr"  : {"fontcolor": "#f2f1ee"}
+                    "edge_attr"  : {"color": COLORS["muted"]},
+                    "graph_attr" : {"bgcolor": COLORS["dark"]},
+                    "node_attr"  : {"fontcolor": COLORS["ground"]}
                 },
                 show_legend = False
             ).source
@@ -356,9 +358,9 @@ class Graph(BaseModel, extra="forbid"):
             node_class : The class Hamilton sorted that node into.
         """
         return {
-            "color"     : "#5069ad",
-            "fillcolor" : "#5069ad",
-            "fontcolor" : "#f2f1ee"
+            "color"     : COLORS["toronto"],
+            "fillcolor" : COLORS["toronto"],
+            "fontcolor" : COLORS["ground"]
         }, None, None
 
     def unknown(self, *wanted: str) -> list[str]:

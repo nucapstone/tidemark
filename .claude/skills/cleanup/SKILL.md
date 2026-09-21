@@ -76,7 +76,7 @@ Substitute the resolved directory and branch names, where release targets use `.
 
 This deletion proceeds without a fresh approval prompt, because the user already authorized cleanup by reporting the merge and invoking this skill, and Steps 2 and 3 confirmed nothing is at stake. Asking again here would be redundant. Stop and surface only when a gate fails.
 
-### When Build Output Blocks Removal
+### Build Output That Blocks Removal
 
 A worktree that has been synced and tested carries gitignored `.venv/` and `.cache/` directories, and `git worktree remove` refuses them with `error: failed to delete '<path>': Directory not empty`, because it removes the tracked files and leaves the ignored output in place. Most cleanups hit this, since `/build` runs `uv sync` and `mise ci`. The failure is not atomic, in that the command still strips the worktree's gitdir metadata from `.bare/worktrees/`, leaving the directory absent from `git worktree list` with its `.git` file pointing at a missing gitdir, so `worktree remove --force` no longer works as a retry.
 
