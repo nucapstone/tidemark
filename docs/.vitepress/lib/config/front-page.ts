@@ -1,0 +1,54 @@
+import type { PageData } from 'vitepress'
+
+import { pageRoute } from '../shared/routes.ts'
+
+const FRONT_PAGE = 'index.md'
+
+export function frontPage(): PageData['frontmatter'] {
+  return {
+    layout: 'home',
+
+    hero: {
+      tagline : 'Satellite altimetry against Maine\u2019s tide gauges.',
+
+      actions: [
+        { link: pageRoute('background', 'network'), text: 'Read the Background', theme: 'brand' },
+        { link: pageRoute('reproduce', 'clone'),    text: 'Reproduce the Work',  theme: 'alt'   }
+      ]
+    },
+
+    features: [
+      {
+        details  : 'A low-cost gauge measures the distance from its sensor down to the water, '
+                 + 'which says nothing about flooding until a crew has surveyed how high that '
+                 + 'sensor sits.',
+        link     : pageRoute('background', 'network'),
+        linkText : 'The Unsurveyed Gauge',
+        title    : 'A Gauge Waits on a Survey'
+      },
+      {
+        details  : 'SWOT measures sea level near the coast from orbit, so each pass over a gauge '
+                 + 'is a second reading of the same water surface.',
+        link     : pageRoute('sources', 'stations'),
+        linkText : 'Inside the Station Catalog',
+        title    : 'A Satellite Passes Overhead'
+      },
+      {
+        details  : 'Tidemark compares the two readings across Maine\u2019s gauge network to find '
+                 + 'out whether enough passes can set a sensor\u2019s elevation as well as a '
+                 + 'survey does.',
+        link     : pageRoute('related-work', 'errors'),
+        linkText : 'The Four Error Sources',
+        title    : 'Enough Passes Could Replace the Visit'
+      }
+    ]
+  }
+}
+
+export function withFrontPage(
+  page: Pick<PageData, 'frontmatter' | 'relativePath'>
+): Partial<PageData> | undefined {
+  return page.relativePath === FRONT_PAGE
+    ? { frontmatter: { ...page.frontmatter, ...frontPage() } }
+    : undefined
+}

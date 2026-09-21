@@ -12,14 +12,18 @@ from common.services     import (
     erddap_info,
     hohonu_page
 )
-from pydantic import ValidationError
-from pytest   import mark, raises
+from inspect  import getmembers, isclass
+from pydantic import BaseModel, ValidationError
+from pytest   import mark, param, raises
 from requests import HTTPError
 
+from tidemark.gauges import schemas
 from tidemark.gauges.schemas import (
+    CoopsEntry,
     CoopsRoster,
     CoopsStation,
     ErddapCatalog,
+    ErddapDataset,
     ErddapVariables,
     HohonuStation
 )
@@ -355,3 +359,58 @@ def test_the_session_carries_this_project_in_its_user_agent():
     """
     assert CoopsRoster.connection() is HohonuStation.connection()
     assert "tidemark" in HohonuStation.connection().headers["User-Agent"]
+
+
+@mark.parametrize(
+    "record",
+    [
+        model
+        for _, model in getmembers(schemas, isclass)
+        if issubclass(model, BaseModel) and model.__module__ == schemas.__name__
+    ],
+    ids = lambda model: model.__name__
+)
+def test_every_field_a_record_declares_carries_a_description(record: type[BaseModel]):
+    """
+    Asserts that each field says what it holds, since a reference page
+    renders a record from its descriptions and a field added without its
+    attribute docstring would reach that page empty.
+    """
+    assert [
+        name for name, field in record.model_fields.items() if not field.description
+    ] == []
+
+
+@mark.parametrize(
+    "record, field, says",
+    [
+        param(CoopsEntry, "identifier", "spells `id`", id="coops-entry-identifier"),
+        param(CoopsEntry, "state", "two-letter state code", id="coops-entry-state"),
+        param(CoopsStation, "identifier", "first entry", id="coops-identifier"),
+        param(CoopsStation, "latitude", "spells `lat`", id="coops-latitude"),
+        param(CoopsStation, "longitude", "spells `lng`", id="coops-longitude"),
+        param(CoopsStation, "retired", "removed the station", id="coops-retired"),
+        param(ErddapDataset, "identifier", "datasetID", id="erddap-identifier"),
+        param(ErddapDataset, "institution", "organization", id="erddap-institution"),
+        param(ErddapDataset, "latitude", "minLatitude", id="erddap-latitude"),
+        param(ErddapDataset, "longitude", "minLongitude", id="erddap-longitude"),
+        param(ErddapDataset, "title", "dataset's title", id="erddap-title"),
+        param(ErddapVariables, "columns", "columnNames", id="erddap-columns"),
+        param(ErddapVariables, "rows", "in the order", id="erddap-rows"),
+        param(HohonuStation, "sensors", "installation_sensors", id="hohonu-sensors")
+    ]
+)
+def test_each_description_sits_on_the_field_it_documents(
+    record : type[BaseModel],
+    field  : str,
+    says   : str
+):
+    """
+    Asserts each description names the field it documents, mostly by the
+    spelling the service itself gives that field. The formatter reorders a
+    record's fields without moving the attribute docstrings beneath them, so
+    every description can shift onto the field beside it, and `docs:render`
+    would then rewrite the reference page from the shifted declarations,
+    leaving no drift for `repo:audit` to report.
+    """
+    assert says in record.model_fields[field].description

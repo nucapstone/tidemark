@@ -1,0 +1,27 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "links"
+#MISE depends     = ["site:build"]
+#MISE description = "Check every link and fragment in the built site and in the README against what exists"
+#MISE dir         = "docs"
+
+dist="$PWD/.vitepress/dist"
+base=$(node --input-type=module --eval '
+  import { readFileSync } from "node:fs"
+  import { parse }        from "smol-toml"
+  const { Homepage } = parse(readFileSync("../pyproject.toml", "utf8")).project.urls
+  console.log(new URL(Homepage).pathname.replace(/\/$/u, ""))
+')
+
+offline=true
+[[ -z "${ONLINE:-}" ]] || offline=false
+
+lychee \
+  --fallback-extensions html \
+  --include-fragments \
+  --index-files index.html \
+  --no-progress \
+  --offline="$offline" \
+  --remap "^file://$dist$base(/|\$) file://$dist/" \
+  --root-dir "$dist" \
+  "$@" \
+  .vitepress/dist ../.github/CONTRIBUTING.md ../.github/README.md

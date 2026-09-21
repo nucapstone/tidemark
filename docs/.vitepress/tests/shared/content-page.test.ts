@@ -1,0 +1,27 @@
+import path from 'node:path'
+
+import { describe, expect } from 'vitest'
+
+import { contentPages } from '../../lib/shared/content-page.ts'
+import { test }         from '../common/checkout.ts'
+
+describe('contentPages', () => {
+  test('lists a directory\'s pages by name, titled by first heading, past its overview', ({ checkout }) => {
+    const { root } = checkout({
+      'docs/pages/sources/index.md'    : '# Sources\n',
+      'docs/pages/sources/notes.txt'   : 'not a page\n',
+      'docs/pages/sources/stations.md' : 'Front matter of no kind.\n\n# Where the Data Comes From\n\n## The Services\n',
+      'docs/pages/sources/gauges.md'   : '#  The Gauge Records  \n'
+    })
+    expect(contentPages(path.join(root, 'docs', 'pages', 'sources'))).toStrictEqual([
+      { slug: 'gauges',   title: 'The Gauge Records'         },
+      { slug: 'stations', title: 'Where the Data Comes From' }
+    ])
+  })
+
+  test('names the page that carries no first-level heading', ({ checkout }) => {
+    const { root } = checkout({ 'docs/pages/sources/untitled.md': '## Only a Second Level\n' })
+    expect(() => contentPages(path.join(root, 'docs', 'pages', 'sources')))
+      .toThrow(/untitled\.md carries no first-level heading/u)
+  })
+})

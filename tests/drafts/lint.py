@@ -53,7 +53,7 @@ FINDINGS = [
     param("It is a FOOTGUN", "banned word", "footgun", id="banned-word-upper")
 ]
 CLEARED = [
-    param("The site page at docs/data.md", id="tracked-docs-page"),
+    param("The site page at docs/pages/index.md", id="tracked-docs-page"),
     param("A word like mydocs/unfiled/x", id="prefix-mid-token"),
     param("See https://example.com/docs/unfiled/x", id="link-carrying-a-prefix"),
     param("See https://example.com/a?b=1;c=2", id="link-carrying-a-semicolon"),
