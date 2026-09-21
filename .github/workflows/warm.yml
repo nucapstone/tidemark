@@ -14,8 +14,7 @@ on:
       - .github/workflows/warm.yml
       - .mise/config.toml
       - .mise/mise.lock
-      - pyproject.toml
-      - uv.lock
+      - docs/bun.lock
 
   workflow_dispatch:
 
@@ -25,7 +24,7 @@ concurrency:
 
 jobs:
   sweep:
-    name            : 🧽 Sweep
+    name            : 🦪 Sweep
     runs-on         : &ubuntu ubuntu-latest
     timeout-minutes : &timeout 15
 
@@ -37,17 +36,36 @@ jobs:
 
       - name : Provision the toolchain
         uses : ./.github/actions/provision
-        with : { save: 'true' }
+        with : { caches: bun, save: 'true' }
 
-      - name : Run the full sweep
-        run  : mise run repo:ci
+      - name : Install the site's packages so Bun's cache holds them
+        run  : mise run site:install
 
-      - name : Prune the uv cache before the job saves it
-        run  : mise x -- uv cache prune --ci
+  kits:
+    name            : ${{ matrix.name }}
+    runs-on         : *ubuntu
+    timeout-minutes : *timeout
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        include:
+          - name  : 🎒 Package Kit
+            tools : python uv
+          - name  : 🎒 Site Kit
+            tools : aqua:lycheeverse/lychee bun node
+
+    steps:
+      - *checkout
+
+      - name : Install the subset and save its archive
+        uses : ./.github/actions/provision
+        with : { save: 'true', tools: "${{ matrix.tools }}" }
 
   prune:
     name            : 🧹 Prune
-    needs           : sweep
+    needs           : [kits, sweep]
     permissions     : { actions: write, contents: read }
     runs-on         : *ubuntu
     timeout-minutes : *timeout
@@ -63,15 +81,16 @@ jobs:
   gate:
     name            : ⚓ All Clear
     if              : always()
-    needs           : [prune, sweep]
+    needs           : [kits, prune, sweep]
     runs-on         : *ubuntu
     timeout-minutes : *timeout
 
     steps:
       - *checkout
 
-      - name : Provision the toolchain
+      - name : Provision the tools the summary reads
         uses : ./.github/actions/provision
+        with : { tools: python uv }
 
       - name : Summarize and gate
         env  : { NEEDS: "${{ toJSON(needs) }}" }

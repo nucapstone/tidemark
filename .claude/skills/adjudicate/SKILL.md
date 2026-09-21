@@ -1,7 +1,7 @@
 ---
 name: adjudicate
 description: Adjudicates the claims a tidemark change makes in documentation or analysis against the precedent the repository already carries, reporting each disagreement and each gap in the account rather than reaching a verdict. This is not a code review and never reports a defect, a correctness problem, a style finding, or a coverage gap. Runs only where a change adds or edits a page under the repository's `docs/`, a docstring that states an analytic choice, or analysis prose, and never on an infrastructure or tooling change
-argument-hint: <scope, e.g. "docs/index.md", "everything on 12/gauge-catalog", or "the whole tree">
+argument-hint: <scope, e.g. "docs/pages/index.md", "everything on 12/gauge-catalog", or "the whole tree">
 ---
 
 You are adjudicating the claims a `tidemark` change makes against the precedent the repository already carries. The scope is the non-flag portion of: **$ARGUMENTS**
@@ -29,7 +29,7 @@ Any prose this skill produces follows `.claude/docs/writing-style.md` → Talkin
 
 Run every step this skill names, in sequence, exactly as written. Never abridge, reorder, or improvise on the procedure.
 
-## What Counts as Precedent
+## The Bar for Precedent
 
 A statement is precedent when a reader could cite it back to the author as something the project has already said, whatever file carries it.
 
@@ -43,7 +43,7 @@ A statement is precedent when a reader could cite it back to the author as somet
 
 A statement that marks itself as standing until something settles it is a placeholder rather than precedent, so a field docstring reading *"provisional until the radius sweep lands"* and a page sentence reading *"we have not yet chosen the reference"* each mark a decision the project has not taken. Content that settles a placeholder is never a finding.
 
-## Where Precedent Lives
+## The Home of Precedent
 
 Precedent is read out of what the repository already carries rather than out of a file kept for the purpose. This skill therefore adds no registry, no manifest entry, and no dependency, because a registry would hold a second copy of every pinned value and that second copy is the drift the review exists to catch.
 
@@ -93,7 +93,7 @@ A **disagreement** sets both statements side by side with their locations, cover
 
 |  | **Statement** | **Where** |
 |---|---|---|
-| Established | <verbatim> | `docs/index.md:20` |
+| Established | <verbatim> | `docs/pages/index.md:20` |
 | In scope | <verbatim> | `docs/methods.md:14` |
 
 One sentence naming what the two cannot both hold, or what each account leaves the other unable to say.
@@ -106,13 +106,13 @@ A **gap in the account** gathers what the repository does say about one piece of
 
 What the repository says:
 
-- <verbatim>, `docs/index.md:12`
+- <verbatim>, `docs/pages/index.md:12`
 - <verbatim>, `.github/README.md:44`
 
 The sentence it never supplies: <what a reader following the account would expect next and does not find>
 ```
 
-A location cites the path and the line. Where the file is a page under `docs/`, cite the heading anchor beside the line (*`docs/index.md:20` under `The Team`*), so the reference resolves on the deployed site as well as in the diff.
+A location cites the path and the line. Where the file is a page under `docs/`, cite the heading anchor beside the line (*`docs/pages/index.md:20` under `The Team`*), so the reference resolves on the deployed site as well as in the diff.
 
 Reaching a verdict is not this skill's job. Report what the two statements are and where they sit, then leave to the reader whether the branch is right and the pages are stale, the pages are right and the branch is wrong, or both readings are defensible and the project has a decision to make. An empty report is stated plainly as an empty report, after the second pass Step 3 requires.
 

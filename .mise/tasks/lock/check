@@ -5,3 +5,7 @@
 stale=$(mise lock --dry-run --json)
 [[ "$stale" == "[]" ]] || { echo "$stale" >&2; exit 1; }
 uv lock --check
+while IFS= read -r script; do
+  uv lock --check --script "$script"
+done < <(grep -lr '^# /// script' .mise/tasks)
+frozen=$(bun install --cwd docs --dry-run --frozen-lockfile 2>&1) || { echo "$frozen" >&2; exit 1; }

@@ -58,7 +58,7 @@ The formatter moves code as well as reshaping it, and a move produces a diff tha
 - A module-level function moves to the end of the file once one of its parameters is annotated with a class that same module declares, so changing a signature to take a local record lifts the function out of the alphabetical run its neighbors keep. Verified by moving such a function back into position and running `mise format`, which sent it to the end again, whereas reverting the annotation held it in place
 - A record's fields are reordered, the ones whose line carries no assignment first and each group alphabetically, while their attribute docstrings stay where they sat, so each field ends up carrying the sentence written for whichever field moved into its place. Verified on a four-field record where `zebra`, `beta = "x"`, `mid`, and `alpha = 1` came back as `mid`, `zebra`, `alpha`, `beta` with all four docstrings left behind. A constraint inlined onto a field sorts with the assigned group on the strength of the `=` alone, even where the field stays required
 
-So a definition in a new position is checked against an annotation change before any intent is read into it, and an attribute docstring is reread after any field is added or renamed, because nothing reports that mismatch and the wrong sentence survives every gate.
+So a definition in a new position is checked against an annotation change before any intent is read into it. What the field reorder does to a record's published descriptions, and what to do about it, sits under Descriptions Are Written Once below.
 
 ## Configured Divergences
 
@@ -81,6 +81,7 @@ src/tidemark/
 ├── figures/        The chart theme and the figure builders
 ├── gauges/         Station catalog, gauge records, NOAA reference gauges
 ├── geodesy/        Vertical datums and the transforms between them
+├── identity/       The palette, declared once for the figures and the site alike
 ├── matchup/        Pass-to-gauge pairing, comparison statistics, the error budget
 ├── pipeline/       The typed config and the Hamilton driver
 ├── storage/        The data/ directory per source and the manifest each fetch writes
@@ -112,7 +113,7 @@ The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the 
 | The docstring is the help | cyclopts renders a command's docstring summary and its `Args` block as the help text, so the docstring follows `code-comments.md` and the help follows from it |
 | Names run verb then noun | `tidemark fetch swot`, `tidemark match passes`, with a command group per verb where several nouns share it, per `taxonomy.md` |
 | Parameters are typed | Every parameter carries a type hint the app parses from, with a `Path` for a file, a `pd.Timestamp` parsed from a string for an instant, and a `dataclass` for a bundle of run settings, so a reader sees the contract in the signature |
-| Output is plain | A command prints what a reader pastes into the next step and writes files only under `data/` and `docs/figures/`, leaving rich tables and progress display to a later decision once a stage runs long enough to need one |
+| Output is plain | A command prints what a reader pastes into the next step and writes files only under `data/` and `docs/pages/figures/`, leaving rich tables and progress display to a later decision once a stage runs long enough to need one |
 
 The rejection contract is that any token list the app does not declare exits with status `1` and names the unknown command, which cyclopts enforces and its own suite tests, so `tests/cli/app.py` does not re-test it.
 
@@ -193,6 +194,28 @@ The choice among the record kinds follows what the data is rather than taste, an
 - A value derived from other fields becomes a computed field rather than a plain property wherever the dump has a reader, because `tidemark.pipeline` hands the config's dump to the Hamilton driver and a computed field travels with it
 - Validation that must report rather than raise runs inside a `try`, through a `TypeAdapter` over the rows alone or through a model's `model_validate` where a model declares the shape the file wraps them in, so a malformed row becomes a finding instead of ending the run
 
+
+### Descriptions Are Written Once
+
+A field's description is written on the field and read everywhere else, rather than restated in the prose that documents it, so the page, the JSON Schema, and the error a reader sees all say the same sentence.
+
+- A Pydantic model sets `use_attribute_docstrings=True` and writes each field's description as the docstring beneath it, framed like every other docstring with the quotes on lines of their own and never as a one-liner, which `model_json_schema()` then emits as that field's `description`, so the sentence a reader finds in the source is the sentence the schema carries
+- A pandera `DataFrameModel` writes the same sentence as `Field(description=...)`, which `to_schema()` carries on each column beside its dtype
+- A description reads as a noun phrase naming what the field holds rather than as a sentence about the field, since it renders in a schema and in a table rather than in prose
+
+The formatter reorders a record's fields and leaves each attribute docstring where it sat, per What the Formatter Moves above, so a reorder puts every description under the wrong field and `model_json_schema()` then publishes it there while `mise check` and the suite both stay green. Write the fields in the order the formatter keeps, re-read the class after `mise format` whenever a field is added, and pin a description to its field in a test wherever a record reaches a page, which `tests/identity/schemas.py` does for `Step`.
+
+The two mechanisms differ in what survives, which is worth knowing before either is relied on. Pydantic reads an attribute docstring out of the source file, so a model defined in a string passed to `python -c` reports no description at all, whereas one in a module reports every description. Pandera keeps a column's description on the object `to_schema()` returns and drops it from the mapping `to_json_schema()` produces, so a reader of the table goes through `to_schema()`.
+
+```python
+class Station(BaseModel, use_attribute_docstrings=True):
+
+    station: str
+    """
+    The key every later stage reads a gauge by.
+    """
+```
+
 ---
 
 ## Docstrings and Comments
@@ -263,7 +286,7 @@ Access calls live inside the fetch tasks and the loaders, never inside an analys
 ## Reproducibility in Code
 
 - A function using randomness takes a seed explicitly and passes it to whatever consumes it, never leaving it to global state
-- A function never reads a path a task did not produce, never writes outside `docs/figures/` and the paths the README names, and never depends on the working directory being anything other than the repository root
+- A function never reads a path a task did not produce, never writes outside `docs/pages/figures/` and the paths the README names, and never depends on the working directory being anything other than the repository root
 - **Never silence warnings or noisy logs one by one.** An enumerated `warnings.filterwarnings(message=...)` list or a loop over `logging` loggers is out, and the cause is addressed by installing the dependency the warning names, passing the argument it needs, or using the tool's documented setting, with a noise source that has no clean fix left as normal framework output
 
 ```python
@@ -277,7 +300,7 @@ The repository-level rules live at `reproducibility.md`, and the test suite's sh
 
 ## Plot Style
 
-Every plotting convention, from the choice of seaborn over raw matplotlib to the save path under `docs/figures/`, lives at `plotting.md`.
+Every plotting convention, from the choice of seaborn over raw matplotlib to the save path under `docs/pages/figures/`, lives at `plotting.md`.
 
 ---
 
