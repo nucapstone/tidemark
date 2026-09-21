@@ -32,6 +32,9 @@ const SAID: Readonly<Record<Focus, Omit<Source, 'page'>>> = {
   }
 }
 
+/** The page that sets all four sources side by side, which each source's own page is read against. */
+export const ALL_SOURCES = 'errors'
+
 /** The four in the order the drawing numbers them, each with the page it opens. */
 export const SOURCES: readonly Source[] = FOCUSES.map(focus => ({
   page  : pageRoute('related-work', focus),

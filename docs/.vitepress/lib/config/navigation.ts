@@ -3,10 +3,22 @@ import path from 'node:path'
 import type { DefaultTheme } from 'vitepress'
 
 import { contentPages }           from '../shared/content-page.ts'
+import { FOCUSES }                from '../shared/paint.ts'
 import { SECTIONS, type Section } from '../shared/registries.ts'
 import { sectionRoute }           from '../shared/routes.ts'
+import { ALL_SOURCES }            from './sources.ts'
 
 const OVERVIEW_LABEL = 'Overview'
+
+/**
+ * The pages a section leads with, for a section whose reading order is a fact
+ * of its own rather than the order its filenames happen to fall in. Related
+ * Work reads the four sources in the order the drawing numbers them, behind
+ * the page that sets all four side by side.
+ */
+const LEADING: Partial<Record<Section['slug'], readonly string[]>> = {
+  'related-work': [ALL_SOURCES, ...FOCUSES]
+}
 
 export function buildNav(sections: readonly Section[] = SECTIONS): DefaultTheme.NavItem[] {
   return sections.map(({ label, slug }) =>
@@ -22,7 +34,8 @@ export function buildSidebar(
     items : [{
       items : [
         { link: '/', text: OVERVIEW_LABEL },
-        ...contentPages(path.join(srcDir, slug)).map(page => ({ link: page.slug, text: page.title }))
+        ...contentPages(path.join(srcDir, slug), LEADING[slug])
+          .map(page => ({ link: page.slug, text: page.title }))
       ],
       text  : label
     }]

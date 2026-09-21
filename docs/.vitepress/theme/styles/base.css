@@ -372,8 +372,8 @@
   text-underline-offset : 3px;
 }
 
-/* A drawing a page embeds sits on its own paper, which the file itself paints. */
-.vp-doc img[src*='figures/'] {
+/* A drawing a page embeds sits on its own paper, drawn into the page so the theme paints it. */
+.vp-doc .tr-plate {
   display : block;
   margin  : 1.5rem auto;
   width   : 100%;
@@ -687,7 +687,8 @@
   fill       : var(--vp-c-bg);
   stroke     : color-mix(in srgb, var(--tm-stand) 45%, transparent);
   stroke-width: 1;
-  transition : fill 160ms var(--tm-glide), stroke 160ms var(--tm-glide);
+  transition : fill 160ms var(--tm-glide), stroke 160ms var(--tm-glide),
+               stroke-width 160ms var(--tm-glide);
 }
 
 .tm-pin.tr-anchor { --tm-stand : var(--tm-celadon-ink); }
@@ -699,17 +700,31 @@
 .dark .tm-pin.tr-target { --tm-stand : var(--tm-apricot); }
 
 .tm-pin:hover .tm-pin-seat,
-.tm-pin:focus-visible .tm-pin-seat {
-  fill   : color-mix(in srgb, var(--tm-stand) 22%, var(--vp-c-bg));
+.tm-pin:focus-visible .tm-pin-seat,
+.tm-coast-plate .tm-pin[data-open] .tm-pin-seat {
+  fill   : color-mix(in srgb, var(--tm-stand) 26%, var(--vp-c-bg));
   stroke : var(--tm-stand);
 }
 
-.tm-pin circle,
-.tm-pin path {
-  transition : r 160ms var(--tm-glide), stroke-width 160ms var(--tm-glide);
+/* A gauge grows from its own center under the pointer, so an anchor's cross and a target's
+   dot read as reached alike, and the gauge whose card is open holds that size while it is up. */
+.tm-coast-plate .tm-pin {
+  transform-box    : fill-box;
+  transform-origin : center;
+  transition       : transform 180ms var(--tm-glide);
 }
 
-.tm-pin:hover circle:last-child { r : 5.5; }
+.tm-coast-plate .tm-pin:hover,
+.tm-coast-plate .tm-pin:focus-visible,
+.tm-coast-plate .tm-pin[data-open] {
+  transform : scale(1.32);
+}
+
+.tm-coast-plate .tm-pin[data-open] .tm-pin-seat { stroke-width : 1.6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-coast-plate .tm-pin { transition-duration : 1ms; }
+}
 
 .tm-coast-rest {
   margin         : 0.3rem 0 0.1rem;
@@ -767,11 +782,20 @@
 .dark .tm-station-target { --tm-stand : var(--tm-apricot); }
 
 .tm-station-where {
-  display        : block;
-  padding        : 0 0.8rem 0.5rem;
-  background     : color-mix(in srgb, var(--tm-stand) 16%, var(--vp-c-bg-elv));
+  display    : block;
+  padding    : 0 0.8rem 0.55rem;
+  background : color-mix(in srgb, var(--tm-stand) 16%, var(--vp-c-bg-elv));
+}
+
+/* The coordinates sit on the card's own surface rather than on the band's tint, which is
+   what lets a reader take the digits at the size they are set in. */
+.tm-station-coords {
+  display        : inline-block;
+  border-radius  : 3px;
+  background     : var(--vp-c-bg-elv);
+  padding        : 0.12rem 0.4rem;
   font-family    : var(--vp-font-family-mono);
-  font-size      : 0.6rem;
+  font-size      : 0.64rem;
   letter-spacing : 0.06em;
   color          : var(--vp-c-text-2);
   font-variant-numeric : tabular-nums;

@@ -1,3 +1,5 @@
+export type Box = readonly [left: number, top: number, across: number, down: number]
+
 export type Point = readonly [x: number, y: number]
 
 type Value = number | string
@@ -38,6 +40,14 @@ export function ticks(at: readonly number[], from: number, reach: number, across
 
 export function trail(points: readonly Point[]): string {
   return points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${fmt(x)} ${fmt(y)}`).join(' ')
+}
+
+/** Reads the origin and the span out of an SVG's own viewBox. */
+export function viewBox(source: string): Box {
+  const box = /viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/u.exec(source)
+  if (!box) throw new Error('an SVG carries no viewBox to read its origin and span from')
+  const [, left, top, across, down] = box
+  return [Number(left), Number(top), Number(across), Number(down)]
 }
 
 export function words(content: string, attributes: Readonly<Record<string, Value>> = {}): string {

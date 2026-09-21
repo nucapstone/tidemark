@@ -29,13 +29,14 @@ VitePress turns the folder into the published site, and the identity at `.claude
 
 ### Marking a Page's Own Words
 
-Every rule `markdownRules` registers in `lib/markdown/rules.ts` runs over a page as VitePress renders it, so a page stays bare Markdown and every mark arrives at render time. Each one rewrites only a run of plain text, which leaves a code span, an image, an existing link's address, and a heading exactly as written, because a heading's words also reach the page's outline and its sidebar entry.
+Every rule `markdownRules` registers in `lib/markdown/rules.ts` runs over a page as VitePress renders it, so a page stays bare Markdown and every mark arrives at render time. A rule that marks a word rewrites only a run of plain text, which leaves a code span, an image, an existing link's address, and a heading exactly as written, because a heading's words also reach the page's outline and its sidebar entry.
 
 | **Rule** | **What It Does** | **Where It Stops** |
 |---|---|---|
 | `nameMark` | Marks *every* time a page writes the project's name in its own prose, in the brand color | *A heading, a code span, and the name inside a longer or hyphenated word* |
 | `glossaryMark` | Marks *the first* time a page writes a word the glossary carries, once per page per entry | *All of the above, plus a word already inside a link* |
 | `placeFigures` | Puts a page's drawing at the end of the section `lib/config/placements.ts` names it for | *A page naming no drawing, whereas a page naming a section it no longer has fails the build* |
+| `embedDrawings` | Replaces each image a page embeds with the drawing that image names, so the site's own theme paints it | *An image that names no drawing, which stays the image the page wrote* |
 
 The words the site explains live in `lib/glossary/entries.ts`, one entry per word, each carrying a definition in plain language and every other spelling a page may use. An entry earns its place by being a word a reader meets on a page here rather than by being a term of the field, so one lands as the page that needs it lands. A definition is published prose, so it takes the conventions at `writing-style.md` like any other sentence, which the suite checks. Where the site has a page that treats the word at length, the entry names it and the reader is offered it.
 
@@ -43,12 +44,13 @@ The pieces those rules share sit in `lib/markdown/tokens.ts`, meaning the patter
 
 ### Placing a Drawing
 
-A drawing reaches a page from the theme rather than from the page's own Markdown, and it lands in one of two places, never above the page's first heading, because a reader meets a drawing having just read the prose that needs it.
+A drawing reaches a page by one of the routes below, never above the page's first heading, because a reader meets a drawing having just read the prose that needs it. Where the theme supplies the drawing, the page carries no mention of it at all. Where the page writes a plain Markdown image instead, the renderer replaces that image with the drawing itself, so the same page still shows the drawing on GitHub's file view.
 
 | **Place** | **Declared In** | **Drawn By** |
 |---|---|---|
 | Inside the section that explains it | `lib/config/placements.ts`, one entry naming the page, the section's own heading, and the drawing | *The `placeFigures` rule, which writes the tag the theme resolves* |
 | Under the page's last words | `CLOSES` in `lib/config/openings.ts`, which `withClosing` reads onto the page's frontmatter | *The theme's `doc-after` slot* |
+| In place of the image the page embeds | `FIGURES` in `lib/config/figures.ts`, which pairs each committed file's name with the call that draws it | *The `embedDrawings` rule, which sets the drawing inside the page so the theme paints it* |
 
 A placement names its section by that section's own words, so renaming a heading either carries its drawing along or fails the build rather than leaving the drawing somewhere a reader no longer expects it.
 

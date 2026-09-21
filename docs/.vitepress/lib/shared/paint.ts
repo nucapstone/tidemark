@@ -1,5 +1,5 @@
 import { PALETTE, type PaletteName } from './palette.ts'
-import { el }                        from './svg.ts'
+import * as svg                      from './svg.ts'
 
 export const FOCUSES = ['gauge', 'satellite', 'height', 'water'] as const
 
@@ -26,6 +26,7 @@ const MARKS = {
   land       : (paint: Paint) => `fill: color-mix(in oklch, ${paint.sand} 38%, ${paint.ground}); stroke: none`,
   leader     : (paint: Paint) => `stroke: ${paint.deep}; stroke-width: 0.75; stroke-opacity: 0.75; fill: none`,
   nib        : (paint: Paint) => `fill: ${paint.mark}; stroke: ${paint.ink}; stroke-width: 1; stroke-linejoin: round`,
+  paper      : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.faint}; stroke-width: 1`,
   pass       : (paint: Paint) => `fill: none; stroke: ${paint.faint}; stroke-width: 1`,
   rail       : (paint: Paint) => `fill: none; stroke: ${paint.faint}; stroke-width: 1`,
   reach      : ()             => 'fill: transparent; stroke: none',
@@ -98,6 +99,12 @@ const OWNED: Record<Source, readonly Mark[]> = {
   satellite : ['pass', 'gap', 'ring']
 }
 
+/**
+ * The class a drawing carries where a page embeds it, which
+ * `theme/styles/base.css` sizes to the width of the prose column.
+ */
+export const PLATE_MARK = 'tr-plate'
+
 /** One rule set for every drawing, painted from whatever the caller resolves each slot to. */
 function recorderCss(paint: Paint, scope = '.tr'): string {
   const toned = { gauge: paint.trace, satellite: paint.accent } as const
@@ -133,18 +140,58 @@ function recorderCss(paint: Paint, scope = '.tr'): string {
 const resolved = (scheme: keyof typeof PAINTS): Paint =>
   Object.fromEntries(SLOTS.map(slot => [slot, PALETTE[PAINTS[scheme][slot]]])) as Paint
 
+/**
+ * A drawing laid on its own paper and trimmed to it. The paper is inset by
+ * half the stroke it carries, so that stroke falls inside the drawing's own
+ * box rather than across its edge.
+ *
+ * Args:
+ *   drawing : The marks the drawing carries, as its plate wrote them.
+ *   head    : What the root carries ahead of the paper. A standalone file
+ *     passes the sheet it paints itself from, and a drawing set inside a page
+ *     passes nothing, since the site already serves that sheet.
+ */
+function papered(drawing: string, head = ''): string {
+  const mark                      = of('paper')
+  const [left, top, across, down] = svg.viewBox(drawing)
+  // A framed detail carries its own origin, so the paper is laid where that frame starts.
+  const shape = { height: down - 1, rx: 6, width: across - 1, x: left + 0.5, y: top + 0.5 }
+  const paper = svg.el('rect', { class: mark, ...shape })
+  const trim  = svg.el('clipPath', { id: mark }, [svg.el('rect', shape)])
+  return `${drawing
+    .replace('>\n', `>\n${head}${paper}\n${trim}\n<g clip-path="url(#${mark})">\n`)
+    .replace('</svg>', '</g>\n</svg>')}\n`
+}
+
+/**
+ * A drawing as the page itself carries it, painted by the sheet the site
+ * serves, so it follows the site's own light and dark toggle.
+ *
+ * Args:
+ *   drawing : The marks the drawing carries, as its plate wrote them.
+ *   label   : What the page says the drawing shows, which a reader hears in
+ *     place of it. Where the page supplies none, the drawing keeps the label
+ *     its own plate wrote.
+ */
+export function embedded(drawing: string, label: string): string {
+  const marked = drawing.replace(/class="tr(?=[ "])/u, `class="${PLATE_MARK} tr`)
+  return papered(label
+    ? marked.replace(/aria-label="[^"]*"/u, `aria-label="${svg.escape(label)}"`)
+    : marked)
+}
+
 /** The swatch a key sets beside its words, drawn from the very mark it names. */
 export function key(mark: Swatch): string {
   const swatches: Record<Swatch, string> = {
-    ring  : el('circle', { class: of('ring'), cx: 12, cy: 6, r: 4 }),
+    ring  : svg.el('circle', { class: of('ring'), cx: 12, cy: 6, r: 4 }),
     step  : [
-      el('rect', { class: of('step-wash'), height: 5, width: 10, x: 2, y: 6 }),
-      el('rect', { class: of('step-wash'), height: 8, width: 10, x: 12, y: 3 }),
-      el('path', { class: of('step-edge'), d: 'M2 6 H12 V3 H22' })
+      svg.el('rect', { class: of('step-wash'), height: 5, width: 10, x: 2, y: 6 }),
+      svg.el('rect', { class: of('step-wash'), height: 8, width: 10, x: 12, y: 3 }),
+      svg.el('path', { class: of('step-edge'), d: 'M2 6 H12 V3 H22' })
     ].join(''),
-    trace : el('path', { class: of('trace'), d: 'M2 6 H22' })
+    trace : svg.el('path', { class: of('trace'), d: 'M2 6 H22' })
   }
-  return el('svg', {
+  return svg.el('svg', {
     'aria-hidden' : 'true',
     class         : `tr ${of('key')}`,
     height        : 12,
@@ -157,37 +204,23 @@ export function key(mark: Swatch): string {
 export const of = (mark: Mark): string => `tr-${mark}`
 
 /**
- * A drawing as the file a page embeds, carrying its own paper and its own
- * rules for both schemes, because an image cannot read the site's theme and
- * one browser family will not follow the site's own toggle either.
+ * A drawing as the file `mise figures` commits. A browser reads this file
+ * inside an `<img>` element as a document of its own, which cannot reach the
+ * site's stylesheet, so the file carries its own paper and its own rules for
+ * both color schemes.
  */
 export function standalone(drawing: string): string {
-  const [light, dark] = [resolved('light'), resolved('dark')]
-  const box           = /viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/u.exec(drawing)
-  if (!box) throw new Error('a drawing reached standalone with no viewBox to lay its paper by')
-  const [, left, top, width, height] = box
+  const [, , across, down] = svg.viewBox(drawing)
   const sheet = [
-    `.tr-paper { fill: ${light.ground}; stroke: ${light.faint}; stroke-width: 1; }`,
-    recorderCss(light),
+    recorderCss(resolved('light')),
     '@media (prefers-color-scheme: dark) {',
-    `.tr-paper { fill: ${dark.ground}; stroke: ${dark.faint}; }`,
-    recorderCss(dark),
+    recorderCss(resolved('dark')),
     '}'
   ].join('\n')
-  // A framed detail carries its own origin, so the paper is laid where that frame starts.
-  const shape = {
-    height : Number(height) - 1,
-    rx     : 6,
-    width  : Number(width) - 1,
-    x      : Number(left) + 0.5,
-    y      : Number(top) + 0.5
-  }
-  const paper = el('rect', { class: 'tr-paper', ...shape })
-  const trim  = el('clipPath', { id: 'tr-paper' }, [el('rect', shape)])
-  return `${drawing
-    .replace('<svg ', `<svg width="${width}" height="${height}" `)
-    .replace('>\n', `>\n${el('style', {}, [`\n${sheet}\n`])}\n${paper}\n${trim}\n<g clip-path="url(#tr-paper)">\n`)
-    .replace('</svg>', '</g>\n</svg>')}\n`
+  return papered(
+    drawing.replace('<svg ', `<svg width="${across}" height="${down}" `),
+    `${svg.el('style', {}, [`\n${sheet}\n`])}\n`
+  )
 }
 
 /**

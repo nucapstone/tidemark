@@ -1,6 +1,7 @@
 import type { PageData } from 'vitepress'
 
-import { pageRoute } from '../shared/routes.ts'
+import { pageRoute }   from '../shared/routes.ts'
+import { ALL_SOURCES } from './sources.ts'
 
 const FRONT_PAGE = 'index.md'
 
@@ -37,7 +38,7 @@ export function frontPage(): PageData['frontmatter'] {
         details  : 'Tidemark compares the two readings across Maine\u2019s gauge network to find '
                  + 'out whether enough passes can set a sensor\u2019s elevation as well as a '
                  + 'survey does.',
-        link     : pageRoute('related-work', 'errors'),
+        link     : pageRoute('related-work', ALL_SOURCES),
         linkText : 'The Four Error Sources',
         title    : 'Enough Passes Could Replace the Visit'
       }

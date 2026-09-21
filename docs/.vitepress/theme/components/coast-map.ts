@@ -16,6 +16,9 @@ const FACTS: readonly { of: (station: coast.Station) => string | null, said: str
 /** How far a pointer may stray from a pin before the card it opened closes. */
 const SHUT = 200
 
+/** The mark the pin whose card is open carries, which the theme holds at a reached pin's size. */
+export const OPEN = 'data-open'
+
 /**
  * How near two gauges must be, in the plate's own units, for one pin to stand
  * for both. Three pairs in the catalog are this close, and the two at Machias
@@ -40,7 +43,7 @@ const gathered = (station: coast.Station, place: (one: coast.Station) => readonl
 /** One gauge as a card states it, which is every fact the catalog publishes about it. */
 const entry = (station: coast.Station): VNode => h('div', { class: 'tm-station-one' }, [
   h('span', { class: 'tm-station-name' }, station.name),
-  h('span', { class: 'tm-station-where' }, degrees(station)),
+  h('span', { class: 'tm-station-where' }, [h('span', { class: 'tm-station-coords' }, degrees(station))]),
   h('dl', { class: 'tm-station-facts' }, FACTS.flatMap(fact => {
     const held = fact.of(station)
     return held ? [h('dt', {}, fact.said), h('dd', {}, held)] : []
@@ -130,6 +133,7 @@ const pointing = (
       clearTimeout(shutting)
       shutting = setTimeout(() => {
         shown.value = []
+        over?.removeAttribute(OPEN)
         over = undefined
       }, SHUT)
     },
@@ -141,7 +145,9 @@ const pointing = (
       if (at === over) return
       const station = coast.STATIONS.find(one => one.station === at.dataset.station)
       if (!station) return
+      over?.removeAttribute(OPEN)
       over = at
+      at.setAttribute(OPEN, '')
       shown.value = gathered(station, place)
       requestAnimationFrame(measure)
     }

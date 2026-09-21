@@ -7,14 +7,37 @@ import { mounted, test, through, type Rendered } from '../common/mounting.ts'
 /** How long a card holds open once a pointer leaves the pin, which the clock below runs past. */
 const SHUT = 200
 
+interface Pin {
+  dataset         : { station: string }
+  marks           : Set<string>
+  removeAttribute : (name: string) => void
+  setAttribute    : (name: string) => void
+}
+
+/** One gauge's pin as the map reads it, holding whatever mark the map puts on it. */
+const pin = (station: string): Pin => {
+  const marks = new Set<string>()
+  return {
+    dataset         : { station },
+    marks,
+    removeAttribute : name => { marks.delete(name) },
+    setAttribute    : name => { marks.add(name) }
+  }
+}
+
 /** A pointer over one gauge's pin, as the rule that finds a gauge reads it. */
-const over = (station: string): unknown =>
-  ({ target: { closest: () => ({ dataset: { station } }) } })
+const over = (station: string): unknown => ({ target: { closest: () => pin(station) } })
 
 /** A pointer resting on one pin, which reads back the very same element every time. */
 const resting = (station: string): unknown => {
-  const pin = { dataset: { station } }
-  return { target: { closest: () => pin } }
+  const one = pin(station)
+  return { target: { closest: () => one } }
+}
+
+/** A pointer on one pin, beside that pin, so a case can read the marks it ends up carrying. */
+const reaching = (station: string): { at: Pin, event: unknown } => {
+  const at = pin(station)
+  return { at, event: { target: { closest: () => at } } }
 }
 
 /** The card a render opened, or nothing where none is open. */
@@ -144,11 +167,11 @@ describe('where a card sits', () => {
 
   // A pointer resting on one pin sends a move event per frame, and the card cannot change.
   test('does no further work while the pointer rests on the pin it already opened', () => {
-    const map = mounted(CoastMap, {}, {})
-    const pin = resting(gauge('Apprenticeshop').station)
-    map.fire('onPointermove', pin)
-    map.fire('onPointermove', pin)
-    map.fire('onPointermove', pin)
+    const map   = mounted(CoastMap, {}, {})
+    const event = resting(gauge('Apprenticeshop').station)
+    map.fire('onPointermove', event)
+    map.fire('onPointermove', event)
+    map.fire('onPointermove', event)
     expect(globalThis.requestAnimationFrame).toHaveBeenCalledTimes(1)
   })
 
@@ -206,5 +229,33 @@ describe('following the pointer over the map', () => {
     map.fire('onFocusout')
     vi.advanceTimersByTime(SHUT + 1)
     expect(opened(map.draw())).toBeUndefined()
+  })
+})
+
+describe('marking the gauge whose card is open', () => {
+  test('marks the gauge whose card is open, so the map shows which one the card names', () => {
+    const map            = mounted(CoastMap, {}, {})
+    const { at, event }  = reaching(gauge('Apprenticeshop').station)
+    map.fire('onPointermove', event)
+    expect(at.marks.has('data-open')).toBe(true)
+  })
+
+  test('carries the mark to the gauge a pointer moves on to, leaving one marked at a time', () => {
+    const map   = mounted(CoastMap, {}, {})
+    const first = reaching(gauge('Apprenticeshop').station)
+    const next  = reaching(STATIONS.find(station => station.anchor)!.station)
+    map.fire('onPointermove', first.event)
+    map.fire('onPointermove', next.event)
+    expect(first.at.marks.has('data-open')).toBe(false)
+    expect(next.at.marks.has('data-open')).toBe(true)
+  })
+
+  test('clears the mark once the card closes, so no gauge is left standing open', () => {
+    const map           = mounted(CoastMap, {}, {})
+    const { at, event } = reaching(gauge('Apprenticeshop').station)
+    map.fire('onPointermove', event)
+    map.fire('onPointerleave')
+    vi.advanceTimersByTime(SHUT + 1)
+    expect(at.marks.has('data-open')).toBe(false)
   })
 })

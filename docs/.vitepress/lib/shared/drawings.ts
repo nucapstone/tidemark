@@ -61,8 +61,8 @@ const pins = (coast: recorder.Coast, near: number): Record<paint.Focus, readonly
   water     : [[(near + coast.sensor) / 2, 318], [(near + coast.sensor) / 2, 292]]
 })
 
-/** A crop of the scene, as the origin and the span a viewBox takes. */
-type Crop = readonly [number, number, number, number]
+/** A crop of the scene, which is the origin and the span its own viewBox takes. */
+type Crop = svg.Box
 
 /** How much paper a frame leaves around the marks it is cut for. */
 const MARGIN = 26

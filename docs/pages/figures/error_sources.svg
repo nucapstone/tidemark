@@ -1,6 +1,5 @@
 <svg width="960" height="410" aria-label="A satellite images the sea in two swaths that stop short of a pier, where a sensor reads the distance down to the same water, with the water’s height drawn solid and the sensor’s height dashed from a datum" class="tr" role="img" viewBox="0 0 960 410" xmlns="http://www.w3.org/2000/svg">
 <style>
-.tr-paper { fill: #f8f8f6; stroke: #848484; stroke-width: 1; }
 .tr-anchor { fill: none; stroke: #4c6d59; stroke-width: 1.75; stroke-linecap: round; }
 .tr-arm { stroke: #535353; stroke-width: 1.25; fill: none; }
 .tr-arrow { fill: #37497b; stroke: none; }
@@ -20,6 +19,7 @@
 .tr-land { fill: color-mix(in oklch, #e3c3a3 38%, #f8f8f6); stroke: none; }
 .tr-leader { stroke: #37497b; stroke-width: 0.75; stroke-opacity: 0.75; fill: none; }
 .tr-nib { fill: #e8c840; stroke: #535353; stroke-width: 1; stroke-linejoin: round; }
+.tr-paper { fill: #f8f8f6; stroke: #848484; stroke-width: 1; }
 .tr-pass { fill: none; stroke: #848484; stroke-width: 1; }
 .tr-rail { fill: none; stroke: #848484; stroke-width: 1; }
 .tr-reach { fill: transparent; stroke: none; }
@@ -77,7 +77,6 @@
 .tr-focus-gauge [data-role="sensor"] { opacity: 1; }
 .tr-focus-height [data-role="sensor"] { opacity: 1; }
 @media (prefers-color-scheme: dark) {
-.tr-paper { fill: #232323; stroke: #999999; }
 .tr-anchor { fill: none; stroke: #8cc5a3; stroke-width: 1.75; stroke-linecap: round; }
 .tr-arm { stroke: #f2f1ee; stroke-width: 1.25; fill: none; }
 .tr-arrow { fill: #9babd3; stroke: none; }
@@ -97,6 +96,7 @@
 .tr-land { fill: color-mix(in oklch, #e3c3a3 38%, #232323); stroke: none; }
 .tr-leader { stroke: #9babd3; stroke-width: 0.75; stroke-opacity: 0.75; fill: none; }
 .tr-nib { fill: #e8c840; stroke: #f2f1ee; stroke-width: 1; stroke-linejoin: round; }
+.tr-paper { fill: #232323; stroke: #999999; stroke-width: 1; }
 .tr-pass { fill: none; stroke: #999999; stroke-width: 1; }
 .tr-rail { fill: none; stroke: #999999; stroke-width: 1; }
 .tr-reach { fill: transparent; stroke: none; }

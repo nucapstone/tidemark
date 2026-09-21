@@ -395,12 +395,11 @@ Each worktree is the repository:
 │   │                             its cache under .cache/
 │   ├── .vitepress/               config.ts, lib/ holding the pure modules the config and the theme
 │   │                             read, split into config/, glossary/ holding the words the site
-│   │                             explains, markdown/ holding the rules that mark the project's own
-│   │                             name and each of those words, and shared/, with theme/ extending
-│   │                             the default theme with the palette, the typefaces, and the
-│   │                             component a marked word opens, tests/ mirroring all of it, and
-│   │                             every tool's own configuration (tsconfig.json · vitest.config.ts ·
-│   │                             knip.ts · .oxlintrc.json)
+│   │                             explains, markdown/ holding every rule the site adds to the
+│   │                             renderer, and shared/, with theme/ extending the default theme with
+│   │                             the palette, the typefaces, and the component a marked word opens,
+│   │                             tests/ mirroring all of it, and every tool's own configuration
+│   │                             (tsconfig.json · vitest.config.ts · knip.ts · .oxlintrc.json)
 │   ├── assets/                   logo.svg, title.svg, and badges/ (python · coverage · docs)
 │   └── public/                   favicon.svg and the generated coverage.json, both copied verbatim
 │                                 to the root of the deployment

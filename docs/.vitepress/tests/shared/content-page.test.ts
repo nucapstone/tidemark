@@ -19,6 +19,16 @@ describe('contentPages', () => {
     ])
   })
 
+  test('leads with the slugs it is given, then falls back to name order', ({ checkout }) => {
+    const { root } = checkout({
+      'docs/pages/sources/alpha.md' : '# Alpha\n',
+      'docs/pages/sources/beta.md'  : '# Beta\n',
+      'docs/pages/sources/gamma.md' : '# Gamma\n'
+    })
+    const listed = contentPages(path.join(root, 'docs', 'pages', 'sources'), ['gamma', 'beta'])
+    expect(listed.map(page => page.slug)).toStrictEqual(['gamma', 'beta', 'alpha'])
+  })
+
   test('names the page that carries no first-level heading', ({ checkout }) => {
     const { root } = checkout({ 'docs/pages/sources/untitled.md': '## Only a Second Level\n' })
     expect(() => contentPages(path.join(root, 'docs', 'pages', 'sources')))

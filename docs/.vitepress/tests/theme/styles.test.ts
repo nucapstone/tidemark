@@ -1,0 +1,34 @@
+import fs   from 'node:fs'
+import path from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+import { OPEN }                  from '../../theme/components/coast-map.ts'
+import { PLATE_MARK, themedCss } from '../../lib/shared/paint.ts'
+import { docsDir }               from '../../lib/shared/paths.ts'
+
+const base = fs.readFileSync(
+  path.join(docsDir(import.meta.url), '.vitepress', 'theme', 'styles', 'base.css'),
+  'utf8'
+)
+
+const painted = themedCss()
+
+describe('the stylesheets the theme serves', () => {
+  it('sizes a drawing under the same class the renderer marks it with', () => {
+    expect(base).toMatch(new RegExp(`\\.${PLATE_MARK} \\{[^}]*width\\s*:\\s*100%`, 'u'))
+  })
+
+  it('paints a drawing paper from a custom property the dark class redefines', () => {
+    expect(painted).toContain('.tr-paper { fill: var(--tr-ground);')
+    expect(painted).toMatch(/\.dark \.tr \{[^}]*--tr-ground:/u)
+  })
+
+  it('grows a gauge under the very mark the map puts on the one whose card is open', () => {
+    expect(base).toContain(`.tm-pin[${OPEN}]`)
+  })
+
+  it('sets a card\'s coordinates on the card surface rather than on the name band', () => {
+    expect(base).toMatch(/\.tm-station-coords \{[^}]*background\s*:\s*var\(--vp-c-bg-elv\)/u)
+  })
+})
