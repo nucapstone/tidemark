@@ -2,8 +2,6 @@
 
 ***Tidemark*** ships one command, `tidemark`, and every stage a reader reproduces runs through one of its subcommands. This page names each subcommand, says what it does, and lists what each of its parameters accepts.
 
-The reference further down is not written by hand. It is rendered from the docstring each subcommand carries, so it says exactly what the installed command says, and `mise run docs:render` is what brings it forward after a subcommand changes.
-
 ## Running a Subcommand
 
 Every subcommand runs through `uv run`, which builds the environment from `uv.lock` before it runs anything, so no separate install step exists:
@@ -24,7 +22,7 @@ uv run tidemark --version
 
 ## Every Subcommand
 
-The block below is rendered by [cyclopts](https://cyclopts.readthedocs.io/), the library the command is built on, out of the summary and the parameter descriptions in each subcommand's docstring. `mise run docs:render` rewrites it, and `mise run docs:render -- --check` reports how far it has drifted from the code without writing anything. The repository audit runs that same check on every pull request, so a renamed subcommand or a reworded parameter fails the pull request rather than reaching this page stale.
+The block below is rendered from the summary and the parameter descriptions in each subcommand's docstring by [cyclopts](https://cyclopts.readthedocs.io/), the library the command is built on, so a reworded parameter reaches this page through `mise run docs:render`.
 
 <!-- tidemark-commands -->
 

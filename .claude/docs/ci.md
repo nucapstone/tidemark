@@ -56,7 +56,7 @@ The CI rows, each a `mise run` of one task:
 - A tool `.mise/config.toml` pins has no entry in `.mise/mise.lock` at that version, or the entry lacks a `url` or a `checksum` for a platform `lockfile_platforms` names, which `mise lock --dry-run` does not report
 - A workflow passes the provisioning action an input its manifest does not declare, which GitHub only warns about before running the action on its defaults, or the `🌊 Warm` push filter omits a file a cache key hashes
 - The tool subsets the workflows install differ from the subsets a `🌊 Warm` job saves
-- A table a page renders from one of the package's declarations has drifted from that declaration, which `docs:render --check` reports
+- A block a page renders from one of the package's declarations has drifted from that declaration, which `docs:render --check` reports
 - A task a pull-request row runs is no dependency of `repo:ci`, or the reverse
 - The site's coverage provider and `vitest` differ in version, or the major of `@types/node` differs from the major of the `node` mise pins
 

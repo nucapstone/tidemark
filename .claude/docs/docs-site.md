@@ -43,6 +43,14 @@ The words the site explains live in `lib/glossary/entries.ts`, one entry per wor
 
 The pieces those rules share sit in `lib/markdown/tokens.ts`, meaning the pattern that matches a phrase standing on its own, the walk that skips a heading, and the split that rewrites a run of text around each match. A new rule is a short caller of those rather than another traversal.
 
+### Carrying a Generated Block
+
+A page that carries a table or a list the code writes brackets that span with a pair of HTML comments named for it, so the station table sits between `<!-- tidemark-stations -->` and the same comment carrying a leading slash, the way a closing HTML tag does. Neither GitHub's file view nor the site shows a comment, so a reader meets the block and never the pair around it, and the table above names which page carries which block and what each one is written from.
+
+- The task counts each marker across the whole page and rewrites nothing unless it finds one opening marker followed by one closing marker, so a page whose own prose names a marker, in backticks for instance, is refused rather than split at that mention with the text after it lost
+- A file whose format carries no comment to hold a pair, meaning the palette and the station positions the site reads, is written whole instead, so it takes no markers and a hand edit to it is replaced rather than spliced
+- The sentence beside a block names what the block is written from and ends on the task that rewrites it, following `docs/pages/reproduce/clone.md`, whereas the task's own flags and the pull-request gate stay in `.github/CONTRIBUTING.md`, since a reader of the site runs neither
+
 ### Placing a Drawing
 
 A drawing reaches a page from the theme rather than from the page's own Markdown, and it lands in one of two places, never above the page's first heading, because a reader meets a drawing having just read the prose that needs it.

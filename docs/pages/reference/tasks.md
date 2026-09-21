@@ -2,8 +2,6 @@
 
 [mise](https://mise.jdx.dev) runs the development loop. Most tasks are an executable file at `.mise/tasks/<group>/<name>` that mise discovers on its own, and the rest are declared inline in `.mise/config.toml`, so `mise tasks` lists them and no separate runner configuration exists. This page says what each group is for, then lists every task with its usage, its short alias where it has one, and the tasks it waits on. A task declaring `hide = true` stays out of both, since it exists for a workflow or a hook rather than for a reader.
 
-The list further down is not written by hand. mise renders it from the frontmatter each task file carries, and `mise run docs:render` brings it forward after a task changes.
-
 ## Running a Task
 
 A task runs by its full `<group>:<name>` name:
@@ -33,7 +31,7 @@ The `data:` group reaches the services the project reads and manages what lands 
 
 ### Docs
 
-The `docs:` group rewrites every table a page renders from one of the package's own declarations, including the block on [The Command Line](commands.md) naming each subcommand and the block on this page naming each task. Each is read from the code rather than kept in step by hand.
+The `docs:` group rewrites every block a page renders from one of the package's own declarations, including the block on [The Command Line](commands.md) naming each subcommand and the block on this page naming each task.
 
 ### GitHub Actions
 
@@ -61,7 +59,7 @@ The `workspace:` group reaches the directory that holds every worktree, which is
 
 ## Every Task in Full
 
-mise renders the list below from each task's frontmatter. `mise run docs:render` rewrites it, and `mise run docs:render -- --check` reports how far it has drifted without writing anything. The repository audit runs that same check on every pull request, so a renamed task or a reworded description fails the pull request rather than reaching this page stale.
+mise renders the list below from the frontmatter each task declares, so a reworded description reaches this page through `mise run docs:render`.
 
 <!-- tidemark-tasks -->
 
