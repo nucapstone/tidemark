@@ -4,6 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { OPEN }                  from '../../theme/components/coast-map.ts'
+import { CHART }                 from '../../lib/shared/coast.ts'
 import { PLATE_MARK, themedCss } from '../../lib/shared/paint.ts'
 import { docsDir }               from '../../lib/shared/paths.ts'
 
@@ -22,6 +23,12 @@ describe('the stylesheets the theme serves', () => {
   it('paints a drawing paper from a custom property the dark class redefines', () => {
     expect(painted).toContain('.tr-paper { fill: var(--tr-ground);')
     expect(painted).toMatch(/\.dark \.tr \{[^}]*--tr-ground:/u)
+  })
+
+  it('lifts the chart key clear of the rail the plate draws at its foot, at every width', () => {
+    const found = /\.tm-chart-key \{[^}]*bottom\s*:\s*([\d.]+)%/u.exec(base)
+    expect(found).not.toBeNull()
+    expect(Number(found![1])).toBeGreaterThan(100 * CHART.inset / CHART.height)
   })
 
   it('grows a gauge under the very mark the map puts on the one whose card is open', () => {

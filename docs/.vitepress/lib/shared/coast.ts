@@ -1,7 +1,7 @@
 import { of }        from './paint.ts'
 import coastline     from './coastline.json' with { type: 'json' }
 import * as recorder from './recorder.ts'
-import stations      from './stations.json' with { type: 'json' }
+import * as gauges   from './stations.ts'
 import * as svg      from './svg.ts'
 
 /** The plate the map is drawn on, and how much room a pin needs outside the outermost gauge. */
@@ -11,22 +11,6 @@ export interface Chart {
   margin : number
   width  : number
 }
-
-/** One gauge as the catalog publishes it, which the render task writes from the package. */
-export interface Station {
-  anchor    : boolean
-  datum     : string | null
-  latitude  : number
-  longitude : number
-  name      : string
-  operator  : string
-  retired   : string | null
-  station   : string
-  vendor    : string | null
-}
-
-// No cast, so a column the render task stops writing fails to compile here.
-export const STATIONS: readonly Station[] = stations
 
 /**
  * Maine's shore, in degrees, as one ring for the mainland and one for each
@@ -46,25 +30,12 @@ export const CHART: Chart = { height: 494, inset: 14, margin: 26, width: 720 }
 /** The clip the shore is drawn inside, so the state runs to the plate's edge and no further. */
 const PLATE = 'tm-coast-plate'
 
-/** What the catalog says about one kind of gauge's own vertical reference. */
-export const STANDING: Readonly<Record<'anchor' | 'target', string>> = {
-  anchor : 'Its vertical reference is already established, so the comparison '
-         + 'holds it as an anchor.',
-  target : 'Its sensor elevation is not yet surveyed, which is the number this project is after.'
-}
-
-/** The two marks the key names, each with the sentence a station card already states. */
-export const KEY = [
-  { anchor: true, name: 'Anchor', said: STANDING.anchor },
-  { anchor: false, name: 'Target', said: STANDING.target }
-] as const
-
 /**
  * Where the gauges reach, in degrees, which is what the map is scaled to
  * rather than any boundary of the state. The coast is whatever the stations
  * themselves trace out.
  */
-const bounds = (given: readonly Station[]) => ({
+const bounds = (given: readonly gauges.Station[]) => ({
   east  : Math.max(...given.map(one => one.longitude)),
   north : Math.max(...given.map(one => one.latitude)),
   south : Math.min(...given.map(one => one.latitude)),
@@ -94,16 +65,95 @@ const stand = (anchor: boolean, [x, y]: svg.Point, reach = 4): string => anchor
   : svg.el('circle', { cx: svg.fmt(x), cy: svg.fmt(y), r: svg.fmt(reach) })
 
 /**
+ * How near two pins may fall before the map draws them apart, which is the
+ * width of the mark a pin carries, since below it one mark covers the other.
+ */
+const CROWDED = 8
+
+/** How far a crowded pin moves off its own position, which its leader then runs back along. */
+const FANNED = 10
+
+/** One site's pin, at the point the map draws it beside the point it stands for. */
+interface Placed {
+  drawn  : svg.Point
+  site   : readonly gauges.Station[]
+  stands : svg.Point
+}
+
+/** The sites whose seats would cover one another, gathered so the map can fan them apart. */
+function crowds(at: readonly svg.Point[]): number[][] {
+  const near  = (one: number, other: number): boolean =>
+    Math.hypot(at[one]![0] - at[other]![0], at[one]![1] - at[other]![1]) <= CROWDED
+  const taken = new Set<number>()
+
+  return at.flatMap((_, index) => {
+    if (taken.has(index)) return []
+    const crowd = [index]
+    taken.add(index)
+    for (let read = 0; read < crowd.length; read += 1) {
+      for (const [other] of at.entries()) {
+        if (taken.has(other) || !near(crowd[read]!, other)) continue
+        crowd.push(other)
+        taken.add(other)
+      }
+    }
+    return [crowd]
+  })
+}
+
+/**
+ * Where each site's pin is drawn. A site standing on its own is drawn where it
+ * is, whereas sites near enough to cover one another are fanned around the
+ * point they crowd, each keeping the position it stands for.
+ *
+ * Args:
+ *   given : The gauges the map draws.
+ *   place : Where a gauge falls on the plate.
+ */
+function placed(given: readonly gauges.Station[], place: (one: gauges.Station) => svg.Point): Placed[] {
+  const held = gauges.sites(given)
+  const at   = held.map(site => place(site[0]!))
+
+  return crowds(at).flatMap(crowd => crowd.map((index, turn) => {
+    const stands = at[index]!
+    if (crowd.length === 1) return { drawn: stands, site: held[index]!, stands }
+    const middle = [0, 1].map(axis =>
+      crowd.reduce((sum, one) => sum + at[one]![axis]!, 0) / crowd.length)
+    const angle  = recorder.TAU * turn / crowd.length - recorder.TAU / 4
+    return {
+      drawn  : [middle[0]! + FANNED * Math.cos(angle), middle[1]! + FANNED * Math.sin(angle)] as svg.Point,
+      site   : held[index]!,
+      stands
+    }
+  }))
+}
+
+/**
  * A gauge whose vertical reference is established, against one whose is not.
  * A seat behind each one lifts it off the shore, so what a reader can point at
- * reads as the figure and the coast reads as the ground it sits on.
+ * reads as the figure and the coast reads as the ground it sits on. A pin the
+ * map moved off its own position carries a leader back to where the gauge
+ * stands, with a dot marking that position.
  */
-const pin = (station: Station, [x, y]: svg.Point): string =>
-  svg.el('g', { class: `tm-pin ${of(station.anchor ? 'anchor' : 'target')}`, 'data-station': station.station }, [
+function pin({ drawn, site, stands }: Placed): string {
+  const [x, y]   = drawn
+  const [at, on] = stands
+  const lead     = drawn === stands ? [] : [
+    svg.el('path', { class: of('leader'), d: `M${svg.fmt(at)} ${svg.fmt(on)} L${svg.fmt(x)} ${svg.fmt(y)}` }),
+    svg.el('circle', { class: of('leader'), cx: svg.fmt(at), cy: svg.fmt(on), r: 1 })
+  ]
+
+  return svg.el('g', {
+    class          : `tm-pin ${of(site[0]!.anchor ? 'anchor' : 'target')}`
+                   + (site.some(one => one.retired) ? ' tm-pin-retired' : ''),
+    'data-station' : site[0]!.station
+  }, [
+    ...lead,
     svg.el('circle', { class: 'tm-pin-seat', cx: svg.fmt(x), cy: svg.fmt(y), r: 7.5 }),
     svg.el('circle', { class: of('reach'), cx: svg.fmt(x), cy: svg.fmt(y), r: 13 }),
-    stand(station.anchor, [x, y])
+    stand(site[0]!.anchor, [x, y])
   ])
+}
 
 /** Every whole degree between two bounds, which is what the plate is ruled in. */
 const whole = (from: number, to: number): number[] => svg.range(Math.ceil(from), Math.floor(to), 1)
@@ -118,7 +168,7 @@ const whole = (from: number, to: number): number[] => svg.range(Math.ceil(from),
  *   given : The gauges to draw, which the catalog supplies.
  *   spec  : The plate they are drawn on.
  */
-export function coastChart(given: readonly Station[] = STATIONS, spec: Chart = CHART): string {
+export function coastChart(given: readonly gauges.Station[] = gauges.STATIONS, spec: Chart = CHART): string {
   const place                        = projection(given, spec)
   const { east, north, south, west } = bounds(given)
   const shore                        = COASTLINE
@@ -131,8 +181,9 @@ export function coastChart(given: readonly Station[] = STATIONS, spec: Chart = C
     place({ latitude, longitude: west })[1])
 
   return recorder.plate(
-    `Every tide gauge the catalog carries, ${given.length} of them, each drawn at its own `
-    + 'position along the Maine coast',
+    `Every tide gauge the catalog carries, ${given.length} of them, each at its own position `
+    + 'along the Maine coast, where gauges too near one another to point at separately are '
+    + 'drawn apart and joined back to the place they share',
     [
       svg.el('defs', {}, [
         svg.el('clipPath', { id: PLATE }, [svg.el('rect', { height: spec.height, width: spec.width, x: 0, y: 0 })])
@@ -153,22 +204,28 @@ export function coastChart(given: readonly Station[] = STATIONS, spec: Chart = C
         svg.ticks(parallels, 0, 7, false),
         svg.ticks(parallels, spec.width, -7, false)
       ].join(' ') }),
-      ...given.map(station => pin(station, place(station)))
+      ...placed(given, place).map(pin)
     ],
     spec,
     'tm-chart'
   )
 }
 
-/** The glyph the key shows for one kind of gauge, drawn as the map draws the gauge itself. */
-export const keyMark = (anchor: boolean): string => svg.el('svg', {
+/**
+ * The glyph the key shows for one mark, drawn as the map draws the gauge
+ * itself. A removed gauge is drawn on the anchor's mark, since the catalog
+ * reads a removal date off the CO-OPS record and every station it reads one
+ * for is a reference gauge.
+ */
+export const keyMark = (mark: gauges.Mark): string => svg.el('svg', {
   'aria-hidden' : 'true',
-  class         : `tr tm-pin ${of(anchor ? 'anchor' : 'target')}`,
+  class         : `tr tm-pin ${of(mark === 'target' ? 'target' : 'anchor')}`
+                + (mark === 'retired' ? ' tm-pin-retired' : ''),
   viewBox       : '0 0 18 18',
   xmlns         : 'http://www.w3.org/2000/svg'
 }, [
   svg.el('circle', { class: 'tm-pin-seat', cx: 9, cy: 9, r: 7.5 }),
-  stand(anchor, [9, 9])
+  stand(mark !== 'target', [9, 9])
 ])
 
 /**
@@ -183,9 +240,9 @@ export const keyMark = (anchor: boolean): string => svg.el('svg', {
  *   spec  : The plate they are drawn on.
  */
 export function projection(
-  given: readonly Station[] = STATIONS,
+  given: readonly gauges.Station[] = gauges.STATIONS,
   spec: Chart = CHART
-): (station: Pick<Station, 'latitude' | 'longitude'>) => svg.Point {
+): (station: Pick<gauges.Station, 'latitude' | 'longitude'>) => svg.Point {
   const { east, north, south, west } = bounds(given)
   const [tall, wide]                 = [rise(north) - rise(south), (east - west) * Math.PI / 180]
   const room                         = [spec.width - 2 * spec.margin, spec.height - 2 * spec.margin]

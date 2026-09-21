@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { CHART, COASTLINE, STATIONS, type Station, coastChart, projection } from '../../lib/shared/coast.ts'
+import { CHART, COASTLINE, coastChart, keyMark, projection } from '../../lib/shared/coast.ts'
+import { STATIONS, type Station, sites }                     from '../../lib/shared/stations.ts'
 import { fmt } from '../../lib/shared/svg.ts'
 
-const place = projection()
+const place   = projection()
+const drawing = coastChart()
 
 const at = (station: Pick<Station, 'latitude' | 'longitude'>): [number, number] =>
   place(station) as [number, number]
@@ -97,10 +99,10 @@ describe('projecting the coast', () => {
 })
 
 describe('the map', () => {
-  const drawing = coastChart()
 
-  it('draws a pin for every gauge, each naming the gauge it stands for', () => {
-    expect([...drawing.matchAll(/data-station="/gu)]).toHaveLength(STATIONS.length)
+  it('draws one pin for every place a gauge stands rather than one for every gauge', () => {
+    expect([...drawing.matchAll(/data-station="/gu)]).toHaveLength(sites().length)
+    expect(sites().length).toBeLessThan(STATIONS.length)
   })
 
   it('draws no hole in itself', () => {
@@ -119,7 +121,6 @@ describe('the map', () => {
 })
 
 describe('the shore behind the gauges', () => {
-  const drawing = coastChart()
 
   it('tones the water and leaves the land as paper, the way a chart does', () => {
     expect(drawing.indexOf('tm-coast-sea')).toBeLessThan(drawing.indexOf('tm-coast-land'))
@@ -152,5 +153,40 @@ describe('the shore behind the gauges', () => {
     const down   = Math.max(...spots.map(([, y]) => y)) - Math.min(...spots.map(([, y]) => y))
     expect(across / (CHART.width - 2 * CHART.margin)).toBeGreaterThan(0.9)
     expect(down / (CHART.height - 2 * CHART.margin)).toBeGreaterThan(0.9)
+  })
+})
+
+/** The classes the group carrying one gauge's pin opens with. */
+const marks = (id: string): string => {
+  const ahead = drawing.split(`data-station="${id}"`)[0]!
+  return ahead.split('<g class="').at(-1)!
+}
+
+describe('the pins the map draws', () => {
+  it('draws two gauges that would cover one another far enough apart to reach each', () => {
+    const seats = [...drawing.matchAll(
+      /data-station="([^"]+)"[\s\S]*?class="tm-pin-seat" cx="([-\d.]+)" cy="([-\d.]+)"/gu
+    )]
+    const seat = (id: string): number[] =>
+      seats.find(one => one[1] === id)!.slice(2).map(Number)
+    const [ax, ay] = seat('Hohonu_tide_GMRI_Pier_Portland_ME')
+    const [bx, by] = seat('NWLON_8418150')
+    expect(Math.hypot(ax! - bx!, ay! - by!)).toBeGreaterThan(15)
+  })
+
+  it('breaks the seat of a gauge the catalog records a removal date for', () => {
+    const gone = STATIONS.find(station => station.retired)!
+    const held = STATIONS.find(station => !station.retired)!
+    expect(marks(gone.station)).toContain('tm-pin-retired')
+    expect(marks(held.station)).not.toContain('tm-pin-retired')
+  })
+
+  it('draws the key its removed mark the same way the map draws the gauge', () => {
+    expect(keyMark('retired')).toContain('tm-pin-retired')
+    expect(keyMark('anchor')).not.toContain('tm-pin-retired')
+  })
+
+  it('runs a leader back from a pin it moved to the place that pin stands for', () => {
+    expect(drawing).toContain(`class="${'tr-leader'}"`)
   })
 })

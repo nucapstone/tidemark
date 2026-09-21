@@ -211,6 +211,7 @@ def positions() -> str:
                 "name"      : row.name,
                 "operator"  : row.operator,
                 "retired"   : said(row.retired),
+                "sensor"    : said(row.sensor),
                 "station"   : row.Index,
                 "vendor"    : said(row.vendor)
             }

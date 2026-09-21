@@ -1,6 +1,6 @@
 import { describe, expect, vi } from 'vitest'
 
-import { STANDING, STATIONS, type Station }            from '../../lib/shared/coast.ts'
+import { KEY, STANDING, STATIONS, type Station }            from '../../lib/shared/stations.ts'
 import { CoastMap }                                    from '../../theme/components/coast-map.ts'
 import { mounted, test, through, type Rendered } from '../common/mounting.ts'
 
@@ -54,36 +54,37 @@ const gauge = (name: string): Station => STATIONS.find(one => one.name.startsWit
 const seated = (map: ReturnType<typeof mounted>): Record<string, string> =>
   opened(map.draw())!.props.style as Record<string, string>
 
-/** One row of the key, found by the mark it names. */
-const keyed = (drawn: Rendered, mark: string): Rendered =>
-  through(drawn).find(node => (node.props?.class as string | undefined) === `tm-chart-key-row tr-${mark}`)!
+/** One row of the key, found by the word it names rather than by the mark it paints with. */
+const keyed = (drawn: Rendered, name: string): Rendered =>
+  through(drawn)
+    .filter(node => (node.props?.class as string | undefined)?.startsWith('tm-chart-key-row'))
+    .find(row => said(row).includes(name))!
 
 const glyph = (mark: string): string =>
   through(keyed(mounted(CoastMap, {}, {}).draw(), mark))
     .map(node => (node.props?.innerHTML as string | undefined) ?? '').join('')
 
 describe('the key the chart carries', () => {
-  test('names both marks a reader has to tell apart', () => {
+  test('names every mark a reader has to tell apart', () => {
     const drawn = mounted(CoastMap, {}, {}).draw()
-    expect(said(keyed(drawn, 'anchor'))).toContain('Anchor')
-    expect(said(keyed(drawn, 'target'))).toContain('Target')
+    for (const mark of KEY) expect(said(keyed(drawn, mark.name))).toContain(mark.name)
   })
 
   test('reads each mark the sentence a station card already states, so the two never differ', () => {
     const drawn = mounted(CoastMap, {}, {}).draw()
-    expect(said(keyed(drawn, 'anchor'))).toContain(STANDING.anchor)
-    expect(said(keyed(drawn, 'target'))).toContain(STANDING.target)
+    expect(said(keyed(drawn, 'Anchor'))).toContain(STANDING.anchor)
+    expect(said(keyed(drawn, 'Target'))).toContain(STANDING.target)
   })
 
   test('draws each glyph from the very mark the map draws on the coast', () => {
-    expect(glyph('anchor')).toContain('<path d="M5 9 h8 M9 5 v8"')
-    expect(glyph('target')).toContain('<circle cx="9" cy="9" r="4"')
+    expect(glyph('Anchor')).toContain('<path d="M5 9 h8 M9 5 v8"')
+    expect(glyph('Target')).toContain('<circle cx="9" cy="9" r="4"')
+    expect(glyph('Retired')).toContain('tm-pin-retired')
   })
 
-  test('gives every row of the key a stop of its own, so a keyboard reaches both', () => {
+  test('gives every row of the key a stop of its own, so a keyboard reaches each', () => {
     const drawn = mounted(CoastMap, {}, {}).draw()
-    expect(keyed(drawn, 'anchor').props.tabindex).toBe(0)
-    expect(keyed(drawn, 'target').props.tabindex).toBe(0)
+    for (const mark of KEY) expect(keyed(drawn, mark.name).props.tabindex).toBe(0)
   })
 })
 
@@ -113,14 +114,6 @@ describe('the map of the gauges', () => {
     map.fire('onPointermove', over(one.station))
     const facts = through(opened(map.draw())!).find(node => node.props?.class === 'tm-station-facts')!
     expect(said(facts)).not.toContain('Maker')
-  })
-
-  test('names every gauge standing where the one pointed at stands', () => {
-    const map = mounted(CoastMap, {}, {})
-    map.fire('onPointermove', over('Hohonu_tide_Machias_radar'))
-    const card = opened(map.draw())!
-    expect(said(card)).toContain('gauges at this place')
-    expect(through(card).filter(node => node.props?.class === 'tm-station-name')).toHaveLength(2)
   })
 
 })
@@ -183,16 +176,12 @@ describe('where a card sits', () => {
     expect(seated(map)).toStrictEqual({ left: '0px', top: '0px' })
   })
 
-  test('widens a card that names two gauges, so standing them side by side fits', () => {
+  test('reads a card by the kind of gauge the place holds rather than by how many', () => {
     const map = mounted(CoastMap, {}, {})
     map.fire('onPointermove', over('Hohonu_tide_Machias_radar'))
-    expect(opened(map.draw())!.props.class).toContain('tm-station-pair')
-  })
-
-  test('keeps a card that names one gauge to the narrower of the two widths', () => {
-    const map = mounted(CoastMap, {}, {})
-    map.fire('onPointermove', over(gauge('Apprenticeshop').station))
-    expect(opened(map.draw())!.props.class).toContain('tm-station-lone')
+    expect(opened(map.draw())!.props.class).toContain('tm-station-target')
+    map.fire('onPointermove', over(STATIONS.find(station => station.anchor)!.station))
+    expect(opened(map.draw())!.props.class).toContain('tm-station-anchor')
   })
 })
 
@@ -257,5 +246,37 @@ describe('marking the gauge whose card is open', () => {
     map.fire('onPointerleave')
     vi.advanceTimersByTime(SHUT + 1)
     expect(at.marks.has('data-open')).toBe(false)
+  })
+})
+
+describe('a place where more than one gauge stands', () => {
+  test('names a place once however many gauges stand there', () => {
+    const map = mounted(CoastMap, {}, {})
+    map.fire('onPointermove', over('Hohonu_tide_Machias_radar'))
+    const card = opened(map.draw())!
+    expect(through(card).filter(node => node.props?.class === 'tm-station-name')).toHaveLength(1)
+    expect(said(card)).not.toContain('Hohonu_tide_Machias')
+  })
+
+  test('names every sensor the gauges at one place read', () => {
+    const map = mounted(CoastMap, {}, {})
+    map.fire('onPointermove', over('Hohonu_tide_Machias_radar'))
+    expect(said(opened(map.draw())!)).toContain('Radar, Ultrasonic')
+  })
+
+  test('writes a value the catalog spells in lower case the way the catalog spells it', () => {
+    const map = mounted(CoastMap, {}, {})
+    const usgs = STATIONS.find(station => station.vendor === 'usgs')!
+    map.fire('onPointermove', over(usgs.station))
+    expect(said(opened(map.draw())!)).toContain('USGS')
+    expect(said(opened(map.draw())!)).not.toContain('usgs')
+  })
+
+  test('states a fact once where every gauge at a place carries the same one', () => {
+    const map = mounted(CoastMap, {}, {})
+    map.fire('onPointermove', over('Hohonu_tide_Machias_radar'))
+    const facts = through(opened(map.draw())!).filter(node => node.props?.class === 'tm-station-facts')
+    expect(facts).toHaveLength(1)
+    expect(said(facts[0]!).match(/NAVD88/gu)).toHaveLength(1)
   })
 })

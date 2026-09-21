@@ -19,7 +19,7 @@
 .tr-land { fill: color-mix(in oklch, #e3c3a3 38%, #f8f8f6); stroke: none; }
 .tr-leader { stroke: #37497b; stroke-width: 0.75; stroke-opacity: 0.75; fill: none; }
 .tr-nib { fill: #e8c840; stroke: #535353; stroke-width: 1; stroke-linejoin: round; }
-.tr-paper { fill: #f8f8f6; stroke: #848484; stroke-width: 1; }
+.tr-paper { fill: #f8f8f6; stroke: #848484; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .tr-pass { fill: none; stroke: #848484; stroke-width: 1; }
 .tr-rail { fill: none; stroke: #848484; stroke-width: 1; }
 .tr-reach { fill: transparent; stroke: none; }
@@ -96,7 +96,7 @@
 .tr-land { fill: color-mix(in oklch, #e3c3a3 38%, #232323); stroke: none; }
 .tr-leader { stroke: #9babd3; stroke-width: 0.75; stroke-opacity: 0.75; fill: none; }
 .tr-nib { fill: #e8c840; stroke: #f2f1ee; stroke-width: 1; stroke-linejoin: round; }
-.tr-paper { fill: #232323; stroke: #999999; stroke-width: 1; }
+.tr-paper { fill: #232323; stroke: #999999; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .tr-pass { fill: none; stroke: #999999; stroke-width: 1; }
 .tr-rail { fill: none; stroke: #999999; stroke-width: 1; }
 .tr-reach { fill: transparent; stroke: none; }

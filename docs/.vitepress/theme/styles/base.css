@@ -553,7 +553,7 @@
 .tm-chart-key {
   position       : absolute;
   right          : 0.7rem;
-  bottom         : 0.7rem;
+  bottom         : 4.6%;
   z-index        : 2;
   display        : flex;
   flex-direction : column;
@@ -691,6 +691,10 @@
                stroke-width 160ms var(--tm-glide);
 }
 
+/* A gauge NOAA has removed keeps the mark of its own kind and takes a broken seat, since
+   what changed is that it stopped reporting rather than what it was there for. */
+.tm-pin-retired .tm-pin-seat { stroke-dasharray : 3 2.5; }
+
 .tm-pin.tr-anchor { --tm-stand : var(--tm-celadon-ink); }
 
 .dark .tm-pin.tr-anchor { --tm-stand : var(--tm-celadon); }
@@ -745,27 +749,10 @@
   overflow      : hidden;
   box-shadow    : 0 0 0 1px var(--vp-c-divider), 0 18px 38px -22px rgb(0 0 0 / 0.55);
   pointer-events: none;
+  width         : min(20rem, calc(100vw - 1.5rem));
 }
 
-.tm-station-lone { width : min(20rem, calc(100vw - 1.5rem)); }
-
-/* Two gauges at one place stand side by side, so naming both never doubles the card's height. */
-.tm-station-pair { width : min(34rem, calc(100vw - 1.5rem)); }
-
-.tm-station-gauges {
-  display               : grid;
-  grid-template-columns : repeat(auto-fit, minmax(15rem, 1fr));
-  background            : var(--vp-c-divider);
-  gap                   : 1px;
-}
-
-.tm-station-one {
-  display        : flex;
-  flex-direction : column;
-  background    : var(--vp-c-bg-elv);
-}
-
-.tm-station-one .tm-station-says { margin-top : auto; }
+.tm-station-one { background : var(--vp-c-bg-elv); }
 
 .tm-station-name {
   display    : block;
@@ -804,20 +791,22 @@
 .tm-station-facts {
   display               : grid;
   grid-template-columns : 5rem minmax(0, 1fr);
+  align-items           : baseline;
   gap                   : 0.15rem 0.6rem;
   margin                : 0;
   padding               : 0.6rem 0.8rem;
   background            : var(--vp-c-bg-elv);
-  font-size             : 0.78rem;
+  font-size             : 0.72rem;
 }
 
+/* A label sits on the first baseline of the value beside it, since the two are set in
+   different faces at different sizes and no other alignment puts them on one line. */
 .tm-station-facts dt {
   font-family    : var(--vp-font-family-mono);
   font-size      : 0.58rem;
   letter-spacing : 0.1em;
   text-transform : uppercase;
   color          : var(--vp-c-text-3);
-  align-self     : center;
 }
 
 .tm-station-facts dd {
@@ -826,6 +815,7 @@
   overflow-wrap : anywhere;
 }
 
+
 .tm-station-says {
   margin     : 0;
   padding    : 0.55rem 0.8rem;
@@ -833,19 +823,6 @@
   box-shadow : inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 1px 0 0 var(--vp-c-divider);
   font-size  : 0.76rem;
   color      : var(--vp-c-text-2);
-}
-
-/* Where two gauges share a place, the card names them both rather than hiding one. */
-.tm-station-both {
-  display        : block;
-  padding        : 0.4rem 0.8rem 0.35rem;
-  background     : var(--vp-c-bg);
-  border-bottom  : 1px solid var(--vp-c-divider);
-  font-family    : var(--vp-font-family-mono);
-  font-size      : 0.58rem;
-  letter-spacing : 0.1em;
-  text-transform : uppercase;
-  color          : var(--vp-c-text-3);
 }
 
 
