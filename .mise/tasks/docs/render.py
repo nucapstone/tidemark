@@ -58,7 +58,7 @@ class Region:
         """
         Returns the page as it stands on disk.
         """
-        return self.page.read_text(encoding="utf-8")
+        return read(self.page)
 
     @property
     def drift(self) -> list[str]:
@@ -67,10 +67,11 @@ class Region:
         rendered form, as a unified diff with no context, and an empty list
         where the two agree.
         """
+        committed = self.committed
         return list(
             unified_diff(
-                self.committed.splitlines(),
-                self.spliced(self.committed).splitlines(),
+                committed.splitlines(),
+                self.spliced(committed).splitlines(),
                 "committed",
                 "rendered",
                 lineterm = "",
@@ -110,9 +111,9 @@ class Region:
         """
         committed = self.committed
         rendered  = self.spliced(committed)
-        if rendered != committed:
+        if drifted := rendered != committed:
             self.page.write_text(rendered, encoding="utf-8")
-        return rendered != committed
+        return drifted
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -128,7 +129,7 @@ class Document(Region):
         Returns the file as it stands on disk, or nothing where the task has
         yet to write it.
         """
-        return self.page.read_text(encoding="utf-8") if self.page.exists() else ""
+        return read(self.page) if self.page.exists() else ""
 
     def spliced(self, text: str) -> str:
         """
@@ -151,7 +152,7 @@ def checks() -> str:
     per check `.mise/config.toml` declares, giving what the check confirms
     beside the hint mise prints when it fails.
     """
-    config = from_toml(Path(".mise/config.toml").read_text(encoding="utf-8"))
+    config = from_toml(read(Path(".mise/config.toml")))
     return table(
         headers = ["Check", "What It Confirms", "When It Fails"],
         rows    = [
@@ -200,24 +201,34 @@ def positions() -> str:
     published.
     """
     # The frame is indexed by each gauge's own id rather than carrying one as a column.
-    ordered = Catalog.shipped().stations.sort_values("name")
     return to_json(
         [
             {
-                "anchor"    : bool(row["anchor"]),
-                "datum"     : said(row["datum"]),
-                "latitude"  : float(row["latitude"]),
-                "longitude" : float(row["longitude"]),
-                "name"      : row["name"],
-                "operator"  : row["operator"],
-                "retired"   : said(row["retired"]),
-                "station"   : station,
-                "vendor"    : said(row["vendor"])
+                "anchor"    : bool(row.anchor),
+                "datum"     : said(row.datum),
+                "latitude"  : float(row.latitude),
+                "longitude" : float(row.longitude),
+                "name"      : row.name,
+                "operator"  : row.operator,
+                "retired"   : said(row.retired),
+                "station"   : row.Index,
+                "vendor"    : said(row.vendor)
             }
-            for station, row in ordered.iterrows()
+            for row in (
+                Catalog.shipped()
+                       .stations.sort_values("name")
+                       .itertuples()
+            )
         ],
         indent = 2
     ) + "\n"
+
+
+def read(path: Path) -> str:
+    """
+    Returns the text of the file at `path`.
+    """
+    return path.read_text(encoding="utf-8")
 
 
 def records() -> str:

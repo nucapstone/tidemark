@@ -2,9 +2,9 @@ import { existsSync }           from 'node:fs'
 import path                     from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { GLOSSARY }  from '../../lib/glossary/entries.ts'
-import { phrases }   from '../../lib/glossary/phrases.ts'
-import { pagesDir }  from '../../lib/shared/paths.ts'
+import { GLOSSARY } from '../../lib/glossary/entries.ts'
+import { phrases }  from '../../lib/glossary/phrases.ts'
+import { pagesDir } from '../../lib/shared/paths.ts'
 
 const entries = Object.entries(GLOSSARY)
 

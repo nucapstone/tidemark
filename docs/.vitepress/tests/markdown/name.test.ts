@@ -51,7 +51,7 @@ describe('painting the project name', () => {
 
   it('closes every span it opens, so the renderer never sees raw markup', () => {
     const [block] = walked([inline(text(`${SITE_TITLE} and ${SITE_TITLE}`))])
-    const kinds = block!.children!.map(child => child.type)
+    const kinds   = block!.children!.map(child => child.type)
     expect(kinds.filter(kind => kind === 'span_open')).toHaveLength(2)
     expect(kinds.filter(kind => kind === 'span_close')).toHaveLength(2)
   })

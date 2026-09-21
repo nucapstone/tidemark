@@ -1,6 +1,6 @@
 import { type Theme, useData } from 'vitepress'
 import DefaultTheme            from 'vitepress/theme-without-fonts'
-import { defineComponent, h }   from 'vue'
+import { defineComponent, h }  from 'vue'
 
 import '@fontsource-variable/jetbrains-mono'
 import '@fontsource-variable/literata/opsz-italic.css'
@@ -12,14 +12,13 @@ import 'virtual:tidemark-recorder.css'
 import './styles/tokens.css'
 import './styles/base.css'
 
-import { CLOSING_KEY } from '../lib/config/openings.ts'
-import { FIGURE }                   from '../lib/config/placements.ts'
-import { GlossaryTerm } from './components/glossary-term.ts'
+import { CLOSING_KEY }  from '../lib/config/openings.ts'
+import { FIGURE }       from '../lib/config/placements.ts'
 import { Contours }     from './components/contours.ts'
+import { GlossaryTerm } from './components/glossary-term.ts'
 import { marquee }      from './components/marquee.ts'
 import { opening }      from './components/openings.ts'
-
-import { MARKS } from './marks.ts'
+import { MARKS }        from './marks.ts'
 
 /** The drawing a page closes on, which most pages leave unset. */
 const closes = () => {

@@ -1,31 +1,34 @@
 import { withBase }      from 'vitepress'
 import { type VNode, h } from 'vue'
 
-import type { Opening }       from '../../lib/config/openings.ts'
-import { besides, numbered }  from '../../lib/config/sources.ts'
-import { CoastMap }           from './coast-map.ts'
+import type { Opening }      from '../../lib/config/openings.ts'
+import { besides, numbered } from '../../lib/config/sources.ts'
+import { CoastMap }          from './coast-map.ts'
 
 /** The two ways the elevation of a sensor can be established, which is what the splash turns on. */
 const WAYS = [
   {
-    says  : 'A survey establishes the sensor’s elevation with high-precision equipment, and a new gauge reports nothing a forecaster can use until one has been scheduled and carried out.',
+    says  : 'A survey establishes the sensor’s elevation with high-precision equipment, and a new '
+          + 'gauge reports nothing a forecaster can use until one has been scheduled and carried '
+          + 'out.',
     side  : 'now',
     title : 'A crew, on site',
     when  : 'Today'
   },
   {
-    says  : 'Every pass over an existing gauge is a second reading of the same water surface, and enough of them may settle on the elevation a survey would have established.',
+    says  : 'Every pass over an existing gauge is a second reading of the same water surface, and '
+          + 'enough of them may settle on the elevation a survey would have established.',
     side  : 'asks',
     title : 'A satellite, overhead',
     when  : 'This project asks'
   }
 ] as const
 
-/** The three lengths the comparison rests on, and which instrument supplies each one. */
 /**
- * Each term takes the tone of whatever supplies it, which is the tone that
- * instrument's own marks carry on every drawing here. The one nobody measures
- * takes the tone the drawings give an unknown length.
+ * The three lengths the comparison rests on, and which instrument supplies
+ * each one. Each term takes the tone of whatever supplies it, which is the
+ * tone that instrument's own marks carry on every drawing here. The one
+ * nobody measures takes the tone the drawings give an unknown length.
  */
 const TERMS = [
   { letter: 'z', says: 'The elevation of the sensor',    tone: 'unknown',   who: 'nobody measures' },
@@ -95,4 +98,4 @@ const DRAWN: Record<Opening, (at?: string) => VNode> = {
  *     so it never leads back to the page a reader is already on.
  */
 export const opening = (named: unknown, at?: string): VNode | null =>
-  typeof named === 'string' && named in DRAWN ? DRAWN[named as Opening](at) : null
+  typeof named === 'string' && Object.hasOwn(DRAWN, named) ? DRAWN[named as Opening](at) : null

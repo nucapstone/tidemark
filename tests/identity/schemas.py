@@ -58,10 +58,12 @@ def test_each_step_description_sits_on_its_own_field():
 def test_a_malformed_palette_is_refused(edit: dict[str, object], message: str):
     """
     Asserts that one drifted field makes the palette refuse to validate,
-    naming the rule the field broke.
+    naming the rule the field broke. The dump carries `colors` for the site
+    to read, and a computed field is written rather than accepted, so the
+    round trip leaves it out.
     """
     with raises(ValidationError, match=message):
-        Palette.model_validate(Palette.shipped().model_dump() | edit)
+        Palette.model_validate(Palette.shipped().model_dump(exclude={"colors"}) | edit)
 
 
 def test_every_color_is_reachable_by_one_name():

@@ -1,32 +1,40 @@
 import { type VNode, defineComponent, h, ref } from 'vue'
 
-import { type Source, type Swatch, key } from '../../lib/shared/paint.ts'
+import * as paint from '../../lib/shared/paint.ts'
 
 /** What each mark on the strip stands for, since the drawing itself carries no words. */
-export const READINGS: readonly { mark: Swatch, name: Source, short: string, says: string }[] = [
+export const READINGS: readonly {
+  mark  : paint.Swatch
+  name  : paint.Source
+  says  : string
+  short : string
+}[] = [
   {
     mark  : 'trace',
     name  : 'gauge',
-    says  : 'The gauge draws without stopping, one reading every six minutes, as a distance down to the water.',
+    says  : 'The gauge draws without stopping, one reading every six minutes, as a distance down '
+          + 'to the water.',
     short : 'Continuous'
   },
   {
     mark  : 'ring',
     name  : 'satellite',
-    says  : 'A pass reads that same water from orbit, and the ring shows how far it sat above the gauge’s line.',
+    says  : 'A pass reads that same water from orbit, and the ring shows how far it sat above the '
+          + 'gauge’s line.',
     short : 'Per pass'
   },
   {
     mark  : 'step',
     name  : 'foot',
-    says  : 'Between one pass and the next the satellite says nothing, so the foot holds the last reading flat until a new one replaces it.',
+    says  : 'Between one pass and the next the satellite says nothing, so the foot holds the last '
+          + 'reading flat until a new one replaces it.',
     short : 'Between passes'
   }
 ]
 
 /** How long a pointer must rest before a key opens, and how long one may leave before it closes. */
 const DWELL = 140
-const SWAP = 60
+const SWAP  = 60
 const GRACE = 220
 
 /** How long the pen takes over one character, which sets how long a sentence takes to arrive. */
@@ -45,15 +53,15 @@ export const StripKey = defineComponent({
   props : { lit: { required: true, type: Function } },
 
   setup(props) {
-    const open = ref<Source | null>(null)
+    const open    = ref<paint.Source | null>(null)
     const writing = ref(false)
     let timer: ReturnType<typeof setTimeout> | undefined
     let penned: ReturnType<typeof setTimeout> | undefined
 
-    const settle = (name: Source | null): void => {
+    const settle = (name: paint.Source | null): void => {
       if (open.value === name) return
       open.value = name
-      ;(props.lit as (given: Source | null) => void)(name)
+      ;(props.lit as (given: paint.Source | null) => void)(name)
       clearTimeout(penned)
       writing.value = name !== null
       if (name) {
@@ -62,7 +70,7 @@ export const StripKey = defineComponent({
       }
     }
 
-    const after = (wait: number, name: Source | null): void => {
+    const after = (wait: number, name: paint.Source | null): void => {
       clearTimeout(timer)
       timer = setTimeout(() => settle(name), wait)
     }
@@ -77,7 +85,7 @@ export const StripKey = defineComponent({
       onPointerleave : () => after(GRACE, null),
       type           : 'button'
     }, [
-      h('i', { class: 'tm-key-mark', innerHTML: key(reading.mark) }),
+      h('i', { class: 'tm-key-mark', innerHTML: paint.key(reading.mark) }),
       h('span', { class: 'tm-key-name' }, reading.short)
     ])
 

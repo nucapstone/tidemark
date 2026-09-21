@@ -275,7 +275,7 @@ A findings page under the repository's `docs/` and the results section of `.gith
 | An instruction | Imperative and reproducible, naming the task or command a reader pastes | *"Recreate the figure with `mise run data:swot` followed by `mise run figures:plot`"*, once those land |
 | A result or interpretation | First person plural, since the team signs the work together, within what the data and the figure show, naming the limitation worth flagging | *"We noticed the residual at Bar Harbor grows with the tidal range and checked the interpolation window before reading it as a datum error"* |
 | Length | Three to four sentences per figure is the cap rather than the target | |
-| Vocabulary | The mission documentation's and the stakeholder's terms (*water surface elevation, sea surface height anomaly, vertical datum, sensor offset*), introduced once in plain words on a general-audience page and then used | |
+| Vocabulary | The mission documentation's and the stakeholder's terms (*water surface elevation, water surface height, vertical datum, sensor elevation*), introduced once in plain words on a general-audience page and then used | |
 
 A trap sits on each side of the vocabulary, in that straying outward reaches for denser synonyms that add friction, whereas simplifying back to lay terms loses precision.
 

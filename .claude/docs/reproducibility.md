@@ -133,7 +133,7 @@ There is no `.python-version`, because the pin lives in `.mise/config.toml` and 
 
 ## The Pipeline DAG
 
-Every stage after the fetch is an [Apache Hamilton](https://hamilton.apache.org/) node, meaning a function whose parameters name its inputs, declared in the subpackage of what it produces and driven from `tidemark.pipeline`. The run order therefore comes out of the functions rather than out of a written order, the graph renders to `docs/figures/pipeline.png`, and the content-addressed cache under `.cache/hamilton/` reruns only a node whose code or inputs changed. A node that returns a frame is cached as Parquet through the decorator's `format`, and the frames a reader opens by name are written to their `data/` paths through `@save_to.parquet`, so the derived layer is the cache's own output rather than a second write. The seam sits at the fetch, in that a fetched file's cache is `data/` itself, skipped by the task's `sources` and `outputs`, so every fetch node's caching is `DISABLE` and the graph begins at the first node that reads a cached file. Every analytic choice is a field of `PipelineConfig` in `tidemark.config`, a [Pydantic](https://docs.pydantic.dev/) model with `extra="forbid"` that nodes take as `config`, so a threshold is one named field with a docstring rather than a literal.
+Every stage after the fetch is an [Apache Hamilton](https://hamilton.apache.org/) node, meaning a function whose parameters name its inputs, declared in the subpackage of what it produces and driven from `tidemark.pipeline`. The run order therefore comes out of the functions rather than out of a written order, the graph renders to `docs/pages/figures/pipeline.png`, and the content-addressed cache under `.cache/hamilton/` reruns only a node whose code or inputs changed. A node that returns a frame is cached as Parquet through the decorator's `format`, and the frames a reader opens by name are written to their `data/` paths through `@save_to.parquet`, so the derived layer is the cache's own output rather than a second write. The seam sits at the fetch, in that a fetched file's cache is `data/` itself, skipped by the task's `sources` and `outputs`, so every fetch node's caching is `DISABLE` and the graph begins at the first node that reads a cached file. Every analytic choice is a field of `PipelineConfig` in `tidemark.config`, a [Pydantic](https://docs.pydantic.dev/) model with `extra="forbid"` that nodes take as `config`, so a threshold is one named field with a docstring rather than a literal.
 
 | **Layer** | **Form** | **Why** |
 |---|---|---|
@@ -164,7 +164,7 @@ The README resembles a good open-source project's, and the class names its secti
 4. **Data**, one table naming each source, what it provides, how it is accessed, and the directory under `data/` it lands in, followed by the Earthdata login through `mise run data:login`, the manifest and `mise run data:clean`, and how a peer obtains a stakeholder-provided file
 5. **Layout**, the tree above
 6. **Development**, naming `mise ci` and the tasks reached for most, and pointing at `.github/CONTRIBUTING.md` for the workflow
-7. **Results**, once the first figure lands, one subsection per finding, each naming the task or subcommand that reproduces it, embedding the figure from `docs/figures/`, and interpreting it per `writing-style.md` → Results Prose
+7. **Results**, once the first figure lands, one subsection per finding, each naming the task or subcommand that reproduces it, embedding the figure from `docs/pages/figures/`, and interpreting it per `writing-style.md` → Results Prose
 8. **Attribution**, citing every data source, the stakeholder, and the instructor
 
 A README instruction is a command a reader pastes, so it is exact, and a README result is a claim the figure supports, so it is measured.
@@ -189,7 +189,7 @@ Before a release is called ready, prove it reproduces from nothing:
 2. Unset `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` and set `TERM=dumb`, so the scratch shell prints the way the runner does
 3. Run `mise trust`, so the clone's config is trusted under mise's paranoid mode too, where every non-global config needs explicit trust
 4. Run the README's quickstart under `mise x --`, since the scratch shell has not activated mise, then `mise ci`
-5. Once the data tasks exist, run them and the subcommands the README names, and diff the regenerated `docs/figures/` against the committed ones
+5. Once the data tasks exist, run them and the subcommands the README names, and diff the regenerated `docs/pages/figures/` against the committed ones
 
 ```bash
 scratch=$(mktemp -d /tmp/tidemark-repro.XXXXXX)

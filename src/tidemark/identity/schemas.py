@@ -6,7 +6,7 @@ site under `docs/` reads, so a color is declared once and neither side keeps
 a copy of its own.
 """
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, Field, StringConstraints, computed_field, model_validator
 from typing   import Annotated, Literal, Self
 
 type Hex = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
@@ -57,11 +57,14 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     color's name and then under each step's own.
     """
 
+    @computed_field
     @property
     def colors(self) -> dict[str, str]:
         """
         Returns every color by name, a ramp step under its color's name
-        joined to its own by a hyphen, as in `toronto-deep`.
+        joined to its own by a hyphen, as in `toronto-deep`. The dump
+        carries it, so the site reads this one naming of a step rather than
+        working the same rule out again in TypeScript.
         """
         steps = {
             f"{color}-{name}": step.hex

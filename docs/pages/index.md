@@ -17,7 +17,7 @@ Each section answers one kind of question, and the table names the page that ope
 | **Section** | **What It Answers** | **Start With** |
 |---|---|---|
 | [Background](background/index.md) | *Why a gauge's reading is unusable until its sensor has been surveyed, and what a satellite could change* | [The Unsurveyed Gauge](background/network.md) |
-| [Sources](sources/index.md) | *Which service publishes each of the project's inputs, and what that service leaves unanswered* | [Inside the Station Catalog](sources/stations.md) |
+| [Sources](sources/index.md) | *Which service publishes an input the comparison reads, and what that service leaves unanswered* | [Inside the Station Catalog](sources/stations.md) |
 | [Related Work](related-work/index.md) | *How other teams have measured and worked around each place an error can enter the comparison* | [The Four Error Sources](related-work/errors.md) |
 | [Reference](reference/index.md) | *What each service's response carries, field by field* | [The Service Records](reference/records.md) |
 | [Reproduce](reproduce/index.md) | *How to get from an empty directory to a machine ready to fetch the data* | [From a Fresh Clone](reproduce/clone.md) |
@@ -28,6 +28,7 @@ Each section answers one kind of question, and the table names the page that ope
 |---|---|---|
 | SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | *Water surface heights along each pass over the Gulf of Maine* | Free Earthdata account |
 | [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | *Water level records from Maine's low-cost tide gauges* | Public [ERDDAP](https://data.neracoos.org/erddap/) |
+| The station catalog | *Where each gauge sits, which kind of sensor measures the water there, and which of them have a surveyed elevation* | Shipped in the package |
 | NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at every Maine station NOAA still operates, and at Wells, which it removed in 2022* | Public API |
 | The stakeholder | *Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP* | Shared by hand |
 

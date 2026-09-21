@@ -8,8 +8,8 @@
 .tr-built { fill: none; stroke: #535353; stroke-width: 3; stroke-linecap: round; }
 .tr-cone { fill: #5069ad; fill-opacity: 0.12; stroke: #5069ad; stroke-width: 0.75; stroke-linejoin: round; }
 .tr-craft { fill: #f8f8f6; stroke: #535353; stroke-width: 1.25; stroke-linejoin: round; }
-.tr-disc { fill: #f8f8f6; stroke: #37497b; stroke-width: 1.25; }
 .tr-datum { fill: none; stroke: #535353; stroke-width: 1.25; stroke-dasharray: 8 5; }
+.tr-disc { fill: #f8f8f6; stroke: #37497b; stroke-width: 1.25; }
 .tr-footprint { fill: none; stroke: #bb6c58; stroke-width: 4; stroke-opacity: 0.5; }
 .tr-gap { fill: none; stroke: #bb6c58; stroke-width: 3; }
 .tr-ghost { fill: none; stroke: #5069ad; stroke-width: 1.25; stroke-dasharray: 5 5; }
@@ -29,9 +29,9 @@
 .tr-sensor { fill: #5069ad; stroke: none; }
 .tr-serif { fill: #535353; font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle; }
 .tr-step-edge { fill: none; stroke: #4b8488; stroke-width: 2; stroke-linejoin: miter; }
-.tr-target { fill: #f8f8f6; stroke: #bb6c58; stroke-width: 1.75; }
 .tr-step-wash { fill: #4b8488; fill-opacity: 0.16; stroke: none; }
 .tr-swath { fill: url(#tr-beam); stroke: none; }
+.tr-target { fill: #f8f8f6; stroke: #bb6c58; stroke-width: 1.75; }
 .tr-tick { fill: none; stroke: #848484; stroke-width: 0.75; }
 .tr-tick-mid { fill: none; stroke: #535353; stroke-width: 1; }
 .tr-tick-top { fill: none; stroke: #535353; stroke-width: 1; }
@@ -85,8 +85,8 @@
 .tr-built { fill: none; stroke: #f2f1ee; stroke-width: 3; stroke-linecap: round; }
 .tr-cone { fill: #7c91c4; fill-opacity: 0.12; stroke: #7c91c4; stroke-width: 0.75; stroke-linejoin: round; }
 .tr-craft { fill: #232323; stroke: #f2f1ee; stroke-width: 1.25; stroke-linejoin: round; }
-.tr-disc { fill: #232323; stroke: #9babd3; stroke-width: 1.25; }
 .tr-datum { fill: none; stroke: #f2f1ee; stroke-width: 1.25; stroke-dasharray: 8 5; }
+.tr-disc { fill: #232323; stroke: #9babd3; stroke-width: 1.25; }
 .tr-footprint { fill: none; stroke: #e8876f; stroke-width: 4; stroke-opacity: 0.5; }
 .tr-gap { fill: none; stroke: #e8876f; stroke-width: 3; }
 .tr-ghost { fill: none; stroke: #7c91c4; stroke-width: 1.25; stroke-dasharray: 5 5; }
@@ -106,9 +106,9 @@
 .tr-sensor { fill: #7c91c4; stroke: none; }
 .tr-serif { fill: #f2f1ee; font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle; }
 .tr-step-edge { fill: none; stroke: #78a2a5; stroke-width: 2; stroke-linejoin: miter; }
-.tr-target { fill: #232323; stroke: #e8876f; stroke-width: 1.75; }
 .tr-step-wash { fill: #78a2a5; fill-opacity: 0.16; stroke: none; }
 .tr-swath { fill: url(#tr-beam); stroke: none; }
+.tr-target { fill: #232323; stroke: #e8876f; stroke-width: 1.75; }
 .tr-tick { fill: none; stroke: #999999; stroke-width: 0.75; }
 .tr-tick-mid { fill: none; stroke: #f2f1ee; stroke-width: 1; }
 .tr-tick-top { fill: none; stroke: #f2f1ee; stroke-width: 1; }

@@ -127,7 +127,7 @@ def save_chart(fig, path: Path, *, h_pad: float = 1.08):
 | **Every Chart** | **Call** |
 |---|---|
 | Sets its title, axis labels, and legend text in serif, leaving tick values in sans-serif | *`apply_serif(ax, title=..., ...)`* |
-| Ends by laying out, saving under `docs/pages/figures/`, and closing | *`save_chart(fig, Path("docs/figures") / "portland_pass_matchup.png")`* |
+| Ends by laying out, saving under `docs/pages/figures/`, and closing | *`save_chart(fig, Path("docs/pages/figures") / "portland_pass_matchup.png")`* |
 | With a multi-row grid, pads the rows | *`save_chart(fig, path, h_pad=2.5)`* |
 
 `bbox_inches="tight"` is what keeps axis labels from being cropped, and closing the figure keeps a builder that draws several charts from holding every one open.
@@ -143,7 +143,7 @@ for text in grid.legend.get_texts():
     text.set_fontfamily("serif")
 grid.legend.get_title().set_fontfamily("serif")
 
-save_chart(grid.figure, Path("docs/figures") / "residuals_by_station.png")
+save_chart(grid.figure, Path("docs/pages/figures") / "residuals_by_station.png")
 ```
 
 ## Chart-Type Selection
@@ -176,7 +176,7 @@ for ax, station in zip(axes.flat, stations):
     sns.histplot(residuals_df.loc[residuals_df["station"] == station, "residual_m"], ax=ax, kde=True)
     apply_serif(ax, title=station)
 
-save_chart(fig, Path("docs/figures") / "residual_histograms.png", h_pad=2.5)
+save_chart(fig, Path("docs/pages/figures") / "residual_histograms.png", h_pad=2.5)
 ```
 
 ## Titles, Labels, and Units

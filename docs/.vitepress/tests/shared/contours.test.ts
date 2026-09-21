@@ -167,7 +167,7 @@ describe('driving the backdrop', () => {
   })
 
   it('lets go of the window when the splash does', () => {
-    const view = viewing()
+    const view  = viewing()
     const drive = driving(view, () => {})
     drive.start()
     drive.stop()

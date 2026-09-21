@@ -1,8 +1,8 @@
 import { type VNode, h, ref } from 'vue'
 
-import type { Source }               from '../../lib/shared/paint.ts'
-import { heroStrip }                 from '../../lib/shared/strip.ts'
-import { StripKey }                  from './strip-key.ts'
+import type { Source } from '../../lib/shared/paint.ts'
+import { heroStrip }   from '../../lib/shared/strip.ts'
+import { StripKey }    from './strip-key.ts'
 
 /** Drawn once, because the layout renders on every route change and the strip never varies. */
 const strip = heroStrip()

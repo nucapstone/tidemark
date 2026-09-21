@@ -55,7 +55,9 @@ Findings surface as `::error::` annotations naming the divergence or file.
 
 from collections        import defaultdict
 from collections.abc    import Iterable, Iterator, Sequence
+from functools          import cache
 from importlib.metadata import version
+from itertools          import filterfalse
 from json               import loads as from_json
 from more_itertools     import always_iterable, duplicates_everseen
 from packaging          import requirements
@@ -73,7 +75,7 @@ def action_pins() -> list[tuple[str, str, str]]:
     comparing every later home's commit against the first home's.
     """
     homes = defaultdict(list)
-    for path in sorted(Path(".github").rglob("*.yml")):
+    for path in yamls(Path(".github")):
         text = read(path)
         for match in finditer(r"uses\s*:\s*(?!\./)([\w.-]+/[\w./-]+)@(\S+)", text):
             homes[match[1]].append((path, match[2]))
@@ -92,6 +94,13 @@ def annotation(message: str, **location) -> str:
     """
     props = ",".join(f"{key}={value}" for key, value in location.items())
     return f"::error {props}::{message}" if props else f"::error::{message}"
+
+
+def exact(pin: requirements.Requirement) -> bool:
+    """
+    Returns whether `pin` names one version rather than a range.
+    """
+    return [spec.operator for spec in pin.specifier] == ["=="]
 
 
 def extract(message: str, pattern: str, text: str) -> str:
@@ -157,14 +166,9 @@ def kits() -> Iterator[str]:
     a subset no job saves is downloaded afresh on every run, and a saved
     subset no job installs is never read.
     """
-    jobs   = [job for flow in workflows().values() for job in flow.values()]
-    saving = [
-        job
-        for job in jobs
-        if any(step.get("with", {}).get("save") == "true" for step in job["steps"])
-    ]
-    installed = subsets(job for job in jobs if job not in saving)
-    saved     = subsets(saving)
+    jobs      = [job for flow in workflows().values() for job in flow.values()]
+    installed = subsets(filterfalse(saves, jobs))
+    saved     = subsets(filter(saves, jobs))
 
     yield from report(
         findings = [
@@ -286,12 +290,24 @@ def manifests_at() -> list[Path]:
     return sorted(Path(".github/actions").glob("*/action.yml"))
 
 
+def matrix(job: dict) -> list[dict]:
+    """
+    Returns the rows of a job's matrix, each naming the command that row
+    runs and the tool subset it installs, and none where the job carries
+    no matrix.
+    """
+    return (
+        job.get("strategy", {})
+           .get("matrix", {})
+           .get("include", [])
+    )
+
+
 def parity() -> Iterator[str]:
     """
     Yields an annotation for every cross-config pin or shared declaration
-    that has drifted from its pair, a hatchling build requirement that is
-    not an exact pin, and a package in `docs/package.json` whose version is
-    a range or a tag, which the lockfile check would pass.
+    that has drifted from its pair, beside every finding `pinned` reports
+    about the shape of a version specifier.
 
     The title of `LICENSE.md` is compared with the manifest's license
     followed by `License`, which is SPDX's full name for the MIT license the
@@ -299,8 +315,7 @@ def parity() -> Iterator[str]:
 
     The `required-version` uv reads from the manifest is compared with the
     `uv` mise pins, so a machine running any other release stops at uv's
-    own error, and each build constraint beneath it is an exact pin, because
-    hatchling's own dependencies are resolved outside `uv.lock`.
+    own error.
 
     The site's coverage provider is compared with `vitest`, because the
     provider's peer range is that exact version and Bun installs a mismatch
@@ -419,6 +434,20 @@ def parity() -> Iterator[str]:
         *action_pins()
     ]
 
+    yield from pinned(manifest, settings, site)
+    for label, left, right in pairs:
+        if left != right:
+            yield annotation(f"parity mismatch in {label}: {left!r} vs {right!r}")
+
+
+def pinned(manifest: dict, settings: dict, site: dict) -> Iterator[str]:
+    """
+    Yields an annotation for a version specifier naming a range where the
+    repository needs one version, covering a package `docs/package.json`
+    pins loosely, which the lockfile check would pass, the hatchling build
+    requirement, and each build constraint beneath it, because hatchling's
+    own dependencies are resolved outside `uv.lock`.
+    """
     if loose := [
         name for name, pin in site.items() if not fullmatch(
             r"\d+\.\d+\.\d+(?:-[\w.]+)?",
@@ -427,7 +456,7 @@ def parity() -> Iterator[str]:
     ]:
         yield annotation(f"docs/package.json pins no exact version for {serial(loose)}")
     if not any(
-        pin.name == "hatchling" and [spec.operator for spec in pin.specifier] == ["=="]
+        pin.name == "hatchling" and exact(pin)
         for pin in map(requirements.Requirement, manifest["build-system"]["requires"])
     ):
         yield annotation("no build-system requirement pins hatchling exactly")
@@ -437,13 +466,10 @@ def parity() -> Iterator[str]:
             requirements.Requirement,
             settings["build-constraint-dependencies"]
         )
-        if [spec.operator for spec in pin.specifier] != ["=="]
+        if not exact(pin)
     ]:
         names = serial(floating)
         yield annotation(f"pyproject.toml constrains no exact version of {names}")
-    for label, left, right in pairs:
-        if left != right:
-            yield annotation(f"parity mismatch in {label}: {left!r} vs {right!r}")
 
 
 def provisions() -> Iterator[str]:
@@ -458,7 +484,8 @@ def provisions() -> Iterator[str]:
     the two mise files, which the mise action hashes into its own key.
     """
     action   = Path(".github/actions/provision/action.yml")
-    declared = safe_load(read(action))["inputs"].keys()
+    manifest = read(action)
+    declared = safe_load(manifest)["inputs"].keys()
 
     for workflow, jobs in workflows().items():
         passed = {
@@ -478,7 +505,7 @@ def provisions() -> Iterator[str]:
     keyed = {
         ".mise/config.toml",
         ".mise/mise.lock",
-        *findall(r"hashFiles\('([^']+)'\)", read(action))
+        *findall(r"hashFiles\('([^']+)'\)", manifest)
     }
     # PyYAML reads the bare key `on` as the boolean `True`, per YAML 1.1.
     if unwatched := sorted(keyed - set(safe_load(read(warm))[True]["push"]["paths"])):
@@ -545,11 +572,7 @@ def rows() -> Iterator[str]:
     ran  = {
         row["command"].removeprefix("mise run ")
         for job in jobs.values()
-        for row in (
-            job.get("strategy", {})
-               .get("matrix", {})
-               .get("include", [])
-        )
+        for row in matrix(job)
     }
     swept = set(
         from_toml(
@@ -574,6 +597,14 @@ def rows() -> Iterator[str]:
     )
 
 
+def saves(job: dict) -> bool:
+    """
+    Returns whether `job` passes the provisioning action `save: 'true'`, as
+    the `🌊 Warm` jobs do.
+    """
+    return any(step.get("with", {}).get("save") == "true" for step in job["steps"])
+
+
 def serial(names: Sequence[str]) -> str:
     """
     Returns `names` joined the way English writes a list, two of them
@@ -593,23 +624,19 @@ def subsets(jobs: Iterable[dict]) -> set[str]:
     `tools` input. A value holding an expression passes one of the others
     on, so it is left out.
     """
-    values = [
+    return {
         value
         for job in jobs
         for value in (
             job.get("env", {}).get("TOOLS"),
             *(
                 row.get("tools")
-                for row in (
-                    job.get("strategy", {})
-                       .get("matrix", {})
-                       .get("include", [])
-                )
+                for row in matrix(job)
             ),
             *(step.get("with", {}).get("tools") for step in job["steps"])
         )
-    ]
-    return {value for value in values if value and "${{" not in value}
+        if value and "${{" not in value
+    }
 
 
 def summaries() -> Iterator[str]:
@@ -734,16 +761,29 @@ def unsynced(line: str) -> str | None:
     )
 
 
+@cache
 def workflows() -> dict[Path, dict]:
     """
     Returns the `jobs` mapping of every workflow, keyed by the path of the
-    file it was read from.
+    file it was read from. The audit runs once and five checks read this, so
+    the parse is held rather than repeated for each of them.
     """
-    return {
-        path: safe_load(read(path))["jobs"]
-        for path in sorted(Path(".github/workflows").iterdir())
-        if path.suffix in {".yaml", ".yml"}
-    }
+    return {path: safe_load(read(path))["jobs"] for path in yamls(
+        root = Path(".github/workflows")
+    )}
+
+
+def yamls(root: Path) -> list[Path]:
+    """
+    Returns every YAML file under `root`, under either spelling of the
+    suffix, since a workflow may take one and the parity check has to read
+    the same set the gate check reads.
+    """
+    return sorted(
+        path
+        for path in root.rglob("*")
+        if path.is_file() and path.suffix in {".yaml", ".yml"}
+    )
 
 
 if __name__ == "__main__":

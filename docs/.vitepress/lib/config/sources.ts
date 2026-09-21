@@ -1,4 +1,5 @@
 import { FOCUSES, type Focus } from '../shared/paint.ts'
+import { pageRoute }           from '../shared/routes.ts'
 
 /** One of the four places an error enters, and the page that takes it in full. */
 export interface Source {
@@ -33,13 +34,10 @@ const SAID: Readonly<Record<Focus, Omit<Source, 'page'>>> = {
 
 /** The four in the order the drawing numbers them, each with the page it opens. */
 export const SOURCES: readonly Source[] = FOCUSES.map(focus => ({
-  page  : `/related-work/${focus}`,
+  page  : pageRoute('related-work', focus),
   says  : SAID[focus].says,
   title : SAID[focus].title
 }))
-
-/** Which number a source carries, which is its place in that same order. */
-export const numbered = (source: Source): number => SOURCES.indexOf(source) + 1
 
 /**
  * The sources other than the one a page takes in full, which is the rail that
@@ -51,3 +49,6 @@ export const numbered = (source: Source): number => SOURCES.indexOf(source) + 1
  */
 export const besides = (page?: string): readonly Source[] =>
   SOURCES.filter(source => `${source.page.slice(1)}.md` !== page)
+
+/** Which number a source carries, which is its place in that same order. */
+export const numbered = (source: Source): number => SOURCES.indexOf(source) + 1

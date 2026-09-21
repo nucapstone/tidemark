@@ -16,6 +16,6 @@
     "import/extensions"                   : ["error", "always", { "ignorePackages": true }],
     "import/no-unassigned-import"         : ["error", { "allow": ["**/*.css", "@fontsource-variable/*", "@fontsource/*"] }],
     "unicorn/no-array-callback-reference" : "off",
-    "vitest/no-standalone-expect"         : ["error", { "additionalTestBlockFunctions": ["test", "test.for"] }]
+    "vitest/no-standalone-expect"         : ["error", { "additionalTestBlockFunctions": ["test", "test.each", "test.for"] }]
   }
 }

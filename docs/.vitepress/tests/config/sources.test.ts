@@ -2,10 +2,10 @@ import { existsSync }           from 'node:fs'
 import path                     from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { CLOSES }               from '../../lib/config/openings.ts'
+import { CLOSES }                     from '../../lib/config/openings.ts'
 import { SOURCES, besides, numbered } from '../../lib/config/sources.ts'
-import { FOCUSES }              from '../../lib/shared/paint.ts'
-import { pagesDir }             from '../../lib/shared/paths.ts'
+import { FOCUSES }                    from '../../lib/shared/paint.ts'
+import { pagesDir }                   from '../../lib/shared/paths.ts'
 
 const pages = pagesDir(import.meta.url)
 

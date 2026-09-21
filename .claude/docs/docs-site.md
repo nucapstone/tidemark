@@ -41,7 +41,7 @@ The words the site explains live in `lib/glossary/entries.ts`, one entry per wor
 
 The pieces those rules share sit in `lib/markdown/tokens.ts`, meaning the pattern that matches a phrase standing on its own, the walk that skips a heading, and the split that rewrites a run of text around each match. A new rule is a short caller of those rather than another traversal.
 
-### Where a Drawing Goes on a Page
+### Placing a Drawing
 
 A drawing reaches a page from the theme rather than from the page's own Markdown, and it lands in one of two places, never above the page's first heading, because a reader meets a drawing having just read the prose that needs it.
 
@@ -65,7 +65,7 @@ The theme under `docs/.vitepress/theme/` extends the default theme and replaces 
 | `src/tidemark/identity/schemas.py` | Holds the `Palette` record, whose `shipped()` declares every hue, every neutral, and each ramp step as its color beside the mix that produces it, the one place a color is written down, as the Pydantic record a figure reads directly |
 | `lib/shared/palette.json` | The same palette as `docs:render` writes it for the site, never edited by hand, which `repo:audit` holds to the declaration |
 | `lib/shared/palette.ts` | Imports that file and returns the palette as CSS custom properties named `--tm-<name>`, computing no color of its own, while `tests/shared/palette.test.ts` holds each ramp step's color to its recorded mix through culori's oklch interpolation |
-| `lib/config/palette-plugin.ts` | Serves that stylesheet as the virtual module `virtual:tidemark-palette.css`, so the palette joins the hashed stylesheet rather than repeating in every page's head |
+| `lib/config/stylesheets.ts` | Serves each generated stylesheet as a virtual module, the palette as `virtual:tidemark-palette.css` and the recorder's marks and motion as `virtual:tidemark-recorder.css`, so both join the hashed stylesheet rather than repeating in every page's head |
 | `theme/styles/tokens.css` | Sets the default theme's own `--vp-*` variables from the palette under both color schemes, which is the whole of the theming, since the default theme reads every color and face from those variables |
 | `theme/styles/base.css` | Sets headings in the display face at its one weight, because the default theme sets them at 600 and the browser would otherwise synthesize a bold the face does not have, and moves a code block's language label to its far corner in the mono face, since the default theme leaves it in the body face, which is a serif here |
 | `theme/index.ts` | Imports `vitepress/theme-without-fonts`, so the default theme's Inter files never ship, then the three faces from their Fontsource packages, and fills the `nav-bar-title-before` slot with `docs/assets/title.svg` under `alt="tidemark"` and the `home-hero-image` slot with `docs/assets/logo.svg` under an empty `alt`, since the monogram beside the hero is decoration |

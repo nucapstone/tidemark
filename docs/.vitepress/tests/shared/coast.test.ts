@@ -13,7 +13,7 @@ const radians = (degrees: number): number => degrees * Math.PI / 180
 /** How far two places are apart on the ground, in kilometers, by the haversine. */
 function apart(one: Station, other: Station): number {
   const [dLat, dLon] = [radians(other.latitude - one.latitude), radians(other.longitude - one.longitude)]
-  const held = Math.sin(dLat / 2) ** 2
+  const held         = Math.sin(dLat / 2) ** 2
     + Math.cos(radians(one.latitude)) * Math.cos(radians(other.latitude)) * Math.sin(dLon / 2) ** 2
   return 6371 * 2 * Math.asin(Math.sqrt(held))
 }
@@ -25,7 +25,7 @@ const far = (one: Station, other: Station): number =>
 const within = ({ latitude, longitude }: Pick<Station, 'latitude' | 'longitude'>): boolean =>
   COASTLINE.some(ring => ring.reduce((hit, [x1, y1], i) => {
     const [x2, y2] = ring[(i + 1) % ring.length]!
-    const crosses = (y1! > latitude) !== (y2! > latitude)
+    const crosses  = (y1! > latitude) !== (y2! > latitude)
       && x1! + (latitude - y1!) * (x2! - x1!) / (y2! - y1!) > longitude
     return crosses ? !hit : hit
   }, false))
@@ -132,7 +132,7 @@ describe('the shore behind the gauges', () => {
 
   it('traces the shore through the same projection that places the gauges', () => {
     const [longitude, latitude] = COASTLINE[0]![0]!
-    const [x, y] = projection()({ latitude, longitude })
+    const [x, y]                = place({ latitude, longitude })
     expect(drawing).toContain(`${fmt(x)} ${fmt(y)}`)
   })
 
@@ -147,9 +147,9 @@ describe('the shore behind the gauges', () => {
   })
 
   it('takes the shape the gauges cover, so they fill the plate rather than a band across it', () => {
-    const spots = STATIONS.map(station => projection()(station))
+    const spots  = STATIONS.map(station => place(station))
     const across = Math.max(...spots.map(([x]) => x)) - Math.min(...spots.map(([x]) => x))
-    const down = Math.max(...spots.map(([, y]) => y)) - Math.min(...spots.map(([, y]) => y))
+    const down   = Math.max(...spots.map(([, y]) => y)) - Math.min(...spots.map(([, y]) => y))
     expect(across / (CHART.width - 2 * CHART.margin)).toBeGreaterThan(0.9)
     expect(down / (CHART.height - 2 * CHART.margin)).toBeGreaterThan(0.9)
   })

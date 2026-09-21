@@ -1,13 +1,13 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { SITE_TITLE }                          from '../shared/constants.ts'
-import { type Piece, bodyInlines, bounded, replaceText } from './tokens.ts'
+import { SITE_TITLE } from '../shared/constants.ts'
+import * as tokens    from './tokens.ts'
 
 /** The class the theme paints, so the project's name reads the same on every page. */
 export const NAME_MARK = 'tm-name'
 
 /** The name standing on its own, rather than as part of a longer word or an address. */
-const MENTION = bounded(SITE_TITLE)
+const MENTION = tokens.bounded(SITE_TITLE)
 
 /**
  * Paints the project's name wherever a page writes it out in its own prose,
@@ -19,16 +19,12 @@ const MENTION = bounded(SITE_TITLE)
  *   md : The renderer VitePress builds for the site.
  */
 export function nameMark(md: MarkdownRenderer): void {
-  md.core.ruler.after('inline', 'tidemark-name', state => {
-    bodyInlines<Piece>(state as never, children =>
-      replaceText(children, state.Token as never, MENTION, (found, run) => {
-        const open = new state.Token('span_open', 'span', 1)
-        open.attrSet('class', NAME_MARK)
-        open.level = run.level
-        const inner = Object.assign(new state.Token('text', '', 0), { content: found[1]!, level: run.level + 1 })
-        const close = Object.assign(new state.Token('span_close', 'span', -1), { level: run.level })
-        return [open as never, inner as never, close as never]
-      }))
-    return true
+  tokens.markRuns(md, 'tidemark-name', MENTION, (found, run, state) => {
+    const open = new state.Token('span_open', 'span', 1)
+    open.attrSet('class', NAME_MARK)
+    open.level = run.level
+    const inner = Object.assign(new state.Token('text', '', 0), { content: found[1]!, level: run.level + 1 })
+    const close = Object.assign(new state.Token('span_close', 'span', -1), { level: run.level })
+    return [open, inner, close]
   })
 }

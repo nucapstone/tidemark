@@ -3,7 +3,7 @@ import path from 'node:path'
 import { describe, expect } from 'vitest'
 
 import { contentPages } from '../../lib/shared/content-page.ts'
-import { test }         from '../checkout.ts'
+import { test }         from '../common/checkout.ts'
 
 describe('contentPages', () => {
   test('lists a directory\'s pages by name, titled by first heading, past its overview', ({ checkout }) => {

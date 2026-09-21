@@ -1,7 +1,7 @@
 import { describe, expect } from 'vitest'
 
 import { projectFacts } from '../../lib/shared/manifest.ts'
-import { test }         from '../checkout.ts'
+import { test }         from '../common/checkout.ts'
 
 const MANIFEST = [
   '[project]',

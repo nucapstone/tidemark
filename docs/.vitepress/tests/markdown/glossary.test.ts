@@ -108,13 +108,13 @@ describe('leaving a word as written', () => {
 describe('rendering a marked word', () => {
   it('hands the word to the component that explains it', () => {
     const { render, walk } = site()
-    const [block] = walk([inline(text('a datum'))])
+    const [block]          = walk([inline(text('a datum'))])
     expect(render(terms(block!)[0]!)).toBe('<GlossaryTerm term="datum">datum</GlossaryTerm>')
   })
 
   it('escapes what it writes into the attribute and between the tags', () => {
     const { render } = site()
-    const token = Object.assign(new Mint('x'), { content: '<b>&"', meta: { term: '<b>&"' } })
+    const token      = Object.assign(new Mint('x'), { content: '<b>&"', meta: { term: '<b>&"' } })
     expect(render(token)).toBe('<GlossaryTerm term="&lt;b>&amp;&quot;">&lt;b>&amp;&quot;</GlossaryTerm>')
   })
 })

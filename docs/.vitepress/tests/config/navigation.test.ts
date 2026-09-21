@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 
 import { buildNav, buildSidebar } from '../../lib/config/navigation.ts'
 import { SECTIONS }               from '../../lib/shared/registries.ts'
-import { test }                   from '../checkout.ts'
+import { test }                   from '../common/checkout.ts'
 
 describe('buildNav', () => {
   test('links each registered section and marks it active only beneath its own route', () => {

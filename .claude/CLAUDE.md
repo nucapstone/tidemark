@@ -4,7 +4,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 
 ## Project Overview
 
-*Tidemark* tests whether the Surface Water and Ocean Topography mission (*SWOT*) can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures the distance from its sensor down to the water, and turning that distance into a water surface elevation needs the exact elevation of the sensor, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so where a pass crosses a gauge, the two readings of the same water surface can be compared, and enough passes could establish the sensor's elevation to the accuracy a flood forecast needs.
+*Tidemark* tests whether the Surface Water and Ocean Topography mission (*SWOT*) can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures the distance from its sensor down to the water, and turning that distance into a water surface elevation needs the exact elevation of the sensor, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so where a pass crosses a gauge, the two readings of the same water surface can be compared, and enough passes could establish the sensor's elevation as closely as the survey it stands in for.
 
 | **Fact** | **Value** |
 |---|---|
@@ -321,100 +321,106 @@ Each worktree is the repository:
 
 ```
 <worktree>/
-├── pyproject.toml      The manifest: the version, the readme, the addresses, the dependencies,
-│                       the dev group, the sdist file list, and the [tool.coverage],
-│                       [tool.prose], and [tool.pytest] tables
-├── uv.lock             Locked resolution of every dependency
-├── CITATION.cff        The citation, its version, authors, and license audited against
-│                       the manifest's
-├── LICENSE.md          The MIT License text, which the manifest and the citation name as MIT
-├── .gitattributes      Marks each lockfile generated so a diff collapses it
-├── .gitignore          Every cache, .venv, data/ past .gitkeep, and a !.claude/ negation
+├── pyproject.toml                The manifest: the version, the readme, the addresses, the
+│                                 dependencies, the dev group, the sdist file list, and the
+│                                 [tool.coverage], [tool.prose], and [tool.pytest] tables
+├── uv.lock                       Locked resolution of every dependency
+├── CITATION.cff                  The citation, its version, authors, and license audited against
+│                                 the manifest's
+├── LICENSE.md                    The MIT License text, which the manifest and the citation name as
+│                                 MIT
+├── .gitattributes                Marks each lockfile generated so a diff collapses it
+├── .gitignore                    Every cache, .venv, data/ past .gitkeep, and a !.claude/ negation
 ├── .claude/
-│   ├── CLAUDE.md       You are here, loaded into every session as the project instructions
-│   ├── settings.json   The hook wiring, one call to hooks/hook.sh per hook event
-│   ├── docs/           The reference files this file routes to
-│   ├── drafts/         rules.py, the marks and words every published sentence is held
-│                       to, and lint.py, which the drafts:lint task runs over a draft
-│   ├── hooks/          hook.sh naming the checkout each payload runs in, route.py, one
-│                       module per hook, the modules they share, advice.toml holding every
-│                       advisory, the routes, and the path rules, and command.scm holding
-│                       the bash grammar query
-│   └── skills/         adjudicate · build · cleanup · commit · deliver · style · tighten
+│   ├── CLAUDE.md                 You are here, loaded into every session as the project
+│   │                             instructions
+│   ├── settings.json             The hook wiring, one call to hooks/hook.sh per hook event
+│   ├── docs/                     The reference files this file routes to
+│   ├── drafts/                   rules.py, the marks and words every published sentence is held to,
+│   │                             and lint.py, which the drafts:lint task runs over a draft
+│   ├── hooks/                    hook.sh naming the checkout each payload runs in, route.py, one
+│   │                             module per hook, the modules they share, advice.toml holding every
+│   │                             advisory, the routes, and the path rules, and command.scm holding
+│   │                             the bash grammar query
+│   └── skills/                   adjudicate · build · cleanup · commit · deliver · style · tighten
 ├── .mise/
-│   ├── config.toml     Pins every tool, routes every cache under .cache/ and sets
-│   │                   UV_LOCKED from [env],
-│                       declares under [doctor.checks] what mise doctor project runs, and
-│                       defines the hooks:hook task each hook event calls and the
-│                       workspace:link task that puts a .claude above the worktrees
-│   ├── mise.lock       The download URL and checksum of each tool per platform
-│   └── tasks/          data/ (catalog · clean · login), docs/ (render), gha/ (cut ·
-│                       labels · prune · rulesets · summarize · surfaces), lock/
-│                       (check · sync), py/ (check · coverage · format · test ·
-│                       total), repo/ (audit · ci), site/ (build · coverage · cruft ·
-│                       dev · install · links · lint · test · typecheck)
+│   ├── config.toml               Pins every tool, routes every cache under .cache/ and sets
+│   │                             UV_LOCKED from [env], declares under [doctor.checks] what mise
+│   │                             doctor project runs, and defines the hooks:hook task each hook
+│   │                             event calls and the workspace:link task that puts a .claude above
+│   │                             the worktrees
+│   ├── mise.lock                 The download URL and checksum of each tool per platform
+│   └── tasks/                    data/ (catalog · clean · login), docs/ (render), gha/ (cut ·
+│                                 labels · prune · rulesets · summarize · surfaces), lock/ (check ·
+│                                 sync), py/ (check · coverage · format · test · total), repo/
+│                                 (audit · ci), site/ (build · coverage · cruft · dev · figures ·
+│                                 install · links · lint · test · typecheck)
 ├── .github/
-│   ├── workflows/      ci.yml (🌊 CI), draft.yml (🌊 Draft), pages.yml (🌊 Pages), and
-│                       warm.yml (🌊 Warm)
-│   ├── actions/        provision/action.yml, the composite every CI row installs through,
-│   │                   taking the tool subset and the package caches the row reads
-│   ├── scripts/        summaries/, one Jinja template per workflow's step summary
-│   ├── ISSUE_TEMPLATE/ spec.md and bug.md, the shapes a teammate filing in the
-│                       browser starts from, beside config.yml
-│   ├── README.md       The landing-page README, reaching its images through ../docs/assets/
-│   ├── CODEOWNERS      Who GitHub requests a review from
-│   ├── CONTRIBUTING.md The path a unit of work takes from issue to weekly release
+│   ├── workflows/                ci.yml (🌊 CI), draft.yml (🌊 Draft), pages.yml (🌊 Pages), and
+│   │                             warm.yml (🌊 Warm)
+│   ├── actions/                  provision/action.yml, the composite every CI row installs through,
+│   │                             taking the tool subset and the package caches the row reads
+│   ├── scripts/                  summaries/, one Jinja template per workflow's step summary
+│   ├── ISSUE_TEMPLATE/           spec.md and bug.md, the shapes a teammate filing in the browser
+│   │                             starts from, beside config.yml
+│   ├── README.md                 The landing-page README, reaching its images through
+│   │                             ../docs/assets/
+│   ├── CODEOWNERS                Who GitHub requests a review from
+│   ├── CONTRIBUTING.md           The path a unit of work takes from issue to weekly release
 │   ├── PULL_REQUEST_TEMPLATE.md  The house sections a hand-opened PR starts from
-│   ├── labels.toml     The label registry
-│   ├── surfaces.toml   The path patterns each CI surface reads, which decide the rows
-│   │                   a pull request skips
-│   ├── release.yml     The release-notes categories
-│   └── rulesets/       main.json and tags.json
-├── data/               Fetched and stakeholder-provided inputs, gitignored past .gitkeep
-├── docs/               The public-facing site, plain Markdown VitePress renders for GitHub Pages
-│   ├── pages/          Every page, which the configuration names as VitePress's
-│   │   │               srcDir so the pages sit apart from everything beside them
-│   │   ├── index.md    The front page
-│   │   ├── background/ A section, an index.md overview beside network.md, why a
-│   │   │               gauge's reading waits on a survey of its sensor
-│   │   ├── sources/    A section, an index.md overview beside stations.md, where
-│   │   │               each part of the station catalog comes from
-│   │   ├── reference/  A section of lookup tables, an index.md overview beside
-│   │   │               records.md, what each service's response carries
-│   │   └── reproduce/  A section, an index.md overview beside clone.md, the path
-│   │                   from a clone to a machine ready to fetch
-│   ├── package.json    The site's dependencies, each pinned to an exact version
-│   ├── bun.lock        Locked resolution of the site's dependencies
-│   ├── bunfig.toml     Pins bun to exact installs that run no install script, and
-│   │                   routes its cache under .cache/
-│   ├── .vitepress/     config.ts, lib/ holding the pure modules the config and the
-│   │                   theme read, split into config/, glossary/ holding the words the
-│   │                   site explains, markdown/ holding the rules that mark the project's
-│   │                   own name and each of those words, and shared/, with theme/
-│   │                   extending the default theme with the palette, the typefaces, and
-│   │                   the component a marked word opens, tests/ mirroring all of it,
-│   │                   and every tool's own
-│   │                   configuration (tsconfig.json · vitest.config.ts · knip.ts ·
-│   │                   .oxlintrc.json)
-│   ├── assets/         logo.svg, title.svg, and badges/ (python · coverage · docs)
-│   ├── public/         favicon.svg and the generated coverage.json, both copied
-│   │                   verbatim to the root of the deployment
-│   └── figures/        The committed figures the pages and the report embed
-├── src/tidemark/       A namespace package holding nothing at its root, one subpackage
-│                       per subject (cli, gauges, geodesy, figures, identity, matchup,
-│                       pipeline, storage, swot), each landing with its first module,
-│                       where identity/ holds the palette, the one declaration of every
-│                       color, which docs:render writes out for the site, and splitting
-│                       by role inside, so schemas.py holds that subject's typed records
-│                       and frames.py the pandera schema for each table it writes
-├── tests/              A mirror of src/tidemark/, so cli/, gauges/, and storage/ each
-│                       hold one module per module under test, with conftest.py, the
-│                       shared helpers under common/, isolation.py, the task tests
-│                       under tasks/, hooks/ holding one module per hook, and each
-│                       package's own fixtures/ beside it
-└── .cache/             Every tool's cache, gitignored: pytest, coverage for both suites,
-                        prose, pycache, hypothesis, the hooks' advisory ledger, bun,
-                        vitepress, and vitest
+│   ├── labels.toml               The label registry
+│   ├── surfaces.toml             The path patterns each CI surface reads, which decide the rows a
+│   │                             pull request skips
+│   ├── release.yml               The release-notes categories
+│   └── rulesets/                 main.json and tags.json
+├── data/                         Fetched and stakeholder-provided inputs, gitignored past .gitkeep
+├── docs/                         The public-facing site, plain Markdown VitePress renders for
+│                                 GitHub Pages
+│   ├── pages/                    Every page, which the configuration names as VitePress's srcDir so
+│   │                             the pages sit apart from everything beside them
+│   │   ├── index.md              The front page
+│   │   ├── background/           A section, an index.md overview beside network.md, why a gauge's
+│   │   │                         reading waits on a survey of its sensor
+│   │   ├── sources/              A section, an index.md overview beside stations.md, where each
+│   │   │                         part of the station catalog comes from
+│   │   ├── related-work/         A section, an index.md overview beside one page per error source,
+│   │   │                         how other teams measured and worked around it
+│   │   ├── reference/            A section of lookup tables, an index.md overview beside
+│   │   │                         records.md, what each service's response carries
+│   │   ├── reproduce/            A section, an index.md overview beside clone.md, the path from a
+│   │   │                         clone to a machine ready to fetch
+│   │   └── figures/              The committed drawings the pages embed, each written by mise
+│   │                             figures and pinned by a snapshot
+│   ├── package.json              The site's dependencies, each pinned to an exact version
+│   ├── bun.lock                  Locked resolution of the site's dependencies
+│   ├── bunfig.toml               Pins bun to exact installs that run no install script, and routes
+│   │                             its cache under .cache/
+│   ├── .vitepress/               config.ts, lib/ holding the pure modules the config and the theme
+│   │                             read, split into config/, glossary/ holding the words the site
+│   │                             explains, markdown/ holding the rules that mark the project's own
+│   │                             name and each of those words, and shared/, with theme/ extending
+│   │                             the default theme with the palette, the typefaces, and the
+│   │                             component a marked word opens, tests/ mirroring all of it, and
+│   │                             every tool's own configuration (tsconfig.json · vitest.config.ts ·
+│   │                             knip.ts · .oxlintrc.json)
+│   ├── assets/                   logo.svg, title.svg, and badges/ (python · coverage · docs)
+│   └── public/                   favicon.svg and the generated coverage.json, both copied verbatim
+│                                 to the root of the deployment
+├── src/tidemark/                 A namespace package holding nothing at its root, one subpackage
+│                                 per subject (cli, gauges, geodesy, figures, identity, matchup,
+│                                 pipeline, storage, swot), each landing with its first module,
+│                                 where identity/ holds the palette, the one declaration of every
+│                                 color, which docs:render writes out for the site, and splitting by
+│                                 role inside, so schemas.py holds that subject's typed records and
+│                                 frames.py the pandera schema for each table it writes
+├── tests/                        A mirror of src/tidemark/, so cli/, gauges/, and storage/ each
+│                                 hold one module per module under test, with conftest.py, the
+│                                 shared helpers under common/, isolation.py, the task tests under
+│                                 tasks/, hooks/ holding one module per hook, and each package's own
+│                                 fixtures/ beside it
+└── .cache/                       Every tool's cache, gitignored: pytest, coverage for both suites,
+                                  prose, pycache, hypothesis, the hooks' advisory ledger, bun,
+                                  vitepress, and vitest
 ```
 
 ---

@@ -1,8 +1,8 @@
-import { wcagContrast }          from 'culori'
-import { describe, expect, it }  from 'vitest'
+import { wcagContrast }         from 'culori'
+import { describe, expect, it } from 'vitest'
 
-import { recorderSheet }         from '../../lib/config/stylesheets.ts'
-import { PALETTE }               from '../../lib/shared/palette.ts'
+import { recorderSheet } from '../../lib/config/stylesheets.ts'
+import { PALETTE }       from '../../lib/shared/palette.ts'
 import {
   coastSection,
   errorFrame,
@@ -19,7 +19,7 @@ import {
 import { BEAM, swath } from '../../lib/shared/marks.ts'
 import { PLATE, SECTION, STRIP, gapAt, passesAt, swell, tide } from '../../lib/shared/recorder.ts'
 import { stripMotion } from '../../lib/shared/strip.ts'
-import { range } from '../../lib/shared/svg.ts'
+import { range }       from '../../lib/shared/svg.ts'
 
 const DRAWINGS = {
   chain   : measurementChain,
@@ -111,7 +111,7 @@ describe('the strip', () => {
  * is a straight line between the two keyframes on either side of that instant.
  */
 const readingAt = (at: number, stops: readonly number[]): number => {
-  const index = Math.min(Math.floor(at * (stops.length - 1)), stops.length - 2)
+  const index  = Math.min(Math.floor(at * (stops.length - 1)), stops.length - 2)
   const across = 1 / (stops.length - 1)
   return stops[index]! + (stops[index + 1]! - stops[index]!) * (at - index * across) / across
 }
@@ -234,11 +234,18 @@ describe('standalone', () => {
     expect(file.endsWith('\n')).toBe(true)
   })
 
+  // Every drawing reaches this through `plate`, which always writes one, so a drawing
+  // without a viewBox is a mistake in the code rather than a size to guess at.
+  it('refuses a drawing with no viewBox rather than laying its paper at a guessed size', () => {
+    expect(() => standalone('<svg xmlns="http://www.w3.org/2000/svg">\n<g/>\n</svg>'))
+      .toThrow(/no viewBox/u)
+  })
+
   // A frame carries the origin of the window it was cut through rather than the plate's.
   it.each(FOCUSES)('lays the %s frame’s paper at the corner that frame starts from', focus => {
-    const framed = standalone(errorFrame(focus))
+    const framed        = standalone(errorFrame(focus))
     const [, left, top] = /viewBox="([\d.]+) ([\d.]+)/u.exec(framed) as string[]
-    const paper = /class="tr-paper"[^>]*x="([-\d.]+)" y="([-\d.]+)"/u.exec(framed) as string[]
+    const paper         = /class="tr-paper"[^>]*x="([-\d.]+)" y="([-\d.]+)"/u.exec(framed) as string[]
     expect(Number(paper[1])).toBeCloseTo(Number(left) + 0.5)
     expect(Number(paper[2])).toBeCloseTo(Number(top) + 0.5)
   })

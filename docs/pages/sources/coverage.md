@@ -57,7 +57,7 @@ Some gauges carry no sensor type at all.
 
 ## Waiting on the Survey
 
-The one thing no service publishes is the elevation of the sensor itself, which is the number this project exists to estimate without a survey. The stakeholder has it from Global Navigation Satellite System surveys that tie each sensor to NAVD 88, following the protocol [SECOORA](https://secoora.org/) sets for the network, and reports a target vertical uncertainty under **five centimeters**.
+The one thing no service publishes is the elevation of the sensor itself, which is the number this project exists to estimate without a survey. The stakeholder has it from Global Navigation Satellite System surveys that tie each sensor to NAVD 88, following the protocol [SECOORA](https://secoora.org/) sets for the network, which is designed to hold the total vertical uncertainty under **five centimeters**. That figure is the protocol's design target rather than a measured result, as [The Unsurveyed Gauge](../background/network.md#distance-and-survey) records.
 
 The survey columns sit empty today rather than absent, so a later stage can distinguish a gauge nobody has surveyed from one whose survey has not yet reached the repository. A rebuild reports a notice when one of them goes missing from the table altogether, since writing the stakeholder's records back as empty would be worse than stopping with an error.
 

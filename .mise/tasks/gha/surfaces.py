@@ -53,7 +53,7 @@ def touched(files: list[str], surfaces: dict[str, list[str]]) -> dict[str, bool]
         ]
         for name, patterns in surfaces.items()
     }
-    unclaimed = set(files) - {file for files in claimed.values() for file in files}
+    unclaimed = set(files).difference(*claimed.values())
     return {name: bool(unclaimed or claimed[name]) for name in surfaces}
 
 

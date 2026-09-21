@@ -105,6 +105,20 @@ Inside an aligned group the explicit form stays, so an entry never collapses to 
 
 ---
 
+## Equals Alignment
+
+Across a run of consecutive single-line `const` or `let` bindings with no blank line between them, the `=` aligns so every one lands at a shared column, one space past the longest binding. The cap on that padding is **40 characters**, as it is for an import block, and a run that would push one line past the cap leaves the longest binding at its natural spacing while the rest align together.
+
+```ts
+const spec  = SECTION
+const shore = shoreline(coast)
+const near  = coast.sensor - coast.standoff
+```
+
+A binding whose value wraps across lines ends the run, since the `=` no longer reads as one column with its neighbors.
+
+---
+
 ## Function-Signature Layout
 
 A signature whose single-line form runs past the budget breaks to one parameter per line, each parameter taking a trailing comma, the annotation colons padded to one column with a space before each colon, and the closing parenthesis landing with the return type on a final line. Beneath the budget the signature stays on one line, and the threshold applies per signature, so a shorter sibling with the same parameters keeps its inline form.
@@ -177,9 +191,9 @@ A Vue single-file component documents itself through its `<script setup>` block 
 
 ## Test Tree
 
-The site's tests live under `docs/.vitepress/tests/` in directories mirroring the modules under test (*`tests/shared/paths.test.ts` for `lib/shared/paths.ts`, `tests/theme/index.test.ts` for `theme/index.ts`*), with the shared harness files at that root. `tests/checkout.ts` is the first of them, extending `test` with a `checkout` fixture that writes a scratch repository and returns the `import.meta.url` a module inside it would carry, which works because every function under `lib/` that reads the disk takes that URL as a parameter rather than reading its own. An artifact sits beside what it pins rather than collecting in a directory named for the tool, so a snapshot lands next to its test file and an input corpus lands in a `fixtures/` directory inside the suite's own directory.
+The site's tests live under `docs/.vitepress/tests/` in directories mirroring the modules under test (*`tests/shared/paths.test.ts` for `lib/shared/paths.ts`, `tests/theme/index.test.ts` for `theme/index.ts`*), with the shared harness files under `tests/common/`, as the package's own suite keeps them, so every file at a level of the tree is a test. `tests/common/checkout.ts` is the first of them, extending `test` with a `checkout` fixture that writes a scratch repository and returns the `import.meta.url` a module inside it would carry, which works because every function under `lib/` that reads the disk takes that URL as a parameter rather than reading its own. An artifact sits beside what it pins rather than collecting in a directory named for the tool, so a snapshot lands next to its test file and an input corpus lands in a `fixtures/` directory inside the suite's own directory.
 
-A suite reads as one expression over a table of cases rather than as copied blocks, the same discipline `testing.md` keeps for the Python suite, where `pytest.mark.parametrize` replaces a loop. The counterpart to reach for is `it.each` for a table of cases, `test.for` where a case also needs a fixture, since `it.each` spreads each row into the arguments and leaves no place for the test context, a custom matcher wherever one assertion shape repeats, and an inline snapshot for a derived value a diff should review, which is how the brand ramp's hexes are held. The default theme imports virtual modules only a VitePress build provides, so a theme test mocks `vitepress/theme-without-fonts` and pins what the theme adds, leaving `site:build` to prove the real one loads.
+A suite reads as one expression over a table of cases rather than as copied blocks, the same discipline `testing.md` keeps for the Python suite, where `pytest.mark.parametrize` replaces a loop. The counterpart to reach for is `it.each` for a table of cases, `test.for` where a case also needs a fixture, since `it.each` spreads each row into the arguments and leaves no place for the test context, a custom matcher wherever one assertion shape repeats, an inline snapshot for a derived value a diff should review, and a fixture through `test.extend` wherever several files set the same ground up, which is how a scratch repository and a stopped clock are both supplied. The default theme imports virtual modules only a VitePress build provides, so a theme test mocks `vitepress/theme-without-fonts` and pins what the theme adds, leaving `site:build` to prove the real one loads.
 
 ---
 

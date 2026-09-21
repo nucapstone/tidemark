@@ -1,8 +1,8 @@
 import { withBase } from 'vitepress'
 import { type Ref, Teleport, type VNode, computed, defineComponent, h, ref } from 'vue'
 
-import { type Entry, GLOSSARY }  from '../../lib/glossary/entries.ts'
-import { placement, type Seat }  from '../../lib/shared/seating.ts'
+import { type Entry, GLOSSARY } from '../../lib/glossary/entries.ts'
+import { placement, type Seat } from '../../lib/shared/seating.ts'
 
 /**
  * A word the glossary explains, which opens its entry beside itself when a
@@ -64,12 +64,12 @@ export const GlossaryTerm = defineComponent({
   props : { term: { required: true, type: String } },
 
   setup(props, { slots }) {
-    const entry = computed(() => GLOSSARY[props.term])
+    const entry   = computed(() => GLOSSARY[props.term])
     const panelId = `tm-term-${(minted += 1)}`
-    const word = ref<HTMLElement>()
-    const panel = ref<HTMLElement>()
-    const open = ref(false)
-    const seat = ref({ above: false, left: 0, top: 0 })
+    const word    = ref<HTMLElement>()
+    const panel   = ref<HTMLElement>()
+    const open    = ref(false)
+    const seat    = ref({ above: false, left: 0, top: 0 })
 
     const { hide, show } = holding(open, () => {
       if (!word.value || !panel.value) return

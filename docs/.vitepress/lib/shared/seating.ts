@@ -21,7 +21,7 @@ export interface Seat {
 }
 
 /** How far a panel stands off the mark it belongs to, and off the edge of the window. */
-const GAP = 8
+const GAP  = 8
 const EDGE = 12
 
 const held = (value: number, low: number, high: number): number =>

@@ -1,5 +1,5 @@
 import { type VNode, isVNode }      from 'vue'
-import { describe, expect, it, vi }  from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 /** VitePress resolves this against the site's own base only inside a build. */
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
@@ -7,16 +7,7 @@ vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 import { OPENINGS } from '../../lib/config/openings.ts'
 import { SOURCES }  from '../../lib/config/sources.ts'
 import { opening }  from '../../theme/components/openings.ts'
-
-/** Everything the drawing put on the page, flattened, so a mark is found wherever it sits. */
-function through(node: unknown, found: VNode[] = []): VNode[] {
-  if (Array.isArray(node)) for (const child of node) through(child, found)
-  else if (isVNode(node)) {
-    found.push(node)
-    through(node.children, found)
-  }
-  return found
-}
+import { through }  from '../common/mounting.ts'
 
 const classes = (drawn: VNode): string[] =>
   through(drawn).map(node => String((node.props as { class?: string } | null)?.class ?? ''))

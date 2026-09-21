@@ -11,7 +11,7 @@
 
 ## 🌊 About
 
-***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (SWOT) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures the distance from its sensor down to the water, and turning that distance into a water surface elevation needs the exact elevation of the sensor, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so where a satellite pass crosses a gauge, the two readings of the same water surface can be compared, and enough passes could establish the sensor's elevation to the accuracy a flood forecast needs.
+***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (SWOT) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures the distance from its sensor down to the water, and turning that distance into a water surface elevation needs the exact elevation of the sensor, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so where a satellite pass crosses a gauge, the two readings of the same water surface can be compared, and enough passes could establish the sensor's elevation as closely as the survey it stands in for.
 
 The comparison runs against the network of low-cost tide gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, with the NOAA reference gauges along the same coast as the standard whose datums are already known.
 
@@ -39,13 +39,13 @@ git clone https://github.com/nucapstone/tidemark.git
 cd tidemark
 mise trust
 mise install
-mise doctor project
 uv run tidemark
+mise doctor project
 ```
 
 `mise trust` marks the clone's own `.mise/config.toml` as one mise may read, which a default install does without asking and a paranoid-mode install requires. `uv run` then syncs the environment from `uv.lock` before it runs the command, so no separate install step exists. Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
 
-`mise doctor project` runs one check for each thing a clone needs beyond the interpreter and `uv`, and prints a pass or a failure for each one, naming the command that supplies what is missing. [From a Fresh Clone](../docs/pages/reproduce/clone.md) lists every check and what each one confirms.
+`mise doctor project` runs one check for each thing a clone needs beyond the interpreter and `uv`, and prints a pass or a failure for each one, naming the command that supplies what is missing. It runs after `uv run` has built `.venv`, so the one check still failing on a fresh clone is `earthdata`, which the login under Data supplies. [From a Fresh Clone](../docs/pages/reproduce/clone.md) lists every check and what each one confirms.
 
 The layout above keeps one branch checked out at a time. A second arrangement keeps every branch checked out at once, with the history in a bare clone at `.bare/` and one working copy per branch under `worktrees/`. An agent session reads its settings, its hooks, and its skills only from the directory it starts in. The last command below links this checkout's own copies of them into the directory holding the worktrees, so a session started there runs the project's own commands under its own hooks:
 
@@ -60,7 +60,7 @@ mise install
 mise run workspace:link
 ```
 
-`git clone --bare` leaves `remote.origin.fetch` unset, so the second line is what lets a later `git fetch` update the remote-tracking branches each new worktree is created from. `mise doctor project` and `uv run tidemark` then run from that worktree exactly as they do in a plain clone. `mise run workspace:link` runs again from whichever worktree the level above should link into, and the `workspace` check in `mise doctor project` reports when nothing is linked there or when the worktree it linked into has since been removed. The task links no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it and that would put one branch's instructions over the branch each of those sessions edits. A session started above the worktrees therefore carries no project instructions of its own.
+`git clone --bare` leaves `remote.origin.fetch` unset, so the second line is what lets a later `git fetch` update the remote-tracking branches each new worktree is created from. `uv run tidemark` and `mise doctor project` then run from that worktree exactly as they do in a plain clone. `mise run workspace:link` runs again from whichever worktree the level above should link into, and the `workspace` check in `mise doctor project` reports when nothing is linked there or when the worktree it linked into has since been removed. The task links no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it and that would put one branch's instructions over the branch each of those sessions edits. A session started above the worktrees therefore carries no project instructions of its own.
 
 ---
 
@@ -96,9 +96,10 @@ tidemark/
 ├── data/               Fetched and stakeholder-provided inputs, gitignored
 ├── docs/               The public-facing site, built with VitePress and served by GitHub Pages
 │   ├── .vitepress/     The site's configuration, its theme, its tests, and its tools' settings
-│   ├── pages/          Every page, the front page beside one directory per section
-│   ├── public/         Files copied verbatim to the root of the deployment
-│   ├── figures/        Drawings and figures the pages embed
+│   ├── pages/          Every page, the front page beside one directory per section, with the
+│   │                   drawings they embed under figures/
+│   ├── assets/         The wordmark, the logo, and the badges this README reaches back for
+│   └── public/         Files copied verbatim to the root of the deployment
 ├── src/tidemark/       The package, holding nothing at its root and one subpackage per
 │                       subject as each lands: cli, gauges, identity, storage, and in
 │                       time swot, geodesy, matchup, figures, and pipeline

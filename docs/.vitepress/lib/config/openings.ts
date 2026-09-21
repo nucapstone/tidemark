@@ -1,5 +1,8 @@
 import type { PageData } from 'vitepress'
 
+import { FOCUSES }     from '../shared/paint.ts'
+import { sectionPage } from '../shared/routes.ts'
+
 /** The drawings a page may carry, each drawn by the theme rather than written into the page. */
 export const OPENINGS = ['two-ways', 'identity', 'coast', 'sources'] as const
 
@@ -10,9 +13,12 @@ export type Opening = (typeof OPENINGS)[number]
  * still reads as plain Markdown on GitHub's file view. Nothing draws above a
  * page's own first heading, in that a drawing either closes the page or sits
  * inside the section that needs it, which `lib/config/placements.ts` decides.
+ *
+ * The pages are read from the error sources themselves, so a fifth source
+ * reaches the site with its rail rather than without one.
  */
 export const CLOSES: Readonly<Record<string, Opening>> = Object.fromEntries(
-  ['gauge', 'satellite', 'height', 'water'].map(focus => [`related-work/${focus}.md`, 'sources'])
+  FOCUSES.map(focus => [sectionPage('related-work', focus), 'sources'])
 )
 
 /** The frontmatter key the theme reads to decide what a page closes on. */

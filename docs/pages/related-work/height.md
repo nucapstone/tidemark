@@ -8,7 +8,7 @@ At Rodrigues in the Indian Ocean, two calibration cables switched during a site 
 
 ## The Error Itself
 
-Every height a gauge yields rests on [one surveyed number](../background/network.md), the elevation of its sensor above a **datum** (*the reference level that heights are measured from*). An error in that number is the same at every reading, so a gauge installed wrong is wrong constantly, and nothing in its own record reveals it. Against a satellite, it appears as a fixed offset at that gauge[^lichtman2025], which is the quantity *Tidemark* sets out to estimate.
+Every height a gauge yields rests on [one surveyed number](../background/network.md), the elevation of its sensor above a **datum** (*the reference level that heights are measured from*). An error in that number is the same at every reading, so a gauge installed wrong is wrong constantly, and nothing in its own record reveals it. Against a satellite, it appears as a fixed offset at that gauge[^lichtman2025]. The studies read such an offset as a change in a number a survey has already fixed, whereas *Tidemark* sets out to estimate the number itself, which [The Four Error Sources](errors.md#taking-the-sources-together) records as the question the published work leaves open.
 
 Other constant errors look the same, as 12 NOAA gauges along the US East Coast show. Once moved onto SWOT's reference with [VDatum](https://vdatum.noaa.gov/) and its companion tools, each kept a mean difference of its own (*gauge minus SWOT*), from −0.371 m at Mayport to +0.252 m at Lake Worth Pier, which the authors put down to land in the radar's view, to the datum conversion, and to pixels as far as 50 km from the gauge[^fan2026].
 

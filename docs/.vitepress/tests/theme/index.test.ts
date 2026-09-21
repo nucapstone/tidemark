@@ -2,12 +2,24 @@ import DefaultTheme                 from 'vitepress/theme-without-fonts'
 import { describe, expect, it, vi } from 'vitest'
 import { type VNode, isVNode }      from 'vue'
 
-import { FIGURE } from '../../lib/config/placements.ts'
-import theme      from '../../theme/index.ts'
+import { FIGURE }   from '../../lib/config/placements.ts'
+import { Contours } from '../../theme/components/contours.ts'
+import theme        from '../../theme/index.ts'
 
 // The default theme resolves virtual modules only a VitePress build provides, so `site:build`
 // proves the real one loads and this suite pins what the theme adds to it.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
+
+/** The page VitePress would be rendering, which the closing slot reads off the frontmatter. */
+const open = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown>, relativePath: '' }))
+
+vi.mock('vitepress', () => ({
+  useData  : () => ({
+    frontmatter : { value: open.frontmatter },
+    page        : { value: { relativePath: open.relativePath } }
+  }),
+  withBase : (path: string) => `/under${path}`
+}))
 
 const slots = (): Record<string, () => VNode> =>
   (theme.Layout() as VNode & { children: Record<string, () => VNode> }).children
@@ -42,6 +54,26 @@ describe('the theme', () => {
   it('leaves the monogram out of the hero, since the wordmark leads it', () => {
     expect(slots()['home-hero-image']).toBeUndefined()
   })
+
+  it('lays the water behind the hero, which is what the splash opens on', () => {
+    expect(slots()['home-hero-before']!().type).toBe(Contours)
+  })
+})
+
+describe('what a page closes on', () => {
+  it('closes a page that takes one error source on the rail of the other three', () => {
+    open.frontmatter = { closing: 'sources' }
+    open.relativePath = 'related-work/gauge.md'
+    const rail = slots()['doc-after']!()
+    expect((rail.props as { class: string }).class).toBe('tm-sources')
+  })
+
+  // Most pages ask for no drawing, and a page that asks for none closes on nothing.
+  it('closes an ordinary page on nothing', () => {
+    open.frontmatter = {}
+    open.relativePath = 'sources/stations.md'
+    expect(slots()['doc-after']!()).toBeNull()
+  })
 })
 
 describe('the front page', () => {
@@ -52,7 +84,7 @@ describe('the front page', () => {
   })
 
   it('asks the question first, then sets the two ways of answering it side by side', () => {
-    const [opening] = slots()['home-hero-after']!().children as VNode[]
+    const [opening]   = slots()['home-hero-after']!().children as VNode[]
     const [ask, ways] = opening!.children as VNode[]
     expect((ask!.props as { class: string }).class).toBe('tm-ask')
     const sides = (ways!.children as VNode[]).map(way => (way.props as { class: string }).class)
@@ -60,16 +92,16 @@ describe('the front page', () => {
   })
 
   it('carries the strip beneath them, with its key in a caption below it', () => {
-    const [, figure] = slots()['home-hero-after']!().children as VNode[]
+    const [, figure]       = slots()['home-hero-after']!().children as VNode[]
     const [plate, caption] = figure!.children as VNode[]
     expect((plate!.props as { innerHTML: string }).innerHTML).toContain('<svg')
     expect(caption!.type).toBe('figcaption')
   })
 
   it('hands the key a way to light one source on the strip, and starts with none lit', () => {
-    const [, figure] = slots()['home-hero-after']!().children as VNode[]
+    const [, figure]       = slots()['home-hero-after']!().children as VNode[]
     const [plate, caption] = figure!.children as VNode[]
-    const [rack] = caption!.children as VNode[]
+    const [rack]           = caption!.children as VNode[]
     expect((plate!.props as { 'data-lit': string })['data-lit']).toBe('')
     expect(typeof (rack!.props as { lit: unknown }).lit).toBe('function')
   })
@@ -77,13 +109,13 @@ describe('the front page', () => {
   it('lights the source the key names on the strip, and puts it out again', () => {
     const plate = (): VNode => {
       const [, figure] = slots()['home-hero-after']!().children as VNode[]
-      const [drawn] = figure!.children as VNode[]
+      const [drawn]    = figure!.children as VNode[]
       return drawn!
     }
-    const [, figure] = slots()['home-hero-after']!().children as VNode[]
+    const [, figure]  = slots()['home-hero-after']!().children as VNode[]
     const [, caption] = figure!.children as VNode[]
-    const [rack] = caption!.children as VNode[]
-    const light = (rack!.props as { lit: (name: string | null) => void }).lit
+    const [rack]      = caption!.children as VNode[]
+    const light       = (rack!.props as { lit: (name: string | null) => void }).lit
     light('gauge')
     expect((plate().props as { 'data-lit': string })['data-lit']).toBe('gauge')
     light(null)

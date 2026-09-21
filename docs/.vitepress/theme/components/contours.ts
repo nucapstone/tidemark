@@ -1,10 +1,10 @@
 import { type VNode, defineComponent, h, onMounted, onUnmounted, ref } from 'vue'
 
-import { DEPTHS, contoursAt, driving, inkAt } from '../../lib/shared/contours.ts'
+import * as contours from '../../lib/shared/contours.ts'
 
 /** One contour as the backdrop draws it, in the tone its own depth carries. */
 const line = (d: string, index: number): VNode => {
-  const ink = inkAt(index)
+  const ink = contours.inkAt(index)
   return h('path', {
     d,
     fill             : 'none',
@@ -25,11 +25,11 @@ export const Contours = defineComponent({
 
   setup() {
     const travel = ref(0)
-    const roll = ref(0)
+    const roll   = ref(0)
 
     onMounted(() => {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-      const drive = driving(window, (next, turn) => {
+      const drive = contours.driving(window, (next, turn) => {
         travel.value = next
         roll.value = turn
       })
@@ -40,8 +40,8 @@ export const Contours = defineComponent({
     return (): VNode => h('div', { 'aria-hidden': 'true', class: 'tm-depths' }, [
       h('svg', {
         preserveAspectRatio : 'none',
-        viewBox             : `0 0 ${DEPTHS.span} ${DEPTHS.height}`
-      }, contoursAt(travel.value, roll.value).map(line))
+        viewBox             : `0 0 ${contours.DEPTHS.span} ${contours.DEPTHS.height}`
+      }, contours.contoursAt(travel.value, roll.value).map(line))
     ])
   }
 })

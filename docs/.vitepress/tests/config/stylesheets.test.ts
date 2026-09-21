@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { stylesheets }  from '../../lib/config/stylesheets.ts'
-import { paletteCss }   from '../../lib/shared/palette.ts'
-import { recorderSheet }    from '../../lib/config/stylesheets.ts'
+import { stylesheets }   from '../../lib/config/stylesheets.ts'
+import { paletteCss }    from '../../lib/shared/palette.ts'
+import { recorderSheet } from '../../lib/config/stylesheets.ts'
 
 const { load, resolveId } = stylesheets()
 

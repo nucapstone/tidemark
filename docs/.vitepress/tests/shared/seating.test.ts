@@ -45,7 +45,7 @@ describe('seating a panel', () => {
 
   it('holds a tall panel inside a short window rather than letting its foot run off the screen', () => {
     const phone = { height: 780, width: 390 }
-    const seat = placement(word(150, 300), panel(300, 460), phone)
+    const seat  = placement(word(150, 300), panel(300, 460), phone)
     expect(seat.top).toBeGreaterThanOrEqual(12)
     expect(seat.top + 460).toBeLessThanOrEqual(phone.height - 12)
   })

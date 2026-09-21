@@ -26,7 +26,7 @@ export interface Stylesheets {
  */
 export function stylesheets(): Stylesheets {
   return {
-    load      : id => Object.entries(SHEETS).find(([name]) => resolved(name) === id)?.[1](),
+    load      : id => id.startsWith('\0') ? SHEETS[id.slice(1)]?.() : undefined,
     name      : 'tidemark-stylesheets',
     resolveId : id => id in SHEETS ? resolved(id) : undefined
   }

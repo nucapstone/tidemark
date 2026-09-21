@@ -157,7 +157,7 @@ The modules under `docs/.vitepress/lib/shared/` divide by concern, and a new dra
 | `drawings.ts` | The four compositions, each one a short arrangement of those builders |
 
 - A coordinate follows from an option record rather than being typed in, so the passes space themselves from their count, each gap scatters by the golden angle, and a frame is a window expressed as a share of the plate it is cut from
-- The splash carries its drawing inline, where the theme paints it and the site’s dark class reaches it. Every other drawing is a committed file under `docs/figures/`, written by `mise figures` and pinned by a snapshot, since a page is bare Markdown that has to read the same on GitHub
+- The splash carries its drawing inline, where the theme paints it and the site’s dark class reaches it. Every other drawing is a committed file under `docs/pages/figures/`, written by `mise figures` and pinned by a snapshot, since a page is bare Markdown that has to read the same on GitHub
 - A committed file paints its own paper and its own dark scheme, because an image cannot read the site’s theme and WebKit ignores the site’s own toggle for one
 
 ## Open Items

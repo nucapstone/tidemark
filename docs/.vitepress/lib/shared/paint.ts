@@ -1,5 +1,5 @@
 import { PALETTE, type PaletteName } from './palette.ts'
-import { el } from './svg.ts'
+import { el }                        from './svg.ts'
 
 export const FOCUSES = ['gauge', 'satellite', 'height', 'water'] as const
 
@@ -14,8 +14,8 @@ const MARKS = {
   built      : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 3; stroke-linecap: round`,
   cone       : (paint: Paint) => `fill: ${paint.trace}; fill-opacity: 0.12; stroke: ${paint.trace}; stroke-width: 0.75; stroke-linejoin: round`,
   craft      : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.ink}; stroke-width: 1.25; stroke-linejoin: round`,
-  disc       : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.deep}; stroke-width: 1.25`,
   datum      : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1.25; stroke-dasharray: 8 5`,
+  disc       : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.deep}; stroke-width: 1.25`,
   footprint  : (paint: Paint) => `fill: none; stroke: ${paint.accent}; stroke-width: 4; stroke-opacity: 0.5`,
   gap        : (paint: Paint) => `fill: none; stroke: ${paint.accent}; stroke-width: 3`,
   ghost      : (paint: Paint) => `fill: none; stroke: ${paint.trace}; stroke-width: 1.25; stroke-dasharray: 5 5`,
@@ -35,9 +35,9 @@ const MARKS = {
   sensor     : (paint: Paint) => `fill: ${paint.trace}; stroke: none`,
   serif      : (paint: Paint) => `fill: ${paint.ink}; font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle`,
   'step-edge': (paint: Paint) => `fill: none; stroke: ${paint.foot}; stroke-width: 2; stroke-linejoin: miter`,
-  target     : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.accent}; stroke-width: 1.75`,
   'step-wash': (paint: Paint) => `fill: ${paint.foot}; fill-opacity: 0.16; stroke: none`,
   swath      : ()             => 'fill: url(#tr-beam); stroke: none',
+  target     : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.accent}; stroke-width: 1.75`,
   'tick'     : (paint: Paint) => `fill: none; stroke: ${paint.faint}; stroke-width: 0.75`,
   'tick-mid' : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1`,
   'tick-top' : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1`,
@@ -49,31 +49,8 @@ const MARKS = {
 
 export type Mark = keyof typeof MARKS
 
-export const of = (mark: Mark): string => `tr-${mark}`
-
 /** Which marks a key may name, each drawn at swatch size from the very mark it stands for. */
 export type Swatch = 'ring' | 'step' | 'trace'
-
-/** The swatch a key sets beside its words, drawn from the very mark it names. */
-export function key(mark: Swatch): string {
-  const swatches: Record<Swatch, string> = {
-    ring  : el('circle', { class: of('ring'), cx: 12, cy: 6, r: 4 }),
-    step  : [
-      el('rect', { class: of('step-wash'), height: 5, width: 10, x: 2, y: 6 }),
-      el('rect', { class: of('step-wash'), height: 8, width: 10, x: 12, y: 3 }),
-      el('path', { class: of('step-edge'), d: 'M2 6 H12 V3 H22' })
-    ].join(''),
-    trace : el('path', { class: of('trace'), d: 'M2 6 H22' })
-  }
-  return el('svg', {
-    'aria-hidden' : 'true',
-    class         : `tr ${of('key')}`,
-    height        : 12,
-    viewBox       : '0 0 24 12',
-    width         : 24,
-    xmlns         : 'http://www.w3.org/2000/svg'
-  }, [swatches[mark]])
-}
 
 /** What each slot is for, and the palette color each scheme resolves it to. */
 export const SLOTS = ['accent', 'deep', 'faint', 'foot', 'ground', 'ink', 'mark', 'sand', 'stand', 'trace'] as const
@@ -109,9 +86,6 @@ export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
   }
 }
 
-const resolved = (scheme: keyof typeof PAINTS): Paint =>
-  Object.fromEntries(SLOTS.map(slot => [slot, PALETTE[PAINTS[scheme][slot]]])) as Paint
-
 /** Which source each mark belongs to, so a key can light one and set the rest back. */
 const SOURCES = ['gauge', 'satellite', 'foot'] as const
 
@@ -122,20 +96,6 @@ const OWNED: Record<Source, readonly Mark[]> = {
   foot      : ['step-wash', 'step-edge', 'riser'],
   gauge     : ['trace'],
   satellite : ['pass', 'gap', 'ring']
-}
-
-/**
- * The rules the site serves, where each slot is a custom property the theme
- * redefines under its dark class, so one rule set paints both schemes.
- */
-export function themedCss(): string {
-  const tokens = (scheme: keyof typeof PAINTS) =>
-    SLOTS.map(slot => `--tr-${slot}: ${PALETTE[PAINTS[scheme][slot]]};`).join(' ')
-  return [
-    `.tr { ${tokens('light')} }`,
-    `.dark .tr { ${tokens('dark')} }`,
-    recorderCss(Object.fromEntries(SLOTS.map(slot => [slot, `var(--tr-${slot})`])) as Paint)
-  ].join('\n')
 }
 
 /** One rule set for every drawing, painted from whatever the caller resolves each slot to. */
@@ -170,6 +130,32 @@ function recorderCss(paint: Paint, scope = '.tr'): string {
   ].map(([suffix, body]) => `${scope}${suffix} { ${body}; }`).join('\n')
 }
 
+const resolved = (scheme: keyof typeof PAINTS): Paint =>
+  Object.fromEntries(SLOTS.map(slot => [slot, PALETTE[PAINTS[scheme][slot]]])) as Paint
+
+/** The swatch a key sets beside its words, drawn from the very mark it names. */
+export function key(mark: Swatch): string {
+  const swatches: Record<Swatch, string> = {
+    ring  : el('circle', { class: of('ring'), cx: 12, cy: 6, r: 4 }),
+    step  : [
+      el('rect', { class: of('step-wash'), height: 5, width: 10, x: 2, y: 6 }),
+      el('rect', { class: of('step-wash'), height: 8, width: 10, x: 12, y: 3 }),
+      el('path', { class: of('step-edge'), d: 'M2 6 H12 V3 H22' })
+    ].join(''),
+    trace : el('path', { class: of('trace'), d: 'M2 6 H22' })
+  }
+  return el('svg', {
+    'aria-hidden' : 'true',
+    class         : `tr ${of('key')}`,
+    height        : 12,
+    viewBox       : '0 0 24 12',
+    width         : 24,
+    xmlns         : 'http://www.w3.org/2000/svg'
+  }, [swatches[mark]])
+}
+
+export const of = (mark: Mark): string => `tr-${mark}`
+
 /**
  * A drawing as the file a page embeds, carrying its own paper and its own
  * rules for both schemes, because an image cannot read the site's theme and
@@ -177,8 +163,9 @@ function recorderCss(paint: Paint, scope = '.tr'): string {
  */
 export function standalone(drawing: string): string {
   const [light, dark] = [resolved('light'), resolved('dark')]
-  const [, left = '0', top = '0', width = '960', height = '410'] =
-    /viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/u.exec(drawing) ?? []
+  const box           = /viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/u.exec(drawing)
+  if (!box) throw new Error('a drawing reached standalone with no viewBox to lay its paper by')
+  const [, left, top, width, height] = box
   const sheet = [
     `.tr-paper { fill: ${light.ground}; stroke: ${light.faint}; stroke-width: 1; }`,
     recorderCss(light),
@@ -201,4 +188,18 @@ export function standalone(drawing: string): string {
     .replace('<svg ', `<svg width="${width}" height="${height}" `)
     .replace('>\n', `>\n${el('style', {}, [`\n${sheet}\n`])}\n${paper}\n${trim}\n<g clip-path="url(#tr-paper)">\n`)
     .replace('</svg>', '</g>\n</svg>')}\n`
+}
+
+/**
+ * The rules the site serves, where each slot is a custom property the theme
+ * redefines under its dark class, so one rule set paints both schemes.
+ */
+export function themedCss(): string {
+  const tokens = (scheme: keyof typeof PAINTS) =>
+    SLOTS.map(slot => `--tr-${slot}: ${PALETTE[PAINTS[scheme][slot]]};`).join(' ')
+  return [
+    `.tr { ${tokens('light')} }`,
+    `.dark .tr { ${tokens('dark')} }`,
+    recorderCss(Object.fromEntries(SLOTS.map(slot => [slot, `var(--tr-${slot})`])) as Paint)
+  ].join('\n')
 }

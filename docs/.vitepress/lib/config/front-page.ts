@@ -1,11 +1,8 @@
 import type { PageData } from 'vitepress'
 
-import type { SectionSlug } from '../shared/registries.ts'
-import { sectionRoute }     from '../shared/routes.ts'
+import { pageRoute } from '../shared/routes.ts'
 
 const FRONT_PAGE = 'index.md'
-
-const pageRoute = (section: SectionSlug, page: string): string => `${sectionRoute(section)}${page}`
 
 export function frontPage(): PageData['frontmatter'] {
   return {
@@ -22,19 +19,24 @@ export function frontPage(): PageData['frontmatter'] {
 
     features: [
       {
-        details  : 'A low-cost gauge measures the distance from its sensor down to the water, which says nothing about flooding until a crew has surveyed how high that sensor sits.',
+        details  : 'A low-cost gauge measures the distance from its sensor down to the water, '
+                 + 'which says nothing about flooding until a crew has surveyed how high that '
+                 + 'sensor sits.',
         link     : pageRoute('background', 'network'),
         linkText : 'The Unsurveyed Gauge',
         title    : 'A Gauge Waits on a Survey'
       },
       {
-        details  : 'SWOT measures sea level near the coast from orbit, so each pass over a gauge is a second reading of the same water surface.',
+        details  : 'SWOT measures sea level near the coast from orbit, so each pass over a gauge '
+                 + 'is a second reading of the same water surface.',
         link     : pageRoute('sources', 'stations'),
         linkText : 'Inside the Station Catalog',
         title    : 'A Satellite Passes Overhead'
       },
       {
-        details  : 'Tidemark compares the two readings across Maine\u2019s gauge network to find out whether enough passes can set a sensor\u2019s elevation as well as a survey does.',
+        details  : 'Tidemark compares the two readings across Maine\u2019s gauge network to find '
+                 + 'out whether enough passes can set a sensor\u2019s elevation as well as a '
+                 + 'survey does.',
         link     : pageRoute('related-work', 'errors'),
         linkText : 'The Four Error Sources',
         title    : 'Enough Passes Could Replace the Visit'

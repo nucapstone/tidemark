@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config'
 
 import { stylesheets } from './lib/config/stylesheets.ts'
-import { cacheDir }      from './lib/shared/paths.ts'
+import { cacheDir }    from './lib/shared/paths.ts'
 
 export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),

@@ -1,21 +1,8 @@
 import source from './palette.json' with { type: 'json' }
 
-type Ramps = typeof source.ramps
+export type PaletteName = keyof typeof source.colors
 
-type RampName = {
-  [Color in keyof Ramps]: `${Color}-${keyof Ramps[Color] & string}`
-}[keyof Ramps]
-
-export type PaletteName = keyof typeof source.hues | keyof typeof source.neutrals | RampName
-
-const steps = Object.entries(source.ramps).flatMap(([color, ramp]) =>
-  Object.entries(ramp).map(([step, { hex }]) => [`${color}-${step}`, hex]))
-
-export const PALETTE = {
-  ...source.hues,
-  ...source.neutrals,
-  ...Object.fromEntries(steps)
-} as Record<PaletteName, string>
+export const PALETTE = source.colors as Record<PaletteName, string>
 
 export const RAMPS = source.ramps
 
