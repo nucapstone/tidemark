@@ -204,7 +204,7 @@ Every heatmap calls `ax.grid(False)` after `apply_serif`, since the theme's `axe
 
 | **Add** | **Example** |
 |---|---|
-| A reference line where it anchors the eye on a meaningful threshold | *`ax.axhline(0, color="grey", linestyle="--", linewidth=1)` on a residual plot, `ax.axvline(pass_instant, color=PALETTE["cashmere"], linewidth=1)` on a water level series* |
+| A reference line where it anchors the eye on a meaningful threshold | *`ax.axhline(0, color="gray", linestyle="--", linewidth=1)` on a residual plot, `ax.axvline(pass_instant, color=PALETTE["cashmere"], linewidth=1)` on a water level series* |
 | An annotation on a point that is the substance of the chart | *The surveyed elevation on a running-estimate plot, the pass a quality flag rejected, the estuary gauge whose residual runs largest* |
 
 Never annotate every point, because an annotation on every point leaves no point standing out.

@@ -121,7 +121,7 @@ The rules differ by audience rather than by topic, and `.claude/docs/writing-sty
 | Published prose | The README, the site pages, issue specs and their comments, PR bodies, release notes, commit messages, docstrings, skill files, the hook advisories in `.claude/hooks/advice.toml` | *The full conventions* |
 | Conversation with the user | A findings list, a pass report, a status summary, the answer to a direct question | *The narrower set at `.claude/docs/writing-style.md` → Talking to the User* |
 
-The rules that bind both audiences are the anthropomorphism ban, the made-up-verb and compressed-shorthand ban, the *"footgun"* ban, and the engineer-speech test gating all three, because each is about precision rather than register. Never shorten a published artifact because a conversation runs short. The voice every page shares is precise, connective, and accessible, in that a sentence opens on its subject and the literal verb of the operation, carries one connective, and ends on the effect, per `.claude/docs/writing-style.md` → The Voice.
+The rules that bind both audiences are the anthropomorphism ban, the made-up-verb and compressed-shorthand ban, the *"footgun"* ban, American spelling, and the engineer-speech test gating them, because each is about precision rather than register. Never shorten a published artifact because a conversation runs short. The voice every page shares is precise, connective, and accessible, in that a sentence opens on its subject and the literal verb of the operation, carries one connective, and ends on the effect, per `.claude/docs/writing-style.md` → The Voice.
 
 ### Name Styling
 

@@ -106,6 +106,24 @@ The comma discipline leans heavy, one notch back from maximal, so the bullets be
 
 ---
 
+## American Spelling
+
+Every artifact the project carries spells in American English, covering published prose and conversation alike. The gauges sit on the Maine coast, the stakeholder is at the Gulf of Maine Research Institute, the class is at Northeastern, and every product and datum the analysis rests on is published by NASA, NOAA, or the National Geodetic Survey, so American spelling is what the sources already use and what a reader here meets everywhere else. The rule reaches an identifier and a file name as well as a sentence, so a local holding a station catalog is `catalog` rather than `catalogue`.
+
+| **Instead Of** | **Write** |
+|---|---|
+| colour, behaviour, favour, labour, neighbour | color, behavior, favor, labor, neighbor |
+| centre, metre, fibre, calibre | center, meter, fiber, caliber |
+| organise, normalise, prioritise, analyse | organize, normalize, prioritize, analyze |
+| modelling, labelled, travelling, signalling | modeling, labeled, traveling, signaling |
+| defence, licence as a noun, practise as a verb | defense, license, practice |
+| grey, catalogue, programme, artefact, judgement | gray, catalog, program, artifact, judgment |
+| whilst, amongst | while, among |
+
+- A proper noun keeps whatever spelling its owner uses (*the National Oceanography Centre*), and so does a quotation, since changing either misnames the thing being named
+- The SI unit is written meter and liter, matching NOAA's and NASA's own publications, whereas the symbols `m` and `L` are unaffected
+- A library keeps the spelling of its own interface, so a call passes whatever the API declares while the prose around it stays American (*matplotlib accepts `grey`, and the project writes `gray`*)
+
 ## Pseudo-Headers
 
 A pseudo-header is a bolded label that opens a paragraph and acts like a sub-heading without being one (*`**Why:** Because of X.`, `**Result:** The residual halves.`, `**Note:** Run this first.`*), and it is forbidden.
@@ -334,6 +352,7 @@ Before publishing any Markdown file at the parent level or in the repository, sc
 - [ ] No semicolons or colons used as clause connectives (*lists, labels, and headers are still fine*)
 - [ ] No pseudo-headers (*`**Why:**`, `**Result:**`, `**Note:**`*)
 - [ ] No *"footgun"*, no *"namely"* as a connective
+- [ ] American spellings throughout, with a proper noun keeping its owner’s
 - [ ] No anthropomorphized code, tool, or finding, and no made-up verb an engineer would not say aloud
 - [ ] No decision-deferral framing in messages to the user
 - [ ] Parenthetical asides use `(*italic*)` form and quoted phrases use `*"italic"*` form in Markdown prose
@@ -354,6 +373,7 @@ grep -rn --exclude-dir=.cache '—' .claude/ .github/README.md .github/CONTRIBUT
 grep -rnE --exclude-dir=.cache '[a-z]; [a-z]' .claude/ .github/README.md .github/CONTRIBUTING.md docs/
 grep -rnE --exclude-dir=.cache '\*\*[A-Z][a-zA-Z ]+:\*\*[[:space:]]' .claude/ .github/README.md .github/CONTRIBUTING.md docs/
 grep -rniE --exclude-dir=.cache 'footgun|\bnamely\b' .claude/ .github/README.md .github/CONTRIBUTING.md docs/
+grep -rniE --exclude-dir=.cache '\b(colour|behaviour|centre|metre|organise|analyse|modelling|labelled|defence|licence|grey|catalogue|programme|whilst|amongst|artefact|judgement)\b' .claude/ .github/README.md .github/CONTRIBUTING.md docs/
 grep -rniE --exclude-dir=.cache '(take your time|no rush|whenever you|when you are ready)' .claude/ .github/README.md .github/CONTRIBUTING.md docs/
 grep -rnE --exclude-dir=.cache '\b(wants|asks for|cares about|knows about|rides|riding|paints from|open-coded|works in|knob)\b' .claude/ .github/README.md .github/CONTRIBUTING.md docs/
 grep -rnE --exclude-dir=.cache '[a-z,] \([a-z]' .claude/ .github/README.md .github/CONTRIBUTING.md docs/
