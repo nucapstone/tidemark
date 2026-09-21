@@ -51,7 +51,7 @@ A rule anchored on a name no marker can trail is unreachable this way, which is 
 
 The most common lint finding is `inlinable-bindings`, which no skip marker reaches, so a binding whose name is doing the teaching (*the `tidal_range` before the threshold, the `offset` before the subtraction*) is kept by restructuring until nothing reads a value exactly once, whereas a genuinely scratch binding is inlined.
 
-### What the Formatter Moves
+### Code the Formatter Moves
 
 The formatter moves code as well as reshaping it, and a move produces a diff that reads as a deliberate restructuring when none was intended.
 
@@ -203,7 +203,7 @@ A field's description is written on the field and read everywhere else, rather t
 - A pandera `DataFrameModel` writes the same sentence as `Field(description=...)`, which `to_schema()` carries on each column beside its dtype
 - A description reads as a noun phrase naming what the field holds rather than as a sentence about the field, since it renders in a schema and in a table rather than in prose
 
-The formatter reorders a record's fields and leaves each attribute docstring where it sat, per What the Formatter Moves above, so a reorder puts every description under the wrong field and `model_json_schema()` then publishes it there while `mise check` and the suite both stay green. Write the fields in the order the formatter keeps, re-read the class after `mise format` whenever a field is added, and pin a description to its field in a test wherever a record reaches a page, which `tests/identity/schemas.py` does for `Step`.
+The formatter reorders a record's fields and leaves each attribute docstring where it sat, per Code the Formatter Moves above, so a reorder puts every description under the wrong field and `model_json_schema()` then publishes it there while `mise check` and the suite both stay green. Write the fields in the order the formatter keeps, re-read the class after `mise format` whenever a field is added, and pin a description to its field in a test wherever a record reaches a page, which `tests/identity/schemas.py` does for `Step`.
 
 The two mechanisms differ in what survives, which is worth knowing before either is relied on. Pydantic reads an attribute docstring out of the source file, so a model defined in a string passed to `python -c` reports no description at all, whereas one in a module reports every description. Pandera keeps a column's description on the object `to_schema()` returns and drops it from the mapping `to_json_schema()` produces, so a reader of the table goes through `to_schema()`.
 

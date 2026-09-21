@@ -1,4 +1,4 @@
-# How the Repository Checks Itself
+# Before a Change Lands
 
 A reader who reruns ***Tidemark*** should reach the same answer, and a reader who does not rerun it should still be able to see why the answer holds. This page covers what a change has to pass before it reaches `main` and what those checks guarantee about the numbers and the tables published here, whereas [From a Fresh Clone](clone.md) covers getting a machine to the point where it can run any of them.
 
@@ -8,7 +8,7 @@ Nothing reaches `main` except through a pull request, and a pull request merges 
 
 Each concern takes a row of its own rather than being folded into a broader one, covering the lockfiles, the repository's own declarations, the formatter and the linter over the Python, the Python suite under coverage, and the site's build, linter, type check, suite, unused-code sweep, and link check. A failure therefore names which concern broke rather than only that something did.
 
-## The Declarations Check Each Other
+## The Declarations Agree
 
 Most of what a repository states about itself sits in more than one file, and a statement that drifts in one of them is the kind of error every test still passes. One row exists for that alone, and it reads each declaration against the others rather than against a description written by hand.
 
