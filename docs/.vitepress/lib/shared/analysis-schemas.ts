@@ -7,7 +7,14 @@ export interface Graph {
   box  : { advance: number, gutter: number, height: number, pad: number, radius: number, text: number }
   lit  : { halo: number, margin: number, tint: number }
   rows : { edge: number, gap: number, top: number }
-  run  : { apart: number, bend: number, blend: readonly [number, number], inset: number, level: number, sill: number }
+  run  : {
+    apart : number
+    bend  : number
+    blend : readonly [number, number]
+    inset : number
+    level : number
+    sill  : number
+  }
 }
 
 export interface Room {

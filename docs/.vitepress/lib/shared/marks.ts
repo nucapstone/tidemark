@@ -1,38 +1,73 @@
-import { of }                from './paint.ts'
+import { type Mark, of } from './paint.ts'
 import { ARROW, GAUGE, type Swath } from './schemas.ts'
 import * as svg              from './svg.ts'
+
+const SENSOR = 'h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z'
 
 export const CROWN = 16
 
 export const beamWash = (crown: number, level: number): string =>
-  svg.el('linearGradient', { gradientUnits: 'userSpaceOnUse', id: 'tr-beam', x1: 0, x2: 0, y1: svg.fmt(crown), y2: svg.fmt(level) }, [
-    svg.el('stop', { class: of('beam-stop'), offset: 0, 'stop-opacity': 0 }),
-    svg.el('stop', { class: of('beam-stop'), offset: 1, 'stop-opacity': 0.22 })
-  ])
+  wash('tr-beam', [crown, level], 'beam-stop', [[0, 0], [1, 0.22]])
 
 export const craft = ([x, y]: svg.Point): string =>
   svg.el('g', { class: of('craft'), transform: `translate(${svg.xy([x, y])})` }, [
     svg.el('path', { d: 'M-56 0 H56' }),
     ...[-1, 1].map(side => svg.el('rect', {
-      height: 22, rx: 2, transform: `translate(${svg.fmt(side * 56)} 0) rotate(${svg.fmt(side * 12)})`, width: 5, x: -2.5, y: -11
+      height    : 22,
+      rx        : 2,
+      transform : `translate(${svg.fmt(side * 56)} 0) rotate(${svg.fmt(side * 12)})`,
+      width     : 5,
+      x         : -2.5,
+      y         : -11
     })),
     svg.el('rect', { height: 18, rx: 2.5, width: 18, x: -9, y: -9 }),
     svg.el('path', { d: 'M-4 9 L4 9 L7 15 L-7 15 Z' })
   ])
 
+export const wash = (
+  id    : string,
+  span  : readonly [number, number],
+  mark  : Mark,
+  steps : readonly (readonly [number, number])[],
+  hook  = ''
+): string => svg.el('linearGradient', {
+  ...(hook ? { class: hook } : {}),
+  gradientUnits : 'userSpaceOnUse',
+  id,
+  x1            : 0,
+  x2            : 0,
+  y1            : svg.fmt(span[0]),
+  y2            : svg.fmt(span[1])
+}, steps.map(([offset, shown]) =>
+  svg.el('stop', { class: of(mark), offset, 'stop-opacity': shown })))
+
 export const arrowhead = (point: svg.Point, direction: number, { half, length } = ARROW): string =>
   `M${svg.xy(point)} l${svg.fmt(-half)} ${svg.fmt(direction * length)} h${svg.fmt(half * 2)} Z`
 
-export const cone = (x: number, face: number, water: number): string =>
-  `M${svg.xy([x - GAUGE.cone.neck, face])} L${svg.xy([x - GAUGE.cone.flare, water + GAUGE.cone.past])} H${svg.fmt(x + GAUGE.cone.flare)} L${svg.xy([x + GAUGE.cone.neck, face])} Z`
+export const cone = (x: number, face: number, water: number, { flare, neck, past } = GAUGE.cone): string =>
+  svg.polygon([[x - neck, face], [x - flare, water + past], [x + flare, water + past], [x + neck, face]])
 
 const faceOf = (deck: number): number => deck + GAUGE.face
 
-export function dimension({ from, known = true, to, x }: { from: number, known?: boolean, to: number, x: number }): string[] {
+const scaledAbout = (center: svg.Point, share: number): string =>
+  `translate(${svg.xy(center)}) scale(${share}) translate(${svg.xy([-center[0], -center[1]])})`
+
+export function dimension({ from, known = true, to, x }: {
+  from   : number
+  known? : boolean
+  to     : number
+  x      : number
+}): string[] {
   const head = (y: number, direction: number) =>
     svg.el('path', { class: of(known ? 'arrow' : 'arrow-unknown'), d: arrowhead([x, y], direction) })
   return [
-    svg.el('line', { class: of(known ? 'known' : 'unknown'), x1: x, x2: x, y1: from - ARROW.overrun, y2: to + ARROW.overrun }),
+    svg.el('line', {
+      class : of(known ? 'known' : 'unknown'),
+      x1    : x,
+      x2    : x,
+      y1    : from - ARROW.overrun,
+      y2    : to + ARROW.overrun
+    }),
     head(to, 1),
     head(from, -1)
   ]
@@ -67,18 +102,23 @@ export const gauge = ({ deck, hook = '', post = true, reach = GAUGE.reach, water
   x      : number
 }): string[] => [
   svg.el('defs', {}, [
-    svg.el('linearGradient', { ...(hook ? { class: `${hook}-fade` } : {}), gradientUnits: 'userSpaceOnUse', id: 'tr-cone', x1: 0, x2: 0, y1: svg.fmt(faceOf(deck)), y2: svg.fmt(water + GAUGE.cone.past) }, [
-      svg.el('stop', { class: of('cone-stop'), offset: 0, 'stop-opacity': 0.24 }),
-      svg.el('stop', { class: of('cone-stop'), offset: 0.55, 'stop-opacity': 0.11 }),
-      svg.el('stop', { class: of('cone-stop'), offset: 1, 'stop-opacity': 0 })
-    ])
+    wash(
+      'tr-cone',
+      [faceOf(deck), water + GAUGE.cone.past],
+      'cone-stop',
+      [[0, 0.24], [0.55, 0.11], [1, 0]],
+      hook ? `${hook}-fade` : ''
+    )
   ]),
   svg.el('path', { class: of('built'), d: [
     svg.level(deck, x - GAUGE.overhang, x + reach),
     ...(post ? [svg.plumb(x + GAUGE.post.at, deck + GAUGE.hang, deck + GAUGE.post.to)] : [])
   ].join(' ') }),
-  svg.el('path', { class: hook ? `${of('cone')} ${hook}-cone` : of('cone'), d: cone(x, faceOf(deck), water) }),
-  svg.el('path', { class: of('sensor'), d: `M${svg.xy([x - 10, deck + GAUGE.hang])} h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z` })
+  svg.el('path', {
+    class : hook ? `${of('cone')} ${hook}-cone` : of('cone'),
+    d     : cone(x, faceOf(deck), water)
+  }),
+  svg.el('path', { class: of('sensor'), d: `M${svg.xy([x - 10, deck + GAUGE.hang])} ${SENSOR}` })
 ]
 
 /**
@@ -97,7 +137,7 @@ export function pip(number: number, [x, y]: svg.Point, [toX, toY]: svg.Point, sh
   return svg.el('g', { class: 'tr-pip' }, [
     svg.el('line', { class: of('leader'), x1: x, x2: toX, y1: y, y2: toY }),
     svg.el('circle', { class: of('leader'), cx: toX, cy: toY, r: svg.fmt(1.75 * share) }),
-    svg.el('g', { transform: `translate(${svg.xy([x, y])}) scale(${share}) translate(${svg.xy([-x, -y])})` }, [
+    svg.el('g', { transform: scaledAbout([x, y], share) }, [
       svg.el('circle', { class: of('halo'), cx: x, cy: y, r: 13 }),
       svg.el('circle', { class: of('disc'), cx: x, cy: y, r: 10.5 }),
       svg.words(String(number), { dy: '0.36em', x, y })

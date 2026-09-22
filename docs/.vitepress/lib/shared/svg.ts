@@ -68,6 +68,8 @@ export const level = (y: number, from: number, to: number): string => `M${xy([fr
 
 export const plumb = (x: number, from: number, to: number): string => `M${xy([x, from])} V${fmt(to)}`
 
+export const polygon = (points: readonly Point[]): string => `${trail(points)} Z`
+
 export function range(from: number, to: number, step: number): number[] {
   const count = Math.floor((to - from) / step + 1e-9) + 1
   return Array.from({ length: Math.max(count, 0) }, (_, index) => from + index * step)

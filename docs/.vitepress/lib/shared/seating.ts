@@ -35,16 +35,14 @@ export interface Seat {
  *   room  : How large the window is.
  */
 export function placement(mark: Rect, panel: Rect, room: Room, { edge, gap }: Seating = SEATING): Seat {
-  const below = room.height - mark.bottom
-  const above = below < panel.height + gap + edge && mark.top > panel.height + gap + edge
+  const needs = panel.height + gap + edge
+  const above = room.height - mark.bottom < needs && mark.top > needs
+  const held  = (value: number, across: number, wide: number): number =>
+    clamp(value, edge, Math.max(edge, across - wide - edge))
 
   return {
     above,
-    left : clamp(mark.left + mark.width / 2 - panel.width / 2, edge, Math.max(edge, room.width - panel.width - edge)),
-    top  : clamp(
-      above ? mark.top - panel.height - gap : mark.bottom + gap,
-      edge,
-      Math.max(edge, room.height - panel.height - edge)
-    )
+    left : held(mark.left + (mark.width - panel.width) / 2, room.width, panel.width),
+    top  : held(above ? mark.top - panel.height - gap : mark.bottom + gap, room.height, panel.height)
   }
 }

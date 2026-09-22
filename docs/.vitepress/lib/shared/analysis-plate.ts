@@ -150,7 +150,8 @@ export function tide(name: string, plan: analysis.Laid): { over: string, under: 
 
   const over = svg.el('path', {
     class : 'tm-dag-waterline',
-    d     : [svg.level(y, GRAPH.rows.edge - 4, left), svg.level(y, right, plan.width - GRAPH.rows.edge + 4)].join(' ')
+    d     : [[GRAPH.rows.edge - 4, left], [right, plan.width - GRAPH.rows.edge + 4]]
+      .map(([from, to]) => svg.level(y, from!, to!)).join(' ')
   })
 
   return { over, under }

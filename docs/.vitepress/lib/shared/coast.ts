@@ -98,7 +98,11 @@ function crowds(at: readonly svg.Point[], spec: Chart): number[][] {
  *   given : The gauges the map draws.
  *   place : Where a gauge falls on the plate.
  */
-function placed(given: readonly gauges.Station[], place: (one: gauges.Station) => svg.Point, spec: Chart): Placed[] {
+function placed(
+  given : readonly gauges.Station[],
+  place : (one: gauges.Station) => svg.Point,
+  spec  : Chart
+): Placed[] {
   const held = gauges.sites(given)
   const at   = held.map(site => place(site[0]!))
 
@@ -109,7 +113,10 @@ function placed(given: readonly gauges.Station[], place: (one: gauges.Station) =
       crowd.reduce((sum, one) => sum + at[one]![axis]!, 0) / crowd.length)
     const angle  = svg.TAU * turn / crowd.length - svg.TAU / 4
     return {
-      drawn  : [middle[0]! + spec.fanned * Math.cos(angle), middle[1]! + spec.fanned * Math.sin(angle)] as svg.Point,
+      drawn  : [
+        middle[0]! + spec.fanned * Math.cos(angle),
+        middle[1]! + spec.fanned * Math.sin(angle)
+      ] as const,
       site   : held[index]!,
       stands
     }
@@ -155,9 +162,13 @@ const whole = (from: number, to: number): number[] => svg.range(Math.ceil(from),
  *   given : The gauges to draw, which the catalog supplies.
  *   spec  : The plate they are drawn on.
  */
-export function coastChart(given: readonly gauges.Station[] = gauges.STATIONS, spec: Chart = CHART): string {
+export function coastChart(
+  given : readonly gauges.Station[] = gauges.STATIONS,
+  spec  : Chart = CHART
+): string {
   const { place, trace }               = mapping(given, spec)
   const [[west, south], [east, north]] = geoBounds(spread(given))
+  const frame                          = { height: spec.height, width: spec.width, x: 0, y: 0 }
   const shore                          = trace({
     coordinates : COASTLINE.map(ring => [ring]) as [number, number][][][],
     type        : 'MultiPolygon'
@@ -174,10 +185,10 @@ export function coastChart(given: readonly gauges.Station[] = gauges.STATIONS, s
     + 'drawn apart and joined back to the place they share',
     [
       svg.el('defs', {}, [
-        svg.el('clipPath', { id: PLATE }, [svg.el('rect', { height: spec.height, width: spec.width, x: 0, y: 0 })])
+        svg.el('clipPath', { id: PLATE }, [svg.el('rect', frame)])
       ]),
       svg.el('g', { class: 'tm-shore', 'clip-path': `url(#${PLATE})` }, [
-        svg.el('rect', { class: 'tm-coast-sea', height: spec.height, width: spec.width, x: 0, y: 0 }),
+        svg.el('rect', { class: 'tm-coast-sea', ...frame }),
         svg.el('path', { class: 'tm-coast-land', d: shore, 'fill-rule': 'evenodd' }),
         svg.el('path', { class: of('ground'), d: shore })
       ]),
@@ -214,9 +225,10 @@ export const keyMark = (mark: gauges.Mark): string => svg.el('svg', {
 ])
 
 /**
- * Places a gauge on the plate, and traces a shape through the same projection. The map is conformal, so every bearing between
- * two gauges is the bearing between them on the coast and no stretch of the
- * shore is distorted in shape. Scale cannot also be held exactly, since no
+ * Places a gauge on the plate, and traces a shape through the same
+ * projection. The map is conformal, so every bearing between two gauges is the
+ * bearing between them on the coast and no stretch of the shore is distorted
+ * in shape. Scale cannot also be held exactly, since no
  * flat map of a curved surface holds both, and over this coast it varies by
  * about two parts in a hundred.
  *

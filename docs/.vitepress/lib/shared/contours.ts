@@ -44,7 +44,8 @@ export function contourAt(index: number, travel: number, roll: number, spec: Dep
   const apart = (index - (spec.lines - 1) / 2) * (spec.apart + spec.opening * clamp(travel / spec.run))
   const swell = along(spec.swell, index) + spec.sway.height * Math.sin(turn + index * spec.sway.lean)
   const drift = spec.drift.height * Math.sin(turn * spec.drift.rate + index * spec.drift.lean)
-  const phase = turn * along(spec.rate, index) + along(spec.lag, index) - travel * TAU * along(spec.carry, index)
+  const phase = turn * along(spec.rate, index) + along(spec.lag, index)
+              - travel * TAU * along(spec.carry, index)
   const mid   = spec.height * spec.base + apart + drift
 
   return trail(range(0, spec.span, spec.step).map(x =>

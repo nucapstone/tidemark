@@ -2,11 +2,13 @@ import { of }                                                  from './paint.ts'
 import { COAST, type Coast, PLATE, type Plate, SEA, type Sea } from './schemas.ts'
 import * as svg                                                from './svg.ts'
 
-const bend = (a: svg.Point, b: svg.Point, c: svg.Point, d: svg.Point): svg.Point[] =>
+const bend = (...controls: readonly svg.Point[]): svg.Point[] =>
   svg.range(0, 1, 0.1).map(t => {
-    const u = 1 - t
-    return [0, 1].map(axis =>
-      u ** 3 * a[axis]! + 3 * u * u * t * b[axis]! + 3 * u * t * t * c[axis]! + t ** 3 * d[axis]!) as unknown as svg.Point
+    const u       = 1 - t
+    const weights = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3]
+    const along   = (axis: 0 | 1): number =>
+      weights.reduce((sum, weight, index) => sum + weight * controls[index]![axis], 0)
+    return [along(0), along(1)]
   })
 
 /**
@@ -72,17 +74,17 @@ export function plate(
 export const railPair = (spec: { height: number, inset: number, width: number }): string =>
   svg.el('path', {
     class : of('rail'),
-    d     : [svg.level(spec.inset, 0, spec.width), svg.level(spec.height - spec.inset, 0, spec.width)].join(' ')
+    d     : [spec.inset, spec.height - spec.inset].map(y => svg.level(y, 0, spec.width)).join(' ')
   })
 
 export function shoreline(coast: Coast = COAST): svg.Point[] {
   const [edge, toe] = [coast.shoreline + 44, coast.shoreline]
-  return [
-    ...bend([960, coast.deck - 14], [900, coast.deck - 10], [850, coast.deck - 4], [edge, coast.deck + 3]),
-    ...bend([edge, coast.deck + 3], [790, coast.deck + 8], [776, coast.deck + 28], [toe, coast.deck + 50]),
-    ...bend([toe, coast.deck + 50], [744, coast.deck + 82], [716, coast.deck + 106], [676, coast.deck + 122]),
-    ...bend([676, coast.deck + 122], [620, coast.deck + 144], [560, coast.deck + 156], [480, coast.deck + 166])
-  ]
+  const controls    = ([
+    [960, -14], [900, -10], [850, -4], [edge, 3], [790, 8], [776, 28], [toe, 50],
+    [744, 82], [716, 106], [676, 122], [620, 144], [560, 156], [480, 166]
+  ] as const).map(([x, rise]) => [x, coast.deck + rise] as svg.Point)
+
+  return svg.range(0, controls.length - 4, 3).flatMap(start => bend(...controls.slice(start, start + 4)))
 }
 
 /**
@@ -112,9 +114,9 @@ export function surfaceAt(x: number, time: number, sea: Sea = SEA): number {
     * Math.sin(reached(x, run.length, sea) - rateOf(run.length, sea) * time + run.turn), 0)
 }
 
-export function swell(x: number, coast: Coast = COAST, lift = 0, phase = 0): number {
-  return coast.datum - 122 - lift + 5 * Math.sin(svg.TAU * x / 140 + phase) + 1.5 * Math.sin(svg.TAU * x / 47 + 0.8 + phase)
-}
+export const swell = (x: number, { datum, swell: sea }: Coast = COAST): number =>
+  datum - sea.level
+  + sea.waves.reduce((sum, wave) => sum + wave.height * Math.sin(svg.TAU * x / wave.length + wave.lag), 0)
 
 export const sweptTo = (time: number, sea: Sea = SEA): number =>
   (time / sea.sweep - Math.floor(time / sea.sweep)) * sea.span

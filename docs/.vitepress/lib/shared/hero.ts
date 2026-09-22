@@ -33,23 +33,6 @@ function resting(sea: schemas.Sea, spec: schemas.Plate): Frame {
   return frame
 }
 
-const wash = (
-  id    : string,
-  span  : readonly [number, number],
-  mark  : 'cone-stop' | 'wash-stop',
-  steps : readonly (readonly [number, number])[],
-  hook  = ''
-): string => svg.el('linearGradient', {
-  ...(hook ? { class: hook } : {}),
-  gradientUnits : 'userSpaceOnUse',
-  id,
-  x1            : 0,
-  x2            : 0,
-  y1            : svg.fmt(span[0]),
-  y2            : svg.fmt(span[1])
-}, steps.map(([offset, shown]) =>
-  svg.el('stop', { class: of(mark), offset, 'stop-opacity': shown })))
-
 function standing(pin: Frame['pins'][number], x: number): string[] {
   return [
     ...pin.beads.map(bead => svg.el('circle', {
@@ -111,7 +94,15 @@ export function heroStrip(
   const column   = columnAt(sea)
   const solve    = solveAt(sea)
   const inset    = spec.inset
-  const dock     = marks.gauge({ deck: schemas.STRIP.deck, hook: 'tm', post: false, reach: spec.width - sea.sensor, water: sea.mid, x: sea.sensor })
+  const ticks    = svg.ticks(svg.range(inset, spec.width - inset, 12), schemas.STRIP.zero, 5)
+  const dock     = marks.gauge({
+    deck  : schemas.STRIP.deck,
+    hook  : 'tm',
+    post  : false,
+    reach : spec.width - sea.sensor,
+    water : sea.mid,
+    x     : sea.sensor
+  })
 
   return recorder.plate(
     'A stretch of the Maine coast where a satellite pass crosses from the left, every place its '
@@ -121,11 +112,11 @@ export function heroStrip(
     [
       svg.el('defs', {}, [
         marks.beamWash(0, sea.mid),
-        wash('tr-deep', [sea.mid - 46, schemas.STRIP.zero], 'wash-stop', [[0, 0.18], [1, 0.02]]),
+        marks.wash('tr-deep', [sea.mid - 46, schemas.STRIP.zero], 'wash-stop', [[0, 0.18], [1, 0.02]]),
         svg.el('clipPath', { id: 'tr-sky' }, [svg.el('path', { class: 'tm-sky', d: first.sky })])
       ]),
       dock[0]!,
-      svg.el('path', { class: of('tick'), d: svg.ticks(svg.range(inset, spec.width - inset, 12), schemas.STRIP.zero, 5) }),
+      svg.el('path', { class: of('tick'), d: ticks }),
       svg.el('path', { class: `${of('sea')} tm-body`, d: first.body, fill: 'url(#tr-deep)' }),
       svg.el('g', { class: 'tm-beam', 'clip-path': 'url(#tr-sky)', opacity: svg.fmt(first.shown) }, [
         ...first.wedges.map(d => svg.el('path', { class: `${of('swath')} tm-wedge`, d })),

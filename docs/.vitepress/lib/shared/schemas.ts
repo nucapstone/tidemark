@@ -19,7 +19,6 @@ export interface Chart {
   width   : number
 }
 
-/** The coast in section, where `apex` and `orbit` place the craft and `offshore` is where the water begins. */
 export interface Coast extends Swath {
   apex      : number
   datum     : number
@@ -29,6 +28,7 @@ export interface Coast extends Swath {
   sensor    : number
   shoreline : number
   standoff  : number
+  swell     : { level: number, waves: readonly { height: number, lag: number, length: number }[] }
 }
 
 /**
@@ -178,7 +178,11 @@ export const COAST: Coast = {
   reach     : 180,
   sensor    : 652,
   shoreline : 762,
-  standoff  : 92
+  standoff  : 92,
+  swell     : {
+    level : 122,
+    waves : [{ height: 5, lag: 0, length: 140 }, { height: 1.5, lag: 0.8, length: 47 }]
+  }
 }
 
 export const DEPTHS: Depths = {
