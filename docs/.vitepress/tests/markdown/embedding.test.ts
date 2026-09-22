@@ -2,6 +2,7 @@ import type { MarkdownRenderer } from 'vitepress'
 import { describe, expect, it }  from 'vitest'
 
 import { embedDrawings } from '../../lib/markdown/embedding.ts'
+import { nested }        from '../common/markup.ts'
 import { PLATE_MARK }    from '../../lib/shared/paint.ts'
 
 /** What the renderer hands the rule, of which the rule reads the source and the alt text. */
@@ -43,9 +44,9 @@ describe('drawing each figure into the page that embeds it', () => {
     expect(drawn).not.toContain('aria-label="A satellite images')
   })
 
-  it('lays the paper the drawing sits on and trims it to that paper', () => {
+  it('lays the paper the drawing sits on inside the plate, and trims it to that paper', () => {
     const drawn = installed().render('../figures/error_height.svg', 'The height it was installed at')
-    expect(drawn).toContain('class="tr-paper"')
+    expect(nested(drawn, PLATE_MARK, 'tr-paper')).toBe(true)
     expect(drawn).toContain('clip-path="url(#tr-paper)"')
   })
 

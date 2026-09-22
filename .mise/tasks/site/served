@@ -8,7 +8,8 @@ node --input-type=module <<'NODE'
 import { readdirSync, readFileSync } from "node:fs"
 import { join }                      from "node:path"
 
-import { classesIn, declaredFor } from "./.vitepress/tests/common/sheet.ts"
+import { attributeOf, elementsIn, marksIn, nested } from "./.vitepress/tests/common/markup.ts"
+import { classesIn, declaredFor }                   from "./.vitepress/tests/common/sheet.ts"
 
 const dist  = ".vitepress/dist"
 const under = (suffix) => readdirSync(dist, { recursive: true, withFileTypes: true })
@@ -20,11 +21,11 @@ const pages = under(".html")
 
 const painted = classesIn(sheet)
 const carried = new Set(
-  pages
-    .flatMap((page) => [...page.matchAll(/class="([^"]*)"/gu)])
-    .flatMap(([, names]) => names.split(/\s+/u))
-    .filter((name) => name.startsWith("tr-"))
+  pages.flatMap((page) => [...marksIn(page)]).filter((name) => name.startsWith("tr-"))
 )
+
+const imaged = (page) => elementsIn(page).some((one) =>
+  one.node.tag === "img" && (attributeOf(one.node, "src") ?? "").includes("figures/"))
 
 const faults = []
 const loose  = [...carried].filter((name) => !painted.has(name)).toSorted()
@@ -35,10 +36,10 @@ if (loose.length > 0) {
 if (Object.keys(declaredFor(sheet, "dark", "tr")).length === 0) {
   faults.push("the sheet paints no mark under the dark class, so a drawing follows the desktop scheme")
 }
-if (pages.some((page) => /<img[^>]+figures\//u.test(page))) {
+if (pages.some(imaged)) {
   faults.push("a page reaches a drawing through an image, which reads the desktop scheme")
 }
-if (!pages.some((page) => /vp-doc[\s\S]*?class="[^"]*tr-plate/u.test(page))) {
+if (!pages.some((page) => nested(page, "vp-doc", "tr-plate"))) {
   faults.push("no page carries a drawing inside the prose container the sheet sizes it under")
 }
 

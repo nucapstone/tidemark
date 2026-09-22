@@ -44,17 +44,33 @@ const spread = (given: readonly gauges.Station[]): GeoGeometryObjects => ({
 
 /**
  * The mark one kind of gauge carries, a cross where its vertical reference is
- * established and a ring where it is not. The map draws it at a position and
- * the key draws it in a glyph, so the two can never drift apart.
+ * established, a ring where it is not, and the same cross turned onto its
+ * corner where NOAA has removed the station. The map draws it at a position
+ * and the key draws it in a glyph, so the two can never drift apart, and the
+ * turn is taken about the mark's own center, which keeps all three inside the
+ * one seat and reading apart at the size the key draws them.
  *
  * Args:
- *   anchor : Whether this gauge's vertical reference is established.
+ *   kind   : Which of the three marks this gauge takes.
  *   center : Where the mark is drawn.
  *   reach  : How far the mark runs from its own center.
  */
-const stand = (anchor: boolean, [x, y]: svg.Point, reach = 4): string => anchor
-  ? svg.el('path', { d: `M${svg.fmt(x - reach)} ${svg.fmt(y)} h${svg.fmt(reach * 2)} M${svg.fmt(x)} ${svg.fmt(y - reach)} v${svg.fmt(reach * 2)}` })
-  : svg.el('circle', { cx: svg.fmt(x), cy: svg.fmt(y), r: svg.fmt(reach) })
+const stand = (kind: gauges.Mark, [x, y]: svg.Point, reach = 4): string => kind === 'target'
+  ? svg.el('circle', { cx: svg.fmt(x), cy: svg.fmt(y), r: svg.fmt(reach) })
+  : svg.el('path', {
+    d : [svg.ticks([y], x - reach, reach * 2, false), svg.ticks([x], y - reach, reach * 2)].join(' '),
+    ...kind === 'retired' ? { transform: `rotate(45 ${svg.fmt(x)} ${svg.fmt(y)})` } : {}
+  })
+
+/** The classes one mark is drawn under, which the map and the key both take from here. */
+const marked = (kind: gauges.Mark): string =>
+  `tm-pin ${of(kind === 'target' ? 'target' : 'anchor')}${kind === 'retired' ? ' tm-pin-retired' : ''}`
+
+/** Which mark a place takes, a removal standing ahead of the kind of gauge it was. */
+const kindOf = (site: readonly gauges.Station[]): gauges.Mark => {
+  if (site.some(one => one.retired)) return 'retired'
+  return site[0]!.anchor ? 'anchor' : 'target'
+}
 
 /**
  * How near two pins may fall before the map draws them apart, which is the
@@ -130,20 +146,20 @@ function placed(given: readonly gauges.Station[], place: (one: gauges.Station) =
 function pin({ drawn, site, stands }: Placed): string {
   const [x, y]   = drawn
   const [at, on] = stands
+  const kind     = kindOf(site)
   const lead     = drawn === stands ? [] : [
     svg.el('path', { class: of('leader'), d: `M${svg.fmt(at)} ${svg.fmt(on)} L${svg.fmt(x)} ${svg.fmt(y)}` }),
     svg.el('circle', { class: of('leader'), cx: svg.fmt(at), cy: svg.fmt(on), r: 1 })
   ]
 
   return svg.el('g', {
-    class          : `tm-pin ${of(site[0]!.anchor ? 'anchor' : 'target')}`
-                   + (site.some(one => one.retired) ? ' tm-pin-retired' : ''),
+    class          : marked(kind),
     'data-station' : site[0]!.station
   }, [
     ...lead,
     svg.el('circle', { class: 'tm-pin-seat', cx: svg.fmt(x), cy: svg.fmt(y), r: 7.5 }),
     svg.el('circle', { class: of('reach'), cx: svg.fmt(x), cy: svg.fmt(y), r: 13 }),
-    stand(site[0]!.anchor, [x, y])
+    stand(kind, [x, y])
   ])
 }
 
@@ -212,13 +228,12 @@ export function coastChart(given: readonly gauges.Station[] = gauges.STATIONS, s
  */
 export const keyMark = (mark: gauges.Mark): string => svg.el('svg', {
   'aria-hidden' : 'true',
-  class         : `tr tm-pin ${of(mark === 'target' ? 'target' : 'anchor')}`
-                + (mark === 'retired' ? ' tm-pin-retired' : ''),
+  class         : `tr ${marked(mark)}`,
   viewBox       : '0 0 18 18',
   xmlns         : 'http://www.w3.org/2000/svg'
 }, [
   svg.el('circle', { class: 'tm-pin-seat', cx: 9, cy: 9, r: 7.5 }),
-  stand(mark !== 'target', [9, 9])
+  stand(mark, [9, 9])
 ])
 
 /** What the map gives a caller, which is where one gauge sits and how a shape is traced. */

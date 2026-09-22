@@ -522,6 +522,8 @@
 
 /* The key names each mark in the mark's own color and, when a reader reaches for one,
    fills its panel with that mark's water until the sentence is uncovered. */
+/* The rows stretch to the widest name, so every mark sits on one column and every name
+   opens on another, rather than each row hugging a name of its own length. */
 .tm-chart-key {
   position       : absolute;
   right          : 0.7rem;
@@ -529,7 +531,7 @@
   z-index        : 2;
   display        : flex;
   flex-direction : column;
-  align-items    : flex-end;
+  align-items    : stretch;
   gap            : 0.1rem;
 }
 
@@ -537,7 +539,7 @@
   position        : relative;
   display         : flex;
   align-items     : center;
-  justify-content : flex-end;
+  justify-content : flex-start;
   gap             : 0.45rem;
   padding         : 0.25rem 0.35rem;
   border-radius   : 6px;

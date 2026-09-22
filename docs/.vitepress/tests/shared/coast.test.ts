@@ -2,7 +2,8 @@ import { geoContains, geoDistance } from 'd3-geo'
 import { describe, expect, it }     from 'vitest'
 
 import { CHART, COASTLINE, coastChart, keyMark, mapping } from '../../lib/shared/coast.ts'
-import { STATIONS, type Station, sites }                  from '../../lib/shared/stations.ts'
+import { KEY, type Mark, STATIONS, type Station, sites }  from '../../lib/shared/stations.ts'
+import { attributeOf, classesOf, elementsIn, type Held, carrying } from '../common/markup.ts'
 
 const { place, trace } = mapping()
 const drawing = coastChart()
@@ -153,27 +154,28 @@ describe('the shore behind the gauges', () => {
   })
 })
 
-/** One gauge's pin, from the opening tag of the group it is drawn in. */
-const pin = (id: string): string =>
-  drawing.slice(drawing.lastIndexOf('<g ', drawing.indexOf(`data-station="${id}"`)))
+const shape = (mark: Mark): string => elementsIn(keyMark(mark))
+  .map(one => ['d', 'r', 'transform']
+    .map(named => attributeOf(one.node, named))
+    .join(''))
+  .join(' ')
 
-/**
- * One attribute of the first tag in `markup` that carries `named`, read out of
- * that tag alone so the answer never turns on which attribute the drawing
- * happens to write first.
- */
-const attribute = (markup: string, named: string, wanted: string): string => {
-  const [, tag] = new RegExp(`<[a-z]+ ([^>]*${named}[^>]*)>`, 'u').exec(markup)!
-  return new RegExp(`${wanted}="([^"]*)"`, 'u').exec(tag!)![1]!
+const DRAWN = elementsIn(drawing)
+
+const pin = (id: string): Held => carrying(DRAWN, 'data-station', id)
+
+const marks = (id: string): string => attributeOf(pin(id).node, 'class')!
+
+const seat = (id: string): [number, number] => {
+  const group = pin(id).node
+  const found = DRAWN.find(one =>
+    one.above.includes(group) && classesOf(one.node).includes('tm-pin-seat'))!
+
+  return ['cx', 'cy'].map(named => Number(attributeOf(found.node, named))) as [number, number]
 }
-
-/** The classes the group carrying one gauge's pin is drawn under. */
-const marks = (id: string): string => attribute(pin(id), 'data-station', 'class')
 
 describe('the pins the map draws', () => {
   it('draws two gauges that would cover one another far enough apart to reach each', () => {
-    const seat = (id: string): [number, number] =>
-      ['cx', 'cy'].map(one => Number(attribute(pin(id), 'tm-pin-seat', one))) as [number, number]
     const [ax, ay] = seat('Hohonu_tide_GMRI_Pier_Portland_ME')
     const [bx, by] = seat('NWLON_8418150')
     expect(Math.hypot(ax - bx, ay - by)).toBeGreaterThan(15)
@@ -189,6 +191,10 @@ describe('the pins the map draws', () => {
   it('draws the key its removed mark the same way the map draws the gauge', () => {
     expect(keyMark('retired')).toContain('tm-pin-retired')
     expect(keyMark('anchor')).not.toContain('tm-pin-retired')
+  })
+
+  it('gives every mark the key names a shape of its own, so the three read apart', () => {
+    expect(new Set(KEY.map(one => shape(one.mark))).size).toBe(KEY.length)
   })
 
   it('runs a leader back from a pin it moved to the place that pin stands for', () => {

@@ -5,6 +5,7 @@ import { coastChart }                 from '../../lib/shared/coast.ts'
 import { heroStrip }                  from '../../lib/shared/hero.ts'
 import { key, standalone, themedCss } from '../../lib/shared/paint.ts'
 import { READINGS }                   from '../../theme/components/strip-key.ts'
+import { marksIn }                    from '../common/markup.ts'
 import { classesIn }                  from '../common/sheet.ts'
 
 /**
@@ -22,17 +23,12 @@ const declared = (): Set<string> =>
  * on its own paper, the strip beneath the splash, the chart of the network, and
  * each swatch the strip's key sets beside its words.
  */
-const carried = (): Set<string> => {
-  const drawn = [
-    ...Object.values(FIGURES).map(draw => standalone(draw())),
-    standalone(heroStrip()),
-    coastChart(),
-    ...READINGS.map(reading => key(reading.mark))
-  ].join('')
-  return new Set([...drawn.matchAll(/class="([^"]+)"/gu)]
-    .flatMap(([, names]) => names!.split(/\s+/u))
-    .filter(name => name.startsWith('tr-')))
-}
+const carried = (): Set<string> => new Set([
+  ...Object.values(FIGURES).map(draw => standalone(draw())),
+  standalone(heroStrip()),
+  coastChart(),
+  ...READINGS.map(reading => key(reading.mark))
+].flatMap(drawn => Array.from(marksIn(drawn))).filter(name => name.startsWith('tr-')))
 
 describe('the marks the sheet declares', () => {
   // `recorderCss` writes one rule per declared mark, so asserting that the sheet names

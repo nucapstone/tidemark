@@ -10,6 +10,7 @@
     "@types/d3-geo"                       : "3.1.0",
     "@types/node"                         : "26.6.2",
     "@vitest/coverage-v8"                 : "5.0.1",
+    "@vue/compiler-dom"                   : "3.5.43",
     "@vue/tsconfig"                       : "0.9.1",
     "culori"                              : "4.0.2",
     "d3-geo"                              : "3.1.1",
