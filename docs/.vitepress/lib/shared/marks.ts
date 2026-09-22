@@ -10,6 +10,9 @@ export interface Swath {
 /** The narrower pair the chain carries, whose water runs only as far as that drawing does. */
 export const BEAM: Swath = { nadir: 34, reach: 86 }
 
+/** How far under the craft the beam starts, which keeps it clear of the body and the mast. */
+export const CROWN = 16
+
 /** The satellite by the shape it is known for, a mast with a reflector at each end. */
 export const craft = ([x, y]: svg.Point): string =>
   svg.el('g', { class: of('craft'), transform: `translate(${svg.fmt(x)} ${svg.fmt(y)})` }, [
@@ -34,9 +37,6 @@ export function dimension(x: number, from: number, to: number, known = true): st
     head(from, -1)
   ]
 }
-
-/** How far under the craft the beam starts, which keeps it clear of the body and the mast. */
-export const CROWN = 16
 
 /**
  * The two stretches a swath pair lands on, either side of the gap at nadir that
