@@ -60,7 +60,7 @@ function channelled(
       .toSorted((one, two) => one.lo - two.lo)
       .forEach(reach => {
         const free = held.findIndex(row =>
-          row.every(other => reach.lo > other.hi + GRAPH.apart || reach.hi < other.lo - GRAPH.apart))
+          row.every(other => reach.lo > other.hi + GRAPH.run.apart || reach.hi < other.lo - GRAPH.run.apart))
         const index = free < 0 ? held.push([]) - 1 : free
         held[index]!.push(reach)
         lane.set(reach.run, index)
@@ -70,8 +70,8 @@ function channelled(
 
   return run => {
     const from = plan.at.get(run.from)!
-    const room = GRAPH.gap - GRAPH.inset * 2
-    return from.y + from.h + GRAPH.inset
+    const room = GRAPH.rows.gap - GRAPH.run.inset * 2
+    return from.y + from.h + GRAPH.run.inset
          + (lane.get(run)! + 1) * room / (lanes.get(from.depth)! + 1)
   }
 }
@@ -98,12 +98,12 @@ function freeSpans(
   })
 
   const free: [number, number][] = []
-  let edge = GRAPH.edge
+  let edge = GRAPH.rows.edge
   merged.forEach(span => {
     if (span[0] - edge > least) free.push([edge, span[0]])
     edge = Math.max(edge, span[1])
   })
-  if (plan.width - GRAPH.edge - edge > least) free.push([edge, plan.width - GRAPH.edge])
+  if (plan.width - GRAPH.rows.edge - edge > least) free.push([edge, plan.width - GRAPH.rows.edge])
 
   return free
 }
@@ -150,7 +150,7 @@ function clear(
     if (best !== undefined) return Math.round(best)
   }
 
-  return want < plan.width / 2 ? GRAPH.edge : plan.width - GRAPH.edge
+  return want < plan.width / 2 ? GRAPH.rows.edge : plan.width - GRAPH.rows.edge
 }
 
 /**
@@ -183,7 +183,7 @@ export function routed(plan: analysis.Laid, room: Room = ROOM): Run[] {
     if (to.depth === from.depth + 1) {
       points.push([x2, turn], [x2, to.y])
     } else {
-      const level = to.y - GRAPH.level
+      const level = to.y - GRAPH.run.level
       const down  = clear(plan, taken, (x1 + x2) / 2, turn, level, room)
       taken.push({ foot: level, top: turn, x: down })
       points.push([down, turn], [down, level], [x2, level], [x2, to.y])

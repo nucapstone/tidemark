@@ -11,10 +11,10 @@ const ends = (run: runs.Run): readonly [svg.Point, svg.Point] =>
   [run.points[0]!, run.points.at(-1)!]
 
 const haloed = (seat: analysis.Seat): Record<string, number> => ({
-  height : seat.h + GRAPH.halo * 2,
-  width  : seat.w + GRAPH.halo * 2,
-  x      : seat.left - GRAPH.halo,
-  y      : seat.y - GRAPH.halo
+  height : seat.h + GRAPH.lit.halo * 2,
+  width  : seat.w + GRAPH.lit.halo * 2,
+  x      : seat.left - GRAPH.lit.halo,
+  y      : seat.y - GRAPH.lit.halo
 })
 
 /**
@@ -27,7 +27,7 @@ const gradient = (id: string, run: runs.Run, from: analysis.Mark, to: analysis.M
     gradientUnits : 'userSpaceOnUse',
     id,
     x1: head[0], x2: foot[0], y1: head[1], y2: foot[1]
-  }, ([[0, from], [GRAPH.blend[0], from], [GRAPH.blend[1], to], [1, to]] as const)
+  }, ([[0, from], [GRAPH.run.blend[0], from], [GRAPH.run.blend[1], to], [1, to]] as const)
     .map(([offset, mark]) => svg.el('stop', { offset, 'stop-color': analysis.ink(mark) })))
 }
 
@@ -36,7 +36,7 @@ const sill = (at: Record<string, string>, x: number, y: number, mark: analysis.M
   svg.el('path', {
     ...at,
     class  : 'tm-dag-sill',
-    d      : `M${svg.xy([x - GRAPH.sill / 2, y])} h${GRAPH.sill}`,
+    d      : `M${svg.xy([x - GRAPH.run.sill / 2, y])} h${GRAPH.run.sill}`,
     stroke : analysis.ink(mark)
   })
 
@@ -48,7 +48,7 @@ const drawRuns = (drawn: readonly runs.Run[], mark: (name: string) => analysis.M
       svg.el('path', {
         ...at,
         class  : 'tm-dag-run',
-        d      : svg.eased(run.points, GRAPH.bend),
+        d      : svg.eased(run.points, GRAPH.run.bend),
         stroke : `url(#${gradientOf(index)})`
       }),
       sill(at, head[0], head[1], mark(run.from)),
@@ -132,8 +132,8 @@ export function tide(name: string, plan: analysis.Laid): { over: string, under: 
   const held  = plan.at.get(name)!
   const lit   = analysis.kin(name, plan.steps)
   const row   = plan.bands[held.depth]!.map(step => plan.at.get(step.name)!)
-  const left  = Math.min(...row.map(seat => seat.left)) - GRAPH.margin
-  const right = Math.max(...row.map(seat => seat.right)) + GRAPH.margin
+  const left  = Math.min(...row.map(seat => seat.left)) - GRAPH.lit.margin
+  const right = Math.max(...row.map(seat => seat.right)) + GRAPH.lit.margin
   const y     = held.y + held.h / 2
 
   const under = [...lit]
@@ -143,14 +143,14 @@ export function tide(name: string, plan: analysis.Laid): { over: string, under: 
       class : 'tm-dag-tint',
       fill  : `color-mix(in oklch, ${analysis.ink(seat.depth < held.depth ? 'from' : 'into')} `
             + '24%, var(--vp-c-bg-alt))',
-      rx    : GRAPH.tint,
+      rx    : GRAPH.lit.tint,
       ...haloed(seat)
     }))
     .join('')
 
   const over = svg.el('path', {
     class : 'tm-dag-waterline',
-    d     : [svg.level(y, GRAPH.edge - 4, left), svg.level(y, right, plan.width - GRAPH.edge + 4)].join(' ')
+    d     : [svg.level(y, GRAPH.rows.edge - 4, left), svg.level(y, right, plan.width - GRAPH.rows.edge + 4)].join(' ')
   })
 
   return { over, under }

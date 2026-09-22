@@ -1,6 +1,5 @@
 import type { Mark } from './paint.ts'
 
-/** A quantity the shallowest contour takes, beside what each deeper one adds to it. */
 export type Along = readonly [first: number, each: number]
 
 export interface Chart {
@@ -20,18 +19,8 @@ export interface Coast extends Swath {
 }
 
 /**
- * The contours behind every page. `lines` of them are sampled every `step`
- * across a plate `span` wide and `height` tall, the middle one resting `base`
- * of the way down, and each is a sum of `ripples` that make one turn every
- * `period` milliseconds. Every quantity that changes from one line to the next
- * is a pair of the shallowest line's value and what each deeper line adds, so
- * the set deepens evenly. `swell` is how tall a line stands, `stretch` how much
- * longer its runs are, `rate` and `lag` how fast it turns and where it starts,
- * and `carry` how many turns a window of scrolling carries it through. The
- * lines stand `apart`, opening by `opening` over the first `run` windows a
- * reader scrolls, while `sway` and `drift` rock them on the water's own clock,
- * each shifted by its `lean` from one line to the next. The shallowest line is
- * inked `lead`, and each deeper one takes `rest`, fading by `fade` a line.
+ * The contours behind every page, where a pair is the shallowest line's value
+ * beside what each deeper line adds to it.
  */
 export interface Depths {
   apart   : number
@@ -97,15 +86,7 @@ export interface Sea {
   sweep    : number
 }
 
-/**
- * Where the strip lays its marks on the plate. `zero` is the datum, `deck` the
- * dock the gauge stands on, and `face` the sensor face beneath it. The craft
- * flies at `apex` and opens `swath`, and the pass fades in over `onset` at
- * either end. A crossing runs its beads out `spread` either way at each of
- * `steps`, the surface is sampled every `sample`, a ruled line stops `held`
- * short of the end it points at, and the solve column stands `beside` the
- * callout.
- */
+/** Where the strip lays its marks, in the plate's own units. */
 export interface Strip {
   apex   : number
   beside : number
@@ -125,12 +106,7 @@ export interface Swath {
   reach : number
 }
 
-/**
- * Seconds each mark of a reading takes, where `settle` carries the reading onto
- * the height it was just taken at, `halo` is how long its halo stands, `ripple`
- * is how long a crossing takes to run out, and `rise`, `hold`, and `fade` are
- * the pair at the gauge arriving, standing, and fading.
- */
+/** Seconds each mark of a reading takes, from the moment the pass takes it. */
 export interface Timing {
   fade   : number
   halo   : number

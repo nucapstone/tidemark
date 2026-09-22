@@ -137,8 +137,8 @@ export function laid(steps: readonly Step[] = STEPS): Laid {
   const longest = Math.max(1, ...steps.map(step => step.name.length))
   const w       = Math.ceil(longest * GRAPH.box.text * GRAPH.box.advance) + GRAPH.box.pad * 2
   const lane    = w + GRAPH.box.gutter
-  const pitch   = GRAPH.box.height + GRAPH.gap
-  const width   = widest * lane + GRAPH.edge * 2
+  const pitch   = GRAPH.box.height + GRAPH.rows.gap
+  const width   = widest * lane + GRAPH.rows.edge * 2
   const at      = new Map<string, Seat>()
 
   bands.forEach((band, index) => {
@@ -152,7 +152,7 @@ export function laid(steps: readonly Step[] = STEPS): Laid {
         right : x + w / 2,
         w,
         x,
-        y     : GRAPH.top + index * pitch
+        y     : GRAPH.rows.top + index * pitch
       })
     })
   })
@@ -160,7 +160,7 @@ export function laid(steps: readonly Step[] = STEPS): Laid {
   return {
     at,
     bands,
-    height : GRAPH.top * 2 + rows * pitch - GRAPH.gap,
+    height : GRAPH.rows.top * 2 + rows * pitch - GRAPH.rows.gap,
     steps,
     width
   }

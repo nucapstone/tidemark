@@ -82,7 +82,7 @@ describe('the tide a held step raises', () => {
     const washed    = [...under.matchAll(/x="([\d.]+)"/gu)].map(([, x]) => Number(x))
     const beside    = plan.at.get('right')!
     expect(analysis.kin('left', CHAIN).has('right')).toBe(false)
-    expect(washed).not.toContainEqual(beside.left - GRAPH.halo)
+    expect(washed).not.toContainEqual(beside.left - GRAPH.lit.halo)
     expect(washed.length).toBeGreaterThan(0)
   })
 

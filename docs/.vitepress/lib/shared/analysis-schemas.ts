@@ -1,32 +1,13 @@
 /**
- * How the analysis graph is laid out, routed, and painted. A step's `box` sets
- * its identifier in the monospace face the site uses, whose advance is 0.6 em
- * in JetBrains Mono and in every face of the fallback stack, with the slack in
- * `advance` covering the widest of them. The rows stand `gap` apart with `top`
- * above the first and below the last, and `edge` keeps every box and run off
- * the plate's sides. A run leaves and reaches a step `inset` off its box, keeps
- * `apart` from another run sharing its lane, levels off `level` above a step
- * more than one row down, turns its corners at `bend`, and lays a bar `sill`
- * wide at each end. It holds the color of the step it leaves until `blend[0]`
- * of the way along and takes the color of the step it reaches by `blend[1]`. A
- * reached step is ringed `halo` wide, the steps it touches are tinted with
- * corners `tint` round, and the waterline through its row stops `margin` short
- * of the row.
+ * How the analysis graph lays out its steps, routes the runs between them, and
+ * lights the step a reader reaches. `box.advance` sits just above the 0.6 em
+ * advance of every monospace face a step's name can be set in.
  */
 export interface Graph {
-  apart  : number
-  bend   : number
-  blend  : readonly [number, number]
-  box    : { advance: number, gutter: number, height: number, pad: number, radius: number, text: number }
-  edge   : number
-  gap    : number
-  halo   : number
-  inset  : number
-  level  : number
-  margin : number
-  sill   : number
-  tint   : number
-  top    : number
+  box  : { advance: number, gutter: number, height: number, pad: number, radius: number, text: number }
+  lit  : { halo: number, margin: number, tint: number }
+  rows : { edge: number, gap: number, top: number }
+  run  : { apart: number, bend: number, blend: readonly [number, number], inset: number, level: number, sill: number }
 }
 
 export interface Room {
@@ -39,19 +20,10 @@ export interface Room {
 }
 
 export const GRAPH: Graph = {
-  apart  : 18,
-  bend   : 7,
-  blend  : [0.6, 0.9],
-  box    : { advance: 0.62, gutter: 18, height: 28, pad: 10, radius: 3, text: 11 },
-  edge   : 10,
-  gap    : 46,
-  halo   : 7,
-  inset  : 9,
-  level  : 13,
-  margin : 11,
-  sill   : 9,
-  tint   : 8,
-  top    : 16
+  box  : { advance: 0.62, gutter: 18, height: 28, pad: 10, radius: 3, text: 11 },
+  lit  : { halo: 7, margin: 11, tint: 8 },
+  rows : { edge: 10, gap: 46, top: 16 },
+  run  : { apart: 18, bend: 7, blend: [0.6, 0.9], inset: 9, level: 13, sill: 9 }
 }
 
 /**

@@ -62,7 +62,7 @@ describe('a run spanning more than one layer', () => {
     const plan    = analysis.laid(DEEP)
     const nothing = { ...ROOM, least: plan.width }
     const trunks  = spanning(plan, routed(plan, nothing)).map(run => run.points[2]![0])
-    expect(new Set(trunks)).toEqual(new Set([GRAPH.edge, plan.width - GRAPH.edge]))
+    expect(new Set(trunks)).toEqual(new Set([GRAPH.rows.edge, plan.width - GRAPH.rows.edge]))
   })
 
   it('takes the plate edge where none of its clearances leaves a column free', () => {
