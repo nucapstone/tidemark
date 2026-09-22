@@ -126,7 +126,7 @@ def test_files_adds_nothing_for_a_path_beside_the_worktrees(workspace: Path):
     ("relative", "advice"),
     [
         param("pyproject.toml", ("config",), id="the-manifest"),
-        param("docs/index.md", ("published",), id="a-site-page"),
+        param("docs/pages/index.md", ("published",), id="a-site-page"),
         param("src/tidemark/storage/cache.py", ("python",), id="a-package-module")
     ]
 )

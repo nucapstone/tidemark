@@ -10,12 +10,12 @@ name        = "🦞 bug"
 
 [[labels]]
 color       = "8a80cb"
-description = "Proposals, presentations, and the video the course asks for"
+description = "Work the project carries for the course rather than for the research"
 name        = "🐟 classroom"
 
 [[labels]]
 color       = "c08597"
-description = "README, docstrings, methods writeups, and the research report"
+description = "README, docstrings, methods writeups, and the published pages"
 name        = "🐚 docs"
 
 [[labels]]

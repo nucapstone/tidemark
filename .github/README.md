@@ -16,7 +16,7 @@
 The comparison runs against the network of low-cost tide gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, with the NOAA reference gauges along the same coast as the standard whose datums are already known.
 
 > [!NOTE]
-> *Tidemark* is at the start of its first release line. The package, the data access, and the comparison method are landing one issue at a time, and each week's release is presented in the DS5500 capstone at the Roux Institute.
+> *Tidemark* is at the start of its first release line. The package, the data access, and the comparison method are landing one issue at a time, and each week's release collects what landed since the last one.
 
 ---
 
@@ -72,13 +72,23 @@ Each source's files sit in their own directory under `data/`, which is gitignore
 |---|---|---|---|
 | SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | *Water surface heights along each pass over the Gulf of Maine* | Free Earthdata account | `data/swot/` |
 | [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | *Water level records from Maine's low-cost tide gauges* | Public [ERDDAP](https://data.neracoos.org/erddap/) | `data/gauges/` |
-| The station catalog | *Where each gauge sits, which kind of sensor measures the water there, and which of them have a surveyed elevation* | Shipped in the package | `src/tidemark/gauges/stations.csv` |
+| The station catalog | *Where each gauge sits, which kind of sensor measures the water there, and which of them have a surveyed elevation* | Shipped in the package | `src/tidemark/gauges/stations.parquet` |
 | NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at every Maine station NOAA still operates, plus Wells, which it removed in 2022* | Public API | `data/coops/` |
 | The stakeholder | *Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP* | Shared by hand | `data/provided/` |
 
 Fetching SWOT passes needs a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) account and one login, saved by `mise run data:login`. Each fetch records the request that filled its directory, so a rerun of the same request skips the files already on disk, and `mise run data:clean` empties `data/` apart from what the stakeholder provided. [From a Fresh Clone](../docs/pages/reproduce/clone.md) covers the login, where each fetch writes, and how a provided file arrives.
 
-The station catalog is the one input the package ships rather than fetches, since the table is small enough to review as a diff. `mise run data:catalog` rebuilds it from the services that publish the gauge metadata, and `-- --check` reports how far their live answer has drifted without writing. [Inside the Station Catalog](../docs/pages/sources/stations.md) names the service behind each column.
+The station catalog is the one input the package ships rather than fetches, since every later stage looks a gauge up by the one key the table indexes it under. `mise run data:catalog` rebuilds it from the services that publish the gauge metadata, and `-- --check` reports how far their live answer has drifted without writing. [Inside the Station Catalog](../docs/pages/sources/stations.md) names the service behind each column.
+
+The steps that turn the fetched files into results run together through `tidemark run`, and [The Analysis Graph](../docs/pages/methods/graph.md) sets out how a step is declared, what the cache under `.cache/hamilton/` repeats between runs, and where every analytic choice is written down. `tidemark cache` names the file holding each result a later run reads back, beside the steps the most recent run computed, and every step in place today reads a file the graph did not write, so each one runs again on every run and the report names none of them yet.
+
+Every setting the analysis depends on is written once in `src/tidemark/pipeline/config.py`, with a default and a note on where that default comes from. To try a different value for a single run, pass it to `tidemark run` as a flag, such as `--config.radius-m 50000` for a distance of 50 km, and to change it for every run, set it in a `[tool.tidemark]` table in `pyproject.toml`. [The Moving Water](../docs/pages/related-work/water.md) reports the distances other teams found the smallest differences at, and the one this project settles on is the one its own sweep picks out.
+
+`tidemark run` computes every step the graph declares, and naming one on the command line computes that step and whatever it reads:
+
+```bash
+tidemark run targets
+```
 
 ---
 
@@ -97,12 +107,12 @@ tidemark/
 ├── docs/               The public-facing site, built with VitePress and served by GitHub Pages
 │   ├── .vitepress/     The site's configuration, its theme, its tests, and its tools' settings
 │   ├── pages/          Every page, the front page beside one directory per section, with the
-│   │                   drawings they embed under figures/
+│   │                   drawings they embed as files under figures/
 │   ├── assets/         The wordmark, the logo, and the badges this README reaches back for
 │   └── public/         Files copied verbatim to the root of the deployment
 ├── src/tidemark/       The package, holding nothing at its root and one subpackage per
-│                       subject as each lands: cli, gauges, identity, storage, and in
-│                       time swot, geodesy, matchup, figures, and pipeline
+│                       subject as each lands: cli, gauges, identity, pipeline, storage,
+│                       and in time swot, geodesy, matchup, and figures
 └── tests/              The test suite, its shared helpers, and its fixtures
 ```
 
@@ -149,6 +159,7 @@ The [site](https://tidemark.fyi/) does the explaining this README keeps short, a
 | [Background](../docs/pages/background/index.md) | *Why a gauge’s reading waits on a survey of its sensor, and what a satellite could change* |
 | [Sources](../docs/pages/sources/index.md) | *Which service publishes each input, and what that service leaves unanswered* |
 | [Related Work](../docs/pages/related-work/index.md) | *How other teams measured and worked around each place an error enters the comparison* |
+| [Methods](../docs/pages/methods/index.md) | *How the project computes the comparison, and why each part of it is built that way* |
 | [Reference](../docs/pages/reference/index.md) | *What each service’s response carries, field by field* |
 | [Reproduce](../docs/pages/reproduce/index.md) | *The path from an empty directory to a machine ready to fetch the data* |
 

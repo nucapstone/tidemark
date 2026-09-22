@@ -12,7 +12,7 @@
 | Branch | `N/two-or-three-terms`, cut from `main` | The commits |
 | Pull request | `[N] Title`, mirroring the issue's labels, assignee, and milestone | The review, gated by `🌊 CI` |
 | Squash merge | `main` | One commit per pull request |
-| Release | `release/<version>`, once a week | The drafted notes, the tag, and the class presentation |
+| Release | `release/<version>`, once a week | The drafted notes and the tag |
 
 ---
 
@@ -48,10 +48,10 @@ Filing a new one in the browser starts from a template, where `Issue spec` opens
 | `🌗 analysis` | Matchup, the error budget, and the figures that show them |
 | `🌐 geodesy` | Vertical datums, geoid models, and the tide and atmospheric corrections |
 | `⛴️ pipeline` | Run order, caching, and the subcommands that expose the stages |
-| `🐚 docs` | README, docstrings, methods writeups, and the research report |
+| `🐚 docs` | README, docstrings, methods writeups, and the published pages |
 | `🏝️ site` | Docs-site infrastructure and theming |
 | `⛵ tooling` | Packaging, dependencies, CI, and release plumbing |
-| `🐟 classroom` | Proposals, presentations, and the video the course asks for |
+| `🐟 classroom` | Work the project carries for the course rather than for the research |
 | `🦞 bug` | Wrong output or a broken run, in any domain |
 
 Labels live in `.github/labels.toml`, which `mise run gha:labels` syncs to the repository, so a label is added or renamed there rather than in the settings page. An issue that is not finished by release day moves to the next milestone rather than delaying the release.
@@ -228,7 +228,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | `answering` fixture | Points a record's session at a stand-in that answers with each response it was given and records every call, so a test exercises the real request path offline |
 | `data` fixture | Returns a `Store` rooted at a temporary directory, so a test fills a data root of its own |
 | `environment` fixture | Clears the shell variables that would let the machine change a result, meaning the ones a console reads before it decides whether to print color and how wide the terminal is, the ones holding a NASA Earthdata login, the files a GitHub Actions runner collects a step's outputs and a run's summary page from, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns |
-| `shipped` fixture | Points every read and write of `stations.csv` at a copy inside a temporary directory, so a test rebuilds the catalog without touching the table the package ships |
+| `shipped` fixture | Points every read and write of `stations.parquet` at a copy inside a temporary directory, so a test rebuilds the catalog without touching the table the package ships |
 | `network` mark | A test that reaches a live service |
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
 | Socket guard | `--disable-socket` stops every test from opening a network connection, and a test carrying the `network` mark can reach a live service again through pytest-socket's `enable_socket` mark |
@@ -251,6 +251,7 @@ A change carries its tests in the same pull request as the code, and a figure a 
 - A function takes type hints on its signature, with built-in generics (*`list[int]`, `dict[str, float]`*) over the `typing` equivalents.
 - pandas and numpy are vectorized rather than iterated, assignment goes through `.loc`, and randomness takes an explicit seed through `numpy.random.default_rng`.
 - A hand-rolled loop, transform, or metric is checked against what pandas, numpy, xarray, and pyproj already expose before it lands.
+- A setting the analysis depends on (*the distance from a gauge a measurement has to fall within, the quality a measurement has to meet, the height reference both readings are converted to*) is written once as a field of `PipelineConfig` in `src/tidemark/pipeline/config.py`, with a default and a docstring naming where that default comes from, rather than as a number typed inside an analysis step. It can then be changed for a single run with a `--config.` flag, or for every run with a `[tool.tidemark]` table.
 - No notebook enters the repository, so prototyping happens in a scratch file that is never committed and the answer lands as a function under `src/tidemark/`.
 - Nothing under `data/` and no credential enters the repository.
 
