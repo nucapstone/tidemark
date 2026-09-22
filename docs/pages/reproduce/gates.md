@@ -6,14 +6,21 @@ A reader who reruns ***Tidemark*** should reach the same answer, and a reader wh
 
 Nothing reaches `main` except through a pull request, and a pull request merges only once a single check named `⚓ All Clear` has passed. That check is a job that waits for every other job in its run and reports their verdicts together, so a green mark means each concern passed rather than that the last one did.
 
-Each concern takes a row of its own rather than being folded into a broader one, covering the lockfiles, the repository's own declarations, the formatter and the linter over the Python, the Python suite under coverage, and the site's build, linter, type check, suite, unused-code sweep, and link check. A failure therefore names which concern broke rather than only that something did.
+Each concern takes a row of its own rather than being folded into a broader one, so a failure names which one broke rather than only that something did. The rows cover:
+
+- The lockfiles, which hold every pinned tool and package to what a manifest declares
+- The repository's own declarations, which the section below covers
+- The Python source, meaning the formatter, the linter, and the suite under coverage
+- The site, meaning the build, the linter, the type check, the suite under coverage, the unused-code sweep, and the link check
 
 ## The Declarations Agree
 
 Most of what a repository states about itself sits in more than one file, and a statement that drifts in one of them is the kind of error every test still passes. One row exists for that alone, and it reads each declaration against the others rather than against a description written by hand.
 
-- The version, the authors, the license, and the address in `CITATION.cff` are held against the same fields in `pyproject.toml`, and the title and copyright line of `LICENSE.md` against the license and the authors there
-- Each pinned tool is held against the lockfile entry recording where it came from, and an action pinned in one workflow against the commit another names for it
+- The version, the authors, the license, and the address in `CITATION.cff` are held against the same fields in `pyproject.toml`
+- The title and the copyright line of `LICENSE.md` are held against the license and the authors declared there
+- Each pinned tool is held against the lockfile entry recording where it came from
+- An action pinned in one workflow is held against the commit another workflow names for it
 - The label registry is held against the release-notes categories in both directions, so a label that files a pull request under a section of the notes cannot go missing from the registry that creates it
 - A table on this site written from one of the package's own declarations is held against that declaration, so a page cannot describe a field the code no longer reads
 

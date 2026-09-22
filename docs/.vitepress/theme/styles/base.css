@@ -885,3 +885,10 @@
   width          : 100%;
   box-sizing     : border-box;
 }
+
+@media (min-width: 768px) {
+  .vp-doc table {
+    display : table;
+    width   : 100%;
+  }
+}
