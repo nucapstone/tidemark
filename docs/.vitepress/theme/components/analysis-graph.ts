@@ -4,7 +4,6 @@ import * as analysis from '../../lib/shared/analysis.ts'
 import * as plate    from '../../lib/shared/analysis-plate.ts'
 import { reaching }  from '../reaching.ts'
 
-/** What each mark in the key stands for, named the way the prose around it names them. */
 const SAID: Readonly<Record<analysis.Mark, string>> = {
   entry  : 'an entry',
   from   : 'came from',
@@ -13,10 +12,8 @@ const SAID: Readonly<Record<analysis.Mark, string>> = {
   table  : 'a table'
 }
 
-/** Whether a mark names a direction, which the key draws as a ring rather than a dot. */
 const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tide === mark)
 
-/** The step a pointer or a focus fell inside, which carries its name. */
 const reached = (from: EventTarget | null): string | null =>
   reaching(from, 'step')?.dataset.step ?? null
 

@@ -14,7 +14,6 @@ import { classesIn }                  from '../common/sheet.ts'
  */
 const TOKENED = new Set(['dark', 'tr'])
 
-/** Every mark the sheet declares, read from the selectors of the rules it writes. */
 const declared = (): Set<string> =>
   new Set([...classesIn(themedCss())].filter(name => !TOKENED.has(name)))
 

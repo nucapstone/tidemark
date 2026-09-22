@@ -7,7 +7,6 @@ export interface Swath {
   reach : number
 }
 
-/** The narrower pair the chain carries, whose water runs only as far as that drawing does. */
 export const BEAM: Swath = { nadir: 34, reach: 86 }
 
 /** How far under the craft the beam starts, which keeps it clear of the body and the mast. */
@@ -24,7 +23,6 @@ export const craft = ([x, y]: svg.Point): string =>
     svg.el('path', { d: 'M-4 9 L4 9 L7 15 L-7 15 Z' })
   ])
 
-/** A dimension line, solid where the length is measured and dashed where it is the unknown. */
 export function dimension(x: number, from: number, to: number, known = true): string[] {
   const head = (y: number, direction: number) =>
     svg.el('path', {
@@ -135,7 +133,6 @@ export const gauge = (x: number, deck: number, water: number, reach = 154, post 
  *     as it does in the scene that detail came from.
  */
 export function pip(number: number, [x, y]: svg.Point, [toX, toY]: svg.Point, share = 1): string {
-  // The leader keeps its full length whatever the number is scaled to, so it still reaches the mark.
   return svg.el('g', { class: 'tr-pip' }, [
     svg.el('line', { class: of('leader'), x1: x, x2: toX, y1: y, y2: toY }),
     svg.el('circle', { class: of('leader'), cx: toX, cy: toY, r: svg.fmt(1.75 * share) }),

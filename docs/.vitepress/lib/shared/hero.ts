@@ -36,7 +36,6 @@ function resting(sea: recorder.Sea, spec: recorder.Plate): Frame {
   return frame
 }
 
-/** One wash of the drawing, each stop naming the mark it is painted from. */
 const wash = (
   id    : string,
   span  : readonly [number, number],
@@ -54,7 +53,6 @@ const wash = (
 }, steps.map(([offset, shown]) =>
   svg.el('stop', { class: of(mark), offset, 'stop-opacity': shown })))
 
-/** Everything one place carries, which is its leg, the pin at its reading, and its beads. */
 function standing(pin: Frame['pins'][number], x: number): string[] {
   return [
     ...pin.beads.map(bead => svg.el('circle', {
@@ -77,7 +75,6 @@ function standing(pin: Frame['pins'][number], x: number): string[] {
   ]
 }
 
-/** The three lengths called out beside the dock, which stand only while a reading is fresh. */
 function callout(chain: Frame['chain'], column: number, solve: number): string {
   return svg.el('g', { class: 'tm-chain', opacity: svg.fmt(chain.shown) }, [
     svg.el('g', { class: 'tr-tone-satellite' }, [
@@ -126,8 +123,6 @@ export function heroStrip(
     + 'the sensor above the datum that nobody has surveyed',
     [
       svg.el('defs', {}, [
-        // The wash is measured from the top of the plate rather than from the track above it,
-        // so every coordinate the drawing declares falls inside the box it declares.
         marks.beamWash(0, sea.mid),
         wash('tr-deep', [sea.mid - 46, ZERO], 'wash-stop', [[0, 0.18], [1, 0.02]]),
         svg.el('clipPath', { id: 'tr-sky' }, [svg.el('path', { class: 'tm-sky', d: first.sky })])

@@ -22,7 +22,6 @@ class Mint implements Piece {
   constructor(type: string) { this.type = type }
 }
 
-/** One section of a page as the renderer hands it over, which is a heading and a paragraph. */
 const section = (title: string): Piece[] => [
   Object.assign(new Mint('heading_open'), { content: '' }),
   Object.assign(new Mint('inline'), { content: title }),
@@ -32,7 +31,6 @@ const section = (title: string): Piece[] => [
   Object.assign(new Mint('paragraph_close'), { content: '' })
 ]
 
-/** The rule run over one page's tokens, which hands back the tokens it left behind. */
 function walked(relativePath: string, tokens: Piece[]): Piece[] {
   const rules: ((state: unknown) => boolean)[] = []
   const md = { core: { ruler: { push: (_: string, rule: (given: unknown) => boolean) => rules.push(rule) } } }
@@ -41,7 +39,6 @@ function walked(relativePath: string, tokens: Piece[]): Piece[] {
   return tokens
 }
 
-/** Where in a page's tokens the drawing ended up, counted from the heading it was placed after. */
 const drawnAt = (tokens: Piece[]): number =>
   tokens.findIndex(token => token.content.startsWith(`<${FIGURE}`))
 

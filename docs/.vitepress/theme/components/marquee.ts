@@ -9,17 +9,14 @@ import { StripKey }                       from './strip-key.ts'
 /** Drawn once, because the layout renders on every route change and the plate never varies. */
 const strip = heroStrip()
 
-/** Writes one value onto a mark, where a number takes the drawing's own rounding. */
 const set = (node: Element | undefined | null, name: string, value: number | string): void =>
   node?.setAttribute(name, typeof value === 'number' ? fmt(value) : value)
 
-/** Every mark of one name on the plate, gathered once since nothing adds or removes one. */
 const all = <T extends Element>(face: Element, mark: string): T[] =>
   [...face.querySelectorAll<T>(mark)]
 
 const one = (face: Element, mark: string): Element | null => face.querySelector(mark)
 
-/** What writes the water, the beam crossing above it, and the cone the gauge reads down. */
 function writingScene(face: Element): (frame: Frame) => void {
   const beam   = one(face, '.tm-beam')
   const body   = one(face, '.tm-body')
@@ -50,7 +47,6 @@ function writingScene(face: Element): (frame: Frame) => void {
   }
 }
 
-/** What writes each place its leg, the pin at its reading, and the beads it ran out. */
 function writingPlaces(face: Element): (frame: Frame) => void {
   const beads  = all(face, '.tm-bead')
   const halos  = all(face, '.tm-halo')
@@ -77,7 +73,6 @@ function writingPlaces(face: Element): (frame: Frame) => void {
   }
 }
 
-/** What writes the three lengths called out beside the dock. */
 function writingCallout(face: Element): (frame: Frame) => void {
   const above   = one(face, '.tm-above')
   const aboveAt = one(face, '.tm-above-at')

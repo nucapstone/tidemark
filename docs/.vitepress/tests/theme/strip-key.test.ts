@@ -39,7 +39,6 @@ describe('the key', () => {
   })
 })
 
-/** Every key class one component names, which two components must never share. */
 const keyClasses = (from: string): Set<string> =>
   new Set([...readFileSync(new URL(from, import.meta.url), 'utf8').matchAll(/tm-[a-z-]*key[a-z-]*/gu)]
     .map(([found]) => found))

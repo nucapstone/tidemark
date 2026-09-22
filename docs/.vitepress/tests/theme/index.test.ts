@@ -10,7 +10,6 @@ import theme        from '../../theme/index.ts'
 // proves the real one loads and this suite pins what the theme adds to it.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
 
-/** The page VitePress would be rendering, which the closing slot reads off the frontmatter. */
 const open = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown>, relativePath: '' }))
 
 vi.mock('vitepress', () => ({
@@ -24,7 +23,6 @@ vi.mock('vitepress', () => ({
 const slots = (): Record<string, () => VNode> =>
   (theme.Layout() as VNode & { children: Record<string, () => VNode> }).children
 
-/** The figure component the theme registers, rendered for one drawing's name. */
 function registered(name: string): VNode | null {
   let held: { setup: (props: { name: string }) => () => VNode | null } | undefined
   theme.enhanceApp!({

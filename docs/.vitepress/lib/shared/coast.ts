@@ -6,7 +6,6 @@ import * as recorder from './recorder.ts'
 import * as gauges   from './stations.ts'
 import * as svg      from './svg.ts'
 
-/** The plate the map is drawn on, and how much room a pin needs outside the outermost gauge. */
 export interface Chart {
   height : number
   inset  : number
@@ -29,7 +28,6 @@ export const COASTLINE: readonly (readonly svg.Point[])[] = coastline as unknown
 // than crowding a band across its middle.
 export const CHART: Chart = { height: 494, inset: 14, margin: 26, width: 720 }
 
-/** The clip the shore is drawn inside, so the state runs to the plate's edge and no further. */
 const PLATE = 'tm-coast-plate'
 
 /**
@@ -76,17 +74,14 @@ const kindOf = (site: readonly gauges.Station[]): gauges.Mark => {
  */
 const CROWDED = 8
 
-/** How far a crowded pin moves off its own position, which its leader then runs back along. */
 const FANNED = 10
 
-/** One site's pin, at the point the map draws it beside the point it stands for. */
 interface Placed {
   drawn  : svg.Point
   site   : readonly gauges.Station[]
   stands : svg.Point
 }
 
-/** The sites whose seats would cover one another, gathered so the map can fan them apart. */
 function crowds(at: readonly svg.Point[]): number[][] {
   const near  = (one: number, other: number): boolean =>
     Math.hypot(at[one]![0] - at[other]![0], at[one]![1] - at[other]![1]) <= CROWDED
@@ -195,8 +190,6 @@ export function coastChart(given: readonly gauges.Station[] = gauges.STATIONS, s
       svg.el('defs', {}, [
         svg.el('clipPath', { id: PLATE }, [svg.el('rect', { height: spec.height, width: spec.width, x: 0, y: 0 })])
       ]),
-      // A chart tones the water and leaves the land as paper, which is the way round
-      // that puts the gauges on the edge a reader is looking for.
       svg.el('g', { class: 'tm-shore', 'clip-path': `url(#${PLATE})` }, [
         svg.el('rect', { class: 'tm-coast-sea', height: spec.height, width: spec.width, x: 0, y: 0 }),
         svg.el('path', { class: 'tm-coast-land', d: shore, 'fill-rule': 'evenodd' }),
@@ -234,7 +227,6 @@ export const keyMark = (mark: gauges.Mark): string => svg.el('svg', {
   stand(mark, [9, 9])
 ])
 
-/** What the map gives a caller, which is where one gauge sits and how a shape is traced. */
 export interface Mapping {
   place : (station: Pick<gauges.Station, 'latitude' | 'longitude'>) => svg.Point
   trace : (shape: GeoPermissibleObjects) => string

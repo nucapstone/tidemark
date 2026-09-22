@@ -8,7 +8,6 @@ import { pagesDir } from '../../lib/shared/paths.ts'
 
 const pages = pagesDir(import.meta.url)
 
-/** Every drawing the site's own pages embed, as the source each Markdown image names. */
 const sources = fs
   .readdirSync(pages, { encoding: 'utf8', recursive: true })
   .filter(name => name.endsWith('.md'))

@@ -9,10 +9,9 @@ vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 
 const slots = { default: () => 'the words' }
 
-/** How long a card holds open, which is the time a pointer has to reach it. */
+/** Milliseconds a card stays up after the pointer leaves. */
 const SHUT = 300
 
-/** Drives the component the way Vue would, with the term a page marked. */
 const mounted = (term: string) => drive(GlossaryTerm, { term }, { slots })
 
 const panelOf = (drawn: Rendered): Rendered | undefined =>

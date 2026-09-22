@@ -3,10 +3,8 @@ import * as paint    from './paint.ts'
 import * as recorder from './recorder.ts'
 import * as svg      from './svg.ts'
 
-/** How far above the scene the craft sits, which both the wide view and the satellite's own frame read. */
 const RISE = 56
 
-/** Which source a mark belongs to, so a framed detail can fade everything else. */
 const role = (name: paint.Focus) => ({ 'data-role': name })
 
 /**
@@ -38,8 +36,6 @@ export function coastSection(focus?: paint.Focus, coast: recorder.Coast = record
       svg.el('path', { class: paint.of('datum'), d: `M40 ${svg.fmt(coast.datum)} H960` }),
       fade!,
       svg.el('g', role('gauge'), [built!, cone!]),
-      // The sensor is what both the gauge's own reading and its installed height are about,
-      // so it carries a role of its own rather than dimming with the pier in either frame.
       svg.el('g', { 'data-role': 'sensor' }, [sensor!]),
       svg.el('g', role('satellite'), [marks.craft(orbit)]),
       svg.el('g', role('satellite'), marks.dimension(470, coast.datum, sea(470))),
@@ -54,7 +50,6 @@ export function coastSection(focus?: paint.Focus, coast: recorder.Coast = record
   ], spec)
 }
 
-/** Where each source's number sits, and the mark it points at. */
 const pins = (coast: recorder.Coast, near: number): Record<paint.Focus, readonly [svg.Point, svg.Point]> => ({
   gauge     : [[coast.sensor - 44, coast.deck + 20], [coast.sensor - 7, coast.deck + 28]],
   height    : [[coast.sensor + 156, 292], [coast.sensor + 96, 292]],
@@ -62,10 +57,8 @@ const pins = (coast: recorder.Coast, near: number): Record<paint.Focus, readonly
   water     : [[(near + coast.sensor) / 2, 318], [(near + coast.sensor) / 2, 292]]
 })
 
-/** A crop of the scene, which is the origin and the span its own viewBox takes. */
 type Crop = svg.Box
 
-/** How much paper a frame leaves around the marks it is cut for. */
 const MARGIN = 26
 
 /**
@@ -91,7 +84,6 @@ const covers = (coast: recorder.Coast, sea: (x: number) => number): Record<paint
   }
 }
 
-/** The crop a set of points falls inside, with the paper every frame leaves around them. */
 const around = (points: readonly svg.Point[]): Crop => {
   const xs          = points.map(([x]) => x)
   const ys          = points.map(([, y]) => y)
@@ -99,14 +91,12 @@ const around = (points: readonly svg.Point[]): Crop => {
   return [left, top, Math.max(...xs) + MARGIN - left, Math.max(...ys) + MARGIN - top]
 }
 
-/** That crop grown about its own center until it takes the shape and the closest cut a frame allows. */
 const shaped = ([left, top, across, down]: Crop, spec: recorder.Plate): Crop => {
   const wide = Math.max(across, down * FRAME.shape, spec.width / FRAME.closest)
   const tall = wide / FRAME.shape
   return [left - (wide - across) / 2, top - (tall - down) / 2, wide, tall]
 }
 
-/** That crop held inside the plate it is cut from, moved off an edge it runs over. */
 const held = ([left, top, across, down]: Crop, spec: recorder.Plate): Crop => {
   const fit          = Math.min(1, spec.width / across, spec.height / down)
   const [wide, tall] = [across * fit, down * fit]
@@ -144,7 +134,6 @@ export function measurementChain(coast: recorder.Coast = recorder.COAST): string
   const [column, offset]  = [506, 44]
   const orbit             = [250, 60] as svg.Point
   const sensor            = 392
-  // The water runs the width of the plate, so the pier stands over it rather than past its edge.
   const [shore, edge]     = [52, spec.width]
   const sea               = (x: number) => water + 4 * Math.sin(recorder.TAU * x / 110)
   const surface           = svg.range(shore, edge, 4).map(x => [x, sea(x)] as svg.Point)

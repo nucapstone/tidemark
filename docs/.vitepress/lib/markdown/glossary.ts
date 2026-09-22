@@ -4,13 +4,10 @@ import { GLOSSARY } from '../glossary/entries.ts'
 import { phrases }  from '../glossary/phrases.ts'
 import * as tokens  from './tokens.ts'
 
-/** The class the theme paints on a word the glossary explains. */
 export const TERM_MARK = 'tm-term'
 
-/** The token this rule mints, which its own renderer turns into the component. */
 const TERM = 'tidemark_term'
 
-/** Where the page records which entries it has already explained. */
 const SHOWN = 'tidemarkTermsShown'
 
 /**

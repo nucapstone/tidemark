@@ -20,13 +20,11 @@ import { marquee }      from './components/marquee.ts'
 import { opening }      from './components/openings.ts'
 import { MARKS }        from './marks.ts'
 
-/** The drawing a page closes on, which most pages leave unset. */
 const closes = () => {
   const { frontmatter, page } = useData()
   return opening(frontmatter.value[CLOSING_KEY], page.value.relativePath)
 }
 
-/** A drawing a page carries inside one of its sections, named by the rule that placed it. */
 const figure = defineComponent({
   props : { name: { required: true, type: String } },
   setup : props => () => opening(props.name)

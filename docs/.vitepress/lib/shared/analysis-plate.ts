@@ -10,30 +10,22 @@ import * as svg      from './svg.ts'
  */
 const TURN = [0, 0.6, 0.9, 1] as const
 
-/** Past which offset a stop takes the color of the step the run reaches. */
 const ARRIVED = 0.75
 
-/** How wide an arc a run takes at each corner it turns. */
 const BEND = 7
 
-/** The bar a run lays on the border it leaves from and lands on, wider than the run itself. */
 const SILL = 9
 
-/** How far the waterline stops short of the row it marks, on each side. */
 const MARGIN = 11
 
-/** How round the wash behind a step is, softer than the box standing in it. */
 const TINT = 8
 
-/** The two groups the lighting writes into, named here so the markup and the lighting agree. */
 export const WASH = 'tm-dag-wash'
 export const OVER = 'tm-dag-over'
 
-/** Where a run leaves its step and where it lands, read by the gradient and the bars alike. */
 const ends = (run: runs.Run): readonly [svg.Point, svg.Point] =>
   [run.points[0]!, run.points.at(-1)!]
 
-/** The ground a step claims beyond its own border, which the reach and the tint share. */
 const haloed = (seat: analysis.Seat): Record<string, number> => ({
   height : seat.h + analysis.HALO * 2,
   width  : seat.w + analysis.HALO * 2,
@@ -57,10 +49,8 @@ const gradient = (id: string, run: runs.Run, from: analysis.Mark, to: analysis.M
   })))
 }
 
-/** The gradient one run is painted from, named once so the run and its definition agree. */
 const gradientOf = (index: number): string => `tm-dag-g${index}`
 
-/** The bar a run lays where it leaves a step and where it lands on one. */
 const sill = (at: Record<string, string>, x: number, y: number, mark: analysis.Mark): string =>
   svg.el('path', {
     ...at,
@@ -69,7 +59,6 @@ const sill = (at: Record<string, string>, x: number, y: number, mark: analysis.M
     stroke : analysis.ink(mark)
   })
 
-/** Every run drawn, as its body and the bar it lays at each end. */
 const drawRuns = (drawn: readonly runs.Run[], mark: (name: string) => analysis.Mark): string[] =>
   drawn.flatMap((run, index) => {
     const at           = { 'data-from': run.from, 'data-to': run.to }

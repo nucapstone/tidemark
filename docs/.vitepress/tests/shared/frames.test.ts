@@ -5,7 +5,6 @@ import { SEA }            from '../../lib/shared/recorder.ts'
 import type { Frame }     from '../../lib/shared/strip.ts'
 import { range }          from '../../lib/shared/svg.ts'
 
-/** A clock a test turns by hand, standing in for the one the browser keeps. */
 function ticking(): {
   cancelled : number[]
   frames    : Frame[]

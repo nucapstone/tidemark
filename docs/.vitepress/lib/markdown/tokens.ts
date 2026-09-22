@@ -23,7 +23,6 @@ export interface Piece {
 /** How markdown-it hands a rule the constructor for the tokens it mints. */
 export type Mint<T> = new (type: string, tag: string, nesting: 0 | 1 | -1) => T
 
-/** Where a rule declines to touch the text it was offered. */
 export const KEEP = null
 
 /**
@@ -122,7 +121,6 @@ export function replaceText<T extends Piece>(
 const text = <T extends Piece>(content: string, level: number, mint: Mint<T>): T =>
   Object.assign(new mint('text', '', 0), { content, level })
 
-/** One run of text, cut into the pieces each match asks for and the text between them. */
 function divide<T extends Piece>(
   run     : T,
   mint    : Mint<T>,

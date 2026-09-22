@@ -14,7 +14,6 @@ export interface Declared {
   reads   : string[]
 }
 
-/** One attribute a selector matches on, beside whatever it matches against. */
 export interface Matched {
   name  : string
   value : string | undefined
@@ -80,15 +79,12 @@ function declaredBy(setting: Declaration): Declared {
   }
 }
 
-/** Every class any of a sheet's selectors names. */
 export const classesIn = (css: string): Set<string> =>
   new Set(styled(css).flatMap(rule => rule.selectors.flatMap(classesOf)))
 
-/** Every attribute any of a sheet's selectors matches on. */
 export const attributesIn = (css: string): Matched[] =>
   styled(css).flatMap(rule => rule.selectors.flatMap(matchedBy))
 
-/** Every custom property any of a sheet's rules reads. */
 export const readsIn = (css: string): Set<string> =>
   new Set(styled(css).flatMap(rule => settingsIn(rule).flatMap(setting => declaredBy(setting).reads)))
 

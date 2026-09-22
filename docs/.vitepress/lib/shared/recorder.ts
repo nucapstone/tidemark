@@ -2,7 +2,6 @@ import { type Swath }    from './marks.ts'
 import { type Mark, of } from './paint.ts'
 import * as svg          from './svg.ts'
 
-/** The coast in section, from which both the wide scene and each framed detail are cut. */
 export interface Coast extends Swath {
   apex      : number
   datum     : number
@@ -12,7 +11,6 @@ export interface Coast extends Swath {
   standoff  : number
 }
 
-/** The plate a drawing is laid out on, and the ladder of ticks its rails carry. */
 export interface Plate {
   height : number
   inset  : number
@@ -60,7 +58,6 @@ export const PLATE: Plate = {
   width  : 960
 }
 
-/** The two plates the wider drawings stand on, each a variation of the one above. */
 export const SECTION: Plate = { ...PLATE, height: 410 }
 
 export const CHAIN: Plate = { ...PLATE, height: 660, width: 600 }
@@ -136,7 +133,6 @@ export function passesAt(sea: Sea = SEA): number[] {
   return svg.range(0, sea.passes - 1, 1).map(index => sea.offset + index * spacing(sea))
 }
 
-/** Where the pulse has reached, which begins again every crossing. */
 export const sweptTo = (time: number, sea: Sea = SEA): number =>
   (time / sea.sweep - Math.floor(time / sea.sweep)) * sea.span
 
@@ -167,7 +163,6 @@ export function plate(
   }, [`\n${children.filter(Boolean).join('\n')}\n`])
 }
 
-/** The rail at each edge of a plate, which every drawing on one carries. */
 export const railPair = (spec: { height: number, inset: number, width: number }): string =>
   svg.el('path', {
     class : of('rail'),
@@ -176,7 +171,6 @@ export const railPair = (spec: { height: number, inset: number, width: number })
   })
 
 
-/** The shore and the sea floor as one profile, so the ground never floats over the water. */
 export function shoreline(coast: Coast = COAST): svg.Point[] {
   const [edge, toe] = [coast.shoreline + 44, coast.shoreline]
   return [
@@ -194,7 +188,6 @@ export function shoreline(coast: Coast = COAST): svg.Point[] {
  */
 export const spacing = (sea: Sea = SEA): number => (sea.sensor - sea.offset) / (sea.passes - 1)
 
-/** The same ladder stood on end, which is the only honest axis on a drawing of a coast. */
 export function staff(x: number, top: number, zero: number, spec: Plate = PLATE): string[] {
   return [
     svg.el('path', { class: of('rail'), d: `M${svg.fmt(x)} ${svg.fmt(top)} V${svg.fmt(zero + 26)}` }),

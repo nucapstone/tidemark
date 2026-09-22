@@ -1,14 +1,12 @@
 import * as analysis from './analysis.ts'
 import * as svg      from './svg.ts'
 
-/** One run from the step it leaves to the step it reaches, as the corners it turns. */
 export interface Run {
   from   : string
   points : svg.Point[]
   to     : string
 }
 
-/** How much room a run is given while a column is being found for it. */
 export interface Room {
   clear   : readonly number[]
   closer  : number
@@ -34,17 +32,13 @@ export const ROOM: Room = {
   reach   : 4
 }
 
-/** How far above a step a run spanning more than one layer levels off. */
 const LEVEL = 13
 
-/** How far apart two runs sharing one channel stay along it. */
 const APART = 18
 
-/** A list of runs put in the order they meet a border, left to right. */
 const along = (list: analysis.Edge[], reach: (run: analysis.Edge) => number): analysis.Edge[] =>
   list.toSorted((one, two) => reach(one) - reach(two))
 
-/** Which step a run meets on each side, which is what its port is measured from. */
 const met = (run: analysis.Edge, side: 'in' | 'out'): string => side === 'out' ? run.from : run.to
 
 /**

@@ -10,10 +10,8 @@ import { pagesDir }               from '../../lib/shared/paths.ts'
 import { SECTIONS }               from '../../lib/shared/registries.ts'
 import { test }                   from '../common/checkout.ts'
 
-/** One page of a section as the checkout writes it, a first-level heading and nothing else. */
 const titled = (title: string): string => `# ${title}\n`
 
-/** The pages one section's group lists, in the order the sidebar lists them. */
 const listed = (built: DefaultTheme.SidebarMulti, route: string): (string | undefined)[] => {
   const group = built[route]!
   const items = Array.isArray(group) ? group : group.items

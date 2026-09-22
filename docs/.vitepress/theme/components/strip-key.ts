@@ -2,7 +2,6 @@ import { type VNode, h } from 'vue'
 
 import * as paint from '../../lib/shared/paint.ts'
 
-/** What each mark on the strip stands for, since the drawing itself carries no words. */
 export const READINGS: readonly {
   letter : string
   mark   : paint.Swatch
@@ -46,7 +45,6 @@ export const READINGS: readonly {
   }
 ]
 
-/** One entry of the key, which is the mark itself beside the words for what it records. */
 const entry = (reading: (typeof READINGS)[number]): VNode => h('div', { class: 'tm-key' }, [
   h('i', { class: 'tm-key-mark', innerHTML: paint.key(reading.mark) }),
   h('p', { class: 'tm-key-head' }, [

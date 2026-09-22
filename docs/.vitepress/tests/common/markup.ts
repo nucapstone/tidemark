@@ -23,7 +23,6 @@ export const classesOf = (node: ElementNode): string[] =>
 export const carrying = (held: readonly Held[], named: string, value: string): Held =>
   held.find(one => attributeOf(one.node, named) === value)!
 
-/** Whether an element under the `inner` class descends from one under the `outer` class. */
 export const nested = (markup: string, outer: string, inner: string): boolean =>
   elementsIn(markup).some(one => classesOf(one.node).includes(inner)
     && one.above.some(above => classesOf(above).includes(outer)))

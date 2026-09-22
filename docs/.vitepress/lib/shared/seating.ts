@@ -1,4 +1,3 @@
-/** A rectangle as the browser measures one, carrying only what a seat is worked out from. */
 export interface Rect {
   bottom : number
   height : number
@@ -7,20 +6,17 @@ export interface Rect {
   width  : number
 }
 
-/** How much room the window gives a panel. */
 export interface Room {
   height : number
   width  : number
 }
 
-/** Where a panel sits against the window, and which side of its mark it opens on. */
 export interface Seat {
   above : boolean
   left  : number
   top   : number
 }
 
-/** How far a panel stands off the mark it belongs to, and off the edge of the window. */
 const GAP  = 8
 const EDGE = 12
 

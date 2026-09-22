@@ -5,13 +5,11 @@ import { SEA, passesAt, surfaceAt, sweptTo } from '../../lib/shared/recorder.ts'
 import { type Frame, type Reading, frameAt, readings } from '../../lib/shared/strip.ts'
 import { range } from '../../lib/shared/svg.ts'
 
-/** How far the water moves over a stretch of the strip across a few seconds. */
 const swingAcross = (from: number, to: number): number => {
   const heights = range(from, to, 8).flatMap(x => range(0, 6, 0.5).map(time => surfaceAt(x, time)))
   return Math.max(...heights) - Math.min(...heights)
 }
 
-/** Every frame of one whole crossing, with the readings carried between them. */
 const crossing = (spans = 1): Frame[] => {
   const held: Reading[] = readings()
   let was = 0
@@ -22,7 +20,6 @@ const crossing = (spans = 1): Frame[] => {
   })
 }
 
-/** How far each value sits from the one before it. */
 const jumpsIn = (values: readonly number[]): number[] =>
   values.slice(1).map((value, index) => Math.abs(value - values[index]!))
 

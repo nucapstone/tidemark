@@ -1,13 +1,12 @@
 import { type Frame, type Reading, frameAt, readings } from './strip.ts'
 import * as recorder                                    from './recorder.ts'
 
-/** What the strip reads off the browser, kept to a shape a test can supply. */
 export interface View {
   cancelAnimationFrame  : (handle: number) => void
   requestAnimationFrame : (run: (now: number) => void) => number
 }
 
-/** How much of a stall the clock absorbs rather than skipping the drawing forward. */
+/** The most seconds of a stall the clock carries into one frame. */
 const STALL = 0.05
 
 /**

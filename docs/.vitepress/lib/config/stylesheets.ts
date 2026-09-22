@@ -1,10 +1,8 @@
 import { paletteCss } from '../shared/palette.ts'
 import { themedCss }  from '../shared/paint.ts'
 
-/** What the recorder's sheet carries, meaning every mark each drawing paints from. */
 export const recorderSheet = (): string => themedCss()
 
-/** Each sheet a page reads by importing its virtual module rather than a file. */
 const SHEETS: Readonly<Record<string, () => string>> = {
   'virtual:tidemark-palette.css'  : paletteCss,
   'virtual:tidemark-recorder.css' : recorderSheet

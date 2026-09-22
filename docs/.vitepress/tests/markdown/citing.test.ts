@@ -3,7 +3,6 @@ import { describe, expect, it }  from 'vitest'
 
 import { citeMark } from '../../lib/markdown/citing.ts'
 
-/** A renderer that keeps whatever rule the mark installs, which is all this rule touches. */
 function renderer(): MarkdownRenderer {
   return { renderer: { rules: {} } } as unknown as MarkdownRenderer
 }
@@ -11,7 +10,6 @@ function renderer(): MarkdownRenderer {
 /** One reference as markdown-it-footnote hands it to the caption rule. */
 const reference = (id: number, subId: number): unknown => [{ meta: { id, subId } }]
 
-/** What a page prints for one reference to a study. */
 function printed(id: number, subId: number): string {
   const md = renderer()
   citeMark(md)

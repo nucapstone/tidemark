@@ -2,24 +2,19 @@ import { describe, expect, it } from 'vitest'
 
 import { DEPTHS, type View, contourAt, contoursAt, driving, inkAt } from '../../lib/shared/contours.ts'
 
-/** Every depth one contour reaches, which is what has to stay on the plate. */
 const depths = (path: string): number[] =>
   [...path.matchAll(/[ML][\d.]+ ([\d.]+)/gu)].map(([, y]) => Number(y))
 
-/** Where one contour sits on average, which its own rise and fall moves. */
 const middle = (path: string): number =>
   depths(path).reduce((sum, y) => sum + y, 0) / depths(path).length
 
-/** Where one contour sits at its own left edge, which is what a roll or a scroll moves. */
 const startsAt = (path: string): number => Number(/^M[\d.]+ ([\d.]+)/u.exec(path)![1])
 
-/** Every crest one contour shows, which a surface built from several runs varies in height. */
 const crestsOf = (path: string): number[] => {
   const ys = depths(path)
   return ys.filter((y, step) => step > 0 && step < ys.length - 1 && y < ys[step - 1]! && y <= ys[step + 1]!)
 }
 
-/** The furthest one line has moved between two points in the scroll. */
 const moved = (index: number, from: number, to: number): number => {
   const other = depths(contourAt(index, to, 0))
   return Math.max(...depths(contourAt(index, from, 0)).map((y, step) => Math.abs(y - other[step]!)))
@@ -112,7 +107,6 @@ describe('what the scroll does to the water', () => {
 /** How many windows of scrolling open the set as far apart as it goes, as the module holds it. */
 const RUN = 1.6
 
-/** A window the driver can read, which hands back every frame it was asked for. */
 function viewing(): View & { frames: ((now: number) => void)[], listeners: Map<string, () => void> } {
   const frames: ((now: number) => void)[] = []
   const listeners = new Map<string, () => void>()

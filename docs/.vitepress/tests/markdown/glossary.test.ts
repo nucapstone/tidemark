@@ -26,7 +26,6 @@ const inline = (...children: Piece[]): Piece => Object.assign(new Mint('inline')
 
 const of = (type: string): Piece => new Mint(type)
 
-/** The smallest renderer the rule reads, plus the one output rule it registers. */
 function site(): { render: (token: Piece) => string, walk: (tokens: Piece[]) => Piece[] } {
   const rules: ((state: unknown) => boolean)[] = []
   const output: Record<string, (tokens: Piece[], index: number) => string> = {}

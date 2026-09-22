@@ -3,11 +3,8 @@
  * the vocabulary without leaving the sentence they are in.
  */
 export interface Entry {
-  /** Every other spelling and inflection a page may write, matched exactly as given. */
   aliases?   : readonly string[]
-  /** What the word means, in the plainest words that stay accurate. */
   definition : string
-  /** The page that treats the word at length, where the site has one. */
   href?      : string
   /**
    * The body that defines the word or operates the thing it names, for a term

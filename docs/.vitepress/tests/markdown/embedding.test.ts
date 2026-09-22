@@ -5,11 +5,9 @@ import { embedDrawings } from '../../lib/markdown/embedding.ts'
 import { nested }        from '../common/markup.ts'
 import { PLATE_MARK }    from '../../lib/shared/paint.ts'
 
-/** What the renderer hands the rule, of which the rule reads the source and the alt text. */
 const token = (src: string | null, alt: string) =>
   ({ attrGet: (name: string) => (name === 'src' ? src : null), content: alt })
 
-/** The image rule the site installs, beside what the rule it wrapped was handed. */
 function installed(): { fellBack: string[], render: (src: string | null, alt: string) => string } {
   const fellBack: string[] = []
   const md = {

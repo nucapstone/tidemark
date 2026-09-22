@@ -2,7 +2,6 @@ import type { MarkdownRenderer } from 'vitepress'
 
 import { FIGURE, PLACED } from '../config/placements.ts'
 
-/** Where in a page's tokens one section's prose ends, which is its last token before the next. */
 const closes = (tokens: readonly { type: string }[], opens: number): number => {
   const next = tokens.findIndex((token, index) => index > opens && token.type === 'heading_open')
   return next === -1 ? tokens.length : next

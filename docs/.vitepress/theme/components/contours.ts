@@ -2,7 +2,6 @@ import { type VNode, defineComponent, h, onMounted, onUnmounted, ref } from 'vue
 
 import * as contours from '../../lib/shared/contours.ts'
 
-/** One contour as the backdrop draws it, in the tone its own depth carries. */
 const line = (d: string, index: number): VNode => {
   const ink = contours.inkAt(index)
   return h('path', {

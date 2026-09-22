@@ -32,10 +32,8 @@ const SAID: Readonly<Record<Focus, Omit<Source, 'page'>>> = {
   }
 }
 
-/** The page that sets all four sources side by side, which each source's own page is read against. */
 export const ALL_SOURCES = 'errors'
 
-/** The four in the order the drawing numbers them, each with the page it opens. */
 export const SOURCES: readonly Source[] = FOCUSES.map(focus => ({
   page  : pageRoute('related-work', focus),
   says  : SAID[focus].says,
@@ -53,5 +51,4 @@ export const SOURCES: readonly Source[] = FOCUSES.map(focus => ({
 export const besides = (page?: string): readonly Source[] =>
   SOURCES.filter(source => `${source.page.slice(1)}.md` !== page)
 
-/** Which number a source carries, which is its place in that same order. */
 export const numbered = (source: Source): number => SOURCES.indexOf(source) + 1

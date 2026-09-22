@@ -12,7 +12,6 @@ import { through }  from '../common/mounting.ts'
 const classes = (drawn: VNode): string[] =>
   through(drawn).map(node => String((node.props as { class?: string } | null)?.class ?? ''))
 
-/** Every plain run of words the drawing carries, wherever it sits among the nodes. */
 function words(drawn: VNode): string {
   const said: string[] = []
   const read = (node: unknown): void => {

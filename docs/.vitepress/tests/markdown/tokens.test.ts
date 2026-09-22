@@ -23,7 +23,6 @@ const shout = (found: RegExpExecArray): Piece[] =>
 
 const pattern = (): RegExp => bounded('pass')
 
-/** A caller that lets the first match through untouched and rewrites every one after it. */
 function afterTheFirst(): (found: RegExpExecArray) => Piece[] | null {
   let seen = 0
   return found => (seen++ === 0 ? KEEP : shout(found))

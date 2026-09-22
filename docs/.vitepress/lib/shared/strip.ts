@@ -2,21 +2,20 @@ import * as marks    from './marks.ts'
 import * as recorder from './recorder.ts'
 import * as svg      from './svg.ts'
 
-/** How long a reading takes to settle onto the height it was just taken at. */
+/** Seconds a reading takes to settle onto the height it was just taken at. */
 const SETTLE = 0.7
 
-/** How long the halo stands after a reading is taken. */
+/** Seconds the halo stands after a reading is taken. */
 const HALO = 0.9
 
-/** How far a crossing carries along the surface either way, and how long it takes to go. */
+/** Seconds a crossing takes to run out, and how far it carries either way. */
 const RIPPLE = 1.5
 const SPREAD = 88
 const STEPS  = [0, 0.34, 0.68] as const
 
-/** How many beads one crossing runs out, which is a pair for each step of it. */
 export const BEADS = STEPS.length * 2
 
-/** How the pair at the gauge arrives, how long it stands, and how long it takes to go. */
+/** Seconds the pair at the gauge takes to arrive, to stand, and to fade. */
 const RISE = 0.34
 const HOLD = 2.3
 const FADE = 2.6
@@ -24,32 +23,26 @@ const FADE = 2.6
 /** How far apart two samples of the surface stand, which is under a pixel at this scale. */
 const SAMPLE = 4
 
-/** Where the datum runs, the deck the sensor hangs from, and the height it reads from. */
 export const ZERO = 262
 export const DECK = 62
 export const FACE = DECK + 21
 
-/** How far the pair of swaths opens, and how high above the plate the track runs. */
 const SWATH = { nadir: 30, reach: 132 }
 const APEX  = -150
 
-/** How far the beam takes to come on at one edge of the plate and go off at the other. */
 const ONSET = 80
 
 /** How far a ruled line is held off the end it points at, which is the arrowhead's own length. */
 const HELD = 7
 
-/** How far the sum stands from the two lengths it is the sum of. */
 const BESIDE = 36
 
-/** What one place is holding, and the heights it is easing between. */
 export interface Reading {
   at   : number
   from : number
   to   : number
 }
 
-/** One bead of a crossing, running out along the surface it sits on. */
 interface Bead {
   cx    : number
   cy    : number
@@ -57,7 +50,6 @@ interface Bead {
   shown : number
 }
 
-/** One place's marks at one moment. */
 interface Pin {
   beads : readonly Bead[]
   halo  : number
@@ -66,7 +58,6 @@ interface Pin {
   y     : number
 }
 
-/** The two measured lengths as the pass and the gauge beneath it left them. */
 interface Chain {
   above   : string
   aboveAt : string
@@ -76,7 +67,6 @@ interface Chain {
   shown   : number
 }
 
-/** Everything the drawing shows at one moment, as the values each mark takes. */
 export interface Frame {
   body   : string
   chain  : Chain
@@ -99,13 +89,11 @@ const settle = (reading: Reading, time: number): number => held((time - reading.
 /** A curve that leaves and arrives at rest, which is what keeps a reading from snapping. */
 const glide = (u: number): number => u * u * (3 - 2 * u)
 
-/** A quicker curve that leaves at speed, which is the way a ripple runs out. */
 const easeOut = (u: number): number => 1 - (1 - held(u)) ** 4
 
 const heightOf = (reading: Reading, time: number): number =>
   reading.from + (reading.to - reading.from) * glide(settle(reading, time))
 
-/** How strongly the pair at the gauge shows, which arrives quickly and then goes slowly. */
 function envelope(age: number): number {
   if (age < 0) return 0
   if (age < RISE) return easeOut(age / RISE)
@@ -114,11 +102,9 @@ function envelope(age: number): number {
   return 0
 }
 
-/** Where the surface is sampled, reaching past both edges so no end shows a seam. */
 const across = (sea: recorder.Sea): number[] =>
   svg.range(-SAMPLE * 2, sea.span + SAMPLE * 2, SAMPLE)
 
-/** The surface as a run of points at one moment. */
 const profile = (time: number, sea: recorder.Sea): svg.Point[] =>
   across(sea).map(x => [x, recorder.surfaceAt(x, time, sea)] as svg.Point)
 
@@ -129,10 +115,8 @@ const profile = (time: number, sea: recorder.Sea): svg.Point[] =>
 export const columnAt = (sea: recorder.Sea = recorder.SEA): number =>
   sea.sensor + recorder.spacing(sea)
 
-/** Where the sum stands, beside the two lengths it adds together. */
 export const solveAt = (sea: recorder.Sea = recorder.SEA): number => columnAt(sea) + BESIDE
 
-/** What each place holds before the pass has reached it even once. */
 export function readings(sea: recorder.Sea = recorder.SEA): Reading[] {
   return recorder.passesAt(sea).map(x => {
     const seat = recorder.surfaceAt(x, 0, sea)
@@ -140,11 +124,9 @@ export function readings(sea: recorder.Sea = recorder.SEA): Reading[] {
   })
 }
 
-/** Whether the track went over a place between the frame before and this one. */
 const wentOver = (was: number, reach: number, x: number): boolean =>
   was <= reach ? was < x && x <= reach : x > was || x <= reach
 
-/** An arrowhead standing at one end of a ruled length, pointing along it. */
 export const arrow = (x: number, y: number, side: number): string =>
   `M${svg.fmt(x)} ${svg.fmt(y)} l-2.6 ${svg.fmt(side * 9)} h5.2 Z`
 
@@ -156,8 +138,6 @@ function beadsOf(x: number, age: number, time: number, sea: recorder.Sea): Bead[
   return STEPS.flatMap(step => {
     const run = held(held(age / RIPPLE) - step)
     return [-1, 1].map(side => {
-      // A bead stops at the edge of the plate rather than running off it, since the
-      // stretch of coast the strip draws ends there.
       const cx = Math.min(sea.span, Math.max(0, x + side * run * SPREAD))
       return {
         cx,
@@ -201,7 +181,6 @@ function pinAt(
   }
 }
 
-/** The two measured lengths, ruled off beside the dock and meeting at the water. */
 function chainOf(level: number, age: number, sea: recorder.Sea): Chain {
   const column = columnAt(sea)
   return {

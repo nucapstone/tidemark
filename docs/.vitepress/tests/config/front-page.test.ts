@@ -14,7 +14,6 @@ const { features, hero, layout } = frontPage() as {
   layout   : string
 }
 
-/** The heading a page opens on, which is the name a card pointing at it carries. */
 const titled = (link: string): string =>
   fs.readFileSync(path.join(pagesDir(import.meta.url), `${link}.md`), 'utf8')
     .split('\n')[0]!.replace(/^#\s*/u, '')

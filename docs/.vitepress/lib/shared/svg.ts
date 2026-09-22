@@ -59,7 +59,6 @@ export function range(from: number, to: number, step: number): number[] {
   return Array.from({ length: Math.max(count, 0) }, (_, index) => from + index * step)
 }
 
-/** A run of ticks as one path, since a line apiece is most of a drawing's weight. */
 export function ticks(at: readonly number[], from: number, reach: number, across = true): string {
   return at.map(value => across
     ? `M${fmt(value)} ${fmt(from)} v${fmt(reach)}`
@@ -70,7 +69,6 @@ export function trail(points: readonly Point[]): string {
   return points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${fmt(x)} ${fmt(y)}`).join(' ')
 }
 
-/** Reads the origin and the span out of an SVG's own viewBox. */
 export function viewBox(source: string): Box {
   const box = /viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/u.exec(source)
   if (!box) throw new Error('an SVG carries no viewBox to read its origin and span from')

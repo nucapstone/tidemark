@@ -5,7 +5,6 @@ export const FOCUSES = ['gauge', 'satellite', 'height', 'water'] as const
 
 export type Focus = (typeof FOCUSES)[number]
 
-/** Every stroke and fill a drawing may use, so a misspelled mark fails to compile. */
 const MARKS = {
   anchor          : (paint: Paint) => `fill: none; stroke: ${paint.stand}; stroke-width: 1.75; stroke-linecap: round`,
   arrow           : (paint: Paint) => `fill: ${paint.deep}; stroke: none`,
@@ -51,10 +50,8 @@ const MARKS = {
 
 export type Mark = keyof typeof MARKS
 
-/** Which marks a key may name, each drawn at swatch size from the very mark it stands for. */
 export type Swatch = 'above' | 'below' | 'pass' | 'place' | 'solve'
 
-/** What each slot is for, and the palette color each scheme resolves it to. */
 export const SLOTS = ['accent', 'deep', 'faint', 'ground', 'ink', 'leg', 'pulse',
   'sand', 'shore', 'solve', 'stand', 'trace'] as const
 
@@ -99,11 +96,9 @@ export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
  */
 export const PLATE_MARK = 'tr-plate'
 
-/** One rule set for every drawing, painted from whatever the caller resolves each slot to. */
 function recorderCss(paint: Paint, scope = '.tr'): string {
   const toned = { gauge: paint.stand, satellite: paint.accent } as const
 
-  // The rules a class alone cannot carry, which are the numeral, a tone, and what a detail fades.
   const structure: [string, string][] = [
     ...Object.entries(toned).flatMap(([tone, color]) => [
       [`-tone-${tone} .tr-dotted`, `stroke: ${color}`],
@@ -113,9 +108,7 @@ function recorderCss(paint: Paint, scope = '.tr'): string {
     ] as [string, string][]),
     ['-pip text', `fill: ${paint.deep}; font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle`],
     ['-focus [data-role]', 'opacity: 0.22'],
-    // The shore is the scene rather than any one source, so a detail cut close fades it behind what it is about.
     ['-focus .tr-land', 'opacity: 0.4'],
-    // A detail is cut close, so its strokes are held off the crop and drawn at the weight the scene draws them.
     ['-focus *', 'vector-effect: non-scaling-stroke'],
     ...FOCUSES.map(name => [`-focus-${name} [data-role="${name}"]`, 'opacity: 1'] as [string, string]),
     ...['gauge', 'height'].map(name =>
@@ -127,10 +120,8 @@ function recorderCss(paint: Paint, scope = '.tr'): string {
   ].map(([suffix, body]) => `${scope}${suffix} { ${body}; }`).join('\n')
 }
 
-/** The palette color one slot resolves to under a scheme. */
 const hue = (scheme: keyof typeof PAINTS, slot: Slot): string => PALETTE[PAINTS[scheme][slot]]
 
-/** The custom property one slot is declared under, which the theme sets per scheme. */
 const property = (slot: Slot): string => `--tr-${slot}`
 
 const resolved = (scheme: keyof typeof PAINTS): Paint =>
@@ -150,7 +141,6 @@ const resolved = (scheme: keyof typeof PAINTS): Paint =>
 function papered(drawing: string, head = ''): string {
   const mark                      = of('paper')
   const [left, top, across, down] = svg.viewBox(drawing)
-  // A framed detail carries its own origin, so the paper is laid where that frame starts.
   const shape = { height: down - 1, rx: 6, width: across - 1, x: left + 0.5, y: top + 0.5 }
   const paper = svg.el('rect', { class: mark, ...shape })
   const trim  = svg.el('clipPath', { id: mark }, [svg.el('rect', shape)])
@@ -176,14 +166,12 @@ export function embedded(drawing: string, label: string): string {
     : marked)
 }
 
-/** The pair of arrowheads a called-out length stands between, at swatch size. */
 const heads = (unknown: boolean): string[] =>
   ([[1, 1], [31, -1]] as const).map(([y, side]) => svg.el('path', {
     class : of(unknown ? 'arrow-unknown' : 'arrow'),
     d     : `M15 ${y} l-2.6 ${side * 9} h5.2 Z`
   }))
 
-/** One length called out, toned the way the drawing tones it. */
 const called = (tone: string): string =>
   svg.el('g', { class: `tr-tone-${tone}` },
     [svg.el('line', { class: of('dotted'), x1: 15, x2: 15, y1: 8, y2: 24 }), ...heads(false)])
@@ -258,5 +246,4 @@ export function themedCss(): string {
   ].join('\n')
 }
 
-/** How a drawing names a slot's color, which the theme resolves to the palette per scheme. */
 export const token = (slot: Slot): string => `var(${property(slot)})`

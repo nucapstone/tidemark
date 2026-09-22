@@ -3,7 +3,6 @@ import type { PageData } from 'vitepress'
 import { FOCUSES }     from '../shared/paint.ts'
 import { sectionPage } from '../shared/routes.ts'
 
-/** The drawings a page may carry, each drawn by the theme rather than written into the page. */
 export const OPENINGS = ['two-ways', 'identity', 'coast', 'graph', 'sources'] as const
 
 export type Opening = (typeof OPENINGS)[number]
@@ -21,7 +20,6 @@ export const CLOSES: Readonly<Record<string, Opening>> = Object.fromEntries(
   FOCUSES.map(focus => [sectionPage('related-work', focus), 'sources'])
 )
 
-/** The frontmatter key the theme reads to decide what a page closes on. */
 export const CLOSING_KEY = 'closing'
 
 /**

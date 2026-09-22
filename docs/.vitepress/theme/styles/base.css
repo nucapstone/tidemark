@@ -36,7 +36,6 @@
 
 .VPHome { position : relative; z-index : 1; }
 
-/* The wordmark leads the splash, with the tagline set close beneath it. */
 .VPHero .container {
   flex-direction : column;
   align-items    : center;
@@ -86,7 +85,6 @@
   justify-content : center;
 }
 
-/* The strip runs off both edges the way a recorder's tape does, past the column that holds it. */
 .tm-strip {
   background     : var(--vp-c-bg);
   margin         : 5rem 0 3.5rem;
@@ -215,7 +213,6 @@
 /* Two studies cited together read as one number without a gap between the marks. */
 .vp-doc .footnote-ref + .footnote-ref { margin-left : 0.18em; }
 
-/* The studies a page rests on, set apart from its prose and read as a list rather than as more of it. */
 .vp-doc .footnotes-sep {
   width      : 4rem;
   margin     : 3rem 0 0;
@@ -287,7 +284,6 @@
   box-shadow    : 0 0 0 2px var(--tm-term);
 }
 
-/* Three zones at three depths, meaning the word, what it means, and the page that treats it. */
 .tm-term-card {
   position      : fixed;
   z-index       : 100;
@@ -333,7 +329,6 @@
   content : ' \2192';
 }
 
-/* The body that defines a word, which leaves the site, so its mark leaves the line. */
 .tm-term-source::after {
   content : ' \2197';
 }
@@ -344,7 +339,6 @@
   text-underline-offset : 3px;
 }
 
-/* A drawing a page embeds sits on its own paper, drawn into the page so the theme paints it. */
 .vp-doc .tr-plate {
   display : block;
   margin  : 1.5rem auto;
@@ -356,7 +350,6 @@
   display : none;
 }
 
-/* A drawing a page opens on, above its own first heading. */
 .tm-opening {
   margin-bottom : 2.5rem;
 }
@@ -365,7 +358,6 @@
   margin-top : 0;
 }
 
-/* The line the splash turns on, with the two ways of reaching an elevation beneath it. */
 .tm-ask {
   font-family : var(--tm-font-display);
   font-size   : clamp(1.7rem, 4vw, 2.6rem);
@@ -418,7 +410,6 @@
   .tm-ways { grid-template-columns : minmax(0, 1fr); }
 }
 
-/* The three lengths the comparison rests on, set as the sum they make. */
 .tm-identity {
   display        : flex;
   flex-direction : column;
@@ -467,7 +458,6 @@
   font-size   : 1.2rem;
 }
 
-/* Each term is a column of its own, so the three labels line up however the words wrap. */
 .tm-terms > div {
   display        : flex;
   flex-direction : column;
@@ -500,7 +490,6 @@
   .tm-terms { grid-template-columns : minmax(0, 1fr); gap : 0.9rem; }
 }
 
-/* The front page opens on the two records the whole comparison rests on. */
 .tm-opening-strip {
   display        : flex;
   flex-direction : column;
@@ -715,7 +704,6 @@
   color          : var(--vp-c-text-3);
 }
 
-/* The card opens beside the gauge it is about, seated against the window so it stays on the screen. */
 .tm-station {
   position      : fixed;
   z-index       : 60;
@@ -800,7 +788,6 @@
 }
 
 
-/* A way into each page that takes one source in full, numbered as the drawing numbers them. */
 .tm-sources {
   display               : grid;
   grid-template-columns : repeat(auto-fit, minmax(9rem, 1fr));
@@ -849,10 +836,8 @@
   color     : var(--vp-c-text-2);
 }
 
-/* A drawing a page closes on stands away from the prose above it. */
 .tm-sources:not(.tm-opening .tm-sources) { margin-top : 2.5rem; }
 
-/* The opening the front page carries sits in the same column its prose does. */
 .tm-opening-strip > .tm-opening {
   max-width      : 54rem;
   margin-inline  : auto;
@@ -918,7 +903,6 @@
 
 .tm-dag-step { transition : opacity 200ms var(--tm-glide); }
 
-/* Reaching for a step holds what it touches and sets everything else back. */
 .tm-dag[data-lit="1"] .tm-dag-step[data-near="0"] { opacity : 0.2; }
 
 .tm-dag[data-lit="1"] .tm-dag-run[data-near="0"],
@@ -934,7 +918,6 @@
   to { stroke-dashoffset : -24; }
 }
 
-/* The step a reader is actually on. */
 .tm-dag-step[data-on="1"] .tm-dag-box {
   stroke       : var(--vp-c-text-2);
   stroke-width : 2;

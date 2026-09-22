@@ -35,7 +35,6 @@ const GROUNDS = [
 
 const NON_TEXT = 3
 
-/** A flat sea, since a beam's shape follows from where the water is rather than from its wave. */
 const water = (): number => 300
 
 /** Whether one coordinate falls outside its side of the box, allowing a unit for a stroke's own width. */

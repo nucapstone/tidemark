@@ -10,10 +10,8 @@ import { pagesDir }      from '../../lib/shared/paths.ts'
 
 const pages = pagesDir(import.meta.url)
 
-/** The renderer VitePress builds for the site, carrying every rule the site adds to it. */
 const site = await createMarkdownRenderer(pages, { config: markdownRules })
 
-/** One of the site's own pages, rendered the way the build renders it. */
 const rendered = (page: string): string =>
   site.render(fs.readFileSync(path.join(pages, page), 'utf8'), { relativePath: page })
 

@@ -1,6 +1,5 @@
 import { fmt, range } from './svg.ts'
 
-/** The plate the contours are drawn on, which stretches to whatever the hero is wide. */
 export interface Depths {
   height : number
   lines  : number
@@ -8,7 +7,6 @@ export interface Depths {
   step   : number
 }
 
-/** The part of a window this backdrop reads, which a test hands it in place of the real one. */
 export interface View {
   addEventListener      : (name: string, run: () => void, held?: { passive: boolean }) => void
   cancelAnimationFrame  : (frame: number) => void
@@ -20,7 +18,6 @@ export interface View {
 
 export const DEPTHS: Depths = { height: 420, lines: 5, span: 1200, step: 10 }
 
-/** Where the set centers on its own plate, which the splash seats at the foot of the screen. */
 const BASE = 0.59
 
 /** How many windows of scrolling open the set as far apart as it goes. */
@@ -39,7 +36,7 @@ const RIPPLES = [
 
 const REACH = RIPPLES.reduce((sum, ripple) => sum + ripple.height, 0)
 
-/** How long the water takes to make one turn, which is slow enough to read as a swell. */
+/** Milliseconds the water takes to make one turn. */
 const TURN = 24_000
 
 /**
@@ -82,7 +79,6 @@ export function contourAt(index: number, travel: number, roll: number, spec: Dep
     .join(' ')
 }
 
-/** Every contour at one point in the scroll and the roll, which is what the splash draws. */
 export const contoursAt = (travel: number, roll: number, spec: Depths = DEPTHS): string[] =>
   range(0, spec.lines - 1, 1).map(index => contourAt(index, travel, roll, spec))
 

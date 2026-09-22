@@ -18,7 +18,6 @@ export const SLOT = {
   table  : 'stand'
 } as const satisfies Readonly<Record<string, Slot>>
 
-/** Every mark the drawing paints, meaning the step kinds, the entry, and the two tides. */
 export type Mark = keyof typeof SLOT
 
 /**
@@ -27,7 +26,6 @@ export type Mark = keyof typeof SLOT
  */
 export const TIDES = ['from', 'into'] as const satisfies readonly Mark[]
 
-/** What a step returns, which is what the package declares about it. */
 type StepKind = Exclude<Mark, 'entry' | (typeof TIDES)[number]>
 
 /** One step as the package declares it, written by the `docs:render` task. */
@@ -38,7 +36,6 @@ export interface Step {
   says  : string
 }
 
-/** One dependency of one step, which is what a run is drawn for. */
 export interface Edge {
   from : string
   to   : string
@@ -61,7 +58,6 @@ export interface Seat {
   readonly y     : number
 }
 
-/** The laid-out graph, as every seat and the plate that holds them. */
 export interface Laid {
   at     : Map<string, Seat>
   bands  : Step[][]
@@ -79,20 +75,15 @@ export const STEPS = source as readonly Step[]
  */
 export const BOX = { advance: 0.62, gutter: 18, height: 28, pad: 10, radius: 3, text: 11 } as const
 
-/** The gutter between one layer of steps and the next, which every run turns in. */
 export const GAP = 46
 
-/** How far a run is held off each edge of the gutter it turns in. */
 export const INSET = 9
 
-/** How far the first layer sits below the top of the plate, and the margin at each side. */
 const TOP = 16
 export const EDGE = 10
 
-/** How far a wash or a reachable area stands off the box it belongs to. */
 export const HALO = 7
 
-/** The step the graph holds under this name, or nothing where it holds none. */
 export const by = (steps: readonly Step[], name: string): Step | undefined =>
   steps.find(step => step.name === name)
 
@@ -107,7 +98,6 @@ export const edges = (steps: readonly Step[] = STEPS): Edge[] =>
     .filter(read => by(steps, read))
     .map(read => ({ from: read, to: step.name })))
 
-/** The color a mark takes, as the custom property the theme resolves per scheme. */
 export const ink = (mark: Mark): string => token(SLOT[mark])
 
 /**
@@ -140,11 +130,9 @@ export function kin(name: string, steps: readonly Step[] = STEPS): Set<string> {
   return held
 }
 
-/** The marks the graph actually uses, which is what the key names. */
 export const kinds = (steps: readonly Step[] = STEPS): Mark[] =>
   [...new Set(steps.map(markOf))].toSorted()
 
-/** What the drawing says to a reader who cannot see it, counted rather than written down. */
 export const label = (plan: Laid): string =>
   `The ${plan.steps.length} steps of the analysis graph in ${plan.bands.length} layers, `
   + `with ${edges(plan.steps).length} runs between them, `

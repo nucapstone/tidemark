@@ -3,10 +3,8 @@ import type { MarkdownRenderer } from 'vitepress'
 import { SITE_TITLE } from '../shared/constants.ts'
 import * as tokens    from './tokens.ts'
 
-/** The class the theme paints, so the project's name reads the same on every page. */
 export const NAME_MARK = 'tm-name'
 
-/** The name standing on its own, rather than as part of a longer word or an address. */
 const MENTION = tokens.bounded(SITE_TITLE)
 
 /**

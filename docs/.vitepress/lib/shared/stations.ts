@@ -17,17 +17,14 @@ export interface Station {
 // No cast, so a column the render task stops writing fails to compile here.
 export const STATIONS: readonly Station[] = stations
 
-/** What the catalog says about one kind of gauge's own vertical reference. */
 export const STANDING: Readonly<Record<'anchor' | 'target', string>> = {
   anchor : 'Its vertical reference is already established, so the comparison '
          + 'holds it as an anchor.',
   target : 'Its sensor elevation is not yet surveyed, which is the number this project is after.'
 }
 
-/** What the map says about a gauge NOAA has taken out of service. */
 const REMOVED = 'NOAA has removed the station, and the catalog carries the date it went.'
 
-/** The marks the key names, each with the sentence that says what it stands for. */
 export const KEY = [
   { mark: 'anchor', name: 'Anchor', said: STANDING.anchor },
   { mark: 'target', name: 'Target', said: STANDING.target },

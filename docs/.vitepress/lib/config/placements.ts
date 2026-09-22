@@ -1,7 +1,6 @@
 import { sectionPage }  from '../shared/routes.ts'
 import type { Opening } from './openings.ts'
 
-/** Where on a page a drawing sits, which is the section it belongs inside. */
 export interface Placement {
   after : string
   draw  : Opening
@@ -21,5 +20,4 @@ export const PLACED: Readonly<Record<string, Placement>> = {
   [sectionPage('sources', 'coverage')]   : { after: 'The Two Filters', draw: 'coast' }
 }
 
-/** The tag the renderer writes where a drawing goes, which the theme resolves. */
 export const FIGURE = 'TidemarkFigure'
