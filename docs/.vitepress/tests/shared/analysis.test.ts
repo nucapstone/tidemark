@@ -4,6 +4,14 @@ import * as analysis                            from '../../lib/shared/analysis.
 import { SLOTS }                                from '../../lib/shared/paint.ts'
 import { CHAIN, DANGLING, DEEP, GRAPHS, seats } from '../common/graphs.ts'
 
+describe('what the package writes for the drawing', () => {
+  it('carries every field the drawing reads, so a rename fails here', () => {
+    for (const step of analysis.STEPS) {
+      expect(Object.keys(step).toSorted()).toEqual(['kind', 'name', 'reads', 'says'])
+    }
+  })
+})
+
 describe('the layers a graph falls into', () => {
   it('puts a step one layer below the deepest step it reads', () => {
     const depth = new Map(analysis.layered(CHAIN)
@@ -43,9 +51,17 @@ describe('the plate the steps are laid on', () => {
   it.each(GRAPHS)('keeps every box of %s inside the plate it sized', (_, steps) => {
     const { plan } = seats(steps)
     for (const seat of plan.at.values()) {
-      expect(seat.x - seat.w / 2).toBeGreaterThanOrEqual(0)
-      expect(seat.x + seat.w / 2).toBeLessThanOrEqual(plan.width)
+      expect(seat.left).toBeGreaterThanOrEqual(0)
+      expect(seat.right).toBeLessThanOrEqual(plan.width)
       expect(seat.y + seat.h).toBeLessThanOrEqual(plan.height)
+    }
+  })
+
+  it('sets each box’s two edges from its own center, so a reader measures from a border', () => {
+    const { plan } = seats()
+    for (const seat of plan.at.values()) {
+      expect(seat.left).toBe(seat.x - seat.w / 2)
+      expect(seat.right).toBe(seat.x + seat.w / 2)
     }
   })
 

@@ -252,6 +252,22 @@ def test_a_step_naming_config_receives_it(config: PipelineConfig):
     assert results["granules"] == ["PROBE_COLLECTION_000", "PROBE_COLLECTION_001"]
 
 
+def test_a_step_reading_a_setting_beside_a_result_names_only_the_result(
+    config: PipelineConfig
+):
+    """
+    Asserts that a step whose parameters name the settings and an earlier
+    step reads only that step, since the settings arrive as an input rather
+    than as a step a reader can ask for.
+
+    Args:
+        config: The settings every step reads.
+    """
+    named = {step.name: step.reads for step in Graph.over(config, STAGES).shape}
+
+    assert named["collected"] == ("granules",)
+
+
 def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
     """
     Asserts that every entry the cache reports points at a file that exists
@@ -302,7 +318,7 @@ def test_declared_leaves_out_the_nodes_the_check_adds(config: PipelineConfig):
     beside each checked step.
     """
     assert sorted(Graph.over(config, STAGES).declared) == [
-        "granules", "samples", "samples_path", "saved_samples"
+        "collected", "granules", "samples", "samples_path", "saved_samples"
     ]
 
 

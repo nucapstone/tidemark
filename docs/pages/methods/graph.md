@@ -12,13 +12,13 @@ A step is an ordinary function in the subpackage of whatever it produces, so the
 tidemark run targets
 ```
 
-Hamilton calls a step a node, the steps together a graph, and the object that runs them a driver, which is the vocabulary its own documentation uses. Reading the order out of the functions rather than out of a written list means the two cannot disagree, since there is only one of them. The drawing below is read from those same declarations, so it holds the steps the package declares today and takes in each further step as that step lands.
+Hamilton calls a step a node, the steps together a graph, and the object that runs them a driver, which is the vocabulary its own documentation uses. Reading the order out of the functions rather than out of a written list means the two cannot disagree, since there is only one of them. The drawing below is read from those same declarations, so it holds the steps the package declares today and includes each further step as that step lands.
 
 ## The Cache Between Runs
 
 Hamilton keeps a copy of every result under `.cache/hamilton/`, filed under a fingerprint of the code and the inputs that produced it. A rerun therefore repeats only a step whose fingerprint moved and reads every other result back as it stands. `tidemark cache` names the file holding each result a later run would read back, beside the steps the most recent run computed.
 
-That fingerprint covers a step's own source alone, which matters for two kinds of step. A step that reads a file the graph did not write would go on serving its old result after the file changed, and a step that hands its work to a helper would go on serving its old result after the helper changed, because neither the file nor the helper is part of what Hamilton fingerprinted. Both kinds are therefore set to compute again on every run, which also makes each step reading their result run again whenever that result moves.
+That fingerprint covers a step's own source alone, which matters for two kinds of step. A step that reads a file the graph did not write would keep returning its old result after the file changed, and a step that delegates its work to a helper would keep returning its old result after the helper changed, because neither the file nor the helper is part of what Hamilton fingerprinted. Both kinds are therefore set to compute again on every run, which also makes each step reading their result run again whenever that result moves.
 
 Nothing empties `.cache/hamilton/`, since `mise run data:clean` reaches `data/` alone. Removing that directory makes the next run compute every step again, which is what to do when a result saved under an older version of a library no longer loads.
 
@@ -26,7 +26,7 @@ Nothing empties `.cache/hamilton/`, since `mise run data:clean` reaches `data/` 
 
 Every analytic choice the comparison depends on is a field of `PipelineConfig`, each with a default and a note on where that default comes from, so a threshold is a named field a reader can look up rather than a number sitting in the middle of a function. The settings include the box around the Maine coast that the SWOT search covers and the distance from a gauge within which a SWOT measurement is compared against that gauge.
 
-The settings reach the steps as a single input, which the cache fingerprints along with everything else, so a step that reads a setting computes again when that setting moves and a step that ignores it does not. To try a different value for one run, pass it to `tidemark run` as a flag, such as `--config.radius-m 2000` for a distance of 2 km. To change it for every run, set it in a `[tool.tidemark]` table in `pyproject.toml`.
+The settings reach the steps as a single input, which the cache fingerprints along with everything else, so a step that reads a setting computes again when that setting moves and a step that ignores it does not. To try a different value for one run, pass it to `tidemark run` as a flag, such as `--config.radius-m 50000` for a distance of 50 km, which sits inside the range other teams found the smallest differences at, as [The Moving Water](../related-work/water.md) reports. To change it for every run, set it in a `[tool.tidemark]` table in `pyproject.toml`. The distance this project settles on is the one its own sweep across a range of distances picks out, so the default stands as a placeholder until then.
 
 ## Checking Each Table
 

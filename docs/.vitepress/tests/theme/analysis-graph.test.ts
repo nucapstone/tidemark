@@ -126,7 +126,7 @@ describe('leaving the drawing', () => {
 
 describe('the key the drawing carries', () => {
   test('names every mark the graph uses and the two tides beside them', () => {
-    expect(named()).toHaveLength(analysis.kinds().length + 2)
+    expect(named()).toHaveLength(analysis.kinds().length + analysis.TIDES.length)
     expect(named()).toContain('came from')
     expect(named()).toContain('ends up in')
   })
@@ -149,5 +149,14 @@ describe('the step a pointer fell inside', () => {
 
   test('survives a pointer that landed on no step at all', () => {
     expect(twice({ closest: () => null })).toBeGreaterThan(0)
+  })
+})
+
+describe('reaching a step with the keyboard', () => {
+  test('wires focus to the handlers a pointer uses, so a step lights either way', () => {
+    const plate = through(rendered()).find(node =>
+      (node.props?.class as string | undefined) === 'tm-dag-plate')!
+    expect(plate.props.onFocusin).toBe(plate.props.onPointermove)
+    expect(plate.props.onFocusout).toBe(plate.props.onPointerleave)
   })
 })

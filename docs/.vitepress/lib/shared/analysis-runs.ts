@@ -8,20 +8,31 @@ export interface Run {
   to     : string
 }
 
-/** How much room a run asks for while a column is being found for it. */
+/** How much room a run is given while a column is being found for it. */
 export interface Room {
-  clear : readonly number[]
-  keep  : number
-  least : number
-  reach : number
+  clear   : readonly number[]
+  closer  : number
+  keep    : number
+  least   : number
+  overlap : number
+  reach   : number
 }
 
 /**
- * How much room a run asks for. The clearances are tried in order, so a crowded
+ * How much room a run is given. The clearances are tried in order, so a crowded
  * plate still yields a column rather than dropping a run onto a step, and only
- * where every one of them fails does a run take the plate's own edge.
+ * where every one of them fails does a run take the plate's own edge. A column
+ * sits `closer` nearer to another column than to a step, since a column is a
+ * line rather than a box.
  */
-export const ROOM: Room = { clear: [10, 7, 5, 3], keep: 5, least: 9, reach: 4 }
+export const ROOM: Room = {
+  clear   : [10, 7, 5, 3],
+  closer  : 3,
+  keep    : 5,
+  least   : 9,
+  overlap : 3,
+  reach   : 4
+}
 
 /** How far above a step a run spanning more than one layer levels off. */
 const LEVEL = 13
@@ -55,7 +66,7 @@ function ported(
   return (run, side) => {
     const seat = seatOf(met(run, side))
     const list = order[side].get(met(run, side))!
-    return seat.x - seat.w / 2 + (list.indexOf(run) + 1) * seat.w / (list.length + 1)
+    return seat.left + (list.indexOf(run) + 1) * seat.w / (list.length + 1)
   }
 }
 
@@ -141,7 +152,7 @@ function freeSpans(
  *   want  : Where the run would descend if nothing stood in the way.
  *   top   : Where the column begins.
  *   foot  : Where the column ends.
- *   room  : How much room the run asks for.
+ *   room  : How much room the run is given.
  */
 function clear(
   plan  : analysis.Laid,
@@ -157,15 +168,13 @@ function clear(
     const blocked: [number, number][] = boxes
       .filter(seat => seat.y < foot - room.reach)
       .filter(seat => seat.y + seat.h > top + room.reach)
-      .map(seat => [seat.x - seat.w / 2 - pad, seat.x + seat.w / 2 + pad])
+      .map(seat => [seat.left - pad, seat.right + pad])
 
+    const keep = Math.max(room.keep, pad - room.closer)
     taken
-      .filter(held => top < held.foot - 3)
-      .filter(held => held.top < foot - 3)
-      .forEach(held => {
-        const keep = Math.max(room.keep, pad - 3)
-        blocked.push([held.x - keep, held.x + keep])
-      })
+      .filter(held => top < held.foot - room.overlap)
+      .filter(held => held.top < foot - room.overlap)
+      .forEach(held => blocked.push([held.x - keep, held.x + keep]))
 
     const best = freeSpans(plan, blocked, room.least)
       .map(([lo, hi]) => Math.min(Math.max(want, lo + room.reach), hi - room.reach))
@@ -189,7 +198,7 @@ function clear(
  *
  * Args:
  *   plan : The laid-out graph.
- *   room : How much room each run asks for while a column is found for it.
+ *   room : How much room each run is given while a column is found for it.
  */
 export function routed(plan: analysis.Laid, room: Room = ROOM): Run[] {
   const runs    = analysis.edges(plan.steps)

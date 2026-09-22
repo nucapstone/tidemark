@@ -4,26 +4,6 @@ type Value = number | string
 
 const ESCAPES: Record<string, string> = { '"': '&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }
 
-export function el(
-  name       : string,
-  attributes : Readonly<Record<string, Value>> = {},
-  children   : readonly string[] = []
-): string {
-  const pairs = Object.entries(attributes).map(([key, value]) => ` ${key}="${escape(value)}"`).join('')
-  return children.length > 0 ? `<${name}${pairs}>${children.join('')}</${name}>` : `<${name}${pairs}/>`
-}
-
-export function escape(value: Value): string {
-  return fmt(value).replaceAll(/["&<>]/gu, character => ESCAPES[character]!)
-}
-
-/** Rounds to a tenth, so a drawing renders the same byte for byte wherever it is built. */
-export function fmt(value: Value): string {
-  if (typeof value === 'string') return value
-  const rounded = Math.round(value * 10) / 10
-  return Object.is(rounded, -0) ? '0' : String(rounded)
-}
-
 /**
  * Turns the corners of a path with a small arc, so an angle reads as one taken
  * deliberately. A corner with no room for an arc on either leg stays sharp.
@@ -50,6 +30,26 @@ export function eased(points: readonly Point[], radius: number): string {
   })
 
   return [`M${at(points[0]!)}`, ...corners, `L${at(points.at(-1)!)}`].join('')
+}
+
+export function el(
+  name       : string,
+  attributes : Readonly<Record<string, Value>> = {},
+  children   : readonly string[] = []
+): string {
+  const pairs = Object.entries(attributes).map(([key, value]) => ` ${key}="${escape(value)}"`).join('')
+  return children.length > 0 ? `<${name}${pairs}>${children.join('')}</${name}>` : `<${name}${pairs}/>`
+}
+
+export function escape(value: Value): string {
+  return fmt(value).replaceAll(/["&<>]/gu, character => ESCAPES[character]!)
+}
+
+/** Rounds to a tenth, so a drawing renders the same byte for byte wherever it is built. */
+export function fmt(value: Value): string {
+  if (typeof value === 'string') return value
+  const rounded = Math.round(value * 10) / 10
+  return Object.is(rounded, -0) ? '0' : String(rounded)
 }
 
 export function range(from: number, to: number, step: number): number[] {

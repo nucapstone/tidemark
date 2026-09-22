@@ -4,8 +4,9 @@ declares, and the split between the two kinds of gauge holding over tables
 the schema itself generates.
 """
 
-from copy       import deepcopy
-from hypothesis import given, settings
+from copy import deepcopy
+from hamilton.function_modifiers import cache
+from hypothesis            import given, settings
 from hypothesis.strategies import SearchStrategy
 from pandas                import DataFrame, read_parquet
 from pathlib               import Path
@@ -122,7 +123,7 @@ def test_every_gauge_step_is_read_again_on_every_run(data: Store):
     """
     graph     = Graph.over(PipelineConfig())
     behaviors = {
-        variable.name: variable.tags.get("cache.behavior")
+        variable.name: variable.tags.get(cache.BEHAVIOR_KEY)
         for variable in graph.variables
     }
 

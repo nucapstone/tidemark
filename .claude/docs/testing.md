@@ -7,7 +7,7 @@
 | **Kind** | **Pins** | **Tool** | **Status Here** |
 |---|---|---|---|
 | Unit | A pure function's contract on small inputs, such as an interpolation window or a datum shift | pytest | *The default shape of every test* |
-| Property-based | An invariant that holds for every generated input, such as a datum round trip returning within tolerance or a matchup's interpolation landing between its neighbors | Hypothesis | *Running, on the split between the two kinds of gauge, over tables drawn from `StationSchema`'s own strategy* |
+| Property-based | An invariant that holds for every generated input, such as a datum round trip returning within tolerance or a matchup's interpolation landing between its neighbors | Hypothesis | *Running over tables drawn from `StationSchema`'s own strategy, on the split between the two kinds of gauge* |
 | Snapshot | A rendered surface a diff reviews, such as the CLI help text or a small result table | syrupy | *Running, on the help text and on the `gh` commands each draft path runs* |
 | Smoke | That the package imports and the command returns its version | pytest | *Running, as `tidemark --version` through the app* |
 | Integration | Two or more stages over small committed fixtures, such as one clipped SWOT granule and one week of gauge records | pytest with `tests/<subpackage>/fixtures/` | *Lands with the first data issue* |
@@ -111,7 +111,7 @@ The native `[tool.pytest]` table in `pyproject.toml` carries the suite's configu
 |---|---|---|
 | `addopts` | `["--disable-socket", "--import-mode=importlib", "-m", "not network", "-ra", "--snapshot-dirname=fixtures"]` | The socket is closed for every test the `network` mark does not select, modules import through `importlib` so a same-named module can later sit under a subdirectory, the `network` mark is deselected unless `-m network` selects it, the summary lists every non-passing outcome, and syrupy writes its snapshots under `fixtures/` in place of `__snapshots__/` |
 | `cache_dir` | `".cache/pytest"` | The cache lands under `.cache/` with every other tool's, per `reproducibility.md` → Caches |
-| `filterwarnings` | `["error"]` | Every warning is an error, so a deprecation in the scientific stack surfaces the day it appears rather than the day the call disappears |
+| `filterwarnings` | `["error", "ignore:datetime.datetime.utcnow:DeprecationWarning:hamilton.io.utils"]` | Every warning is an error, so a deprecation in the scientific stack surfaces the day it appears rather than the day the call disappears. The one ignore is scoped to a defect in apache-hamilton 1.90.0, whose `io/utils.py` stamps a saved file's metadata through `datetime.now().utcnow()`, an instance call to a classmethod, which every file saver reaches and so every `@save_to` step raises under the error filter. Re-check it against the release in `uv.lock` before removing the line |
 | `markers` | `network`, `slow` | The registered marks above |
 | `norecursedirs` | `["common", "fixtures"]` | The helpers and the fixtures are never collected as tests |
 | `python_files` | `["*.py"]` | A test module is named for its surface with no `test_` prefix, and pytest still skips `conftest.py` |

@@ -2,8 +2,6 @@
 
 Every matplotlib and seaborn figure in *Tidemark* keeps to the conventions below, so a chart reads as clearly as well-formatted code and the stakeholder or a peer interprets it from the site page without the surrounding prose. The figure a function writes to `docs/pages/figures/` is the figure the site and the report embed. The palette and the type stack come from `visual-identity.md`, and the theme below is written down here until `src/tidemark/figures/` lands with the first figure and becomes the one place it lives.
 
-A drawing another library renders takes the palette rather than this theme, since the rcParams below reach matplotlib alone. No drawing outside this theme does so today.
-
 ## Library Choice
 
 | **Reach For** | **When** |

@@ -1,5 +1,5 @@
-import source       from './graph.json' with { type: 'json' }
-import type { Slot } from './paint.ts'
+import source              from './graph.json' with { type: 'json' }
+import { type Slot, token } from './paint.ts'
 
 /**
  * Which slot of the drawing vocabulary paints each mark, which is what makes
@@ -21,8 +21,14 @@ export const SLOT = {
 /** Every mark the drawing paints, meaning the step kinds, the entry, and the two tides. */
 export type Mark = keyof typeof SLOT
 
+/**
+ * The two marks that name a direction rather than something a step returns,
+ * which the key draws as a ring and which no step ever carries.
+ */
+export const TIDES = ['from', 'into'] as const satisfies readonly Mark[]
+
 /** What a step returns, which is what the package declares about it. */
-type StepKind = Exclude<Mark, 'entry' | 'from' | 'into'>
+type StepKind = Exclude<Mark, 'entry' | (typeof TIDES)[number]>
 
 /** One step as the package declares it, written by the `docs:render` task. */
 export interface Step {
@@ -38,13 +44,21 @@ export interface Edge {
   to   : string
 }
 
-/** Where a step sits once the graph has been laid out, which `Laid` carries. */
-interface Seat {
-  depth : number
-  h     : number
-  w     : number
-  x     : number
-  y     : number
+/**
+ * Where a step sits once the graph has been laid out, which `Laid` carries.
+ * The two edges are set beside the center, because the routing, the drawing,
+ * and the tide each measure from a border rather than from the middle, and
+ * nothing moves one afterwards, so the two cannot drift from the center they
+ * were set from.
+ */
+export interface Seat {
+  readonly depth : number
+  readonly h     : number
+  readonly left  : number
+  readonly right : number
+  readonly w     : number
+  readonly x     : number
+  readonly y     : number
 }
 
 /** The laid-out graph, as every seat and the plate that holds them. */
@@ -94,7 +108,7 @@ export const edges = (steps: readonly Step[] = STEPS): Edge[] =>
     .map(read => ({ from: read, to: step.name })))
 
 /** The color a mark takes, as the custom property the theme resolves per scheme. */
-export const ink = (mark: Mark): string => `var(--tr-${SLOT[mark]})`
+export const ink = (mark: Mark): string => token(SLOT[mark])
 
 /**
  * Every step the named one touches, meaning the steps it descends from, the
@@ -156,14 +170,19 @@ export function laid(steps: readonly Step[] = STEPS): Laid {
   const at      = new Map<string, Seat>()
 
   bands.forEach((band, index) => {
-    const left = (width - band.length * lane) / 2
-    band.forEach((step, place) => at.set(step.name, {
-      depth : index,
-      h     : BOX.height,
-      w,
-      x     : Math.round(left + place * lane + lane / 2),
-      y     : TOP + index * (BOX.height + GAP)
-    }))
+    const start = (width - band.length * lane) / 2
+    band.forEach((step, place) => {
+      const x = Math.round(start + place * lane + lane / 2)
+      at.set(step.name, {
+        depth : index,
+        h     : BOX.height,
+        left  : x - w / 2,
+        right : x + w / 2,
+        w,
+        x,
+        y     : TOP + index * (BOX.height + GAP)
+      })
+    })
   })
 
   return {

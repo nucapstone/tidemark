@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { edges, laid }                                     from '../../lib/shared/analysis.ts'
-import { ROOM, routed }                                    from '../../lib/shared/analysis-runs.ts'
+import * as analysis from '../../lib/shared/analysis.ts'
+import { ROOM, routed } from '../../lib/shared/analysis-runs.ts'
 import { CROWDED, DEEP, GRAPHS, between, crossedBy, seats, spanning } from '../common/graphs.ts'
 
 describe('where a run leaves and where it lands', () => {
   it.each(GRAPHS)('leaves the foot of its step and meets the head of the next, on %s', (_, steps) => {
     const { plan, runs } = seats(steps)
-    expect(runs).toHaveLength(edges(steps).length)
+    expect(runs).toHaveLength(analysis.edges(steps).length)
     for (const run of runs) {
       const from = plan.at.get(run.from)!
       const to   = plan.at.get(run.to)!
@@ -57,8 +57,15 @@ describe('a run spanning more than one layer', () => {
       .toEqual([])
   })
 
-  it('takes the plate edge where no clearance it asks for leaves any column free', () => {
-    const plan    = laid(CROWDED)
+  it('sends a run to whichever plate edge is nearer where no clearance frees a column', () => {
+    const plan    = analysis.laid(DEEP)
+    const nothing = { ...ROOM, least: plan.width }
+    const trunks  = spanning(plan, routed(plan, nothing)).map(run => run.points[2]![0])
+    expect(new Set(trunks)).toEqual(new Set([analysis.EDGE, plan.width - analysis.EDGE]))
+  })
+
+  it('takes the plate edge where none of its clearances leaves a column free', () => {
+    const plan    = analysis.laid(CROWDED)
     const nothing = { ...ROOM, least: plan.width }
     const far     = between(routed(plan, nothing), 'top', 'last')
     expect([10, plan.width - 10]).toContain(far.points[2]![0])

@@ -32,6 +32,14 @@ def granules(config: PipelineConfig) -> list[str]:
     return [f"{config.collection_short_name}_{index:03d}" for index in range(2)]
 
 
+def collected(config: PipelineConfig, granules: list[str]) -> list[str]:
+    """
+    Returns each granule under its collection, standing in for a step that
+    reads a setting beside an earlier step's result.
+    """
+    return [f"{config.collection_short_name}/{granule}" for granule in granules]
+
+
 def samples_path(config: PipelineConfig) -> str:
     """
     Returns the path the samples table is saved to, creating its

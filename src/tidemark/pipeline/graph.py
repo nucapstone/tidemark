@@ -17,18 +17,19 @@ is saved to returns that path as a `str`, because Hamilton cannot take a
 fingerprint of a `Path`.
 
 No frame-returning step sets a cache `format`, so Hamilton keeps each result
-in the format it pickles rather than as Parquet. Its Parquet reader asks
-pandas for the nullable extension types, which turns a `bool` column into
+in the format it pickles rather than as Parquet. Its Parquet reader defaults
+to pandas' nullable extension types, which turns a `bool` column into
 `boolean` and a `float64` column into `Float64`, and a step reading a kept
 result would then return a frame its own schema rejects while the check that
 would catch it is itself read back rather than run. Pickling returns each
 column as the type the step produced.
 """
 
-from collections.abc          import Iterator
+from collections.abc          import Collection, Iterator, Mapping
 from functools                import cached_property
 from hamilton.caching.adapter import CachingEventType
 from hamilton.driver          import Builder, Driver, Variable
+from hamilton.function_modifiers            import cache
 from hamilton.function_modifiers.validation import IS_DATA_VALIDATOR_TAG
 from hamilton.htypes import is_parallelizable_type
 from importlib       import import_module
@@ -114,6 +115,19 @@ class Graph(BaseModel, extra="forbid"):
     stages : tuple[str, ...] = ("tidemark.gauges.steps",)
 
     @property
+    def builder(self) -> Builder:
+        """
+        Returns a Hamilton builder over the steps the `stages` modules
+        define, which `driver` gives a cache and `variables` leaves without
+        one.
+
+        Each read returns a builder of its own, because Hamilton's builder
+        returns itself from every call that configures it, so two readers
+        sharing one would share whatever either of them set.
+        """
+        return Builder().with_modules(*map(import_module, self.stages))
+
+    @cached_property
     def cached(self) -> list[CachedStep]:
         """
         Returns what the cache records for each result, ordered by step
@@ -122,7 +136,7 @@ class Graph(BaseModel, extra="forbid"):
         Every node the cache holds an entry for is reported, including the
         two Hamilton adds around a checked step, since what the cache holds
         is the question this answers. `kept` narrows that to the steps a
-        reader named.
+        reader named. The store is read once per graph.
         """
         store = self.driver.cache.metadata_store
         runs  = store.get_run_ids()
@@ -158,13 +172,11 @@ class Graph(BaseModel, extra="forbid"):
         Hamilton tags the validator node, which names the node holding the
         unchecked result as its one dependency, so both are found from it.
         """
-        variables  = self.variables
-        validators = [
-            variable for variable in variables if IS_DATA_VALIDATOR_TAG in variable.tags
-        ]
-        hidden = {
+        variables = self.variables
+        hidden    = {
             name
-            for variable in validators
+            for variable in variables
+            if IS_DATA_VALIDATOR_TAG in variable.tags
             for name in (variable.name, *variable.required_dependencies)
         }
 
@@ -192,11 +204,7 @@ class Graph(BaseModel, extra="forbid"):
             ", ".join(self.stages) or "no stage module",
             self.destination()
         )
-        return (
-            Builder().with_modules(*map(import_module, self.stages))
-                     .with_cache(path=self.destination())
-                     .build()
-        )
+        return self.builder.with_cache(path=self.destination()).build()
 
     @property
     def executed(self) -> list[str]:
@@ -233,7 +241,7 @@ class Graph(BaseModel, extra="forbid"):
         rereadable = {
             variable.name
             for variable in self.variables
-            if variable.tags.get("cache.behavior") != "recompute"
+            if variable.tags.get(cache.BEHAVIOR_KEY) != "recompute"
         }
         declared = set(self.declared) & rereadable
 
@@ -291,21 +299,11 @@ class Graph(BaseModel, extra="forbid"):
         wanted   = set(declared)
         holding  = {variable.name: variable for variable in self.variables}
 
-        def sources(name: str) -> Iterator[str]:
-
-            for dependency in holding[name].required_dependencies:
-                if dependency in wanted:
-                    yield dependency
-                elif dependency in holding:
-                    yield from sources(dependency)
-
-        read = {name: tuple(sorted(set(sources(name)))) for name in declared}
-
         return [
             DeclaredStep(
                 kind  = kind_of(holding[name]),
                 name  = name,
-                reads = read[name],
+                reads = tuple(sorted(set(reads_of(holding, name, wanted)))),
                 says  = summary_of(holding[name])
             )
             for name in sorted(declared)
@@ -323,9 +321,7 @@ class Graph(BaseModel, extra="forbid"):
         is read once and then kept, since the steps a module holds cannot
         change afterwards.
         """
-        described = Builder().with_modules(*map(import_module, self.stages)).build()
-
-        return described.list_available_variables()
+        return self.builder.build().list_available_variables()
 
     def compute(self, *wanted: str) -> dict[str, object]:
         """
@@ -414,6 +410,28 @@ def kind_of(variable: Variable) -> StepKind:
         returns,
         DataFrame
     ) else "object"
+
+
+def reads_of(
+    holding : Mapping[str, Variable],
+    name    : str,
+    wanted  : Collection[str]
+) -> Iterator[str]:
+    """
+    Yields the steps `name` reads, following a dependency through the nodes
+    Hamilton adds around a checked step until it reaches a step a reader can
+    ask for.
+
+    Args:
+        holding : Every node the graph declares, under its own name.
+        name    : The step whose dependencies to follow.
+        wanted  : The names a reader can ask for.
+    """
+    for dependency in holding[name].required_dependencies:
+        if dependency in wanted:
+            yield dependency
+        elif dependency in holding:
+            yield from reads_of(holding, dependency, wanted)
 
 
 def summary_of(variable: Variable) -> str:

@@ -9,7 +9,7 @@ authors         = [
     { name = "James Parkington" }
 ]
 dependencies    = [
-    "apache-hamilton[visualization]",
+    "apache-hamilton",
     "cyclopts",
     "earthaccess",
     "erddapy",

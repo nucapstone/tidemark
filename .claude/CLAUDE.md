@@ -350,7 +350,7 @@ Each worktree is the repository:
 │   │                             event calls and the workspace:link task that puts a .claude above
 │   │                             the worktrees
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
-│   └── tasks/                    data/ (catalog · clean · login), docs/ (draw · render), gha/
+│   └── tasks/                    data/ (catalog · clean · login), docs/ (render), gha/
 │                                 (cut · labels · prune · rulesets · summarize), lock/ (check ·
 │                                 sync), py/ (check · coverage · format · test · total), repo/
 │                                 (audit · ci), site/ (build · coverage · cruft · dev · figures ·

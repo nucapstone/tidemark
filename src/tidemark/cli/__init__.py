@@ -1,7 +1,6 @@
 """
 Exposes the `tidemark` command, whose subcommands:
 
-- Report the package version
 - Log in to NASA Earthdata, or name the source that already supplies a
   login
 - Remove the fetched files under `data/`
@@ -10,8 +9,9 @@ Exposes the `tidemark` command, whose subcommands:
 - Compute the analysis steps that follow the fetch
 - Report the results those steps have kept
 
-Each subcommand is a function in its own module, registered here, so
-importing a subcommand never imports the app.
+cyclopts supplies the package version as a `--version` flag. Each subcommand
+is a function in its own module, registered here, so importing a subcommand
+never imports the app.
 """
 
 from cyclopts           import App, Parameter

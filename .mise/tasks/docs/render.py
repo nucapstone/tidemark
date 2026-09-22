@@ -140,6 +140,15 @@ class Document(Region):
         return self.rendered()
 
 
+def as_json(value: object) -> str:
+    """
+    Returns `value` as the JSON a `Document` holds, indented, sorted by
+    key, and closed with a newline, so the file reads the same however the
+    declaration it came from is ordered.
+    """
+    return to_json(value, indent=2, sort_keys=True) + "\n"
+
+
 def cell(text: str) -> str:
     """
     Returns a description as one table cell holds it, on a single line and
@@ -174,11 +183,7 @@ def graph() -> str:
     beside it, so a step added to a stage module reaches the site and a step
     removed leaves it.
     """
-    return to_json(
-        [step.model_dump() for step in Graph.over().shape],
-        indent    = 2,
-        sort_keys = True
-    ) + "\n"
+    return as_json([step.model_dump() for step in Graph.over().shape])
 
 
 def kind(schema: dict) -> str:
@@ -205,10 +210,9 @@ def kind(schema: dict) -> str:
 
 def palette() -> str:
     """
-    Returns the palette as the JSON the site imports, its keys sorted so the
-    file reads the same however the declaration is ordered.
+    Returns the palette as the JSON the site imports.
     """
-    return to_json(Palette.shipped().model_dump(), indent=2, sort_keys=True) + "\n"
+    return as_json(Palette.shipped().model_dump())
 
 
 def positions() -> str:
@@ -220,8 +224,8 @@ def positions() -> str:
     published.
     """
     # The frame is indexed by each gauge's own id rather than carrying one as a column.
-    return to_json(
-        [
+    return as_json(
+        value = [
             {
                 "anchor"    : bool(row.anchor),
                 "datum"     : said(row.datum),
@@ -238,9 +242,8 @@ def positions() -> str:
                        .stations.sort_values("name")
                        .itertuples()
             )
-        ],
-        indent = 2
-    ) + "\n"
+        ]
+    )
 
 
 def read(path: Path) -> str:

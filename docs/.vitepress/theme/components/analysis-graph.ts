@@ -2,6 +2,7 @@ import { type VNode, defineComponent, h, ref } from 'vue'
 
 import * as analysis from '../../lib/shared/analysis.ts'
 import * as plate    from '../../lib/shared/analysis-plate.ts'
+import { reaching }  from '../reaching.ts'
 
 /** What each mark in the key stands for, named the way the prose around it names them. */
 const SAID: Readonly<Record<analysis.Mark, string>> = {
@@ -12,13 +13,12 @@ const SAID: Readonly<Record<analysis.Mark, string>> = {
   table  : 'a table'
 }
 
-/** The two marks that name a direction rather than a kind, drawn as a step inside its wash. */
-const TIDES: readonly analysis.Mark[] = ['from', 'into']
+/** Whether a mark names a direction, which the key draws as a ring rather than a dot. */
+const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tide === mark)
 
 /** The step a pointer or a focus fell inside, which carries its name. */
 const reached = (from: EventTarget | null): string | null =>
-  ((from as HTMLElement | null)?.closest?.('[data-step]') as HTMLElement | null)
-    ?.dataset.step ?? null
+  reaching(from, 'step')?.dataset.step ?? null
 
 /**
  * Marks every step and run with whether the held step touches it, and raises
@@ -67,7 +67,7 @@ const key = (marks: readonly analysis.Mark[]): VNode => h('div', {
 }, [
   h('span', { class: 'tm-dag-key-name', style: { color: analysis.ink(mark) } }, SAID[mark]),
   h('i', {
-    class : `tm-dag-key-dot${TIDES.includes(mark) ? ' tm-dag-key-ring' : ''}`,
+    class : `tm-dag-key-dot${ringed(mark) ? ' tm-dag-key-ring' : ''}`,
     style : { '--tm-dag-ink': analysis.ink(mark) }
   })
 ])))
@@ -110,7 +110,7 @@ export const AnalysisGraph = defineComponent({
         onPointermove  : reach,
         ref            : frame
       }),
-      key([...analysis.kinds(plan.steps), ...TIDES])
+      key([...analysis.kinds(plan.steps), ...analysis.TIDES])
     ])
   }
 })

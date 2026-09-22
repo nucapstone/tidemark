@@ -13,12 +13,13 @@ The rules differ by audience rather than by topic.
 | Published prose | *The README, a page under the repository's `docs/`, an issue spec, a PR body, a release note, a commit message, a docstring, a skill file, a hook advisory string* | The full conventions in this file, because a teammate, the instructor, and the stakeholder read them |
 | Conversation with the user | *A findings list, a pass report, a status summary, the answer to a direct question* | The narrower set under Talking to the User, without the ornamental conventions (*italicized parentheticals, bolded metrics, the ban on the sub-eight-word opener, the preference for flowing prose over bullets*) |
 
-Four rules bind both audiences, because each is about precision rather than register:
+These rules bind both audiences, because each is about precision rather than register:
 
 1. The anthropomorphism ban
 2. The made-up-verb and compressed-shorthand ban
 3. The *"footgun"* ban
-4. The engineer-speech test gating all three
+4. American spelling
+5. The engineer-speech test gating the first three
 
 Never trade one audience's rules for the other's, in that shortening a README because a conversation runs short is the error that produced this split.
 
@@ -123,6 +124,8 @@ Every artifact the project carries spells in American English, covering publishe
 - A proper noun keeps whatever spelling its owner uses (*the National Oceanography Centre*), and so does a quotation, since changing either misnames the thing being named
 - The SI unit is written meter and liter, matching NOAA's and NASA's own publications, whereas the symbols `m` and `L` are unaffected
 - A library keeps the spelling of its own interface, so a call passes whatever the API declares while the prose around it stays American (*matplotlib accepts `grey`, and the project writes `gray`*)
+
+---
 
 ## Pseudo-Headers
 
@@ -352,7 +355,7 @@ Before publishing any Markdown file at the parent level or in the repository, sc
 - [ ] No semicolons or colons used as clause connectives (*lists, labels, and headers are still fine*)
 - [ ] No pseudo-headers (*`**Why:**`, `**Result:**`, `**Note:**`*)
 - [ ] No *"footgun"*, no *"namely"* as a connective
-- [ ] American spellings throughout, with a proper noun keeping its owner’s
+- [ ] American spellings throughout, with a proper noun keeping its owner's
 - [ ] No anthropomorphized code, tool, or finding, and no made-up verb an engineer would not say aloud
 - [ ] No decision-deferral framing in messages to the user
 - [ ] Parenthetical asides use `(*italic*)` form and quoted phrases use `*"italic"*` form in Markdown prose

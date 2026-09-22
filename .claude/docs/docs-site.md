@@ -52,7 +52,7 @@ A drawing reaches a page from the theme rather than from the page's own Markdown
 
 A placement names its section by that section's own words, so renaming a heading either carries its drawing along or fails the build rather than leaving the drawing somewhere a reader no longer expects it.
 
-A drawing is drawn one of two ways. One a reader only looks at is written to `docs/pages/figures/` by `mise figures` and pinned by a snapshot. One a reader reaches into is a component under `theme/components/` that draws itself in the browser, which is what the gauge map and the analysis graph each are, and no file is written for it. Both are named in `lib/config/openings.ts` and placed the same way, so a page never says which kind it carries.
+A drawing a reader only looks at is written to `docs/pages/figures/` by `mise figures` and pinned by a snapshot, whereas one a reader reaches into is a component under `theme/components/` that draws itself in the browser, which is what the gauge map and the analysis graph each are, and no file is written for it. Both are named in `lib/config/openings.ts` and placed the same way, so a page never says which kind it carries.
 
 ### The Build’s Own Checks
 
