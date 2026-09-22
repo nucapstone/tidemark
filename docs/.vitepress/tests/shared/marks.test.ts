@@ -5,18 +5,17 @@ import { coastChart }                 from '../../lib/shared/coast.ts'
 import { heroStrip }                  from '../../lib/shared/hero.ts'
 import { key, standalone, themedCss } from '../../lib/shared/paint.ts'
 import { READINGS }                   from '../../theme/components/strip-key.ts'
+import { classesIn }                  from '../common/sheet.ts'
 
 /**
- * The classes the sheet reaches through a child or an attribute rather than on their own,
- * so no rule names them by themselves and the declared set cannot carry them.
+ * The two classes the sheet names that hold its tokens rather than painting a mark, since
+ * `.dark .tr` is where every custom property is set and neither half of it is a mark.
  */
-const STRUCTURAL = new Set(['focus', 'pip', 'tone'])
+const TOKENED = new Set(['dark', 'tr'])
 
-const structural = (mark: string): boolean => STRUCTURAL.has(mark.split('-')[0]!)
-
-/** Every mark the sheet declares, which is one rule per entry of the record behind it. */
+/** Every mark the sheet declares, read from the selectors of the rules it writes. */
 const declared = (): Set<string> =>
-  new Set([...themedCss().matchAll(/^\.tr-([a-z-]+) \{/gmu)].map(([, name]) => name!))
+  new Set([...classesIn(themedCss())].filter(name => !TOKENED.has(name)))
 
 /**
  * Every mark anything on the site actually draws, which is each committed figure
@@ -32,8 +31,7 @@ const carried = (): Set<string> => {
   ].join('')
   return new Set([...drawn.matchAll(/class="([^"]+)"/gu)]
     .flatMap(([, names]) => names!.split(/\s+/u))
-    .filter(name => name.startsWith('tr-'))
-    .map(name => name.slice(3)))
+    .filter(name => name.startsWith('tr-')))
 }
 
 describe('the marks the sheet declares', () => {
@@ -50,7 +48,6 @@ describe('the marks the sheet declares', () => {
   // exempt, since the sheet reaches those through a child or an attribute rather than alone.
   it('paints every mark the drawings carry, so none reaches a page unstyled', () => {
     const names = declared()
-    const loose = [...carried()].filter(mark => !names.has(mark)).filter(mark => !structural(mark))
-    expect(loose.toSorted()).toStrictEqual([])
+    expect([...carried()].filter(mark => !names.has(mark)).toSorted()).toStrictEqual([])
   })
 })

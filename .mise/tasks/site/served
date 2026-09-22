@@ -7,6 +7,7 @@
 node --input-type=module <<'NODE'
 import { readdirSync, readFileSync } from "node:fs"
 import { join }                      from "node:path"
+import { parse }                     from "postcss"
 
 const dist  = ".vitepress/dist"
 const under = (suffix) => readdirSync(dist, { recursive: true, withFileTypes: true })
@@ -16,7 +17,12 @@ const under = (suffix) => readdirSync(dist, { recursive: true, withFileTypes: tr
 const sheet = under(".css").join("")
 const pages = under(".html")
 
-const painted = new Set([...sheet.matchAll(/\.(tr-[a-z-]+)/gu)].map(([, name]) => name))
+const selectors = []
+parse(sheet).walkRules((rule) => { selectors.push(rule.selector) })
+
+const painted = new Set(
+  selectors.flatMap((selector) => [...selector.matchAll(/\.([\w-]+)/gu)].map(([, name]) => name))
+)
 const carried = new Set(
   pages
     .flatMap((page) => [...page.matchAll(/class="([^"]*)"/gu)])
@@ -30,7 +36,7 @@ const loose  = [...carried].filter((name) => !painted.has(name)).toSorted()
 if (loose.length > 0) {
   faults.push("the sheet paints no rule for " + loose.join(", "))
 }
-if (!/\.dark\s+\.tr\s*\{/u.test(sheet)) {
+if (!selectors.includes(".dark .tr")) {
   faults.push("the sheet paints no mark under the dark class, so a drawing follows the desktop scheme")
 }
 if (pages.some((page) => /<img[^>]+figures\//u.test(page))) {

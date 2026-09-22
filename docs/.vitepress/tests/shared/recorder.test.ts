@@ -1,7 +1,6 @@
 import { wcagContrast }         from 'culori'
 import { describe, expect, it } from 'vitest'
 
-import { recorderSheet } from '../../lib/config/stylesheets.ts'
 import { PALETTE }       from '../../lib/shared/palette.ts'
 import {
   coastSection,
@@ -17,7 +16,8 @@ import {
   themedCss
 } from '../../lib/shared/paint.ts'
 import { BEAM, swath } from '../../lib/shared/marks.ts'
-import { PLATE, SECTION, swell } from '../../lib/shared/recorder.ts'
+import { PLATE, SECTION, swell }                from '../../lib/shared/recorder.ts'
+import { declaredWhere, selectorsIn, valuesIn } from '../common/sheet.ts'
 
 const DRAWINGS = {
   chain   : measurementChain,
@@ -136,21 +136,17 @@ describe('the rules', () => {
     }
   })
 
+  // Which class carries which mark is held by `tests/shared/marks.test.ts`, across every
+  // drawing the site draws rather than the committed figures alone.
   it('serves the site one rule set reading custom properties it defines for both schemes', () => {
-    const sheet = themedCss()
-    expect(sheet).toContain('.dark .tr {')
-    for (const slot of SLOTS) expect(sheet).toContain(`var(--tr-${slot})`)
-  })
-
-  // The sheet the site serves carries the marks and the motion, and a drawing may name either.
-  it('names no class the sheet leaves unpainted', () => {
-    const sheet = new Set([...recorderSheet().matchAll(/^\.tr-([\w-]+)/gmu)].map(([, name]) => name))
-    const drawn = new Set(Object.values(DRAWINGS)
-      .flatMap(draw => [...draw().matchAll(/class="([^"]+)"/gu)]
-        .flatMap(([, names]) => String(names).split(' ')))
-      .filter(name => name.startsWith('tr-'))
-      .map(name => name.slice(3)))
-    expect([...drawn].filter(name => !sheet.has(name)).toSorted()).toStrictEqual([])
+    const sheet  = themedCss()
+    const tokens = declaredWhere(sheet, rule => rule.selector === '.dark .tr')
+    const reads  = valuesIn(sheet).join(' ')
+    expect(selectorsIn(sheet)).toContain('.dark .tr')
+    for (const slot of SLOTS) {
+      expect(tokens[`--tr-${slot}`]).toBeDefined()
+      expect(reads).toContain(`var(--tr-${slot})`)
+    }
   })
 })
 

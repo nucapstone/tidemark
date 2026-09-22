@@ -8,6 +8,12 @@ import { CHART }                 from '../../lib/shared/coast.ts'
 import { embedded, PLATE_MARK, standalone, themedCss } from '../../lib/shared/paint.ts'
 import { measurementChain }      from '../../lib/shared/drawings.ts'
 import { docsDir }               from '../../lib/shared/paths.ts'
+import {
+  classesIn,
+  declaredWhere,
+  namesClass,
+  selectorsIn
+} from '../common/sheet.ts'
 
 const base = fs.readFileSync(
   path.join(docsDir(import.meta.url), '.vitepress', 'theme', 'styles', 'base.css'),
@@ -18,15 +24,16 @@ const painted = themedCss()
 
 describe('the stylesheets the theme serves', () => {
   it('sizes a drawing under the same class the renderer marks it with', () => {
-    expect(base).toMatch(new RegExp(`\\.${PLATE_MARK} \\{[^}]*width\\s*:\\s*100%`, 'u'))
+    expect(classesIn(base)).toContain(PLATE_MARK)
+    expect(declaredWhere(base, rule => namesClass(rule.selector, PLATE_MARK)).width).toBe('100%')
   })
 
   // The defect this guards against returning: a rule keyed on an image's own source matched
   // under `mise dev` and matched nothing in the deployed site, because the build rewrites
   // every asset to a hashed address under `/assets/`. A drawing is reached by its class.
   it('keys no rule on an address the build rewrites', () => {
-    const selectors = [...base.matchAll(/^([^@{}\n][^{}\n]*)\{/gmu)].map(([, found]) => found!.trim())
-    expect(selectors.filter(one => /\[src|figures\/|\/assets\//u.test(one))).toStrictEqual([])
+    const keyed = selectorsIn(base).filter(one => /\[src|figures\/|\/assets\//u.test(one))
+    expect(keyed).toStrictEqual([])
   })
 
   // The committed file is a document of its own that a browser reads without the site's
@@ -38,21 +45,24 @@ describe('the stylesheets the theme serves', () => {
   })
 
   it('paints a drawing paper from a custom property the dark class redefines', () => {
-    expect(painted).toContain('.tr-paper { fill: var(--tr-ground);')
-    expect(painted).toMatch(/\.dark \.tr \{[^}]*--tr-ground:/u)
+    expect(declaredWhere(painted, rule => namesClass(rule.selector, 'tr-paper')).fill)
+      .toBe('var(--tr-ground)')
+    expect(declaredWhere(painted, rule => rule.selector === '.dark .tr')['--tr-ground'])
+      .toBeDefined()
   })
 
   it('lifts the chart key clear of the rail the plate draws at its foot, at every width', () => {
-    const found = /\.tm-chart-key \{[^}]*bottom\s*:\s*([\d.]+)%/u.exec(base)
-    expect(found).not.toBeNull()
-    expect(Number(found![1])).toBeGreaterThan(100 * CHART.inset / CHART.height)
+    const { bottom } = declaredWhere(base, rule => namesClass(rule.selector, 'tm-chart-key'))
+    expect(bottom).toMatch(/%$/u)
+    expect(Number(bottom!.replace('%', ''))).toBeGreaterThan(100 * CHART.inset / CHART.height)
   })
 
   it('grows a gauge under the very mark the map puts on the one whose card is open', () => {
-    expect(base).toContain(`.tm-pin[${OPEN}]`)
+    expect(selectorsIn(base).filter(one => one.includes(`[${OPEN}]`))).not.toStrictEqual([])
   })
 
   it('sets a card\'s coordinates on the card surface rather than on the name band', () => {
-    expect(base).toMatch(/\.tm-station-coords \{[^}]*background\s*:\s*var\(--vp-c-bg-elv\)/u)
+    expect(declaredWhere(base, rule => namesClass(rule.selector, 'tm-station-coords')).background)
+      .toBe('var(--vp-c-bg-elv)')
   })
 })
