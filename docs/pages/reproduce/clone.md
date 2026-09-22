@@ -33,6 +33,7 @@ uv is held to the same standard as mise, in that it never downloads an interpret
 | `earthdata` | *A NASA Earthdata login is available and has not expired* | Once the `urs` and `venv` checks pass, run `mise run data:login` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well |
 | `erddap` | *The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauge records* | Check https://data.neracoos.org/erddap/status.html for an outage before rerunning the fetch |
 | `harmony` | *NASA's Harmony service answers, so a fetch can cut a SWOT pass down to the area around the gauges* | Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch |
+| `hohonu` | *The Hohonu dashboard answers, so a catalog rebuild can read each gauge's sensor type and position* | Check https://dashboard.hohonu.io/ for an outage before rerunning `mise run data:catalog` |
 | `lockfile` | *`uv.lock` and `docs/bun.lock` resolve what `pyproject.toml` and `docs/package.json` declare* | Run `mise run lock:sync` to re-resolve every lockfile against its manifest |
 | `urs` | *Earthdata Login answers, so a fetch can get the token it needs* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `venv` | *`.venv` was built on the interpreter `.mise/config.toml` pins* | Run `mise x -- uv sync`, which builds `.venv` on the interpreter mise pins |
@@ -50,21 +51,38 @@ Fetching SWOT passes needs a NASA Earthdata login, which [`earthaccess`](https:/
 2. The `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair
 3. The `urs.earthdata.nasa.gov` entry in `~/.netrc`
 
+Everyone working on the project registers their own account rather than sharing one, because Earthdata allows two valid tokens at a time and answers a request for one by returning an existing token rather than issuing another, so a single account across a team would hand the same two tokens back and forth. No workflow holds a login either, which is why no CI row runs the checks that need one.
+
+Any of the three reaches the data. A login from the `urs.earthdata.nasa.gov` entry and a bearer token on its own both read a SWOT granule from `archive.swot.podaac.earthdata.nasa.gov`, each through one redirect, and the `Authorization` header does not survive that redirect in either case, because the request that authorizes is the first one and the address it redirects to needs no header. Accepting a EULA and authorizing an application are separate consents Earthdata keeps, and neither stands between this login and this product.
+
 After creating the account, log in once:
 
 ```bash
 mise run data:login
 ```
 
-The task prompts for a username and password only when none of the three is set. It saves what is typed to `~/.netrc`, so every later fetch authenticates without a prompt, and then prints the account it logged in as. A token in `EARTHDATA_TOKEN` lasts **60 days** from when [Earthdata Login](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) issues it, so for a token the task prints the date it expires, whereas a username and password never expire this way, because every login asks Earthdata for a token again, and Earthdata allows two valid tokens at a time.
+The task prompts for a username and password when none of the three is set. The prompt:
 
-When Earthdata rejects the login it found, the task prints what Earthdata answered and prompts one further time. Every way the login can fail then ends on a single line naming what went wrong, beside the task that saves a new login and the page a free account is registered on, rather than on a stack trace:
+- Opens on a line naming where a free account is registered, so a first-time reader is not asked for a credential they have not created yet
+- Offers the username the `urs.earthdata.nasa.gov` entry already holds, so someone whose password alone has changed fills in one field rather than two
+- Refuses an entry holding nothing but whitespace, which Earthdata would turn down anyway
 
-- Earthdata rejects the login typed at that further prompt
-- No login is set in any of the three places above
-- The token has expired, does not decode, or carries no time a date can be read from
-- Nothing answers the prompt, which is what happens where no terminal can
-- Earthdata cannot be reached at all
+What is typed is checked against Earthdata before anything reaches disk, after which the task writes the `urs.earthdata.nasa.gov` entry itself and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt. It then prints the account it logged in as beside the day that login's token expires and how many days remain, closing on what a reader of that source can do once a week or less is left, which is this project's own threshold rather than one Earthdata sets.
+
+Every way the login can fail ends on a single line naming what went wrong, beside the task that saves a new login and the page a free account is registered on, rather than on a stack trace:
+
+| **What Happened** | **What the Task Does** |
+|---|---|
+| Earthdata rejects the `urs.earthdata.nasa.gov` entry | *Reports it and prompts, and the typed login replaces that entry* |
+| Earthdata rejects the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair | *Names that source and stops, since every fetch reads those variables first and would never reach `~/.netrc`* |
+| Earthdata rejects the login typed at the prompt | *Says so and leaves every file as it was* |
+| The typed password holds a space or a backslash | *Restores `~/.netrc`, since no entry can carry either one, and says to set `EARTHDATA_TOKEN` instead* |
+| `~/.netrc` holds a line the standard library cannot read | *Names the file and the line it broke on, before asking for anything* |
+| The token in `EARTHDATA_TOKEN` has expired, does not decode, or carries no readable expiry | *Names the reason, and offers a new token or unsetting the variable to fall back on `~/.netrc`* |
+| Nothing answers the prompt, which is what happens where no terminal can | *Names the two variables that carry a login without one* |
+| Earthdata cannot be reached at all | *Names the kind of failure and points at the status page* |
+
+A token in `EARTHDATA_TOKEN` lasts **60 days** from when [Earthdata Login](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) issues it. A username and password never expire this way, because every login asks Earthdata for a token again, and Earthdata allows two valid tokens at a time.
 
 ## The Data Directory
 

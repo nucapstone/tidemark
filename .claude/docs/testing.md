@@ -136,7 +136,7 @@ Every version below is the one `uv.lock` resolves today, so verify a claim about
 | pytest-randomly | 5.0.0 | Shuffles the order every run and seeds the random generators, so an order dependence surfaces. `mise test -- --randomly-seed=<seed>` reproduces a run, and `mise test -- -p no:randomly` disables the plugin |
 | pytest-subprocess | 1.6.0 | The `fp` fixture, which answers each command a task runs through `subprocess` with the stdout or exit status a test registers for it and records every call in `fp.calls`, so `tests/tasks/cut.py` and `tests/tasks/prune.py` run the draft cut and the prune task against faked `gh` commands. A command the test never registered raises `ProcessNotRegisteredError`, and registrations matching one command are answered in the order they were added |
 | pyyaml | In the dev group | The parse of the release categories that `tests/tasks/audit.py` shares with the audit task |
-| rich | A runtime dependency | The `Console` the app builds in `src/tidemark/cli/__init__.py` and the two consoles `invoke` captures from, declared under `[project].dependencies` because the command constructs one itself rather than reaching it through cyclopts |
+| rich | A runtime dependency | The `Console` the app builds in `src/tidemark/cli/__init__.py`, the prompt `tidemark login` reads a credential through, and the two consoles `invoke` captures from, declared under `[project].dependencies` because the package constructs each itself rather than reaching one through cyclopts |
 | pytest-mpl | Proposed, not installed | Figure comparison against a committed baseline, a bounded pick the first figure issue makes |
 
 ### Hypothesis Profiles

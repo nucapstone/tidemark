@@ -1299,6 +1299,7 @@ dependencies = [
     { name = "pyjwt" },
     { name = "requests" },
     { name = "rich" },
+    { name = "tinynetrc" },
 ]
 
 [package.dev-dependencies]
@@ -1334,6 +1335,7 @@ requires-dist = [
     { name = "pyjwt" },
     { name = "requests" },
     { name = "rich" },
+    { name = "tinynetrc" },
 ]
 
 [package.metadata.requires-dev]

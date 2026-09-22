@@ -21,7 +21,8 @@ dependencies    = [
     "pydantic-settings",
     "pyjwt",
     "requests",
-    "rich"
+    "rich",
+    "tinynetrc"
 ]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
 license         = "MIT"

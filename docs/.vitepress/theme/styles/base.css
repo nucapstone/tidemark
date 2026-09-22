@@ -4,6 +4,23 @@
   font-weight : 400;
 }
 
+/* A table spans the measure rather than shrinking to its longest cell, since the default
+   theme leaves it a block whose columns still size to their content, so two tables on a
+   page line up with each other and with the prose around them. The narrow width puts the
+   default's own block and horizontal scroll back, because a table wider than the screen
+   scrolls inside itself there rather than carrying the whole page sideways. */
+.vp-doc table {
+  display : table;
+  width   : 100%;
+}
+
+@media (max-width: 640px) {
+  .vp-doc table {
+    display    : block;
+    overflow-x : auto;
+  }
+}
+
 /* The water sits at the foot of the screen and stays there, rolling on its own clock while
    a reader scrolling carries the whole surface across. */
 .tm-depths {
