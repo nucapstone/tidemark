@@ -38,18 +38,18 @@ export function coastSection(focus?: paint.Focus, coast: recorder.Coast = record
                       + 'datum', [
     svg.el('g', { class: focus ? `tr-focus tr-focus-${focus}` : '' }, [
       ...recorder.staff(36, 40, coast.datum, spec),
-      svg.el('path', { class: paint.of('sea'), ...role('water'), d: `${svg.trail(water)} ${svg.trail(bed).replace('M', 'L')} L40 ${svg.fmt(bed.at(-1)![1])} Z` }),
+      svg.el('path', { class: paint.of('sea'), ...role('water'), d: `${svg.trail(water)} ${svg.trail(bed, 'L')} L40 ${svg.fmt(bed.at(-1)![1])} Z` }),
       svg.el('path', { class: paint.of('land'), d: `${svg.trail(shore)} L40 ${svg.fmt(shore.at(-1)![1])} L40 ${svg.fmt(spec.height)} L960 ${svg.fmt(spec.height)} Z` }),
       svg.el('g', role('satellite'), marks.swath(orbit, sea, coast, near)),
       svg.el('path', { class: paint.of('ground'), d: svg.trail(shore) }),
       svg.el('path', { class: paint.of('trace'), ...role('water'), d: svg.trail(water) }),
-      svg.el('path', { class: paint.of('datum'), d: `M40 ${svg.fmt(coast.datum)} H960` }),
+      svg.el('path', { class: paint.of('datum'), d: svg.level(coast.datum, 40, 960) }),
       fade!,
       svg.el('g', role('gauge'), [built!, cone!]),
       svg.el('g', { 'data-role': 'sensor' }, [sensor!]),
       svg.el('g', role('satellite'), [marks.craft(orbit)]),
       svg.el('g', role('satellite'), marks.dimension(470, coast.datum, sea(470))),
-      svg.el('g', role('water'), [svg.el('path', { class: paint.of('known'), d: `M${svg.fmt(near)} 286 V298 M${svg.fmt(coast.sensor)} 286 V298 M${svg.fmt(near)} 292 H${svg.fmt(coast.sensor)}` })]),
+      svg.el('g', role('water'), [svg.el('path', { class: paint.of('known'), d: [svg.plumb(near, 286, 298), svg.plumb(coast.sensor, 286, 298), svg.level(292, near, coast.sensor)].join(' ') })]),
       svg.el('g', role('height'), [
         svg.el('line', { class: paint.of('witness'), x1: coast.sensor + 12, x2: coast.sensor + 102, y1: coast.deck + 19, y2: coast.deck + 19 }),
         ...marks.dimension(coast.sensor + 96, coast.datum, coast.deck + 19, false)
@@ -141,11 +141,11 @@ export function measurementChain(coast: recorder.Coast = recorder.COAST): string
                       + 'height the two of them add up to', [
     ...recorder.staff(28, 40, datum, spec),
     marks.craft(orbit),
-    svg.el('path', { class: paint.of('sea'), d: `${svg.trail(surface)} L${svg.fmt(edge)} ${svg.fmt(datum)} L${svg.fmt(shore)} ${svg.fmt(datum)} Z` }),
+    svg.el('path', { class: paint.of('sea'), d: svg.closedTo(svg.trail(surface), datum, shore, edge) }),
     ...marks.swath(orbit, sea, marks.BEAM),
     svg.el('path', { class: paint.of('trace'), d: svg.trail(surface) }),
     ...marks.gauge(sensor, coast.deck + 44, water, edge - sensor, false),
-    svg.el('path', { class: paint.of('datum'), d: `M${svg.fmt(shore)} ${svg.fmt(datum)} H${svg.fmt(edge)}` }),
+    svg.el('path', { class: paint.of('datum'), d: svg.level(datum, shore, edge) }),
     ...([['satellite', water, column + 6], ['gauge', face, column + offset + 6]] as const).map(([tone, y, to]) =>
       svg.el('g', { class: `tr-tone-${tone}` }, [svg.el('line', { class: paint.of('witness'), x1: sensor + 14, x2: to, y1: y, y2: y })])),
     svg.el('g', { class: 'tr-tone-satellite' }, marks.dimension(column, datum, water)),

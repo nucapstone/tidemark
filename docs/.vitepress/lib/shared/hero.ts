@@ -4,7 +4,6 @@ import * as recorder from './recorder.ts'
 import {
   type Frame,
   STRIP,
-  arrow,
   columnAt,
   frameAt,
   readings,
@@ -78,13 +77,13 @@ function callout(chain: Frame['chain'], column: number, solve: number): string {
     svg.el('g', { class: 'tr-tone-satellite' }, [
       svg.el('path', { class: `${of('dotted')} tm-above`, d: chain.above }),
       svg.el('path', { class: `${of('arrow')} tm-above-at`, d: chain.aboveAt }),
-      svg.el('path', { class: of('arrow'), d: arrow(column, STRIP.zero, -1) }),
+      svg.el('path', { class: of('arrow'), d: marks.arrowhead([column, STRIP.zero], -1) }),
       svg.words('h', { class: `${of('serif')} tm-h`, x: svg.fmt(column - 24), y: svg.fmt(chain.letters[0]!) })
     ]),
     svg.el('g', { class: 'tr-tone-gauge' }, [
       svg.el('path', { class: `${of('dotted')} tm-below`, d: chain.below }),
       svg.el('path', { class: `${of('arrow')} tm-below-at`, d: chain.belowAt }),
-      svg.el('path', { class: of('arrow'), d: arrow(column, STRIP.face, 1) }),
+      svg.el('path', { class: of('arrow'), d: marks.arrowhead([column, STRIP.face], 1) }),
       svg.words('d', { class: `${of('serif')} tm-d`, x: svg.fmt(column - 24), y: svg.fmt(chain.letters[1]!) })
     ]),
     ...marks.dimension(solve, STRIP.zero, STRIP.face, false),
@@ -137,7 +136,7 @@ export function heroStrip(
       svg.el('g', { class: 'tm-lit', opacity: svg.fmt(first.shown) },
         first.lit.map(d => svg.el('path', { class: `${of('edge')} tm-edge`, d }))),
       ...first.pins.flatMap((pin, index) => standing(pin, places[index]!)),
-      svg.el('path', { class: of('datum'), d: `M${svg.fmt(inset)} ${svg.fmt(STRIP.zero)} H${svg.fmt(spec.width - inset)}` }),
+      svg.el('path', { class: of('datum'), d: svg.level(STRIP.zero, inset, spec.width - inset) }),
       ...dock.slice(1),
       callout(first.chain, column, solve)
     ],

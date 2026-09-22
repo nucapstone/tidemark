@@ -10,6 +10,9 @@ export function clamp(value: number, low = 0, high = 1): number {
   return Math.min(Math.max(value, low), high)
 }
 
+export const closedTo = (path: string, y: number, left: number, right: number): string =>
+  `${path} L${xy([right, y])} L${xy([left, y])} Z`
+
 /**
  * Turns the corners of a path with a small arc, so an angle reads as one taken
  * deliberately. A corner with no room for an arc on either leg stays sharp.
@@ -19,7 +22,6 @@ export function clamp(value: number, low = 0, high = 1): number {
  *   radius : How wide an arc a corner takes where both its legs allow one.
  */
 export function eased(points: readonly Point[], radius: number): string {
-  const at      = (point: Point) => `${fmt(point[0])} ${fmt(point[1])}`
   const corners = points.slice(1, -1).map((turn, index) => {
     const [fromX, fromY] = points[index]!
     const [ontoX, ontoY] = points[index + 2]!
@@ -27,15 +29,15 @@ export function eased(points: readonly Point[], radius: number): string {
     const away           = Math.hypot(ontoX - turn[0], ontoY - turn[1])
     const reach          = Math.min(radius, into / 2, away / 2)
 
-    if (reach < 1.5) return `L${at(turn)}`
+    if (reach < 1.5) return `L${xy(turn)}`
 
     const back = [(turn[0] - fromX) / into * reach, (turn[1] - fromY) / into * reach] as const
     const on   = [(ontoX - turn[0]) / away * reach, (ontoY - turn[1]) / away * reach] as const
-    return `L${at([turn[0] - back[0], turn[1] - back[1]])}`
-         + `Q${at(turn)} ${at([turn[0] + on[0], turn[1] + on[1]])}`
+    return `L${xy([turn[0] - back[0], turn[1] - back[1]])}`
+         + `Q${xy(turn)} ${xy([turn[0] + on[0], turn[1] + on[1]])}`
   })
 
-  return [`M${at(points[0]!)}`, ...corners, `L${at(points.at(-1)!)}`].join('')
+  return [`M${xy(points[0]!)}`, ...corners, `L${xy(points.at(-1)!)}`].join('')
 }
 
 export function el(
@@ -58,6 +60,10 @@ export function fmt(value: Value): string {
   return Object.is(rounded, -0) ? '0' : String(rounded)
 }
 
+export const level = (y: number, from: number, to: number): string => `M${xy([from, y])} H${fmt(to)}`
+
+export const plumb = (x: number, from: number, to: number): string => `M${xy([x, from])} V${fmt(to)}`
+
 export function range(from: number, to: number, step: number): number[] {
   const count = Math.floor((to - from) / step + 1e-9) + 1
   return Array.from({ length: Math.max(count, 0) }, (_, index) => from + index * step)
@@ -65,12 +71,12 @@ export function range(from: number, to: number, step: number): number[] {
 
 export function ticks(at: readonly number[], from: number, reach: number, across = true): string {
   return at.map(value => across
-    ? `M${fmt(value)} ${fmt(from)} v${fmt(reach)}`
-    : `M${fmt(from)} ${fmt(value)} h${fmt(reach)}`).join(' ')
+    ? `M${xy([value, from])} v${fmt(reach)}`
+    : `M${xy([from, value])} h${fmt(reach)}`).join(' ')
 }
 
-export function trail(points: readonly Point[]): string {
-  return points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${fmt(x)} ${fmt(y)}`).join(' ')
+export function trail(points: readonly Point[], lead: 'L' | 'M' = 'M'): string {
+  return points.map((point, index) => `${index === 0 ? lead : 'L'}${xy(point)}`).join(' ')
 }
 
 export function viewBox(source: string): Box {
@@ -83,3 +89,5 @@ export function viewBox(source: string): Box {
 export function words(content: string, attributes: Readonly<Record<string, Value>> = {}): string {
   return el('text', attributes, [escape(content)])
 }
+
+export const xy = ([x, y]: Point): string => `${fmt(x)} ${fmt(y)}`

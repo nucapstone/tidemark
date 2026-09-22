@@ -16,7 +16,7 @@ export const beamWash = (crown: number, level: number): string =>
   ])
 
 export const craft = ([x, y]: svg.Point): string =>
-  svg.el('g', { class: of('craft'), transform: `translate(${svg.fmt(x)} ${svg.fmt(y)})` }, [
+  svg.el('g', { class: of('craft'), transform: `translate(${svg.xy([x, y])})` }, [
     svg.el('path', { d: 'M-56 0 H56' }),
     ...[-1, 1].map(side => svg.el('rect', {
       height: 22, rx: 2, transform: `translate(${svg.fmt(side * 56)} 0) rotate(${svg.fmt(side * 12)})`, width: 5, x: -2.5, y: -11
@@ -25,12 +25,17 @@ export const craft = ([x, y]: svg.Point): string =>
     svg.el('path', { d: 'M-4 9 L4 9 L7 15 L-7 15 Z' })
   ])
 
+export const arrowhead = (point: svg.Point, direction: number): string =>
+  `M${svg.xy(point)} l-2.6 ${svg.fmt(direction * 9)} h5.2 Z`
+
+export const cone = (x: number, face: number, water: number): string =>
+  `M${svg.xy([x - 5, face])} L${svg.xy([x - 12, water + 10])} H${svg.fmt(x + 12)} L${svg.xy([x + 5, face])} Z`
+
+export const faceOf = (deck: number): number => deck + 21
+
 export function dimension(x: number, from: number, to: number, known = true): string[] {
   const head = (y: number, direction: number) =>
-    svg.el('path', {
-      class : of(known ? 'arrow' : 'arrow-unknown'),
-      d     : `M${svg.fmt(x)} ${svg.fmt(y)} l-2.6 ${svg.fmt(direction * 9)} h5.2 Z`
-    })
+    svg.el('path', { class: of(known ? 'arrow' : 'arrow-unknown'), d: arrowhead([x, y], direction) })
   return [
     svg.el('line', { class: of(known ? 'known' : 'unknown'), x1: x, x2: x, y1: from - 7, y2: to + 7 }),
     head(to, 1),
@@ -60,18 +65,18 @@ export function dimension(x: number, from: number, to: number, known = true): st
  */
 export const gauge = (x: number, deck: number, water: number, reach = 154, post = true, hook = ''): string[] => [
   svg.el('defs', {}, [
-    svg.el('linearGradient', { ...(hook ? { class: `${hook}-fade` } : {}), gradientUnits: 'userSpaceOnUse', id: 'tr-cone', x1: 0, x2: 0, y1: svg.fmt(deck + 21), y2: svg.fmt(water + 10) }, [
+    svg.el('linearGradient', { ...(hook ? { class: `${hook}-fade` } : {}), gradientUnits: 'userSpaceOnUse', id: 'tr-cone', x1: 0, x2: 0, y1: svg.fmt(faceOf(deck)), y2: svg.fmt(water + 10) }, [
       svg.el('stop', { class: of('cone-stop'), offset: 0, 'stop-opacity': 0.24 }),
       svg.el('stop', { class: of('cone-stop'), offset: 0.55, 'stop-opacity': 0.11 }),
       svg.el('stop', { class: of('cone-stop'), offset: 1, 'stop-opacity': 0 })
     ])
   ]),
   svg.el('path', { class: of('built'), d: [
-    `M${svg.fmt(x - 12)} ${svg.fmt(deck)} H${svg.fmt(x + reach)}`,
-    ...(post ? [`M${svg.fmt(x + 62)} ${svg.fmt(deck + 5)} V${svg.fmt(deck + 96)}`] : [])
+    svg.level(deck, x - 12, x + reach),
+    ...(post ? [svg.plumb(x + 62, deck + 5, deck + 96)] : [])
   ].join(' ') }),
-  svg.el('path', { class: hook ? `${of('cone')} ${hook}-cone` : of('cone'), d: `M${svg.fmt(x - 5)} ${svg.fmt(deck + 21)} L${svg.fmt(x - 12)} ${svg.fmt(water + 10)} H${svg.fmt(x + 12)} L${svg.fmt(x + 5)} ${svg.fmt(deck + 21)} Z` }),
-  svg.el('path', { class: of('sensor'), d: `M${svg.fmt(x - 10)} ${svg.fmt(deck + 5)} h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z` })
+  svg.el('path', { class: hook ? `${of('cone')} ${hook}-cone` : of('cone'), d: cone(x, faceOf(deck), water) }),
+  svg.el('path', { class: of('sensor'), d: `M${svg.xy([x - 10, deck + 5])} h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z` })
 ]
 
 /**
@@ -90,7 +95,7 @@ export function pip(number: number, [x, y]: svg.Point, [toX, toY]: svg.Point, sh
   return svg.el('g', { class: 'tr-pip' }, [
     svg.el('line', { class: of('leader'), x1: x, x2: toX, y1: y, y2: toY }),
     svg.el('circle', { class: of('leader'), cx: toX, cy: toY, r: svg.fmt(1.75 * share) }),
-    svg.el('g', { transform: `translate(${svg.fmt(x)} ${svg.fmt(y)}) scale(${share}) translate(${svg.fmt(-x)} ${svg.fmt(-y)})` }, [
+    svg.el('g', { transform: `translate(${svg.xy([x, y])}) scale(${share}) translate(${svg.xy([-x, -y])})` }, [
       svg.el('circle', { class: of('halo'), cx: x, cy: y, r: 13 }),
       svg.el('circle', { class: of('disc'), cx: x, cy: y, r: 10.5 }),
       svg.words(String(number), { dy: '0.36em', x, y })
@@ -162,7 +167,6 @@ export function swathOf(
   const edge = svg.range(from, to, 4).map(x => [x, sea(x)] as svg.Point)
   return {
     edge,
-    wedge : `M${svg.fmt(apex + side * 4)} ${svg.fmt(crown)} L${svg.fmt(from)} `
-          + `${svg.fmt(sea(from))} ${svg.trail(edge).replace('M', 'L')} Z`
+    wedge : `M${svg.xy([apex + side * 4, crown])} ${svg.trail(edge, 'L')} Z`
   }
 }

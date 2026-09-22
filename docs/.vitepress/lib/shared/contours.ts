@@ -1,4 +1,4 @@
-import { clamp, fmt, range } from './svg.ts'
+import { clamp, range, xy } from './svg.ts'
 
 export interface Depths {
   height : number
@@ -72,7 +72,7 @@ export function contourAt(index: number, travel: number, roll: number, spec: Dep
 
   return range(0, spec.span, spec.step)
     .map((x, step) =>
-      `${step ? 'L' : 'M'}${fmt(x)} ${fmt(mid + swell * surfaceAt(x / spec.span, phase, 1 + index * 0.03))}`)
+      `${step ? 'L' : 'M'}${xy([x, mid + swell * surfaceAt(x / spec.span, phase, 1 + index * 0.03)])}`)
     .join(' ')
 }
 

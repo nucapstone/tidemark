@@ -74,7 +74,7 @@ const stand = (kind: gauges.Mark, [x, y]: svg.Point, reach = 4): string => kind 
   ? svg.el('circle', { cx: svg.fmt(x), cy: svg.fmt(y), r: svg.fmt(reach) })
   : svg.el('path', {
     d : [svg.ticks([y], x - reach, reach * 2, false), svg.ticks([x], y - reach, reach * 2)].join(' '),
-    ...kind === 'retired' ? { transform: `rotate(45 ${svg.fmt(x)} ${svg.fmt(y)})` } : {}
+    ...kind === 'retired' ? { transform: `rotate(45 ${svg.xy([x, y])})` } : {}
   })
 
 const marked = (kind: gauges.Mark): string =>
@@ -144,7 +144,7 @@ function pin({ drawn, site, stands }: Placed): string {
   const [at, on] = stands
   const kind     = kindOf(site)
   const lead     = drawn === stands ? [] : [
-    svg.el('path', { class: of('leader'), d: `M${svg.fmt(at)} ${svg.fmt(on)} L${svg.fmt(x)} ${svg.fmt(y)}` }),
+    svg.el('path', { class: of('leader'), d: `M${svg.xy([at, on])} L${svg.xy([x, y])}` }),
     svg.el('circle', { class: of('leader'), cx: svg.fmt(at), cy: svg.fmt(on), r: 1 })
   ]
 

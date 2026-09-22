@@ -150,7 +150,7 @@ export function plate(
     'aria-label' : label,
     class        : mark ? `tr ${mark}` : 'tr',
     role         : 'img',
-    viewBox      : `0 0 ${svg.fmt(spec.width)} ${svg.fmt(spec.height)}`,
+    viewBox      : `0 0 ${svg.xy([spec.width, spec.height])}`,
     xmlns        : 'http://www.w3.org/2000/svg'
   }, [`\n${children.filter(Boolean).join('\n')}\n`])
 }
@@ -158,8 +158,7 @@ export function plate(
 export const railPair = (spec: { height: number, inset: number, width: number }): string =>
   svg.el('path', {
     class : of('rail'),
-    d     : `M0 ${svg.fmt(spec.inset)} H${svg.fmt(spec.width)} `
-          + `M0 ${svg.fmt(spec.height - spec.inset)} H${svg.fmt(spec.width)}`
+    d     : [svg.level(spec.inset, 0, spec.width), svg.level(spec.height - spec.inset, 0, spec.width)].join(' ')
   })
 
 export function shoreline(coast: Coast = COAST): svg.Point[] {
@@ -181,7 +180,7 @@ export const spacing = (sea: Sea = SEA): number => (sea.sensor - sea.offset) / (
 
 export function staff(x: number, top: number, zero: number, spec: Plate = PLATE): string[] {
   return [
-    svg.el('path', { class: of('rail'), d: `M${svg.fmt(x)} ${svg.fmt(top)} V${svg.fmt(zero + 26)}` }),
+    svg.el('path', { class: of('rail'), d: svg.plumb(x, top, zero + 26) }),
     ...rungs(svg.range(0, zero - top, 10), spec.ladder, (step, picked) =>
       svg.ticks(picked.map(rise => zero - rise), x, step.reach, false))
   ]

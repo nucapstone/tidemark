@@ -44,7 +44,7 @@ export const STRIP: Strip = {
   apex   : -150,
   beside : 36,
   deck   : 62,
-  get face() { return this.deck + 21 },
+  get face() { return marks.faceOf(this.deck) },
   held   : 7,
   onset  : 80,
   sample : 4,
@@ -169,7 +169,7 @@ function pinAt(
   return {
     beads : beadsOf(x, age, time, sea),
     halo  : 5 + 17 * easeOut(age / TIMING.halo),
-    leg   : `M${svg.fmt(x)} ${svg.fmt(STRIP.zero)} V${svg.fmt(y)}`,
+    leg   : svg.plumb(x, STRIP.zero, y),
     shown : age >= 0 && age < TIMING.halo ? 0.8 * (1 - age / TIMING.halo) ** 1.6 : 0,
     y
   }
@@ -178,17 +178,14 @@ function pinAt(
 function chainOf(level: number, age: number, sea: recorder.Sea): Chain {
   const column = columnAt(sea)
   return {
-    above   : `M${svg.fmt(column)} ${svg.fmt(STRIP.zero - STRIP.held)} V${svg.fmt(level + STRIP.held)}`,
-    aboveAt : arrow(column, level, 1),
-    below   : `M${svg.fmt(column)} ${svg.fmt(level - STRIP.held)} V${svg.fmt(STRIP.face + STRIP.held)}`,
-    belowAt : arrow(column, level, -1),
+    above   : svg.plumb(column, STRIP.zero - STRIP.held, level + STRIP.held),
+    aboveAt : marks.arrowhead([column, level], 1),
+    below   : svg.plumb(column, level - STRIP.held, STRIP.face + STRIP.held),
+    belowAt : marks.arrowhead([column, level], -1),
     letters : [(STRIP.zero + level) / 2 + 6, (level + STRIP.face) / 2 + 6],
     shown   : envelope(age)
   }
 }
-
-export const arrow = (x: number, y: number, side: number): string =>
-  `M${svg.fmt(x)} ${svg.fmt(y)} l-2.6 ${svg.fmt(side * 9)} h5.2 Z`
 
 /**
  * Where the two lengths are ruled off, which is one interval on from the gauge,
@@ -230,19 +227,17 @@ export function frameAt(
   const coneTo = gauge.y + 10
 
   return {
-    body   : `${trace} L${svg.fmt(edge)} ${svg.fmt(spec.height + 20)} `
-           + `L${svg.fmt(-STRIP.sample * 2)} ${svg.fmt(spec.height + 20)} Z`,
+    body   : svg.closedTo(trace, spec.height + 20, -STRIP.sample * 2, edge),
     chain  : chainOf(gauge.y, time - holding.at(-1)!.at, sea),
-    cone   : `M${svg.fmt(sea.sensor - 5)} ${svg.fmt(STRIP.face)} L${svg.fmt(sea.sensor - 12)} `
-           + `${svg.fmt(coneTo)} H${svg.fmt(sea.sensor + 12)} L${svg.fmt(sea.sensor + 5)} ${svg.fmt(STRIP.face)} Z`,
+    cone   : marks.cone(sea.sensor, STRIP.face, gauge.y),
     coneTo,
     lit    : cut.map(({ edge: run }) => svg.trail(run)),
     pins,
     reach  : at,
     shown  : Math.min(1, at / STRIP.onset, (sea.span - at) / STRIP.onset),
-    sky    : `${trace} L${svg.fmt(edge)} ${svg.fmt(-20)} L${svg.fmt(-STRIP.sample * 2)} ${svg.fmt(-20)} Z`,
+    sky    : svg.closedTo(trace, -20, -STRIP.sample * 2, edge),
     trace,
-    track  : `M${svg.fmt(at)} 0 V${svg.fmt(level(at) - 3)}`,
+    track  : svg.plumb(at, 0, level(at) - 3),
     wedges : cut.map(({ wedge }) => wedge)
   }
 }

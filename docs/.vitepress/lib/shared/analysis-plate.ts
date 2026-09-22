@@ -49,7 +49,7 @@ const sill = (at: Record<string, string>, x: number, y: number, mark: analysis.M
   svg.el('path', {
     ...at,
     class  : 'tm-dag-sill',
-    d      : `M${svg.fmt(x - SILL / 2)} ${svg.fmt(y)} h${SILL}`,
+    d      : `M${svg.xy([x - SILL / 2, y])} h${SILL}`,
     stroke : analysis.ink(mark)
   })
 
@@ -163,8 +163,7 @@ export function tide(name: string, plan: analysis.Laid): { over: string, under: 
 
   const over = svg.el('path', {
     class : 'tm-dag-waterline',
-    d     : `M${svg.fmt(analysis.EDGE - 4)} ${svg.fmt(y)} H${svg.fmt(left)} `
-          + `M${svg.fmt(right)} ${svg.fmt(y)} H${svg.fmt(plan.width - analysis.EDGE + 4)}`
+    d     : [svg.level(y, analysis.EDGE - 4, left), svg.level(y, right, plan.width - analysis.EDGE + 4)].join(' ')
   })
 
   return { over, under }
