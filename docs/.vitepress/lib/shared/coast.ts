@@ -1,4 +1,4 @@
-import { type GeoPermissibleObjects, geoMercator, geoPath } from 'd3-geo'
+import { type GeoGeometryObjects, type GeoPermissibleObjects, geoBounds, geoMercator, geoPath } from 'd3-geo'
 
 import { of }        from './paint.ts'
 import coastline     from './coastline.json' with { type: 'json' }
@@ -33,15 +33,13 @@ export const CHART: Chart = { height: 494, inset: 14, margin: 26, width: 720 }
 const PLATE = 'tm-coast-plate'
 
 /**
- * Where the gauges reach, in degrees, which is what the map is scaled to
+ * Where the gauges spread, in degrees, which is what the map is scaled to
  * rather than any boundary of the state. The coast is whatever the stations
  * themselves trace out.
  */
-const bounds = (given: readonly gauges.Station[]) => ({
-  east  : Math.max(...given.map(one => one.longitude)),
-  north : Math.max(...given.map(one => one.latitude)),
-  south : Math.min(...given.map(one => one.latitude)),
-  west  : Math.min(...given.map(one => one.longitude))
+const spread = (given: readonly gauges.Station[]): GeoGeometryObjects => ({
+  coordinates : given.map(one => [one.longitude, one.latitude]),
+  type        : 'MultiPoint'
 })
 
 /**
@@ -163,9 +161,9 @@ const whole = (from: number, to: number): number[] => svg.range(Math.ceil(from),
  *   spec  : The plate they are drawn on.
  */
 export function coastChart(given: readonly gauges.Station[] = gauges.STATIONS, spec: Chart = CHART): string {
-  const { place, trace }             = mapping(given, spec)
-  const { east, north, south, west } = bounds(given)
-  const shore                        = trace({
+  const { place, trace }               = mapping(given, spec)
+  const [[west, south], [east, north]] = geoBounds(spread(given))
+  const shore                          = trace({
     coordinates : COASTLINE.map(ring => [ring]) as [number, number][][][],
     type        : 'MultiPolygon'
   })
@@ -244,10 +242,9 @@ export function mapping(
   given: readonly gauges.Station[] = gauges.STATIONS,
   spec: Chart = CHART
 ): Mapping {
-  const { east, north, south, west } = bounds(given)
-  const fitted                       = geoMercator().fitExtent(
+  const fitted = geoMercator().fitExtent(
     [[spec.margin, spec.margin], [spec.width - spec.margin, spec.height - spec.margin]],
-    { coordinates: [[west, north], [east, south]], type: 'MultiPoint' }
+    spread(given)
   )
   const traced = geoPath(fitted).digits(2)
 
