@@ -32,7 +32,10 @@ describe('buildSidebar', () => {
       'docs/pages/sources/index.md'    : '# Sources\n',
       'docs/pages/sources/stations.md' : '# Where the Data Comes From\n'
     })
-    expect(await buildSidebar(path.join(root, 'docs', 'pages'), [{ label: 'Sources', slug: 'sources' }])).toStrictEqual({
+    const built = await buildSidebar(path.join(root, 'docs', 'pages'), [
+      { label: 'Sources', slug: 'sources' }
+    ])
+    expect(built).toStrictEqual({
       '/sources/': {
         base  : '/sources/',
         items : [{
@@ -67,7 +70,7 @@ describe('buildSidebar', () => {
     expect(config).toHaveBeenCalledOnce()
   })
 
-  test('orders the site\'s own Related Work pages as the drawing numbers them', async () => {
+  test('orders the site’s own Related Work pages as the drawing numbers them', async () => {
     expect(listed(await buildSidebar(pagesDir(import.meta.url)), '/related-work/'))
       .toStrictEqual(['/', ALL_SOURCES, ...FOCUSES])
   })

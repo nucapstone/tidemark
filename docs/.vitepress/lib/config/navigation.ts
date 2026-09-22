@@ -31,19 +31,20 @@ export async function buildSidebar(
 ): Promise<DefaultTheme.SidebarMulti> {
   // VitePress keeps one renderer per process and hands the first one built to every later
   // caller, so the one read here is released before the site builds its own with its rules.
-  const md      = await createMarkdownRenderer(srcDir)
-  const sidebar = Object.fromEntries(sections.map(({ label, slug }) => [sectionRoute(slug), {
-    base  : sectionRoute(slug),
-    items : [{
-      items : [
-        { link: '/', text: OVERVIEW_LABEL },
-        ...contentPages(path.join(srcDir, slug), md, LEADING[slug])
-          .map(page => ({ link: page.slug, text: page.title }))
-      ],
-      text  : label
-    }]
-  }]))
-  disposeMdItInstance()
-
-  return sidebar
+  const md = await createMarkdownRenderer(srcDir)
+  try {
+    return Object.fromEntries(sections.map(({ label, slug }) => [sectionRoute(slug), {
+      base  : sectionRoute(slug),
+      items : [{
+        items : [
+          { link: '/', text: OVERVIEW_LABEL },
+          ...contentPages(path.join(srcDir, slug), md, LEADING[slug])
+            .map(page => ({ link: page.slug, text: page.title }))
+        ],
+        text  : label
+      }]
+    }]))
+  } finally {
+    disposeMdItInstance()
+  }
 }

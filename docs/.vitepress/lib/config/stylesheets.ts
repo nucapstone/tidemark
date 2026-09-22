@@ -1,28 +1,24 @@
+import type { Plugin } from 'vitepress'
+
 import { themedCss }  from '../shared/paint.ts'
 import { paletteCss } from '../shared/palette.ts'
-
-export interface Stylesheets {
-  load      : (id: string) => string | undefined
-  name      : string
-  resolveId : (id: string) => string | undefined
-}
 
 const SHEETS: Readonly<Record<string, () => string>> = {
   'virtual:tidemark-palette.css'  : paletteCss,
   'virtual:tidemark-recorder.css' : themedCss
 }
 
-const resolved = (id: string): string => `\0${id}`
-
 /**
  * Serves each generated stylesheet as a virtual module, so it joins the
  * hashed stylesheet the build writes rather than repeating in every page's
- * head, and neither sheet is ever kept as a file beside its source.
+ * head, and neither sheet is ever kept as a file beside its source. The id
+ * each one resolves to opens on a null byte, which is how Vite marks a module
+ * no file stands behind.
  */
-export function stylesheets(): Stylesheets {
+export function stylesheets() {
   return {
-    load      : id => id.startsWith('\0') ? SHEETS[id.slice(1)]?.() : undefined,
+    load      : (id: string) => id.startsWith('\0') ? SHEETS[id.slice(1)]?.() : undefined,
     name      : 'tidemark-stylesheets',
-    resolveId : id => id in SHEETS ? resolved(id) : undefined
-  }
+    resolveId : (id: string) => id in SHEETS ? `\0${id}` : undefined
+  } satisfies Plugin
 }

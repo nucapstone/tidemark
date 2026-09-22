@@ -27,11 +27,8 @@ const SAID: Readonly<Record<Focus, Omit<Source, 'page'>>> = {
   }
 }
 
-export const SOURCES: readonly Source[] = FOCUSES.map(focus => ({
-  page  : pageRoute('related-work', focus),
-  says  : SAID[focus].says,
-  title : SAID[focus].title
-}))
+export const SOURCES: readonly Source[] = FOCUSES.map(focus =>
+  Object.assign({ page: pageRoute('related-work', focus) }, SAID[focus]))
 
 export interface Source {
   page  : string

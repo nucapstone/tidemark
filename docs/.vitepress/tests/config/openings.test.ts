@@ -38,7 +38,7 @@ describe('what a page closes on', () => {
   })
 
   // A drawing above a page's own first heading is what the section placement exists to replace.
-  it('draws nothing above a page’s first heading, so every drawing closes a page or sits in a section', () => {
+  it('draws nothing above a page’s first heading, so each drawing closes a page or sits in a section', () => {
     expect(Object.keys(CLOSES).filter(page => page in PLACED)).toStrictEqual([])
   })
 })

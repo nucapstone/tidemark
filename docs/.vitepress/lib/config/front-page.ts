@@ -10,7 +10,7 @@ export function frontPage(): PageData['frontmatter'] {
     layout: 'home',
 
     hero: {
-      tagline : 'Satellite altimetry against Maine\u2019s tide gauges.',
+      tagline : 'Satellite altimetry against Maine’s tide gauges.',
 
       actions: [
         { link: pageRoute('background', 'network'), text: 'Read the Background', theme: 'brand' },
@@ -35,8 +35,8 @@ export function frontPage(): PageData['frontmatter'] {
         title    : 'A Satellite Passes Overhead'
       },
       {
-        details  : 'Tidemark compares the two readings across Maine\u2019s gauge network to find '
-                 + 'out whether enough passes can set a sensor\u2019s elevation as well as a '
+        details  : 'Tidemark compares the two readings across Maine’s gauge network to find '
+                 + 'out whether enough passes can set a sensor’s elevation as well as a '
                  + 'survey does.',
         link     : pageRoute('related-work', ALL_SOURCES),
         linkText : 'The Four Error Sources',

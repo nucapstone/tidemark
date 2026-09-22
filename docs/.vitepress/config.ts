@@ -39,11 +39,6 @@ export default defineConfig({
 
   vite: { plugins: [stylesheets()], publicDir: path.join(docs, 'public') },
 
-  transformHead({ assets }) {
-    return fontPreloads(assets)
-  },
-
-  transformPageData(page) {
-    return withPageData(page)
-  }
+  transformHead     : ({ assets }) => fontPreloads(assets),
+  transformPageData : withPageData
 })
