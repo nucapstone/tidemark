@@ -1,36 +1,31 @@
-import { describe, expect, it } from 'vitest'
+import { geoContains, geoDistance } from 'd3-geo'
+import { describe, expect, it }     from 'vitest'
 
-import { CHART, COASTLINE, coastChart, keyMark, projection } from '../../lib/shared/coast.ts'
-import { STATIONS, type Station, sites }                     from '../../lib/shared/stations.ts'
-import { fmt } from '../../lib/shared/svg.ts'
+import { CHART, COASTLINE, coastChart, keyMark, mapping } from '../../lib/shared/coast.ts'
+import { STATIONS, type Station, sites }                  from '../../lib/shared/stations.ts'
 
-const place   = projection()
+const { place, trace } = mapping()
 const drawing = coastChart()
 
 const at = (station: Pick<Station, 'latitude' | 'longitude'>): [number, number] =>
   place(station) as [number, number]
 
-const radians = (degrees: number): number => degrees * Math.PI / 180
+const EARTH = 6371
 
-/** How far two places are apart on the ground, in kilometers, by the haversine. */
-function apart(one: Station, other: Station): number {
-  const [dLat, dLon] = [radians(other.latitude - one.latitude), radians(other.longitude - one.longitude)]
-  const held         = Math.sin(dLat / 2) ** 2
-    + Math.cos(radians(one.latitude)) * Math.cos(radians(other.latitude)) * Math.sin(dLon / 2) ** 2
-  return 6371 * 2 * Math.asin(Math.sqrt(held))
-}
+const spot = (station: Pick<Station, 'latitude' | 'longitude'>): [number, number] =>
+  [station.longitude, station.latitude]
+
+const apart = (one: Station, other: Station): number =>
+  EARTH * geoDistance(spot(one), spot(other))
 
 const far = (one: Station, other: Station): number =>
   Math.hypot(at(one)[0] - at(other)[0], at(one)[1] - at(other)[1])
 
-/** Whether a place falls inside any ring of the shore, by the crossing count along a ray. */
-const within = ({ latitude, longitude }: Pick<Station, 'latitude' | 'longitude'>): boolean =>
-  COASTLINE.some(ring => ring.reduce((hit, [x1, y1], i) => {
-    const [x2, y2] = ring[(i + 1) % ring.length]!
-    const crosses  = (y1! > latitude) !== (y2! > latitude)
-      && x1! + (latitude - y1!) * (x2! - x1!) / (y2! - y1!) > longitude
-    return crosses ? !hit : hit
-  }, false))
+const within = (station: Pick<Station, 'latitude' | 'longitude'>): boolean =>
+  geoContains({
+    coordinates : COASTLINE.map(ring => [ring]) as [number, number][][][],
+    type        : 'MultiPolygon'
+  }, spot(station))
 
 describe('the catalog the map reads', () => {
   it('carries every gauge the package ships', () => {
@@ -132,9 +127,11 @@ describe('the shore behind the gauges', () => {
   })
 
   it('traces the shore through the same projection that places the gauges', () => {
-    const [longitude, latitude] = COASTLINE[0]![0]!
-    const [x, y]                = place({ latitude, longitude })
-    expect(drawing).toContain(`${fmt(x)} ${fmt(y)}`)
+    const [first, second] = [COASTLINE[0]![0]!, COASTLINE[0]![1]!]
+    const [x, y]          = place({ latitude: first[1]!, longitude: first[0]! })
+    const line            = trace({ coordinates: [first, second], type: 'LineString' })
+    const [, left, top]   = /^M(-?[\d.]+),(-?[\d.]+)/u.exec(line)!
+    expect(Math.hypot(Number(left) - x, Number(top) - y)).toBeLessThan(0.1)
   })
 
   it('carries the islands beside the mainland, since the gauges sit among them', () => {

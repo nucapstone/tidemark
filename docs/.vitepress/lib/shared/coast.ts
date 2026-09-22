@@ -1,3 +1,5 @@
+import { type GeoPermissibleObjects, geoMercator, geoPath } from 'd3-geo'
+
 import { of }        from './paint.ts'
 import coastline     from './coastline.json' with { type: 'json' }
 import * as recorder from './recorder.ts'
@@ -41,14 +43,6 @@ const bounds = (given: readonly gauges.Station[]) => ({
   south : Math.min(...given.map(one => one.latitude)),
   west  : Math.min(...given.map(one => one.longitude))
 })
-
-/**
- * How far up the map a latitude falls under Mercator's projection, which
- * stretches the spacing between parallels by exactly as much as the meridians
- * converge, so a shape on the plate keeps the shape it has on the ground.
- */
-const rise = (latitude: number): number =>
-  Math.log(Math.tan(Math.PI / 4 + latitude * Math.PI / 360))
 
 /**
  * The mark one kind of gauge carries, a cross where its vertical reference is
@@ -169,11 +163,12 @@ const whole = (from: number, to: number): number[] => svg.range(Math.ceil(from),
  *   spec  : The plate they are drawn on.
  */
 export function coastChart(given: readonly gauges.Station[] = gauges.STATIONS, spec: Chart = CHART): string {
-  const place                        = projection(given, spec)
+  const { place, trace }             = mapping(given, spec)
   const { east, north, south, west } = bounds(given)
-  const shore                        = COASTLINE
-    .map(ring => `${svg.trail(ring.map(([longitude, latitude]) => place({ latitude, longitude })))} Z`)
-    .join(' ')
+  const shore                        = trace({
+    coordinates : COASTLINE.map(ring => [ring]) as [number, number][][][],
+    type        : 'MultiPolygon'
+  })
 
   const meridians = whole(west, east).map(longitude =>
     place({ latitude: north, longitude })[0])
@@ -228,8 +223,14 @@ export const keyMark = (mark: gauges.Mark): string => svg.el('svg', {
   stand(mark !== 'target', [9, 9])
 ])
 
+/** What the map gives a caller, which is where one gauge sits and how a shape is traced. */
+export interface Mapping {
+  place : (station: Pick<gauges.Station, 'latitude' | 'longitude'>) => svg.Point
+  trace : (shape: GeoPermissibleObjects) => string
+}
+
 /**
- * Places a gauge on the plate. The map is conformal, so every bearing between
+ * Places a gauge on the plate, and traces a shape through the same projection. The map is conformal, so every bearing between
  * two gauges is the bearing between them on the coast and no stretch of the
  * shore is distorted in shape. Scale cannot also be held exactly, since no
  * flat map of a curved surface holds both, and over this coast it varies by
@@ -239,17 +240,19 @@ export const keyMark = (mark: gauges.Mark): string => svg.el('svg', {
  *   given : The gauges the map is drawn around, which set its bounds.
  *   spec  : The plate they are drawn on.
  */
-export function projection(
+export function mapping(
   given: readonly gauges.Station[] = gauges.STATIONS,
   spec: Chart = CHART
-): (station: Pick<gauges.Station, 'latitude' | 'longitude'>) => svg.Point {
+): Mapping {
   const { east, north, south, west } = bounds(given)
-  const [tall, wide]                 = [rise(north) - rise(south), (east - west) * Math.PI / 180]
-  const room                         = [spec.width - 2 * spec.margin, spec.height - 2 * spec.margin]
-  const scale                        = Math.min(room[0]! / wide, room[1]! / tall)
+  const fitted                       = geoMercator().fitExtent(
+    [[spec.margin, spec.margin], [spec.width - spec.margin, spec.height - spec.margin]],
+    { coordinates: [[west, north], [east, south]], type: 'MultiPoint' }
+  )
+  const traced = geoPath(fitted).digits(2)
 
-  return ({ latitude, longitude }) => [
-    (spec.width - wide * scale) / 2 + (longitude - west) * Math.PI / 180 * scale,
-    (spec.height - tall * scale) / 2 + (rise(north) - rise(latitude)) * scale
-  ]
+  return {
+    place : ({ latitude, longitude }) => fitted([longitude, latitude])! as svg.Point,
+    trace : shape => traced(shape) ?? ''
+  }
 }

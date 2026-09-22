@@ -43,9 +43,6 @@ describe('the marks the sheet declares', () => {
     expect([...declared()].filter(mark => !drawn.has(mark)).toSorted()).toStrictEqual([])
   })
 
-  // The other direction catches a mark a drawing spells by hand rather than through `of`,
-  // which the sheet then never paints and a reader sees unstyled. A structural class is
-  // exempt, since the sheet reaches those through a child or an attribute rather than alone.
   it('paints every mark the drawings carry, so none reaches a page unstyled', () => {
     const names = declared()
     expect([...carried()].filter(mark => !names.has(mark)).toSorted()).toStrictEqual([])

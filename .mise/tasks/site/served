@@ -18,12 +18,15 @@ const under = (suffix) => readdirSync(dist, { recursive: true, withFileTypes: tr
 const sheet = under(".css").join("")
 const pages = under(".html")
 
-const selectors = []
-parse(sheet).walkRules((rule) => { selectors.push(rule.selector) })
+const gathered = (walk) => {
+  const found = []
+  walk((one) => { found.push(one) })
+  return found
+}
 
-const painted = new Set()
-selectorParser((parsed) => { parsed.walkClasses((node) => { painted.add(node.value) }) })
-  .processSync(selectors.join(",\n"))
+const selectors = gathered((take) => parse(sheet).walkRules((rule) => take(rule.selector)))
+const painted   = new Set(selectors.flatMap((selector) =>
+  gathered((take) => selectorParser().astSync(selector).walkClasses((node) => take(node.value)))))
 const carried = new Set(
   pages
     .flatMap((page) => [...page.matchAll(/class="([^"]*)"/gu)])
