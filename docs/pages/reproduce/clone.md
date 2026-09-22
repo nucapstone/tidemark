@@ -67,7 +67,7 @@ Each source's files sit in their own directory under `data/`, which git ignores,
 | SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | `data/swot/` | *A fetch, with the login above* |
 | The [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | `data/gauges/` | *A fetch from the public [ERDDAP](https://data.neracoos.org/erddap/)* |
 | NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | `data/coops/` | *A fetch from the public API* |
-| The station catalog | `src/tidemark/gauges/stations.csv` | *Shipped in the package, as [Inside the Station Catalog](../sources/stations.md) explains* |
+| The station catalog | `src/tidemark/gauges/stations.parquet` | *Shipped in the package, as [Inside the Station Catalog](../sources/stations.md) explains* |
 | The stakeholder | `data/provided/` | *Requested from the authors and placed by hand* |
 
 - Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas a changed request empties the directory before the fetch writes.

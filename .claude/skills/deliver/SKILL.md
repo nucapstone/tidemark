@@ -142,7 +142,7 @@ git ls-files | grep -F <path>
 
 3. If any path is not in `git ls-files`, either inline the content the citation was carrying or rewrite the sentence to not need the citation.
 
-The lint already covers the unambiguous parent-level offenders (*`docs/unfiled/`, `docs/class/`, `docs/identity/`, and the `~/Documents/`, `~/.claude/`, and `/Users/` home or absolute paths*), skipping external URLs and runtime cache paths, so the `git ls-files` cross-check carries anything outside that set (*a bare `memory/` citation, an untracked in-repo path*). GitHub issue numbers (*`#3`, `#6`*) and tracked in-repo paths (*`src/tidemark/cli/login.py`, `pyproject.toml`, `.mise/config.toml`, `docs/index.md`, `.github/README.md`*) are fine.
+The lint already covers the unambiguous parent-level offenders (*`docs/unfiled/`, `docs/class/`, `docs/identity/`, and the `~/Documents/`, `~/.claude/`, and `/Users/` home or absolute paths*), skipping external URLs and runtime cache paths, so the `git ls-files` cross-check carries anything outside that set (*a bare `memory/` citation, an untracked in-repo path*). GitHub issue numbers (*`#3`, `#6`*) and tracked in-repo paths (*`src/tidemark/cli/login.py`, `pyproject.toml`, `.mise/config.toml`, `docs/pages/index.md`, `.github/README.md`*) are fine.
 
 ## Step 7: Present the Publish Recipe
 

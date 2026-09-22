@@ -14,7 +14,7 @@ The repository's `docs/` folder is the public-facing site, and the class guidanc
 | `docs/.vitepress/` | `config.ts`, the pure modules under `lib/` that the configuration and the theme read, the theme under `theme/`, the suite under `tests/`, and the configuration each of the site's tools reads, so `docs/` itself holds the pages' folder, the assets, and the three files Bun reads from the directory it runs in (*`package.json`, `bun.lock`, `bunfig.toml`*) |
 | `docs/assets/` | The logo, the wordmark, and the badge glyphs the README embeds, each reached from a page by a relative path that climbs out of `docs/pages/` (*`../assets/title.svg` from the front page*) |
 | `docs/public/` | `favicon.svg` beside the generated `coverage.json`, which VitePress copies to the root of the deployment under their original names, and which the configuration names through `vite.publicDir`, since VitePress otherwise looks for the folder inside `srcDir` |
-| `docs/pages/figures/` | Every drawing a page embeds and every committed figure, each written by `mise figures` from the module that draws it and pinned by a snapshot, so a hand edit fails the suite. The drawing style is `visual-identity.md` → The Tide Recorder |
+| `docs/pages/figures/` | Every drawing a page embeds as a file, each written by `mise figures` from the module that draws it and pinned by a snapshot, so a hand edit fails the suite. A drawing a reader reaches into is rendered by the theme instead and no file is written for it. The drawing style is `visual-identity.md` → The Tide Recorder |
 
 ## The Page Stays Bare
 
@@ -52,6 +52,10 @@ A drawing reaches a page from the theme rather than from the page's own Markdown
 
 A placement names its section by that section's own words, so renaming a heading either carries its drawing along or fails the build rather than leaving the drawing somewhere a reader no longer expects it.
 
+A drawing carries no width of its own and scales to the column it sits in, so a box and the type inside it grow together and the drawing lines up with the prose and the tables around it.
+
+A drawing a reader only looks at is written to `docs/pages/figures/` by `mise figures` and pinned by a snapshot, whereas one a reader reaches into is a component under `theme/components/` that draws itself in the browser, which is what the gauge map and the analysis graph each are, and no file is written for it. Both are named in `lib/config/openings.ts` and placed the same way, so a page never says which kind it carries.
+
 ### The Build’s Own Checks
 
 `site:build` fails on a link between pages that leads nowhere, naming the file and the line, which is why the `🪚 Build` row runs it on every pull request. It does not check a fragment (*`stations.md#no-such-heading` builds*), an external link, a raw HTML `<a>` or `<img>`, or a link to a file with a known extension, which covers everything under `docs/public/`. `site:links` closes all but the external link, running lychee over the built files with no network, so the `⛓️ Links` row fails on a fragment naming no heading, a raw anchor leading nowhere, and a public file the build never wrote. An absolute link to a public file is written without the base path (*`/coverage.json`*), because VitePress prepends the base to it. A link to `references.bib` fails as a dead page link, because VitePress does not know the extension, and the file would not reach the deployment in any case, so a bibliography a reader downloads belongs under `docs/public/`.
@@ -64,6 +68,8 @@ The theme under `docs/.vitepress/theme/` extends the default theme and replaces 
 |---|---|
 | `src/tidemark/identity/schemas.py` | Holds the `Palette` record, whose `shipped()` declares every hue, every neutral, and each ramp step as its color beside the mix that produces it, the one place a color is written down, as the Pydantic record a figure reads directly |
 | `lib/shared/palette.json` | The same palette as `docs:render` writes it for the site, never edited by hand, which `repo:audit` holds to the declaration |
+| `lib/shared/stations.json` | Every gauge the catalog carries, written by `docs:render` for the map, never edited by hand |
+| `lib/shared/graph.json` | The analysis graph as `Graph.shape` describes it, written by `docs:render` for the drawing on the methods page, never edited by hand |
 | `lib/shared/palette.ts` | Imports that file and returns the palette as CSS custom properties named `--tm-<name>`, computing no color of its own, while `tests/shared/palette.test.ts` holds each ramp step's color to its recorded mix through culori's oklch interpolation |
 | `lib/config/stylesheets.ts` | Serves each generated stylesheet as a virtual module, the palette as `virtual:tidemark-palette.css` and the recorder's marks and motion as `virtual:tidemark-recorder.css`, so both join the hashed stylesheet rather than repeating in every page's head |
 | `theme/styles/tokens.css` | Sets the default theme's own `--vp-*` variables from the palette under both color schemes, which is the whole of the theming, since the default theme reads every color and face from those variables |
@@ -79,6 +85,7 @@ The theme under `docs/.vitepress/theme/` extends the default theme and replaces 
 
 - A page is published prose and takes the full conventions at `.claude/docs/writing-style.md`, with title-case headings per `.claude/docs/writing-style.md` → Headings, and those headings carry no emoji, unlike the README's
 - A page runs substantive prose under short headings, reaching for a table only where the content is a genuine lookup a reader compares row by row, a numbered list for a procedure, and a bullet list for an enumeration, and it states no fact twice in different words
+- A table spans the column it sits in, which the theme gives it by laying every table out as a block, so no column is sized to its own content and two tables on one page line up with each other. A two-row pairing is bullets rather than a table, per `writing-style.md` → Tables
 - A page addresses two readers at once, the stakeholder who wants the finding and a general reader who wants the story, so it opens on what the result means before it names the product, the datum, or the statistic that produced it
 - The sentence before an embedded figure names the task that regenerates it, so a reader can go from the picture to the command in one line, and a page never carries a result the repository cannot reproduce from a fresh clone
 - A page answers questions about *Tidemark* alone, never teaching SWOT processing, geodesy, or the Python stack in general, so it names the product *Tidemark* reads, the correction it applies, and the reference it moves heights onto, and links the canonical documentation for anything a reader would learn from that documentation rather than from here

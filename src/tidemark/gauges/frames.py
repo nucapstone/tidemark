@@ -1,6 +1,6 @@
 """
-Describes the station table the package ships as `stations.csv`, so every
-read and write of that table is checked against one declaration of its
+Describes the station table the package ships as `stations.parquet`, so
+every read and write of that table is checked against one declaration of its
 columns, the type each one holds, and the values each one accepts. `Catalog`
 holds a frame this schema validated, and `tidemark catalog` writes one.
 """
@@ -219,8 +219,8 @@ class StationSchema(DataFrameModel):
     @classmethod
     def columns(cls) -> list[str]:
         """
-        Returns the columns `stations.csv` writes, in the order it writes
-        them, which leaves out the `station` index the file opens on.
+        Returns the columns `stations.parquet` writes, in the order it
+        writes them, which leaves out the `station` index the file opens on.
         """
         return list(cls.to_schema().columns)
 
