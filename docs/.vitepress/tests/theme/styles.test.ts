@@ -20,6 +20,14 @@ describe('the stylesheets the theme serves', () => {
     expect(base).toMatch(new RegExp(`\\.${PLATE_MARK} \\{[^}]*width\\s*:\\s*100%`, 'u'))
   })
 
+  // The defect this guards against returning: a rule keyed on an image's own source matched
+  // under `mise dev` and matched nothing in the deployed site, because the build rewrites
+  // every asset to a hashed address under `/assets/`. A drawing is reached by its class.
+  it('keys no rule on an address the build rewrites', () => {
+    const selectors = [...base.matchAll(/^([^@{}\n][^{}\n]*)\{/gmu)].map(([, found]) => found!.trim())
+    expect(selectors.filter(one => /\[src|figures\/|\/assets\//u.test(one))).toStrictEqual([])
+  })
+
   it('paints a drawing paper from a custom property the dark class redefines', () => {
     expect(painted).toContain('.tr-paper { fill: var(--tr-ground);')
     expect(painted).toMatch(/\.dark \.tr \{[^}]*--tr-ground:/u)
