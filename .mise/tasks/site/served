@@ -8,6 +8,7 @@ node --input-type=module <<'NODE'
 import { readdirSync, readFileSync } from "node:fs"
 import { join }                      from "node:path"
 import { parse }                     from "postcss"
+import selectorParser                from "postcss-selector-parser"
 
 const dist  = ".vitepress/dist"
 const under = (suffix) => readdirSync(dist, { recursive: true, withFileTypes: true })
@@ -20,9 +21,9 @@ const pages = under(".html")
 const selectors = []
 parse(sheet).walkRules((rule) => { selectors.push(rule.selector) })
 
-const painted = new Set(
-  selectors.flatMap((selector) => [...selector.matchAll(/\.([\w-]+)/gu)].map(([, name]) => name))
-)
+const painted = new Set()
+selectorParser((parsed) => { parsed.walkClasses((node) => { painted.add(node.value) }) })
+  .processSync(selectors.join(",\n"))
 const carried = new Set(
   pages
     .flatMap((page) => [...page.matchAll(/class="([^"]*)"/gu)])

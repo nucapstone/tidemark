@@ -1,4 +1,5 @@
 import { type Rule, parse } from 'postcss'
+import selectorParser       from 'postcss-selector-parser'
 
 /**
  * Every rule a sheet declares, at whatever depth it sits, so one nested inside an
@@ -15,8 +16,12 @@ function rulesIn(css: string): Rule[] {
 export const selectorsIn = (css: string): string[] => rulesIn(css).map(rule => rule.selector)
 
 /** Each class one selector names, which is the whole of what a mark is matched by. */
-const classesOf = (selector: string): string[] =>
-  [...selector.matchAll(/\.([\w-]+)/gu)].map(([, name]) => name!)
+function classesOf(selector: string): string[] {
+  const found: string[] = []
+  selectorParser(parsed => { parsed.walkClasses(node => { found.push(node.value) }) })
+    .processSync(selector)
+  return found
+}
 
 /** Whether a selector names one class, rather than a longer name that starts with it. */
 export const namesClass = (selector: string, name: string): boolean =>
