@@ -1,9 +1,10 @@
-import * as marks    from './marks.ts'
-import * as recorder from './recorder.ts'
-import * as schemas  from './schemas.ts'
-import * as svg      from './svg.ts'
+import * as marks                                 from './marks.ts'
+import * as recorder                              from './recorder.ts'
+import * as schemas                               from './schemas.ts'
+import { STRIP, type Strip, TIMING, type Timing } from './strip-schemas.ts'
+import * as svg                                   from './svg.ts'
 
-export const BEADS = schemas.STRIP.steps.length * 2
+export const BEADS = STRIP.steps.length * 2
 
 export interface Reading {
   at   : number
@@ -50,7 +51,7 @@ export interface Frame {
   wedges : readonly string[]
 }
 
-const settle = (reading: Reading, time: number, { settle: over } = schemas.TIMING): number =>
+const settle = (reading: Reading, time: number, { settle: over } = TIMING): number =>
   svg.clamp((time - reading.at) / over)
 
 const glide = (u: number): number => u * u * (3 - 2 * u)
@@ -60,14 +61,11 @@ const easeOut = (u: number): number => 1 - (1 - svg.clamp(u)) ** 4
 const heightOf = (reading: Reading, time: number): number =>
   reading.from + (reading.to - reading.from) * glide(settle(reading, time))
 
-const envelope = (age: number, { fade, hold, rise } = schemas.TIMING): number =>
+const envelope = (age: number, { fade, hold, rise } = TIMING): number =>
   Math.min(easeOut(age / rise), 1 - glide(svg.clamp((age - rise - hold) / fade)))
 
-const across = (sea: schemas.Sea, { sample } = schemas.STRIP): number[] =>
-  svg.range(-sample * 2, sea.span + sample * 2, sample)
-
-const profile = (time: number, sea: schemas.Sea): svg.Point[] =>
-  across(sea).map(x => [x, recorder.surfaceAt(x, time, sea)] as svg.Point)
+const across = (sea: schemas.Sea, { pad, sample } = STRIP): number[] =>
+  svg.range(-pad, sea.span + pad, sample)
 
 const wentOver = (was: number, reach: number, x: number): boolean =>
   was <= reach ? was < x && x <= reach : x > was || x <= reach
@@ -81,8 +79,8 @@ function beadsOf(
   age                     : number,
   time                    : number,
   sea                     : schemas.Sea,
-  { bead, spread, steps } : schemas.Strip = schemas.STRIP,
-  { ripple }              : schemas.Timing = schemas.TIMING
+  { bead, spread, steps } : Strip = STRIP,
+  { ripple }              : Timing = TIMING
 ): Bead[] {
   return steps.flatMap(step => {
     const run = svg.clamp(svg.clamp(age / ripple) - step)
@@ -106,11 +104,13 @@ function beadsOf(
  * so nothing rises off the floor.
  */
 function pinAt(
-  reading : Reading,
-  x       : number,
-  time    : number,
-  taken   : boolean,
-  sea     : schemas.Sea
+  reading          : Reading,
+  x                : number,
+  time             : number,
+  taken            : boolean,
+  sea              : schemas.Sea,
+  strip            : Strip = STRIP,
+  { halo: stands } : Timing = TIMING
 ): Pin {
   if (taken) {
     reading.from = heightOf(reading, time)
@@ -120,31 +120,31 @@ function pinAt(
 
   const y        = heightOf(reading, time)
   const age      = time - reading.at
-  const { halo } = schemas.STRIP
-  const stands   = schemas.TIMING.halo
+  const { halo } = strip
 
   return {
-    beads : beadsOf(x, age, time, sea),
+    beads : beadsOf(x, age, time, sea, strip),
     halo  : halo.from + halo.grow * easeOut(age / stands),
-    leg   : svg.plumb(x, schemas.STRIP.zero, y),
+    leg   : svg.plumb(x, strip.zero, y),
     shown : age >= 0 && age < stands ? halo.opacity * (1 - age / stands) ** halo.falloff : 0,
     y
   }
 }
 
 function chainOf(
-  level                        : number,
-  age                          : number,
-  sea                          : schemas.Sea,
-  { face, letter, zero }       : schemas.Strip = schemas.STRIP
+  level                  : number,
+  age                    : number,
+  sea                    : schemas.Sea,
+  { face, letter, zero } : Strip = STRIP,
+  { overrun }            : schemas.Arrow = schemas.ARROW
 ): Chain {
   const column = columnAt(sea)
   return {
-    above   : svg.plumb(column, zero - schemas.ARROW.overrun, level + schemas.ARROW.overrun),
+    above   : svg.plumb(column, zero - overrun, level + overrun),
     aboveAt : marks.arrowhead([column, level], 1),
-    below   : svg.plumb(column, level - schemas.ARROW.overrun, face + schemas.ARROW.overrun),
+    below   : svg.plumb(column, level - overrun, face + overrun),
     belowAt : marks.arrowhead([column, level], -1),
-    letters : [(zero + level) / 2 + letter, (level + face) / 2 + letter],
+    letters : [(zero + level) / 2 + letter.nudge, (level + face) / 2 + letter.nudge],
     shown   : envelope(age)
   }
 }
@@ -176,31 +176,30 @@ export function frameAt(
   was     : number,
   sea     : schemas.Sea = schemas.SEA,
   spec    : schemas.Plate = schemas.PLATE,
-  strip   : schemas.Strip = schemas.STRIP
+  strip   : Strip = STRIP
 ): Frame {
-  const pad    = strip.sample * 2
   const at     = recorder.sweptTo(time, sea)
   const level  = (x: number): number => recorder.surfaceAt(x, time, sea)
-  const trace  = svg.trail(profile(time, sea))
-  const edge   = sea.span + pad
+  const trace  = svg.trail(across(sea, strip).map(x => [x, level(x)] as const))
+  const edge   = sea.span + strip.pad
   const crown  = strip.apex + marks.CROWN
   const pins   = recorder.passesAt(sea).map((x, index) =>
-    pinAt(holding[index]!, x, time, wentOver(was, at, x), sea))
+    pinAt(holding[index]!, x, time, wentOver(was, at, x), sea, strip))
   const gauge  = pins.at(-1)!
   const cut    = marks.reaches(at, strip.swath).map((span, side) =>
     marks.swathOf(at, crown, span, level, side === 0 ? -1 : 1))
   const coneTo = gauge.y + schemas.GAUGE.cone.past
 
   return {
-    body   : svg.closedTo(trace, spec.height + strip.bleed, -pad, edge),
-    chain  : chainOf(gauge.y, time - holding.at(-1)!.at, sea),
+    body   : svg.closedTo(trace, spec.height + strip.bleed, -strip.pad, edge),
+    chain  : chainOf(gauge.y, time - holding.at(-1)!.at, sea, strip),
     cone   : marks.cone(sea.sensor, strip.face, gauge.y),
     coneTo,
     lit    : cut.map(({ edge: run }) => svg.trail(run)),
     pins,
     reach  : at,
     shown  : Math.min(1, at / strip.onset, (sea.span - at) / strip.onset),
-    sky    : svg.closedTo(trace, -strip.bleed, -pad, edge),
+    sky    : svg.closedTo(trace, -strip.bleed, -strip.pad, edge),
     trace,
     track  : svg.plumb(at, 0, level(at) - 3),
     wedges : cut.map(({ wedge }) => wedge)
@@ -214,4 +213,26 @@ export function readings(sea: schemas.Sea = schemas.SEA): Reading[] {
   })
 }
 
-export const solveAt = (sea: schemas.Sea = schemas.SEA): number => columnAt(sea) + schemas.STRIP.beside
+export const solveAt = (sea: schemas.Sea = schemas.SEA): number => columnAt(sea) + STRIP.beside
+
+/**
+ * Draws the strip frame after frame from one set of readings, carrying where
+ * the pulse stood on the frame before, since a crossing is caught by comparing
+ * the two and nothing else records it.
+ *
+ * Args:
+ *   sea  : The water the strip draws.
+ *   spec : The plate it is drawn on.
+ */
+export function sweeping(
+  sea  : schemas.Sea = schemas.SEA,
+  spec : schemas.Plate = schemas.PLATE
+): (time: number) => Frame {
+  const held = readings(sea)
+  let was    = 0
+  return time => {
+    const frame = frameAt(held, time, was, sea, spec)
+    was = recorder.sweptTo(time, sea)
+    return frame
+  }
+}

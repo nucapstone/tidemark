@@ -39,9 +39,7 @@ const rateOf = (length: number, sea: Sea): number =>
 const reached = (x: number, length: number, sea: Sea): number =>
   svg.TAU * sea.span / (length * sea.shorten) * Math.log(1 / (1 - sea.shorten * x / sea.span))
 
-export function passesAt(sea: Sea = SEA): number[] {
-  return svg.range(0, sea.passes - 1, 1).map(index => sea.offset + index * spacing(sea))
-}
+export const passesAt = (sea: Sea = SEA): number[] => svg.range(sea.offset, sea.sensor, spacing(sea))
 
 /**
  * A drawing on its own plate, which every figure here is laid out on. The
@@ -97,7 +95,7 @@ export const spacing = (sea: Sea = SEA): number => (sea.sensor - sea.offset) / (
 export function staff(zero: number, { ladder, staff: { top, x } }: Plate = PLATE): string[] {
   return [
     svg.el('path', { class: of('rail'), d: svg.plumb(x, top, zero + 26) }),
-    ...rungs(svg.range(0, zero - top, 10), ladder, (step, picked) =>
+    ...rungs(svg.range(0, zero - top, ladder[0]!.every), ladder, (step, picked) =>
       svg.ticks(picked.map(rise => zero - rise), x, step.reach, false))
   ]
 }
@@ -118,5 +116,4 @@ export const swell = (x: number, { datum, swell: sea }: Coast = COAST): number =
   datum - sea.level
   + sea.waves.reduce((sum, wave) => sum + wave.height * Math.sin(svg.TAU * x / wave.length + wave.lag), 0)
 
-export const sweptTo = (time: number, sea: Sea = SEA): number =>
-  (time / sea.sweep - Math.floor(time / sea.sweep)) * sea.span
+export const sweptTo = (time: number, sea: Sea = SEA): number => time / sea.sweep % 1 * sea.span

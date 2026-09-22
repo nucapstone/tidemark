@@ -1,15 +1,10 @@
-import * as marks    from './marks.ts'
-import { of }        from './paint.ts'
-import * as recorder from './recorder.ts'
-import {
-  type Frame,
-  columnAt,
-  frameAt,
-  readings,
-  solveAt
-} from './strip.ts'
-import * as schemas from './schemas.ts'
-import * as svg     from './svg.ts'
+import * as marks            from './marks.ts'
+import { of }                from './paint.ts'
+import * as recorder         from './recorder.ts'
+import * as schemas          from './schemas.ts'
+import { STRIP, type Strip } from './strip-schemas.ts'
+import * as strip            from './strip.ts'
+import * as svg              from './svg.ts'
 
 /**
  * How far through a crossing the drawing is emitted at, which is the moment the pass
@@ -22,55 +17,53 @@ const REST = 0.83
  * The frame the drawing is emitted at, reached by advancing a whole crossing so each
  * place took its reading as the track came over it rather than all of them at once.
  */
-function resting(sea: schemas.Sea, spec: schemas.Plate): Frame {
-  const holding = readings(sea)
-  let was       = 0
-  let frame     = frameAt(holding, 0, was, sea, spec)
-  for (const time of svg.range(1 / 30, sea.sweep * REST, 1 / 30)) {
-    frame = frameAt(holding, time, was, sea, spec)
-    was   = recorder.sweptTo(time, sea)
-  }
-  return frame
-}
+const resting = (sea: schemas.Sea, spec: schemas.Plate): strip.Frame =>
+  svg.range(0, sea.sweep * REST, 1 / 30).map(strip.sweeping(sea, spec)).at(-1)!
 
-function standing(pin: Frame['pins'][number], x: number): string[] {
+function standing(pin: strip.Frame['pins'][number], x: number, { pin: radius } = STRIP): string[] {
   return [
     ...pin.beads.map(bead => svg.el('circle', {
       class   : `${of('bead')} tm-bead`,
-      cx      : svg.fmt(bead.cx),
-      cy      : svg.fmt(bead.cy),
-      opacity : svg.fmt(bead.shown),
-      r       : svg.fmt(bead.r)
+      cx      : bead.cx,
+      cy      : bead.cy,
+      opacity : bead.shown,
+      r       : bead.r
     })),
     svg.el('path', { class: `${of('shade')} tm-shade`, d: pin.leg }),
     svg.el('path', { class: `${of('leg')} tm-leg`, d: pin.leg }),
-    svg.el('circle', {
-      class   : `${of('halo')} tm-halo`,
-      cx      : svg.fmt(x),
-      cy      : svg.fmt(pin.y),
-      opacity : svg.fmt(pin.shown),
-      r       : svg.fmt(pin.halo)
-    }),
-    svg.el('circle', { class: `${of('pin')} tm-pin`, cx: svg.fmt(x), cy: svg.fmt(pin.y), r: 3.4 })
+    svg.el('circle', { class: `${of('halo')} tm-halo`, cx: x, cy: pin.y, opacity: pin.shown, r: pin.halo }),
+    svg.el('circle', { class: `${of('pin')} tm-pin`, cx: x, cy: pin.y, r: radius })
   ]
 }
 
-function callout(chain: Frame['chain'], column: number, solve: number): string {
-  return svg.el('g', { class: 'tm-chain', opacity: svg.fmt(chain.shown) }, [
-    svg.el('g', { class: 'tr-tone-satellite' }, [
-      svg.el('path', { class: `${of('dotted')} tm-above`, d: chain.above }),
-      svg.el('path', { class: `${of('arrow')} tm-above-at`, d: chain.aboveAt }),
-      svg.el('path', { class: of('arrow'), d: marks.arrowhead([column, schemas.STRIP.zero], -1) }),
-      svg.words('h', { class: `${of('serif')} tm-h`, x: svg.fmt(column - 24), y: svg.fmt(chain.letters[0]!) })
-    ]),
-    svg.el('g', { class: 'tr-tone-gauge' }, [
-      svg.el('path', { class: `${of('dotted')} tm-below`, d: chain.below }),
-      svg.el('path', { class: `${of('arrow')} tm-below-at`, d: chain.belowAt }),
-      svg.el('path', { class: of('arrow'), d: marks.arrowhead([column, schemas.STRIP.face], 1) }),
-      svg.words('d', { class: `${of('serif')} tm-d`, x: svg.fmt(column - 24), y: svg.fmt(chain.letters[1]!) })
-    ]),
-    ...marks.dimension({ from: schemas.STRIP.zero, known: false, to: schemas.STRIP.face, x: solve }),
-    svg.words('z', { class: of('serif'), x: svg.fmt(solve + 24), y: svg.fmt(schemas.STRIP.face + 33) })
+/**
+ * The two lengths a gauge's reading is the sum of, each drawn in the tone of
+ * what measures it, with the unknown dimensioned beside them.
+ */
+function callout(
+  chain                  : strip.Frame['chain'],
+  column                 : number,
+  solve                  : number,
+  { face, letter, zero } : Strip = STRIP
+): string {
+  const legs = [
+    { end: zero, name: 'h', side: 'above', tone: 'satellite', turn: -1 },
+    { end: face, name: 'd', side: 'below', tone: 'gauge',     turn: 1  }
+  ] as const
+
+  return svg.el('g', { class: 'tm-chain', opacity: chain.shown }, [
+    ...legs.map((leg, index) => svg.el('g', { class: `tr-tone-${leg.tone}` }, [
+      svg.el('path', { class: `${of('dotted')} tm-${leg.side}`, d: chain[leg.side] }),
+      svg.el('path', { class: `${of('arrow')} tm-${leg.side}-at`, d: chain[`${leg.side}At`] }),
+      svg.el('path', { class: of('arrow'), d: marks.arrowhead([column, leg.end], leg.turn) }),
+      svg.words(leg.name, {
+        class : `${of('serif')} tm-${leg.name}`,
+        x     : column - letter.aside,
+        y     : chain.letters[index]!
+      })
+    ])),
+    ...marks.dimension({ from: zero, known: false, to: face, x: solve }),
+    svg.words('z', { class: of('serif'), x: solve + letter.aside, y: face + letter.below })
   ])
 }
 
@@ -89,14 +82,13 @@ export function heroStrip(
   sea  : schemas.Sea = schemas.SEA,
   spec : schemas.Plate = schemas.PLATE
 ): string {
-  const places   = recorder.passesAt(sea)
-  const first    = resting(sea, spec)
-  const column   = columnAt(sea)
-  const solve    = solveAt(sea)
-  const inset    = spec.inset
-  const ticks    = svg.ticks(svg.range(inset, spec.width - inset, 12), schemas.STRIP.zero, 5)
-  const dock     = marks.gauge({
-    deck  : schemas.STRIP.deck,
+  const { deck, zero } = STRIP
+  const places         = recorder.passesAt(sea)
+  const first          = resting(sea, spec)
+  const inset          = spec.inset
+  const ticks          = svg.ticks(svg.range(inset, spec.width - inset, 12), zero, 5)
+  const dock           = marks.gauge({
+    deck,
     hook  : 'tm',
     post  : false,
     reach : spec.width - sea.sensor,
@@ -112,24 +104,24 @@ export function heroStrip(
     [
       svg.el('defs', {}, [
         marks.beamWash(0, sea.mid),
-        marks.wash('tr-deep', [sea.mid - 46, schemas.STRIP.zero], 'wash-stop', [[0, 0.18], [1, 0.02]]),
+        marks.wash('tr-deep', [sea.mid - 46, zero], 'wash-stop', [[0, 0.18], [1, 0.02]]),
         svg.el('clipPath', { id: 'tr-sky' }, [svg.el('path', { class: 'tm-sky', d: first.sky })])
       ]),
       dock[0]!,
       svg.el('path', { class: of('tick'), d: ticks }),
       svg.el('path', { class: `${of('sea')} tm-body`, d: first.body, fill: 'url(#tr-deep)' }),
-      svg.el('g', { class: 'tm-beam', 'clip-path': 'url(#tr-sky)', opacity: svg.fmt(first.shown) }, [
+      svg.el('g', { class: 'tm-beam', 'clip-path': 'url(#tr-sky)', opacity: first.shown }, [
         ...first.wedges.map(d => svg.el('path', { class: `${of('swath')} tm-wedge`, d })),
         ...first.lit.map(d => svg.el('path', { class: `${of('glow')} tm-glow`, d })),
         svg.el('path', { class: `${of('track')} tm-track`, d: first.track })
       ]),
       svg.el('path', { class: `${of('trace')} tm-trace`, d: first.trace }),
-      svg.el('g', { class: 'tm-lit', opacity: svg.fmt(first.shown) },
+      svg.el('g', { class: 'tm-lit', opacity: first.shown },
         first.lit.map(d => svg.el('path', { class: `${of('edge')} tm-edge`, d }))),
       ...first.pins.flatMap((pin, index) => standing(pin, places[index]!)),
-      svg.el('path', { class: of('datum'), d: svg.level(schemas.STRIP.zero, inset, spec.width - inset) }),
+      svg.el('path', { class: of('datum'), d: svg.level(zero, inset, spec.width - inset) }),
       ...dock.slice(1),
-      callout(first.chain, column, solve)
+      callout(first.chain, strip.columnAt(sea), strip.solveAt(sea))
     ],
     spec
   )

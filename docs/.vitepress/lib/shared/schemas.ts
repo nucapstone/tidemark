@@ -2,7 +2,6 @@ import type { Mark } from './paint.ts'
 
 export type Along = readonly [first: number, each: number]
 
-/** The plate the map is drawn on, where pins nearer than `crowded` fan out `fanned` from their place. */
 /** An arrowhead's half-width and length, and how far past its tip the line it ends runs. */
 export interface Arrow {
   half    : number
@@ -10,12 +9,21 @@ export interface Arrow {
   overrun : number
 }
 
+/**
+ * The plate the map is drawn on, which takes the shape the gauges themselves
+ * cover, so they fill it rather than crowding a band across its middle. Pins
+ * nearer than `crowded` fan out `fanned` from their place, and `pin` sizes the
+ * mark, the seat behind it, the area a reader may reach for, the dot a leader
+ * ends on, and the square the key draws a mark in.
+ */
 export interface Chart {
   crowded : number
   fanned  : number
   height  : number
   inset   : number
   margin  : number
+  pin     : { dot: number, key: number, mark: number, reach: number, seat: number }
+  tick    : number
   width   : number
 }
 
@@ -88,7 +96,6 @@ export interface Depths {
   sway    : { height: number, lean: number }
 }
 
-/** The drop from a gauge's deck to the face of the sensor hanging under it. */
 interface Ink {
   opacity : number
   width   : number
@@ -141,12 +148,6 @@ interface Run {
  * near end, which shortens each run and slows it without changing how often it
  * arrives, so the waves bunch closer together and stand taller as they go.
  */
-/** How far a card stands from the window's edge, and from the mark that opened it. */
-export interface Seating {
-  edge : number
-  gap  : number
-}
-
 export interface Sea {
   grow     : number
   mid      : number
@@ -160,22 +161,10 @@ export interface Sea {
   sweep    : number
 }
 
-/** Where the strip lays its marks, in the plate's own units. */
-export interface Strip {
-  apex   : number
-  bead   : { lift: number, opacity: number, radius: number }
-  beside : number
-  bleed  : number
-  deck   : number
-  face   : number
-  halo   : { falloff: number, from: number, grow: number, opacity: number }
-  letter : number
-  onset  : number
-  sample : number
-  spread : number
-  steps  : readonly number[]
-  swath  : Swath
-  zero   : number
+/** How far a card stands from the window's edge, and from the mark that opened it. */
+export interface Seating {
+  edge : number
+  gap  : number
 }
 
 export interface Swath {
@@ -183,23 +172,20 @@ export interface Swath {
   reach : number
 }
 
-/** Seconds each mark of a reading takes, from the moment the pass takes it. */
-export interface Timing {
-  fade   : number
-  halo   : number
-  hold   : number
-  ripple : number
-  rise   : number
-  settle : number
-}
-
 export const ARROW: Arrow = { half: 2.6, length: 9, overrun: 7 }
 
 export const BEAM: Swath = { nadir: 35, reach: 85 }
 
-// The plate takes the shape the gauges themselves cover, so they fill it rather
-// than crowding a band across its middle.
-export const CHART: Chart = { crowded: 8, fanned: 10, height: 494, inset: 14, margin: 26, width: 720 }
+export const CHART: Chart = {
+  crowded : 8,
+  fanned  : 10,
+  height  : 494,
+  inset   : 14,
+  margin  : 26,
+  pin     : { dot: 1, key: 18, mark: 4, reach: 13, seat: 7.5 },
+  tick    : 7,
+  width   : 720
+}
 
 export const COAST: Coast = {
   apex      : 330,
@@ -305,22 +291,3 @@ export const SEA: Sea = {
 export const SEATING: Seating = { edge: 12, gap: 8 }
 
 export const SECTION: Plate = { ...PLATE, height: 410 }
-
-export const STRIP: Strip = {
-  apex   : -150,
-  bead   : { lift: 4, opacity: 0.85, radius: 3.2 },
-  beside : 36,
-  bleed  : 20,
-  deck   : 60,
-  get face() { return this.deck + GAUGE.face },
-  halo   : { falloff: 1.6, from: 5, grow: 17, opacity: 0.8 },
-  letter : 6,
-  onset  : 80,
-  sample : 4,
-  spread : 90,
-  steps  : [0, 1 / 3, 2 / 3],
-  swath  : { nadir: 30, reach: 132 },
-  zero   : 260
-}
-
-export const TIMING: Timing = { fade: 2.6, halo: 0.9, hold: 2.3, ripple: 1.5, rise: 0.34, settle: 0.7 }
