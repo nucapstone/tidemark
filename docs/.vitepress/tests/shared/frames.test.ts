@@ -1,35 +1,43 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { driving }    from '../../lib/shared/frames.ts'
 import { SEA }        from '../../lib/shared/schemas.ts'
 import type { Frame } from '../../lib/shared/strip.ts'
 import { range }      from '../../lib/shared/svg.ts'
 
+/**
+ * The strip driven from the page's own window, with each frame it asks for held
+ * back until `tick` runs it at a moment the test names.
+ */
 function ticking(): {
-  cancelled : number[]
-  frames    : Frame[]
-  start     : () => void
-  stop      : () => void
-  tick      : (now: number) => void
+  cancel : ReturnType<typeof vi.spyOn>
+  frames : Frame[]
+  start  : () => void
+  stop   : () => void
+  tick   : (now: number) => void
 } {
-  const cancelled: number[] = []
-  const frames: Frame[]     = []
-  let next: ((now: number) => void) | null = null
+  const frames: Frame[] = []
+  let next: FrameRequestCallback | undefined
   let handle = 0
 
-  const drive = driving({
-    cancelAnimationFrame  : given => { cancelled.push(given) },
-    requestAnimationFrame : run => { next = run; handle += 1; return handle }
-  }, frame => { frames.push(frame) })
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => {
+    next = run
+    handle += 1
+    return handle
+  })
+  const drive = driving(window, frame => { frames.push(frame) })
 
   return {
-    cancelled,
+    cancel : vi.spyOn(window, 'cancelAnimationFrame'),
     frames,
-    start : drive.start,
-    stop  : drive.stop,
-    tick  : now => { const run = next!; next = null; run(now) }
+    start  : drive.start,
+    stop   : drive.stop,
+    tick   : now => { const run = next!; next = undefined; run(now) }
   }
 }
+
+afterEach(() => { vi.restoreAllMocks() })
 
 describe('driving the strip', () => {
   it('asks for a frame when it starts, and draws one for every frame it is given', () => {
@@ -45,7 +53,7 @@ describe('driving the strip', () => {
     clock.start()
     clock.tick(0)
     clock.stop()
-    expect(clock.cancelled).toHaveLength(1)
+    expect(clock.cancel).toHaveBeenCalledTimes(1)
   })
 
   // A tab left in the background hands back one enormous gap, and carrying it
@@ -53,8 +61,8 @@ describe('driving the strip', () => {
   it('absorbs a long stall rather than skipping the drawing forward', () => {
     const clock = ticking()
     clock.start()
-    clock.tick(0)
-    clock.tick(600_000)
+    clock.tick(16)
+    clock.tick(600_016)
     const [first, second] = clock.frames
     expect(second!.reach - first!.reach).toBeLessThan(SEA.span / 10)
   })

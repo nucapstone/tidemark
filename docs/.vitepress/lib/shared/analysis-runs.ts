@@ -8,26 +8,27 @@ export interface Run {
   to     : string
 }
 
-const along = (list: analysis.Edge[], reach: (run: analysis.Edge) => number): analysis.Edge[] =>
-  list.toSorted((one, two) => reach(one) - reach(two))
+interface Column {
+  foot : number
+  top  : number
+  x    : number
+}
 
 const met = (run: analysis.Edge, side: 'in' | 'out'): string => side === 'out' ? run.from : run.to
 
 /**
  * Where each run meets a step's border, spaced along it so two runs never
- * arrive on the same line.
+ * arrive on the same line, in the order of the steps at their other ends.
  */
 function ported(
   plan : analysis.Laid,
   runs : readonly analysis.Edge[]
 ): (run: analysis.Edge, side: 'in' | 'out') => number {
   const seatOf = (name: string) => plan.at.get(name)!
-  const order = {
-    in  : new Map([...Map.groupBy(runs, run => run.to)]
-      .map(([name, list]) => [name, along(list, run => seatOf(run.from).x)] as const)),
-    out : new Map([...Map.groupBy(runs, run => run.from)]
-      .map(([name, list]) => [name, along(list, run => seatOf(run.to).x)] as const))
-  }
+  const ranked = (side: 'in' | 'out', other: 'in' | 'out') => new Map(
+    [...Map.groupBy(runs, run => met(run, side))].map(([name, list]) =>
+      [name, list.toSorted((one, two) => seatOf(met(one, other)).x - seatOf(met(two, other)).x)] as const))
+  const order  = { in: ranked('in', 'out'), out: ranked('out', 'in') }
 
   return (run, side) => {
     const seat = seatOf(met(run, side))
@@ -122,7 +123,7 @@ function freeSpans(
  */
 function clear(
   plan  : analysis.Laid,
-  taken : readonly { foot: number, top: number, x: number }[],
+  taken : readonly Column[],
   want  : number,
   top   : number,
   foot  : number,
@@ -170,7 +171,7 @@ export function routed(plan: analysis.Laid, room: Room = ROOM): Run[] {
   const runs    = analysis.edges(plan.steps)
   const at      = ported(plan, runs)
   const channel = channelled(plan, runs, at)
-  const taken: { foot: number, top: number, x: number }[] = []
+  const taken: Column[] = []
 
   return runs.map(run => {
     const from = plan.at.get(run.from)!

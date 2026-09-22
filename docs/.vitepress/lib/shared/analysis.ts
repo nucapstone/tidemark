@@ -1,4 +1,5 @@
 import { GRAPH }            from './analysis-schemas.ts'
+import { closure }          from './closure.ts'
 import source               from './graph.json' with { type: 'json' }
 import { type Slot, token } from './paint.ts'
 
@@ -95,22 +96,9 @@ export const ink = (mark: Mark): string => token(SLOT[mark])
  *   steps : The steps to search, which default to the ones the package declares.
  */
 export function kin(name: string, steps: readonly Step[] = STEPS): Set<string> {
-  const held = new Set([name])
-
-  const up = (one: string): void => {
-    by(steps, one)?.reads
-      .filter(read => by(steps, read) && !held.has(read))
-      .forEach(read => { held.add(read); up(read) })
-  }
-  const down = (one: string): void => {
-    steps.forEach(step => {
-      if (step.reads.includes(one) && !held.has(step.name)) { held.add(step.name); down(step.name) }
-    })
-  }
-
-  up(name)
-  down(name)
-  return held
+  const runs = edges(steps)
+  return closure(name, one => runs.filter(run => run.to === one).map(run => run.from))
+    .union(closure(name, one => runs.filter(run => run.from === one).map(run => run.to)))
 }
 
 export const kinds = (steps: readonly Step[] = STEPS): Mark[] =>
@@ -131,28 +119,28 @@ export const label = (plan: Laid): string =>
  * nothing.
  */
 export function laid(steps: readonly Step[] = STEPS): Laid {
-  const bands   = layered(steps)
-  const rows    = Math.max(1, bands.length)
-  const widest  = Math.max(1, ...bands.map(band => band.length))
-  const longest = Math.max(1, ...steps.map(step => step.name.length))
-  const w       = Math.ceil(longest * GRAPH.box.text * GRAPH.box.advance) + GRAPH.box.pad * 2
-  const lane    = w + GRAPH.box.gutter
-  const pitch   = GRAPH.box.height + GRAPH.rows.gap
-  const width   = widest * lane + GRAPH.rows.edge * 2
-  const at      = new Map<string, Seat>()
+  const { box, rows } = GRAPH
+  const bands         = layered(steps)
+  const widest        = Math.max(1, ...bands.map(band => band.length))
+  const longest       = Math.max(1, ...steps.map(step => step.name.length))
+  const w             = Math.ceil(longest * box.text * box.advance) + box.pad * 2
+  const lane          = w + box.gutter
+  const pitch         = box.height + rows.gap
+  const width         = widest * lane + rows.edge * 2
+  const at            = new Map<string, Seat>()
 
-  bands.forEach((band, index) => {
+  bands.forEach((band, depth) => {
     const start = (width - band.length * lane) / 2
     band.forEach((step, place) => {
       const x = Math.round(start + (place + 0.5) * lane)
       at.set(step.name, {
-        depth : index,
-        h     : GRAPH.box.height,
+        depth,
+        h     : box.height,
         left  : x - w / 2,
         right : x + w / 2,
         w,
         x,
-        y     : GRAPH.rows.top + index * pitch
+        y     : rows.top + depth * pitch
       })
     })
   })
@@ -160,7 +148,7 @@ export function laid(steps: readonly Step[] = STEPS): Laid {
   return {
     at,
     bands,
-    height : GRAPH.rows.top * 2 + rows * pitch - GRAPH.rows.gap,
+    height : rows.top * 2 + Math.max(1, bands.length) * pitch - rows.gap,
     steps,
     width
   }

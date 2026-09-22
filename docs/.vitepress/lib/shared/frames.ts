@@ -1,19 +1,15 @@
-import * as recorder                                   from './recorder.ts'
-import * as schemas                                    from './schemas.ts'
-import { type Frame, type Reading, frameAt, readings } from './strip.ts'
+import { useRafFn } from '@vueuse/core'
 
-export interface View {
-  cancelAnimationFrame  : (handle: number) => void
-  requestAnimationFrame : (run: (now: number) => void) => number
-}
+import * as schemas             from './schemas.ts'
+import { type Frame, sweeping } from './strip.ts'
 
 /** The most seconds of a stall the clock carries into one frame. */
 const STALL = 0.05
 
 /**
  * Drives the strip from the browser's own clock, handing each frame to `write`.
- * The pulse's place on the frame before is carried across calls, since a
- * crossing is caught by comparing the two and nothing else records it.
+ * A stall, such as a tab left in the background, is carried as `STALL` at most,
+ * so the pulse never jumps across the plate when the tab returns.
  *
  * Args:
  *   view  : Where the animation frames come from.
@@ -22,27 +18,17 @@ const STALL = 0.05
  *   spec  : The plate it is drawn on.
  */
 export function driving(
-  view  : View,
+  view  : Window,
   write : (frame: Frame) => void,
   sea   : schemas.Sea = schemas.SEA,
   spec  : schemas.Plate = schemas.PLATE
 ): { start: () => void, stop: () => void } {
-  const held: Reading[] = readings(sea)
-  let handle = 0
-  let clock  = 0
-  let stamp  = 0
-  let was    = 0
+  const draw  = sweeping(sea, spec)
+  let clock   = 0
+  const frame = useRafFn(({ delta }) => {
+    clock += Math.min(STALL, delta / 1000)
+    write(draw(clock))
+  }, { immediate: false, window: view })
 
-  const turn = (now: number): void => {
-    clock += stamp === 0 ? 0 : Math.min(STALL, (now - stamp) / 1000)
-    stamp = now
-    write(frameAt(held, clock, was, sea, spec))
-    was = recorder.sweptTo(clock, sea)
-    handle = view.requestAnimationFrame(turn)
-  }
-
-  return {
-    start : () => { handle = view.requestAnimationFrame(turn) },
-    stop  : () => view.cancelAnimationFrame(handle)
-  }
+  return { start: frame.resume, stop: frame.pause }
 }

@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { type View, contourAt, contoursAt, driving, inkAt } from '../../lib/shared/contours.ts'
-import { DEPTHS }                                           from '../../lib/shared/schemas.ts'
+import { contourAt, contoursAt, driving, inkAt } from '../../lib/shared/contours.ts'
+import { DEPTHS }                                 from '../../lib/shared/schemas.ts'
 
 const RUN = 1.6
 
@@ -106,65 +107,81 @@ describe('what the scroll does to the water', () => {
   })
 })
 
-function viewing(): View & { frames: ((now: number) => void)[], listeners: Map<string, () => void> } {
-  const frames: ((now: number) => void)[] = []
-  const listeners = new Map<string, () => void>()
+/**
+ * The page's own window, with every frame it is asked for held back until a
+ * test runs it, so a test decides when time passes. Each drive lets go of the
+ * window once its test ends, so no listener outlives the test that added it.
+ */
+const stops: (() => void)[] = []
+
+function viewing(write: (travel: number, roll: number) => void = () => {}): {
+  cancel   : ReturnType<typeof vi.spyOn>
+  drive    : ReturnType<typeof driving>
+  frames   : FrameRequestCallback[]
+  unlisten : ReturnType<typeof vi.spyOn>
+} {
+  const frames: FrameRequestCallback[] = []
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => frames.push(run))
+  const drive = driving(window, write)
+  stops.push(drive.stop)
+
   return {
-    addEventListener      : (name, run) => { listeners.set(name, run) },
-    cancelAnimationFrame  : () => { frames.length = 0 },
+    cancel   : vi.spyOn(window, 'cancelAnimationFrame'),
+    drive,
     frames,
-    innerHeight           : 1000,
-    listeners,
-    removeEventListener   : name => { listeners.delete(name) },
-    requestAnimationFrame : run => frames.push(run),
-    scrollY               : 0
+    unlisten : vi.spyOn(window, 'removeEventListener')
   }
 }
 
+const scrolled = (): boolean => window.dispatchEvent(new Event('scroll'))
+
+afterEach(() => {
+  stops.splice(0).forEach(stop => stop())
+  vi.restoreAllMocks()
+  window.scrollTo(0, 0)
+})
+
 describe('driving the backdrop', () => {
   it('reads the scroll once at the start, so the first frame is not blank', () => {
-    const view = viewing()
     const seen: number[] = []
-    driving(view, travel => seen.push(travel)).start()
+    viewing(travel => seen.push(travel)).drive.start()
     expect(seen).toStrictEqual([0])
   })
 
   it('reports the scroll in windows of the page, and follows the clock beside it', () => {
-    const view = viewing()
     const seen: [number, number][] = []
-    driving(view, (travel, roll) => seen.push([travel, roll])).start()
-    view.scrollY = 800
-    view.listeners.get('scroll')!()
+    const view = viewing((travel, roll) => seen.push([travel, roll]))
+    view.drive.start()
+    window.scrollTo(0, 800)
+    scrolled()
     view.frames.slice().forEach(run => run(12_000))
-    expect(seen.at(-1)![0]).toBeCloseTo(0.8, 2)
+    expect(seen.some(([travel]) => travel === 800 / window.innerHeight)).toBe(true)
     expect(seen.some(([, roll]) => roll > 0)).toBe(true)
   })
 
   it('reads a scroll once a frame however many events the browser sends', () => {
     const view = viewing()
-    driving(view, () => {}).start()
+    view.drive.start()
     const before = view.frames.length
-    view.listeners.get('scroll')!()
-    view.listeners.get('scroll')!()
-    view.listeners.get('scroll')!()
+    scrolled()
+    scrolled()
+    scrolled()
     expect(view.frames.length - before).toBe(1)
   })
 
   it('keeps answering the wheel however far down the page a reader has gone', () => {
-    const view = viewing()
     const seen: number[] = []
-    const drive = driving(view, travel => seen.push(travel))
-    view.scrollY = 99_000
-    drive.start()
-    expect(seen.at(-1)).toBe(99)
+    const view = viewing(travel => seen.push(travel))
+    window.scrollTo(0, 99_000)
+    view.drive.start()
+    expect(seen.at(-1)).toBe(99_000 / window.innerHeight)
   })
 
   it('lets go of the window when the splash does', () => {
-    const view  = viewing()
-    const drive = driving(view, () => {})
-    drive.start()
-    drive.stop()
-    expect(view.listeners.size).toBe(0)
-    expect(view.frames).toHaveLength(0)
+    const view = viewing()
+    view.drive.start()
+    view.drive.stop()
+    expect(view.unlisten).toHaveBeenCalledWith('scroll', expect.any(Function), { passive: true })
+    expect(view.cancel).toHaveBeenCalled()
   })
 })

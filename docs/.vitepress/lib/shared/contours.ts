@@ -1,14 +1,7 @@
+import { useEventListener, useRafFn } from '@vueuse/core'
+
 import { type Along, DEPTHS, type Depths } from './schemas.ts'
 import { TAU, clamp, range, trail }        from './svg.ts'
-
-export interface View {
-  addEventListener      : (name: string, run: () => void, held?: { passive: boolean }) => void
-  cancelAnimationFrame  : (frame: number) => void
-  innerHeight           : number
-  removeEventListener   : (name: string, run: () => void) => void
-  requestAnimationFrame : (run: (now: number) => void) => number
-  scrollY               : number
-}
 
 /**
  * The water surface at one point across the span, between one at a full crest
@@ -68,42 +61,34 @@ export const contoursAt = (travel: number, roll: number, spec: Depths = DEPTHS):
  *   spec  : The contours whose clock the roll keeps.
  */
 export function driving(
-  view  : View,
+  view  : Window,
   write : (travel: number, roll: number) => void,
   spec  : Depths = DEPTHS
 ): { start: () => void, stop: () => void } {
-  let frame   = 0
-  let pending = false
-  let travel  = 0
-  let roll    = 0
+  let travel = 0
+  let roll   = 0
+  let unlisten: (() => void) | undefined
 
   const read = (): void => {
-    pending = false
     travel = view.scrollY / view.innerHeight
     write(travel, roll)
   }
-
-  const follow = (): void => {
-    if (pending) return
-    pending = true
-    view.requestAnimationFrame(read)
-  }
-
-  const turn = (now: number): void => {
-    roll = now / spec.period
+  const follow = useRafFn(read, { immediate: false, once: true, window: view })
+  const clock  = useRafFn(({ timestamp }) => {
+    roll = timestamp / spec.period
     write(travel, roll)
-    frame = view.requestAnimationFrame(turn)
-  }
+  }, { immediate: false, window: view })
 
   return {
     start: () => {
       read()
-      view.addEventListener('scroll', follow, { passive: true })
-      frame = view.requestAnimationFrame(turn)
+      unlisten = useEventListener(view, 'scroll', follow.resume, { passive: true })
+      clock.resume()
     },
     stop: () => {
-      view.removeEventListener('scroll', follow)
-      view.cancelAnimationFrame(frame)
+      unlisten?.()
+      follow.pause()
+      clock.pause()
     }
   }
 }

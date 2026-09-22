@@ -6,6 +6,4 @@ export const pageRoute = (section: SectionSlug, page: string): string =>
 export const sectionPage = (section: SectionSlug, page: string): string =>
   `${section}/${page}.md`
 
-export function sectionRoute(section: SectionSlug): string {
-  return `/${section}/`
-}
+export const sectionRoute = (section: SectionSlug): string => `/${section}/`

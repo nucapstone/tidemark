@@ -32,7 +32,7 @@ const gradient = (id: string, run: runs.Run, from: analysis.Mark, to: analysis.M
 }
 
 const gradientOf = (index: number): string => `tm-dag-g${index}`
-const sill = (at: Record<string, string>, x: number, y: number, mark: analysis.Mark): string =>
+const sill = (at: Record<string, string>, [x, y]: svg.Point, mark: analysis.Mark): string =>
   svg.el('path', {
     ...at,
     class  : 'tm-dag-sill',
@@ -42,8 +42,7 @@ const sill = (at: Record<string, string>, x: number, y: number, mark: analysis.M
 
 const drawRuns = (drawn: readonly runs.Run[], mark: (name: string) => analysis.Mark): string[] =>
   drawn.flatMap((run, index) => {
-    const at           = { 'data-from': run.from, 'data-to': run.to }
-    const [head, foot] = ends(run)
+    const at = { 'data-from': run.from, 'data-to': run.to }
     return [
       svg.el('path', {
         ...at,
@@ -51,8 +50,7 @@ const drawRuns = (drawn: readonly runs.Run[], mark: (name: string) => analysis.M
         d      : svg.eased(run.points, GRAPH.run.bend),
         stroke : `url(#${gradientOf(index)})`
       }),
-      sill(at, head[0], head[1], mark(run.from)),
-      sill(at, foot[0], foot[1], mark(run.to))
+      ...ends(run).map((end, side) => sill(at, end, mark(side === 0 ? run.from : run.to)))
     ]
   })
 
@@ -129,11 +127,12 @@ export function analysisGraph(plan: analysis.Laid = analysis.laid()): string {
  *   plan : The laid-out graph.
  */
 export function tide(name: string, plan: analysis.Laid): { over: string, under: string } {
+  const { lit: { margin, mix, past, tint }, rows: { edge } } = GRAPH
   const held  = plan.at.get(name)!
   const lit   = analysis.kin(name, plan.steps)
   const row   = plan.bands[held.depth]!.map(step => plan.at.get(step.name)!)
-  const left  = Math.min(...row.map(seat => seat.left)) - GRAPH.lit.margin
-  const right = Math.max(...row.map(seat => seat.right)) + GRAPH.lit.margin
+  const left  = Math.min(...row.map(seat => seat.left)) - margin
+  const right = Math.max(...row.map(seat => seat.right)) + margin
   const y     = held.y + held.h / 2
 
   const under = [...lit]
@@ -142,16 +141,16 @@ export function tide(name: string, plan: analysis.Laid): { over: string, under: 
     .map(seat => svg.el('rect', {
       class : 'tm-dag-tint',
       fill  : `color-mix(in oklch, ${analysis.ink(seat.depth < held.depth ? 'from' : 'into')} `
-            + '24%, var(--vp-c-bg-alt))',
-      rx    : GRAPH.lit.tint,
+            + `${mix}%, var(--vp-c-bg-alt))`,
+      rx    : tint,
       ...haloed(seat)
     }))
     .join('')
 
   const over = svg.el('path', {
     class : 'tm-dag-waterline',
-    d     : [[GRAPH.rows.edge - 4, left], [right, plan.width - GRAPH.rows.edge + 4]]
-      .map(([from, to]) => svg.level(y, from!, to!)).join(' ')
+    d     : ([[edge - past, left], [right, plan.width - edge + past]] as const)
+      .map(([from, to]) => svg.level(y, from, to)).join(' ')
   })
 
   return { over, under }
