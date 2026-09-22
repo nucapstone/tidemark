@@ -1,9 +1,8 @@
-import { paletteCss }  from '../shared/palette.ts'
-import { themedCss }   from '../shared/paint.ts'
-import { stripMotion } from '../shared/strip.ts'
+import { paletteCss } from '../shared/palette.ts'
+import { themedCss }  from '../shared/paint.ts'
 
-/** What the recorder's sheet carries, meaning the marks and the motion the strip runs on. */
-export const recorderSheet = (): string => [themedCss(), stripMotion()].join('\n')
+/** What the recorder's sheet carries, meaning every mark each drawing paints from. */
+export const recorderSheet = (): string => themedCss()
 
 /** Each sheet a page reads by importing its virtual module rather than a file. */
 const SHEETS: Readonly<Record<string, () => string>> = {

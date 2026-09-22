@@ -8,7 +8,7 @@ import {
   errorFrame,
   measurementChain
 } from '../../lib/shared/drawings.ts'
-import { heroStrip } from '../../lib/shared/strip.ts'
+import { heroStrip } from '../../lib/shared/hero.ts'
 import {
   FOCUSES,
   PAINTS,
@@ -17,9 +17,7 @@ import {
   themedCss
 } from '../../lib/shared/paint.ts'
 import { BEAM, swath } from '../../lib/shared/marks.ts'
-import { PLATE, SECTION, STRIP, gapAt, passesAt, swell, tide } from '../../lib/shared/recorder.ts'
-import { stripMotion } from '../../lib/shared/strip.ts'
-import { range }       from '../../lib/shared/svg.ts'
+import { PLATE, SECTION, swell } from '../../lib/shared/recorder.ts'
 
 const DRAWINGS = {
   chain   : measurementChain,
@@ -78,63 +76,6 @@ describe('every drawing', () => {
     const [left, top, across, down] = box(errorFrame(focus)) as [number, number, number, number]
     expect(outside([left, top], [0, 0, PLATE.width, SECTION.height])).toBe(false)
     expect(outside([left + across, top + down], [0, 0, PLATE.width, SECTION.height])).toBe(false)
-  })
-})
-
-describe('the strip', () => {
-  it('spaces its passes evenly and lands each one on a tick', () => {
-    const at = passesAt()
-    expect(at).toHaveLength(8)
-    expect(at.every(x => x % 10 === 0)).toBe(true)
-    expect(at.toSorted((a, b) => a - b)).toStrictEqual(at)
-  })
-
-  it('keeps every gap on one side of the trace, since the gap is the unknown', () => {
-    const gaps = passesAt().map((_, index) => gapAt(index))
-    expect(Math.min(...gaps)).toBeGreaterThan(0)
-    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(Math.min(...gaps))
-  })
-
-  it('draws a ring and a pass for each crossing', () => {
-    const drawing = heroStrip()
-    expect([...drawing.matchAll(/class="tr-ring"/gu)]).toHaveLength(passesAt().length)
-  })
-
-  it('rises and falls rather than running flat', () => {
-    const heights = [0, 30, 60, 90].map(x => tide(x))
-    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(5)
-  })
-})
-
-/**
- * Where a reading sits at one instant of the loop, as the browser draws it, which
- * is a straight line between the two keyframes on either side of that instant.
- */
-const readingAt = (at: number, stops: readonly number[]): number => {
-  const index  = Math.min(Math.floor(at * (stops.length - 1)), stops.length - 2)
-  const across = 1 / (stops.length - 1)
-  return stops[index]! + (stops[index + 1]! - stops[index]!) * (at - index * across) / across
-}
-
-describe('the strip in motion', () => {
-  // A reading rides its own pass while the water rolls under it, and the two are the same
-  // point. Keyframes sampled too coarsely walk a reading along a zigzag over a curve, which
-  // reads at once as the marks coming apart, so the sampling is held to the wave rather
-  // than to the clock.
-  it('holds every reading on the water it is reading, at every instant of the loop', () => {
-    const first = passesAt()[0]!
-    const stops = [...stripMotion().matchAll(/translateY\((-?[\d.]+)px\)/gu)].map(([, y]) => Number(y))
-    const strays = range(0, 1, 0.001).map(at =>
-      Math.abs(readingAt(at, stops) - (tide(first + at * STRIP.span) - tide(first))))
-    expect(Math.max(...strays)).toBeLessThan(0.5)
-  })
-
-  it('rolls the tape by exactly one tile, so the wave meets itself with no seam', () => {
-    expect(stripMotion()).toContain(`translateX(-${STRIP.span}px)`)
-  })
-
-  it('holds still for a reader whose system asks for reduced motion', () => {
-    expect(stripMotion()).toContain('@media (prefers-reduced-motion: no-preference)')
   })
 })
 

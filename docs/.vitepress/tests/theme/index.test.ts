@@ -96,31 +96,10 @@ describe('the front page', () => {
     const [plate, caption] = figure!.children as VNode[]
     expect((plate!.props as { innerHTML: string }).innerHTML).toContain('<svg')
     expect(caption!.type).toBe('figcaption')
+    const [rack] = caption!.children as VNode[]
+    expect((rack!.props as { class: string }).class).toBe('tm-key-rack')
   })
 
-  it('hands the key a way to light one source on the strip, and starts with none lit', () => {
-    const [, figure]       = slots()['home-hero-after']!().children as VNode[]
-    const [plate, caption] = figure!.children as VNode[]
-    const [rack]           = caption!.children as VNode[]
-    expect((plate!.props as { 'data-lit': string })['data-lit']).toBe('')
-    expect(typeof (rack!.props as { lit: unknown }).lit).toBe('function')
-  })
-
-  it('lights the source the key names on the strip, and puts it out again', () => {
-    const plate = (): VNode => {
-      const [, figure] = slots()['home-hero-after']!().children as VNode[]
-      const [drawn]    = figure!.children as VNode[]
-      return drawn!
-    }
-    const [, figure]  = slots()['home-hero-after']!().children as VNode[]
-    const [, caption] = figure!.children as VNode[]
-    const [rack]      = caption!.children as VNode[]
-    const light       = (rack!.props as { lit: (name: string | null) => void }).lit
-    light('gauge')
-    expect((plate().props as { 'data-lit': string })['data-lit']).toBe('gauge')
-    light(null)
-    expect((plate().props as { 'data-lit': string })['data-lit']).toBe('')
-  })
 })
 
 describe('what the theme hands the renderer', () => {

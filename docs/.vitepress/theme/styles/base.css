@@ -72,7 +72,7 @@
 /* The strip runs off both edges the way a recorder's tape does, past the column that holds it. */
 .tm-strip {
   background     : var(--vp-c-bg);
-  margin         : 5rem 0 0;
+  margin         : 5rem 0 3.5rem;
   padding        : 0;
   display        : flex;
   flex-direction : column;
@@ -98,50 +98,40 @@
   width          : 100%;
 }
 
-/* The key writes out the sentence for whichever mark a reader reaches for, at the speed the
-   recorder draws, and lights that mark on the drawing while the other two fall back. */
-.tm-key-row {
-  display    : flex;
-  border-top : 1px solid var(--vp-c-divider);
+/* The key states every mark the drawing carries, so each one stands beside the words for it
+   rather than waiting on a reader to reach for it. */
+.tm-key-rack {
+  display               : grid;
+  gap                   : 1.6rem 2.2rem;
+  grid-template-columns : repeat(auto-fit, minmax(14rem, 1fr));
+  border-top            : 1px solid var(--vp-c-divider);
+  padding-top           : 1.4rem;
 }
 
 .tm-key {
-  flex            : 1;
-  display         : flex;
-  align-items     : center;
-  justify-content : center;
-  gap             : 0.45rem;
-  padding         : 0.55rem 0.5rem;
-  margin-top      : -1px;
-  border          : 0;
-  border-top      : 2px solid transparent;
-  background      : none;
-  color           : var(--vp-c-text-2);
-  cursor          : pointer;
-  transition      : color 240ms var(--tm-glide), border-color 300ms var(--tm-glide);
+  display               : grid;
+  grid-template-columns : 30px 1fr;
+  gap                   : 0 0.9rem;
+  align-items           : start;
 }
-
-.tm-key[data-open='true'] {
-  color            : var(--vp-c-text-1);
-  border-top-color : var(--tm-lit);
-}
-
-.tm-key:focus-visible {
-  outline        : 2px solid var(--vp-c-brand-1);
-  outline-offset : -2px;
-}
-
-.tm-tone-gauge     { --tm-lit : var(--tm-toronto); }
-.tm-tone-satellite { --tm-lit : var(--tm-apricot-ink); }
-.tm-tone-foot      { --tm-lit : var(--tm-seacaller); }
-
-.dark .tm-tone-gauge     { --tm-lit : var(--tm-toronto-mid); }
-.dark .tm-tone-satellite { --tm-lit : var(--tm-apricot); }
-.dark .tm-tone-foot      { --tm-lit : var(--tm-seacaller-lift); }
 
 .tm-key-mark {
-  flex    : none;
-  display : inline-flex;
+  flex     : none;
+  display  : inline-flex;
+  overflow : visible;
+}
+
+.tm-key-head {
+  display     : flex;
+  align-items : baseline;
+  gap         : 0.5rem;
+  margin      : 0;
+  color       : var(--vp-c-text-1);
+}
+
+.tm-key-letter {
+  font       : italic 1.05rem/1 Georgia, 'Times New Roman', serif;
+  font-style : italic;
 }
 
 .tm-key-name {
@@ -152,52 +142,12 @@
   white-space    : nowrap;
 }
 
-/* The line holds its height whether anything is written on it or not, so nothing below it moves. */
-.tm-key-line {
-  position    : relative;
-  min-height  : 3.4rem;
-  margin      : 0;
-  padding-top : 0.6rem;
-  font-size   : 0.9rem;
+.tm-key-says {
+  grid-column : 2;
+  margin      : 0.35rem 0 0;
+  font-size   : 0.88rem;
+  line-height : 1.55;
   color       : var(--vp-c-text-2);
-  text-align  : left;
-}
-
-/* One sentence writes in, and the one it replaces wipes back out before it starts. */
-.tm-key-line span {
-  position   : absolute;
-  inset      : 0.6rem 0 0;
-  clip-path  : inset(0 100% 0 0);
-  transition : clip-path 130ms linear;
-}
-
-.tm-key-line span[data-open='true'] {
-  clip-path  : inset(0 0 0 0);
-  transition : clip-path var(--tm-write, 1800ms) steps(130, end) 150ms;
-}
-
-.tm-key-nib {
-  position   : absolute;
-  top        : 0.7rem;
-  width      : 2px;
-  height     : 1.15em;
-  background : var(--tm-eureka);
-  opacity    : 0;
-}
-
-.tm-key-line[data-writing='true'] .tm-key-nib {
-  opacity   : 1;
-  animation : tm-nib 640ms steps(2) infinite;
-}
-
-@keyframes tm-nib {
-  50% { opacity : 0.2; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tm-key-line span,
-  .tm-key-line span[data-open='true'] { transition-duration : 1ms; }
-  .tm-key-nib { animation : none; }
 }
 
 /* The default theme leaves the label in the body face, which is a serif here, and sets it
@@ -475,11 +425,11 @@
 /* One tone per source, the same three the strip's key and every drawing carry. */
 .tm-sum-gauge     { color : var(--tm-toronto); }
 .tm-sum-satellite { color : var(--tm-apricot-ink); }
-.tm-sum-unknown   { color : var(--tm-toronto-deep); }
+.tm-sum-unknown   { color : var(--tm-celadon-ink); }
 
 .dark .tm-sum-gauge     { color : var(--tm-toronto-mid); }
 .dark .tm-sum-satellite { color : var(--tm-apricot); }
-.dark .tm-sum-unknown   { color : var(--tm-toronto-pale); }
+.dark .tm-sum-unknown   { color : var(--tm-celadon); }
 
 .tm-terms {
   display               : grid;

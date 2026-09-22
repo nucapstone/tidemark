@@ -127,22 +127,24 @@ Every schematic drawing the site carries is in one style, named for the instrume
 
 | **Element** | **What It Means** |
 |---|---|
-| A rail at each edge, carrying a ladder of ticks at ten, fifty, and a hundred | *The tape the pen runs on, and the only scale a strip claims* |
+| A dashed datum with a row of ticks standing on it | *The zero every height is measured from, and the only scale a strip claims* |
 | The same ladder stood on end as a tide staff | *The one honest axis on a drawing of a coast, since a section has no time in it* |
-| One heavy continuous trace | *What an instrument records without pause, which on this project is the gauge* |
-| A thin full-height stroke with a dot at each rail | *One satellite pass, drawn as the pen touching down* |
-| A bar from the trace to an open ring | *A reading taken at that pass, and the gap between the two instruments* |
+| One heavy continuous trace | *The water's own surface, which is the only thing on a strip that never stops moving* |
+| A pair of pale wedges either side of a dotted track | *One satellite pass, where the wedges are the swaths it reads and the track is the altimeter covering the gap between them* |
+| A pale leg standing on the datum under a filled pin | *A reading a pass left at that place, held at the height it measured, where the pin marks where the pass met the water* |
+| A pair of beads running out along the surface both ways | *A reading being taken, which the water carries away from the place rather than a mark appearing on it* |
+| A cone fading out into the water | *What the gauge reads down through, drawn with no end a reader could mistake for a measurement* |
+| A dotted line with arrowheads, ruled beside the drawing | *A length called out rather than measured where it stands, which is how the pair at the gauge reads* |
 | A solid dimension line with arrowheads | *A length that is measured* |
 | The same line dashed | *The unknown, which on this project is the sensor’s height* |
 | An open numbered disc on its own paper, with a leader | *A number the page’s own list explains, never a label the drawing carries* |
-| A nib at the end of a trace, with blank tape beyond it | *The work is unfinished, which is the honest state of every result here* |
 
 ### Rules the Drawings Keep
 
 - A drawing claims no result the pages disclaim, so nothing converges on an answer while `background/network.md` still says that nothing on the site claims one
 - No sentence sits inside a drawing, because a pass stroke crosses any label and no word survives a phone. A caption in HTML or the page’s own numbered list carries the words, and a legend swatch is the mark itself drawn at swatch size rather than a shape built again in CSS
-- Color carries one meaning each, in that the trace is Toronto, a satellite mark is Apricot, the measured and unknown lengths are Toronto Deep, the ground is Cashmere, and everything built by hand is the grid gray
-- An informative mark clears the 3:1 non-text ratio on both grounds, which is why the light scheme takes `apricot-ink` and `muted-ink` rather than the hues themselves, and the dark scheme takes `seacaller-lift`. `tests/shared/recorder.test.ts` holds each one
+- Color carries one meaning each, in that the water's trace is Toronto Deep on the light scheme and Toronto Mid on the dark, the water's height above the datum is Apricot, the gauge and the distance it reads down to the water are both Celadon, the sum nobody has measured is Ube, the datum and the shore are Cashmere, the moment a reading is taken is Seacaller, and everything built by hand is the grid gray
+- An informative mark clears the 3:1 non-text ratio on both grounds, which is why the light scheme takes `apricot-ink`, `cashmere-ink`, `celadon-ink`, `muted-ink`, and `ube-ink` rather than the hues themselves, and the dark scheme takes `seacaller-lift` and `ube-lift`. `tests/shared/recorder.test.ts` holds each one, and Toronto itself fails it on the dark plate at **2.97**, which is why the water keeps Toronto Mid there
 - No mark carries an opacity below one where a reader has to see it, since opacity is how a stroke quietly falls under the ratio
 
 ### Building a Drawing

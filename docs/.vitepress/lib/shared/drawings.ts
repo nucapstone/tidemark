@@ -22,7 +22,7 @@ export function coastSection(focus?: paint.Focus, coast: recorder.Coast = record
   const bed                   = shore.filter(([x]) => x <= coast.shoreline)
   const near                  = coast.sensor - coast.standoff
   const orbit                 = [coast.apex, RISE] as svg.Point
-  const [built, cone, sensor] = marks.gauge(coast.sensor, coast.deck, sea(coast.sensor))
+  const [fade, built, cone, sensor] = marks.gauge(coast.sensor, coast.deck, sea(coast.sensor))
 
   return recorder.plate('A satellite images the sea in two swaths that stop short of a '
                       + 'pier, where a sensor reads the distance down to the same water, with '
@@ -36,6 +36,7 @@ export function coastSection(focus?: paint.Focus, coast: recorder.Coast = record
       svg.el('path', { class: paint.of('ground'), d: svg.trail(shore) }),
       svg.el('path', { class: paint.of('trace'), ...role('water'), d: svg.trail(water) }),
       svg.el('path', { class: paint.of('datum'), d: `M40 ${svg.fmt(coast.datum)} H960` }),
+      fade!,
       svg.el('g', role('gauge'), [built!, cone!]),
       // The sensor is what both the gauge's own reading and its installed height are about,
       // so it carries a role of its own rather than dimming with the pier in either frame.
@@ -142,21 +143,24 @@ export function measurementChain(coast: recorder.Coast = recorder.COAST): string
   const face              = 256
   const [column, offset]  = [506, 44]
   const orbit             = [250, 60] as svg.Point
+  const sensor            = 392
+  // The water runs the width of the plate, so the pier stands over it rather than past its edge.
+  const [shore, edge]     = [52, spec.width]
   const sea               = (x: number) => water + 4 * Math.sin(recorder.TAU * x / 110)
-  const surface           = svg.range(110, 470, 4).map(x => [x, sea(x)] as svg.Point)
+  const surface           = svg.range(shore, edge, 4).map(x => [x, sea(x)] as svg.Point)
 
-  return recorder.plate('A satellite above a stretch of water and a sensor on a post, with '
+  return recorder.plate('A satellite above a stretch of water and a sensor on a dock, with '
                       + 'the water’s height and the sensor’s reading stacked beside the dashed '
                       + 'height the two of them add up to', [
     ...recorder.staff(28, 40, datum, spec),
     marks.craft(orbit),
-    svg.el('path', { class: paint.of('sea'), d: `${svg.trail(surface)} L470 ${svg.fmt(datum)} L110 ${svg.fmt(datum)} Z` }),
+    svg.el('path', { class: paint.of('sea'), d: `${svg.trail(surface)} L${svg.fmt(edge)} ${svg.fmt(datum)} L${svg.fmt(shore)} ${svg.fmt(datum)} Z` }),
     ...marks.swath(orbit, sea, marks.BEAM),
     svg.el('path', { class: paint.of('trace'), d: svg.trail(surface) }),
-    ...marks.gauge(392, coast.deck + 44, water),
-    svg.el('path', { class: paint.of('datum'), d: `M60 ${svg.fmt(datum)} H540` }),
-    ...([['satellite', water, 470], ['gauge', face, 410]] as const).map(([tone, y, from]) =>
-      svg.el('g', { class: `tr-tone-${tone}` }, [svg.el('line', { class: paint.of('witness'), x1: from, x2: column + 6, y1: y, y2: y })])),
+    ...marks.gauge(sensor, coast.deck + 44, water, edge - sensor, false),
+    svg.el('path', { class: paint.of('datum'), d: `M${svg.fmt(shore)} ${svg.fmt(datum)} H${svg.fmt(edge)}` }),
+    ...([['satellite', water, column + 6], ['gauge', face, column + offset + 6]] as const).map(([tone, y, to]) =>
+      svg.el('g', { class: `tr-tone-${tone}` }, [svg.el('line', { class: paint.of('witness'), x1: sensor + 14, x2: to, y1: y, y2: y })])),
     svg.el('g', { class: 'tr-tone-satellite' }, marks.dimension(column, datum, water)),
     svg.el('g', { class: 'tr-tone-gauge' }, marks.dimension(column, water, face)),
     ...marks.dimension(column + offset, datum, face, false),

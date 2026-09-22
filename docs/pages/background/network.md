@@ -47,7 +47,7 @@ The two sources do not always agree. At Bath, which sits on a tidal river, the o
 
 The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite measures the height of the water surface from orbit, against a reference of its own that has to be brought onto NAVD 88 before anything is compared. Where one of its passes crosses a gauge, the satellite's height for that patch of water and the gauge's distance down to it describe one surface at one moment, so the two added together point at the sensor's elevation.
 
-![A satellite above a stretch of water and a sensor on a post, with the water’s height and the sensor’s reading stacked beside the dashed height the two of them add up to.](../figures/measurement_sum.svg)
+![A satellite above a stretch of water and a sensor on a dock, with the water’s height and the sensor’s reading stacked beside the dashed height the two of them add up to.](../figures/measurement_sum.svg)
 
 The drawing above stacks those two lengths against the height they add up to, marking the water’s height above the datum `h`, the gauge’s distance down to the surface `d`, and the sensor’s elevation `z`, so that `h` and `d` together give `z`. `mise figures` writes the drawing from the module that draws it.
 

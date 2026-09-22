@@ -12,13 +12,6 @@ export interface Coast extends Swath {
   standoff  : number
 }
 
-/** The foot of the strip, where the level each pass read is held until the next replaces it. */
-export interface Foot {
-  base  : number
-  floor : number
-  reach : number
-}
-
 /** The plate a drawing is laid out on, and the ladder of ticks its rails carry. */
 export interface Plate {
   height : number
@@ -27,28 +20,37 @@ export interface Plate {
   width  : number
 }
 
+/** One run of water, and how far along its own cycle it starts. */
+interface Run {
+  length : number
+  reach  : number
+  turn   : number
+}
+
 /**
- * The strip the splash carries. The span is one tile, and the passes and the
- * waves each divide it a whole number of times, so the tile meets itself and a
- * roll of exactly one span never shows a seam. The two counts are coprime, so
- * every pass reads the water at a different point on the wave rather than all
- * of them landing on the same one.
+ * The sea the strip draws. Every run travels the way the pulse does, at the
+ * speed its length earns it, since deep water carries a long wave faster than a
+ * short one by the square root of its length. The ground shallows toward the
+ * near end, which shortens each run and slows it without changing how often it
+ * arrives, so the waves bunch closer together and stand taller as they go.
  */
-export interface Strip {
-  amplitude : number
-  gapMean   : number
-  gapSpread : number
-  mid       : number
-  offset    : number
-  passes    : number
-  span      : number
-  waves     : number
+export interface Sea {
+  grow     : number
+  mid      : number
+  offset   : number
+  passes   : number
+  quickest : number
+  runs     : readonly Run[]
+  sensor   : number
+  shorten  : number
+  span     : number
+  sweep    : number
 }
 
 export const TAU = Math.PI * 2
 
 export const PLATE: Plate = {
-  height : 200,
+  height : 300,
   inset  : 14,
   ladder : [
     { every: 10,  mark: 'tick',     reach: 4  },
@@ -63,18 +65,23 @@ export const SECTION: Plate = { ...PLATE, height: 410 }
 
 export const CHAIN: Plate = { ...PLATE, height: 660, width: 600 }
 
-export const STRIP: Strip = {
-  amplitude : 22,
-  gapMean   : 22,
-  gapSpread : 5,
-  mid       : 84,
-  offset    : 40,
-  passes    : 8,
-  span      : 960,
-  waves     : 7
+export const SEA: Sea = {
+  grow     : 0.5,
+  mid      : 165,
+  offset   : 40,
+  passes   : 9,
+  quickest : 150,
+  runs     : [
+    { length: 640, reach: 14,  turn: 0 },
+    { length: 274, reach: 6,   turn: 1.1 },
+    { length: 171, reach: 3.5, turn: 2.3 },
+    { length: 96,  reach: 2,   turn: 0.4 }
+  ],
+  sensor   : 760,
+  shorten  : 0.45,
+  span     : 960,
+  sweep    : 5
 }
-
-export const FOOT: Foot = { base: 168, floor: 0.25, reach: 46 }
 
 export const COAST: Coast = {
   apex      : 330,
@@ -95,8 +102,6 @@ const bend = (a: svg.Point, b: svg.Point, c: svg.Point, d: svg.Point): svg.Point
       u ** 3 * a[axis]! + 3 * u * u * t * b[axis]! + 3 * u * t * t * c[axis]! + t ** 3 * d[axis]!) as unknown as svg.Point
   })
 
-const period = (strip: Strip = STRIP): number => strip.span / strip.waves
-
 /**
  * One path per rung of the ladder, each value drawn at the coarsest rung it
  * divides, which is what keeps a rail and a staff the same ladder.
@@ -113,42 +118,27 @@ function rungs(
   }))
 }
 
-/** What each strip's swing worked out to, since reading it samples the whole tile. */
-const swings = new WeakMap<Strip, readonly [number, number]>()
+/** How quickly a run turns over, which its own length sets against the longest. */
+const rateOf = (length: number, sea: Sea): number =>
+  TAU * sea.quickest * Math.sqrt(length / sea.runs[0]!.length) / length
 
 /**
- * How far the water runs between its lowest and its highest, which the foot
- * reads against. The answer depends on the strip alone, and the keyframes read
- * it once per step, so it is worked out once per strip and held.
+ * How far along its own cycle a run stands at a place. A wave keeps its
+ * frequency as it runs ashore and gives up its length instead, so the phase is
+ * gathered across a wavenumber that grows toward the near end rather than taken
+ * from one wavelength throughout.
  */
-const swing = (strip: Strip): readonly [number, number] => {
-  const held = swings.get(strip)
-  if (held) return held
-
-  const sampled = svg.range(0, strip.span, 2).map(x => tide(x, strip))
-  const found   = [Math.min(...sampled), Math.max(...sampled)] as const
-  swings.set(strip, found)
-  return found
-}
-
-/** The gap at one pass, scattered by the golden angle so no two runs repeat and none is zero. */
-export function gapAt(index: number, strip: Strip = STRIP): number {
-  return strip.gapMean + strip.gapSpread * Math.sin(index * TAU * 0.618)
-}
-
-/**
- * How tall the foot stands for the water at a place, which is the level one
- * pass read and holds until the next pass replaces it.
- */
-export function holdAt(x: number, strip: Strip = STRIP, foot: Foot = FOOT): number {
-  const [low, high] = swing(strip)
-  return foot.reach * (foot.floor + (1 - foot.floor) * (high - tide(x, strip)) / (high - low))
-}
+const reached = (x: number, length: number, sea: Sea): number =>
+  TAU * sea.span / (length * sea.shorten) * Math.log(1 / (1 - sea.shorten * x / sea.span))
 
 /** Passes spaced evenly across the span and snapped to tens, so each falls on a tick. */
-export function passesAt(strip: Strip = STRIP): number[] {
-  return svg.range(0, strip.passes - 1, 1).map(index => strip.offset + index * spacing(strip))
+export function passesAt(sea: Sea = SEA): number[] {
+  return svg.range(0, sea.passes - 1, 1).map(index => sea.offset + index * spacing(sea))
 }
+
+/** Where the pulse has reached, which begins again every crossing. */
+export const sweptTo = (time: number, sea: Sea = SEA): number =>
+  (time / sea.sweep - Math.floor(time / sea.sweep)) * sea.span
 
 /**
  * A drawing on its own plate, which every figure here is laid out on. The
@@ -185,16 +175,6 @@ export const railPair = (spec: { height: number, inset: number, width: number })
           + `M0 ${svg.fmt(spec.height - spec.inset)} H${svg.fmt(spec.width)}`
   })
 
-/** A rail at each edge, with the ladder hanging inward from both. */
-export function rails(skip: readonly number[] = [], spec: Plate = PLATE): string[] {
-  const { height, inset, ladder, width } = spec
-  const at                               = svg.range(inset, width - inset, 10).filter(value => !skip.includes(value))
-  return [
-    railPair(spec),
-    ...rungs(at, ladder, (step, picked) =>
-      [inset, height - inset].map((edge, side) => svg.ticks(picked, edge, side === 0 ? step.reach : -step.reach)).join(' '))
-  ]
-}
 
 /** The shore and the sea floor as one profile, so the ground never floats over the water. */
 export function shoreline(coast: Coast = COAST): svg.Point[] {
@@ -207,8 +187,12 @@ export function shoreline(coast: Coast = COAST): svg.Point[] {
   ]
 }
 
-/** How far apart the passes stand, and how long one wave runs, both taken from the tile. */
-export const spacing = (strip: Strip = STRIP): number => strip.span / strip.passes
+/**
+ * How far apart the places stand, which the run from the first of them to the
+ * gauge sets, so the gauge is the last of the row and the lengths called out
+ * beside it stand one interval on from it.
+ */
+export const spacing = (sea: Sea = SEA): number => (sea.sensor - sea.offset) / (sea.passes - 1)
 
 /** The same ladder stood on end, which is the only honest axis on a drawing of a coast. */
 export function staff(x: number, top: number, zero: number, spec: Plate = PLATE): string[] {
@@ -224,12 +208,13 @@ export function swell(x: number, coast: Coast = COAST, lift = 0, phase = 0): num
 }
 
 /**
- * A semidiurnal tide under a slow spring and neap swell, which one sine never
- * looks like. Both the swell and the chop complete a whole number of turns
- * across the tile, so the wave meets itself where the tile does.
+ * Where the water stands at a place and a moment. Every run is summed, each
+ * travelling at its own rate and each standing taller the nearer the shore it
+ * is, so the surface changes shape as it goes rather than sliding past with one
+ * profile.
  */
-export function tide(x: number, strip: Strip = STRIP): number {
-  const envelope = 0.74 + 0.26 * Math.sin(TAU * x / strip.span)
-  return strip.mid + strip.amplitude * envelope * Math.sin(TAU * x / period(strip))
-    + 0.16 * strip.amplitude * Math.sin(2 * TAU * x / period(strip))
+export function surfaceAt(x: number, time: number, sea: Sea = SEA): number {
+  const shallow = 1 + sea.grow * x / sea.span
+  return sea.mid + sea.runs.reduce((sum, run) => sum + run.reach * shallow
+    * Math.sin(reached(x, run.length, sea) - rateOf(run.length, sea) * time + run.turn), 0)
 }

@@ -7,54 +7,56 @@ export type Focus = (typeof FOCUSES)[number]
 
 /** Every stroke and fill a drawing may use, so a misspelled mark fails to compile. */
 const MARKS = {
-  anchor     : (paint: Paint) => `fill: none; stroke: ${paint.stand}; stroke-width: 1.75; stroke-linecap: round`,
-  arm        : (paint: Paint) => `stroke: ${paint.ink}; stroke-width: 1.25; fill: none`,
-  arrow      : (paint: Paint) => `fill: ${paint.deep}; stroke: none`,
-  'beam-stop': (paint: Paint) => `stop-color: ${paint.accent}`,
-  built      : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 3; stroke-linecap: round`,
-  cone       : (paint: Paint) => `fill: ${paint.trace}; fill-opacity: 0.12; stroke: ${paint.trace}; stroke-width: 0.75; stroke-linejoin: round`,
-  craft      : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.ink}; stroke-width: 1.25; stroke-linejoin: round`,
-  datum      : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1.25; stroke-dasharray: 8 5`,
-  disc       : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.deep}; stroke-width: 1.25`,
-  footprint  : (paint: Paint) => `fill: none; stroke: ${paint.accent}; stroke-width: 4; stroke-opacity: 0.5`,
-  gap        : (paint: Paint) => `fill: none; stroke: ${paint.accent}; stroke-width: 3`,
-  ghost      : (paint: Paint) => `fill: none; stroke: ${paint.trace}; stroke-width: 1.25; stroke-dasharray: 5 5`,
-  ground     : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1.25; stroke-linecap: round`,
-  halo       : (paint: Paint) => `fill: ${paint.ground}`,
-  key        : ()             => 'overflow: visible; vertical-align: middle',
-  known      : (paint: Paint) => `fill: none; stroke: ${paint.deep}; stroke-width: 1.5`,
-  land       : (paint: Paint) => `fill: color-mix(in oklch, ${paint.sand} 38%, ${paint.ground}); stroke: none`,
-  leader     : (paint: Paint) => `stroke: ${paint.deep}; stroke-width: 0.75; stroke-opacity: 0.75; fill: none`,
-  nib        : (paint: Paint) => `fill: ${paint.mark}; stroke: ${paint.ink}; stroke-width: 1; stroke-linejoin: round`,
-  paper      : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.faint}; stroke-width: 1; vector-effect: non-scaling-stroke`,
-  pass       : (paint: Paint) => `fill: none; stroke: ${paint.faint}; stroke-width: 1`,
-  rail       : (paint: Paint) => `fill: none; stroke: ${paint.faint}; stroke-width: 1`,
-  reach      : ()             => 'fill: transparent; stroke: none',
-  ring       : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.accent}; stroke-width: 2`,
-  riser      : (paint: Paint) => `fill: none; stroke: ${paint.foot}; stroke-width: 1; stroke-opacity: 0.45`,
-  sea        : (paint: Paint) => `fill: ${paint.trace}; fill-opacity: 0.08; stroke: none`,
-  sensor     : (paint: Paint) => `fill: ${paint.trace}; stroke: none`,
-  serif      : (paint: Paint) => `fill: ${paint.ink}; font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle`,
-  'step-edge': (paint: Paint) => `fill: none; stroke: ${paint.foot}; stroke-width: 2; stroke-linejoin: miter`,
-  'step-wash': (paint: Paint) => `fill: ${paint.foot}; fill-opacity: 0.16; stroke: none`,
-  swath      : ()             => 'fill: url(#tr-beam); stroke: none',
-  target     : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.accent}; stroke-width: 1.75`,
-  'tick'     : (paint: Paint) => `fill: none; stroke: ${paint.faint}; stroke-width: 0.75`,
-  'tick-mid' : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1`,
-  'tick-top' : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1`,
-  trace      : (paint: Paint) => `fill: none; stroke: ${paint.trace}; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round`,
-  unknown    : (paint: Paint) => `fill: none; stroke: ${paint.deep}; stroke-width: 1.5; stroke-dasharray: 5 4`,
-  'wash-stop': (paint: Paint) => `stop-color: ${paint.trace}`,
-  witness    : (paint: Paint) => `stroke: ${paint.deep}; stroke-width: 0.75; stroke-opacity: 0.6; fill: none`
+  anchor          : (paint: Paint) => `fill: none; stroke: ${paint.stand}; stroke-width: 1.75; stroke-linecap: round`,
+  arrow           : (paint: Paint) => `fill: ${paint.deep}; stroke: none`,
+  'arrow-unknown' : (paint: Paint) => `fill: ${paint.solve}; stroke: none`,
+  bead            : (paint: Paint) => `fill: ${paint.pulse}; stroke: none`,
+  'beam-stop'     : (paint: Paint) => `stop-color: ${paint.accent}`,
+  built           : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 3; stroke-linecap: round`,
+  cone            : ()             => 'fill: url(#tr-cone); stroke: none',
+  'cone-stop'     : (paint: Paint) => `stop-color: ${paint.stand}`,
+  craft           : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.ink}; stroke-width: 1.25; stroke-linejoin: round`,
+  datum           : (paint: Paint) => `fill: none; stroke: ${paint.sand}; stroke-width: 1.25; stroke-dasharray: 8 5`,
+  disc            : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.deep}; stroke-width: 1.25`,
+  dotted          : (paint: Paint) => `fill: none; stroke: ${paint.deep}; stroke-width: 1.5; stroke-dasharray: 1.5 3.5; stroke-linecap: round`,
+  edge            : (paint: Paint) => `fill: none; stroke: ${paint.accent}; stroke-width: 2.25`,
+  footprint       : (paint: Paint) => `fill: none; stroke: ${paint.accent}; stroke-width: 4; stroke-opacity: 0.5`,
+  glow            : (paint: Paint) => `fill: none; stroke: ${paint.accent}; stroke-width: 9; stroke-opacity: 0.26`,
+  ground          : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1.25; stroke-linecap: round`,
+  halo            : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1.5`,
+  key             : ()             => 'overflow: visible; vertical-align: middle',
+  known           : (paint: Paint) => `fill: none; stroke: ${paint.deep}; stroke-width: 1.5`,
+  land            : (paint: Paint) => `fill: color-mix(in oklch, ${paint.shore} 38%, ${paint.ground}); stroke: none`,
+  leader          : (paint: Paint) => `stroke: ${paint.deep}; stroke-width: 0.75; stroke-opacity: 0.75; fill: none`,
+  leg             : (paint: Paint) => `fill: none; stroke: ${paint.leg}; stroke-width: 2; stroke-linecap: butt`,
+  paper           : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.faint}; stroke-width: 1; vector-effect: non-scaling-stroke`,
+  pin             : (paint: Paint) => `fill: ${paint.accent}; stroke: ${paint.leg}; stroke-width: 1`,
+  rail            : (paint: Paint) => `fill: none; stroke: ${paint.faint}; stroke-width: 1`,
+  reach           : ()             => 'fill: transparent; stroke: none',
+  sea             : (paint: Paint) => `fill: ${paint.trace}; fill-opacity: 0.08; stroke: none`,
+  sensor          : (paint: Paint) => `fill: ${paint.stand}; stroke: none`,
+  serif           : (paint: Paint) => `fill: ${paint.ink}; font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle`,
+  shade           : (paint: Paint) => `fill: none; stroke: ${paint.faint}; stroke-width: 3.25; stroke-linecap: butt; stroke-opacity: 0.3`,
+  swath           : ()             => 'fill: url(#tr-beam); stroke: none',
+  target          : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.accent}; stroke-width: 1.75`,
+  'tick'          : (paint: Paint) => `fill: none; stroke: ${paint.sand}; stroke-width: 0.75`,
+  'tick-mid'      : (paint: Paint) => `fill: none; stroke: ${paint.sand}; stroke-width: 1`,
+  'tick-top'      : (paint: Paint) => `fill: none; stroke: ${paint.sand}; stroke-width: 1`,
+  track           : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 0.75; stroke-dasharray: 2 7; stroke-opacity: 0.28`,
+  trace           : (paint: Paint) => `fill: none; stroke: ${paint.trace}; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round`,
+  unknown         : (paint: Paint) => `fill: none; stroke: ${paint.solve}; stroke-width: 1.5; stroke-dasharray: 5 4`,
+  'wash-stop'     : (paint: Paint) => `stop-color: ${paint.trace}`,
+  witness         : (paint: Paint) => `stroke: ${paint.deep}; stroke-width: 0.75; stroke-opacity: 0.6; fill: none`
 } as const
 
 export type Mark = keyof typeof MARKS
 
 /** Which marks a key may name, each drawn at swatch size from the very mark it stands for. */
-export type Swatch = 'ring' | 'step' | 'trace'
+export type Swatch = 'above' | 'below' | 'pass' | 'place' | 'solve'
 
 /** What each slot is for, and the palette color each scheme resolves it to. */
-export const SLOTS = ['accent', 'deep', 'faint', 'foot', 'ground', 'ink', 'mark', 'sand', 'stand', 'trace'] as const
+export const SLOTS = ['accent', 'deep', 'faint', 'ground', 'ink', 'leg', 'pulse',
+  'sand', 'shore', 'solve', 'stand', 'trace'] as const
 
 export type Slot = (typeof SLOTS)[number]
 
@@ -65,11 +67,13 @@ export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
     accent : 'apricot',
     deep   : 'toronto-pale',
     faint  : 'muted',
-    foot   : 'seacaller-lift',
     ground : 'dark-lift',
     ink    : 'ground',
-    mark   : 'eureka',
+    leg    : 'ground',
+    pulse  : 'seacaller-lift',
     sand   : 'cashmere',
+    shore  : 'cashmere',
+    solve  : 'ube-lift',
     stand  : 'celadon',
     trace  : 'toronto-mid'
   },
@@ -77,26 +81,16 @@ export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
     accent : 'apricot-ink',
     deep   : 'toronto-deep',
     faint  : 'muted-ink',
-    foot   : 'seacaller',
     ground : 'ground-lift',
     ink    : 'grid',
-    mark   : 'eureka',
-    sand   : 'cashmere',
+    leg    : 'ground-lift',
+    pulse  : 'seacaller',
+    sand   : 'cashmere-ink',
+    shore  : 'cashmere',
+    solve  : 'ube-ink',
     stand  : 'celadon-ink',
-    trace  : 'toronto'
+    trace  : 'toronto-deep'
   }
-}
-
-/** Which source each mark belongs to, so a key can light one and set the rest back. */
-const SOURCES = ['gauge', 'satellite', 'foot'] as const
-
-export type Source = (typeof SOURCES)[number]
-
-/** The marks each source owns, which is the whole of what a key dims when it lights another. */
-const OWNED: Record<Source, readonly Mark[]> = {
-  foot      : ['step-wash', 'step-edge', 'riser'],
-  gauge     : ['trace'],
-  satellite : ['pass', 'gap', 'ring']
 }
 
 /**
@@ -107,21 +101,17 @@ export const PLATE_MARK = 'tr-plate'
 
 /** One rule set for every drawing, painted from whatever the caller resolves each slot to. */
 function recorderCss(paint: Paint, scope = '.tr'): string {
-  const toned = { gauge: paint.trace, satellite: paint.accent } as const
+  const toned = { gauge: paint.stand, satellite: paint.accent } as const
 
   // The rules a class alone cannot carry, which are the numeral, a tone, and what a detail fades.
   const structure: [string, string][] = [
     ...Object.entries(toned).flatMap(([tone, color]) => [
+      [`-tone-${tone} .tr-dotted`, `stroke: ${color}`],
       [`-tone-${tone} .tr-known`, `stroke: ${color}`],
       [`-tone-${tone} .tr-arrow`, `fill: ${color}`],
       [`-tone-${tone} .tr-witness`, `stroke: ${color}`]
     ] as [string, string][]),
     ['-pip text', `fill: ${paint.deep}; font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle`],
-    // A key lights one source by setting every mark the other two own back to a trace of itself.
-    ...SOURCES.flatMap(source => SOURCES.filter(other => other !== source).flatMap(other =>
-      OWNED[other].map(mark => [`-lit[data-lit="${source}"] .tr-${mark}`, 'opacity: 0.12'] as [string, string]))),
-    ...Object.values(OWNED).flat().map(mark =>
-      [`-lit .tr-${mark}`, 'transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1)'] as [string, string]),
     ['-focus [data-role]', 'opacity: 0.22'],
     // The shore is the scene rather than any one source, so a detail cut close fades it behind what it is about.
     ['-focus .tr-land', 'opacity: 0.4'],
@@ -180,23 +170,48 @@ export function embedded(drawing: string, label: string): string {
     : marked)
 }
 
-/** The swatch a key sets beside its words, drawn from the very mark it names. */
+/** The pair of arrowheads a called-out length stands between, at swatch size. */
+const heads = (unknown: boolean): string[] =>
+  ([[1, 1], [31, -1]] as const).map(([y, side]) => svg.el('path', {
+    class : of(unknown ? 'arrow-unknown' : 'arrow'),
+    d     : `M15 ${y} l-2.6 ${side * 9} h5.2 Z`
+  }))
+
+/** One length called out, toned the way the drawing tones it. */
+const called = (tone: string): string =>
+  svg.el('g', { class: `tr-tone-${tone}` },
+    [svg.el('line', { class: of('dotted'), x1: 15, x2: 15, y1: 8, y2: 24 }), ...heads(false)])
+
+/**
+ * The swatch a key sets beside its words, drawn from the very mark it names, so
+ * a reader matches it against the drawing rather than against a shape built
+ * again in CSS.
+ */
 export function key(mark: Swatch): string {
   const swatches: Record<Swatch, string> = {
-    ring  : svg.el('circle', { class: of('ring'), cx: 12, cy: 6, r: 4 }),
-    step  : [
-      svg.el('rect', { class: of('step-wash'), height: 5, width: 10, x: 2, y: 6 }),
-      svg.el('rect', { class: of('step-wash'), height: 8, width: 10, x: 12, y: 3 }),
-      svg.el('path', { class: of('step-edge'), d: 'M2 6 H12 V3 H22' })
+    above : called('satellite'),
+    below : called('gauge'),
+    pass  : [
+      svg.el('path', { class: of('track'), d: 'M15 3 V19' }),
+      svg.el('path', { class: of('edge'), d: 'M2 22 H11' }),
+      svg.el('path', { class: of('edge'), d: 'M19 22 H28' })
     ].join(''),
-    trace : svg.el('path', { class: of('trace'), d: 'M2 6 H22' })
+    place : [
+      // The leg is near white, so the swatch carries the water it stands in or it reads as a gap.
+      svg.el('rect', { class: of('sea'), height: 19, width: 30, x: 0, y: 9 }),
+      svg.el('path', { class: of('datum'), d: 'M1 28 H29' }),
+      svg.el('path', { class: of('shade'), d: 'M15 28 V9' }),
+      svg.el('path', { class: of('leg'), d: 'M15 28 V9' }),
+      svg.el('circle', { class: of('pin'), cx: 15, cy: 9, r: 3.4 })
+    ].join(''),
+    solve : [svg.el('line', { class: of('unknown'), x1: 15, x2: 15, y1: 8, y2: 24 }), ...heads(true)].join('')
   }
   return svg.el('svg', {
     'aria-hidden' : 'true',
     class         : `tr ${of('key')}`,
-    height        : 12,
-    viewBox       : '0 0 24 12',
-    width         : 24,
+    height        : 32,
+    viewBox       : '0 0 30 32',
+    width         : 30,
     xmlns         : 'http://www.w3.org/2000/svg'
   }, [swatches[mark]])
 }

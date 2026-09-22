@@ -24,7 +24,10 @@ export const craft = ([x, y]: svg.Point): string =>
 /** A dimension line, solid where the length is measured and dashed where it is the unknown. */
 export function dimension(x: number, from: number, to: number, known = true): string[] {
   const head = (y: number, direction: number) =>
-    svg.el('path', { class: of('arrow'), d: `M${svg.fmt(x)} ${svg.fmt(y)} l-2.6 ${svg.fmt(direction * 9)} h5.2 Z` })
+    svg.el('path', {
+      class : of(known ? 'arrow' : 'arrow-unknown'),
+      d     : `M${svg.fmt(x)} ${svg.fmt(y)} l-2.6 ${svg.fmt(direction * 9)} h5.2 Z`
+    })
   return [
     svg.el('line', { class: of(known ? 'known' : 'unknown'), x1: x, x2: x, y1: from - 7, y2: to + 7 }),
     head(to, 1),
@@ -33,12 +36,89 @@ export function dimension(x: number, from: number, to: number, known = true): st
 }
 
 /** How far under the craft the beam starts, which keeps it clear of the body and the mast. */
-const CROWN = 16
+export const CROWN = 16
 
-/** The sensor on its pier and the cone it reads down through, the one solid mark in the set. */
-export const gauge = (x: number, deck: number, water: number): string[] => [
-  svg.el('path', { class: of('built'), d: `M${svg.fmt(x - 12)} ${svg.fmt(deck)} H${svg.fmt(x + 154)} M${svg.fmt(x + 62)} ${svg.fmt(deck + 5)} V${svg.fmt(deck + 96)}` }),
-  svg.el('path', { class: of('cone'), d: `M${svg.fmt(x - 4)} ${svg.fmt(deck + 21)} L${svg.fmt(x - 8)} ${svg.fmt(water - 1)} H${svg.fmt(x + 8)} L${svg.fmt(x + 4)} ${svg.fmt(deck + 21)} Z` }),
+/**
+ * The two stretches a swath pair lands on, either side of the gap at nadir that
+ * the altimeter riding the track covers.
+ *
+ * Args:
+ *   apex  : Where the track stands.
+ *   spec  : How wide the pair opens and how far the gap at nadir runs.
+ *   limit : The furthest a swath reaches, for a shore that cuts one short.
+ */
+export const reaches = (apex: number, spec: Swath, limit = Infinity): [number, number][] => [
+  [apex - spec.nadir - spec.reach, apex - spec.nadir],
+  [apex + spec.nadir, Math.min(apex + spec.nadir + spec.reach, limit)]
+]
+
+/**
+ * One swath's outline beside the stretch of surface it lands on, so a drawing
+ * that moves the pair every frame and one that draws it once read the same
+ * shape from here.
+ *
+ * Args:
+ *   apex  : Where the track stands.
+ *   crown : The height the beam leaves, a fixed drop under the craft.
+ *   span  : The stretch this swath lands on.
+ *   sea   : The water's height at a place.
+ *   side  : Which of the pair this is, as -1 to the left or 1 to the right.
+ */
+export function swathOf(
+  apex  : number,
+  crown : number,
+  [from, to]: readonly [number, number],
+  sea   : (x: number) => number,
+  side  : number
+): { edge: svg.Point[], wedge: string } {
+  const edge = svg.range(from, to, 4).map(x => [x, sea(x)] as svg.Point)
+  return {
+    edge,
+    wedge : `M${svg.fmt(apex + side * 4)} ${svg.fmt(crown)} L${svg.fmt(from)} `
+          + `${svg.fmt(sea(from))} ${svg.trail(edge).replace('M', 'L')} Z`
+  }
+}
+
+/** The wash the swaths are painted through, which a class cannot carry. */
+export const beamWash = (crown: number, level: number): string =>
+  svg.el('linearGradient', { gradientUnits: 'userSpaceOnUse', id: 'tr-beam', x1: 0, x2: 0, y1: svg.fmt(crown), y2: svg.fmt(level) }, [
+    svg.el('stop', { class: of('beam-stop'), offset: 0, 'stop-opacity': 0 }),
+    svg.el('stop', { class: of('beam-stop'), offset: 1, 'stop-opacity': 0.22 })
+  ])
+
+/**
+ * The sensor on its pier and the cone it reads down through, the one solid
+ * mark in the set.
+ *
+ * Args:
+ *   x     : Where the sensor hangs, at the pier's outboard end.
+ *   deck  : The height the deck runs at.
+ *   water : The height of the water the sensor reads down to.
+ *   reach : How far the deck runs inboard of the sensor, which a drawing
+ *     extends to its own edge so the pier reads as coming in from the shore.
+ *   post  : Whether a piling drops from the deck, which a drawing showing the
+ *     shore takes and a drawing of the lengths alone leaves off, since there
+ *     the piling ends above the water with nothing under it.
+ *
+ * The cone runs past the surface and fades out there, so it dissolves into
+ * the water rather than ending on a line drawn across it.
+ *
+ *   hook : A name the cone and its wash carry beside their own marks, which a
+ *     drawing that moves them every frame addresses them by.
+ */
+export const gauge = (x: number, deck: number, water: number, reach = 154, post = true, hook = ''): string[] => [
+  svg.el('defs', {}, [
+    svg.el('linearGradient', { ...(hook ? { class: `${hook}-fade` } : {}), gradientUnits: 'userSpaceOnUse', id: 'tr-cone', x1: 0, x2: 0, y1: svg.fmt(deck + 21), y2: svg.fmt(water + 10) }, [
+      svg.el('stop', { class: of('cone-stop'), offset: 0, 'stop-opacity': 0.24 }),
+      svg.el('stop', { class: of('cone-stop'), offset: 0.55, 'stop-opacity': 0.11 }),
+      svg.el('stop', { class: of('cone-stop'), offset: 1, 'stop-opacity': 0 })
+    ])
+  ]),
+  svg.el('path', { class: of('built'), d: [
+    `M${svg.fmt(x - 12)} ${svg.fmt(deck)} H${svg.fmt(x + reach)}`,
+    ...(post ? [`M${svg.fmt(x + 62)} ${svg.fmt(deck + 5)} V${svg.fmt(deck + 96)}`] : [])
+  ].join(' ') }),
+  svg.el('path', { class: hook ? `${of('cone')} ${hook}-cone` : of('cone'), d: `M${svg.fmt(x - 5)} ${svg.fmt(deck + 21)} L${svg.fmt(x - 12)} ${svg.fmt(water + 10)} H${svg.fmt(x + 12)} L${svg.fmt(x + 5)} ${svg.fmt(deck + 21)} Z` }),
   svg.el('path', { class: of('sensor'), d: `M${svg.fmt(x - 10)} ${svg.fmt(deck + 5)} h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z` })
 ]
 
@@ -82,22 +162,13 @@ export function pip(number: number, [x, y]: svg.Point, [toX, toY]: svg.Point, sh
 export function swath(at: svg.Point, sea: (x: number) => number, spec: Swath, limit = Infinity): string[] {
   const [apex, rise] = at
   const crown        = rise + CROWN
-  const spans = [
-    [apex - spec.nadir - spec.reach, apex - spec.nadir],
-    [apex + spec.nadir, Math.min(apex + spec.nadir + spec.reach, limit)]
-  ] as const
 
   return [
-    svg.el('defs', {}, [
-      svg.el('linearGradient', { gradientUnits: 'userSpaceOnUse', id: 'tr-beam', x1: 0, x2: 0, y1: svg.fmt(crown), y2: svg.fmt(sea(apex)) }, [
-        svg.el('stop', { class: of('beam-stop'), offset: 0, 'stop-opacity': 0 }),
-        svg.el('stop', { class: of('beam-stop'), offset: 1, 'stop-opacity': 0.22 })
-      ])
-    ]),
-    ...spans.flatMap(([from, to], side) => {
-      const edge = svg.range(from, to, 4).map(x => [x, sea(x)] as svg.Point)
+    svg.el('defs', {}, [beamWash(crown, sea(apex))]),
+    ...reaches(apex, spec, limit).flatMap((span, side) => {
+      const { edge, wedge } = swathOf(apex, crown, span, sea, side === 0 ? -1 : 1)
       return [
-        svg.el('path', { class: of('swath'), d: `M${svg.fmt(apex + (side === 0 ? -4 : 4))} ${svg.fmt(crown)} L${svg.fmt(from)} ${svg.fmt(sea(from))} ${svg.trail(edge).replace('M', 'L')} Z` }),
+        svg.el('path', { class: of('swath'), d: wedge }),
         svg.el('path', { class: of('footprint'), d: svg.trail(edge) })
       ]
     })
