@@ -54,7 +54,7 @@ export const GRAPHS: readonly [string, analysis.Step[]][] = [
 ]
 
 export const between = (runs: readonly Run[], from: string, to: string): Run =>
-  runs.filter(run => run.from === from).find(run => run.to === to)!
+  runs.find(run => run.from === from && run.to === to)!
 
 export const crossedBy = (
   plan : analysis.Laid,
@@ -62,11 +62,7 @@ export const crossedBy = (
   top  : number,
   foot : number
 ): analysis.Seat[] =>
-  [...plan.at.values()]
-    .filter(seat => seat.y > top)
-    .filter(seat => seat.y < foot)
-    .filter(seat => x > seat.left)
-    .filter(seat => x < seat.right)
+  [...plan.at.values()].filter(seat => top < seat.y && seat.y < foot && seat.left < x && x < seat.right)
 
 export const seats = (
   steps: analysis.Step[] = CHAIN

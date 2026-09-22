@@ -1,18 +1,23 @@
 // @vitest-environment happy-dom
-import { describe, expect, vi } from 'vitest'
+import { describe, expect } from 'vitest'
 
-import { KEY, STANDING, STATIONS, type Station } from '../../lib/shared/stations.ts'
-import { CoastMap }                              from '../../theme/components/coast-map.ts'
-import { after, mounted, test }                  from '../common/mounting.ts'
+import { KEY, STANDING, STATIONS }           from '../../lib/shared/stations.ts'
+import { CoastMap }                          from '../../theme/components/coast-map.ts'
+import { after, drawnAtOnce, mounted, test } from '../common/mounting.ts'
 
-const SHUT = 200
+const ANCHOR  = STATIONS.find(station => station.anchor)!.station
+const MACHIAS = 'Hohonu_tide_Machias_radar'
+const SHOP    = STATIONS.find(station => station.name.startsWith('Apprenticeshop'))!
+const SHUT    = 200
+const TARGET  = STATIONS.find(station => !station.anchor)!.station
 
-const pin    = (station: string): SVGElement => document.querySelector(`.tm-coast-plate [data-station="${station}"]`)!
+const pin    = (station: string): SVGElement =>
+  document.querySelector(`.tm-coast-plate [data-station="${station}"]`)!
 const inside = (station: string): Element => pin(station).firstElementChild!
 const card   = (): HTMLElement | null => document.querySelector('.tm-station')
-const gauge  = (name: string): Station => STATIONS.find(one => one.name.startsWith(name))!
 const keyed  = (name: string): HTMLElement =>
-  [...document.querySelectorAll<HTMLElement>('.tm-chart-key-row')].find(row => row.textContent!.includes(name))!
+  [...document.querySelectorAll<HTMLElement>('.tm-chart-key-row')]
+    .find(row => row.textContent!.includes(name))!
 
 const map = () => {
   const drawn = mounted(CoastMap)
@@ -57,13 +62,12 @@ describe('the map of the gauges', () => {
   })
 
   test('opens a card on the gauge a pointer falls inside', async () => {
-    const one = gauge('Apprenticeshop')
-    await map().point(one.station)
-    expect(card()!.textContent).toContain(one.name)
+    await map().point(SHOP.station)
+    expect(card()!.textContent).toContain(SHOP.name)
   })
 
   test('states the gauge’s position as the catalog records it', async () => {
-    await map().point(gauge('Apprenticeshop').station)
+    await map().point(SHOP.station)
     expect(card()!.textContent).toContain('44.1075° N, 69.1079° W')
   })
 
@@ -75,18 +79,18 @@ describe('the map of the gauges', () => {
 
 describe('what a card says about one gauge', () => {
   test('says of a gauge whose reference is known that the comparison holds it as an anchor', async () => {
-    await map().point(STATIONS.find(station => station.anchor)!.station)
+    await map().point(ANCHOR)
     expect(card()!.classList).toContain('tm-station-anchor')
     expect(card()!.textContent).toContain('holds it as an anchor')
   })
 
   test('says it once for two gauges at a place whose vertical references stand the same way', async () => {
-    await map().point('Hohonu_tide_Machias_radar')
+    await map().point(MACHIAS)
     expect(card()!.querySelectorAll('.tm-station-says')).toHaveLength(1)
   })
 
   test('says of a gauge with no survey that its elevation is the number the project is after', async () => {
-    await map().point(STATIONS.find(station => !station.anchor)!.station)
+    await map().point(TARGET)
     expect(card()!.classList).toContain('tm-station-target')
     expect(card()!.textContent).toContain('this project is after')
   })
@@ -94,37 +98,36 @@ describe('what a card says about one gauge', () => {
 
 describe('where a card sits', () => {
   test('seats the card in the window rather than in the drawing, so it stays on the screen', async () => {
-    await map().point(gauge('Apprenticeshop').station)
+    await map().point(SHOP.station)
     expect(card()!.style.left).toMatch(/px$/u)
     expect(card()!.style.top).toMatch(/px$/u)
   })
 
   test('measures the card once the browser has drawn it, rather than guessing at its size', async () => {
-    await map().point(gauge('Apprenticeshop').station)
+    await map().point(SHOP.station)
     expect(globalThis.requestAnimationFrame).toHaveBeenCalledTimes(1)
   })
 
   // A pointer resting on one pin sends a move event per frame, and the card cannot change.
   test('does no further work while the pointer rests on the pin it already opened', async () => {
     const drawn = map()
-    const at    = gauge('Apprenticeshop').station
-    await drawn.point(at)
-    await drawn.point(at)
-    await drawn.point(at)
+    await drawn.point(SHOP.station)
+    await drawn.point(SHOP.station)
+    await drawn.point(SHOP.station)
     expect(globalThis.requestAnimationFrame).toHaveBeenCalledTimes(1)
   })
 
   test('leaves the seat where it was when the frame comes before the card is drawn', async () => {
-    vi.stubGlobal('requestAnimationFrame', (run: () => void) => { run() })
-    await map().point(gauge('Apprenticeshop').station)
+    drawnAtOnce()
+    await map().point(SHOP.station)
     expect([card()!.style.left, card()!.style.top]).toStrictEqual(['0px', '0px'])
   })
 
   test('reads a card by the kind of gauge the place holds rather than by how many', async () => {
     const drawn = map()
-    await drawn.point('Hohonu_tide_Machias_radar')
+    await drawn.point(MACHIAS)
     expect(card()!.classList).toContain('tm-station-target')
-    await drawn.point(STATIONS.find(station => station.anchor)!.station)
+    await drawn.point(ANCHOR)
     expect(card()!.classList).toContain('tm-station-anchor')
   })
 })
@@ -132,14 +135,14 @@ describe('where a card sits', () => {
 describe('following the pointer over the map', () => {
   test('leaves the card alone where a pointer falls on the plate but on no pin', async () => {
     const drawn = map()
-    await drawn.point(gauge('Apprenticeshop').station)
+    await drawn.point(SHOP.station)
     await drawn.fire(document.querySelector('.tm-coast-plate')!, 'pointermove')
     expect(card()).not.toBeNull()
   })
 
   test('closes the card once a pointer has been away long enough to have meant it', async () => {
     const drawn = map()
-    await drawn.point(gauge('Apprenticeshop').station)
+    await drawn.point(SHOP.station)
     await drawn.leave()
     await after(SHUT + 1)
     expect(card()).toBeNull()
@@ -147,19 +150,19 @@ describe('following the pointer over the map', () => {
 
   test('keeps the card open for a pointer that comes back before it closes', async () => {
     const drawn = map()
-    await drawn.point(gauge('Apprenticeshop').station)
+    await drawn.point(SHOP.station)
     await drawn.leave()
     await after(SHUT - 20)
-    await drawn.point(gauge('Apprenticeshop').station)
+    await drawn.point(SHOP.station)
     await after(SHUT + 1)
     expect(card()).not.toBeNull()
   })
 
   test('opens the same card for a reader who reaches a pin by keyboard', async () => {
     const drawn = map()
-    await drawn.point(gauge('Apprenticeshop').station, 'focusin')
+    await drawn.point(SHOP.station, 'focusin')
     expect(card()!.textContent).toContain('Apprenticeshop')
-    await drawn.fire(inside(gauge('Apprenticeshop').station), 'focusout')
+    await drawn.fire(inside(SHOP.station), 'focusout')
     await after(SHUT + 1)
     expect(card()).toBeNull()
   })
@@ -167,37 +170,36 @@ describe('following the pointer over the map', () => {
 
 describe('marking the gauge whose card is open', () => {
   test('marks the gauge whose card is open, so the map shows which one the card names', async () => {
-    await map().point(gauge('Apprenticeshop').station)
-    expect('open' in pin(gauge('Apprenticeshop').station).dataset).toBe(true)
+    await map().point(SHOP.station)
+    expect('open' in pin(SHOP.station).dataset).toBe(true)
   })
 
   test('carries the mark to the gauge a pointer moves on to, leaving one marked at a time', async () => {
-    const [first, next] = [gauge('Apprenticeshop').station, STATIONS.find(station => station.anchor)!.station]
-    const drawn         = map()
-    await drawn.point(first)
-    await drawn.point(next)
-    expect('open' in pin(first).dataset).toBe(false)
-    expect('open' in pin(next).dataset).toBe(true)
+    const drawn = map()
+    await drawn.point(SHOP.station)
+    await drawn.point(ANCHOR)
+    expect('open' in pin(SHOP.station).dataset).toBe(false)
+    expect('open' in pin(ANCHOR).dataset).toBe(true)
   })
 
   test('clears the mark once the card closes, so no gauge is left standing open', async () => {
     const drawn = map()
-    await drawn.point(gauge('Apprenticeshop').station)
+    await drawn.point(SHOP.station)
     await drawn.leave()
     await after(SHUT + 1)
-    expect('open' in pin(gauge('Apprenticeshop').station).dataset).toBe(false)
+    expect('open' in pin(SHOP.station).dataset).toBe(false)
   })
 })
 
 describe('a place where more than one gauge stands', () => {
   test('names a place once however many gauges stand there', async () => {
-    await map().point('Hohonu_tide_Machias_radar')
+    await map().point(MACHIAS)
     expect(card()!.querySelectorAll('.tm-station-name')).toHaveLength(1)
     expect(card()!.textContent).not.toContain('Hohonu_tide_Machias')
   })
 
   test('names every sensor the gauges at one place read', async () => {
-    await map().point('Hohonu_tide_Machias_radar')
+    await map().point(MACHIAS)
     expect(card()!.textContent).toContain('Radar, Ultrasonic')
   })
 
@@ -208,7 +210,7 @@ describe('a place where more than one gauge stands', () => {
   })
 
   test('states a fact once where every gauge at a place carries the same one', async () => {
-    await map().point('Hohonu_tide_Machias_radar')
+    await map().point(MACHIAS)
     const facts = card()!.querySelectorAll('.tm-station-facts')
     expect(facts).toHaveLength(1)
     expect(facts[0]!.textContent!.match(/NAVD88/gu)).toHaveLength(1)

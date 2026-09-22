@@ -1,23 +1,18 @@
-import { type Ref, Teleport, type VNode, defineComponent, h, ref } from 'vue'
+import { type VNode, capitalize, defineComponent, h } from 'vue'
 
-import * as coast    from '../../lib/shared/coast.ts'
-import { of }        from '../../lib/shared/paint.ts'
-import { type Seat } from '../../lib/shared/seating.ts'
-import * as gauges   from '../../lib/shared/stations.ts'
-import { Card }      from '../card.ts'
-import { reaching }  from '../reaching.ts'
+import * as coast   from '../../lib/shared/coast.ts'
+import { of }       from '../../lib/shared/paint.ts'
+import * as gauges  from '../../lib/shared/stations.ts'
+import { Card }     from '../card.ts'
+import { reaching } from '../reaching.ts'
 
-const FACTS: readonly { of: (site: readonly gauges.Station[]) => string | null, said: string }[] = [
-  { of: site => listed(site.map(one => one.operator)), said: 'Operator' },
-  { of: site => listed(site.map(one => one.vendor)), said: 'Vendor' },
-  { of: site => listed(site.map(one => one.sensor)), said: 'Sensor' },
-  { of: site => listed(site.map(one => one.datum)), said: 'Datum' },
-  { of: site => listed(site.map(one => one.retired)), said: 'Retired' }
-]
+type Site = readonly gauges.Station[]
 
+const FACTS       = ['operator', 'vendor', 'sensor', 'datum', 'retired'] as const
 export const OPEN = 'data-open'
 const SHUT        = 200
 const SITES       = gauges.sites()
+const SITE_OF     = new Map(SITES.flatMap(site => site.map(one => [one.station, site] as const)))
 
 /**
  * How the catalog spells each word it spells with capitals of its own, which
@@ -28,13 +23,6 @@ const SPELLED: ReadonlyMap<string, string> = new Map(
   gauges.STATIONS.map(station => [station.operator.toLowerCase(), station.operator])
 )
 
-const written = (value: string): string =>
-  SPELLED.get(value.toLowerCase())
-  ?? (value === value.toLowerCase() ? value[0]!.toUpperCase() + value.slice(1) : value)
-
-const listed = (values: readonly (string | null)[]): string | null =>
-  [...new Set(values.filter(one => one !== null).map(written))].join(', ') || null
-
 /**
  * What the chart says under itself before a reader points at a gauge, which
  * names the places as well as the gauges wherever a place holds more than one.
@@ -43,44 +31,37 @@ const resting = (): string => SITES.length === gauges.STATIONS.length
   ? `${gauges.STATIONS.length} gauges along the Maine coast`
   : `${gauges.STATIONS.length} gauges at ${SITES.length} places along the Maine coast`
 
-const gathered = (station: gauges.Station): readonly gauges.Station[] =>
-  SITES.find(site => site.some(one => one.station === station.station))!
+const written = (value: string): string =>
+  SPELLED.get(value.toLowerCase()) ?? (value === value.toLowerCase() ? capitalize(value) : value)
 
-/**
- * One place as a card states it, which is every fact the catalog publishes
- * about the gauges standing there. Two sensors on one pier share every fact
- * but the sensor each one reads, so the card states the rest once.
- */
-const entry = (site: readonly gauges.Station[]): VNode => h('div', { class: 'tm-station-one' }, [
-  h('span', { class: 'tm-station-name' }, site[0]!.name),
-  h('span', { class: 'tm-station-where' }, [h('span', { class: 'tm-station-coords' }, degrees(site[0]!))]),
-  h('dl', { class: 'tm-station-facts' }, FACTS.flatMap(fact => {
-    const held = fact.of(site)
-    return held ? [h('dt', {}, fact.said), h('dd', {}, held)] : []
-  }))
-])
-
-/**
- * The card itself, which names the place a reader reached and the sentence its
- * vertical reference stands on.
- */
-const stationCard = (
-  site  : readonly gauges.Station[],
-  seat  : Seat,
-  panel : Ref<HTMLElement | undefined>
-): VNode => h('div', {
-  class : ['tm-station', site[0]!.anchor ? 'tm-station-anchor' : 'tm-station-target'],
-  ref   : panel,
-  style : { left: `${seat.left}px`, top: `${seat.top}px` }
-}, [
-  entry(site),
-  h('p', { class: 'tm-station-says' }, standing(site[0]!))
-])
+const listed = (values: readonly (string | null)[]): string | null =>
+  [...new Set(values.filter(one => one !== null).map(written))].join(', ') || null
 
 const degrees = (station: gauges.Station): string =>
   `${Math.abs(station.latitude).toFixed(4)}° N, ${Math.abs(station.longitude).toFixed(4)}° W`
 
-const standing = (station: gauges.Station): string => gauges.STANDING[station.anchor ? 'anchor' : 'target']
+const standing = (station: gauges.Station): 'anchor' | 'target' => station.anchor ? 'anchor' : 'target'
+
+/**
+ * The card for one place, which names it, states every fact the catalog
+ * publishes about the gauges standing there, and closes on the sentence its
+ * vertical reference stands on. Two sensors on one pier share every fact but
+ * the sensor each one reads, so the card states the rest once.
+ */
+const stationCard = (site: Site, card: Card<Site>): VNode => {
+  const [place] = site as readonly [gauges.Station, ...gauges.Station[]]
+  return h('div', { class: ['tm-station', `tm-station-${standing(place)}`], ...card.seated }, [
+    h('div', { class: 'tm-station-one' }, [
+      h('span', { class: 'tm-station-name' }, place.name),
+      h('span', { class: 'tm-station-where' }, [h('span', { class: 'tm-station-coords' }, degrees(place))]),
+      h('dl', { class: 'tm-station-facts' }, FACTS.flatMap(fact => {
+        const held = listed(site.map(one => one[fact]))
+        return held ? [h('dt', {}, capitalize(fact)), h('dd', {}, held)] : []
+      }))
+    ]),
+    h('p', { class: 'tm-station-says' }, gauges.STANDING[standing(place)])
+  ])
+}
 
 /**
  * The key in the chart's lower corner. Reaching for a mark fills its panel with
@@ -88,7 +69,7 @@ const standing = (station: gauges.Station): string => gauges.STANDING[station.an
  * it, so the color a reader sees in the corner is the color on the coast.
  */
 const key = (): VNode => h('div', { class: 'tm-chart-key' }, gauges.KEY.map(mark => h('div', {
-  class    : `tm-chart-key-row ${of(mark.mark === 'target' ? 'target' : 'anchor')}`,
+  class    : ['tm-chart-key-row', of(mark.mark === 'target' ? 'target' : 'anchor')],
   tabindex : 0
 }, [
   h('span', { class: 'tm-chart-key-mark', innerHTML: coast.keyMark(mark.mark) }),
@@ -110,28 +91,25 @@ export const CoastMap = defineComponent({
   name : 'CoastMap',
 
   setup() {
-    const chart            = coast.coastChart()
-    const shown = ref<gauges.Station[]>([])
+    const chart = coast.coastChart()
     let over: HTMLElement | undefined
 
-    const card = new Card(() => {
-      shown.value = []
+    const mark = (at?: HTMLElement): void => {
       over?.removeAttribute(OPEN)
-      over = undefined
-    }, SHUT)
+      over = at
+      over?.setAttribute(OPEN, '')
+    }
+
+    const card = new Card<Site>(SHUT, mark)
 
     const reach = (event: PointerEvent | FocusEvent): void => {
       const at = reaching(event.target, 'station')
       if (!at) return
       card.hold()
-      if (at === over) return
-      const station = gauges.STATIONS.find(one => one.station === at.dataset.station)
-      if (!station) return
-      over?.removeAttribute(OPEN)
-      over = at
-      at.setAttribute(OPEN, '')
-      shown.value = [...gathered(station)]
-      card.seatBeside(() => over)
+      const site = SITE_OF.get(at.dataset.station!)
+      if (at === over || !site) return
+      mark(at)
+      card.open(site, () => over)
     }
 
     return () => h('div', {
@@ -145,8 +123,8 @@ export const CoastMap = defineComponent({
         h('div', { class: 'tm-coast-plate', innerHTML: chart }),
         key()
       ]),
-      shown.value.length > 0 ? h(Teleport, { to: 'body' }, [stationCard(shown.value, card.seat.value, card.panel)]) : null,
-      h('p', { class: 'tm-coast-rest' }, shown.value.length > 0 ? '' : resting())
+      card.shown(site => stationCard(site, card)),
+      h('p', { class: 'tm-coast-rest' }, card.held.value ? '' : resting())
     ])
   }
 })

@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, expect, vi } from 'vitest'
-import { ref }                  from 'vue'
+import { type VNode, h, ref }   from 'vue'
 
-import { Card }        from '../../theme/card.ts'
-import { after, test } from '../common/mounting.ts'
+import { Card }                     from '../../theme/card.ts'
+import { after, drawnAtOnce, test } from '../common/mounting.ts'
 
 const SHUT = 100
+
+const said = (what: string): VNode => h('span', {}, what)
 
 const drawn = (): HTMLElement => {
   const panel = document.createElement('div')
@@ -16,7 +18,7 @@ const drawn = (): HTMLElement => {
 describe('a card a reader opens', () => {
   test('closes a beat after the reader lets it go, and not before', async () => {
     const close = vi.fn<() => void>()
-    new Card(close, SHUT).release()
+    new Card(SHUT, close).release()
     await after(SHUT - 1)
     expect(close).not.toHaveBeenCalled()
     await after(1)
@@ -25,7 +27,7 @@ describe('a card a reader opens', () => {
 
   test('stays open for a reader who comes back before the beat is out', async () => {
     const close = vi.fn<() => void>()
-    const card  = new Card(close, SHUT)
+    const card  = new Card(SHUT, close)
     card.release()
     await after(SHUT / 2)
     card.hold()
@@ -33,20 +35,39 @@ describe('a card a reader opens', () => {
     expect(close).not.toHaveBeenCalled()
   })
 
+  test('holds what it was opened on until it closes, and lets it go then', async () => {
+    const card = new Card<string>(SHUT)
+    card.open('the words', drawn)
+    expect(card.held.value).toBe('the words')
+    card.release()
+    await after(SHUT)
+    expect(card.held.value).toBeUndefined()
+  })
+
+  test('draws nothing while it holds nothing, and the teleported card once it does', () => {
+    const card = new Card<string>(SHUT)
+    expect(card.shown(said)).toBeNull()
+    card.open('the words', drawn)
+    expect(card.shown(said)?.props).toStrictEqual({ to: 'body' })
+  })
+
+})
+
+describe('where a card sits', () => {
   test('seats itself beside its mark once the browser has drawn it', () => {
-    vi.stubGlobal('requestAnimationFrame', (run: () => void) => { run() })
-    const card = new Card(() => {}, SHUT)
+    drawnAtOnce()
+    const card = new Card(SHUT)
     card.panel.value = drawn()
-    card.seatBeside(() => drawn())
+    card.seatBeside(drawn)
     expect(card.seat.value).not.toStrictEqual({ above: false, left: 0, top: 0 })
   })
 
   test('keeps its seat where no mark stands to measure beside', () => {
-    vi.stubGlobal('requestAnimationFrame', (run: () => void) => { run() })
-    const card = new Card(() => {}, SHUT)
+    drawnAtOnce()
+    const card = new Card(SHUT)
     card.panel.value = drawn()
     const unbound = ref<HTMLElement>()
     card.seatBeside(() => unbound.value)
-    expect(card.seat.value).toStrictEqual({ above: false, left: 0, top: 0 })
+    expect(card.seated.style).toStrictEqual({ left: '0px', top: '0px' })
   })
 })

@@ -1,0 +1,24 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest'
+
+import { reaching } from '../../theme/reaching.ts'
+
+describe('the mark a reader reached', () => {
+  it('finds the marked element around wherever the pointer landed', () => {
+    document.body.innerHTML = '<svg><g data-step="source"><rect/></g></svg>'
+    expect(reaching(document.querySelector('rect'), 'step')?.dataset.step).toBe('source')
+  })
+
+  it.each([
+    { from: null,     said: 'nothing' },
+    { from: window,   said: 'the window' },
+    { from: document, said: 'the document' }
+  ])('reaches nothing from $said, which is no element', ({ from }) => {
+    expect(reaching(from, 'step')).toBeNull()
+  })
+
+  it('reaches nothing from an element no mark stands around', () => {
+    document.body.innerHTML = '<p>words</p>'
+    expect(reaching(document.querySelector('p'), 'step')).toBeNull()
+  })
+})

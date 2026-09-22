@@ -99,10 +99,8 @@ export const declaredFor = (css: string, ...names: string[]): Record<string, Dec
       return names.every(name => named.includes(name))
     }))
     .flatMap(settingsIn)
-    .map(setting => {
-      const declared = declaredBy(setting)
-      return [declared.name, declared]
-    }))
+    .map(declaredBy)
+    .map(declared => [declared.name, declared]))
 
 export const readsIn = (css: string): Set<string> =>
   new Set(styled(css).flatMap(rule => settingsIn(rule).flatMap(setting => declaredBy(setting).reads)))

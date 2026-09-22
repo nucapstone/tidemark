@@ -1,10 +1,16 @@
 import { test as base, vi }                       from 'vitest'
 import { type Component, createApp, h, nextTick } from 'vue'
 
+interface Mounted {
+  fire    : (at: Element, sent: Event | string) => Promise<void>
+  host    : HTMLElement
+  unmount : () => void
+}
+
 /**
  * Mounts a component into the page the way the site does, handing back the
  * element it was mounted into beside a way to send it an event and wait for the
- * render that follows.
+ * render that follows, and a way to take it off the page again.
  *
  * Args:
  *   component : The component under test.
@@ -15,17 +21,19 @@ export function mounted(
   component : Component,
   props     : Record<string, unknown> = {},
   slots     : Record<string, () => unknown> = {}
-): { fire: (at: Element, sent: Event | string) => Promise<void>, host: HTMLElement } {
+): Mounted {
   const host = document.createElement('div')
+  const app  = createApp({ render: () => h(component, props, slots) })
   document.body.append(host)
-  createApp({ render: () => h(component, props, slots) }).mount(host)
+  app.mount(host)
 
   return {
-    fire: async (at, sent) => {
+    fire    : async (at, sent) => {
       at.dispatchEvent(typeof sent === 'string' ? new Event(sent, { bubbles: true }) : sent)
       await nextTick()
     },
-    host
+    host    : host,
+    unmount : () => { app.unmount() }
   }
 }
 
@@ -51,4 +59,9 @@ export const test = base.extend<{ clock: void }>({
 export async function after(milliseconds: number): Promise<void> {
   vi.advanceTimersByTime(milliseconds)
   await nextTick()
+}
+
+/** Runs every frame the moment it is asked for, where the stopped clock would hold it back. */
+export const drawnAtOnce = (): void => {
+  vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => { run(0) })
 }

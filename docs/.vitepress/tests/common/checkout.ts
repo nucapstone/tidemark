@@ -24,8 +24,9 @@ export const test = base.extend<{ checkout: (files?: Files) => Checkout }>({
       onTestFinished(() => fs.rmSync(root, { force: true, recursive: true }))
       fs.mkdirSync(path.join(root, '.git'))
       for (const [name, content] of Object.entries(files)) {
-        fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true })
-        fs.writeFileSync(path.join(root, name), content)
+        const at = path.join(root, name)
+        fs.mkdirSync(path.dirname(at), { recursive: true })
+        fs.writeFileSync(at, content)
       }
       return {
         metaUrl : pathToFileURL(path.join(root, 'docs', '.vitepress', 'config.ts')).href,

@@ -2,10 +2,11 @@
 import { describe, expect, vi } from 'vitest'
 import { h }                    from 'vue'
 
-import { GlossaryTerm }         from '../../theme/components/glossary-term.ts'
-import { after, mounted, test } from '../common/mounting.ts'
+import { GlossaryTerm }                      from '../../theme/components/glossary-term.ts'
+import { after, drawnAtOnce, mounted, test } from '../common/mounting.ts'
 
-const SHUT = 300
+const LEAVING = ['pointerleave', 'blur']
+const SHUT    = 300
 
 /** VitePress resolves this against the site's own base only inside a build. */
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
@@ -52,7 +53,7 @@ describe('reaching for the entry', () => {
     expect(panel()?.getAttribute('role')).toBe('tooltip')
   })
 
-  test.each(['pointerleave', 'blur'])('closes the card on %s, once the beat to reach it has passed', async sent => {
+  test.each(LEAVING)('closes the card on %s, once the beat to reach it has passed', async sent => {
     const { fire } = await opened('datum')
     await fire(word(), sent)
     expect(panel()).not.toBeNull()
@@ -104,7 +105,9 @@ describe('what the panel says', () => {
   })
 
   test('gives every panel on a page an address of its own', async () => {
-    const page = mounted({ render: () => ['datum', 'survey'].map(name => h(GlossaryTerm, { term: name }, () => name)) })
+    const page = mounted({
+      render: () => ['datum', 'survey'].map(name => h(GlossaryTerm, { term: name }, () => name))
+    })
     await Promise.all([...document.querySelectorAll('.tm-term')].map(one => page.fire(one, 'focus')))
     const ids = [...document.querySelectorAll('.tm-term-card')].map(card => card.id)
     expect(ids).toHaveLength(2)
@@ -119,7 +122,7 @@ describe('seating the panel', () => {
   })
 
   test('leaves the panel where it was when the frame comes before the panel is drawn', async () => {
-    vi.stubGlobal('requestAnimationFrame', (run: () => void) => { run() })
+    drawnAtOnce()
     await opened('datum')
     expect([panel()!.style.left, panel()!.style.top]).toStrictEqual(['0px', '0px'])
   })
