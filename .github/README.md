@@ -16,7 +16,7 @@
 The comparison runs against the low-cost gauge network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, with the NOAA reference gauges on that same coast as the standard whose datums are already known. The [documentation site](https://tidemark.fyi/) carries the problem, the inputs, and the method in full, and this README keeps to what a reader needs before cloning.
 
 > [!NOTE]
-> *Tidemark* is at the start of its first release line. The package, the data access, and the comparison method are landing one issue at a time, and each week's release is presented in the DS5500 capstone at the Roux Institute.
+> *Tidemark* is at the start of its first release line. The package, the data access, and the comparison method are landing one issue at a time, and each week's release collects what landed since the last one.
 
 ---
 
@@ -49,6 +49,8 @@ mise doctor project
 
 Each source writes into its own directory under `data/`, which is gitignored, so nothing a fetch writes or the stakeholder shares enters the repository. [From a Fresh Clone](https://tidemark.fyi/reproduce/clone) covers every check, the login, where each fetch writes, and the bare clone with one worktree per branch that the project uses for parallel work.
 
+Once those inputs are on disk, `tidemark run` computes every step of the comparison, reading back whatever an earlier run already cached and taking any analytic setting as a flag. [The Analysis Graph](https://tidemark.fyi/methods/graph) sets out how a step is declared, what a rerun repeats, and where each of those settings is written down.
+
 ---
 
 ## ⛵ Development
@@ -78,6 +80,7 @@ The [site](https://tidemark.fyi/) does the explaining this README keeps short, a
 | [Background](https://tidemark.fyi/background/) | *Why a gauge's reading waits on a survey of its sensor, and what a satellite could change* |
 | [Sources](https://tidemark.fyi/sources/) | *Which service publishes each input, and what that service leaves unanswered* |
 | [Related Work](https://tidemark.fyi/related-work/) | *How other teams measured and worked around each place an error enters the comparison* |
+| [Methods](https://tidemark.fyi/methods/) | *How the project computes the comparison, and why each part of it is built that way* |
 | [Reference](https://tidemark.fyi/reference/) | *What each service's response carries, field by field* |
 | [Reproduce](https://tidemark.fyi/reproduce/) | *The path from an empty directory to a machine ready to fetch the data* |
 

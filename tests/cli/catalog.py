@@ -5,6 +5,7 @@ reports under `--check`, and the status each mode exits with.
 
 from collections.abc  import Callable
 from common.cli       import invoke
+from pandas           import read_parquet
 from pathlib          import Path
 from pytest           import CaptureFixture, MonkeyPatch, fixture, mark
 from syrupy.assertion import SnapshotAssertion
@@ -84,13 +85,13 @@ def test_catalog_command_writes_only_when_it_is_not_checking(
     shipped    : Path
 ):
     """
-    Asserts that a rebuild writes the assembled table with the header and
+    Asserts that a rebuild writes the assembled table with the index and
     the column order the catalog defines, and that the check mode leaves the
     file exactly as it found it.
 
     The table the rebuild returns drops a station, so a write during the
     check mode changes the file. Writing the committed table back would not,
-    because `to_csv` reproduces that file byte for byte.
+    because `to_parquet` reproduces that file as it found it.
     """
     table  = Catalog.shipped().stations.iloc[1:]
     before = shipped.read_bytes()
@@ -101,9 +102,11 @@ def test_catalog_command_writes_only_when_it_is_not_checking(
     assert shipped.read_bytes() == before
     assert invoke("catalog").output.strip() == f"Wrote {len(table)} stations"
     assert shipped.read_bytes() != before
-    assert shipped.read_text(encoding="utf-8").splitlines()[0] == ",".join(
-        ["station", *StationSchema.columns()]
-    )
+    written = read_parquet(shipped)
+
+    assert list(written.columns) == StationSchema.columns()
+    assert written.index.name    == "station"
+    assert len(written)          == len(table)
 
 
 def test_catalog_help_text(snapshot: SnapshotAssertion):

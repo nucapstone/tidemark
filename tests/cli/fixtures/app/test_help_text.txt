@@ -4,6 +4,8 @@ Estimates a coastal tide gauge's sensor elevation by comparing SWOT water
 surface heights against Maine's tide gauge records.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
+│ cache        Lists the file under .cache/hamilton/ holding each step's kept  │
+│              result, and the steps the most recent run computed.             │
 │ catalog      Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA │
 │              CO-OPS metadata API, and the Hohonu dashboard.                  │
 │ clean        Removes every entry under data/ except data/provided/, which    │
@@ -11,6 +13,9 @@ surface heights against Maine's tide gauge records.
 │              directory in git.                                               │
 │ login        Logs in to NASA Earthdata, or names the source that already     │
 │              supplies a login.                                               │
+│ run          Computes every analysis step, or only the steps named on the    │
+│              command line, reusing each result Hamilton has already kept     │
+│              rather than computing it again.                                 │
 │ --help (-h)  Display this message and exit.                                  │
 │ --version    Display application version.                                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯

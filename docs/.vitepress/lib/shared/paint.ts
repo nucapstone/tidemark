@@ -127,8 +127,14 @@ function recorderCss(paint: Paint, scope = '.tr'): string {
   ].map(([suffix, body]) => `${scope}${suffix} { ${body}; }`).join('\n')
 }
 
+/** The palette color one slot resolves to under a scheme. */
+const hue = (scheme: keyof typeof PAINTS, slot: Slot): string => PALETTE[PAINTS[scheme][slot]]
+
+/** The custom property one slot is declared under, which the theme sets per scheme. */
+const property = (slot: Slot): string => `--tr-${slot}`
+
 const resolved = (scheme: keyof typeof PAINTS): Paint =>
-  Object.fromEntries(SLOTS.map(slot => [slot, PALETTE[PAINTS[scheme][slot]]])) as Paint
+  Object.fromEntries(SLOTS.map(slot => [slot, hue(scheme, slot)])) as Paint
 
 /**
  * A drawing laid on its own paper and trimmed to it. The paper is inset by
@@ -244,10 +250,13 @@ export function standalone(drawing: string): string {
  */
 export function themedCss(): string {
   const tokens = (scheme: keyof typeof PAINTS) =>
-    SLOTS.map(slot => `--tr-${slot}: ${PALETTE[PAINTS[scheme][slot]]};`).join(' ')
+    SLOTS.map(slot => `${property(slot)}: ${hue(scheme, slot)};`).join(' ')
   return [
     `.tr { ${tokens('light')} }`,
     `.dark .tr { ${tokens('dark')} }`,
-    recorderCss(Object.fromEntries(SLOTS.map(slot => [slot, `var(--tr-${slot})`])) as Paint)
+    recorderCss(Object.fromEntries(SLOTS.map(slot => [slot, token(slot)])) as Paint)
   ].join('\n')
 }
+
+/** How a drawing names a slot's color, which the theme resolves to the palette per scheme. */
+export const token = (slot: Slot): string => `var(${property(slot)})`

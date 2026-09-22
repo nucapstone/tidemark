@@ -1,6 +1,6 @@
 # Inside the Station Catalog
 
-Comparing a satellite pass against a tide gauge starts with knowing where the gauge sits and what measures the water there, and until now ***Tidemark*** held neither. The package ships one table, `src/tidemark/gauges/stations.csv`, carrying every gauge the comparison reads. This page names the service behind each column, the rules that keep a gauge in the table, and what the table still leaves empty.
+Comparing a satellite pass against a tide gauge starts with knowing where the gauge sits and what measures the water there, and until now ***Tidemark*** held neither. The package ships one table, `src/tidemark/gauges/stations.parquet`, carrying every gauge the comparison reads. This page names the service behind each column, the rules that keep a gauge in the table, and what the table still leaves empty.
 
 ## The Services
 
@@ -46,7 +46,7 @@ The table pairs no gauge with a reference station. Which reference station a gau
 
 ## Rebuilding the Table
 
-The catalog is the one input the package ships rather than fetches, since the table is small enough to review as a diff. Rebuild it from the services:
+The catalog is the one input the package ships rather than fetches, since every later stage looks a gauge up by the one key the table indexes it under. Rebuild it from the services:
 
 ```bash
 mise run data:catalog

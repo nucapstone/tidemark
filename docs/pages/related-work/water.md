@@ -4,13 +4,13 @@ The fourth of the four, meaning everything the water itself does between the mom
 
 [The Four Error Sources](errors.md) sets the four sources side by side. This page takes one of them in full.
 
-In the Severn Estuary, the tidal range grows by more than **1.5 m** between the gauges at Hinkley Point and Avonmouth[^lichtman2025], and the tide moved the water level by up to 60 cm within the 20 minutes an airborne laser survey took to cover what SWOT collects in 21 seconds[^rong2026].
+In the Severn Estuary, the tidal range grows by more than **1.5 m** between the gauges at Hinkley Point and Avonmouth[^lichtman2025], and the tide moved the water level by up to 60 cm within the 20 minutes an airborne LiDAR flight took to cover what SWOT collects in 21 seconds[^rong2026].
 
 ## The Error Itself
 
 The satellite and the gauge never measure the same water at the same instant. An altimeter cannot measure right at the coast, whereas a gauge often sits in a harbor or a river mouth[^lichtman2025], so sloping water separates the two. At Mayport in Florida, the nearest valid pixel lay only 1.06 km from a gauge in the lower estuary of the St. Johns River, yet the two differed by a root mean square of 0.459 m[^fan2026].
 
-Waves affect the radar and the gauge in different ways. The troughs of waves bias the radar's measured range, which the **sea state bias** correction removes[^lichtman2025]. SWOT's sampling can also cross a train of waves, which left bands of difference from the laser survey of up to ±2 m at single pixels, whereas the standard deviation fell from 37 cm at pixels to 9 cm over areas of 1 km²[^rong2026]. At a gauge itself, breaking waves can raise the water, as at the atoll of Minamitorishima, where a gauge behind a reef saw wave setup at the meter level and was later moved[^ray2023]. None of the studies measures how waves beneath a downward-looking ultrasonic or radar gauge change its reading.
+Waves affect the radar and the gauge in different ways. The troughs of waves bias the radar's measured range, which the **sea state bias** correction removes[^lichtman2025]. SWOT's sampling can also cross a train of waves, which left bands of difference from the LiDAR of up to ±2 m at single pixels, whereas the standard deviation fell from 37 cm at pixels to 9 cm over areas of 1 km²[^rong2026]. At a gauge itself, breaking waves can raise the water, as at the atoll of Minamitorishima, where a gauge behind a reef saw wave setup at the meter level and was later moved[^ray2023]. None of the studies measures how waves beneath a downward-looking ultrasonic or radar gauge change its reading.
 
 The drawing below cuts the stretch of water between the swath and the pier out of the coast on [The Four Error Sources](errors.md), and `mise figures` writes it from the module that draws it.
 

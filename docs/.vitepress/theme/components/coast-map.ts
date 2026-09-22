@@ -4,6 +4,7 @@ import * as coast               from '../../lib/shared/coast.ts'
 import * as gauges              from '../../lib/shared/stations.ts'
 import { type Seat, placement } from '../../lib/shared/seating.ts'
 import { of }                   from '../../lib/shared/paint.ts'
+import { reaching }             from '../reaching.ts'
 
 /**
  * How the catalog spells each word it spells with capitals of its own, which
@@ -48,10 +49,6 @@ const SHUT = 200
 
 /** The mark the pin whose card is open carries, which the theme holds at a reached pin's size. */
 export const OPEN = 'data-open'
-
-/** The pin a pointer fell inside, which carries the gauge it stands for. */
-const pinned = (from: EventTarget | null): HTMLElement | null =>
-  ((from as HTMLElement | null)?.closest?.('[data-station]') as HTMLElement | null) ?? null
 
 /** Every gauge the catalog lists where this one stands, which is usually just itself. */
 const gathered = (station: gauges.Station): readonly gauges.Station[] =>
@@ -150,7 +147,7 @@ const pointing = (
     },
 
     reach: (event: PointerEvent | FocusEvent): void => {
-      const at = pinned(event.target)
+      const at = reaching(event.target, 'station')
       if (!at) return
       clearTimeout(shutting)
       if (at === over) return

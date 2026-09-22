@@ -12,7 +12,7 @@ from common.services     import (
     hohonu_page
 )
 from importlib.resources import files
-from pandas              import DataFrame, Index, read_csv
+from pandas              import DataFrame, Index, read_parquet
 from pathlib             import Path
 from pytest              import MonkeyPatch, fixture, mark
 
@@ -150,10 +150,7 @@ def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
     answering(CoopsRoster, coops_listing())
     answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
     publishing()
-    read_csv(shipped, dtype=str).drop(columns=["survey_date"]).to_csv(
-        shipped,
-        index = False
-    )
+    read_parquet(shipped).drop(columns=["survey_date"]).to_parquet(shipped)
 
     assert Catalog.assembled().notices == [
         "survey_date is absent from the shipped table, so every gauge reads it as empty"
@@ -251,9 +248,9 @@ def test_drift_is_empty_for_two_equal_tables():
     """
     Asserts that comparing a catalog against itself reports nothing.
     """
-    catalogue = Catalog.shipped()
+    catalog = Catalog.shipped()
 
-    assert catalogue.drift(catalogue) == []
+    assert catalog.drift(catalog) == []
 
 
 def test_drift_names_a_station_on_only_one_side():
@@ -334,12 +331,12 @@ def test_the_shipped_table_reads_every_identifier_as_text():
     Asserts that the identifier columns come back as text, since a CO-OPS id
     read as a number loses the leading digits that are part of the id.
     """
-    catalogue = Catalog.shipped()
-    reference = catalogue.reference
+    catalog   = Catalog.shipped()
+    reference = catalog.reference
     coops     = reference[reference.source == "coops"]
 
     assert all(isinstance(each, str) for each in coops.coops_id)
-    assert all(isinstance(station, str) for station in catalogue.stations.index)
+    assert all(isinstance(station, str) for station in catalog.stations.index)
 
 
 def test_the_shipped_table_separates_the_anchors_from_the_targets():
@@ -349,14 +346,14 @@ def test_the_shipped_table_separates_the_anchors_from_the_targets():
     both sides carry rows, and that every NOAA station carries the CO-OPS
     station id its record is fetched by.
     """
-    catalogue = Catalog.shipped()
-    reference = catalogue.reference
+    catalog   = Catalog.shipped()
+    reference = catalog.reference
 
     assert reference.anchor.all()
-    assert not catalogue.low_cost.anchor.any()
-    assert not catalogue.low_cost.empty
+    assert not catalog.low_cost.anchor.any()
+    assert not catalog.low_cost.empty
     assert not reference[reference.source == "coops"].coops_id.isna().any()
-    assert len(catalogue.low_cost) + len(reference) == len(catalogue.stations)
+    assert len(catalog.low_cost) + len(reference) == len(catalog.stations)
 
 
 def test_the_shipped_table_sits_inside_maine():
@@ -379,28 +376,32 @@ def test_unsurveyed_filters_the_gauges_that_carry_an_elevation():
     elevation is filled in, rather than passing today only because every
     gauge is unsurveyed.
     """
-    catalogue = Catalog.shipped()
-    surveyed  = catalogue.stations.copy()
+    catalog  = Catalog.shipped()
+    surveyed = catalog.stations.copy()
     surveyed.loc[surveyed.index[0], "sensor_navd88_m"] = 3.21
 
-    assert len(catalogue.unsurveyed) == len(catalogue.stations)
+    assert len(catalog.unsurveyed) == len(catalog.stations)
     assert len(Catalog(stations=surveyed).unsurveyed) == len(surveyed) - 1
 
 
-def test_writing_the_shipped_table_back_reproduces_the_file(shipped: Path):
+def test_writing_the_shipped_table_back_reproduces_the_table(shipped: Path):
     """
-    Asserts that a write reproduces the committed file byte for byte,
-    so a rebuild that reads the same answer from every service leaves
-    `stations.csv` out of the diff rather than rewriting its formatting.
+    Asserts that a write reproduces the committed table, so a rebuild that
+    reads the same answer from every service leaves `stations.parquet`
+    holding what it already held.
+
+    The comparison reads both files back rather than comparing their bytes,
+    because Parquet records the library that wrote each file in its footer,
+    so the bytes move whenever pyarrow does while the table stands.
 
     The `shipped` fixture points the catalog at a copy, so the write lands
     on the copy and the comparison reads what the package carries.
     """
     Catalog.shipped().write()
 
-    assert shipped.read_bytes() == (
-        files("tidemark.gauges") / "stations.csv"
-    ).read_bytes()
+    assert read_parquet(shipped).equals(
+        read_parquet(files("tidemark.gauges") / "stations.parquet")
+    )
 
 
 def test_written_puts_the_columns_in_the_order_the_schema_declares():

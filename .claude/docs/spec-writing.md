@@ -50,7 +50,7 @@ Everything before the `### Requirements` header is the lead, and it stays compac
 | Another local file, whether a reference to another unfiled spec by filename or a narration of local-file housekeeping (*"this absorbs spec X", "supersedes Z"*) | *A spec becomes the issue body verbatim, and supersession is tracked by deleting the absorbed file* |
 | A task that updates an internal convention document, such as *"update the plotting reference with a map convention"* | *The update still happens at build time in the change that needs it, whereas the spec carries only what the research work must deliver* |
 | The buildout, such as a sentence about the cadence a `/build` run keeps | *A spec describes what changes and what must hold afterward, never how the build runs* |
-| The class as the reason | *The tracker is the research project's rather than the course's, so where a ticket exists because the class asks for it, the `🐟 classroom` label carries that fact and the lead describes what the deliverable is* |
+| The class as the reason | *The tracker is the research project's rather than the course's, so where a ticket exists because the class asks for it, the `🐟 classroom` label carries that fact and the lead describes the work in the project's own terms* |
 
 The sentence assigning such a task comes out of the spec entirely rather than being reworded to drop the path. A spec whose own focus is that convention names it freely.
 
