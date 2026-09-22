@@ -100,10 +100,10 @@ The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the 
 | **Rule** | **Detail** |
 |---|---|
 | One `App` | `app = App(...)` in `cli/__init__.py` is the whole interface, and `[project.scripts]` points `tidemark` at `tidemark.cli:app` |
-| A stage is a command | A stage a reader reproduces from the command line is a typed function registered with `@app.command`, and a task under `.mise/tasks/` runs `uv run tidemark <verb> <noun>` rather than a bare script path |
+| A stage is a command | A stage a reader reproduces from the command line is a typed function registered through `app.command`, and a task under `.mise/tasks/` runs `uv run tidemark <verb> <noun>` rather than a bare script path |
 | The docstring is the help | cyclopts renders a command's docstring summary and its `Args` block as the help text, so the docstring follows `code-comments.md` and the help follows from it |
 | Names run verb then noun | `tidemark fetch swot`, `tidemark match passes`, with a command group per verb where several nouns share it, per `taxonomy.md` |
-| Parameters are typed | Every parameter carries a type hint the app parses from, with a `Path` for a file, a `pd.Timestamp` parsed from a string for an instant, and a `dataclass` for a bundle of run settings, so a reader sees the contract in the signature |
+| Parameters are typed | Every parameter carries a type hint the app parses from, with a `Path` for a file, a `pd.Timestamp` parsed from a string for an instant, and `PipelineConfig` for the run settings, which cyclopts renders as one flag per field, so a reader sees the contract in the signature |
 | Output is plain | A command prints what a reader pastes into the next step and writes files only under `data/` and `docs/pages/figures/`, leaving rich tables and progress display to a later decision once a stage runs long enough to need one |
 
 The rejection contract is that any token list the app does not declare exits with status `1` and names the unknown command, which cyclopts enforces and its own suite tests, so `tests/cli/app.py` does not re-test it.
@@ -146,8 +146,8 @@ The judgment calls beyond the casing:
 - A numpy array takes a noun naming its contents rather than `arr` or `data`, so `residuals`, `distances_m`, and `pass_times`
 - A quantity carries its unit in its name where the unit is not the obvious one (*`radius_m`, `window_minutes`*), and a height carries its reference where two are in play (*`height_ellipsoid`, `height_navd88`*), because a bare `height` is the mistake this project exists to catch
 - One-letter names stay in clear math contexts only, where `x` and `y` for axes, `i` for a tight loop index, and `n` for a count are fine
-- **Avoid constants as much as possible.** Most numeric thresholds sit inline at the point of use (*`radius_m=500`*) and most run settings sit on a `Config` dataclass read as `config.field`, the surviving case being a cross-module single source whose keys carry meaning a literal would lose (*`PALETTE["toronto"]`, `STATIONS["portland"]`*), where a constant earns its place only once two or more modules read it
-- **An instance never takes `SCREAMING_CASE`**, so `config = Config()` rather than `CFG = Config()`, and a `miscased-constants` finding on a lowercase module binding is a question about whether the binding should exist at all
+- **Avoid constants as much as possible.** Most numeric thresholds sit inline at the point of use (*`radius_m=500`*) and most run settings are fields of `PipelineConfig`, read as `config.field`, the surviving case being a cross-module single source whose keys carry meaning a literal would lose (*`PALETTE["toronto"]`, `STATIONS["portland"]`*), where a constant earns its place only once two or more modules read it
+- **An instance never takes `SCREAMING_CASE`**, so `config = PipelineConfig()` rather than `CFG = PipelineConfig()`, and a `miscased-constants` finding on a lowercase module binding is a question about whether the binding should exist at all
 
 ---
 

@@ -21,7 +21,7 @@ A research repository leans on the property-based, snapshot, and regression kind
 
 | **Path** | **Holds** |
 |---|---|
-| `tests/conftest.py` | The Hypothesis profiles, the autouse isolation fixture, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, and the shared fixtures listed under The Shared Fixtures below |
+| `tests/conftest.py` | The Hypothesis profiles, the autouse `environment` fixture, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, and the shared fixtures listed under The Shared Fixtures below |
 | `tests/<subpackage>/<module>.py` | One module per module under test, mirroring `src/tidemark/` and named with no `test_` prefix, so `tests/cli/app.py`, `tests/gauges/schemas.py`, and `tests/storage/cache.py` today and `tests/geodesy/datums.py` when that stage lands |
 | `tests/common/` | The helpers a test module imports, on the import path through `[tool.pytest].pythonpath`, meaning `common/hooks.py` holding the repository root the hooks resolve and the `Payload` record that builds one payload per hook event and routes it to its hook, `common/cli.py` holding `CliRun` and `invoke`, and `common/services.py` holding the responses each station-catalog service answers with, so a test exercises the real request path offline and poses a malformed answer as easily as a well-formed one, and `common/stages.py` beside `common/malformed.py` holding the stand-in analysis steps the pipeline's tests run in place of the real ones |
 | `tests/hooks/<module>.py` | One module per module under `.claude/hooks/`, pinning the verdict each payload must produce, with `paths.py` covering how the path model resolves its own root, the workspace, the entry, and the worktree beside it that holds a written file, `advice.py` proving every advisory and denial the table declares is reachable, and `settings.py` running the routing script end to end through `/bin/sh` |
@@ -59,7 +59,7 @@ Each fixture below lives in `tests/conftest.py`, and the autouse `environment` f
 | `snapshot` | The syrupy assertion routed through the plain-file extension, writing under `fixtures/` |
 | `workspace` | The workspace above a posed worktree, so a parent-level rule reads the same in a worktree and in a plain clone |
 
-The task tests sit together under `tests/tasks/`, where `audit.py` proves each repository audit check can still fail over a scratch copy of the files it reads with one file altered, `prune.py` pins which cache entries the prune task treats as replaced, the `gh` command it runs to delete one, and what it prints when GitHub accepts or refuses the delete, `summarize.py` pins the exit status each gate's summary returns for the job results it reads, and `workspace.py` runs the linking task and the `workspace` check in `mise doctor project` out of `.mise/config.toml` through `/bin/sh`, pinning which pieces land at the workspace root, what stops the task, and what the check reports in a worktree and in a plain clone, per Task Scripts below. `tests/isolation.py` pins the shell variables and home directory each test starts without, the block on a connection outside the `network` mark, and the mark a `network` test receives.
+The task tests sit together under `tests/tasks/`, where `audit.py` proves each repository audit check can still fail over a scratch copy of the files it reads with one file altered, `cut.py` pins which of the create, refresh, and deny paths the draft cut takes, `prune.py` pins which cache entries the prune task treats as replaced, the `gh` command it runs to delete one, and what it prints when GitHub accepts or refuses the delete, `render.py` pins each region the render rewrites beside the drift it reports, `summarize.py` pins the exit status each gate's summary returns for the job results it reads, and `workspace.py` runs the linking task and the `workspace` check in `mise doctor project` out of `.mise/config.toml` through `/bin/sh`, pinning which pieces land at the workspace root, what stops the task, and what the check reports in a worktree and in a plain clone, per Task Scripts below. `tests/isolation.py` pins the shell variables and home directory each test starts without, the block on a connection outside the `network` mark, and the mark a `network` test receives.
 
 ## The Hook Pattern
 
@@ -87,12 +87,12 @@ The TypeScript under `docs/.vitepress/` has a suite of its own, because coverage
 |---|---|---|
 | Vitest | `docs/.vitepress/vitest.config.ts` | Collects `docs/.vitepress/tests/**/*.test.ts`, restores every mock and stubbed variable after each case, writes a snapshot beside its test file rather than under a directory named for the tool, and under GitHub Actions adds the reporter that annotates a failing line |
 | Coverage | The same file | Vitest's v8 provider over `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, failing below **95%** on statements, branches, functions, or lines, with the lcov and HTML reports under `.cache/coverage/site` |
-| `tests/checkout.ts` | The suite's root | The `checkout` fixture, a scratch repository a case fills with the files it names, which a module under `lib/` then reads through the `import.meta.url` it is handed |
+| `tests/common/checkout.ts` | The suite's shared helpers | The `checkout` fixture, a scratch repository a case fills with the files it names, which a module under `lib/` then reads through the `import.meta.url` it is handed |
 | The palette plugin | The same configuration | Serves `virtual:tidemark-palette.css` to the suite as it does to the build, so a test importing the theme resolves the stylesheet the theme imports |
 
 - The published total the README's badge reads still measures the package and the hooks alone, and pooling the site's coverage into it belongs to the frontend milestone
 - A theme test mocks `vitepress/theme-without-fonts`, because the default theme imports virtual modules only a VitePress build provides, so the suite pins what the theme adds and the `🪚 Build` row proves the real theme loads
-- The suite needs no DOM today, since nothing under `theme/` is a Vue single-file component yet, and the first one brings `@vue/test-utils` and a DOM implementation with it as an environment change that waits for the user's go-ahead
+- A test that renders into a document opens on `// @vitest-environment happy-dom`, and `tests/common/mounting.ts` mounts a component there through Vue's `createApp` the way the site does, whereas every other test runs without a DOM
 
 ## Marks
 
@@ -128,7 +128,7 @@ Every version below is the one `uv.lock` resolves today, so verify a claim about
 | **Package** | **Version** | **Role** |
 |---|---|---|
 | pytest | 9.1.1 | The runner, with the native `[tool.pytest]` table |
-| pytest-cov | 7.1.0 | Coverage through `--cov`, failing the run below `fail_under` and writing the per-file table the `🌊 Pages` run appends to its step summary |
+| pytest-cov | 7.1.0 | Coverage through `--cov`, failing the run below `fail_under` and printing the per-file table in the terminal |
 | coverage | 7.16.1 | The `coverage report --format=total --precision=0` the `🌊 Pages` workflow writes to `coverage.json`, declared because the workflow runs it directly rather than through pytest-cov |
 | Hypothesis | 6.168.0 | Property-based tests, with Hypothesis's built-in `ci` and `default` profiles tuned in `conftest.py` |
 | syrupy | 6.1.1 | Snapshots, through the `snapshot` fixture and the `--snapshot-update` flag |

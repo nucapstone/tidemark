@@ -31,10 +31,11 @@ The `#MISE` block beneath the shebang is TOML that mise parses, so it takes the 
 A line runs to **88 columns**, the formatter's default code budget. A command that fits stays on one line, and one that does not explodes to one flag per continuation line indented two spaces, the command alone on the first line and any positional operand last:
 
 ```bash
-uv run --exact --locked pytest \
-  --cov \
-  --cov-report "markdown-append:$GITHUB_STEP_SUMMARY" \
-  --cov-report term-missing
+docs/node_modules/.bin/oxlint \
+  --config docs/.vitepress/.oxlintrc.json \
+  --format "$format" \
+  "$@" \
+  docs/.vitepress
 ```
 
 - A pipeline keeps its leading `|` on each continuation line, since bash requires the backslash there and offers no bracket to shed it into

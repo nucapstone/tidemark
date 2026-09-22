@@ -49,7 +49,7 @@ Precedent is read out of what the repository already carries rather than out of 
 
 | **Source** | **Read It With** |
 |---|---|
-| The configuration's field docstrings, which are the de facto register of every analytic choice | `grep -n` through `src/tidemark/config.py` once the pipeline lands it, since `use_attribute_docstrings` makes each one the field's description |
+| The configuration's field docstrings, which are the de facto register of every analytic choice | `grep -n` through `src/tidemark/pipeline/config.py`, since `use_attribute_docstrings` makes each one the field's description |
 | The pages under `docs/` | `git ls-files 'docs/*.md'` and read each in full |
 | The docstrings under `src/tidemark/` | `grep -rn '"""' src/tidemark/`, then read the module |
 | The bibliography annotations in `docs/references.bib` | The `annote` field of each entry once the literature review lands it, which states what a study did and how far it can guide the method |
@@ -94,7 +94,7 @@ A **disagreement** sets both statements side by side with their locations, cover
 |  | **Statement** | **Where** |
 |---|---|---|
 | Established | <verbatim> | `docs/pages/index.md:20` |
-| In scope | <verbatim> | `docs/methods.md:14` |
+| In scope | <verbatim> | `docs/pages/methods/graph.md:14` |
 
 One sentence naming what the two cannot both hold, or what each account leaves the other unable to say.
 ```

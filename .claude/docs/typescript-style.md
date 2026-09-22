@@ -2,7 +2,7 @@
 
 This guide covers the TypeScript the site under `docs/` carries, meaning the VitePress configuration, the modules under `docs/.vitepress/lib/`, the theme, and the suite. No formatter reads this surface, so where `mise format` settles Python's mechanical form by running a tool, the shapes below are kept by hand and reviewed by eye, whereas correctness is gated, in that `site:lint` runs Oxlint with every category denied, `site:typecheck` runs `tsc` under the strict settings `@vue/tsconfig` sets, and `site:cruft` runs knip over unused files, exports, and dependencies. The prose conventions at `writing-style.md` and the comment rules at `code-comments.md` bind a docstring and a comment here exactly as they bind one in Python.
 
-A Vue single-file component carries its `<script setup lang="ts">` block as TypeScript and follows these rules inside it, whereas the template markup beneath that block follows Vue's own conventions and sits outside this guide.
+The site declares every component as a `.ts` module returning `h()`, and `site:typecheck` stops on a `.vue` file until `vue-tsc` can read one again, so the guide carries no rules for a single-file component yet.
 
 ---
 
@@ -80,7 +80,7 @@ A relative import pulling **three or more** symbols out of one module becomes a 
 import * as paths from './lib/shared/paths.ts'
 ```
 
-Four shapes stay in the named form whatever their symbol count, covering a data loader's `data` export under its rename, a module whose members appear only inside a Vue template, since a dead-code sweep cannot follow a namespace through template markup, a module whose namespace name would collide with a member it exports, and a test harness whose members read as bare test functions. An import from a package rather than a relative path stays named as well.
+Three shapes stay in the named form whatever their symbol count, covering a data loader's `data` export under its rename, a module whose namespace name would collide with a member it exports, and a test harness whose members read as bare test functions. An import from a package rather than a relative path stays named as well.
 
 ---
 
@@ -165,7 +165,7 @@ The format a shared fact takes follows which surfaces have to read it, and three
 | TOML | *`tomllib`, in the standard library, and mise reads its own* | *Only through a parser the manifest declares, since the config loader cannot import one* | *Only through a parser* |
 | YAML | *`pyyaml`, in the dev group* | *Only through a parser* | *The workflow's own syntax* |
 
-A fact that has to reach all three therefore lands in JSON. The coverage total does, in that `py:total` writes it into `docs/public/` and the badge reads it off the deployed site, and so does the palette, which `Palette.shipped()` in `tidemark.identity.schemas` declares once as a Pydantic record and `docs:render` writes to `lib/shared/palette.json` for `lib/shared/palette.ts` to import, with `repo:audit` failing where the file has drifted from the declaration. Vite also tracks an imported JSON file as a dependency of the configuration, so the dev server restarts on a palette edit with no watch code. A fact one manifest already owns is read from that manifest instead of being copied into a second file.
+A fact that has to reach all three therefore lands in JSON. The coverage total does, in that the `🌊 Pages` workflow writes what `py:total` prints into `docs/public/coverage.json` and the badge reads it off the deployed site, and so does the palette, which `Palette.shipped()` in `tidemark.identity.schemas` declares once as a Pydantic record and `docs:render` writes to `lib/shared/palette.json` for `lib/shared/palette.ts` to import, with `repo:audit` failing where the file has drifted from the declaration. Vite also tracks an imported JSON file as a dependency of the configuration, so the dev server restarts on a palette edit with no watch code. A fact one manifest already owns is read from that manifest instead of being copied into a second file.
 
 ---
 
@@ -185,13 +185,11 @@ type Datum = (typeof DATUMS)[number]
 
 An inline comment is rare here, reserved for domain context a reader cannot take from the code and for a workaround that names the defect it works around, both stating logic rather than motivation per `code-comments.md`. A sequential narration of steps, a restatement of what the code already shows, and a label above a section of a function body each go, the last of them by extracting a function instead. A public export takes a doc comment where its behavior does not follow from its name and its signature.
 
-A Vue single-file component documents itself through its `<script setup>` block and its props type rather than through a comment in the template.
-
 ---
 
 ## Test Tree
 
-The site's tests live under `docs/.vitepress/tests/` in directories mirroring the modules under test (*`tests/shared/paths.test.ts` for `lib/shared/paths.ts`, `tests/theme/index.test.ts` for `theme/index.ts`*), with the shared harness files under `tests/common/`, as the package's own suite keeps them, so every file at a level of the tree is a test. `tests/common/checkout.ts` extends `test` with a `checkout` fixture that writes a scratch repository and returns the `import.meta.url` a module inside it would carry, which works because every function under `lib/` that reads the disk takes that URL as a parameter rather than reading its own. `tests/common/mounting.ts` drives a component the way Vue would with no instance behind it, and `tests/common/graphs.ts` holds the analysis graphs several suites lay out and route, each built to strain a different part of the routing. An artifact sits beside what it pins rather than collecting in a directory named for the tool, so a snapshot lands next to its test file and an input corpus lands in a `fixtures/` directory inside the suite's own directory.
+The site's tests live under `docs/.vitepress/tests/` in directories mirroring the modules under test (*`tests/shared/paths.test.ts` for `lib/shared/paths.ts`, `tests/theme/index.test.ts` for `theme/index.ts`*), with the shared harness files under `tests/common/`, as the package's own suite keeps them, so every file at a level of the tree is a test. `tests/common/checkout.ts` extends `test` with a `checkout` fixture that writes a scratch repository and returns the `import.meta.url` a module inside it would carry, which works because every function under `lib/` that reads the disk takes that URL as a parameter rather than reading its own. `tests/common/mounting.ts` mounts a component into a happy-dom document through Vue's `createApp`, the way the site does, and hands back the element it mounted into beside a way to send it an event. `tests/common/graphs.ts` holds the analysis graphs several suites lay out and route, each built to strain a different part of the routing. An artifact sits beside what it pins rather than collecting in a directory named for the tool, so a snapshot lands next to its test file and an input corpus lands in a `fixtures/` directory inside the suite's own directory.
 
 A suite reads as one expression over a table of cases rather than as copied blocks, the same discipline `testing.md` keeps for the Python suite, where `pytest.mark.parametrize` replaces a loop. The counterpart to reach for is `it.each` for a table of cases, `test.for` where a case also needs a fixture, since `it.each` spreads each row into the arguments and leaves no place for the test context, a custom matcher wherever one assertion shape repeats, an inline snapshot for a derived value a diff should review, and a fixture through `test.extend` wherever several files set the same ground up, which is how a scratch repository and a stopped clock are both supplied. The default theme imports virtual modules only a VitePress build provides, so a theme test mocks `vitepress/theme-without-fonts` and pins what the theme adds, leaving `site:build` to prove the real one loads.
 
