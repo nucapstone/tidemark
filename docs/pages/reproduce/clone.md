@@ -33,6 +33,7 @@ uv is held to the same standard as mise, in that it never downloads an interpret
 | `earthdata` | *A NASA Earthdata login is available and has not expired* | Once the `urs` and `venv` checks pass, run `mise run data:login` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well |
 | `erddap` | *The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauge records* | Check https://data.neracoos.org/erddap/status.html for an outage before rerunning the fetch |
 | `harmony` | *NASA's Harmony service answers, so a fetch can cut a SWOT pass down to the area around the gauges* | Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch |
+| `hohonu` | *The Hohonu dashboard answers, so a catalog rebuild can read each gauge's sensor type and position* | Check https://dashboard.hohonu.io/ for an outage before rerunning `mise run data:catalog` |
 | `lockfile` | *`uv.lock` and `docs/bun.lock` resolve what `pyproject.toml` and `docs/package.json` declare* | Run `mise run lock:sync` to re-resolve every lockfile against its manifest |
 | `urs` | *Earthdata Login answers, so a fetch can get the token it needs* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `venv` | *`.venv` was built on the interpreter `.mise/config.toml` pins* | Run `mise x -- uv sync`, which builds `.venv` on the interpreter mise pins |
