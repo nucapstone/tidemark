@@ -48,6 +48,8 @@ jobs:
             name    : 🪣 Cruft
           - command : mise run site:links
             name    : ⛓️ Links
+          - command : mise run site:served
+            name    : 🪟 Served
 
     steps:
       - &checkout
