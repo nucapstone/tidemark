@@ -17,12 +17,15 @@ const FACTS: readonly { of: (site: readonly gauges.Station[]) => string | null, 
 
 export const OPEN = 'data-open'
 
-/** Milliseconds a card stays up after the pointer leaves. */
 const SHUT = 200
 
 const SITES = gauges.sites()
 
-/** How the catalog spells a word the ERDDAP publishes in lower case. */
+/**
+ * How the catalog spells each word it spells with capitals of its own, which
+ * is what lets a value the ERDDAP publishes in lower case take the form the
+ * catalog already uses for it rather than one written down by hand.
+ */
 const SPELLED: ReadonlyMap<string, string> = new Map(
   gauges.STATIONS.map(station => [station.operator.toLowerCase(), station.operator])
 )

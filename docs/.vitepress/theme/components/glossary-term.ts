@@ -5,7 +5,6 @@ import { type Ref, Teleport, type VNode, computed, defineComponent, h, ref } fro
 import { type Entry, GLOSSARY } from '../../lib/glossary/entries.ts'
 import { placement, type Seat } from '../../lib/shared/seating.ts'
 
-/** Milliseconds a card stays up after the pointer leaves. */
 const SHUT = 260
 
 let minted = 0
