@@ -16,7 +16,8 @@ const [page, placement] = Object.entries(PLACED)[0]!
 
 const section = (title: string): string => `## ${title}\n\nwhat ${title} is about\n\n`
 
-const parsed = (relativePath: string, ...titles: string[]) => md.parse(titles.map(section).join(''), { relativePath })
+const parsed = (relativePath: string, ...titles: string[]) =>
+  md.parse(titles.map(section).join(''), { relativePath })
 
 const drawnAt = (tokens: ReturnType<typeof parsed>): number =>
   tokens.findIndex(token => token.content.startsWith(`<${FIGURE}`))
@@ -56,7 +57,7 @@ describe('placing a drawing inside the section it belongs to', () => {
     expect(() => parsed(page, 'Renamed Since')).toThrow(placement.after)
   })
 
-  it('runs after the rules that mark a word, so a heading is a heading by the time it reads one', async () => {
+  it('runs after the rules that mark a word, so a heading is one by the time it reads it', async () => {
     const site  = await renderer()
     const after = vi.spyOn(site.core.ruler, 'after')
     const push  = vi.spyOn(site.core.ruler, 'push')

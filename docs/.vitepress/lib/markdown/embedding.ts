@@ -22,9 +22,10 @@ import { embedded } from '../shared/paint.ts'
 export function embedDrawings(md: MarkdownRenderer): void {
   const asImage = md.renderer.rules.image!
 
-  md.renderer.rules.image = (tokens, index, options, env, self) => {
-    const token = tokens[index]!
-    const draw  = FIGURES[path.basename(token.attrGet('src') ?? '', '.svg')]
-    return draw ? embedded(draw(), token.content) : asImage(tokens, index, options, env, self)
+  md.renderer.rules.image = (...args) => {
+    const [tokens, index] = args
+    const token           = tokens[index]!
+    const draw            = FIGURES[path.basename(token.attrGet('src')!, '.svg')]
+    return draw ? embedded(draw(), token.content) : asImage(...args)
   }
 }

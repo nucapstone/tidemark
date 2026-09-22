@@ -10,9 +10,11 @@ type Parsed = ReturnType<typeof md.parse>[number]
 
 const parsed = (source: string): Parsed[] => md.parse(source, {})
 
-const inlineOf = (source: string): Parsed[] => parsed(source).find(token => token.type === 'inline')!.children!
+const inlineOf = (source: string): Parsed[] =>
+  parsed(source).find(token => token.type === 'inline')!.children!
 
-const shout = (found: RegExpExecArray): Parsed[] => [Object.assign(new Token('shout', '', 0), { content: found[1]! })]
+const shout = (found: RegExpExecArray): Parsed[] =>
+  [Object.assign(new Token('shout', '', 0), { content: found[1]! })]
 
 const pattern = (): RegExp => bounded('pass')
 
@@ -26,6 +28,12 @@ const unlinked = (children: Parsed[]): Parsed[] =>
 
 const read = (children: Parsed[]): string =>
   children.map(child => (child.type === 'text' ? child.content : `[${child.content}]`)).join('')
+
+function visited(source: string): string[] {
+  const seen: string[] = []
+  bodyInlines({ tokens: parsed(source) }, children => { seen.push(read(children)); return children })
+  return seen
+}
 
 describe('a bounded pattern', () => {
   it.each([
@@ -51,15 +59,11 @@ describe('a bounded pattern', () => {
 
 describe('walking a page body', () => {
   it('visits the children of every inline token', () => {
-    const seen: string[] = []
-    bodyInlines({ tokens: parsed('one\n\ntwo') }, children => { seen.push(read(children)); return children })
-    expect(seen).toStrictEqual(['one', 'two'])
+    expect(visited('one\n\ntwo')).toStrictEqual(['one', 'two'])
   })
 
   it('leaves a heading alone, since its words reach the page outline', () => {
-    const seen: string[] = []
-    bodyInlines({ tokens: parsed('# titled\n\nbody') }, children => { seen.push(read(children)); return children })
-    expect(seen).toStrictEqual(['body'])
+    expect(visited('# titled\n\nbody')).toStrictEqual(['body'])
   })
 
   it('walks a token carrying no children without failing', () => {
@@ -69,7 +73,6 @@ describe('walking a page body', () => {
 })
 
 describe('replacing runs of text', () => {
-
   it('cuts one run into the text around each match', () => {
     const out = replaceText(inlineOf('one pass then another pass here'), Token, pattern(), shout)
     expect(read(out)).toBe('one [pass] then another [pass] here')

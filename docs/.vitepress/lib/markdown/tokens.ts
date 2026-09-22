@@ -23,6 +23,8 @@ export interface Piece {
 export type Mint<T> = new (type: string, tag: string, nesting: 0 | 1 | -1) => T
 
 export const KEEP = null
+const text       = <T extends Piece>(content: string, level: number, mint: Mint<T>): T =>
+  Object.assign(new mint('text', '', 0), { content, level })
 
 /**
  * Visits the children of every inline token in a page's body, leaving a
@@ -117,9 +119,6 @@ export function replaceText<T extends Piece>(
   })
 }
 
-const text = <T extends Piece>(content: string, level: number, mint: Mint<T>): T =>
-  Object.assign(new mint('text', '', 0), { content, level })
-
 function divide<T extends Piece>(
   run     : T,
   mint    : Mint<T>,
@@ -129,8 +128,7 @@ function divide<T extends Piece>(
   const pieces: T[] = []
   let cursor = 0
 
-  pattern.lastIndex = 0
-  for (let found = pattern.exec(run.content); found; found = pattern.exec(run.content)) {
+  for (const found of run.content.matchAll(pattern)) {
     const replacement = swap(found, run)
     if (!replacement) continue
     if (found.index > cursor) pieces.push(text(run.content.slice(cursor, found.index), run.level, mint))

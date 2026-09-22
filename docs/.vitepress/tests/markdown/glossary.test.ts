@@ -27,7 +27,8 @@ describe('explaining a word', () => {
   })
 
   it('lets a longer phrase win over the word sitting inside it', () => {
-    expect(marked('the water surface elevation rises')).toStrictEqual(['water surface elevation:water surface elevation'])
+    expect(marked('the water surface elevation rises'))
+      .toStrictEqual(['water surface elevation:water surface elevation'])
   })
 })
 

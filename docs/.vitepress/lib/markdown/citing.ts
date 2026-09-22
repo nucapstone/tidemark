@@ -1,10 +1,5 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-interface Cite {
-  id    : number
-  subId : number
-}
-
 /**
  * Numbers every reference to one study the same. markdown-it-footnote writes a
  * second reference to a study it has already numbered as `[1:1]` and a third as
@@ -17,6 +12,5 @@ interface Cite {
  *   md : The renderer VitePress builds for the site.
  */
 export function citeMark(md: MarkdownRenderer): void {
-  md.renderer.rules.footnote_caption = (tokens, index): string =>
-    `[${(tokens[index]!.meta as Cite).id + 1}]`
+  md.renderer.rules.footnote_caption = (tokens, index): string => `[${Number(tokens[index]!.meta.id) + 1}]`
 }

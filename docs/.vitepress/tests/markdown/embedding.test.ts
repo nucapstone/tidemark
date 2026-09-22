@@ -45,7 +45,8 @@ describe('drawing each figure into the page that embeds it', () => {
   })
 
   it('leaves an image naming no drawing to the rule it wrapped', () => {
-    expect(render('../assets/title.svg', 'tidemark')).toMatch(/^<img src="..\/assets\/title.svg" alt="tidemark"/u)
+    expect(render('../assets/title.svg', 'tidemark'))
+      .toMatch(/^<img src="..\/assets\/title.svg" alt="tidemark"/u)
   })
 
   it('leaves an image carrying no source at all to the rule it wrapped', () => {

@@ -15,10 +15,12 @@ describe('how a citation is numbered', () => {
   })
 
   it('numbers a second reference to one study exactly as it numbered the first', () => {
-    expect(cited('One[^a], and again[^a], and again[^a].\n\n[^a]: First.\n')).toStrictEqual(['[1]', '[1]', '[1]'])
+    expect(cited('One[^a], and again[^a], and again[^a].\n\n[^a]: First.\n'))
+      .toStrictEqual(['[1]', '[1]', '[1]'])
   })
 
   it('keeps two studies apart, so a citation still says which one it points at', () => {
-    expect(cited('One[^a], two[^b], three[^c].\n\n[^a]: A.\n[^b]: B.\n[^c]: C.\n')).toStrictEqual(['[1]', '[2]', '[3]'])
+    expect(cited('One[^a], two[^b], three[^c].\n\n[^a]: A.\n[^b]: B.\n[^c]: C.\n'))
+      .toStrictEqual(['[1]', '[2]', '[3]'])
   })
 })
