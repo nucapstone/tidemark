@@ -1,8 +1,8 @@
 import path from 'node:path'
 
-import type { DefaultTheme, MarkdownRenderer }  from 'vitepress'
+import type { DefaultTheme, MarkdownRenderer }         from 'vitepress'
 import { createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
-import { describe, expect, vi }                 from 'vitest'
+import { describe, expect, vi }                        from 'vitest'
 
 import { buildNav, buildSidebar } from '../../lib/config/navigation.ts'
 import { ALL_SOURCES }            from '../../lib/config/sources.ts'

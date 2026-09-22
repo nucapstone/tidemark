@@ -3,12 +3,12 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { OPEN }                  from '../../theme/components/coast-map.ts'
-import { CHART }                 from '../../lib/shared/coast.ts'
-import { embedded, PLATE_MARK, standalone, themedCss } from '../../lib/shared/paint.ts'
-import { measurementChain }      from '../../lib/shared/drawings.ts'
-import { docsDir }               from '../../lib/shared/paths.ts'
-import { attributesIn, classesIn, declaredFor } from '../common/sheet.ts'
+import { OPEN }                                        from '../../theme/components/coast-map.ts'
+import { CHART }                                       from '../../lib/shared/coast.ts'
+import { PLATE_MARK, embedded, standalone, themedCss } from '../../lib/shared/paint.ts'
+import { measurementChain }                            from '../../lib/shared/drawings.ts'
+import { docsDir }                                     from '../../lib/shared/paths.ts'
+import { attributesIn, classesIn, declaredFor }        from '../common/sheet.ts'
 
 const base = fs.readFileSync(
   path.join(docsDir(import.meta.url), '.vitepress', 'theme', 'styles', 'base.css'),

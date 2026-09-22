@@ -17,8 +17,8 @@ export interface Seat {
   top   : number
 }
 
-const GAP  = 8
 const EDGE = 12
+const GAP  = 8
 
 const held = (value: number, low: number, high: number): number =>
   Math.min(Math.max(value, low), Math.max(low, high))

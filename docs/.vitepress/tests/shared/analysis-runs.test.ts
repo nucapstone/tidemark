@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import * as analysis from '../../lib/shared/analysis.ts'
-import { ROOM, routed } from '../../lib/shared/analysis-runs.ts'
+import * as analysis                                                  from '../../lib/shared/analysis.ts'
+import { ROOM, routed }                                               from '../../lib/shared/analysis-runs.ts'
 import { CROWDED, DEEP, GRAPHS, between, crossedBy, seats, spanning } from '../common/graphs.ts'
 
 describe('where a run leaves and where it lands', () => {

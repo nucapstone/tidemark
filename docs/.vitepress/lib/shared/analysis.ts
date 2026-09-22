@@ -2,6 +2,17 @@ import source              from './graph.json' with { type: 'json' }
 import { type Slot, token } from './paint.ts'
 
 /**
+ * How a step's box is drawn. The identifier is set in the monospace face the
+ * site uses for one, whose advance is 0.6 em in JetBrains Mono and in every
+ * face of the fallback stack, with the slack here covering the widest of them.
+ */
+export const BOX   = { advance: 0.62, gutter: 18, height: 28, pad: 10, radius: 3, text: 11 } as const
+export const EDGE  = 10
+export const GAP   = 46
+export const HALO  = 7
+export const INSET = 9
+
+/**
  * Which slot of the drawing vocabulary paints each mark, which is what makes
  * the colors come from the shared palette and follow the site's scheme without
  * this drawing keeping a palette of its own.
@@ -18,17 +29,19 @@ export const SLOT = {
   table  : 'stand'
 } as const satisfies Readonly<Record<string, Slot>>
 
-export type Mark = keyof typeof SLOT
+export const STEPS = source as readonly Step[]
 
 /**
  * The two marks that name a direction rather than something a step returns,
  * which the key draws as a ring and which no step ever carries.
  */
 export const TIDES = ['from', 'into'] as const satisfies readonly Mark[]
+const TOP          = 16
+
+export type Mark = keyof typeof SLOT
 
 type StepKind = Exclude<Mark, 'entry' | (typeof TIDES)[number]>
 
-/** One step as the package declares it, written by the `docs:render` task. */
 export interface Step {
   kind  : StepKind
   name  : string
@@ -65,24 +78,6 @@ export interface Laid {
   steps  : readonly Step[]
   width  : number
 }
-
-export const STEPS = source as readonly Step[]
-
-/**
- * How a step's box is drawn. The identifier is set in the monospace face the
- * site uses for one, whose advance is 0.6 em in JetBrains Mono and in every
- * face of the fallback stack, with the slack here covering the widest of them.
- */
-export const BOX = { advance: 0.62, gutter: 18, height: 28, pad: 10, radius: 3, text: 11 } as const
-
-export const GAP = 46
-
-export const INSET = 9
-
-const TOP = 16
-export const EDGE = 10
-
-export const HALO = 7
 
 export const by = (steps: readonly Step[], name: string): Step | undefined =>
   steps.find(step => step.name === name)

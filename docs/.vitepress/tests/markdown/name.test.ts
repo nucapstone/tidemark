@@ -12,7 +12,6 @@ interface Piece {
   type      : string
 }
 
-/** The smallest renderer the rule reads, since markdown-it reaches the site through VitePress. */
 class Mint implements Piece {
   attrs: [string, string][] = []
   children: Piece[] | null = null

@@ -5,13 +5,13 @@ import { PALETTE, type PaletteName, RAMPS, paletteCss } from '../../lib/shared/p
 
 const BODY_TEXT = 4.5
 
-// The blend a browser computes for `color-mix(in oklch, <color>, <toward> <share>%)`.
-const mixed = (color: string, share: number, toward: string): string =>
-  formatHex(interpolate([color, toward], 'oklch')(share / 100))
-
 const STEPS = Object.entries(RAMPS).flatMap(([color, ramp]) =>
   Object.entries(ramp).map(([step, { hex, share, toward }]) =>
     ({ color: color as PaletteName, hex, share, step, toward })))
+
+// The blend a browser computes for `color-mix(in oklch, <color>, <toward> <share>%)`.
+const mixed = (color: string, share: number, toward: string): string =>
+  formatHex(interpolate([color, toward], 'oklch')(share / 100))
 
 describe('the ramps', () => {
   it.each(STEPS)(

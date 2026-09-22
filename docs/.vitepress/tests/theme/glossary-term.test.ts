@@ -1,19 +1,16 @@
 import { isVNode }              from 'vue'
 import { describe, expect, vi } from 'vitest'
 
-import { GlossaryTerm } from '../../theme/components/glossary-term.ts'
-import { mounted as drive, test, through, type Rendered } from '../common/mounting.ts'
+import { GlossaryTerm }                                   from '../../theme/components/glossary-term.ts'
+import { type Rendered, mounted as drive, test, through } from '../common/mounting.ts'
+
+const SHUT = 300
 
 /** VitePress resolves this against the site's own base only inside a build. */
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 
 const slots = { default: () => 'the words' }
-
-/** Milliseconds a card stays up after the pointer leaves. */
-const SHUT = 300
-
 const mounted = (term: string) => drive(GlossaryTerm, { term }, { slots })
-
 const panelOf = (drawn: Rendered): Rendered | undefined =>
   through(drawn).find(node => node.props?.class === 'tm-term-card')
 

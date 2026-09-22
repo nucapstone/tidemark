@@ -1,20 +1,8 @@
 import * as analysis from './analysis.ts'
 import * as svg      from './svg.ts'
 
-export interface Run {
-  from   : string
-  points : svg.Point[]
-  to     : string
-}
-
-export interface Room {
-  clear   : readonly number[]
-  closer  : number
-  keep    : number
-  least   : number
-  overlap : number
-  reach   : number
-}
+const APART = 18
+const LEVEL = 13
 
 /**
  * How much room a run is given. The clearances are tried in order, so a crowded
@@ -32,9 +20,20 @@ export const ROOM: Room = {
   reach   : 4
 }
 
-const LEVEL = 13
+export interface Run {
+  from   : string
+  points : svg.Point[]
+  to     : string
+}
 
-const APART = 18
+export interface Room {
+  clear   : readonly number[]
+  closer  : number
+  keep    : number
+  least   : number
+  overlap : number
+  reach   : number
+}
 
 const along = (list: analysis.Edge[], reach: (run: analysis.Edge) => number): analysis.Edge[] =>
   list.toSorted((one, two) => reach(one) - reach(two))

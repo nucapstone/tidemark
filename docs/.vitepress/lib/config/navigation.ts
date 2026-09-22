@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import { createMarkdownRenderer, type DefaultTheme, disposeMdItInstance } from 'vitepress'
+import { type DefaultTheme, createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
 
 import { contentPages }           from '../shared/content-page.ts'
 import { FOCUSES }                from '../shared/paint.ts'

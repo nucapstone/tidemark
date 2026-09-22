@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, vi } from 'vitest'
 
-import { DEPTHS }                                      from '../../lib/shared/contours.ts'
-import { Contours }                                    from '../../theme/components/contours.ts'
-import { mounted, test, through, type Rendered } from '../common/mounting.ts'
+import { DEPTHS }                                from '../../lib/shared/contours.ts'
+import { Contours }                              from '../../theme/components/contours.ts'
+import { type Rendered, mounted, test, through } from '../common/mounting.ts'
 
 /**
  * The work the component registers for mount time, captured rather than run,
@@ -23,7 +23,6 @@ vi.mock('vue', async original => {
   }
 })
 
-/** A window the backdrop can read, which a plain runtime does not provide. */
 const window = (reduced: boolean) => ({
   addEventListener      : vi.fn<(name: string, run: () => void, held?: object) => void>(),
   cancelAnimationFrame  : vi.fn<(frame: number) => void>(),

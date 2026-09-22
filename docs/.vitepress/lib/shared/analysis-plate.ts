@@ -3,25 +3,20 @@ import * as runs     from './analysis-runs.ts'
 import * as recorder from './recorder.ts'
 import * as svg      from './svg.ts'
 
+const ARRIVED     = 0.75
+const BEND        = 7
+const MARGIN      = 11
+export const OVER = 'tm-dag-over'
+const SILL        = 9
+const TINT        = 8
+
 /**
  * Where along a run the color changes from the step it leaves to the step it
  * reaches. The change is held back to the last stretch, so it falls where the
  * run arrives rather than halfway along.
  */
-const TURN = [0, 0.6, 0.9, 1] as const
-
-const ARRIVED = 0.75
-
-const BEND = 7
-
-const SILL = 9
-
-const MARGIN = 11
-
-const TINT = 8
-
+const TURN        = [0, 0.6, 0.9, 1] as const
 export const WASH = 'tm-dag-wash'
-export const OVER = 'tm-dag-over'
 
 const ends = (run: runs.Run): readonly [svg.Point, svg.Point] =>
   [run.points[0]!, run.points.at(-1)!]
@@ -50,7 +45,6 @@ const gradient = (id: string, run: runs.Run, from: analysis.Mark, to: analysis.M
 }
 
 const gradientOf = (index: number): string => `tm-dag-g${index}`
-
 const sill = (at: Record<string, string>, x: number, y: number, mark: analysis.Mark): string =>
   svg.el('path', {
     ...at,

@@ -6,7 +6,12 @@ import { besides, numbered } from '../../lib/config/sources.ts'
 import { AnalysisGraph }     from './analysis-graph.ts'
 import { CoastMap }          from './coast-map.ts'
 
-/** The two ways the elevation of a sensor can be established, which is what the splash turns on. */
+const TERMS = [
+  { letter: 'z', says: 'The elevation of the sensor',    tone: 'unknown',   who: 'nobody measures' },
+  { letter: 'h', says: 'The height of the water',        tone: 'satellite', who: 'the satellite reads' },
+  { letter: 'd', says: 'The distance down to the water', tone: 'gauge',     who: 'the gauge reads' }
+] as const
+
 const WAYS = [
   {
     says  : 'A survey establishes the sensor’s elevation with high-precision equipment, and a new '
@@ -31,12 +36,6 @@ const WAYS = [
  * tone that instrument's own marks carry on every drawing here. The one
  * nobody measures takes the tone the drawings give an unknown length.
  */
-const TERMS = [
-  { letter: 'z', says: 'The elevation of the sensor',    tone: 'unknown',   who: 'nobody measures' },
-  { letter: 'h', says: 'The height of the water',        tone: 'satellite', who: 'the satellite reads' },
-  { letter: 'd', says: 'The distance down to the water', tone: 'gauge',     who: 'the gauge reads' }
-] as const
-
 const term = (letter: string, tone: string): VNode =>
   h('i', { class: `tm-sum-term tm-sum-${tone}` }, letter)
 

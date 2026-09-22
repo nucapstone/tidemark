@@ -9,12 +9,12 @@ import { markdownRules }  from '../../lib/markdown/rules.ts'
 import { placeFigures }   from '../../lib/markdown/placing.ts'
 import { pagesDir }       from '../../lib/shared/paths.ts'
 
-const pages = pagesDir(import.meta.url)
-
 interface Piece {
   content : string
   type    : string
 }
+
+const pages = pagesDir(import.meta.url)
 
 class Mint implements Piece {
   content = ''

@@ -4,7 +4,6 @@ import { CLOSING_KEY }  from '../../lib/config/openings.ts'
 import { withPageData } from '../../lib/config/page-data.ts'
 import { FOCUSES }      from '../../lib/shared/paint.ts'
 
-/** One page as VitePress hands it to the hook, which reads only these two fields. */
 const page = (relativePath: string, frontmatter: Record<string, unknown> = {}) =>
   ({ frontmatter, relativePath })
 

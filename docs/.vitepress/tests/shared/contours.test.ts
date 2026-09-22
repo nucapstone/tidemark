@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { DEPTHS, type View, contourAt, contoursAt, driving, inkAt } from '../../lib/shared/contours.ts'
 
+const RUN = 1.6
+
 const depths = (path: string): number[] =>
   [...path.matchAll(/[ML][\d.]+ ([\d.]+)/gu)].map(([, y]) => Number(y))
 
@@ -9,7 +11,6 @@ const middle = (path: string): number =>
   depths(path).reduce((sum, y) => sum + y, 0) / depths(path).length
 
 const startsAt = (path: string): number => Number(/^M[\d.]+ ([\d.]+)/u.exec(path)![1])
-
 const crestsOf = (path: string): number[] => {
   const ys = depths(path)
   return ys.filter((y, step) => step > 0 && step < ys.length - 1 && y < ys[step - 1]! && y <= ys[step + 1]!)
@@ -103,9 +104,6 @@ describe('what the scroll does to the water', () => {
     expect(Math.max(...drawn)).toBeLessThan(DEPTHS.height)
   })
 })
-
-/** How many windows of scrolling open the set as far apart as it goes, as the module holds it. */
-const RUN = 1.6
 
 function viewing(): View & { frames: ((now: number) => void)[], listeners: Map<string, () => void> } {
   const frames: ((now: number) => void)[] = []

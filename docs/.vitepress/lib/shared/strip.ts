@@ -9,33 +9,24 @@ const SETTLE = 0.7
 const HALO = 0.9
 
 /** Seconds a crossing takes to run out, and how far it carries either way. */
-const RIPPLE = 1.5
-const SPREAD = 88
-const STEPS  = [0, 0.34, 0.68] as const
-
+const RIPPLE       = 1.5
+const SPREAD       = 88
+const STEPS        = [0, 0.34, 0.68] as const
 export const BEADS = STEPS.length * 2
 
 /** Seconds the pair at the gauge takes to arrive, to stand, and to fade. */
-const RISE = 0.34
-const HOLD = 2.3
-const FADE = 2.6
-
-/** How far apart two samples of the surface stand, which is under a pixel at this scale. */
-const SAMPLE = 4
-
+const RISE        = 0.34
+const HOLD        = 2.3
+const FADE        = 2.6
+const SAMPLE      = 4
 export const ZERO = 262
 export const DECK = 62
 export const FACE = DECK + 21
-
-const SWATH = { nadir: 30, reach: 132 }
-const APEX  = -150
-
-const ONSET = 80
-
-/** How far a ruled line is held off the end it points at, which is the arrowhead's own length. */
-const HELD = 7
-
-const BESIDE = 36
+const SWATH       = { nadir: 30, reach: 132 }
+const APEX        = -150
+const ONSET       = 80
+const HELD        = 7
+const BESIDE      = 36
 
 export interface Reading {
   at   : number
@@ -86,7 +77,6 @@ const held = (u: number): number => Math.min(1, Math.max(0, u))
 
 const settle = (reading: Reading, time: number): number => held((time - reading.at) / SETTLE)
 
-/** A curve that leaves and arrives at rest, which is what keeps a reading from snapping. */
 const glide = (u: number): number => u * u * (3 - 2 * u)
 
 const easeOut = (u: number): number => 1 - (1 - held(u)) ** 4
@@ -108,27 +98,8 @@ const across = (sea: recorder.Sea): number[] =>
 const profile = (time: number, sea: recorder.Sea): svg.Point[] =>
   across(sea).map(x => [x, recorder.surfaceAt(x, time, sea)] as svg.Point)
 
-/**
- * Where the two lengths are ruled off, which is one interval on from the gauge,
- * so the callout keeps the spacing the row of places already stands on.
- */
-export const columnAt = (sea: recorder.Sea = recorder.SEA): number =>
-  sea.sensor + recorder.spacing(sea)
-
-export const solveAt = (sea: recorder.Sea = recorder.SEA): number => columnAt(sea) + BESIDE
-
-export function readings(sea: recorder.Sea = recorder.SEA): Reading[] {
-  return recorder.passesAt(sea).map(x => {
-    const seat = recorder.surfaceAt(x, 0, sea)
-    return { at: -sea.sweep, from: seat, to: seat }
-  })
-}
-
 const wentOver = (was: number, reach: number, x: number): boolean =>
   was <= reach ? was < x && x <= reach : x > was || x <= reach
-
-export const arrow = (x: number, y: number, side: number): string =>
-  `M${svg.fmt(x)} ${svg.fmt(y)} l-2.6 ${svg.fmt(side * 9)} h5.2 Z`
 
 /**
  * The beads one crossing has run out along the surface, a pair for each step of
@@ -193,6 +164,16 @@ function chainOf(level: number, age: number, sea: recorder.Sea): Chain {
   }
 }
 
+export const arrow = (x: number, y: number, side: number): string =>
+  `M${svg.fmt(x)} ${svg.fmt(y)} l-2.6 ${svg.fmt(side * 9)} h5.2 Z`
+
+/**
+ * Where the two lengths are ruled off, which is one interval on from the gauge,
+ * so the callout keeps the spacing the row of places already stands on.
+ */
+export const columnAt = (sea: recorder.Sea = recorder.SEA): number =>
+  sea.sensor + recorder.spacing(sea)
+
 /**
  * The drawing at one moment, with each place the track has just crossed taking
  * a fresh reading. The readings are advanced in place, since a reading holds
@@ -242,3 +223,12 @@ export function frameAt(
     wedges : cut.map(({ wedge }) => wedge)
   }
 }
+
+export function readings(sea: recorder.Sea = recorder.SEA): Reading[] {
+  return recorder.passesAt(sea).map(x => {
+    const seat = recorder.surfaceAt(x, 0, sea)
+    return { at: -sea.sweep, from: seat, to: seat }
+  })
+}
+
+export const solveAt = (sea: recorder.Sea = recorder.SEA): number => columnAt(sea) + BESIDE

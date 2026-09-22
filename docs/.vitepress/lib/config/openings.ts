@@ -3,10 +3,6 @@ import type { PageData } from 'vitepress'
 import { FOCUSES }     from '../shared/paint.ts'
 import { sectionPage } from '../shared/routes.ts'
 
-export const OPENINGS = ['two-ways', 'identity', 'coast', 'graph', 'sources'] as const
-
-export type Opening = (typeof OPENINGS)[number]
-
 /**
  * Which page closes on which drawing. A page carries none of this itself, so it
  * still reads as plain Markdown on GitHub's file view. Nothing draws above a
@@ -21,6 +17,9 @@ export const CLOSES: Readonly<Record<string, Opening>> = Object.fromEntries(
 )
 
 export const CLOSING_KEY = 'closing'
+export const OPENINGS    = ['two-ways', 'identity', 'coast', 'graph', 'sources'] as const
+
+export type Opening = (typeof OPENINGS)[number]
 
 /**
  * Marks a page with the drawing it closes on, which the theme draws under the

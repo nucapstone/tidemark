@@ -7,7 +7,6 @@ function renderer(): MarkdownRenderer {
   return { renderer: { rules: {} } } as unknown as MarkdownRenderer
 }
 
-/** One reference as markdown-it-footnote hands it to the caption rule. */
 const reference = (id: number, subId: number): unknown => [{ meta: { id, subId } }]
 
 function printed(id: number, subId: number): string {

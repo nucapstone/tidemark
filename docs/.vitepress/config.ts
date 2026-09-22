@@ -12,10 +12,9 @@ import { projectFacts }           from './lib/shared/manifest.ts'
 import * as paths                 from './lib/shared/paths.ts'
 
 const { description, homepage } = projectFacts(import.meta.url)
-
-const base    = new URL(homepage).pathname
-const docs    = paths.docsDir(import.meta.url)
-const sidebar = await buildSidebar(paths.pagesDir(import.meta.url))
+const base                      = new URL(homepage).pathname
+const docs                      = paths.docsDir(import.meta.url)
+const sidebar                   = await buildSidebar(paths.pagesDir(import.meta.url))
 
 export default defineConfig({
   base        : base,

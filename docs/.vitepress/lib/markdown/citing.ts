@@ -1,6 +1,5 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-/** What markdown-it-footnote records about one reference, of which only the study matters here. */
 interface Cite {
   id    : number
   subId : number

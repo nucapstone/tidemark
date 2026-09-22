@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { KEEP, type Piece, bodyInlines, bounded, replaceText } from '../../lib/markdown/tokens.ts'
 
-/** The token markdown-it mints, carrying only what these rules read off it. */
 class Mint implements Piece {
   children: Piece[] | null = null
   content = ''

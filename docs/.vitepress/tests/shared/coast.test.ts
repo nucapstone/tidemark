@@ -1,17 +1,17 @@
 import { geoContains, geoDistance } from 'd3-geo'
 import { describe, expect, it }     from 'vitest'
 
-import { CHART, COASTLINE, coastChart, keyMark, mapping } from '../../lib/shared/coast.ts'
-import { KEY, type Mark, STATIONS, type Station, sites }  from '../../lib/shared/stations.ts'
+import { CHART, COASTLINE, coastChart, keyMark, mapping }          from '../../lib/shared/coast.ts'
+import { KEY, type Mark, STATIONS, type Station, sites }           from '../../lib/shared/stations.ts'
 import { type Held, attributeOf, carrying, classesOf, elementsIn } from '../common/markup.ts'
 
 const { place, trace } = mapping()
-const drawing = coastChart()
+const drawing          = coastChart()
+const DRAWN            = elementsIn(drawing)
+const EARTH            = 6371
 
 const at = (station: Pick<Station, 'latitude' | 'longitude'>): [number, number] =>
   place(station) as [number, number]
-
-const EARTH = 6371
 
 const spot = (station: Pick<Station, 'latitude' | 'longitude'>): [number, number] =>
   [station.longitude, station.latitude]
@@ -159,8 +159,6 @@ const shape = (mark: Mark): string => elementsIn(keyMark(mark))
     .map(named => attributeOf(one.node, named))
     .join(''))
   .join(' ')
-
-const DRAWN = elementsIn(drawing)
 
 const pin = (id: string): Held => carrying(DRAWN, 'data-station', id)
 

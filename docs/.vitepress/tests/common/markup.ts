@@ -10,22 +10,22 @@ const within = (node: { children: ElementNode['children'] }, above: readonly Ele
     ? [{ above, node: child }, ...within(child, [...above, child])]
     : [])
 
-export const elementsIn = (markup: string): Held[] =>
-  within(parse(markup, { parseMode: 'html' }), [])
-
 export const attributeOf = (node: ElementNode, named: string): string | undefined =>
   node.props.find((prop): prop is AttributeNode =>
     prop.type === NodeTypes.ATTRIBUTE && prop.name === named)?.value?.content
 
+export const carrying = (held: readonly Held[], named: string, value: string): Held =>
+  held.find(one => attributeOf(one.node, named) === value)!
+
 export const classesOf = (node: ElementNode): string[] =>
   (attributeOf(node, 'class') ?? '').split(/\s+/u).filter(Boolean)
 
-export const carrying = (held: readonly Held[], named: string, value: string): Held =>
-  held.find(one => attributeOf(one.node, named) === value)!
+export const elementsIn = (markup: string): Held[] =>
+  within(parse(markup, { parseMode: 'html' }), [])
+
+export const marksIn = (markup: string): Set<string> =>
+  new Set(elementsIn(markup).flatMap(one => classesOf(one.node)))
 
 export const nested = (markup: string, outer: string, inner: string): boolean =>
   elementsIn(markup).some(one => classesOf(one.node).includes(inner)
     && one.above.some(above => classesOf(above).includes(outer)))
-
-export const marksIn = (markup: string): Set<string> =>
-  new Set(elementsIn(markup).flatMap(one => classesOf(one.node)))

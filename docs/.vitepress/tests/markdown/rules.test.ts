@@ -9,8 +9,7 @@ import { PLATE_MARK }    from '../../lib/shared/paint.ts'
 import { pagesDir }      from '../../lib/shared/paths.ts'
 
 const pages = pagesDir(import.meta.url)
-
-const site = await createMarkdownRenderer(pages, { config: markdownRules })
+const site  = await createMarkdownRenderer(pages, { config: markdownRules })
 
 const rendered = (page: string): string =>
   site.render(fs.readFileSync(path.join(pages, page), 'utf8'), { relativePath: page })

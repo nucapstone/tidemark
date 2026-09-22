@@ -3,8 +3,6 @@ import * as svg                      from './svg.ts'
 
 export const FOCUSES = ['gauge', 'satellite', 'height', 'water'] as const
 
-export type Focus = (typeof FOCUSES)[number]
-
 const MARKS = {
   anchor          : (paint: Paint) => `fill: none; stroke: ${paint.stand}; stroke-width: 1.75; stroke-linecap: round`,
   arrow           : (paint: Paint) => `fill: ${paint.deep}; stroke: none`,
@@ -48,17 +46,6 @@ const MARKS = {
   witness         : (paint: Paint) => `stroke: ${paint.deep}; stroke-width: 0.75; stroke-opacity: 0.6; fill: none`
 } as const
 
-export type Mark = keyof typeof MARKS
-
-export type Swatch = 'above' | 'below' | 'pass' | 'place' | 'solve'
-
-export const SLOTS = ['accent', 'deep', 'faint', 'ground', 'ink', 'leg', 'pulse',
-  'sand', 'shore', 'solve', 'stand', 'trace'] as const
-
-export type Slot = (typeof SLOTS)[number]
-
-type Paint = Record<Slot, string>
-
 export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
   dark  : {
     accent : 'apricot',
@@ -96,6 +83,19 @@ export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
  */
 export const PLATE_MARK = 'tr-plate'
 
+export const SLOTS = ['accent', 'deep', 'faint', 'ground', 'ink', 'leg', 'pulse',
+  'sand', 'shore', 'solve', 'stand', 'trace'] as const
+
+export type Focus = (typeof FOCUSES)[number]
+
+export type Mark = keyof typeof MARKS
+
+export type Swatch = 'above' | 'below' | 'pass' | 'place' | 'solve'
+
+export type Slot = (typeof SLOTS)[number]
+
+type Paint = Record<Slot, string>
+
 function recorderCss(paint: Paint, scope = '.tr'): string {
   const toned = { gauge: paint.stand, satellite: paint.accent } as const
 
@@ -121,9 +121,7 @@ function recorderCss(paint: Paint, scope = '.tr'): string {
 }
 
 const hue = (scheme: keyof typeof PAINTS, slot: Slot): string => PALETTE[PAINTS[scheme][slot]]
-
 const property = (slot: Slot): string => `--tr-${slot}`
-
 const resolved = (scheme: keyof typeof PAINTS): Paint =>
   Object.fromEntries(SLOTS.map(slot => [slot, hue(scheme, slot)])) as Paint
 

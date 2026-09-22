@@ -1,6 +1,22 @@
 import stations from './stations.json' with { type: 'json' }
 
-/** One gauge as the catalog publishes it, which the render task writes from the package. */
+const REMOVED = 'NOAA has removed the station, and the catalog carries the date it went.'
+
+export const STANDING: Readonly<Record<'anchor' | 'target', string>> = {
+  anchor : 'Its vertical reference is already established, so the comparison '
+         + 'holds it as an anchor.',
+  target : 'Its sensor elevation is not yet surveyed, which is the number this project is after.'
+}
+
+export const KEY = [
+  { mark: 'anchor', name: 'Anchor', said: STANDING.anchor },
+  { mark: 'target', name: 'Target', said: STANDING.target },
+  { mark: 'retired', name: 'Retired', said: REMOVED }
+] as const
+
+// No cast, so a column the render task stops writing fails to compile here.
+export const STATIONS: readonly Station[] = stations
+
 export interface Station {
   anchor    : boolean
   datum     : string | null
@@ -13,23 +29,6 @@ export interface Station {
   station   : string
   vendor    : string | null
 }
-
-// No cast, so a column the render task stops writing fails to compile here.
-export const STATIONS: readonly Station[] = stations
-
-export const STANDING: Readonly<Record<'anchor' | 'target', string>> = {
-  anchor : 'Its vertical reference is already established, so the comparison '
-         + 'holds it as an anchor.',
-  target : 'Its sensor elevation is not yet surveyed, which is the number this project is after.'
-}
-
-const REMOVED = 'NOAA has removed the station, and the catalog carries the date it went.'
-
-export const KEY = [
-  { mark: 'anchor', name: 'Anchor', said: STANDING.anchor },
-  { mark: 'target', name: 'Target', said: STANDING.target },
-  { mark: 'retired', name: 'Retired', said: REMOVED }
-] as const
 
 export type Mark = (typeof KEY)[number]['mark']
 

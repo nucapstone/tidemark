@@ -18,7 +18,6 @@ export interface Plate {
   width  : number
 }
 
-/** One run of water, and how far along its own cycle it starts. */
 interface Run {
   length : number
   reach  : number
@@ -45,7 +44,16 @@ export interface Sea {
   sweep    : number
 }
 
-export const TAU = Math.PI * 2
+export const COAST: Coast = {
+  apex      : 330,
+  datum     : 372,
+  deck      : 200,
+  nadir     : 50,
+  reach     : 180,
+  sensor    : 652,
+  shoreline : 762,
+  standoff  : 92
+}
 
 export const PLATE: Plate = {
   height : 300,
@@ -57,8 +65,6 @@ export const PLATE: Plate = {
   ],
   width  : 960
 }
-
-export const SECTION: Plate = { ...PLATE, height: 410 }
 
 export const CHAIN: Plate = { ...PLATE, height: 660, width: 600 }
 
@@ -80,18 +86,9 @@ export const SEA: Sea = {
   sweep    : 5
 }
 
-export const COAST: Coast = {
-  apex      : 330,
-  datum     : 372,
-  deck      : 200,
-  nadir     : 50,
-  reach     : 180,
-  sensor    : 652,
-  shoreline : 762,
-  standoff  : 92
-}
+export const SECTION: Plate = { ...PLATE, height: 410 }
+export const TAU            = Math.PI * 2
 
-/** A cubic run of points, which is how each stretch of the shore is drawn. */
 const bend = (a: svg.Point, b: svg.Point, c: svg.Point, d: svg.Point): svg.Point[] =>
   svg.range(0, 1, 0.1).map(t => {
     const u = 1 - t
@@ -115,7 +112,6 @@ function rungs(
   }))
 }
 
-/** How quickly a run turns over, which its own length sets against the longest. */
 const rateOf = (length: number, sea: Sea): number =>
   TAU * sea.quickest * Math.sqrt(length / sea.runs[0]!.length) / length
 
@@ -128,13 +124,9 @@ const rateOf = (length: number, sea: Sea): number =>
 const reached = (x: number, length: number, sea: Sea): number =>
   TAU * sea.span / (length * sea.shorten) * Math.log(1 / (1 - sea.shorten * x / sea.span))
 
-/** Passes spaced evenly across the span and snapped to tens, so each falls on a tick. */
 export function passesAt(sea: Sea = SEA): number[] {
   return svg.range(0, sea.passes - 1, 1).map(index => sea.offset + index * spacing(sea))
 }
-
-export const sweptTo = (time: number, sea: Sea = SEA): number =>
-  (time / sea.sweep - Math.floor(time / sea.sweep)) * sea.span
 
 /**
  * A drawing on its own plate, which every figure here is laid out on. The
@@ -170,7 +162,6 @@ export const railPair = (spec: { height: number, inset: number, width: number })
           + `M0 ${svg.fmt(spec.height - spec.inset)} H${svg.fmt(spec.width)}`
   })
 
-
 export function shoreline(coast: Coast = COAST): svg.Point[] {
   const [edge, toe] = [coast.shoreline + 44, coast.shoreline]
   return [
@@ -196,10 +187,6 @@ export function staff(x: number, top: number, zero: number, spec: Plate = PLATE)
   ]
 }
 
-export function swell(x: number, coast: Coast = COAST, lift = 0, phase = 0): number {
-  return coast.datum - 122 - lift + 5 * Math.sin(TAU * x / 140 + phase) + 1.5 * Math.sin(TAU * x / 47 + 0.8 + phase)
-}
-
 /**
  * Where the water stands at a place and a moment. Every run is summed, each
  * travelling at its own rate and each standing taller the nearer the shore it
@@ -211,3 +198,10 @@ export function surfaceAt(x: number, time: number, sea: Sea = SEA): number {
   return sea.mid + sea.runs.reduce((sum, run) => sum + run.reach * shallow
     * Math.sin(reached(x, run.length, sea) - rateOf(run.length, sea) * time + run.turn), 0)
 }
+
+export function swell(x: number, coast: Coast = COAST, lift = 0, phase = 0): number {
+  return coast.datum - 122 - lift + 5 * Math.sin(TAU * x / 140 + phase) + 1.5 * Math.sin(TAU * x / 47 + 0.8 + phase)
+}
+
+export const sweptTo = (time: number, sea: Sea = SEA): number =>
+  (time / sea.sweep - Math.floor(time / sea.sweep)) * sea.span

@@ -4,11 +4,9 @@ import { GLOSSARY } from '../glossary/entries.ts'
 import { phrases }  from '../glossary/phrases.ts'
 import * as tokens  from './tokens.ts'
 
+const SHOWN            = 'tidemarkTermsShown'
+const TERM             = 'tidemark_term'
 export const TERM_MARK = 'tm-term'
-
-const TERM = 'tidemark_term'
-
-const SHOWN = 'tidemarkTermsShown'
 
 /**
  * Explains each word the glossary carries the first time a page writes it, and

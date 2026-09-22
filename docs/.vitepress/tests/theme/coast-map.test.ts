@@ -1,10 +1,9 @@
 import { describe, expect, vi } from 'vitest'
 
-import { KEY, STANDING, STATIONS, type Station }            from '../../lib/shared/stations.ts'
-import { CoastMap }                                    from '../../theme/components/coast-map.ts'
-import { mounted, test, through, type Rendered } from '../common/mounting.ts'
+import { KEY, STANDING, STATIONS, type Station } from '../../lib/shared/stations.ts'
+import { CoastMap }                              from '../../theme/components/coast-map.ts'
+import { type Rendered, mounted, test, through } from '../common/mounting.ts'
 
-/** How long a card holds open once a pointer leaves the pin, which the clock below runs past. */
 const SHUT = 200
 
 interface Pin {
@@ -14,7 +13,6 @@ interface Pin {
   setAttribute    : (name: string) => void
 }
 
-/** One gauge's pin as the map reads it, holding whatever mark the map puts on it. */
 const pin = (station: string): Pin => {
   const marks = new Set<string>()
   return {
@@ -25,36 +23,29 @@ const pin = (station: string): Pin => {
   }
 }
 
-/** A pointer over one gauge's pin, as the rule that finds a gauge reads it. */
 const over = (station: string): unknown => ({ target: { closest: () => pin(station) } })
 
-/** A pointer resting on one pin, which reads back the very same element every time. */
 const resting = (station: string): unknown => {
   const one = pin(station)
   return { target: { closest: () => one } }
 }
 
-/** A pointer on one pin, beside that pin, so a case can read the marks it ends up carrying. */
 const reaching = (station: string): { at: Pin, event: unknown } => {
   const at = pin(station)
   return { at, event: { target: { closest: () => at } } }
 }
 
-/** The card a render opened, or nothing where none is open. */
 const opened = (drawn: Rendered): Rendered | undefined =>
   through(drawn).find(node => (node.props?.class as string[] | undefined)?.includes('tm-station'))
 
-/** Every word a card puts on the page, which is what a reader ends up reading. */
 const said = (node: Rendered): string =>
   through(node).map(one => typeof one.children === 'string' ? one.children : '').join(' ')
 
 const gauge = (name: string): Station => STATIONS.find(one => one.name.startsWith(name))!
 
-/** Where the card a render opened was seated, which the rule at `lib/shared/seating.ts` decides. */
 const seated = (map: ReturnType<typeof mounted>): Record<string, string> =>
   opened(map.draw())!.props.style as Record<string, string>
 
-/** One row of the key, found by the word it names rather than by the mark it paints with. */
 const keyed = (drawn: Rendered, name: string): Rendered =>
   through(drawn)
     .filter(node => (node.props?.class as string | undefined)?.startsWith('tm-chart-key-row'))

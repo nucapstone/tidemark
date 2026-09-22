@@ -1,10 +1,7 @@
 import { sectionPage }  from '../shared/routes.ts'
 import type { Opening } from './openings.ts'
 
-export interface Placement {
-  after : string
-  draw  : Opening
-}
+export const FIGURE = 'TidemarkFigure'
 
 /**
  * Which drawing sits inside which section of which page. A drawing goes where
@@ -20,4 +17,7 @@ export const PLACED: Readonly<Record<string, Placement>> = {
   [sectionPage('sources', 'coverage')]   : { after: 'The Two Filters', draw: 'coast' }
 }
 
-export const FIGURE = 'TidemarkFigure'
+export interface Placement {
+  after : string
+  draw  : Opening
+}

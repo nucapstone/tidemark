@@ -1,5 +1,5 @@
 import { type Frame, type Reading, frameAt, readings } from './strip.ts'
-import * as recorder                                    from './recorder.ts'
+import * as recorder                                   from './recorder.ts'
 
 export interface View {
   cancelAnimationFrame  : (handle: number) => void

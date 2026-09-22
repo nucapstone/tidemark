@@ -1,10 +1,10 @@
 import { type VNode, defineComponent, h, onMounted, onUnmounted, ref } from 'vue'
 
-import { driving }                    from '../../lib/shared/frames.ts'
-import { heroStrip }                    from '../../lib/shared/hero.ts'
-import { BEADS, type Frame }            from '../../lib/shared/strip.ts'
-import { fmt }                            from '../../lib/shared/svg.ts'
-import { StripKey }                       from './strip-key.ts'
+import { driving }           from '../../lib/shared/frames.ts'
+import { heroStrip }         from '../../lib/shared/hero.ts'
+import { BEADS, type Frame } from '../../lib/shared/strip.ts'
+import { fmt }               from '../../lib/shared/svg.ts'
+import { StripKey }          from './strip-key.ts'
 
 /** Drawn once, because the layout renders on every route change and the plate never varies. */
 const strip = heroStrip()
@@ -94,20 +94,6 @@ function writingCallout(face: Element): (frame: Frame) => void {
 }
 
 /**
- * What writes one frame onto the plate. The marks are gathered once, since the
- * plate is rendered from a string and nothing adds or removes one after that.
- *
- * Args:
- *   face : The element the plate was rendered into.
- */
-export function painting(face: Element): (frame: Frame) => void {
-  const writing = [writingScene, writingPlaces, writingCallout].map(make => make(face))
-  return (frame: Frame): void => {
-    for (const write of writing) write(frame)
-  }
-}
-
-/**
  * The plate the strip is drawn on, which advances a frame at a time once it is
  * mounted. Every attribute the caller sets lands on the element itself, so the
  * plate is addressed exactly as the plain element it replaced.
@@ -141,3 +127,17 @@ export const marquee = (): VNode => h('figure', { class: 'tm-strip' }, [
   h(Plate, { class: 'tm-strip-plate', innerHTML: strip }),
   h('figcaption', {}, [StripKey()])
 ])
+
+/**
+ * What writes one frame onto the plate. The marks are gathered once, since the
+ * plate is rendered from a string and nothing adds or removes one after that.
+ *
+ * Args:
+ *   face : The element the plate was rendered into.
+ */
+export function painting(face: Element): (frame: Frame) => void {
+  const writing = [writingScene, writingPlaces, writingCallout].map(make => make(face))
+  return (frame: Frame): void => {
+    for (const write of writing) write(frame)
+  }
+}

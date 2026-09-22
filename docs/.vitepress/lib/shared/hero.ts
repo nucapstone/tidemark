@@ -12,7 +12,7 @@ import {
   readings,
   solveAt
 } from './strip.ts'
-import * as svg      from './svg.ts'
+import * as svg from './svg.ts'
 
 /**
  * How far through a crossing the drawing is emitted at, which is the moment the pass

@@ -1,20 +1,22 @@
 import { paletteCss } from '../shared/palette.ts'
 import { themedCss }  from '../shared/paint.ts'
 
-export const recorderSheet = (): string => themedCss()
+export interface Stylesheets {
+  load      : (id: string) => string | undefined
+  name      : string
+  resolveId : (id: string) => string | undefined
+}
 
 const SHEETS: Readonly<Record<string, () => string>> = {
   'virtual:tidemark-palette.css'  : paletteCss,
   'virtual:tidemark-recorder.css' : recorderSheet
 }
 
-const resolved = (id: string): string => `\0${id}`
-
-export interface Stylesheets {
-  load      : (id: string) => string | undefined
-  name      : string
-  resolveId : (id: string) => string | undefined
+export function recorderSheet(): string {
+  return themedCss()
 }
+
+const resolved = (id: string): string => `\0${id}`
 
 /**
  * Serves each generated stylesheet as a virtual module, so it joins the

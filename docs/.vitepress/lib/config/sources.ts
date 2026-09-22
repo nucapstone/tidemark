@@ -1,12 +1,7 @@
 import { FOCUSES, type Focus } from '../shared/paint.ts'
 import { pageRoute }           from '../shared/routes.ts'
 
-/** One of the four places an error enters, and the page that takes it in full. */
-export interface Source {
-  page  : string
-  says  : string
-  title : string
-}
+export const ALL_SOURCES = 'errors'
 
 /**
  * The four sources, keyed by the same names the drawing numbers its pips with,
@@ -32,13 +27,17 @@ const SAID: Readonly<Record<Focus, Omit<Source, 'page'>>> = {
   }
 }
 
-export const ALL_SOURCES = 'errors'
-
 export const SOURCES: readonly Source[] = FOCUSES.map(focus => ({
   page  : pageRoute('related-work', focus),
   says  : SAID[focus].says,
   title : SAID[focus].title
 }))
+
+export interface Source {
+  page  : string
+  says  : string
+  title : string
+}
 
 /**
  * The sources other than the one a page takes in full, which is the rail that

@@ -1,6 +1,6 @@
 import { type GeoGeometryObjects, type GeoPermissibleObjects, geoBounds, geoMercator, geoPath } from 'd3-geo'
 
-import { of }        from './paint.ts'
+import { of } from './paint.ts'
 import coastline     from './coastline.json' with { type: 'json' }
 import * as recorder from './recorder.ts'
 import * as gauges   from './stations.ts'
@@ -13,6 +13,21 @@ export interface Chart {
   width  : number
 }
 
+export interface Mapping {
+  place : (station: Pick<gauges.Station, 'latitude' | 'longitude'>) => svg.Point
+  trace : (shape: GeoPermissibleObjects) => string
+}
+
+interface Placed {
+  drawn  : svg.Point
+  site   : readonly gauges.Station[]
+  stands : svg.Point
+}
+
+// The plate takes the shape the gauges themselves cover, so they fill it rather
+// than crowding a band across its middle.
+export const CHART: Chart = { height: 494, inset: 14, margin: 26, width: 720 }
+
 /**
  * Maine's shore, in degrees, as one ring for the mainland and one for each
  * island, taken from the cartographic boundary the United States Census Bureau
@@ -24,11 +39,13 @@ export interface Chart {
  */
 export const COASTLINE: readonly (readonly svg.Point[])[] = coastline as unknown as svg.Point[][]
 
-// The plate takes the shape the gauges themselves cover, so they fill it rather
-// than crowding a band across its middle.
-export const CHART: Chart = { height: 494, inset: 14, margin: 26, width: 720 }
-
-const PLATE = 'tm-coast-plate'
+/**
+ * How near two pins may fall before the map draws them apart, which is the
+ * width of the mark a pin carries, since below it one mark covers the other.
+ */
+const CROWDED = 8
+const FANNED  = 10
+const PLATE   = 'tm-coast-plate'
 
 /**
  * Where the gauges spread, in degrees, which is what the map is scaled to
@@ -66,20 +83,6 @@ const marked = (kind: gauges.Mark): string =>
 const kindOf = (site: readonly gauges.Station[]): gauges.Mark => {
   if (site.some(one => one.retired)) return 'retired'
   return site[0]!.anchor ? 'anchor' : 'target'
-}
-
-/**
- * How near two pins may fall before the map draws them apart, which is the
- * width of the mark a pin carries, since below it one mark covers the other.
- */
-const CROWDED = 8
-
-const FANNED = 10
-
-interface Placed {
-  drawn  : svg.Point
-  site   : readonly gauges.Station[]
-  stands : svg.Point
 }
 
 function crowds(at: readonly svg.Point[]): number[][] {
@@ -156,7 +159,6 @@ function pin({ drawn, site, stands }: Placed): string {
   ])
 }
 
-/** Every whole degree between two bounds, which is what the plate is ruled in. */
 const whole = (from: number, to: number): number[] => svg.range(Math.ceil(from), Math.floor(to), 1)
 
 /**
@@ -226,11 +228,6 @@ export const keyMark = (mark: gauges.Mark): string => svg.el('svg', {
   svg.el('circle', { class: 'tm-pin-seat', cx: 9, cy: 9, r: 7.5 }),
   stand(mark, [9, 9])
 ])
-
-export interface Mapping {
-  place : (station: Pick<gauges.Station, 'latitude' | 'longitude'>) => svg.Point
-  trace : (shape: GeoPermissibleObjects) => string
-}
 
 /**
  * Places a gauge on the plate, and traces a shape through the same projection. The map is conformal, so every bearing between

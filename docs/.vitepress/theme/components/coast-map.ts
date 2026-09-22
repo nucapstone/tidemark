@@ -1,4 +1,4 @@
-import { useTimeoutFn } from '@vueuse/core'
+import { useTimeoutFn }                                            from '@vueuse/core'
 import { type Ref, Teleport, type VNode, defineComponent, h, ref } from 'vue'
 
 import * as coast               from '../../lib/shared/coast.ts'
@@ -80,7 +80,6 @@ const card = (
 const degrees = (station: gauges.Station): string =>
   `${Math.abs(station.latitude).toFixed(4)}° N, ${Math.abs(station.longitude).toFixed(4)}° W`
 
-/** What the catalog says about this gauge's own vertical reference. */
 const standing = (station: gauges.Station): string => gauges.STANDING[station.anchor ? 'anchor' : 'target']
 
 /**

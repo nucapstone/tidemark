@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 
-import { heroStrip }  from '../../lib/shared/hero.ts'
+import { heroStrip }                     from '../../lib/shared/hero.ts'
 import { type Frame, frameAt, readings } from '../../lib/shared/strip.ts'
-import { fmt }        from '../../lib/shared/svg.ts'
-import { painting }   from '../../theme/components/marquee.ts'
+import { fmt }                           from '../../lib/shared/svg.ts'
+import { painting }                      from '../../theme/components/marquee.ts'
 
 /**
  * The strip as the page draws it, painted at one frame, so every mark a test

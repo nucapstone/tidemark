@@ -1,7 +1,7 @@
 import { wcagContrast }         from 'culori'
 import { describe, expect, it } from 'vitest'
 
-import { PALETTE }       from '../../lib/shared/palette.ts'
+import { PALETTE } from '../../lib/shared/palette.ts'
 import {
   coastSection,
   errorFrame,
@@ -15,10 +15,16 @@ import {
   standalone,
   themedCss
 } from '../../lib/shared/paint.ts'
-import { BEAM, swath }                   from '../../lib/shared/marks.ts'
-import { CHAIN, PLATE, SECTION, swell }  from '../../lib/shared/recorder.ts'
-import { type Box, viewBox }             from '../../lib/shared/svg.ts'
-import { declaredFor, readsIn }          from '../common/sheet.ts'
+import { BEAM, swath }                  from '../../lib/shared/marks.ts'
+import { CHAIN, PLATE, SECTION, swell } from '../../lib/shared/recorder.ts'
+import { type Box, viewBox }            from '../../lib/shared/svg.ts'
+import { declaredFor, readsIn }         from '../common/sheet.ts'
+
+// A shape inside a group the drawing translates carries coordinates local to that group,
+// which is why the plain `x` and `y` a rect takes are left out rather than read against
+// the plate. Every attribute below is written in the plate's own coordinates.
+const ACROSS = ['cx', 'x1', 'x2']
+const DOWN   = ['cy', 'y1', 'y2']
 
 const DRAWINGS = {
   chain   : measurementChain,
@@ -27,7 +33,6 @@ const DRAWINGS = {
   ...Object.fromEntries(FOCUSES.map(focus => [`frame-${focus}`, () => errorFrame(focus)]))
 }
 
-/** The grounds a drawing is set on, light then dark, which every mark has to hold against. */
 const GROUNDS = [
   { ground: PALETTE['ground-lift'], scheme: 'light' },
   { ground: PALETTE['dark-lift'],   scheme: 'dark'  }
@@ -37,18 +42,11 @@ const NON_TEXT = 3
 
 const water = (): number => 300
 
-/** Whether one coordinate falls outside its side of the box, allowing a unit for a stroke's own width. */
 const beyond = (value: number, low: number, span: number): boolean =>
   value < low - 1 || value > low + span + 1
 
 const outside = ([x, y]: [number, number], [left, top, across, down]: Box): boolean =>
   beyond(x, left, across) || beyond(y, top, down)
-
-// A shape inside a group the drawing translates carries coordinates local to that group,
-// which is why the plain `x` and `y` a rect takes are left out rather than read against
-// the plate. Every attribute below is written in the plate's own coordinates.
-const ACROSS = ['cx', 'x1', 'x2']
-const DOWN   = ['cy', 'y1', 'y2']
 
 /**
  * Every coordinate of one kind a drawing sets that its box does not reach,

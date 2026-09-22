@@ -3,7 +3,17 @@ import * as paint    from './paint.ts'
 import * as recorder from './recorder.ts'
 import * as svg      from './svg.ts'
 
-const RISE = 56
+type Crop = svg.Box
+
+/**
+ * The shape every framed detail takes, and the closest any of them is cut. One
+ * shape across the four reads as four details of one drawing rather than as
+ * four drawings, and the limit keeps a source whose marks cover little ground
+ * from magnifying the paper past what those marks can carry.
+ */
+const FRAME  = { closest: 2.4, shape: 16 / 9 }
+const MARGIN = 26
+const RISE   = 56
 
 const role = (name: paint.Focus) => ({ 'data-role': name })
 
@@ -56,18 +66,6 @@ const pins = (coast: recorder.Coast, near: number): Record<paint.Focus, readonly
   satellite : [[444, 318], [470, 318]],
   water     : [[(near + coast.sensor) / 2, 318], [(near + coast.sensor) / 2, 292]]
 })
-
-type Crop = svg.Box
-
-const MARGIN = 26
-
-/**
- * The shape every framed detail takes, and the closest any of them is cut. One
- * shape across the four reads as four details of one drawing rather than as
- * four drawings, and the limit keeps a source whose marks cover little ground
- * from magnifying the paper past what those marks can carry.
- */
-const FRAME = { closest: 2.4, shape: 16 / 9 }
 
 /**
  * The ground each source's own marks cover, which is what its frame is cut

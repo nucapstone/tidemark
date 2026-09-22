@@ -1,9 +1,9 @@
-import { useTimeoutFn } from '@vueuse/core'
-import { withBase }     from 'vitepress'
+import { useTimeoutFn }                                                      from '@vueuse/core'
+import { withBase }                                                          from 'vitepress'
 import { type Ref, Teleport, type VNode, computed, defineComponent, h, ref } from 'vue'
 
 import { type Entry, GLOSSARY } from '../../lib/glossary/entries.ts'
-import { placement, type Seat } from '../../lib/shared/seating.ts'
+import { type Seat, placement } from '../../lib/shared/seating.ts'
 
 const SHUT = 260
 let minted = 0

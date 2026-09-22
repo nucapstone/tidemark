@@ -7,8 +7,7 @@ import { phrases }  from '../../lib/glossary/phrases.ts'
 import { pagesDir } from '../../lib/shared/paths.ts'
 
 const entries = Object.entries(GLOSSARY)
-
-const pages = pagesDir(import.meta.url)
+const pages   = pagesDir(import.meta.url)
 
 describe('every entry', () => {
   it.each(entries)('%s says what the word means in a full sentence', (_, entry) => {

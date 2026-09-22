@@ -20,7 +20,6 @@ export interface Piece {
   type     : string
 }
 
-/** How markdown-it hands a rule the constructor for the tokens it mints. */
 export type Mint<T> = new (type: string, tag: string, nesting: 0 | 1 | -1) => T
 
 export const KEEP = null

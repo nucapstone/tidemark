@@ -5,16 +5,12 @@ import { OVER, WASH }             from '../../lib/shared/analysis-plate.ts'
 import { AnalysisGraph, light }   from '../../theme/components/analysis-graph.ts'
 import { mounted, test, through } from '../common/mounting.ts'
 
-/** One mark on the drawing, which the lighting reads and writes through its dataset. */
-type Marked = { dataset: Record<string, string | undefined> }
-
-/** The step the shipped graph gets from outside itself, which several checks hold. */
-const ROOT = analysis.STEPS.find(step => step.reads.length === 0)!.name
-
-/** A step reading another, which is what proves a run is held only at both ends. */
 const LEAF = analysis.STEPS.find(step => step.reads.length > 0)!.name
 
-/** The drawing as the lighting reads it, with no browser behind it to hold one. */
+const ROOT = analysis.STEPS.find(step => step.reads.length === 0)!.name
+
+type Marked = { dataset: Record<string, string | undefined> }
+
 function plated(steps: readonly analysis.Step[] = analysis.STEPS): {
   drawn: SVGSVGElement, runs: Marked[], steps: Marked[], washed: () => string[]
 } {
@@ -34,11 +30,9 @@ function plated(steps: readonly analysis.Step[] = analysis.STEPS): {
   }
 }
 
-/** Every run the lighting held, named by the pair it joins. */
 const heldRuns = (runs: Marked[]): string[] =>
   runs.filter(run => run.dataset.near === '1').map(run => `${run.dataset.from}>${run.dataset.to}`)
 
-/** Every run whose two ends both stand inside the lit set, which is what should be held. */
 const touching = (runs: Marked[], lit: ReadonlySet<string>): string[] =>
   runs.filter(run => lit.has(run.dataset.from!))
     .filter(run => lit.has(run.dataset.to!))
@@ -50,7 +44,6 @@ const heldBy = (steps: Marked[]): string[] =>
 const nearBy = (steps: Marked[]): string[] =>
   steps.filter(step => step.dataset.near === '1').map(step => step.dataset.step!)
 
-/** Drives a pointer onto whatever `target` stands for, twice, and counts the renders. */
 const twice = (target: unknown): number => {
   const map   = mounted(AnalysisGraph, {}, {})
   const plate = through(map.draw()).find(node =>
@@ -61,10 +54,8 @@ const twice = (target: unknown): number => {
   return through(map.draw()).length
 }
 
-/** A fresh render of the whole component, which the key and the pointer both read. */
 const rendered = () => mounted(AnalysisGraph, {}, {}).draw()
 
-/** Every name the key carries, which is one per mark the drawing actually uses. */
 const named = (): string[] => through(rendered())
   .filter(node => (node.props?.class as string | undefined) === 'tm-dag-key-name')
   .map(node => node.children as unknown as string)

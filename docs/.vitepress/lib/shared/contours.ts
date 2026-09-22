@@ -16,12 +16,8 @@ export interface View {
   scrollY               : number
 }
 
+const BASE                  = 0.59
 export const DEPTHS: Depths = { height: 420, lines: 5, span: 1200, step: 10 }
-
-const BASE = 0.59
-
-/** How many windows of scrolling open the set as far apart as it goes. */
-const RUN = 1.6
 
 /**
  * The three runs that add up to one water surface. No two share a length or a
@@ -35,6 +31,7 @@ const RIPPLES = [
 ] as const
 
 const REACH = RIPPLES.reduce((sum, ripple) => sum + ripple.height, 0)
+const RUN = 1.6
 
 /** Milliseconds the water takes to make one turn. */
 const TURN = 24_000

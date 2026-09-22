@@ -6,8 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { FIGURES }  from '../../lib/config/figures.ts'
 import { pagesDir } from '../../lib/shared/paths.ts'
 
-const pages = pagesDir(import.meta.url)
-
+const pages   = pagesDir(import.meta.url)
 const sources = fs
   .readdirSync(pages, { encoding: 'utf8', recursive: true })
   .filter(name => name.endsWith('.md'))

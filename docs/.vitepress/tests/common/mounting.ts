@@ -1,7 +1,6 @@
 import { test as base, vi }    from 'vitest'
 import { type VNode, isVNode } from 'vue'
 
-/** What a render returns, since a component with no instance is driven through its setup. */
 export type Rendered = VNode & { children: unknown[], props: Record<string, unknown> }
 
 /**
@@ -27,7 +26,6 @@ export function mounted<P, C>(
   }
 }
 
-/** Everything a render put on the page, flattened, so a node is found wherever it sits. */
 export function through(node: unknown, found: Rendered[] = []): Rendered[] {
   if (Array.isArray(node)) for (const child of node) through(child, found)
   else if (isVNode(node)) {

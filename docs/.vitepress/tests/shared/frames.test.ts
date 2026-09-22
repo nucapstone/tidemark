@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { driving }        from '../../lib/shared/frames.ts'
-import { SEA }            from '../../lib/shared/recorder.ts'
-import type { Frame }     from '../../lib/shared/strip.ts'
-import { range }          from '../../lib/shared/svg.ts'
+import { driving }    from '../../lib/shared/frames.ts'
+import { SEA }        from '../../lib/shared/recorder.ts'
+import type { Frame } from '../../lib/shared/strip.ts'
+import { range }      from '../../lib/shared/svg.ts'
 
 function ticking(): {
   cancelled : number[]

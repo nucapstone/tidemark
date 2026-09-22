@@ -1,18 +1,20 @@
 import { of }   from './paint.ts'
 import * as svg from './svg.ts'
 
-/** How far the satellite's pair of swaths opens, and how wide the gap at nadir runs. */
 export interface Swath {
   nadir : number
   reach : number
 }
 
 export const BEAM: Swath = { nadir: 34, reach: 86 }
+export const CROWN       = 16
 
-/** How far under the craft the beam starts, which keeps it clear of the body and the mast. */
-export const CROWN = 16
+export const beamWash = (crown: number, level: number): string =>
+  svg.el('linearGradient', { gradientUnits: 'userSpaceOnUse', id: 'tr-beam', x1: 0, x2: 0, y1: svg.fmt(crown), y2: svg.fmt(level) }, [
+    svg.el('stop', { class: of('beam-stop'), offset: 0, 'stop-opacity': 0 }),
+    svg.el('stop', { class: of('beam-stop'), offset: 1, 'stop-opacity': 0.22 })
+  ])
 
-/** The satellite by the shape it is known for, a mast with a reflector at each end. */
 export const craft = ([x, y]: svg.Point): string =>
   svg.el('g', { class: of('craft'), transform: `translate(${svg.fmt(x)} ${svg.fmt(y)})` }, [
     svg.el('path', { d: 'M-56 0 H56' }),
@@ -35,54 +37,6 @@ export function dimension(x: number, from: number, to: number, known = true): st
     head(from, -1)
   ]
 }
-
-/**
- * The two stretches a swath pair lands on, either side of the gap at nadir that
- * the altimeter riding the track covers.
- *
- * Args:
- *   apex  : Where the track stands.
- *   spec  : How wide the pair opens and how far the gap at nadir runs.
- *   limit : The furthest a swath reaches, for a shore that cuts one short.
- */
-export const reaches = (apex: number, spec: Swath, limit = Infinity): [number, number][] => [
-  [apex - spec.nadir - spec.reach, apex - spec.nadir],
-  [apex + spec.nadir, Math.min(apex + spec.nadir + spec.reach, limit)]
-]
-
-/**
- * One swath's outline beside the stretch of surface it lands on, so a drawing
- * that moves the pair every frame and one that draws it once read the same
- * shape from here.
- *
- * Args:
- *   apex  : Where the track stands.
- *   crown : The height the beam leaves, a fixed drop under the craft.
- *   span  : The stretch this swath lands on.
- *   sea   : The water's height at a place.
- *   side  : Which of the pair this is, as -1 to the left or 1 to the right.
- */
-export function swathOf(
-  apex  : number,
-  crown : number,
-  [from, to]: readonly [number, number],
-  sea   : (x: number) => number,
-  side  : number
-): { edge: svg.Point[], wedge: string } {
-  const edge = svg.range(from, to, 4).map(x => [x, sea(x)] as svg.Point)
-  return {
-    edge,
-    wedge : `M${svg.fmt(apex + side * 4)} ${svg.fmt(crown)} L${svg.fmt(from)} `
-          + `${svg.fmt(sea(from))} ${svg.trail(edge).replace('M', 'L')} Z`
-  }
-}
-
-/** The wash the swaths are painted through, which a class cannot carry. */
-export const beamWash = (crown: number, level: number): string =>
-  svg.el('linearGradient', { gradientUnits: 'userSpaceOnUse', id: 'tr-beam', x1: 0, x2: 0, y1: svg.fmt(crown), y2: svg.fmt(level) }, [
-    svg.el('stop', { class: of('beam-stop'), offset: 0, 'stop-opacity': 0 }),
-    svg.el('stop', { class: of('beam-stop'), offset: 1, 'stop-opacity': 0.22 })
-  ])
 
 /**
  * The sensor on its pier and the cone it reads down through, the one solid
@@ -145,6 +99,20 @@ export function pip(number: number, [x, y]: svg.Point, [toX, toY]: svg.Point, sh
 }
 
 /**
+ * The two stretches a swath pair lands on, either side of the gap at nadir that
+ * the altimeter riding the track covers.
+ *
+ * Args:
+ *   apex  : Where the track stands.
+ *   spec  : How wide the pair opens and how far the gap at nadir runs.
+ *   limit : The furthest a swath reaches, for a shore that cuts one short.
+ */
+export const reaches = (apex: number, spec: Swath, limit = Infinity): [number, number][] => [
+  [apex - spec.nadir - spec.reach, apex - spec.nadir],
+  [apex + spec.nadir, Math.min(apex + spec.nadir + spec.reach, limit)]
+]
+
+/**
  * The two swaths the satellite reads through, opening from just under the craft
  * onto the water with the gap at nadir between them, and the strip each one
  * lands on picked out along the surface. Every drawing carrying a satellite
@@ -170,4 +138,31 @@ export function swath(at: svg.Point, sea: (x: number) => number, spec: Swath, li
       ]
     })
   ]
+}
+
+/**
+ * One swath's outline beside the stretch of surface it lands on, so a drawing
+ * that moves the pair every frame and one that draws it once read the same
+ * shape from here.
+ *
+ * Args:
+ *   apex  : Where the track stands.
+ *   crown : The height the beam leaves, a fixed drop under the craft.
+ *   span  : The stretch this swath lands on.
+ *   sea   : The water's height at a place.
+ *   side  : Which of the pair this is, as -1 to the left or 1 to the right.
+ */
+export function swathOf(
+  apex  : number,
+  crown : number,
+  [from, to]: readonly [number, number],
+  sea   : (x: number) => number,
+  side  : number
+): { edge: svg.Point[], wedge: string } {
+  const edge = svg.range(from, to, 4).map(x => [x, sea(x)] as svg.Point)
+  return {
+    edge,
+    wedge : `M${svg.fmt(apex + side * 4)} ${svg.fmt(crown)} L${svg.fmt(from)} `
+          + `${svg.fmt(sea(from))} ${svg.trail(edge).replace('M', 'L')} Z`
+  }
 }

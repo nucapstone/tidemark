@@ -7,7 +7,6 @@ import {
   transform
 } from 'lightningcss'
 
-/** One thing a rule sets, under the name it sets rather than the kind the parser filed it as. */
 export interface Declared {
   name    : string
   percent : number | undefined
@@ -79,14 +78,11 @@ function declaredBy(setting: Declaration): Declared {
   }
 }
 
-export const classesIn = (css: string): Set<string> =>
-  new Set(styled(css).flatMap(rule => rule.selectors.flatMap(classesOf)))
-
 export const attributesIn = (css: string): Matched[] =>
   styled(css).flatMap(rule => rule.selectors.flatMap(matchedBy))
 
-export const readsIn = (css: string): Set<string> =>
-  new Set(styled(css).flatMap(rule => settingsIn(rule).flatMap(setting => declaredBy(setting).reads)))
+export const classesIn = (css: string): Set<string> =>
+  new Set(styled(css).flatMap(rule => rule.selectors.flatMap(classesOf)))
 
 /**
  * What the rules naming every one of `names` set, by the name each declaration
@@ -107,3 +103,6 @@ export const declaredFor = (css: string, ...names: string[]): Record<string, Dec
       const declared = declaredBy(setting)
       return [declared.name, declared]
     }))
+
+export const readsIn = (css: string): Set<string> =>
+  new Set(styled(css).flatMap(rule => settingsIn(rule).flatMap(setting => declaredBy(setting).reads)))

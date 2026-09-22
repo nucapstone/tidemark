@@ -3,9 +3,8 @@ import type { MarkdownRenderer } from 'vitepress'
 import { SITE_TITLE } from '../shared/constants.ts'
 import * as tokens    from './tokens.ts'
 
+const MENTION          = tokens.bounded(SITE_TITLE)
 export const NAME_MARK = 'tm-name'
-
-const MENTION = tokens.bounded(SITE_TITLE)
 
 /**
  * Paints the project's name wherever a page writes it out in its own prose,

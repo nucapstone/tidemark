@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { heroStrip } from '../../lib/shared/hero.ts'
-import { SEA, passesAt, surfaceAt, sweptTo } from '../../lib/shared/recorder.ts'
+import { heroStrip }                                   from '../../lib/shared/hero.ts'
+import { SEA, passesAt, surfaceAt, sweptTo }           from '../../lib/shared/recorder.ts'
 import { type Frame, type Reading, frameAt, readings } from '../../lib/shared/strip.ts'
-import { range } from '../../lib/shared/svg.ts'
+import { range }                                       from '../../lib/shared/svg.ts'
 
 const swingAcross = (from: number, to: number): number => {
   const heights = range(from, to, 8).flatMap(x => range(0, 6, 0.5).map(time => surfaceAt(x, time)))
