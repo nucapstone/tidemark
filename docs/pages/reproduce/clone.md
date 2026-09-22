@@ -50,6 +50,10 @@ Fetching SWOT passes needs a NASA Earthdata login, which [`earthaccess`](https:/
 2. The `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair
 3. The `urs.earthdata.nasa.gov` entry in `~/.netrc`
 
+Everyone working on the project registers their own account rather than sharing one, because Earthdata allows two valid tokens at a time and answers a request for one by returning an existing token rather than issuing another, so a single account across a team would hand the same two tokens back and forth. No workflow holds a login either, which is why no CI row runs the checks that need one.
+
+Any of the three reaches the data. A login from the `urs.earthdata.nasa.gov` entry and a bearer token on its own both read a SWOT granule from `archive.swot.podaac.earthdata.nasa.gov`, each through one redirect, and the `Authorization` header does not survive that redirect in either case, because the request that authorizes is the first one and the address it redirects to needs no header. Accepting a EULA and authorizing an application are separate consents Earthdata keeps, and neither stands between this login and this product.
+
 After creating the account, log in once:
 
 ```bash
