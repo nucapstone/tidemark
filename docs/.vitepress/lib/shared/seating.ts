@@ -1,3 +1,5 @@
+import { clamp } from './svg.ts'
+
 export interface Rect {
   bottom : number
   height : number
@@ -20,9 +22,6 @@ export interface Seat {
 const EDGE = 12
 const GAP  = 8
 
-const held = (value: number, low: number, high: number): number =>
-  Math.min(Math.max(value, low), Math.max(low, high))
-
 /**
  * Seats a panel under the mark it belongs to, or over that mark where the room
  * below runs out, and holds it inside the window on both axes so nothing opens
@@ -43,11 +42,11 @@ export function placement(mark: Rect, panel: Rect, room: Room): Seat {
 
   return {
     above,
-    left : held(mark.left + mark.width / 2 - panel.width / 2, EDGE, room.width - panel.width - EDGE),
-    top  : held(
+    left : clamp(mark.left + mark.width / 2 - panel.width / 2, EDGE, Math.max(EDGE, room.width - panel.width - EDGE)),
+    top  : clamp(
       above ? mark.top - panel.height - GAP : mark.bottom + GAP,
       EDGE,
-      room.height - panel.height - EDGE
+      Math.max(EDGE, room.height - panel.height - EDGE)
     )
   }
 }

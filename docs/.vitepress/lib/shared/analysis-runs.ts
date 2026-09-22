@@ -170,7 +170,7 @@ function clear(
       .forEach(held => blocked.push([held.x - keep, held.x + keep]))
 
     const best = freeSpans(plan, blocked, room.least)
-      .map(([lo, hi]) => Math.min(Math.max(want, lo + room.reach), hi - room.reach))
+      .map(([lo, hi]) => svg.clamp(want, lo + room.reach, hi - room.reach))
       .toSorted((one, two) => Math.abs(one - want) - Math.abs(two - want))
       .at(0)
 

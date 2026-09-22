@@ -6,6 +6,10 @@ type Value = number | string
 
 const ESCAPES: Record<string, string> = { '"': '&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }
 
+export function clamp(value: number, low = 0, high = 1): number {
+  return Math.min(Math.max(value, low), high)
+}
+
 /**
  * Turns the corners of a path with a small arc, so an angle reads as one taken
  * deliberately. A corner with no room for an arc on either leg stays sharp.

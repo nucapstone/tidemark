@@ -99,8 +99,8 @@ const held = ([left, top, across, down]: Crop, spec: recorder.Plate): Crop => {
   const fit          = Math.min(1, spec.width / across, spec.height / down)
   const [wide, tall] = [across * fit, down * fit]
   return [
-    Math.min(Math.max(left, 0), spec.width - wide),
-    Math.min(Math.max(top, 0), spec.height - tall),
+    svg.clamp(left, 0, spec.width - wide),
+    svg.clamp(top, 0, spec.height - tall),
     wide,
     tall
   ]

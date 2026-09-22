@@ -1,4 +1,4 @@
-import { fmt, range } from './svg.ts'
+import { clamp, fmt, range } from './svg.ts'
 
 export interface Depths {
   height : number
@@ -63,7 +63,7 @@ const surfaceAt = (fraction: number, phase: number, stretch: number): number =>
  */
 export function contourAt(index: number, travel: number, roll: number, spec: Depths = DEPTHS): string {
   const turn  = roll * Math.PI * 2
-  const open  = Math.min(1, Math.max(0, travel) / RUN)
+  const open  = clamp(travel / RUN)
   const apart = (index - (spec.lines - 1) / 2) * (30 + 14 * open)
   const swell = 30 - index * 1.3 + 6 * Math.sin(turn + index * 0.4)
   const drift = 9 * Math.sin(turn * 0.7 + index * 0.3)
