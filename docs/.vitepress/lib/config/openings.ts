@@ -4,7 +4,7 @@ import { FOCUSES }     from '../shared/paint.ts'
 import { sectionPage } from '../shared/routes.ts'
 
 /** The drawings a page may carry, each drawn by the theme rather than written into the page. */
-export const OPENINGS = ['two-ways', 'identity', 'coast', 'sources'] as const
+export const OPENINGS = ['two-ways', 'identity', 'coast', 'graph', 'sources'] as const
 
 export type Opening = (typeof OPENINGS)[number]
 

@@ -64,7 +64,7 @@ The task prompts for a username and password when none of the three is set. The 
 
 What is typed is checked against Earthdata before anything reaches disk, after which the task writes the `urs.earthdata.nasa.gov` entry itself and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt. It then prints the account it logged in as beside the day that login's token expires and how many days remain, closing on what a reader of that source can do once a week or less is left, which is this project's own threshold rather than one Earthdata sets.
 
-Where a login cannot be saved, the task names the source it was reading and what to do about it:
+Every way the login can fail ends on a single line naming what went wrong, beside the task that saves a new login and the page a free account is registered on, rather than on a stack trace:
 
 | **What Happened** | **What the Task Does** |
 |---|---|
@@ -73,7 +73,9 @@ Where a login cannot be saved, the task names the source it was reading and what
 | Earthdata rejects the login typed at the prompt | *Says so and leaves every file as it was* |
 | The typed password holds a space or a backslash | *Restores `~/.netrc`, since no entry can carry either one, and says to set `EARTHDATA_TOKEN` instead* |
 | `~/.netrc` holds a line the standard library cannot read | *Names the file and the line it broke on, before asking for anything* |
-| The token in `EARTHDATA_TOKEN` has expired, carries no expiry, or does not decode | *Names the reason, and offers a new token or unsetting the variable to fall back on `~/.netrc`* |
+| The token in `EARTHDATA_TOKEN` has expired, does not decode, or carries no readable expiry | *Names the reason, and offers a new token or unsetting the variable to fall back on `~/.netrc`* |
+| Nothing answers the prompt, which is what happens where no terminal can | *Names the two variables that carry a login without one* |
+| Earthdata cannot be reached at all | *Names the kind of failure and points at the status page* |
 
 A token in `EARTHDATA_TOKEN` lasts **60 days** from when [Earthdata Login](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) issues it. A username and password never expire this way, because every login asks Earthdata for a token again, and Earthdata allows two valid tokens at a time.
 
@@ -86,7 +88,7 @@ Each source's files sit in their own directory under `data/`, which git ignores,
 | SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | `data/swot/` | *A fetch, with the login above* |
 | The [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | `data/gauges/` | *A fetch from the public [ERDDAP](https://data.neracoos.org/erddap/)* |
 | NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | `data/coops/` | *A fetch from the public API* |
-| The station catalog | `src/tidemark/gauges/stations.csv` | *Shipped in the package, as [Inside the Station Catalog](../sources/stations.md) explains* |
+| The station catalog | `src/tidemark/gauges/stations.parquet` | *Shipped in the package, as [Inside the Station Catalog](../sources/stations.md) explains* |
 | The stakeholder | `data/provided/` | *Requested from the authors and placed by hand* |
 
 - Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas a changed request empties the directory before the fetch writes.
