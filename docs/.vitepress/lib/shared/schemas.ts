@@ -19,8 +19,40 @@ export interface Chart {
   width   : number
 }
 
+/**
+ * The lengths the chain stacks, where `apart` is how far the dashed sum stands
+ * outboard of the two it adds up, and `letter` how far each name sits beside
+ * its length.
+ */
+export interface Chain extends Plate {
+  apart  : number
+  column : number
+  datum  : number
+  deck   : number
+  letter : number
+  orbit  : readonly [x: number, y: number]
+  sensor : number
+  shore  : number
+  swell  : { height: number, length: number }
+  water  : number
+}
+
+/**
+ * Where the section's callouts stand, meaning the height of the rule over the
+ * pier's known length, where the satellite's height is taken, how far
+ * outboard of the sensor its own height is dimensioned, and the one leader
+ * length every numbered pin keeps.
+ */
+interface Callout {
+  lead    : number
+  rule    : number
+  sample  : number
+  witness : number
+}
+
 export interface Coast extends Swath {
   apex      : number
+  callout   : Callout
   datum     : number
   deck      : number
   offshore  : number
@@ -92,6 +124,7 @@ export interface Plate {
   height : number
   inset  : number
   ladder : readonly { every: number, mark: Mark, reach: number }[]
+  staff  : { top: number, x: number }
   width  : number
 }
 
@@ -170,6 +203,7 @@ export const CHART: Chart = { crowded: 8, fanned: 10, height: 494, inset: 14, ma
 
 export const COAST: Coast = {
   apex      : 330,
+  callout   : { lead: 40, rule: 290, sample: 470, witness: 96 },
   datum     : 370,
   deck      : 200,
   nadir     : 50,
@@ -229,10 +263,26 @@ export const PLATE: Plate = {
     { every: 50,  mark: 'tick-mid', reach: 7  },
     { every: 100, mark: 'tick-top', reach: 11 }
   ],
+  staff  : { top: 40, x: 36 },
   width  : 960
 }
 
-export const CHAIN: Plate = { ...PLATE, height: 660, width: 600 }
+export const CHAIN: Chain = {
+  ...PLATE,
+  apart  : 44,
+  column : 506,
+  datum  : 600,
+  deck   : 240,
+  height : 660,
+  letter : 24,
+  orbit  : [250, 60],
+  sensor : 390,
+  shore  : 50,
+  staff  : { top: 40, x: 28 },
+  swell  : { height: 4, length: 110 },
+  water  : 380,
+  width  : 600
+}
 
 export const SEA: Sea = {
   grow     : 0.5,

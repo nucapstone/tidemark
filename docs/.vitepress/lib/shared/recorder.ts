@@ -94,10 +94,10 @@ export function shoreline(coast: Coast = COAST): svg.Point[] {
  */
 export const spacing = (sea: Sea = SEA): number => (sea.sensor - sea.offset) / (sea.passes - 1)
 
-export function staff(x: number, top: number, zero: number, spec: Plate = PLATE): string[] {
+export function staff(zero: number, { ladder, staff: { top, x } }: Plate = PLATE): string[] {
   return [
     svg.el('path', { class: of('rail'), d: svg.plumb(x, top, zero + 26) }),
-    ...rungs(svg.range(0, zero - top, 10), spec.ladder, (step, picked) =>
+    ...rungs(svg.range(0, zero - top, 10), ladder, (step, picked) =>
       svg.ticks(picked.map(rise => zero - rise), x, step.reach, false))
   ]
 }
