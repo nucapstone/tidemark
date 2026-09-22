@@ -1,39 +1,21 @@
-import { describe, expect, vi } from 'vitest'
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, vi } from 'vitest'
 
+import { coastChart }                            from '../../lib/shared/coast.ts'
 import { KEY, STANDING, STATIONS, type Station } from '../../lib/shared/stations.ts'
 import { CoastMap }                              from '../../theme/components/coast-map.ts'
 import { type Rendered, mounted, test, through } from '../common/mounting.ts'
 
 const SHUT = 200
 
-interface Pin {
-  dataset         : { station: string }
-  marks           : Set<string>
-  removeAttribute : (name: string) => void
-  setAttribute    : (name: string) => void
-}
+beforeEach(() => { document.body.innerHTML = coastChart() })
 
-const pin = (station: string): Pin => {
-  const marks = new Set<string>()
-  return {
-    dataset         : { station },
-    marks,
-    removeAttribute : name => { marks.delete(name) },
-    setAttribute    : name => { marks.add(name) }
-  }
-}
+const pinOf = (station: string): SVGElement => document.querySelector(`[data-station="${station}"]`)!
 
-const over = (station: string): unknown => ({ target: { closest: () => pin(station) } })
+const over = (station: string): unknown => ({ target: pinOf(station).firstElementChild })
 
-const resting = (station: string): unknown => {
-  const one = pin(station)
-  return { target: { closest: () => one } }
-}
-
-const reaching = (station: string): { at: Pin, event: unknown } => {
-  const at = pin(station)
-  return { at, event: { target: { closest: () => at } } }
-}
+const reaching = (station: string): { at: SVGElement, event: unknown } =>
+  ({ at: pinOf(station), event: over(station) })
 
 const opened = (drawn: Rendered): Rendered | undefined =>
   through(drawn).find(node => (node.props?.class as string[] | undefined)?.includes('tm-station'))
@@ -152,7 +134,7 @@ describe('where a card sits', () => {
   // A pointer resting on one pin sends a move event per frame, and the card cannot change.
   test('does no further work while the pointer rests on the pin it already opened', () => {
     const map   = mounted(CoastMap, {}, {})
-    const event = resting(gauge('Apprenticeshop').station)
+    const event = over(gauge('Apprenticeshop').station)
     map.fire('onPointermove', event)
     map.fire('onPointermove', event)
     map.fire('onPointermove', event)
@@ -180,7 +162,7 @@ describe('following the pointer over the map', () => {
   test('leaves the card alone where a pointer falls on the plate but on no pin', () => {
     const map = mounted(CoastMap, {}, {})
     map.fire('onPointermove', over(gauge('Apprenticeshop').station))
-    map.fire('onPointermove', { target: { closest: () => null } })
+    map.fire('onPointermove', { target: document.body })
     expect(opened(map.draw())).toBeDefined()
   })
 
@@ -217,7 +199,7 @@ describe('marking the gauge whose card is open', () => {
     const map            = mounted(CoastMap, {}, {})
     const { at, event }  = reaching(gauge('Apprenticeshop').station)
     map.fire('onPointermove', event)
-    expect(at.marks.has('data-open')).toBe(true)
+    expect('open' in at.dataset).toBe(true)
   })
 
   test('carries the mark to the gauge a pointer moves on to, leaving one marked at a time', () => {
@@ -226,8 +208,8 @@ describe('marking the gauge whose card is open', () => {
     const next  = reaching(STATIONS.find(station => station.anchor)!.station)
     map.fire('onPointermove', first.event)
     map.fire('onPointermove', next.event)
-    expect(first.at.marks.has('data-open')).toBe(false)
-    expect(next.at.marks.has('data-open')).toBe(true)
+    expect('open' in first.at.dataset).toBe(false)
+    expect('open' in next.at.dataset).toBe(true)
   })
 
   test('clears the mark once the card closes, so no gauge is left standing open', () => {
@@ -236,7 +218,7 @@ describe('marking the gauge whose card is open', () => {
     map.fire('onPointermove', event)
     map.fire('onPointerleave')
     vi.advanceTimersByTime(SHUT + 1)
-    expect(at.marks.has('data-open')).toBe(false)
+    expect('open' in at.dataset).toBe(false)
   })
 })
 

@@ -1,6 +1,6 @@
-import { type Mark, of } from './paint.ts'
+import { type Mark, of }            from './paint.ts'
 import { ARROW, GAUGE, type Swath } from './schemas.ts'
-import * as svg              from './svg.ts'
+import * as svg                     from './svg.ts'
 
 const SENSOR = 'h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z'
 

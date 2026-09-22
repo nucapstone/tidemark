@@ -1,32 +1,26 @@
+// @vitest-environment happy-dom
 import { describe, expect } from 'vitest'
 
-import { OVER, WASH }             from '../../lib/shared/analysis-plate.ts'
-import * as analysis              from '../../lib/shared/analysis.ts'
-import { AnalysisGraph, light }   from '../../theme/components/analysis-graph.ts'
-import { mounted, test, through } from '../common/mounting.ts'
+import { OVER, WASH, analysisGraph } from '../../lib/shared/analysis-plate.ts'
+import * as analysis                 from '../../lib/shared/analysis.ts'
+import { AnalysisGraph, light }      from '../../theme/components/analysis-graph.ts'
+import { mounted, test, through }    from '../common/mounting.ts'
 
 const LEAF = analysis.STEPS.find(step => step.reads.length > 0)!.name
-
 const ROOT = analysis.STEPS.find(step => step.reads.length === 0)!.name
 
-type Marked = { dataset: Record<string, string | undefined> }
+type Marked = SVGElement
 
 function plated(steps: readonly analysis.Step[] = analysis.STEPS): {
   drawn: SVGSVGElement, runs: Marked[], steps: Marked[], washed: () => string[]
 } {
-  const marked = steps.map(step => ({ dataset: { step: step.name } }))
-  const ran    = analysis.edges(steps).map(run => ({ dataset: { from: run.from, to: run.to } }))
-  const panes  = { [OVER]: { innerHTML: '' }, [WASH]: { innerHTML: '' } }
-  const drawn  = {
-    dataset          : {} as Record<string, string | undefined>,
-    querySelector    : (selector: string) => panes[selector.slice(1) as keyof typeof panes],
-    querySelectorAll : (selector: string) => (selector === '[data-step]' ? marked : ran)
-  }
+  document.body.innerHTML = analysisGraph(analysis.laid(steps))
+  const drawn = document.body.querySelector('svg')!
   return {
-    drawn  : drawn as unknown as SVGSVGElement,
-    runs   : ran,
-    steps  : marked,
-    washed : () => [panes[WASH].innerHTML, panes[OVER].innerHTML]
+    drawn,
+    runs   : [...drawn.querySelectorAll<Marked>('.tm-dag-run')],
+    steps  : [...drawn.querySelectorAll<Marked>('[data-step]')],
+    washed : () => [WASH, OVER].map(pane => drawn.querySelector(`.${pane}`)!.innerHTML)
   }
 }
 

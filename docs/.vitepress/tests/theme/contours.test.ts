@@ -1,84 +1,56 @@
-import { afterEach, describe, expect, vi } from 'vitest'
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from 'vitest'
+import { createApp }                from 'vue'
 
-import { DEPTHS }                                from '../../lib/shared/schemas.ts'
-import { Contours }                              from '../../theme/components/contours.ts'
-import { type Rendered, mounted, test, through } from '../common/mounting.ts'
+import { DEPTHS }   from '../../lib/shared/schemas.ts'
+import { Contours } from '../../theme/components/contours.ts'
 
-/**
- * The work the component registers for mount time, captured rather than run,
- * since a component driven through its setup alone has no instance for Vue to
- * mount and `onMounted` would otherwise be dropped with a warning.
- */
-const hooks = vi.hoisted(() => ({
-  mounted   : undefined as (() => void) | undefined,
-  unmounted : undefined as (() => void) | undefined
-}))
+const mount = (reduced = false) => {
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: reduced } as MediaQueryList)
+  const frames   = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
+  const cancel   = vi.spyOn(window, 'cancelAnimationFrame')
+  const listen   = vi.spyOn(window, 'addEventListener')
+  const unlisten = vi.spyOn(window, 'removeEventListener')
+  const host     = document.createElement('div')
+  const app      = createApp(Contours)
+  app.mount(host)
 
-vi.mock('vue', async original => {
-  const vue = await original<typeof import('vue')>()
-  return {
-    ...vue,
-    onMounted   : (run: () => void) => { hooks.mounted = run },
-    onUnmounted : (run: () => void) => { hooks.unmounted = run }
-  }
-})
+  return { app, cancel, frames, host, listen, paths: [...host.querySelectorAll('path')], unlisten }
+}
 
-const window = (reduced: boolean) => ({
-  addEventListener      : vi.fn<(name: string, run: () => void, held?: object) => void>(),
-  cancelAnimationFrame  : vi.fn<(frame: number) => void>(),
-  innerHeight           : 800,
-  matchMedia            : () => ({ matches: reduced }),
-  removeEventListener   : vi.fn<(name: string, run: () => void) => void>(),
-  requestAnimationFrame : vi.fn<(run: (now: number) => void) => number>(),
-  scrollY               : 0
-})
-
-const drawn = (): Rendered => mounted(Contours, {}, {}).draw()
-
-const paths = (node: Rendered): Rendered[] => through(node).filter(one => one.type === 'path')
-
-afterEach(() => {
-  hooks.mounted = undefined
-  hooks.unmounted = undefined
-})
+const scrolling = (spy: { mock: { calls: unknown[][] } }): boolean => spy.mock.calls.some(([name]) => name === 'scroll')
 
 describe('the water at the foot of the splash', () => {
-  test('draws one line per contour the plate declares', () => {
-    expect(paths(drawn())).toHaveLength(DEPTHS.lines)
+  it('draws one line per contour the plate declares', () => {
+    expect(mount().paths).toHaveLength(DEPTHS.lines)
   })
 
   // The shallowest line keeps the project's own blue, and the rest fall back behind it.
-  test('picks the shallowest line out from the rest in the brand color', () => {
-    const [first, second] = paths(drawn())
-    expect(first!.props.stroke).toBe('var(--tm-toronto)')
-    expect(second!.props.stroke).toBe('var(--tm-toronto-pale)')
+  it('picks the shallowest line out from the rest in the brand color', () => {
+    const [first, second] = mount().paths
+    expect(first!.getAttribute('stroke')).toBe('var(--tm-toronto)')
+    expect(second!.getAttribute('stroke')).toBe('var(--tm-toronto-pale)')
   })
 
-  test('draws the resting frame before anything moves, so the water is there on first paint', () => {
-    expect(paths(drawn()).every(one => String(one.props.d).startsWith('M'))).toBe(true)
+  it('draws the resting frame before anything moves, so the water is there on first paint', () => {
+    expect(mount(true).paths.every(one => one.getAttribute('d')!.startsWith('M'))).toBe(true)
   })
 
   // The only difference between the two is whether the reader has asked for stillness.
-  test.each([
+  it.each([
     { reduced: true,  started: false },
     { reduced: false, started: true  }
   ])('starts a clock only where motion is welcome (reduced: $reduced)', ({ reduced, started }) => {
-    const view = window(reduced)
-    vi.stubGlobal('window', view)
-    drawn()
-    hooks.mounted!()
-    expect(view.requestAnimationFrame.mock.calls.length > 0).toBe(started)
-    expect(view.addEventListener.mock.calls.length > 0).toBe(started)
+    const { frames, listen } = mount(reduced)
+    expect(frames.mock.calls.length > 0).toBe(started)
+    expect(scrolling(listen)).toBe(started)
   })
 
   // A page left behind keeps no clock running, which a route change would otherwise leave ticking.
-  test('lets the clock and the scroll go once the page is left', () => {
-    const view = window(false)
-    vi.stubGlobal('window', view)
-    drawn()
-    hooks.mounted!()
-    hooks.unmounted!()
-    expect(view.removeEventListener).toHaveBeenCalledWith('scroll', expect.any(Function))
-    expect(view.cancelAnimationFrame).toHaveBeenCalled()
+  it('lets the clock and the scroll go once the page is left', () => {
+    const { app, cancel, unlisten } = mount()
+    app.unmount()
+    expect(scrolling(unlisten)).toBe(true)
+    expect(cancel).toHaveBeenCalled()
   })
 })
