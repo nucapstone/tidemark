@@ -42,9 +42,9 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 | `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, and the runtime dependencies |
 | `[project.scripts]` | `tidemark`, pointing at the cyclopts `App` in `tidemark.cli` |
 | `[project.urls]` | `Documentation`, `Homepage`, and `Repository`, the labels the [well-known project URLs](https://packaging.python.org/en/latest/specifications/well-known-project-urls/) specification normalizes |
-| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the total the `🌊 Pages` workflow publishes, `pyyaml` for the audit and its test, `rich` for the suite's console, and `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, every one of which a task or a workflow runs through `uv run` |
+| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the total the `🌊 Pages` workflow publishes, `pyyaml` for the audit and its test, and `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, every one of which a task or a workflow runs through `uv run` |
 | `[tool.coverage.report]` | `fail_under = 95`, the project gate `py:coverage` enforces, `precision = 2` so the gate compares the total to two decimals, and `show_missing` so a local run names the uncovered lines |
-| `[tool.coverage.run]` | Branch coverage over `.claude/hooks` and `src/tidemark`, with the data file under `.cache/coverage/` |
+| `[tool.coverage.run]` | Branch coverage over `.claude/drafts`, `.claude/hooks`, and `src/tidemark`, with the data file under `.cache/coverage/` |
 | `[tool.hatch.build.targets.sdist]` | `only-include` naming the tracked top-level paths, so the archive carries the package, the tests, the hooks the tests import, the tasks, and the workflows without the caches or `data/` from any working tree. Hatchling adds the readme, the license, `pyproject.toml`, and `.gitignore` on its own |
 | `[tool.hatch.build.targets.wheel]` | The package path, so the editable install finds a namespace package |
 | `[tool.prose]` and `[tool.prose.imports]` | The formatter's target version and the first-party package name |

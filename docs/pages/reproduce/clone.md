@@ -56,7 +56,15 @@ After creating the account, log in once:
 mise run data:login
 ```
 
-The task prompts for a username and password only when none of the three is set or Earthdata rejects the one it found. It saves what is typed to `~/.netrc`, so every later fetch authenticates without a prompt, and then prints the account it logged in as. A token in `EARTHDATA_TOKEN` lasts **60 days** from when [Earthdata Login](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) issues it, so for a token the task prints the date it expires and exits with an error once that date has passed, whereas a username and password never expire this way, because each login gets a fresh token.
+The task prompts for a username and password only when none of the three is set. It saves what is typed to `~/.netrc`, so every later fetch authenticates without a prompt, and then prints the account it logged in as. A token in `EARTHDATA_TOKEN` lasts **60 days** from when [Earthdata Login](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) issues it, so for a token the task prints the date it expires, whereas a username and password never expire this way, because every login asks Earthdata for a token again, and Earthdata allows two valid tokens at a time.
+
+When Earthdata rejects the login it found, the task prints what Earthdata answered and prompts one further time. Every way the login can fail then ends on a single line naming what went wrong, beside the task that saves a new login and the page a free account is registered on, rather than on a stack trace:
+
+- Earthdata rejects the login typed at that further prompt
+- No login is set in any of the three places above
+- The token has expired, does not decode, or carries no time a date can be read from
+- Nothing answers the prompt, which is what happens where no terminal can
+- Earthdata cannot be reached at all
 
 ## The Data Directory
 

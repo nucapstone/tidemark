@@ -162,13 +162,6 @@ export const GLOSSARY: Record<string, Entry> = {
     href       : '/background/network',
     source     : { said: 'NOAA on the network', url: 'https://oceanservice.noaa.gov/facts/nwlon.html' }
   },
-  pass: {
-    aliases    : ['passes'],
-    definition : 'One crossing of the satellite over a place. A pass is a moment rather than a '
-               + 'period, so a gauge records continuously while a satellite contributes a reading '
-               + 'only when one happens.',
-    href       : '/related-work/errors'
-  },
   'PO.DAAC': {
     aliases    : ['Physical Oceanography Distributed Active Archive Center'],
     definition : 'The NASA archive that distributes the SWOT products and runs the service which '

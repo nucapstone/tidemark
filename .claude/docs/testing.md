@@ -39,10 +39,10 @@ A research repository leans on the property-based, snapshot, and regression kind
 
 | **Piece** | **Does** |
 |---|---|
-| `invoke(*argv)` | Runs the cyclopts `app` with `argv` through a rich `Console` passed as both `console` and `error_console`, so help, version, and errors land in one capture, then reads the exit status from the `SystemExit` the app raises after every invocation through `pytest.raises`, which fails the test when the app returns without exiting. It returns a frozen `CliRun` with `code`, `output`, and an `unwrapped` property that collapses the output's whitespace for a one-line comparison |
-| `Console(width=80)` and `console.capture()` | The console `invoke` builds per call and captures output from, eighty columns wide and writing no ANSI style, bold as well as color, because the autouse `environment` fixture clears `FORCE_COLOR` and `TTY_COMPATIBLE` and sets `TERM` to `dumb`, so a snapshot compares byte for byte whatever the shell sets, while the command keeps its styling and terminal width for anyone running it |
+| `invoke(*argv)` | Runs the cyclopts `app` with `argv` through one rich `Console` per stream, passed as `console` and as `error_console`, so the line a command returns and the message it writes land in captures of their own. It then reads the exit status from the `SystemExit` the app raises after every invocation through `pytest.raises`, which fails the test when the app returns without exiting. It returns a frozen `CliRun` with `code`, `errors`, and `output`, beside the `reported` and `unwrapped` properties that collapse each stream's whitespace for a one-line comparison |
+| `Console(emoji=False, highlight=False, markup=False, width=80)` and `console.capture()` | The shape each console the runner builds takes, carrying the emoji, highlight, and markup settings the app builds its own console with, so a test reads what a terminal would show. Neither writes any ANSI style, bold as well as color, because the autouse `environment` fixture clears `FORCE_COLOR` and `TTY_COMPATIBLE` and sets `TERM` to `dumb`, so a snapshot compares byte for byte whatever the shell sets, while the command keeps its styling and terminal width for anyone running it |
 
-A CLI test pins what *Tidemark* defines on the command, meaning the help text its docstrings render and the version its metadata carries, and leaves the parsing cyclopts owns (*rejecting an undeclared token, a help flag winning over the tokens beside it*) to cyclopts's own suite.
+A CLI test pins what *Tidemark* defines on the command, meaning the help text its docstrings render, the version its metadata carries, and the settings the consoles it builds carry, and leaves the parsing cyclopts owns (*rejecting an undeclared token, a help flag winning over the tokens beside it*) to cyclopts's own suite.
 
 ### The Shared Fixtures
 
@@ -119,7 +119,7 @@ The native `[tool.pytest]` table in `pyproject.toml` carries the suite's configu
 | `strict` | `true` | Every strictness option pytest 9 has, so an unknown option, an unregistered mark, an expected failure that passes, and a duplicated parametrize id each fail the run |
 | `testpaths` | `["tests"]` | The suite root |
 
-Coverage runs through `[tool.coverage.run]` with `branch = true`, `source = [".claude/hooks", "src/tidemark"]`, and the data file at `.cache/coverage/data`. The hooks sit inside the gate rather than beside it, because they decide every editing tool call and a dropped branch there would otherwise pass the `🤿 Suite` row unseen.
+Coverage runs through `[tool.coverage.run]` with `branch = true`, `source = [".claude/drafts", ".claude/hooks", "src/tidemark"]`, and the data file at `.cache/coverage/data`. The hooks sit inside the gate rather than beside it, because they decide every editing tool call and a dropped branch there would otherwise pass the `🤿 Suite` row unseen.
 
 ## Packages
 
@@ -136,7 +136,7 @@ Every version below is the one `uv.lock` resolves today, so verify a claim about
 | pytest-randomly | 5.0.0 | Shuffles the order every run and seeds the random generators, so an order dependence surfaces. `mise test -- --randomly-seed=<seed>` reproduces a run, and `mise test -- -p no:randomly` disables the plugin |
 | pytest-subprocess | 1.6.0 | The `fp` fixture, which answers each command a task runs through `subprocess` with the stdout or exit status a test registers for it and records every call in `fp.calls`, so `tests/tasks/cut.py` and `tests/tasks/prune.py` run the draft cut and the prune task against faked `gh` commands. A command the test never registered raises `ProcessNotRegisteredError`, and registrations matching one command are answered in the order they were added |
 | pyyaml | In the dev group | The parse of the release categories that `tests/tasks/audit.py` shares with the audit task |
-| rich | In the dev group | The `Console` that `invoke` writes through, declared because the suite imports it directly rather than through cyclopts |
+| rich | A runtime dependency | The `Console` the app builds in `src/tidemark/cli/__init__.py` and the two consoles `invoke` captures from, declared under `[project].dependencies` because the command constructs one itself rather than reaching it through cyclopts |
 | pytest-mpl | Proposed, not installed | Figure comparison against a committed baseline, a bounded pick the first figure issue makes |
 
 ### Hypothesis Profiles

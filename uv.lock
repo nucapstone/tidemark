@@ -1298,6 +1298,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "pyjwt" },
     { name = "requests" },
+    { name = "rich" },
 ]
 
 [package.dev-dependencies]
@@ -1313,7 +1314,6 @@ dev = [
     { name = "pytest-socket" },
     { name = "pytest-subprocess" },
     { name = "pyyaml" },
-    { name = "rich" },
     { name = "syrupy" },
     { name = "tree-sitter" },
     { name = "tree-sitter-bash" },
@@ -1333,6 +1333,7 @@ requires-dist = [
     { name = "pydantic-settings" },
     { name = "pyjwt" },
     { name = "requests" },
+    { name = "rich" },
 ]
 
 [package.metadata.requires-dev]
@@ -1348,7 +1349,6 @@ dev = [
     { name = "pytest-socket" },
     { name = "pytest-subprocess" },
     { name = "pyyaml" },
-    { name = "rich" },
     { name = "syrupy" },
     { name = "tree-sitter" },
     { name = "tree-sitter-bash" },
