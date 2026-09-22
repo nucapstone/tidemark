@@ -11,9 +11,9 @@
 
 ## 🌊 About
 
-***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (SWOT) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures the distance from its sensor down to the water, and turning that distance into a water surface elevation needs the exact elevation of the sensor, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so where a satellite pass crosses a gauge, the two readings of the same water surface can be compared, and enough passes could establish the sensor's elevation as closely as the survey it stands in for.
+***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (SWOT) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures only the distance from its sensor down to the water, so turning that distance into a water surface elevation needs the elevation of the sensor itself, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so every pass over an existing gauge is a second reading of the same water surface.
 
-The comparison runs against the network of low-cost tide gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, with the NOAA reference gauges along the same coast as the standard whose datums are already known.
+The comparison runs against the low-cost gauge network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, with the NOAA reference gauges on that same coast as the standard whose datums are already known. The [documentation site](https://tidemark.fyi/) carries the problem, the inputs, and the method in full, and this README keeps to what a reader needs before cloning.
 
 > [!NOTE]
 > *Tidemark* is at the start of its first release line. The package, the data access, and the comparison method are landing one issue at a time, and each week's release is presented in the DS5500 capstone at the Roux Institute.
@@ -22,17 +22,19 @@ The comparison runs against the network of low-cost tide gauges the [Gulf of Mai
 
 ## 🛰️ Aims
 
-SWOT observes a given stretch of coast only when the satellite passes overhead, so it cannot replace a gauge for forecasting, but it could replace the survey a new gauge waits on. *Tidemark* asks, in order:
+SWOT sees a given stretch of coast only when the satellite passes overhead, so it cannot replace a gauge for forecasting, but it could replace the survey a new gauge waits on. *Tidemark* asks, in order:
 
-1. How closely a SWOT water surface height agrees with a gauge's reading at the instant of the pass, with both readings on one vertical reference
-2. How many passes it takes before the estimate of the sensor's elevation, refit as passes accumulate, settles against the surveyed elevation
-3. Whether the answer holds across the network, from the open coast to the heads of the estuaries where the gauges sit
+1. Whether a satellite pass and a gauge, read at the same instant and brought onto one vertical datum, agree closely enough for the comparison to be worth making
+2. Whether one fit across every gauge and every pass can separate the error a pass carries everywhere it crosses from the height of any single sensor, since the gauges under one pass share most of the error left in it
+3. How widely the leftover per-gauge offsets spread against the surveys held back from that fit, which is the accuracy a new gauge would reach without a visit
+
+The survey a gauge waits on is designed to hold its vertical uncertainty under **five centimeters**, which is the target an estimate from orbit has to meet rather than a figure the protocol's own authors report. [The Unsurveyed Gauge](https://tidemark.fyi/background/network) sets out where that number comes from, and nothing here claims an answer to any of the three questions yet.
 
 ---
 
 ## 🚤 Quickstart
 
-[mise](https://mise.jdx.dev) provisions the Python interpreter and `uv` from `.mise/config.toml`, beside the Bun and Node.js the site under `docs/` builds with, so one install brings the whole toolchain. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html), clone the repository and install the rest:
+[mise](https://mise.jdx.dev) provisions the Python interpreter and `uv` from `.mise/config.toml`, beside the Bun and Node.js the site under `docs/` builds with, so one install brings the whole toolchain. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html):
 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
@@ -43,117 +45,46 @@ uv run tidemark
 mise doctor project
 ```
 
-`mise trust` marks the clone's own `.mise/config.toml` as one mise may read, which a default install does without asking and a paranoid-mode install requires. `uv run` then syncs the environment from `uv.lock` before it runs the command, so no separate install step exists. Fetching the data needs a free NASA Earthdata account and one login, both covered under Data below.
+`mise trust` marks the clone's own `.mise/config.toml` as one mise may read, and `uv run` syncs the environment from `uv.lock` before it runs the command, so no separate install step exists. `mise doctor project` then prints a pass or a failure for each thing a clone needs beyond the interpreter and `uv`, naming the command that supplies whatever is missing. On a fresh clone the one check still failing is `earthdata`, which a single free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login supplies through `mise run data:login`.
 
-`mise doctor project` runs one check for each thing a clone needs beyond the interpreter and `uv`, and prints a pass or a failure for each one, naming the command that supplies what is missing. It runs after `uv run` has built `.venv`, so the one check still failing on a fresh clone is `earthdata`, which the login under Data supplies. [From a Fresh Clone](../docs/pages/reproduce/clone.md) lists every check and what each one confirms.
-
-The layout above keeps one branch checked out at a time. A second arrangement keeps every branch checked out at once, with the history in a bare clone at `.bare/` and one working copy per branch under `worktrees/`. An agent session reads its settings, its hooks, and its skills only from the directory it starts in. The last command below links this checkout's own copies of them into the directory holding the worktrees, so a session started there runs the project's own commands under its own hooks:
-
-```bash
-git clone --bare https://github.com/nucapstone/tidemark.git tidemark/.bare
-git -C tidemark/.bare config remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"
-git -C tidemark/.bare fetch origin
-git -C tidemark/.bare worktree add ../worktrees/main main
-cd tidemark/worktrees/main
-mise trust
-mise install
-mise run workspace:link
-```
-
-`git clone --bare` leaves `remote.origin.fetch` unset, so the second line is what lets a later `git fetch` update the remote-tracking branches each new worktree is created from. `uv run tidemark` and `mise doctor project` then run from that worktree exactly as they do in a plain clone. `mise run workspace:link` runs again from whichever worktree the level above should link into, and the `workspace` check in `mise doctor project` reports when nothing is linked there or when the worktree it linked into has since been removed. The task links no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it and that would put one branch's instructions over the branch each of those sessions edits. A session started above the worktrees therefore carries no project instructions of its own.
-
----
-
-## ⛴️ Data
-
-Each source's files sit in their own directory under `data/`, which is gitignored, so nothing a fetch writes or the stakeholder shares enters the repository.
-
-| **Source** | **What It Provides** | **Access** | **Directory** |
-|---|---|---|---|
-| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | *Water surface heights along each pass over the Gulf of Maine* | Free Earthdata account | `data/swot/` |
-| [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | *Water level records from Maine's low-cost tide gauges* | Public [ERDDAP](https://data.neracoos.org/erddap/) | `data/gauges/` |
-| The station catalog | *Where each gauge sits, which kind of sensor measures the water there, and which of them have a surveyed elevation* | Shipped in the package | `src/tidemark/gauges/stations.csv` |
-| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at every Maine station NOAA still operates, plus Wells, which it removed in 2022* | Public API | `data/coops/` |
-| The stakeholder | *Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP* | Shared by hand | `data/provided/` |
-
-Fetching SWOT passes needs a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) account and one login, saved by `mise run data:login`. Each fetch records the request that filled its directory, so a rerun of the same request skips the files already on disk, and `mise run data:clean` empties `data/` apart from what the stakeholder provided. [From a Fresh Clone](../docs/pages/reproduce/clone.md) covers the login, where each fetch writes, and how a provided file arrives.
-
-The station catalog is the one input the package ships rather than fetches, since the table is small enough to review as a diff. `mise run data:catalog` rebuilds it from the services that publish the gauge metadata, and `-- --check` reports how far their live answer has drifted without writing. [Inside the Station Catalog](../docs/pages/sources/stations.md) names the service behind each column.
-
----
-
-## 🪸 Layout
-
-```
-tidemark/
-├── .claude/            The project instructions, the agent references and skills, the
-│                       hooks that check each editing tool call, and the draft lint
-├── .github/            This README, the contributing guide, the issue and pull request
-│                       templates, the code owners, the workflows and the composite action
-│                       they install through, the step-summary templates, the label and
-│                       ruleset registries, and the release-notes categories
-├── .mise/              Tool pins, the doctor checks, and the task tree mise runs
-├── data/               Fetched and stakeholder-provided inputs, gitignored
-├── docs/               The public-facing site, built with VitePress and served by GitHub Pages
-│   ├── .vitepress/     The site's configuration, its theme, its tests, and its tools' settings
-│   ├── pages/          Every page, the front page beside one directory per section, with the
-│   │                   drawings they embed under figures/
-│   ├── assets/         The wordmark, the logo, and the badges this README reaches back for
-│   └── public/         Files copied verbatim to the root of the deployment
-├── src/tidemark/       The package, holding nothing at its root and one subpackage per
-│                       subject as each lands: cli, gauges, identity, storage, and in
-│                       time swot, geodesy, matchup, figures, and pipeline
-└── tests/              The test suite, its shared helpers, and its fixtures
-```
-
-A bare clone wraps that same tree in one more level, where the worktrees sit side by side and the directory above them carries the links `mise run workspace:link` creates:
-
-```
-tidemark/
-├── .bare/              The history every worktree reads and writes through
-├── .claude/            hooks, settings.json, and skills, each a link into the worktree
-│                       mise run workspace:link last ran in
-└── worktrees/
-    ├── main/           A working copy on main, laid out exactly as above
-    └── <branch>/       One working copy per branch
-```
+Each source writes into its own directory under `data/`, which is gitignored, so nothing a fetch writes or the stakeholder shares enters the repository. [From a Fresh Clone](https://tidemark.fyi/reproduce/clone) covers every check, the login, where each fetch writes, and the bare clone with one worktree per branch that the project uses for parallel work.
 
 ---
 
 ## ⛵ Development
 
-`mise tasks` lists every task, and `mise ci` runs the full local sweep that mirrors GitHub Actions. The aliases used most often:
+`mise tasks` lists every task, and `mise ci` runs the full local sweep that mirrors GitHub Actions. The ones reached for most often:
 
-| **Alias** | **What It Does** |
+| **Command** | **What It Does** |
 |---|---|
-| `mise audit` | Checks the pins, the citation and the license against the manifest, the label registry, the workflow gates and their required checks, the action manifests, and the task tree for drift |
-| `mise check` | Reports every rewrite the formatter would make and every lint finding |
-| `mise ci` | The full local sweep every pull request must pass |
-| `mise coverage` | The suite under coverage, failing when the project total falls below 95% |
-| `mise format` | Rewrites the Python source to the house style |
-| `mise lockfile` | Verifies `uv.lock`, `.mise/mise.lock`, and `docs/bun.lock` still match their manifests, which the `🪝 Lockfile` row checks on every pull request |
-| `mise relock` | Re-resolves `uv.lock`, `.mise/mise.lock`, and `docs/bun.lock` after a manifest edit |
-| `mise test` | The test suite |
-| `mise total` | The last coverage run's project total, the whole number the badge above shows |
+| `mise test` | *The test suite* |
+| `mise check` | *Every rewrite the formatter would make, and every lint finding* |
+| `mise coverage` | *The suite under coverage, which fails when the project total falls below 95%* |
+| `mise format` | *Rewrites the Python source to the house style* |
+| `mise dev` | *The site, with a page reloading as it is edited* |
+| `mise build` | *The site rendered exactly as the deployment serves it* |
+| `mise audit` | *The drift between what the repository declares in one place and reads in another* |
 
-`mise build` renders `docs/` into `docs/.vitepress/dist` with the same task the `🌊 Pages` workflow runs, so the published pages can be read locally before they ship, and `mise dev` serves them with a page reloading as it is edited. The site's own code is held to `mise typecheck`, `mise cruft`, `mise run site:lint`, and `mise run site:coverage`, and the built pages to `mise links`, each of which `mise ci` runs beside the package's checks. `.github/CONTRIBUTING.md` describes each workstream in order, from setting up through picking up an issue, committing, opening a pull request, and releasing every week.
+Each of those is a row in CI, so a pull request fails on the same command that failed on a laptop. The site's own code is held to `mise typecheck`, `mise cruft`, `mise run site:lint`, and `mise run site:coverage`, and the pages the build writes to `mise links` and `mise served`. [CONTRIBUTING.md](CONTRIBUTING.md) describes the path a unit of work takes, from setting up through picking up an issue, committing, opening a pull request, and releasing each week.
 
 ---
 
-## 📚 Further Reading
+## 📚 Documentation
 
 The [site](https://tidemark.fyi/) does the explaining this README keeps short, and each section below opens on an overview.
 
 | **Section** | **What It Covers** |
 |---|---|
-| [Background](../docs/pages/background/index.md) | *Why a gauge’s reading waits on a survey of its sensor, and what a satellite could change* |
-| [Sources](../docs/pages/sources/index.md) | *Which service publishes each input, and what that service leaves unanswered* |
-| [Related Work](../docs/pages/related-work/index.md) | *How other teams measured and worked around each place an error enters the comparison* |
-| [Reference](../docs/pages/reference/index.md) | *What each service’s response carries, field by field* |
-| [Reproduce](../docs/pages/reproduce/index.md) | *The path from an empty directory to a machine ready to fetch the data* |
+| [Background](https://tidemark.fyi/background/) | *Why a gauge's reading waits on a survey of its sensor, and what a satellite could change* |
+| [Sources](https://tidemark.fyi/sources/) | *Which service publishes each input, and what that service leaves unanswered* |
+| [Related Work](https://tidemark.fyi/related-work/) | *How other teams measured and worked around each place an error enters the comparison* |
+| [Reference](https://tidemark.fyi/reference/) | *What each service's response carries, field by field* |
+| [Reproduce](https://tidemark.fyi/reproduce/) | *The path from an empty directory to a machine ready to fetch the data* |
 
 ---
 
 ## 🐚 Attribution
 
-*Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Professor Bogden, with a researcher in the Coastal Dynamics Lab at the Gulf of Maine Research Institute as the stakeholder. SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.
+*Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Professor Bogden, with a researcher in the Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/) as the stakeholder.
+
+SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.
