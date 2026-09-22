@@ -1,54 +1,52 @@
 <svg width="400" height="225" aria-label="A satellite images the sea in two swaths that stop short of a pier, where a sensor reads the distance down to the same water, with the water’s height drawn solid and the sensor’s height dashed from a datum" class="tr" role="img" viewBox="511 172.5 400 225" xmlns="http://www.w3.org/2000/svg">
 <style>
-.tr-anchor { fill: none; stroke: #4c6d59; stroke-width: 1.75; stroke-linecap: round; }
-.tr-arrow { fill: #37497b; stroke: none; }
-.tr-arrow-unknown { fill: #5a5387; stroke: none; }
-.tr-bead { fill: #4b8488; stroke: none; }
-.tr-beam-stop { stop-color: #bb6c58; }
-.tr-built { fill: none; stroke: #535353; stroke-width: 3; stroke-linecap: round; }
+.tr { --tr-accent: #bb6c58; --tr-deep: #37497b; --tr-faint: #848484; --tr-ground: #f8f8f6; --tr-ink: #535353; --tr-leg: #f8f8f6; --tr-pulse: #4b8488; --tr-sand: #7f6c59; --tr-shore: #e3c3a3; --tr-solve: #5a5387; --tr-stand: #4c6d59; --tr-trace: #37497b; }
+@media (prefers-color-scheme: dark) { .tr { --tr-accent: #e8876f; --tr-deep: #9babd3; --tr-faint: #999999; --tr-ground: #232323; --tr-ink: #f2f1ee; --tr-leg: #f2f1ee; --tr-pulse: #78a2a5; --tr-sand: #e3c3a3; --tr-shore: #e3c3a3; --tr-solve: #9e97d5; --tr-stand: #8cc5a3; --tr-trace: #7c91c4; } }
+.tr-anchor { fill: none; stroke: var(--tr-stand); stroke-width: 1.75; stroke-linecap: round; }
+.tr-arrow { fill: var(--tr-deep); stroke: none; }
+.tr-arrow-unknown { fill: var(--tr-solve); stroke: none; }
+.tr-bead { fill: var(--tr-pulse); stroke: none; }
+.tr-beam-stop { stop-color: var(--tr-accent); }
+.tr-built { fill: none; stroke: var(--tr-ink); stroke-width: 3; stroke-linecap: round; }
 .tr-cone { fill: url(#tr-cone); stroke: none; }
-.tr-cone-stop { stop-color: #4c6d59; }
-.tr-craft { fill: #f8f8f6; stroke: #535353; stroke-width: 1.25; stroke-linejoin: round; }
-.tr-datum { fill: none; stroke: #7f6c59; stroke-width: 1.25; stroke-dasharray: 8 5; }
-.tr-disc { fill: #f8f8f6; stroke: #37497b; stroke-width: 1.25; }
-.tr-dotted { fill: none; stroke: #37497b; stroke-width: 1.5; stroke-dasharray: 1.5 3.5; stroke-linecap: round; }
-.tr-edge { fill: none; stroke: #bb6c58; stroke-width: 2.25; }
-.tr-footprint { fill: none; stroke: #bb6c58; stroke-width: 4; stroke-opacity: 0.5; }
-.tr-glow { fill: none; stroke: #bb6c58; stroke-width: 9; stroke-opacity: 0.26; }
-.tr-ground { fill: none; stroke: #535353; stroke-width: 1.25; stroke-linecap: round; }
-.tr-halo { fill: none; stroke: #535353; stroke-width: 1.5; }
+.tr-cone-stop { stop-color: var(--tr-stand); }
+.tr-craft { fill: var(--tr-ground); stroke: var(--tr-ink); stroke-width: 1.25; stroke-linejoin: round; }
+.tr-datum { fill: none; stroke: var(--tr-sand); stroke-width: 1.25; stroke-dasharray: 8 5; }
+.tr-disc { fill: var(--tr-ground); stroke: var(--tr-deep); stroke-width: 1.25; }
+.tr-dotted { fill: none; stroke: var(--tr-deep); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 1.5 3.5; }
+.tr-edge { fill: none; stroke: var(--tr-accent); stroke-width: 2.25; }
+.tr-footprint { fill: none; stroke: var(--tr-accent); stroke-width: 4; stroke-opacity: 0.5; }
+.tr-glow { fill: none; stroke: var(--tr-accent); stroke-width: 9; stroke-opacity: 0.26; }
+.tr-ground { fill: none; stroke: var(--tr-ink); stroke-width: 1.25; stroke-linecap: round; }
+.tr-halo { fill: none; stroke: var(--tr-ink); stroke-width: 1.5; }
 .tr-key { overflow: visible; vertical-align: middle; }
-.tr-known { fill: none; stroke: #37497b; stroke-width: 1.5; }
-.tr-land { fill: color-mix(in oklch, #e3c3a3 38%, #f8f8f6); stroke: none; }
-.tr-leader { stroke: #37497b; stroke-width: 0.75; stroke-opacity: 0.75; fill: none; }
-.tr-leg { fill: none; stroke: #f8f8f6; stroke-width: 2; stroke-linecap: butt; }
-.tr-paper { fill: #f8f8f6; stroke: #848484; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.tr-pin { fill: #bb6c58; stroke: #f8f8f6; stroke-width: 1; }
-.tr-rail { fill: none; stroke: #848484; stroke-width: 1; }
+.tr-known { fill: none; stroke: var(--tr-deep); stroke-width: 1.5; }
+.tr-land { fill: color-mix(in oklch, var(--tr-shore) 38%, var(--tr-ground)); stroke: none; }
+.tr-leader { fill: none; stroke: var(--tr-deep); stroke-width: 0.75; stroke-opacity: 0.75; }
+.tr-leg { fill: none; stroke: var(--tr-leg); stroke-width: 2; stroke-linecap: butt; }
+.tr-paper { fill: var(--tr-ground); stroke: var(--tr-faint); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.tr-pin { fill: var(--tr-accent); stroke: var(--tr-leg); stroke-width: 1; }
+.tr-rail { fill: none; stroke: var(--tr-faint); stroke-width: 1; }
 .tr-reach { fill: transparent; stroke: none; }
-.tr-sea { fill: #37497b; fill-opacity: 0.08; stroke: none; }
-.tr-sensor { fill: #4c6d59; stroke: none; }
-.tr-serif { fill: #535353; font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle; }
-.tr-shade { fill: none; stroke: #848484; stroke-width: 3.25; stroke-linecap: butt; stroke-opacity: 0.3; }
+.tr-sea { fill: var(--tr-trace); stroke: none; fill-opacity: 0.08; }
+.tr-sensor { fill: var(--tr-stand); stroke: none; }
+.tr-serif { fill: var(--tr-ink); font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle; }
+.tr-shade { fill: none; stroke: var(--tr-faint); stroke-width: 3.25; stroke-linecap: butt; stroke-opacity: 0.3; }
 .tr-swath { fill: url(#tr-beam); stroke: none; }
-.tr-target { fill: #f8f8f6; stroke: #bb6c58; stroke-width: 1.75; }
-.tr-tick { fill: none; stroke: #7f6c59; stroke-width: 0.75; }
-.tr-tick-mid { fill: none; stroke: #7f6c59; stroke-width: 1; }
-.tr-tick-top { fill: none; stroke: #7f6c59; stroke-width: 1; }
-.tr-track { fill: none; stroke: #535353; stroke-width: 0.75; stroke-dasharray: 2 7; stroke-opacity: 0.28; }
-.tr-trace { fill: none; stroke: #37497b; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.tr-unknown { fill: none; stroke: #5a5387; stroke-width: 1.5; stroke-dasharray: 5 4; }
-.tr-wash-stop { stop-color: #37497b; }
-.tr-witness { stroke: #37497b; stroke-width: 0.75; stroke-opacity: 0.6; fill: none; }
-.tr-tone-gauge .tr-dotted { stroke: #4c6d59; }
-.tr-tone-gauge .tr-known { stroke: #4c6d59; }
-.tr-tone-gauge .tr-arrow { fill: #4c6d59; }
-.tr-tone-gauge .tr-witness { stroke: #4c6d59; }
-.tr-tone-satellite .tr-dotted { stroke: #bb6c58; }
-.tr-tone-satellite .tr-known { stroke: #bb6c58; }
-.tr-tone-satellite .tr-arrow { fill: #bb6c58; }
-.tr-tone-satellite .tr-witness { stroke: #bb6c58; }
-.tr-pip text { fill: #37497b; font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle; }
+.tr-target { fill: var(--tr-ground); stroke: var(--tr-accent); stroke-width: 1.75; }
+.tr-tick { fill: none; stroke: var(--tr-sand); stroke-width: 0.75; }
+.tr-tick-mid { fill: none; stroke: var(--tr-sand); stroke-width: 1; }
+.tr-tick-top { fill: none; stroke: var(--tr-sand); stroke-width: 1; }
+.tr-track { fill: none; stroke: var(--tr-ink); stroke-width: 0.75; stroke-dasharray: 2 7; stroke-opacity: 0.28; }
+.tr-trace { fill: none; stroke: var(--tr-trace); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.tr-unknown { fill: none; stroke: var(--tr-solve); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.tr-wash-stop { stop-color: var(--tr-trace); }
+.tr-witness { fill: none; stroke: var(--tr-deep); stroke-width: 0.75; stroke-opacity: 0.6; }
+.tr-tone-gauge :is(.tr-dotted, .tr-known, .tr-witness) { stroke: var(--tr-stand); }
+.tr-tone-gauge .tr-arrow { fill: var(--tr-stand); }
+.tr-tone-satellite :is(.tr-dotted, .tr-known, .tr-witness) { stroke: var(--tr-accent); }
+.tr-tone-satellite .tr-arrow { fill: var(--tr-accent); }
+.tr-pip text { fill: var(--tr-deep); font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle; }
 .tr-focus [data-role] { opacity: 0.22; }
 .tr-focus .tr-land { opacity: 0.4; }
 .tr-focus * { vector-effect: non-scaling-stroke; }
@@ -58,66 +56,6 @@
 .tr-focus-water [data-role="water"] { opacity: 1; }
 .tr-focus-gauge [data-role="sensor"] { opacity: 1; }
 .tr-focus-height [data-role="sensor"] { opacity: 1; }
-@media (prefers-color-scheme: dark) {
-.tr-anchor { fill: none; stroke: #8cc5a3; stroke-width: 1.75; stroke-linecap: round; }
-.tr-arrow { fill: #9babd3; stroke: none; }
-.tr-arrow-unknown { fill: #9e97d5; stroke: none; }
-.tr-bead { fill: #78a2a5; stroke: none; }
-.tr-beam-stop { stop-color: #e8876f; }
-.tr-built { fill: none; stroke: #f2f1ee; stroke-width: 3; stroke-linecap: round; }
-.tr-cone { fill: url(#tr-cone); stroke: none; }
-.tr-cone-stop { stop-color: #8cc5a3; }
-.tr-craft { fill: #232323; stroke: #f2f1ee; stroke-width: 1.25; stroke-linejoin: round; }
-.tr-datum { fill: none; stroke: #e3c3a3; stroke-width: 1.25; stroke-dasharray: 8 5; }
-.tr-disc { fill: #232323; stroke: #9babd3; stroke-width: 1.25; }
-.tr-dotted { fill: none; stroke: #9babd3; stroke-width: 1.5; stroke-dasharray: 1.5 3.5; stroke-linecap: round; }
-.tr-edge { fill: none; stroke: #e8876f; stroke-width: 2.25; }
-.tr-footprint { fill: none; stroke: #e8876f; stroke-width: 4; stroke-opacity: 0.5; }
-.tr-glow { fill: none; stroke: #e8876f; stroke-width: 9; stroke-opacity: 0.26; }
-.tr-ground { fill: none; stroke: #f2f1ee; stroke-width: 1.25; stroke-linecap: round; }
-.tr-halo { fill: none; stroke: #f2f1ee; stroke-width: 1.5; }
-.tr-key { overflow: visible; vertical-align: middle; }
-.tr-known { fill: none; stroke: #9babd3; stroke-width: 1.5; }
-.tr-land { fill: color-mix(in oklch, #e3c3a3 38%, #232323); stroke: none; }
-.tr-leader { stroke: #9babd3; stroke-width: 0.75; stroke-opacity: 0.75; fill: none; }
-.tr-leg { fill: none; stroke: #f2f1ee; stroke-width: 2; stroke-linecap: butt; }
-.tr-paper { fill: #232323; stroke: #999999; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.tr-pin { fill: #e8876f; stroke: #f2f1ee; stroke-width: 1; }
-.tr-rail { fill: none; stroke: #999999; stroke-width: 1; }
-.tr-reach { fill: transparent; stroke: none; }
-.tr-sea { fill: #7c91c4; fill-opacity: 0.08; stroke: none; }
-.tr-sensor { fill: #8cc5a3; stroke: none; }
-.tr-serif { fill: #f2f1ee; font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle; }
-.tr-shade { fill: none; stroke: #999999; stroke-width: 3.25; stroke-linecap: butt; stroke-opacity: 0.3; }
-.tr-swath { fill: url(#tr-beam); stroke: none; }
-.tr-target { fill: #232323; stroke: #e8876f; stroke-width: 1.75; }
-.tr-tick { fill: none; stroke: #e3c3a3; stroke-width: 0.75; }
-.tr-tick-mid { fill: none; stroke: #e3c3a3; stroke-width: 1; }
-.tr-tick-top { fill: none; stroke: #e3c3a3; stroke-width: 1; }
-.tr-track { fill: none; stroke: #f2f1ee; stroke-width: 0.75; stroke-dasharray: 2 7; stroke-opacity: 0.28; }
-.tr-trace { fill: none; stroke: #7c91c4; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.tr-unknown { fill: none; stroke: #9e97d5; stroke-width: 1.5; stroke-dasharray: 5 4; }
-.tr-wash-stop { stop-color: #7c91c4; }
-.tr-witness { stroke: #9babd3; stroke-width: 0.75; stroke-opacity: 0.6; fill: none; }
-.tr-tone-gauge .tr-dotted { stroke: #8cc5a3; }
-.tr-tone-gauge .tr-known { stroke: #8cc5a3; }
-.tr-tone-gauge .tr-arrow { fill: #8cc5a3; }
-.tr-tone-gauge .tr-witness { stroke: #8cc5a3; }
-.tr-tone-satellite .tr-dotted { stroke: #e8876f; }
-.tr-tone-satellite .tr-known { stroke: #e8876f; }
-.tr-tone-satellite .tr-arrow { fill: #e8876f; }
-.tr-tone-satellite .tr-witness { stroke: #e8876f; }
-.tr-pip text { fill: #9babd3; font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle; }
-.tr-focus [data-role] { opacity: 0.22; }
-.tr-focus .tr-land { opacity: 0.4; }
-.tr-focus * { vector-effect: non-scaling-stroke; }
-.tr-focus-gauge [data-role="gauge"] { opacity: 1; }
-.tr-focus-satellite [data-role="satellite"] { opacity: 1; }
-.tr-focus-height [data-role="height"] { opacity: 1; }
-.tr-focus-water [data-role="water"] { opacity: 1; }
-.tr-focus-gauge [data-role="sensor"] { opacity: 1; }
-.tr-focus-height [data-role="sensor"] { opacity: 1; }
-}
 </style>
 <rect class="tr-paper" height="224" rx="6" width="399" x="511.5" y="173"/>
 <clipPath id="tr-paper"><rect height="224" rx="6" width="399" x="511.5" y="173"/></clipPath>

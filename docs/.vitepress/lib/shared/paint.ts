@@ -1,51 +1,61 @@
-import { PALETTE, type PaletteName } from './palette.ts'
-import * as svg                      from './svg.ts'
+import { PALETTE, type PaletteName, swatch } from './palette.ts'
+import * as svg                              from './svg.ts'
 
+const CAPPED = { strokeLinecap: 'round' } as const satisfies Style
 export const FOCUSES = ['gauge', 'satellite', 'height', 'water'] as const
-
-const MARKS = {
-  anchor          : (paint: Paint) => `fill: none; stroke: ${paint.stand}; stroke-width: 1.75; stroke-linecap: round`,
-  arrow           : (paint: Paint) => `fill: ${paint.deep}; stroke: none`,
-  'arrow-unknown' : (paint: Paint) => `fill: ${paint.solve}; stroke: none`,
-  bead            : (paint: Paint) => `fill: ${paint.pulse}; stroke: none`,
-  'beam-stop'     : (paint: Paint) => `stop-color: ${paint.accent}`,
-  built           : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 3; stroke-linecap: round`,
-  cone            : ()             => 'fill: url(#tr-cone); stroke: none',
-  'cone-stop'     : (paint: Paint) => `stop-color: ${paint.stand}`,
-  craft           : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.ink}; stroke-width: 1.25; stroke-linejoin: round`,
-  datum           : (paint: Paint) => `fill: none; stroke: ${paint.sand}; stroke-width: 1.25; stroke-dasharray: 8 5`,
-  disc            : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.deep}; stroke-width: 1.25`,
-  dotted          : (paint: Paint) => `fill: none; stroke: ${paint.deep}; stroke-width: 1.5; stroke-dasharray: 1.5 3.5; stroke-linecap: round`,
-  edge            : (paint: Paint) => `fill: none; stroke: ${paint.accent}; stroke-width: 2.25`,
-  footprint       : (paint: Paint) => `fill: none; stroke: ${paint.accent}; stroke-width: 4; stroke-opacity: 0.5`,
-  glow            : (paint: Paint) => `fill: none; stroke: ${paint.accent}; stroke-width: 9; stroke-opacity: 0.26`,
-  ground          : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1.25; stroke-linecap: round`,
-  halo            : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1.5`,
-  key             : ()             => 'overflow: visible; vertical-align: middle',
-  known           : (paint: Paint) => `fill: none; stroke: ${paint.deep}; stroke-width: 1.5`,
-  land            : (paint: Paint) => `fill: color-mix(in oklch, ${paint.shore} 38%, ${paint.ground}); stroke: none`,
-  leader          : (paint: Paint) => `stroke: ${paint.deep}; stroke-width: 0.75; stroke-opacity: 0.75; fill: none`,
-  leg             : (paint: Paint) => `fill: none; stroke: ${paint.leg}; stroke-width: 2; stroke-linecap: butt`,
-  paper           : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.faint}; stroke-width: 1; vector-effect: non-scaling-stroke`,
-  pin             : (paint: Paint) => `fill: ${paint.accent}; stroke: ${paint.leg}; stroke-width: 1`,
-  rail            : (paint: Paint) => `fill: none; stroke: ${paint.faint}; stroke-width: 1`,
-  reach           : ()             => 'fill: transparent; stroke: none',
-  sea             : (paint: Paint) => `fill: ${paint.trace}; fill-opacity: 0.08; stroke: none`,
-  sensor          : (paint: Paint) => `fill: ${paint.stand}; stroke: none`,
-  serif           : (paint: Paint) => `fill: ${paint.ink}; font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle`,
-  shade           : (paint: Paint) => `fill: none; stroke: ${paint.faint}; stroke-width: 3.25; stroke-linecap: butt; stroke-opacity: 0.3`,
-  swath           : ()             => 'fill: url(#tr-beam); stroke: none',
-  target          : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.accent}; stroke-width: 1.75`,
-  'tick'          : (paint: Paint) => `fill: none; stroke: ${paint.sand}; stroke-width: 0.75`,
-  'tick-mid'      : (paint: Paint) => `fill: none; stroke: ${paint.sand}; stroke-width: 1`,
-  'tick-top'      : (paint: Paint) => `fill: none; stroke: ${paint.sand}; stroke-width: 1`,
-  track           : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 0.75; stroke-dasharray: 2 7; stroke-opacity: 0.28`,
-  trace           : (paint: Paint) => `fill: none; stroke: ${paint.trace}; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round`,
-  unknown         : (paint: Paint) => `fill: none; stroke: ${paint.solve}; stroke-width: 1.5; stroke-dasharray: 5 4`,
-  'wash-stop'     : (paint: Paint) => `stop-color: ${paint.trace}`,
-  witness         : (paint: Paint) => `stroke: ${paint.deep}; stroke-width: 0.75; stroke-opacity: 0.6; fill: none`
+const FONTS = {
+  mono  : 'ui-monospace, SFMono-Regular, Menlo, monospace',
+  serif : 'Georgia, "Times New Roman", serif'
 } as const
-
+/**
+ * Each mark's paint, built from `outline` and `solid` so a mark states only
+ * where it departs from a plain stroke or a plain fill.
+ */
+const MARKS = {
+  anchor          : outline('stand', 1.75, CAPPED),
+  arrow           : solid('deep'),
+  'arrow-unknown' : solid('solve'),
+  bead            : solid('pulse'),
+  'beam-stop'     : { stopColor: token('accent') },
+  built           : outline('ink', 3, CAPPED),
+  cone            : { fill: 'url(#tr-cone)', stroke: 'none' },
+  'cone-stop'     : { stopColor: token('stand') },
+  craft           : outline('ink', 1.25, { fill: token('ground'), strokeLinejoin: 'round' }),
+  datum           : outline('sand', 1.25, { strokeDasharray: '8 5' }),
+  disc            : outline('deep', 1.25, { fill: token('ground') }),
+  dotted          : outline('deep', 1.5, { ...CAPPED, strokeDasharray: '1.5 3.5' }),
+  edge            : outline('accent', 2.25),
+  footprint       : outline('accent', 4, { strokeOpacity: 0.5 }),
+  glow            : outline('accent', 9, { strokeOpacity: 0.26 }),
+  ground          : outline('ink', 1.25, CAPPED),
+  halo            : outline('ink', 1.5),
+  key             : { overflow: 'visible', verticalAlign: 'middle' },
+  known           : outline('deep', 1.5),
+  land            : {
+    fill   : `color-mix(in oklch, ${token('shore')} 38%, ${token('ground')})`,
+    stroke : 'none'
+  },
+  leader          : outline('deep', 0.75, { strokeOpacity: 0.75 }),
+  leg             : outline('leg', 2, { strokeLinecap: 'butt' }),
+  paper           : outline('faint', 1, { fill: token('ground'), vectorEffect: 'non-scaling-stroke' }),
+  pin             : outline('leg', 1, { fill: token('accent') }),
+  rail            : outline('faint', 1),
+  reach           : { fill: 'transparent', stroke: 'none' },
+  sea             : solid('trace', { fillOpacity: 0.08 }),
+  sensor          : solid('stand'),
+  serif           : { fill: token('ink'), font: `italic 19px ${FONTS.serif}`, textAnchor: 'middle' },
+  shade           : outline('faint', 3.25, { strokeLinecap: 'butt', strokeOpacity: 0.3 }),
+  swath           : { fill: 'url(#tr-beam)', stroke: 'none' },
+  target          : outline('accent', 1.75, { fill: token('ground') }),
+  tick            : outline('sand', 0.75),
+  'tick-mid'      : outline('sand', 1),
+  'tick-top'      : outline('sand', 1),
+  track           : outline('ink', 0.75, { strokeDasharray: '2 7', strokeOpacity: 0.28 }),
+  trace           : outline('trace', 2.5, { ...CAPPED, strokeLinejoin: 'round' }),
+  unknown         : outline('solve', 1.5, { strokeDasharray: '5 4' }),
+  'wash-stop'     : { stopColor: token('trace') },
+  witness         : outline('deep', 0.75, { strokeOpacity: 0.6 })
+} as const satisfies Record<string, Style>
 export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
   dark  : {
     accent : 'apricot',
@@ -76,13 +86,11 @@ export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
     trace  : 'toronto-deep'
   }
 }
-
 /**
  * The class a drawing carries where a page embeds it, which
  * `theme/styles/page.css` sizes to the width of the page's text column.
  */
 export const PLATE_MARK = 'tr-plate'
-
 export const SLOTS = ['accent', 'deep', 'faint', 'ground', 'ink', 'leg', 'pulse',
   'sand', 'shore', 'solve', 'stand', 'trace'] as const
 
@@ -94,36 +102,62 @@ export type Swatch = 'above' | 'below' | 'pass' | 'place' | 'solve'
 
 export type Slot = (typeof SLOTS)[number]
 
-type Paint = Record<Slot, string>
+/** The CSS a rule sets, under the camel-case names the DOM gives each property. */
+type Style = Readonly<Partial<Record<Extract<keyof CSSStyleDeclaration, string>, number | string>>>
 
-function recorderCss(paint: Paint, scope = '.tr'): string {
-  const toned = { gauge: paint.stand, satellite: paint.accent } as const
+const declarations = (style: Style): string => Object.entries(style)
+  .map(([name, value]) => `${name.replaceAll(/[A-Z]/gu, upper => `-${upper.toLowerCase()}`)}: ${value}`)
+  .join('; ')
 
-  const structure: [string, string][] = [
-    ...Object.entries(toned).flatMap(([tone, color]) => [
-      [`-tone-${tone} .tr-dotted`, `stroke: ${color}`],
-      [`-tone-${tone} .tr-known`, `stroke: ${color}`],
-      [`-tone-${tone} .tr-arrow`, `fill: ${color}`],
-      [`-tone-${tone} .tr-witness`, `stroke: ${color}`]
-    ] as [string, string][]),
-    ['-pip text', `fill: ${paint.deep}; font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle`],
-    ['-focus [data-role]', 'opacity: 0.22'],
-    ['-focus .tr-land', 'opacity: 0.4'],
-    ['-focus *', 'vector-effect: non-scaling-stroke'],
-    ...FOCUSES.map(name => [`-focus-${name} [data-role="${name}"]`, 'opacity: 1'] as [string, string]),
-    ...['gauge', 'height'].map(name =>
-      [`-focus-${name} [data-role="sensor"]`, 'opacity: 1'] as [string, string])
-  ]
-  return [
-    ...Object.entries(MARKS).map(([mark, rule]) => [`-${mark}`, rule(paint)] as [string, string]),
-    ...structure
-  ].map(([suffix, body]) => `${scope}${suffix} { ${body}; }`).join('\n')
+/** A stroke with no fill, which most marks are. */
+function outline(slot: Slot, width: number, extras: Style = {}): Style {
+  return { fill: 'none', stroke: token(slot), strokeWidth: width, ...extras }
 }
 
-const hue = (scheme: keyof typeof PAINTS, slot: Slot): string => PALETTE[PAINTS[scheme][slot]]
-const property = (slot: Slot): string => `--tr-${slot}`
-const resolved = (scheme: keyof typeof PAINTS): Paint =>
-  Object.fromEntries(SLOTS.map(slot => [slot, hue(scheme, slot)])) as Paint
+function property(slot: Slot): string {
+  return `--tr-${slot}`
+}
+
+/**
+ * The one rule set every drawing is painted by, reading each slot as a custom
+ * property, so a scheme is changed by redefining the slots alone.
+ */
+function rules(): string {
+  const toned = { gauge: token('stand'), satellite: token('accent') } as const
+
+  const structure: [string, Style][] = [
+    ...Object.entries(toned).flatMap(([tone, color]) => [
+      [`-tone-${tone} :is(.tr-dotted, .tr-known, .tr-witness)`, { stroke: color }],
+      [`-tone-${tone} .tr-arrow`, { fill: color }]
+    ] as [string, Style][]),
+    ['-pip text', { fill: token('deep'), font: `600 11.5px ${FONTS.mono}`, textAnchor: 'middle' }],
+    ['-focus [data-role]', { opacity: 0.22 }],
+    ['-focus .tr-land', { opacity: 0.4 }],
+    ['-focus *', { vectorEffect: 'non-scaling-stroke' }],
+    ...[...FOCUSES.map(focus => [focus, focus]), ['gauge', 'sensor'], ['height', 'sensor']]
+      .map(([focus, role]) => [`-focus-${focus} [data-role="${role}"]`, { opacity: 1 }] as [string, Style])
+  ]
+  const marks = Object.entries(MARKS).map(([mark, style]) => [`-${mark}`, style] as [string, Style])
+  return [...marks, ...structure]
+    .map(([suffix, style]) => `.tr${suffix} { ${declarations(style)}; }`)
+    .join('\n')
+}
+
+function solid(slot: Slot, extras: Style = {}): Style {
+  return { fill: token(slot), stroke: 'none', ...extras }
+}
+
+/**
+ * The slots of one scheme as custom properties.
+ *
+ * Args:
+ *   scheme : Which scheme's palette names to set.
+ *   color  : How a palette name is written, as its hex where the drawing
+ *     stands alone and as the site's own palette property inside a page.
+ */
+function tokens(scheme: keyof typeof PAINTS, color: (name: PaletteName) => string): string {
+  return SLOTS.map(slot => `${property(slot)}: ${color(PAINTS[scheme][slot])};`).join(' ')
+}
 
 /**
  * A drawing laid on its own paper and trimmed to it. The paper is inset by
@@ -213,16 +247,15 @@ export const of = (mark: Mark): string => `tr-${mark}`
 /**
  * A drawing as the file `mise figures` commits. A browser reads this file
  * inside an `<img>` element as a document of its own, which cannot reach the
- * site's stylesheet, so the file carries its own paper and its own rules for
- * both color schemes.
+ * site's stylesheet, so the file carries its own paper, the slots for both
+ * color schemes as hexes, and the one rule set that reads them.
  */
 export function standalone(drawing: string): string {
   const [, , across, down] = svg.viewBox(drawing)
   const sheet = [
-    recorderCss(resolved('light')),
-    '@media (prefers-color-scheme: dark) {',
-    recorderCss(resolved('dark')),
-    '}'
+    `.tr { ${tokens('light', name => PALETTE[name])} }`,
+    `@media (prefers-color-scheme: dark) { .tr { ${tokens('dark', name => PALETTE[name])} } }`,
+    rules()
   ].join('\n')
   return papered(
     drawing.replace('<svg ', `<svg width="${across}" height="${down}" `),
@@ -231,17 +264,14 @@ export function standalone(drawing: string): string {
 }
 
 /**
- * The rules the site serves, where each slot is a custom property the theme
- * redefines under its dark class, so one rule set paints both schemes.
+ * The rules the site serves, where each slot points at the palette property
+ * the site already declares and the theme's dark class points it at another,
+ * so one rule set paints both schemes.
  */
 export function themedCss(): string {
-  const tokens = (scheme: keyof typeof PAINTS) =>
-    SLOTS.map(slot => `${property(slot)}: ${hue(scheme, slot)};`).join(' ')
-  return [
-    `.tr { ${tokens('light')} }`,
-    `.dark .tr { ${tokens('dark')} }`,
-    recorderCss(Object.fromEntries(SLOTS.map(slot => [slot, token(slot)])) as Paint)
-  ].join('\n')
+  return [`.tr { ${tokens('light', swatch)} }`, `.dark .tr { ${tokens('dark', swatch)} }`, rules()].join('\n')
 }
 
-export const token = (slot: Slot): string => `var(${property(slot)})`
+export function token(slot: Slot): string {
+  return `var(${property(slot)})`
+}

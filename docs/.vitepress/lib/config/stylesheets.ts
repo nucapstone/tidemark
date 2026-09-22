@@ -9,11 +9,7 @@ export interface Stylesheets {
 
 const SHEETS: Readonly<Record<string, () => string>> = {
   'virtual:tidemark-palette.css'  : paletteCss,
-  'virtual:tidemark-recorder.css' : recorderSheet
-}
-
-export function recorderSheet(): string {
-  return themedCss()
+  'virtual:tidemark-recorder.css' : themedCss
 }
 
 const resolved = (id: string): string => `\0${id}`

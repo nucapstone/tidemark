@@ -136,6 +136,18 @@ describe('the rules', () => {
       expect(reads).toContain(`--tr-${slot}`)
     }
   })
+
+  // The site already declares every palette color as a property, so a slot names one
+  // rather than restating its hex, and a palette change reaches the drawings with it.
+  it('points every slot at the palette property the site declares rather than at a hex', () => {
+    const sheet = themedCss()
+    const dark  = declaredFor(sheet, 'dark', 'tr')
+    expect(sheet).not.toMatch(/#[\da-f]{6}/u)
+    for (const slot of SLOTS) {
+      expect(dark[`--tr-${slot}`]?.reads).toStrictEqual([`--tm-${PAINTS.dark[slot]}`])
+      expect(readsIn(sheet)).toContain(`--tm-${PAINTS.light[slot]}`)
+    }
+  })
 })
 
 describe('standalone', () => {
@@ -149,6 +161,12 @@ describe('standalone', () => {
   it('paints its own paper and its own dark scheme, which an embedded image cannot inherit', () => {
     expect(file).toContain('class="tr-paper"')
     expect(file).toContain('@media (prefers-color-scheme: dark)')
+  })
+
+  // The dark scheme redefines the slots alone, so each mark's rule is written once.
+  it('writes each rule once and the slots once per scheme', () => {
+    expect(file.match(/\.tr-paper \{/gu)).toHaveLength(1)
+    expect(file.match(/--tr-ground:/gu)).toHaveLength(2)
   })
 
   it('trims the drawing to the paper, so no fill runs past a rounded corner', () => {
