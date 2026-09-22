@@ -11,6 +11,12 @@ from pytest  import mark, param
 
 from hooks.paths import Checkout
 
+CLONES = mark.parametrize(
+    ("parent", "resolves"),
+    [("worktrees", True), ("checkouts", False)],
+    ids = ["under-a-bare-clone", "in-a-plain-clone"]
+)
+
 
 def test_repository_resolves_the_checkout_holding_the_package():
     """
@@ -23,13 +29,6 @@ def test_repository_resolves_the_checkout_holding_the_package():
         (root / ".claude" / "hooks" / "paths.py").is_file(),
         (root / "pyproject.toml").is_file()
     ) == (True, True)
-
-
-CLONES = mark.parametrize(
-    ("parent", "resolves"),
-    [("worktrees", True), ("checkouts", False)],
-    ids = ["under-a-bare-clone", "in-a-plain-clone"]
-)
 
 
 @CLONES

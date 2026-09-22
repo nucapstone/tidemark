@@ -18,8 +18,21 @@ from tomllib      import loads as from_toml
 from hooks.protocol import Advice, Verdict
 
 AMBIENT = dict(environ)
-ROUTES  = Advice.declared().routes
 COMMAND = '"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh"'
+ROUTES  = Advice.declared().routes
+SAMPLES = {
+    ("PreToolUse", "Bash")          : Payload.bash("git push --force", ROOT),
+    ("PreToolUse", "Edit")          : Payload.edit(ROOT / ".claude/CLAUDE.md", "Edit"),
+    ("PreToolUse", "EnterWorktree") : Payload.tool_call("EnterWorktree", {}),
+    ("PreToolUse", "NotebookEdit")  : Payload.edit(ROOT / "nb.ipynb", "NotebookEdit"),
+    ("PreToolUse", "Skill")         : Payload.skill("tighten", args="src/tidemark"),
+    ("PreToolUse", "Write")         : Payload.edit(
+        ROOT / ".claude/docs/ci.md",
+        "Write"
+    ),
+    ("SessionStart", "")            : Payload.session("startup"),
+    ("UserPromptExpansion", "")     : Payload.slash("deliver", args="12")
+}
 SCRIPT  = PACKAGE / "hook.sh"
 WORKING = "<the directory the session works in>"
 SHAPES  = [
@@ -40,19 +53,6 @@ SHAPES  = [
         id = "a-cwd-quoted-inside-a-string"
     )
 ]
-SAMPLES = {
-    ("PreToolUse", "Bash")          : Payload.bash("git push --force", ROOT),
-    ("PreToolUse", "Edit")          : Payload.edit(ROOT / ".claude/CLAUDE.md", "Edit"),
-    ("PreToolUse", "EnterWorktree") : Payload.tool_call("EnterWorktree", {}),
-    ("PreToolUse", "NotebookEdit")  : Payload.edit(ROOT / "nb.ipynb", "NotebookEdit"),
-    ("PreToolUse", "Skill")         : Payload.skill("tighten", args="src/tidemark"),
-    ("PreToolUse", "Write")         : Payload.edit(
-        ROOT / ".claude/docs/ci.md",
-        "Write"
-    ),
-    ("SessionStart", "")            : Payload.session("startup"),
-    ("UserPromptExpansion", "")     : Payload.slash("deliver", args="12")
-}
 
 
 def groups() -> list[tuple[str, dict]]:

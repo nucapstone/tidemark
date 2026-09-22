@@ -17,6 +17,18 @@ from re           import search, sub
 from drafts.rules   import banned, outside_code
 from hooks.protocol import Advice
 
+ABOVE = {
+    "class"   : "docs/class/cadence.md",
+    "unfiled" : "docs/unfiled/0.2/gauge-catalog.md"
+}
+DENIALS = {
+    "enter-worktree" : Payload.tool_call("EnterWorktree", {}),
+    "notebook"       : Payload.edit(ROOT / "draft.ipynb", "Edit"),
+    "pathspec"       : Payload.bash("git checkout main -- README.md", ROOT),
+    "push"           : Payload.bash("git push --force", ROOT),
+    "shallow"        : Payload.bash("git fetch --depth=1", ROOT),
+    "stash"          : Payload.bash("git stash pop", ROOT)
+}
 MATCHED = {
     rule.advice or rule.deny
     for rule in
@@ -24,8 +36,6 @@ MATCHED = {
         + Advice.declared().rules
         + Advice.declared().workspace
 }
-SOURCE     = "".join(map(Path.read_text, PACKAGE.glob("*.py")))
-TOKENS     = r"\S/\S|\.(json|md|py|toml|ya?ml)\b|(?<![\w-])--?[A-Za-z]"
 REPOSITORY = {
     "commit"       : Payload.bash("git commit -m x", ROOT),
     "config"       : Payload.edit(ROOT / "pyproject.toml", "Edit"),
@@ -39,18 +49,8 @@ REPOSITORY = {
     "typescript"   : Payload.edit(ROOT / "docs/.vitepress/config.ts", "Edit"),
     "workflows"    : Payload.edit(ROOT / ".github/workflows/ci.yml", "Edit")
 }
-DENIALS = {
-    "enter-worktree" : Payload.tool_call("EnterWorktree", {}),
-    "notebook"       : Payload.edit(ROOT / "draft.ipynb", "Edit"),
-    "pathspec"       : Payload.bash("git checkout main -- README.md", ROOT),
-    "push"           : Payload.bash("git push --force", ROOT),
-    "shallow"        : Payload.bash("git fetch --depth=1", ROOT),
-    "stash"          : Payload.bash("git stash pop", ROOT)
-}
-ABOVE = {
-    "class"   : "docs/class/cadence.md",
-    "unfiled" : "docs/unfiled/0.2/gauge-catalog.md"
-}
+SOURCE = "".join(map(Path.read_text, PACKAGE.glob("*.py")))
+TOKENS = r"\S/\S|\.(json|md|py|toml|ya?ml)\b|(?<![\w-])--?[A-Za-z]"
 
 
 def entries() -> list:

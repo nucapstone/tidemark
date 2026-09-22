@@ -13,6 +13,16 @@ from pytest  import CaptureFixture, MonkeyPatch, mark, param
 from drafts.lint  import check, main, prose
 from drafts.rules import banned, outside_code, outside_links
 
+CLEARED = [
+    param("The site page at docs/pages/index.md", id="tracked-docs-page"),
+    param("A word like mydocs/unfiled/x", id="prefix-mid-token"),
+    param("See https://example.com/docs/unfiled/x", id="link-carrying-a-prefix"),
+    param("See https://example.com/a?b=1;c=2", id="link-carrying-a-semicolon"),
+    param("The call `a; b` runs", id="semicolon-in-a-code-span"),
+    param("Align ``;`` and ``->`` tokens", id="semicolon-in-a-double-backtick-span"),
+    param("The word footguns is not it", id="longer-word-holding-a-banned-one"),
+    param("A plain sentence with nothing in it", id="clean-line")
+]
 FINDINGS = [
     param("A note at /Users/me/x.md", "local-only path", "/Users/", id="home-absolute"),
     param(
@@ -51,16 +61,6 @@ FINDINGS = [
     param("It is a footgun", "banned word", "footgun", id="banned-word"),
     param("It is, namely, this", "banned word", "namely", id="banned-word-in-commas"),
     param("It is a FOOTGUN", "banned word", "footgun", id="banned-word-upper")
-]
-CLEARED = [
-    param("The site page at docs/pages/index.md", id="tracked-docs-page"),
-    param("A word like mydocs/unfiled/x", id="prefix-mid-token"),
-    param("See https://example.com/docs/unfiled/x", id="link-carrying-a-prefix"),
-    param("See https://example.com/a?b=1;c=2", id="link-carrying-a-semicolon"),
-    param("The call `a; b` runs", id="semicolon-in-a-code-span"),
-    param("Align ``;`` and ``->`` tokens", id="semicolon-in-a-double-backtick-span"),
-    param("The word footguns is not it", id="longer-word-holding-a-banned-one"),
-    param("A plain sentence with nothing in it", id="clean-line")
 ]
 
 
