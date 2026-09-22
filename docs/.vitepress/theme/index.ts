@@ -1,6 +1,6 @@
-import { type Theme, useData } from 'vitepress'
-import DefaultTheme            from 'vitepress/theme-without-fonts'
-import { defineComponent, h }  from 'vue'
+import { type Theme, useData }            from 'vitepress'
+import DefaultTheme                       from 'vitepress/theme-without-fonts'
+import { type VNode, defineComponent, h } from 'vue'
 
 import '@fontsource-variable/jetbrains-mono'
 import '@fontsource-variable/literata/opsz-italic.css'
@@ -26,6 +26,8 @@ import { marquee }      from './components/marquee.ts'
 import { opening }      from './components/openings.ts'
 import { MARKS }        from './marks.ts'
 
+const brand = (css: string, src: string) => (): VNode => h('img', { alt: 'tidemark', class: css, src })
+
 const closes = () => {
   const { frontmatter, page } = useData()
   return opening(frontmatter.value[CLOSING_KEY], page.value.relativePath)
@@ -46,7 +48,7 @@ export default {
     'doc-after'             : closes,
     'home-hero-after'       : () => h('div', { class: 'tm-opening-strip' }, [opening('two-ways'), marquee()]),
     'home-hero-before'      : () => h(Contours),
-    'home-hero-info-before' : () => h('img', { alt: 'tidemark', class: 'tm-wordmark', src: MARKS.wordmark }),
-    'nav-bar-title-before'  : () => h('img', { alt: 'tidemark', class: 'logo', src: MARKS.monogram })
+    'home-hero-info-before' : brand('tm-wordmark', MARKS.wordmark),
+    'nav-bar-title-before'  : brand('logo', MARKS.monogram)
   })
 } satisfies Theme

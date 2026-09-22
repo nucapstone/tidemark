@@ -53,7 +53,7 @@ describe('the stylesheets the theme serves', () => {
     expect(attributesIn(base).filter(one => one.name === OPEN)).not.toStrictEqual([])
   })
 
-  it('sets a card\'s coordinates on the card surface rather than on the name band', () => {
+  it('sets a card’s coordinates on the card surface rather than on the name band', () => {
     expect(declaredFor(base, 'tm-station-coords').background?.reads).toContain('--vp-c-bg-elv')
   })
 })

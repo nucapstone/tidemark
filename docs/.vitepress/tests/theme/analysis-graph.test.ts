@@ -11,32 +11,39 @@ const ROOT = analysis.STEPS.find(step => step.reads.length === 0)!.name
 
 type Marked = SVGElement
 
+/**
+ * The graph drawn from `steps` onto an empty page, beside a way to hold a
+ * step on it through that same layout and a read of what each pane of the
+ * tide holds.
+ */
 function plated(steps: readonly analysis.Step[] = analysis.STEPS): {
-  drawn: SVGSVGElement, runs: Marked[], steps: Marked[], washed: () => string[]
+  drawn  : SVGSVGElement,
+  hold   : (name: string | null) => void,
+  runs   : Marked[],
+  steps  : Marked[],
+  washed : () => string[]
 } {
-  document.body.innerHTML = analysisGraph(analysis.laid(steps))
+  const plan = analysis.laid(steps)
+  document.body.innerHTML = analysisGraph(plan)
   const drawn = document.body.querySelector('svg')!
   return {
-    drawn,
+    drawn  : drawn,
+    hold   : name => { light(drawn, name, plan) },
     runs   : [...drawn.querySelectorAll<Marked>('.tm-dag-run')],
     steps  : [...drawn.querySelectorAll<Marked>('[data-step]')],
     washed : () => [WASH, OVER].map(pane => drawn.querySelector(`.${pane}`)!.innerHTML)
   }
 }
 
-const heldRuns = (runs: Marked[]): string[] =>
-  runs.filter(run => run.dataset.near === '1').map(run => `${run.dataset.from}>${run.dataset.to}`)
+const flagged = (marks: Marked[], flag: 'near' | 'on'): Marked[] =>
+  marks.filter(mark => mark.dataset[flag] === '1')
+
+const joined = (run: Marked): string => `${run.dataset.from}>${run.dataset.to}`
+
+const named = (step: Marked): string => step.dataset.step!
 
 const touching = (runs: Marked[], lit: ReadonlySet<string>): string[] =>
-  runs.filter(run => lit.has(run.dataset.from!))
-    .filter(run => lit.has(run.dataset.to!))
-    .map(run => `${run.dataset.from}>${run.dataset.to}`)
-
-const heldBy = (steps: Marked[]): string[] =>
-  steps.filter(step => step.dataset.on === '1').map(step => step.dataset.step!)
-
-const nearBy = (steps: Marked[]): string[] =>
-  steps.filter(step => step.dataset.near === '1').map(step => step.dataset.step!)
+  runs.filter(run => lit.has(run.dataset.from!) && lit.has(run.dataset.to!)).map(joined)
 
 const graph = () => {
   const drawn = mounted(AnalysisGraph)
@@ -45,39 +52,39 @@ const graph = () => {
   return { ...drawn, lit: () => plate.querySelector('svg')!.dataset.lit, plate, step }
 }
 
-const named = (): string[] =>
+const keyed = (): string[] =>
   [...(graph(), document.querySelectorAll('.tm-dag-key-name'))].map(name => name.textContent!)
 
 describe('reaching for a step', () => {
   test('holds every step that one touches and sets the rest back', () => {
-    const { drawn, steps } = plated()
-    light(drawn, ROOT, analysis.laid())
+    const { drawn, hold, steps } = plated()
+    hold(ROOT)
     expect(drawn.dataset.lit).toBe('1')
-    expect(nearBy(steps).toSorted()).toEqual([...analysis.kin(ROOT)].toSorted())
+    expect(flagged(steps, 'near').map(named).toSorted()).toEqual([...analysis.kin(ROOT)].toSorted())
   })
 
   test('marks the one step a reader is actually on, and only that one', () => {
-    const { drawn, steps } = plated()
-    light(drawn, ROOT, analysis.laid())
-    expect(heldBy(steps)).toEqual([ROOT])
+    const { hold, steps } = plated()
+    hold(ROOT)
+    expect(flagged(steps, 'on').map(named)).toEqual([ROOT])
   })
 
   test('holds a run only where it touches the step at both ends', () => {
-    const { drawn, runs } = plated()
-    light(drawn, LEAF, analysis.laid())
-    expect(heldRuns(runs)).toEqual(touching(runs, analysis.kin(LEAF)))
+    const { hold, runs } = plated()
+    hold(LEAF)
+    expect(flagged(runs, 'near').map(joined)).toEqual(touching(runs, analysis.kin(LEAF)))
   })
 
   test('reads what a step touches from the graph it was handed, not the shipped one', () => {
     const fewer = analysis.STEPS.filter(step => step.name !== 'targets')
-    const { drawn, steps } = plated(fewer)
-    light(drawn, ROOT, analysis.laid(fewer))
-    expect(nearBy(steps)).not.toContain('targets')
+    const { hold, steps } = plated(fewer)
+    hold(ROOT)
+    expect(flagged(steps, 'near').map(named)).not.toContain('targets')
   })
 
   test('raises the tide behind it, washing under the drawing and ruling over it', () => {
-    const { drawn, washed } = plated()
-    light(drawn, ROOT, analysis.laid())
+    const { hold, washed } = plated()
+    hold(ROOT)
     const [under, over] = washed()
     expect(under).toContain('tm-dag-tint')
     expect(over).toContain('tm-dag-waterline')
@@ -86,32 +93,32 @@ describe('reaching for a step', () => {
 
 describe('leaving the drawing', () => {
   test('sets every step and run back rather than leaving the last one lit', () => {
-    const { drawn, runs, steps } = plated()
-    light(drawn, ROOT, analysis.laid())
-    light(drawn, null, analysis.laid())
+    const { drawn, hold, runs, steps } = plated()
+    hold(ROOT)
+    hold(null)
     expect(drawn.dataset.lit).toBe('0')
-    expect(nearBy(steps)).toHaveLength(steps.length)
-    expect(heldRuns(runs)).toHaveLength(runs.length)
-    expect(heldBy(steps)).toEqual([])
+    expect(flagged(steps, 'near')).toHaveLength(steps.length)
+    expect(flagged(runs, 'near')).toHaveLength(runs.length)
+    expect(flagged(steps, 'on')).toEqual([])
   })
 
   test('lets the tide back out', () => {
-    const { drawn, washed } = plated()
-    light(drawn, ROOT, analysis.laid())
-    light(drawn, null, analysis.laid())
+    const { hold, washed } = plated()
+    hold(ROOT)
+    hold(null)
     expect(washed()).toEqual(['', ''])
   })
 })
 
 describe('the key the drawing carries', () => {
   test('names every mark the graph uses and the two tides beside them', () => {
-    expect(named()).toHaveLength(analysis.kinds().length + analysis.TIDES.length)
-    expect(named()).toContain('came from')
-    expect(named()).toContain('ends up in')
+    expect(keyed()).toHaveLength(analysis.kinds().length + analysis.TIDES.length)
+    expect(keyed()).toContain('came from')
+    expect(keyed()).toContain('ends up in')
   })
 
   test('names every mark it shows, so no dot stands with nothing to say', () => {
-    for (const said of named()) expect(said).not.toBe('')
+    for (const said of keyed()) expect(said).not.toBe('')
   })
 
   test('draws the graph itself beside the key', () => {

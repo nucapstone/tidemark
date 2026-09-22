@@ -1,119 +1,76 @@
-import { type VNode, defineComponent, h, onMounted, onUnmounted, ref } from 'vue'
+import { type VNode, defineComponent, h, ref } from 'vue'
 
-import { driving }           from '../../lib/shared/frames.ts'
-import { heroStrip }         from '../../lib/shared/hero.ts'
-import { BEADS, type Frame } from '../../lib/shared/strip.ts'
-import { fmt }               from '../../lib/shared/svg.ts'
-import { StripKey }          from './strip-key.ts'
+import { driving }    from '../../lib/shared/frames.ts'
+import { heroStrip }  from '../../lib/shared/hero.ts'
+import { type Frame } from '../../lib/shared/strip.ts'
+import { fmt }        from '../../lib/shared/svg.ts'
+import { useDriven }  from '../motion.ts'
+import { StripKey }   from './strip-key.ts'
 
-/** Drawn once, because the layout renders on every route change and the plate never varies. */
+type Pin = Frame['pins'][number]
+
+type Bead = Pin['beads'][number]
+
+type Written = readonly [mark: string, name: string, of: (frame: Frame) => readonly (number | string)[]]
+
+const beads = (read: (bead: Bead) => number) => (frame: Frame): number[] =>
+  frame.pins.flatMap(pin => pin.beads.map(read))
+
+const once = (read: (frame: Frame) => number | string) => (frame: Frame): (number | string)[] =>
+  [read(frame)]
+
+const pins = (read: (pin: Pin) => number | string) => (frame: Frame): (number | string)[] =>
+  frame.pins.map(read)
+
+/**
+ * Every mark a frame moves, by its class, beside the attribute it takes and
+ * the values it reads off the frame, one for each mark of that class in the
+ * order the plate declares them.
+ */
+const WRITTEN: readonly Written[] = [
+  ['tm-above',    'd',       once(frame => frame.chain.above)],
+  ['tm-above-at', 'd',       once(frame => frame.chain.aboveAt)],
+  ['tm-bead',     'cx',      beads(bead => bead.cx)],
+  ['tm-bead',     'cy',      beads(bead => bead.cy)],
+  ['tm-bead',     'opacity', beads(bead => bead.shown)],
+  ['tm-bead',     'r',       beads(bead => bead.r)],
+  ['tm-beam',     'opacity', once(frame => frame.shown)],
+  ['tm-below',    'd',       once(frame => frame.chain.below)],
+  ['tm-below-at', 'd',       once(frame => frame.chain.belowAt)],
+  ['tm-body',     'd',       once(frame => frame.body)],
+  ['tm-chain',    'opacity', once(frame => frame.chain.shown)],
+  ['tm-cone',     'd',       once(frame => frame.cone)],
+  ['tm-d',        'y',       once(frame => frame.chain.letters[1]!)],
+  ['tm-edge',     'd',       frame => frame.lit],
+  ['tm-fade',     'y2',      once(frame => frame.coneTo)],
+  ['tm-glow',     'd',       frame => frame.lit],
+  ['tm-h',        'y',       once(frame => frame.chain.letters[0]!)],
+  ['tm-halo',     'cy',      pins(pin => pin.y)],
+  ['tm-halo',     'opacity', pins(pin => pin.shown)],
+  ['tm-halo',     'r',       pins(pin => pin.halo)],
+  ['tm-leg',      'd',       pins(pin => pin.leg)],
+  ['tm-lit',      'opacity', once(frame => frame.shown)],
+  ['tm-pin',      'cy',      pins(pin => pin.y)],
+  ['tm-shade',    'd',       pins(pin => pin.leg)],
+  ['tm-sky',      'd',       once(frame => frame.sky)],
+  ['tm-trace',    'd',       once(frame => frame.trace)],
+  ['tm-track',    'd',       once(frame => frame.track)],
+  ['tm-wedge',    'd',       frame => frame.wedges]
+]
 const strip = heroStrip()
-
-const set = (node: Element | undefined | null, name: string, value: number | string): void =>
-  node?.setAttribute(name, typeof value === 'number' ? fmt(value) : value)
-
-const all = <T extends Element>(face: Element, mark: string): T[] =>
-  [...face.querySelectorAll<T>(mark)]
-
-const one = (face: Element, mark: string): Element | null => face.querySelector(mark)
-
-function writingScene(face: Element): (frame: Frame) => void {
-  const beam   = one(face, '.tm-beam')
-  const body   = one(face, '.tm-body')
-  const cone   = one(face, '.tm-cone')
-  const edges  = all(face, '.tm-edge')
-  const glows  = all(face, '.tm-glow')
-  const fade   = one(face, '.tm-fade')
-  const shine  = one(face, '.tm-lit')
-  const sky    = one(face, '.tm-sky')
-  const trace  = one(face, '.tm-trace')
-  const track  = one(face, '.tm-track')
-  const wedges = all(face, '.tm-wedge')
-
-  return (frame: Frame): void => {
-    set(body, 'd', frame.body)
-    set(sky, 'd', frame.sky)
-    set(trace, 'd', frame.trace)
-    set(track, 'd', frame.track)
-    set(beam, 'opacity', frame.shown)
-    set(shine, 'opacity', frame.shown)
-    set(cone, 'd', frame.cone)
-    set(fade, 'y2', frame.coneTo)
-    frame.wedges.forEach((d, index) => set(wedges[index], 'd', d))
-    frame.lit.forEach((d, index) => {
-      set(edges[index], 'd', d)
-      set(glows[index], 'd', d)
-    })
-  }
-}
-
-function writingPlaces(face: Element): (frame: Frame) => void {
-  const beads  = all(face, '.tm-bead')
-  const halos  = all(face, '.tm-halo')
-  const legs   = all(face, '.tm-leg')
-  const pins   = all(face, '.tm-pin')
-  const shades = all(face, '.tm-shade')
-
-  return (frame: Frame): void => {
-    frame.pins.forEach((pin, place) => {
-      set(shades[place], 'd', pin.leg)
-      set(legs[place], 'd', pin.leg)
-      set(pins[place], 'cy', pin.y)
-      set(halos[place], 'cy', pin.y)
-      set(halos[place], 'r', pin.halo)
-      set(halos[place], 'opacity', pin.shown)
-      pin.beads.forEach((bead, step) => {
-        const mark = beads[place * BEADS + step]
-        set(mark, 'cx', bead.cx)
-        set(mark, 'cy', bead.cy)
-        set(mark, 'r', bead.r)
-        set(mark, 'opacity', bead.shown)
-      })
-    })
-  }
-}
-
-function writingCallout(face: Element): (frame: Frame) => void {
-  const above   = one(face, '.tm-above')
-  const aboveAt = one(face, '.tm-above-at')
-  const below   = one(face, '.tm-below')
-  const belowAt = one(face, '.tm-below-at')
-  const chain   = one(face, '.tm-chain')
-  const down    = one(face, '.tm-d')
-  const up      = one(face, '.tm-h')
-
-  return (frame: Frame): void => {
-    set(chain, 'opacity', frame.chain.shown)
-    set(above, 'd', frame.chain.above)
-    set(aboveAt, 'd', frame.chain.aboveAt)
-    set(below, 'd', frame.chain.below)
-    set(belowAt, 'd', frame.chain.belowAt)
-    set(up, 'y', frame.chain.letters[0]!)
-    set(down, 'y', frame.chain.letters[1]!)
-  }
-}
 
 /**
  * The plate the strip is drawn on, which advances a frame at a time once it is
- * mounted. Every attribute the caller sets lands on the element itself, so the
- * plate is addressed exactly as the plain element it replaced.
+ * mounted. Every attribute the caller sets falls through to the element itself,
+ * so the plate is addressed exactly as the plain element it replaced.
  */
 const Plate = defineComponent({
-  inheritAttrs : false,
-  name         : 'Plate',
+  name : 'Plate',
 
-  setup(_props, { attrs }) {
-    const face = ref<Element | null>(null)
-
-    onMounted(() => {
-      const plate = face.value
-      if (!plate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-      const drive = driving(window, painting(plate))
-      drive.start()
-      onUnmounted(drive.stop)
-    })
-
-    return (): VNode => h('div', { ...attrs, ref: face })
+  setup() {
+    const face = ref<Element>()
+    useDriven(() => face.value && driving(window, painting(face.value)))
+    return (): VNode => h('div', { ref: face })
   }
 })
 
@@ -136,8 +93,9 @@ export const marquee = (): VNode => h('figure', { class: 'tm-strip' }, [
  *   face : The element the plate was rendered into.
  */
 export function painting(face: Element): (frame: Frame) => void {
-  const writing = [writingScene, writingPlaces, writingCallout].map(make => make(face))
+  const marks = WRITTEN.map(([mark]) => [...face.querySelectorAll(`.${mark}`)])
   return (frame: Frame): void => {
-    for (const write of writing) write(frame)
+    WRITTEN.forEach(([, name, of], row) => of(frame).forEach((value, at) =>
+      marks[row]![at]?.setAttribute(name, typeof value === 'number' ? fmt(value) : value)))
   }
 }

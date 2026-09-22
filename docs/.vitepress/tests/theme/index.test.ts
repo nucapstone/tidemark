@@ -23,6 +23,8 @@ vi.mock('vitepress', () => ({
 const slots = (): Record<string, () => VNode> =>
   (theme.Layout() as VNode & { children: Record<string, () => VNode> }).children
 
+const classOf = (node: VNode | null | undefined): unknown => node?.props?.class
+
 function registered(name: string): VNode | null {
   let held: { setup: (props: { name: string }) => () => VNode | null } | undefined
   theme.enhanceApp!({
@@ -63,10 +65,9 @@ describe('what a page closes on', () => {
     open.frontmatter = { closing: 'sources' }
     open.relativePath = 'related-work/gauge.md'
     const rail = slots()['doc-after']!()
-    expect((rail.props as { class: string }).class).toBe('tm-sources')
+    expect(classOf(rail)).toBe('tm-sources')
   })
 
-  // Most pages ask for no drawing, and a page that asks for none closes on nothing.
   it('closes an ordinary page on nothing', () => {
     open.frontmatter = {}
     open.relativePath = 'sources/stations.md'
@@ -77,27 +78,26 @@ describe('what a page closes on', () => {
 describe('the front page', () => {
   it('opens on the question itself, then carries the strip beneath it', () => {
     const [opening, figure] = slots()['home-hero-after']!().children as VNode[]
-    expect((opening!.props as { class: string }).class).toBe('tm-opening tm-two-ways')
+    expect(classOf(opening)).toBe('tm-opening tm-two-ways')
     expect(figure!.type).toBe('figure')
   })
 
   it('asks the question first, then sets the two ways of answering it side by side', () => {
     const [opening]   = slots()['home-hero-after']!().children as VNode[]
     const [ask, ways] = opening!.children as VNode[]
-    expect((ask!.props as { class: string }).class).toBe('tm-ask')
-    const sides = (ways!.children as VNode[]).map(way => (way.props as { class: string }).class)
+    expect(classOf(ask)).toBe('tm-ask')
+    const sides = (ways!.children as VNode[]).map(classOf)
     expect(sides).toStrictEqual(['tm-way tm-way-now', 'tm-way tm-way-asks'])
   })
 
   it('carries the strip beneath them, with its key in a caption below it', () => {
     const [, figure]       = slots()['home-hero-after']!().children as VNode[]
     const [plate, caption] = figure!.children as VNode[]
-    expect((plate!.props as { innerHTML: string }).innerHTML).toContain('<svg')
+    expect(plate!.props!.innerHTML).toContain('<svg')
     expect(caption!.type).toBe('figcaption')
     const [rack] = caption!.children as VNode[]
-    expect((rack!.props as { class: string }).class).toBe('tm-key-rack')
+    expect(classOf(rack)).toBe('tm-key-rack')
   })
-
 })
 
 describe('what the theme hands the renderer', () => {
@@ -109,7 +109,7 @@ describe('what the theme hands the renderer', () => {
 
   it('draws whichever figure the rule that placed it named', () => {
     const figure = registered('identity')
-    expect((figure!.props as { class: string }).class).toBe('tm-opening tm-identity')
+    expect(classOf(figure)).toBe('tm-opening tm-identity')
   })
 
   it('draws nothing for a name no drawing answers to, rather than an empty frame', () => {

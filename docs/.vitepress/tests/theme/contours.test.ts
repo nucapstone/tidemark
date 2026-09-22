@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest'
-import { createApp }                from 'vue'
+import { type MockInstance, describe, expect, vi } from 'vitest'
 
-import { DEPTHS }   from '../../lib/shared/schemas.ts'
-import { Contours } from '../../theme/components/contours.ts'
+import { DEPTHS }        from '../../lib/shared/schemas.ts'
+import { Contours }      from '../../theme/components/contours.ts'
+import { mounted, test } from '../common/mounting.ts'
 
 const mount = (reduced = false) => {
   vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: reduced } as MediaQueryList)
@@ -11,33 +11,29 @@ const mount = (reduced = false) => {
   const cancel   = vi.spyOn(window, 'cancelAnimationFrame')
   const listen   = vi.spyOn(window, 'addEventListener')
   const unlisten = vi.spyOn(window, 'removeEventListener')
-  const host     = document.createElement('div')
-  const app      = createApp(Contours)
-  app.mount(host)
+  const drawn    = mounted(Contours)
 
-  return { app, cancel, frames, host, listen, paths: [...host.querySelectorAll('path')], unlisten }
+  return { ...drawn, cancel, frames, listen, paths: [...drawn.host.querySelectorAll('path')], unlisten }
 }
 
-const scrolling = (spy: { mock: { calls: unknown[][] } }): boolean => spy.mock.calls.some(([name]) => name === 'scroll')
+const scrolling = (spy: MockInstance): boolean => spy.mock.calls.some(([name]) => name === 'scroll')
 
 describe('the water at the foot of the splash', () => {
-  it('draws one line per contour the plate declares', () => {
+  test('draws one line per contour the plate declares', () => {
     expect(mount().paths).toHaveLength(DEPTHS.lines)
   })
 
-  // The shallowest line keeps the project's own blue, and the rest fall back behind it.
-  it('picks the shallowest line out from the rest in the brand color', () => {
+  test('picks the shallowest line out from the rest in the brand color', () => {
     const [first, second] = mount().paths
     expect(first!.getAttribute('stroke')).toBe('var(--tm-toronto)')
     expect(second!.getAttribute('stroke')).toBe('var(--tm-toronto-pale)')
   })
 
-  it('draws the resting frame before anything moves, so the water is there on first paint', () => {
+  test('draws the resting frame before anything moves, so the water is there on first paint', () => {
     expect(mount(true).paths.every(one => one.getAttribute('d')!.startsWith('M'))).toBe(true)
   })
 
-  // The only difference between the two is whether the reader has asked for stillness.
-  it.each([
+  test.each([
     { reduced: true,  started: false },
     { reduced: false, started: true  }
   ])('starts a clock only where motion is welcome (reduced: $reduced)', ({ reduced, started }) => {
@@ -47,9 +43,9 @@ describe('the water at the foot of the splash', () => {
   })
 
   // A page left behind keeps no clock running, which a route change would otherwise leave ticking.
-  it('lets the clock and the scroll go once the page is left', () => {
-    const { app, cancel, unlisten } = mount()
-    app.unmount()
+  test('lets the clock and the scroll go once the page is left', () => {
+    const { cancel, unlisten, unmount } = mount()
+    unmount()
     expect(scrolling(unlisten)).toBe(true)
     expect(cancel).toHaveBeenCalled()
   })

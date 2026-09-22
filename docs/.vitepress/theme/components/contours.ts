@@ -1,7 +1,8 @@
-import { type VNode, defineComponent, h, onMounted, onUnmounted, ref } from 'vue'
+import { type VNode, defineComponent, h, ref } from 'vue'
 
 import * as contours from '../../lib/shared/contours.ts'
 import * as schemas  from '../../lib/shared/schemas.ts'
+import { useDriven } from '../motion.ts'
 
 const line = (d: string, index: number): VNode => {
   const ink = contours.inkAt(index)
@@ -27,15 +28,10 @@ export const Contours = defineComponent({
     const travel = ref(0)
     const roll   = ref(0)
 
-    onMounted(() => {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-      const drive = contours.driving(window, (next, turn) => {
-        travel.value = next
-        roll.value = turn
-      })
-      drive.start()
-      onUnmounted(drive.stop)
-    })
+    useDriven(() => contours.driving(window, (next, turn) => {
+      travel.value = next
+      roll.value   = turn
+    }))
 
     return (): VNode => h('div', { 'aria-hidden': 'true', class: 'tm-depths' }, [
       h('svg', {

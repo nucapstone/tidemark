@@ -2,12 +2,14 @@ import { type VNode, h } from 'vue'
 
 import * as paint from '../../lib/shared/paint.ts'
 
-export const READINGS: readonly {
-  letter : string
-  mark   : paint.Swatch
-  name   : string
-  says   : string
-}[] = [
+interface Reading {
+  letter? : string
+  mark    : paint.Swatch
+  name    : string
+  says    : string
+}
+
+export const READINGS: readonly Reading[] = [
   {
     letter : 'h',
     mark   : 'above',
@@ -30,14 +32,12 @@ export const READINGS: readonly {
            + 'together and the figure a survey crew would otherwise have to come out and supply.'
   },
   {
-    letter : '',
     mark   : 'place',
     name   : 'What a pass leaves',
     says   : 'Every place the pass came over keeps the height it measured there, standing up from '
            + 'the datum at even intervals, with the gauge the last of them.'
   },
   {
-    letter : '',
     mark   : 'pass',
     name   : 'The pass overhead',
     says   : 'Two swaths read the surface either side of the track, with a gap at nadir between '
@@ -45,10 +45,10 @@ export const READINGS: readonly {
   }
 ]
 
-const entry = (reading: (typeof READINGS)[number]): VNode => h('div', { class: 'tm-key' }, [
+const entry = (reading: Reading): VNode => h('div', { class: 'tm-key' }, [
   h('i', { class: 'tm-key-mark', innerHTML: paint.key(reading.mark) }),
   h('p', { class: 'tm-key-head' }, [
-    ...(reading.letter ? [h('em', { class: 'tm-key-letter' }, reading.letter)] : []),
+    reading.letter ? h('em', { class: 'tm-key-letter' }, reading.letter) : null,
     h('span', { class: 'tm-key-name' }, reading.name)
   ]),
   h('p', { class: 'tm-key-says' }, reading.says)

@@ -6,12 +6,13 @@ import { besides, numbered } from '../../lib/config/sources.ts'
 import { AnalysisGraph }     from './analysis-graph.ts'
 import { CoastMap }          from './coast-map.ts'
 
+type Letter = (typeof TERMS)[number]['letter']
+
 const TERMS = [
   { letter: 'z', says: 'The elevation of the sensor',    tone: 'unknown',   who: 'nobody measures' },
   { letter: 'h', says: 'The height of the water',        tone: 'satellite', who: 'the satellite reads' },
   { letter: 'd', says: 'The distance down to the water', tone: 'gauge',     who: 'the gauge reads' }
 ] as const
-
 const WAYS = [
   {
     says  : 'A survey establishes the sensor’s elevation with high-precision equipment, and a new '
@@ -36,8 +37,8 @@ const WAYS = [
  * tone that instrument's own marks carry on every drawing here. The one
  * nobody measures takes the tone the drawings give an unknown length.
  */
-const term = (letter: string, tone: string): VNode =>
-  h('i', { class: `tm-sum-term tm-sum-${tone}` }, letter)
+const term = (letter: Letter): VNode =>
+  h('i', { class: ['tm-sum-term', `tm-sum-${TERMS.find(one => one.letter === letter)!.tone}`] }, letter)
 
 const twoWays = (): VNode => h('div', { class: 'tm-opening tm-two-ways' }, [
   h('p', { class: 'tm-ask' }, 'Two ways to establish an elevation.'),
@@ -50,9 +51,9 @@ const twoWays = (): VNode => h('div', { class: 'tm-opening tm-two-ways' }, [
 
 const identity = (): VNode => h('div', { class: 'tm-opening tm-identity' }, [
   h('p', { class: 'tm-sum', role: 'img', 'aria-label': 'z equals h plus d' }, [
-    term('z', 'unknown'), h('span', { class: 'tm-sum-op' }, '='),
-    term('h', 'satellite'), h('span', { class: 'tm-sum-op' }, '+'),
-    term('d', 'gauge')
+    term('z'), h('span', { class: 'tm-sum-op' }, '='),
+    term('h'), h('span', { class: 'tm-sum-op' }, '+'),
+    term('d')
   ]),
   h('div', { class: 'tm-terms' }, TERMS.map(({ letter, says, tone, who }) => h('div', {}, [
     h('div', { class: `tm-terms-letter tm-sum-${tone}` }, letter),
@@ -61,11 +62,11 @@ const identity = (): VNode => h('div', { class: 'tm-opening tm-identity' }, [
   ]))),
   h('p', { class: 'tm-sum-said' }, [
     'Only one of the three has to be surveyed. A gauge reports ',
-    term('d', 'gauge'),
+    term('d'),
     ' from the day it is installed and a satellite pass supplies ',
-    term('h', 'satellite'),
+    term('h'),
     ', which leaves ',
-    term('z', 'unknown'),
+    term('z'),
     ' as the one length this page is about.'
   ])
 ])

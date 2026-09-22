@@ -12,10 +12,9 @@ const SAID: Readonly<Record<analysis.Mark, string>> = {
   table  : 'a table'
 }
 
-const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tide === mark)
+const flag = (on: boolean): string => (on ? '1' : '0')
 
-const reached = (from: EventTarget | null): string | null =>
-  reaching(from, 'step')?.dataset.step ?? null
+const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tide === mark)
 
 /**
  * Marks every step and run with whether the held step touches it, and raises
@@ -29,15 +28,14 @@ const reached = (from: EventTarget | null): string | null =>
 export function light(drawn: SVGSVGElement, name: string | null, plan: analysis.Laid): void {
   const lit = name ? analysis.kin(name, plan.steps) : null
 
-  drawn.dataset.lit = lit ? '1' : '0'
+  drawn.dataset.lit = flag(lit !== null)
   drawn.querySelectorAll<SVGElement>('[data-step]').forEach(step => {
     const own = step.dataset.step!
-    step.dataset.near = !lit || lit.has(own) ? '1' : '0'
-    step.dataset.on   = own === name ? '1' : '0'
+    step.dataset.near = flag(!lit || lit.has(own))
+    step.dataset.on   = flag(own === name)
   })
   drawn.querySelectorAll<SVGElement>('[data-from]').forEach(run => {
-    const touches = !lit || (lit.has(run.dataset.from!) && lit.has(run.dataset.to!))
-    run.dataset.near = touches ? '1' : '0'
+    run.dataset.near = flag(!lit || (lit.has(run.dataset.from!) && lit.has(run.dataset.to!)))
   })
 
   const raised = name ? plate.tide(name, plan) : { over: '', under: '' }
@@ -64,7 +62,7 @@ const key = (marks: readonly analysis.Mark[]): VNode => h('div', {
 }, [
   h('span', { class: 'tm-dag-key-name', style: { color: analysis.ink(mark) } }, SAID[mark]),
   h('i', {
-    class : `tm-dag-key-dot${ringed(mark) ? ' tm-dag-key-ring' : ''}`,
+    class : ['tm-dag-key-dot', { 'tm-dag-key-ring': ringed(mark) }],
     style : { '--tm-dag-ink': analysis.ink(mark) }
   })
 ])))
@@ -86,16 +84,14 @@ export const AnalysisGraph = defineComponent({
     const frame = ref<HTMLElement>()
     let held: string | null = null
 
-    const show = (name: string | null): void => {
+    const hold = (name: string | null): void => {
       const drawn = frame.value?.querySelector('svg')
-      if (drawn) light(drawn, name, plan)
+      if (name === held || !drawn) return
+      held = name
+      light(drawn, name, plan)
     }
-
-    const reach = (event: Event): void => {
-      const name = reached(event.target)
-      if (name !== held) { held = name; show(name) }
-    }
-    const leave = (): void => { held = null; show(null) }
+    const reach = (event: Event): void => { hold(reaching(event.target, 'step')?.dataset.step ?? null) }
+    const leave = (): void => { hold(null) }
 
     return () => h('div', { class: 'tr tm-dag-frame' }, [
       h('div', {
