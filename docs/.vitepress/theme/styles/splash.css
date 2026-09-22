@@ -4,9 +4,9 @@
 }
 
 .tm-wordmark {
-  display       : block;
-  width         : min(32rem, 86%);
-  margin        : 0 auto;
+  display : block;
+  width   : min(32rem, 86%);
+  margin  : 0 auto;
 }
 
 .VPHero .text {
@@ -75,7 +75,7 @@
   display               : grid;
   gap                   : 1.6rem 2.2rem;
   grid-template-columns : repeat(auto-fit, minmax(14rem, 1fr));
-  border-top            : 1px solid var(--vp-c-divider);
+  border-top            : var(--tm-hairline);
   padding-top           : 1.4rem;
 }
 
@@ -87,7 +87,6 @@
 }
 
 .tm-key-mark {
-  flex     : none;
   display  : inline-flex;
   overflow : visible;
 }
@@ -100,10 +99,7 @@
   color       : var(--vp-c-text-1);
 }
 
-.tm-key-letter {
-  font       : italic 1.05rem/1 Georgia, 'Times New Roman', serif;
-  font-style : italic;
-}
+.tm-key-letter { font : italic 1.05rem/1 var(--tm-font-serif); }
 
 .tm-key-name {
   font-family    : var(--vp-font-family-mono);

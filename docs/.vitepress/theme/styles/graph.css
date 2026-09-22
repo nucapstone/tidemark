@@ -3,8 +3,7 @@
    each run lays a short bar on the border it leaves from and the one it lands on. */
 .tm-dag-frame {
   position      : relative;
-  margin-inline : auto;
-  border        : 1px solid var(--vp-c-divider);
+  border        : var(--tm-hairline);
   border-radius : 8px;
   background    : var(--vp-c-bg-alt);
   padding       : 0.9rem 2.2rem 0.9rem 0.8rem;
@@ -13,10 +12,9 @@
 }
 
 .tm-dag-plate svg {
-  display       : block;
-  margin-inline : auto;
-  width         : 100%;
-  height        : auto;
+  display : block;
+  width   : 100%;
+  height  : auto;
 }
 
 .tm-dag-box {
@@ -31,21 +29,24 @@
   dominant-baseline : central;
 }
 
+.tm-dag-run,
+.tm-dag-sill,
+.tm-dag-step { transition : opacity 200ms var(--tm-glide); }
+
+.tm-dag-run,
+.tm-dag-sill { fill : none; }
+
 .tm-dag-run {
-  fill             : none;
-  stroke-width     : 3;
-  stroke-linecap   : round;
-  stroke-linejoin  : round;
-  opacity          : 0.85;
-  transition       : opacity 200ms var(--tm-glide);
+  stroke-width    : 3;
+  stroke-linecap  : round;
+  stroke-linejoin : round;
+  opacity         : 0.85;
 }
 
 .tm-dag-sill {
-  fill           : none;
   stroke-width   : 2.6;
   stroke-linecap : butt;
   opacity        : 0.9;
-  transition     : opacity 200ms var(--tm-glide);
 }
 
 .tm-dag-reach {
@@ -53,26 +54,30 @@
   cursor : pointer;
 }
 
-.tm-dag-step { transition : opacity 200ms var(--tm-glide); }
+.tm-dag[data-lit="1"] {
+  .tm-dag-step[data-near="0"] { opacity : 0.2; }
 
-.tm-dag[data-lit="1"] .tm-dag-step[data-near="0"] { opacity : 0.2; }
+  :is(.tm-dag-run, .tm-dag-sill)[data-near="0"] { opacity : 0.07; }
 
-.tm-dag[data-lit="1"] .tm-dag-run[data-near="0"],
-.tm-dag[data-lit="1"] .tm-dag-sill[data-near="0"] { opacity : 0.07; }
-
-.tm-dag[data-lit="1"] .tm-dag-run[data-near="1"] {
-  opacity          : 1;
-  stroke-dasharray : 7 5;
-  animation        : tm-dag-travel 900ms linear infinite;
+  .tm-dag-run[data-near="1"] {
+    opacity          : 1;
+    stroke-dasharray : 7 5;
+    animation        : tm-dag-travel 900ms linear infinite;
+  }
 }
 
 @keyframes tm-dag-travel {
   to { stroke-dashoffset : -24; }
 }
 
-.tm-dag-step[data-on="1"] .tm-dag-box {
-  stroke       : var(--vp-c-text-2);
-  stroke-width : 2;
+.tm-dag-step {
+  &:focus-visible { outline : none; }
+
+  &:is([data-on="1"], :focus-visible) .tm-dag-box { stroke-width : 2; }
+
+  &[data-on="1"] .tm-dag-box { stroke : var(--vp-c-text-2); }
+
+  &:focus-visible .tm-dag-box { stroke : var(--vp-c-brand-1); }
 }
 
 /* The tide a held step raises, warm behind what it came from and cool behind what it
@@ -101,20 +106,13 @@
 }
 
 .tm-dag-key-row {
-  position    : relative;
-  display     : flex;
-  align-items : center;
-  padding     : 0.1rem;
+  position      : relative;
+  display       : flex;
+  align-items   : center;
+  padding       : 0.1rem;
   border-radius : 9px;
-}
 
-.tm-dag-key-row:focus-visible { outline : 2px solid var(--tm-dag-ink, var(--vp-c-text-2)); }
-
-.tm-dag-step:focus-visible { outline : none; }
-
-.tm-dag-step:focus-visible .tm-dag-box {
-  stroke       : var(--vp-c-brand-1);
-  stroke-width : 2;
+  &:focus-visible { outline : 2px solid var(--tm-dag-ink, var(--vp-c-text-2)); }
 }
 
 .tm-dag-key-dot {
@@ -134,26 +132,27 @@
 
 /* The name reaches over the drawing, so it carries its own ground to stay legible. */
 .tm-dag-key-name {
-  position      : absolute;
-  right         : calc(100% + 0.4rem);
-  top           : 50%;
-  translate     : 0 -50%;
-  border        : 1px solid var(--vp-c-divider);
-  border-radius : 5px;
-  background    : var(--vp-c-bg);
-  padding       : 0.16rem 0.4rem;
-  font-family   : var(--vp-font-family-mono);
-  font-size     : 0.6rem;
-  letter-spacing : 0.14em;
-  text-transform : uppercase;
-  white-space   : nowrap;
-  opacity       : 0;
-  transform     : translateX(5px);
-  transition    : opacity 180ms var(--tm-glide), transform 180ms var(--tm-glide);
+  position                   : absolute;
+  right                      : calc(100% + 0.4rem);
+  top                        : 50%;
+  translate                  : 0 -50%;
+  border                     : var(--tm-hairline);
+  border-radius              : 5px;
+  background                 : var(--vp-c-bg);
+  padding                    : 0.16rem 0.4rem;
+  font-family                : var(--vp-font-family-mono);
+  font-size                  : 0.6rem;
+  letter-spacing             : 0.14em;
+  text-transform             : uppercase;
+  white-space                : nowrap;
+  opacity                    : 0;
+  transform                  : translateX(5px);
+  transition-duration        : 180ms;
+  transition-property        : opacity, transform;
+  transition-timing-function : var(--tm-glide);
 }
 
-.tm-dag-key-row:hover .tm-dag-key-name,
-.tm-dag-key-row:focus-visible .tm-dag-key-name {
+.tm-dag-key-row:is(:hover, :focus-visible) .tm-dag-key-name {
   opacity   : 1;
   transform : none;
 }

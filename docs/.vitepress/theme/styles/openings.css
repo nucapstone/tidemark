@@ -3,13 +3,9 @@
   display : none;
 }
 
-.tm-opening {
-  margin-bottom : 2.5rem;
-}
+.tm-opening { margin-bottom : 2.5rem; }
 
-.tm-opening + * {
-  margin-top : 0;
-}
+.tm-opening + * { margin-top : 0; }
 
 .tm-ask {
   font-family : var(--tm-font-display);
@@ -35,10 +31,9 @@
   padding-top    : 0.8rem;
 }
 
-.tm-way-now  { border-top-color : var(--tm-seacaller); }
+.tm-way-now       { border-top-color : var(--tm-seacaller); }
 .dark .tm-way-now { border-top-color : var(--tm-seacaller-lift); }
-.tm-way-asks { border-top-color : var(--tm-apricot-ink); }
-.dark .tm-way-asks { border-top-color : var(--tm-apricot); }
+.tm-way-asks      { border-top-color : var(--tm-apricot-shown); }
 
 .tm-way-when {
   font-family    : var(--vp-font-family-mono);
@@ -53,11 +48,13 @@
   font-size   : 1.2rem;
 }
 
-.tm-way p {
+.tm-way p,
+.tm-terms-says {
   font-size : 0.92rem;
   color     : var(--vp-c-text-2);
-  margin    : 0;
 }
+
+.tm-way p { margin : 0; }
 
 @media (max-width: 640px) {
   .tm-ways { grid-template-columns : minmax(0, 1fr); }
@@ -71,14 +68,14 @@
 }
 
 .tm-sum {
-  display        : flex;
-  align-items    : baseline;
-  justify-content: center;
-  gap            : 0.32em;
-  font-family    : var(--tm-font-display);
-  font-size      : clamp(2.4rem, 7vw, 4rem);
-  line-height    : 1;
-  margin         : 0;
+  display         : flex;
+  align-items     : baseline;
+  justify-content : center;
+  gap             : 0.32em;
+  font-family     : var(--tm-font-display);
+  font-size       : clamp(2.4rem, 7vw, 4rem);
+  line-height     : 1;
+  margin          : 0;
 }
 
 .tm-sum-term { font-style : italic; }
@@ -89,13 +86,9 @@
 }
 
 /* One tone per source, the same three the strip's key and every drawing carry. */
-.tm-sum-gauge     { color : var(--tm-toronto); }
-.tm-sum-satellite { color : var(--tm-apricot-ink); }
-.tm-sum-unknown   { color : var(--tm-celadon-ink); }
-
-.dark .tm-sum-gauge     { color : var(--tm-toronto-mid); }
-.dark .tm-sum-satellite { color : var(--tm-apricot); }
-.dark .tm-sum-unknown   { color : var(--tm-celadon); }
+.tm-sum-gauge     { color : var(--vp-c-brand-1); }
+.tm-sum-satellite { color : var(--tm-apricot-shown); }
+.tm-sum-unknown   { color : var(--tm-celadon-shown); }
 
 .tm-terms {
   display               : grid;
@@ -117,11 +110,8 @@
   gap            : 0.2rem;
 }
 
-.tm-terms-says { font-size : 0.92rem; color : var(--vp-c-text-2); }
-
-.tm-terms-who { margin-top : auto; }
-
 .tm-terms-who {
+  margin-top     : auto;
   font-family    : var(--vp-font-family-mono);
   font-size      : 0.62rem;
   letter-spacing : 0.1em;
@@ -157,27 +147,26 @@
 }
 
 .tm-source {
-  display        : flex;
-  flex-direction : column;
-  gap            : 0.3rem;
-  padding        : 0.7rem 0.85rem 0.8rem;
-  border         : 1px solid var(--vp-c-divider);
-  border-top     : 2px solid var(--vp-c-brand-1);
-  border-radius  : 0 0 5px 5px;
-  background     : var(--vp-c-bg-alt);
-  text-decoration: none;
-  color          : inherit;
-  transition     : border-top-color 200ms var(--tm-glide), background 200ms var(--tm-glide);
-}
+  display                    : flex;
+  flex-direction             : column;
+  gap                        : 0.3rem;
+  padding                    : 0.7rem 0.85rem 0.8rem;
+  border                     : var(--tm-hairline);
+  border-top                 : 2px solid var(--vp-c-brand-1);
+  border-radius              : 0 0 5px 5px;
+  background                 : var(--vp-c-bg-alt);
+  text-decoration            : none;
+  color                      : inherit;
+  transition-duration        : 200ms;
+  transition-property        : border-top-color, background;
+  transition-timing-function : var(--tm-glide);
 
-.tm-source:hover,
-.tm-source:focus-visible {
-  border-top-color : var(--tm-apricot-ink);
-  background       : var(--vp-c-bg-elv);
+  &:hover,
+  &:focus-visible {
+    border-top-color : var(--tm-apricot-shown);
+    background       : var(--vp-c-bg-elv);
+  }
 }
-
-.dark .tm-source:hover,
-.dark .tm-source:focus-visible { border-top-color : var(--tm-apricot); }
 
 .tm-source-number {
   font-family    : var(--vp-font-family-mono);

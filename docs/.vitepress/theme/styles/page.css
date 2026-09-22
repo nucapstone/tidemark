@@ -4,43 +4,12 @@
   font-weight : 400;
 }
 
-/* A table spans the measure rather than shrinking to its longest cell, since the default
-   theme leaves it a block whose columns still size to their content, so two tables on a
-   page line up with each other and with the prose around them. The narrow width puts the
-   default's own block and horizontal scroll back, because a table wider than the screen
-   scrolls inside itself there rather than carrying the whole page sideways. */
-.vp-doc table {
-  display : table;
-  width   : 100%;
-}
-
-@media (max-width: 640px) {
-  .vp-doc table {
-    display    : block;
-    overflow-x : auto;
-  }
-}
-
-/* The default theme leaves the label in the body face, which is a serif here, and sets it
-   beneath the copy button it fades out for. It reads as a caption at the far corner instead. */
-.vp-doc [class*='language-'] > span.lang {
-  top            : auto;
-  bottom         : 0.5rem;
-  right          : 0.75rem;
-  font-family    : var(--vp-font-family-mono);
-  font-size      : 0.68rem;
-  letter-spacing : 0.12em;
-  text-transform : uppercase;
-}
-
 /* The name keeps the project's own blue in both schemes rather than the lifted one a dark
    ground would take, wherever a page writes it out in its own prose. */
 .tm-name {
   font-weight : 600;
   color       : var(--tm-toronto);
 }
-
-.dark .tm-name { color : var(--tm-toronto); }
 
 /* A citation, which takes the one hue the site keeps for published research, so a reader
    can tell a study from a link to another page and from a word the glossary explains. */
@@ -54,67 +23,100 @@
   --tm-cite-deep : var(--tm-ground);
 }
 
-.vp-doc .footnote-ref a {
-  font-family     : var(--vp-font-family-mono);
-  font-size       : 0.68rem;
-  font-weight     : 500;
-  color           : var(--tm-cite);
-  text-decoration : none;
-  transition      : color 140ms var(--tm-glide);
-}
+.vp-doc {
+  /* A table spans the measure rather than shrinking to its longest cell, since the default
+     theme leaves it a block whose columns still size to their content, so two tables on a
+     page line up with each other and with the prose around them. The narrow width puts the
+     default's own block and horizontal scroll back, because a table wider than the screen
+     scrolls inside itself there rather than carrying the whole page sideways. */
+  table {
+    display : table;
+    width   : 100%;
 
-.vp-doc .footnote-ref a:hover,
-.vp-doc .footnote-ref a:focus-visible { color : var(--tm-cite-deep); }
+    @media (max-width: 640px) {
+      display    : block;
+      overflow-x : auto;
+    }
+  }
 
-/* Two studies cited together read as one number without a gap between the marks. */
-.vp-doc .footnote-ref + .footnote-ref { margin-left : 0.18em; }
+  /* The default theme leaves the label in the body face, which is a serif here, and sets it
+     beneath the copy button it fades out for. It reads as a caption at the far corner instead. */
+  [class*='language-'] > span.lang {
+    top            : auto;
+    bottom         : 0.5rem;
+    right          : 0.75rem;
+    font-family    : var(--vp-font-family-mono);
+    font-size      : 0.68rem;
+    letter-spacing : 0.12em;
+    text-transform : uppercase;
+  }
 
-.vp-doc .footnotes-sep {
-  width      : 4rem;
-  margin     : 3rem 0 0;
-  border     : 0;
-  border-top : 2px solid color-mix(in srgb, var(--tm-cite) 55%, transparent);
-}
+  .footnote-ref a {
+    font-family     : var(--vp-font-family-mono);
+    font-size       : 0.68rem;
+    font-weight     : 500;
+    color           : var(--tm-cite);
+    text-decoration : none;
+    transition      : color 140ms var(--tm-glide);
 
-.vp-doc .footnotes {
-  font-size : 0.82rem;
-  color     : var(--vp-c-text-2);
-}
+    &:hover,
+    &:focus-visible { color : var(--tm-cite-deep); }
+  }
 
-.vp-doc .footnotes::before {
-  content        : "Studies cited";
-  display        : block;
-  font-family    : var(--vp-font-family-mono);
-  font-size      : 0.6rem;
-  letter-spacing : 0.14em;
-  text-transform : uppercase;
-  color          : var(--tm-cite);
-  margin         : 0.9rem 0 0.4rem;
-}
+  /* Two studies cited together read as one number without a gap between the marks. */
+  .footnote-ref + .footnote-ref { margin-left : 0.18em; }
 
-.vp-doc .footnotes-list { padding-left: 1.4rem; }
+  .footnotes-sep {
+    width      : 4rem;
+    margin     : 3rem 0 0;
+    border     : 0;
+    border-top : 2px solid color-mix(in srgb, var(--tm-cite) 55%, transparent);
+  }
 
-.vp-doc .footnote-item { margin: 0.45rem 0; }
+  .footnotes {
+    font-size : 0.82rem;
+    color     : var(--vp-c-text-2);
 
-.vp-doc .footnote-item::marker {
-  font-family : var(--vp-font-family-mono);
-  font-size   : 0.72rem;
-  color       : var(--tm-cite);
-}
+    &::before {
+      content        : "Studies cited";
+      display        : block;
+      font-family    : var(--vp-font-family-mono);
+      font-size      : 0.6rem;
+      letter-spacing : 0.14em;
+      text-transform : uppercase;
+      color          : var(--tm-cite);
+      margin         : 0.9rem 0 0.4rem;
+    }
+  }
 
-.vp-doc .footnote-item p { margin: 0; line-height: 1.55; }
+  .footnotes-list { padding-left : 1.4rem; }
 
-.vp-doc .footnote-item cite,
-.vp-doc .footnote-item em { font-style: italic; }
+  .footnote-item {
+    margin : 0.45rem 0;
 
-.vp-doc .footnote-backref {
-  color           : var(--tm-cite);
-  text-decoration : none;
-  margin-left     : 0.25rem;
-}
+    &::marker {
+      font-family : var(--vp-font-family-mono);
+      font-size   : 0.72rem;
+      color       : var(--tm-cite);
+    }
 
-.vp-doc .tr-plate {
-  display : block;
-  margin  : 1.5rem auto;
-  width   : 100%;
+    p {
+      margin      : 0;
+      line-height : 1.55;
+    }
+
+    :is(cite, em) { font-style : italic; }
+  }
+
+  .footnote-backref {
+    color           : var(--tm-cite);
+    text-decoration : none;
+    margin-left     : 0.25rem;
+  }
+
+  .tr-plate {
+    display : block;
+    margin  : 1.5rem auto;
+    width   : 100%;
+  }
 }
