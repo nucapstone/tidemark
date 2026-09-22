@@ -1,4 +1,5 @@
-import { clamp } from './svg.ts'
+import { SEATING, type Seating } from './schemas.ts'
+import { clamp }                 from './svg.ts'
 
 export interface Rect {
   bottom : number
@@ -19,9 +20,6 @@ export interface Seat {
   top   : number
 }
 
-const EDGE = 12
-const GAP  = 8
-
 /**
  * Seats a panel under the mark it belongs to, or over that mark where the room
  * below runs out, and holds it inside the window on both axes so nothing opens
@@ -36,17 +34,17 @@ const GAP  = 8
  *   panel : How large the panel measured once its words were in it.
  *   room  : How large the window is.
  */
-export function placement(mark: Rect, panel: Rect, room: Room): Seat {
+export function placement(mark: Rect, panel: Rect, room: Room, { edge, gap }: Seating = SEATING): Seat {
   const below = room.height - mark.bottom
-  const above = below < panel.height + GAP + EDGE && mark.top > panel.height + GAP + EDGE
+  const above = below < panel.height + gap + edge && mark.top > panel.height + gap + edge
 
   return {
     above,
-    left : clamp(mark.left + mark.width / 2 - panel.width / 2, EDGE, Math.max(EDGE, room.width - panel.width - EDGE)),
+    left : clamp(mark.left + mark.width / 2 - panel.width / 2, edge, Math.max(edge, room.width - panel.width - edge)),
     top  : clamp(
-      above ? mark.top - panel.height - GAP : mark.bottom + GAP,
-      EDGE,
-      Math.max(EDGE, room.height - panel.height - EDGE)
+      above ? mark.top - panel.height - gap : mark.bottom + gap,
+      edge,
+      Math.max(edge, room.height - panel.height - edge)
     )
   }
 }

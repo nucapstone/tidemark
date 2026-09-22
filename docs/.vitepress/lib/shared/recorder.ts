@@ -57,13 +57,14 @@ export function plate(
   label    : string,
   children : readonly string[],
   spec     : { height: number, width: number } = PLATE,
-  mark     = ''
+  mark     = '',
+  window   : svg.Box = [0, 0, spec.width, spec.height]
 ): string {
   return svg.el('svg', {
     'aria-label' : label,
     class        : mark ? `tr ${mark}` : 'tr',
     role         : 'img',
-    viewBox      : `0 0 ${svg.xy([spec.width, spec.height])}`,
+    viewBox      : window.map(svg.fmt).join(' '),
     xmlns        : 'http://www.w3.org/2000/svg'
   }, [`\n${children.filter(Boolean).join('\n')}\n`])
 }

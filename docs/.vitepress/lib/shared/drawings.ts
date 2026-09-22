@@ -6,16 +6,6 @@ import * as svg      from './svg.ts'
 
 type Crop = svg.Box
 
-/**
- * The shape every framed detail takes, and the closest any of them is cut. One
- * shape across the four reads as four details of one drawing rather than as
- * four drawings, and the limit keeps a source whose marks cover little ground
- * from magnifying the paper past what those marks can carry.
- */
-const FRAME  = { closest: 2.4, shape: 16 / 9 }
-const MARGIN = 26
-const RISE   = 56
-
 const role = (name: paint.Focus) => ({ 'data-role': name })
 
 /**
@@ -23,14 +13,19 @@ const role = (name: paint.Focus) => ({ 'data-role': name })
  * swath stops short of the shore, which is both truer and what clears the
  * space around the gauge.
  */
-export function coastSection(focus?: paint.Focus, coast: schemas.Coast = schemas.COAST, share = 1): string {
+export function coastSection({ coast = schemas.COAST, focus, share = 1, window }: {
+  coast?  : schemas.Coast
+  focus?  : paint.Focus
+  share?  : number
+  window? : svg.Box
+} = {}): string {
   const spec                  = schemas.SECTION
   const shore                 = recorder.shoreline(coast)
   const sea                   = (x: number) => recorder.swell(x, coast)
   const water                 = svg.range(40, coast.shoreline, 4).map(x => [x, sea(x)] as svg.Point)
   const bed                   = shore.filter(([x]) => x <= coast.shoreline)
   const near                  = coast.sensor - coast.standoff
-  const orbit                 = [coast.apex, RISE] as svg.Point
+  const orbit                 = [coast.apex, coast.orbit] as svg.Point
   const [fade, built, cone, sensor] = marks.gauge(coast.sensor, coast.deck, sea(coast.sensor))
 
   return recorder.plate('A satellite images the sea in two swaths that stop short of a '
@@ -58,7 +53,7 @@ export function coastSection(focus?: paint.Focus, coast: schemas.Coast = schemas
       ...paint.FOCUSES.filter(name => !focus || name === focus).map(name =>
         marks.pip(paint.FOCUSES.indexOf(name) + 1, ...pins(coast, near)[name], share))
     ])
-  ], spec)
+  ], spec, '', window)
 }
 
 const pins = (coast: schemas.Coast, near: number): Record<paint.Focus, readonly [svg.Point, svg.Point]> => ({
@@ -78,21 +73,21 @@ const covers = (coast: schemas.Coast, sea: (x: number) => number): Record<paint.
   return {
     gauge     : [[coast.sensor - 40, coast.deck - 8], [coast.sensor + 40, sea(coast.sensor) + 16]],
     height    : [[coast.sensor - 14, coast.deck], [coast.sensor + 102, coast.datum]],
-    satellite : [[coast.apex - coast.nadir - coast.reach, RISE - 20], [near, coast.datum]],
+    satellite : [[coast.apex - coast.nadir - coast.reach, coast.orbit - 20], [near, coast.datum]],
     water     : [[near, sea(near) - 14], [coast.sensor, coast.datum]]
   }
 }
 
-const around = (points: readonly svg.Point[]): Crop => {
+const around = (points: readonly svg.Point[], { margin }: schemas.Framing): Crop => {
   const xs          = points.map(([x]) => x)
   const ys          = points.map(([, y]) => y)
-  const [left, top] = [Math.min(...xs) - MARGIN, Math.min(...ys) - MARGIN]
-  return [left, top, Math.max(...xs) + MARGIN - left, Math.max(...ys) + MARGIN - top]
+  const [left, top] = [Math.min(...xs) - margin, Math.min(...ys) - margin]
+  return [left, top, Math.max(...xs) + margin - left, Math.max(...ys) + margin - top]
 }
 
-const shaped = ([left, top, across, down]: Crop, spec: schemas.Plate): Crop => {
-  const wide = Math.max(across, down * FRAME.shape, spec.width / FRAME.closest)
-  const tall = wide / FRAME.shape
+const shaped = ([left, top, across, down]: Crop, spec: schemas.Plate, { closest, shape }: schemas.Framing): Crop => {
+  const wide = Math.max(across, down * shape, spec.width / closest)
+  const tall = wide / shape
   return [left - (wide - across) / 2, top - (tall - down) / 2, wide, tall]
 }
 
@@ -112,13 +107,16 @@ const held = ([left, top, across, down]: Crop, spec: schemas.Plate): Crop => {
  * it. Everything else falls back, so a frame reads as a detail of the whole
  * rather than a drawing of its own.
  */
-export function errorFrame(focus: paint.Focus, coast: schemas.Coast = schemas.COAST): string {
+export function errorFrame(
+  focus   : paint.Focus,
+  coast   : schemas.Coast = schemas.COAST,
+  framing : schemas.Framing = schemas.FRAMING
+): string {
   const spec    = schemas.SECTION
   const sea     = (x: number) => recorder.swell(x, coast)
   const corners = [...covers(coast, sea)[focus], ...pins(coast, coast.sensor - coast.standoff)[focus]]
-  const box     = held(shaped(around(corners), spec), spec)
-  return coastSection(focus, coast, box[2] / spec.width)
-    .replace(/viewBox="[^"]*"/u, `viewBox="${box.map(svg.fmt).join(' ')}"`)
+  const window  = held(shaped(around(corners, framing), spec, framing), spec)
+  return coastSection({ coast, focus, share: window[2] / spec.width, window })
 }
 
 /**

@@ -29,13 +29,7 @@ interface Placed {
  */
 export const COASTLINE: readonly (readonly svg.Point[])[] = coastline as unknown as svg.Point[][]
 
-/**
- * How near two pins may fall before the map draws them apart, which is the
- * width of the mark a pin carries, since below it one mark covers the other.
- */
-const CROWDED = 8
-const FANNED  = 10
-const PLATE   = 'tm-coast-plate'
+const PLATE = 'tm-coast-plate'
 
 /**
  * Where the gauges spread, in degrees, which is what the map is scaled to
@@ -75,9 +69,9 @@ const kindOf = (site: readonly gauges.Station[]): gauges.Mark => {
   return site[0]!.anchor ? 'anchor' : 'target'
 }
 
-function crowds(at: readonly svg.Point[]): number[][] {
+function crowds(at: readonly svg.Point[], spec: Chart): number[][] {
   const near  = (one: number, other: number): boolean =>
-    Math.hypot(at[one]![0] - at[other]![0], at[one]![1] - at[other]![1]) <= CROWDED
+    svg.distance(at[one]!, at[other]!) <= spec.crowded
   const taken = new Set<number>()
 
   return at.flatMap((_, index) => {
@@ -104,18 +98,18 @@ function crowds(at: readonly svg.Point[]): number[][] {
  *   given : The gauges the map draws.
  *   place : Where a gauge falls on the plate.
  */
-function placed(given: readonly gauges.Station[], place: (one: gauges.Station) => svg.Point): Placed[] {
+function placed(given: readonly gauges.Station[], place: (one: gauges.Station) => svg.Point, spec: Chart): Placed[] {
   const held = gauges.sites(given)
   const at   = held.map(site => place(site[0]!))
 
-  return crowds(at).flatMap(crowd => crowd.map((index, turn) => {
+  return crowds(at, spec).flatMap(crowd => crowd.map((index, turn) => {
     const stands = at[index]!
     if (crowd.length === 1) return { drawn: stands, site: held[index]!, stands }
     const middle = [0, 1].map(axis =>
       crowd.reduce((sum, one) => sum + at[one]![axis]!, 0) / crowd.length)
     const angle  = svg.TAU * turn / crowd.length - svg.TAU / 4
     return {
-      drawn  : [middle[0]! + FANNED * Math.cos(angle), middle[1]! + FANNED * Math.sin(angle)] as svg.Point,
+      drawn  : [middle[0]! + spec.fanned * Math.cos(angle), middle[1]! + spec.fanned * Math.sin(angle)] as svg.Point,
       site   : held[index]!,
       stands
     }
@@ -196,7 +190,7 @@ export function coastChart(given: readonly gauges.Station[] = gauges.STATIONS, s
         svg.ticks(parallels, 0, 7, false),
         svg.ticks(parallels, spec.width, -7, false)
       ].join(' ') }),
-      ...placed(given, place).map(pin)
+      ...placed(given, place, spec).map(pin)
     ],
     spec,
     'tm-chart'

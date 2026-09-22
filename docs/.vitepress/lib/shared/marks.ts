@@ -24,7 +24,7 @@ export const arrowhead = (point: svg.Point, direction: number): string =>
   `M${svg.xy(point)} l-2.6 ${svg.fmt(direction * 9)} h5.2 Z`
 
 export const cone = (x: number, face: number, water: number): string =>
-  `M${svg.xy([x - 5, face])} L${svg.xy([x - 12, water + 10])} H${svg.fmt(x + 12)} L${svg.xy([x + 5, face])} Z`
+  `M${svg.xy([x - GAUGE.cone.neck, face])} L${svg.xy([x - GAUGE.cone.flare, water + GAUGE.cone.past])} H${svg.fmt(x + GAUGE.cone.flare)} L${svg.xy([x + GAUGE.cone.neck, face])} Z`
 
 const faceOf = (deck: number): number => deck + GAUGE.face
 
@@ -58,20 +58,20 @@ export function dimension(x: number, from: number, to: number, known = true): st
  *   hook : A name the cone and its wash carry beside their own marks, which a
  *     drawing that moves them every frame addresses them by.
  */
-export const gauge = (x: number, deck: number, water: number, reach = 154, post = true, hook = ''): string[] => [
+export const gauge = (x: number, deck: number, water: number, reach = GAUGE.reach, post = true, hook = ''): string[] => [
   svg.el('defs', {}, [
-    svg.el('linearGradient', { ...(hook ? { class: `${hook}-fade` } : {}), gradientUnits: 'userSpaceOnUse', id: 'tr-cone', x1: 0, x2: 0, y1: svg.fmt(faceOf(deck)), y2: svg.fmt(water + 10) }, [
+    svg.el('linearGradient', { ...(hook ? { class: `${hook}-fade` } : {}), gradientUnits: 'userSpaceOnUse', id: 'tr-cone', x1: 0, x2: 0, y1: svg.fmt(faceOf(deck)), y2: svg.fmt(water + GAUGE.cone.past) }, [
       svg.el('stop', { class: of('cone-stop'), offset: 0, 'stop-opacity': 0.24 }),
       svg.el('stop', { class: of('cone-stop'), offset: 0.55, 'stop-opacity': 0.11 }),
       svg.el('stop', { class: of('cone-stop'), offset: 1, 'stop-opacity': 0 })
     ])
   ]),
   svg.el('path', { class: of('built'), d: [
-    svg.level(deck, x - 12, x + reach),
-    ...(post ? [svg.plumb(x + 62, deck + 5, deck + 96)] : [])
+    svg.level(deck, x - GAUGE.overhang, x + reach),
+    ...(post ? [svg.plumb(x + GAUGE.post.at, deck + GAUGE.hang, deck + GAUGE.post.to)] : [])
   ].join(' ') }),
   svg.el('path', { class: hook ? `${of('cone')} ${hook}-cone` : of('cone'), d: cone(x, faceOf(deck), water) }),
-  svg.el('path', { class: of('sensor'), d: `M${svg.xy([x - 10, deck + 5])} h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z` })
+  svg.el('path', { class: of('sensor'), d: `M${svg.xy([x - 10, deck + GAUGE.hang])} h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z` })
 ]
 
 /**

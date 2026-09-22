@@ -4,6 +4,7 @@ import { describe, expect, it }     from 'vitest'
 import { COASTLINE, coastChart, keyMark, mapping }                 from '../../lib/shared/coast.ts'
 import { CHART }                                                   from '../../lib/shared/schemas.ts'
 import { KEY, type Mark, STATIONS, type Station, sites }           from '../../lib/shared/stations.ts'
+import { distance }                                                from '../../lib/shared/svg.ts'
 import { type Held, attributeOf, carrying, classesOf, elementsIn } from '../common/markup.ts'
 
 const { place, trace } = mapping()
@@ -21,7 +22,7 @@ const apart = (one: Station, other: Station): number =>
   EARTH * geoDistance(spot(one), spot(other))
 
 const far = (one: Station, other: Station): number =>
-  Math.hypot(at(one)[0] - at(other)[0], at(one)[1] - at(other)[1])
+  distance(at(one), at(other))
 
 const within = (station: Pick<Station, 'latitude' | 'longitude'>): boolean =>
   geoContains({
@@ -133,7 +134,7 @@ describe('the shore behind the gauges', () => {
     const [x, y]          = place({ latitude: first[1]!, longitude: first[0]! })
     const line            = trace({ coordinates: [[...first], [...second]], type: 'LineString' })
     const [, left, top]   = /^M(-?[\d.]+),(-?[\d.]+)/u.exec(line)!
-    expect(Math.hypot(Number(left) - x, Number(top) - y)).toBeLessThan(0.1)
+    expect(distance([Number(left), Number(top)], [x, y])).toBeLessThan(0.1)
   })
 
   it('carries the islands beside the mainland, since the gauges sit among them', () => {
@@ -177,7 +178,7 @@ describe('the pins the map draws', () => {
   it('draws two gauges that would cover one another far enough apart to reach each', () => {
     const [ax, ay] = seat('Hohonu_tide_GMRI_Pier_Portland_ME')
     const [bx, by] = seat('NWLON_8418150')
-    expect(Math.hypot(ax - bx, ay - by)).toBeGreaterThan(15)
+    expect(distance([ax, ay], [bx, by])).toBeGreaterThan(15)
   })
 
   it('breaks the seat of a gauge the catalog records a removal date for', () => {

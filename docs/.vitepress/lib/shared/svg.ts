@@ -15,6 +15,8 @@ export function clamp(value: number, low = 0, high = 1): number {
 export const closedTo = (path: string, y: number, left: number, right: number): string =>
   `${path} L${xy([right, y])} L${xy([left, y])} Z`
 
+export const distance = ([ax, ay]: Point, [bx, by]: Point): number => Math.hypot(ax - bx, ay - by)
+
 /**
  * Turns the corners of a path with a small arc, so an angle reads as one taken
  * deliberately. A corner with no room for an arc on either leg stays sharp.
@@ -27,8 +29,8 @@ export function eased(points: readonly Point[], radius: number): string {
   const corners = points.slice(1, -1).map((turn, index) => {
     const [fromX, fromY] = points[index]!
     const [ontoX, ontoY] = points[index + 2]!
-    const into           = Math.hypot(turn[0] - fromX, turn[1] - fromY)
-    const away           = Math.hypot(ontoX - turn[0], ontoY - turn[1])
+    const into           = distance(turn, [fromX, fromY])
+    const away           = distance([ontoX, ontoY], turn)
     const reach          = Math.min(radius, into / 2, away / 2)
 
     if (reach < 1.5) return `L${xy(turn)}`

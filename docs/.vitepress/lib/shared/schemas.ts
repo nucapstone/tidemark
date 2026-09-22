@@ -2,17 +2,21 @@ import type { Mark } from './paint.ts'
 
 export type Along = readonly [first: number, each: number]
 
+/** The plate the map is drawn on, where pins nearer than `crowded` fan out `fanned` from their place. */
 export interface Chart {
-  height : number
-  inset  : number
-  margin : number
-  width  : number
+  crowded : number
+  fanned  : number
+  height  : number
+  inset   : number
+  margin  : number
+  width   : number
 }
 
 export interface Coast extends Swath {
   apex      : number
   datum     : number
   deck      : number
+  orbit     : number
   sensor    : number
   shoreline : number
   standoff  : number
@@ -49,8 +53,30 @@ interface Ink {
   width   : number
 }
 
-interface Gauge {
-  face : number
+/**
+ * The shape every framed detail takes, and the closest any of them is cut. One
+ * shape across the four reads as four details of one drawing, and the limit
+ * keeps a source whose marks cover little ground from magnifying the paper.
+ */
+export interface Framing {
+  closest : number
+  margin  : number
+  shape   : number
+}
+
+/**
+ * The pier and the sensor on it, measured from the sensor. The deck runs
+ * `overhang` past it, the sensor hangs `hang` below the deck with its face at
+ * `face`, a piling stands `post.at` along the deck down to `post.to`, and the
+ * cone widens from `neck` at the face to `flare` a little `past` the water.
+ */
+export interface Gauge {
+  cone     : { flare: number, neck: number, past: number }
+  face     : number
+  hang     : number
+  overhang : number
+  post     : { at: number, to: number }
+  reach    : number
 }
 
 export interface Plate {
@@ -73,6 +99,12 @@ interface Run {
  * near end, which shortens each run and slows it without changing how often it
  * arrives, so the waves bunch closer together and stand taller as they go.
  */
+/** How far a card stands from the window's edge, and from the mark that opened it. */
+export interface Seating {
+  edge : number
+  gap  : number
+}
+
 export interface Sea {
   grow     : number
   mid      : number
@@ -89,10 +121,14 @@ export interface Sea {
 /** Where the strip lays its marks, in the plate's own units. */
 export interface Strip {
   apex   : number
+  bead   : { lift: number, opacity: number, radius: number }
   beside : number
+  bleed  : number
   deck   : number
   face   : number
+  halo   : { falloff: number, from: number, grow: number, opacity: number }
   held   : number
+  letter : number
   onset  : number
   sample : number
   spread : number
@@ -120,13 +156,14 @@ export const BEAM: Swath = { nadir: 34, reach: 86 }
 
 // The plate takes the shape the gauges themselves cover, so they fill it rather
 // than crowding a band across its middle.
-export const CHART: Chart = { height: 494, inset: 14, margin: 26, width: 720 }
+export const CHART: Chart = { crowded: 8, fanned: 10, height: 494, inset: 14, margin: 26, width: 720 }
 
 export const COAST: Coast = {
   apex      : 330,
   datum     : 372,
   deck      : 200,
   nadir     : 50,
+  orbit     : 56,
   reach     : 180,
   sensor    : 652,
   shoreline : 762,
@@ -158,7 +195,16 @@ export const DEPTHS: Depths = {
   sway    : { height: 6, lean: 0.4 }
 }
 
-export const GAUGE: Gauge = { face: 21 }
+export const FRAMING: Framing = { closest: 2.4, margin: 26, shape: 16 / 9 }
+
+export const GAUGE: Gauge = {
+  cone     : { flare: 12, neck: 5, past: 10 },
+  face     : 21,
+  hang     : 5,
+  overhang : 12,
+  post     : { at: 62, to: 96 },
+  reach    : 154
+}
 
 export const PLATE: Plate = {
   height : 300,
@@ -191,14 +237,20 @@ export const SEA: Sea = {
   sweep    : 5
 }
 
+export const SEATING: Seating = { edge: 12, gap: 8 }
+
 export const SECTION: Plate = { ...PLATE, height: 410 }
 
 export const STRIP: Strip = {
   apex   : -150,
+  bead   : { lift: 4, opacity: 0.85, radius: 3.2 },
   beside : 36,
+  bleed  : 20,
   deck   : 62,
   get face() { return this.deck + GAUGE.face },
+  halo   : { falloff: 1.6, from: 5, grow: 17, opacity: 0.8 },
   held   : 7,
+  letter : 6,
   onset  : 80,
   sample : 4,
   spread : 88,
