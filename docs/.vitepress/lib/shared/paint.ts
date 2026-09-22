@@ -79,7 +79,7 @@ export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
 
 /**
  * The class a drawing carries where a page embeds it, which
- * `theme/styles/base.css` sizes to the width of the prose column.
+ * `theme/styles/page.css` sizes to the width of the page's text column.
  */
 export const PLATE_MARK = 'tr-plate'
 

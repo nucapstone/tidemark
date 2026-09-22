@@ -1,0 +1,20 @@
+/* The water sits at the foot of the screen and stays there, rolling on its own clock while
+   a reader scrolling carries the whole surface across. */
+.tm-depths {
+  position       : fixed;
+  inset          : auto 0 0;
+  height         : min(24rem, 40vh);
+  z-index        : 0;
+  overflow       : hidden;
+  pointer-events : none;
+}
+
+.tm-depths svg { display : block; width : 100%; height : 100%; }
+
+.VPHome { position : relative; z-index : 1; }
+
+.VPHero .container {
+  flex-direction : column;
+  align-items    : center;
+  text-align     : center;
+}

@@ -54,7 +54,7 @@ describe('drawing each figure into the page that embeds it', () => {
     expect(drawn).not.toContain('prefers-color-scheme')
   })
 
-  it('sets no width or height, so the theme sizes it to the prose column', () => {
+  it('sets no width or height, so the theme sizes it to the page’s text column', () => {
     const drawn = installed().render('../figures/measurement_sum.svg', 'The three lengths')
     expect(/<svg[^>]*\swidth="/u.test(drawn)).toBe(false)
   })

@@ -10,10 +10,8 @@ import { CHART }                                       from '../../lib/shared/sc
 import { OPEN }                                        from '../../theme/components/coast-map.ts'
 import { attributesIn, classesIn, declaredFor }        from '../common/sheet.ts'
 
-const base = fs.readFileSync(
-  path.join(docsDir(import.meta.url), '.vitepress', 'theme', 'styles', 'base.css'),
-  'utf8'
-)
+const styles = path.join(docsDir(import.meta.url), '.vitepress', 'theme', 'styles')
+const base   = fs.readdirSync(styles).map(name => fs.readFileSync(path.join(styles, name), 'utf8')).join('')
 
 const painted = themedCss()
 
