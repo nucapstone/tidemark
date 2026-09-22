@@ -1,14 +1,12 @@
 import path from 'node:path'
 
-import { createMarkdownRenderer, type DefaultTheme } from 'vitepress'
+import { createMarkdownRenderer, type DefaultTheme, disposeMdItInstance } from 'vitepress'
 
 import { contentPages }           from '../shared/content-page.ts'
 import { FOCUSES }                from '../shared/paint.ts'
 import { SECTIONS, type Section } from '../shared/registries.ts'
 import { sectionRoute }           from '../shared/routes.ts'
 import { ALL_SOURCES }            from './sources.ts'
-
-const OVERVIEW_LABEL = 'Overview'
 
 /**
  * The pages a section leads with, for a section whose reading order is a fact
@@ -20,6 +18,8 @@ const LEADING: Partial<Record<Section['slug'], readonly string[]>> = {
   'related-work': [ALL_SOURCES, ...FOCUSES]
 }
 
+const OVERVIEW_LABEL = 'Overview'
+
 export function buildNav(sections: readonly Section[] = SECTIONS): DefaultTheme.NavItem[] {
   return sections.map(({ label, slug }) =>
     ({ activeMatch: `^${sectionRoute(slug)}`, link: sectionRoute(slug), text: label }))
@@ -29,9 +29,10 @@ export async function buildSidebar(
   srcDir   : string,
   sections : readonly Section[] = SECTIONS
 ): Promise<DefaultTheme.SidebarMulti> {
-  const md = await createMarkdownRenderer(srcDir)
-
-  return Object.fromEntries(sections.map(({ label, slug }) => [sectionRoute(slug), {
+  // VitePress keeps one renderer per process and hands the first one built to every later
+  // caller, so the one read here is released before the site builds its own with its rules.
+  const md      = await createMarkdownRenderer(srcDir)
+  const sidebar = Object.fromEntries(sections.map(({ label, slug }) => [sectionRoute(slug), {
     base  : sectionRoute(slug),
     items : [{
       items : [
@@ -42,4 +43,7 @@ export async function buildSidebar(
       text  : label
     }]
   }]))
+  disposeMdItInstance()
+
+  return sidebar
 }

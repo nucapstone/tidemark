@@ -1,7 +1,8 @@
 import path from 'node:path'
 
-import type { DefaultTheme } from 'vitepress'
-import { describe, expect }  from 'vitest'
+import type { DefaultTheme, MarkdownRenderer }  from 'vitepress'
+import { createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
+import { describe, expect, vi }                 from 'vitest'
 
 import { buildNav, buildSidebar } from '../../lib/config/navigation.ts'
 import { ALL_SOURCES }            from '../../lib/config/sources.ts'
@@ -56,6 +57,14 @@ describe('buildSidebar', () => {
       { label: 'Related Work', slug: 'related-work' }
     ])
     expect(listed(built, '/related-work/')).toStrictEqual(['/', ALL_SOURCES, ...FOCUSES])
+  })
+
+  test('leaves the site to build its own renderer, carrying the rules the site adds', async () => {
+    await buildSidebar(pagesDir(import.meta.url))
+    const config = vi.fn<(md: MarkdownRenderer) => void>()
+    await createMarkdownRenderer(pagesDir(import.meta.url), { config })
+    disposeMdItInstance()
+    expect(config).toHaveBeenCalledOnce()
   })
 
   test('orders the site\'s own Related Work pages as the drawing numbers them', async () => {
