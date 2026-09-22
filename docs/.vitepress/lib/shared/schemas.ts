@@ -162,7 +162,7 @@ export interface Timing {
 
 export const ARROW: Arrow = { half: 2.6, length: 9, overrun: 7 }
 
-export const BEAM: Swath = { nadir: 34, reach: 86 }
+export const BEAM: Swath = { nadir: 35, reach: 85 }
 
 // The plate takes the shape the gauges themselves cover, so they fill it rather
 // than crowding a band across its middle.
@@ -170,15 +170,15 @@ export const CHART: Chart = { crowded: 8, fanned: 10, height: 494, inset: 14, ma
 
 export const COAST: Coast = {
   apex      : 330,
-  datum     : 372,
+  datum     : 370,
   deck      : 200,
   nadir     : 50,
   offshore  : 40,
   orbit     : 56,
   reach     : 180,
-  sensor    : 652,
-  shoreline : 762,
-  standoff  : 92,
+  sensor    : 650,
+  shoreline : 760,
+  standoff  : 90,
   swell     : {
     level : 122,
     waves : [{ height: 5, lag: 0, length: 140 }, { height: 1.5, lag: 0.8, length: 47 }]
@@ -187,7 +187,7 @@ export const COAST: Coast = {
 
 export const DEPTHS: Depths = {
   apart   : 30,
-  base    : 0.59,
+  base    : 0.6,
   carry   : [1.5, -0.15],
   drift   : { height: 9, lean: 0.3, rate: 0.7 },
   height  : 420,
@@ -218,7 +218,7 @@ export const GAUGE: Gauge = {
   hang     : 5,
   overhang : 12,
   post     : { at: 62, to: 96 },
-  reach    : 154
+  reach    : 150
 }
 
 export const PLATE: Plate = {
@@ -261,16 +261,16 @@ export const STRIP: Strip = {
   bead   : { lift: 4, opacity: 0.85, radius: 3.2 },
   beside : 36,
   bleed  : 20,
-  deck   : 62,
+  deck   : 60,
   get face() { return this.deck + GAUGE.face },
   halo   : { falloff: 1.6, from: 5, grow: 17, opacity: 0.8 },
   letter : 6,
   onset  : 80,
   sample : 4,
-  spread : 88,
-  steps  : [0, 0.34, 0.68],
+  spread : 90,
+  steps  : [0, 1 / 3, 2 / 3],
   swath  : { nadir: 30, reach: 132 },
-  zero   : 262
+  zero   : 260
 }
 
 export const TIMING: Timing = { fade: 2.6, halo: 0.9, hold: 2.3, ripple: 1.5, rise: 0.34, settle: 0.7 }
