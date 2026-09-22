@@ -129,7 +129,7 @@ describe('the shore behind the gauges', () => {
   it('traces the shore through the same projection that places the gauges', () => {
     const [first, second] = [COASTLINE[0]![0]!, COASTLINE[0]![1]!]
     const [x, y]          = place({ latitude: first[1]!, longitude: first[0]! })
-    const line            = trace({ coordinates: [first, second], type: 'LineString' })
+    const line            = trace({ coordinates: [[...first], [...second]], type: 'LineString' })
     const [, left, top]   = /^M(-?[\d.]+),(-?[\d.]+)/u.exec(line)!
     expect(Math.hypot(Number(left) - x, Number(top) - y)).toBeLessThan(0.1)
   })
@@ -153,22 +153,30 @@ describe('the shore behind the gauges', () => {
   })
 })
 
-/** The classes the group carrying one gauge's pin opens with. */
-const marks = (id: string): string => {
-  const ahead = drawing.split(`data-station="${id}"`)[0]!
-  return ahead.split('<g class="').at(-1)!
+/** One gauge's pin, from the opening tag of the group it is drawn in. */
+const pin = (id: string): string =>
+  drawing.slice(drawing.lastIndexOf('<g ', drawing.indexOf(`data-station="${id}"`)))
+
+/**
+ * One attribute of the first tag in `markup` that carries `named`, read out of
+ * that tag alone so the answer never turns on which attribute the drawing
+ * happens to write first.
+ */
+const attribute = (markup: string, named: string, wanted: string): string => {
+  const [, tag] = new RegExp(`<[a-z]+ ([^>]*${named}[^>]*)>`, 'u').exec(markup)!
+  return new RegExp(`${wanted}="([^"]*)"`, 'u').exec(tag!)![1]!
 }
+
+/** The classes the group carrying one gauge's pin is drawn under. */
+const marks = (id: string): string => attribute(pin(id), 'data-station', 'class')
 
 describe('the pins the map draws', () => {
   it('draws two gauges that would cover one another far enough apart to reach each', () => {
-    const seats = [...drawing.matchAll(
-      /data-station="([^"]+)"[\s\S]*?class="tm-pin-seat" cx="([-\d.]+)" cy="([-\d.]+)"/gu
-    )]
-    const seat = (id: string): number[] =>
-      seats.find(one => one[1] === id)!.slice(2).map(Number)
+    const seat = (id: string): [number, number] =>
+      ['cx', 'cy'].map(one => Number(attribute(pin(id), 'tm-pin-seat', one))) as [number, number]
     const [ax, ay] = seat('Hohonu_tide_GMRI_Pier_Portland_ME')
     const [bx, by] = seat('NWLON_8418150')
-    expect(Math.hypot(ax! - bx!, ay! - by!)).toBeGreaterThan(15)
+    expect(Math.hypot(ax - bx, ay - by)).toBeGreaterThan(15)
   })
 
   it('breaks the seat of a gauge the catalog records a removal date for', () => {

@@ -15,9 +15,10 @@ import {
   standalone,
   themedCss
 } from '../../lib/shared/paint.ts'
-import { BEAM, swath } from '../../lib/shared/marks.ts'
-import { PLATE, SECTION, swell }                from '../../lib/shared/recorder.ts'
-import { declaredWhere, selectorsIn, valuesIn } from '../common/sheet.ts'
+import { BEAM, swath }                   from '../../lib/shared/marks.ts'
+import { CHAIN, PLATE, SECTION, swell }  from '../../lib/shared/recorder.ts'
+import { type Box, viewBox }             from '../../lib/shared/svg.ts'
+import { declaredFor, readsIn }          from '../common/sheet.ts'
 
 const DRAWINGS = {
   chain   : measurementChain,
@@ -37,19 +38,35 @@ const NON_TEXT = 3
 /** A flat sea, since a beam's shape follows from where the water is rather than from its wave. */
 const water = (): number => 300
 
-const box = (drawing: string): number[] =>
-  (/viewBox="([\d.\- ]+)"/u.exec(drawing)?.[1] ?? '').split(' ').map(Number)
+/** Whether one coordinate falls outside its side of the box, allowing a unit for a stroke's own width. */
+const beyond = (value: number, low: number, span: number): boolean =>
+  value < low - 1 || value > low + span + 1
 
-/** Whether a point falls outside the box, allowing a unit for a stroke's own width. */
-const outside = ([x, y]: [number, number], [left, top, across, down]: number[]): boolean =>
-  x < left! - 1 || x > left! + across! + 1 || y < top! - 1 || y > top! + down! + 1
+const outside = ([x, y]: [number, number], [left, top, across, down]: Box): boolean =>
+  beyond(x, left, across) || beyond(y, top, down)
+
+// A shape inside a group the drawing translates carries coordinates local to that group,
+// which is why the plain `x` and `y` a rect takes are left out rather than read against
+// the plate. Every attribute below is written in the plate's own coordinates.
+const ACROSS = ['cx', 'x1', 'x2']
+const DOWN   = ['cy', 'y1', 'y2']
+
+/**
+ * Every coordinate of one kind a drawing sets that its box does not reach,
+ * read one attribute at a time so a shape setting four of them has all four
+ * held rather than the first pair alone.
+ */
+const strays = (drawing: string, kinds: string[], low: number, span: number): string[] =>
+  [...drawing.matchAll(new RegExp(`\\s(?:${kinds.join('|')})="(-?[\\d.]+)"`, 'gu'))]
+    .filter(([, value]) => beyond(Number(value), low, span))
+    .map(([whole]) => whole.trim())
 
 describe('every drawing', () => {
   it.each(Object.entries(DRAWINGS))('%s builds a well formed plate with no hole in it', (_, draw) => {
     const drawing = draw()
     expect(drawing.startsWith('<svg ')).toBe(true)
     expect(drawing).not.toMatch(/NaN|undefined|null/u)
-    expect(box(drawing)).toHaveLength(4)
+    expect(() => viewBox(drawing)).not.toThrow()
   })
 
   // A reference to a gradient resolves inside its own drawing, never against another on the page.
@@ -65,15 +82,14 @@ describe('every drawing', () => {
     '%s keeps every point inside the box it declares',
     (_, draw) => {
       const drawing                   = draw()
-      const [left, top, across, down] = box(drawing) as [number, number, number, number]
-      const points                    = [...drawing.matchAll(/\s(?:cx|x1|x2)="(-?[\d.]+)"\s[^>]*?(?:cy|y1|y2)="(-?[\d.]+)"/gu)]
-      const strays                    = points.filter(([, x, y]) => outside([Number(x), Number(y)], [left, top, across, down]))
-      expect(strays.map(([whole]) => whole)).toStrictEqual([])
+      const [left, top, across, down] = viewBox(drawing)
+      expect(strays(drawing, ACROSS, left, across)).toStrictEqual([])
+      expect(strays(drawing, DOWN, top, down)).toStrictEqual([])
     }
   )
 
   it.each(FOCUSES)('the %s frame windows a part of the plate it is cut from', focus => {
-    const [left, top, across, down] = box(errorFrame(focus)) as [number, number, number, number]
+    const [left, top, across, down] = viewBox(errorFrame(focus))
     expect(outside([left, top], [0, 0, PLATE.width, SECTION.height])).toBe(false)
     expect(outside([left + across, top + down], [0, 0, PLATE.width, SECTION.height])).toBe(false)
   })
@@ -109,7 +125,7 @@ describe('the coast', () => {
   })
 
   it.each(FOCUSES)('%s gets a frame carrying its own number and no other', focus => {
-    const numbers = [...errorFrame(focus).matchAll(/<text[^>]*>(\d)<\/text>/gu)].map(([, digit]) => digit)
+    const numbers = [...errorFrame(focus).matchAll(/<text[^>]*>(\d+)<\/text>/gu)].map(([, digit]) => digit)
     expect(numbers).toStrictEqual([String(FOCUSES.indexOf(focus) + 1)])
   })
 
@@ -118,7 +134,7 @@ describe('the coast', () => {
   })
 
   it('carries every number on the wide scene, in the order the page lists them', () => {
-    const numbers = [...coastSection().matchAll(/<text[^>]*>(\d)<\/text>/gu)].map(([, digit]) => digit)
+    const numbers = [...coastSection().matchAll(/<text[^>]*>(\d+)<\/text>/gu)].map(([, digit]) => digit)
     expect(numbers).toStrictEqual(['1', '2', '3', '4'])
   })
 })
@@ -140,12 +156,11 @@ describe('the rules', () => {
   // drawing the site draws rather than the committed figures alone.
   it('serves the site one rule set reading custom properties it defines for both schemes', () => {
     const sheet  = themedCss()
-    const tokens = declaredWhere(sheet, rule => rule.selector === '.dark .tr')
-    const reads  = valuesIn(sheet).join(' ')
-    expect(selectorsIn(sheet)).toContain('.dark .tr')
+    const tokens = declaredFor(sheet, 'dark', 'tr')
+    const reads  = readsIn(sheet)
     for (const slot of SLOTS) {
       expect(tokens[`--tr-${slot}`]).toBeDefined()
-      expect(reads).toContain(`var(--tr-${slot})`)
+      expect(reads).toContain(`--tr-${slot}`)
     }
   })
 })
@@ -154,7 +169,8 @@ describe('standalone', () => {
   const file = standalone(measurementChain())
 
   it('states its size, so a page reserves the room before the file loads', () => {
-    expect(file).toMatch(/<svg width="600" height="660"/u)
+    expect(file).toContain(`width="${CHAIN.width}"`)
+    expect(file).toContain(`height="${CHAIN.height}"`)
   })
 
   it('paints its own paper and its own dark scheme, which an embedded image cannot inherit', () => {
@@ -180,10 +196,10 @@ describe('standalone', () => {
 
   // A frame carries the origin of the window it was cut through rather than the plate's.
   it.each(FOCUSES)('lays the %s frame’s paper at the corner that frame starts from', focus => {
-    const framed        = standalone(errorFrame(focus))
-    const [, left, top] = /viewBox="([\d.]+) ([\d.]+)/u.exec(framed) as string[]
-    const paper         = /class="tr-paper"[^>]*x="([-\d.]+)" y="([-\d.]+)"/u.exec(framed) as string[]
-    expect(Number(paper[1])).toBeCloseTo(Number(left) + 0.5)
-    expect(Number(paper[2])).toBeCloseTo(Number(top) + 0.5)
+    const framed      = standalone(errorFrame(focus))
+    const [left, top] = viewBox(framed)
+    const paper       = /class="tr-paper"[^>]*x="([-\d.]+)" y="([-\d.]+)"/u.exec(framed) as string[]
+    expect(Number(paper[1])).toBeCloseTo(left + 0.5)
+    expect(Number(paper[2])).toBeCloseTo(top + 0.5)
   })
 })
