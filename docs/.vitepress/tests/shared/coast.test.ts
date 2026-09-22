@@ -3,7 +3,7 @@ import { describe, expect, it }     from 'vitest'
 
 import { CHART, COASTLINE, coastChart, keyMark, mapping } from '../../lib/shared/coast.ts'
 import { KEY, type Mark, STATIONS, type Station, sites }  from '../../lib/shared/stations.ts'
-import { attributeOf, classesOf, elementsIn, type Held, carrying } from '../common/markup.ts'
+import { type Held, attributeOf, carrying, classesOf, elementsIn } from '../common/markup.ts'
 
 const { place, trace } = mapping()
 const drawing = coastChart()

@@ -6,7 +6,6 @@ import { type Entry, GLOSSARY } from '../../lib/glossary/entries.ts'
 import { placement, type Seat } from '../../lib/shared/seating.ts'
 
 const SHUT = 260
-
 let minted = 0
 
 /**

@@ -16,10 +16,8 @@ const FACTS: readonly { of: (site: readonly gauges.Station[]) => string | null, 
 ]
 
 export const OPEN = 'data-open'
-
-const SHUT = 200
-
-const SITES = gauges.sites()
+const SHUT        = 200
+const SITES       = gauges.sites()
 
 /**
  * How the catalog spells each word it spells with capitals of its own, which
