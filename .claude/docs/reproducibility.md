@@ -81,7 +81,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 | `py:test` | `mise test` | The suite, forwarding any further arguments to pytest |
 | `py:total` | `mise total` | Prints the last coverage run's project total as the whole number the README badge reads |
 | `repo:audit` | `mise audit` | The parity, registry, gate, manifest, and task checks |
-| `repo:ci` | `mise ci` | `lock:check`, `py:check`, `py:coverage`, `repo:audit`, and the site's `site:build`, `site:coverage`, `site:cruft`, `site:links`, `site:lint`, and `site:typecheck` |
+| `repo:ci` | `mise ci` | `lock:check`, `py:check`, `py:coverage`, `repo:audit`, and the site's `site:build`, `site:coverage`, `site:cruft`, `site:links`, `site:lint`, `site:served`, and `site:typecheck` |
 | `site:build` | `mise build` | `vitepress build` over `docs/`, which the `🌊 Pages` workflow deploys and which fails on a dead link between pages |
 | `site:coverage` | | The site's Vitest suite under coverage, failing below 95% on statements, branches, functions, or lines |
 | `site:cruft` | `mise cruft` | knip over the site's unused files, exports, and dependencies and its import cycles |
@@ -89,6 +89,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 | `site:install` | | `bun install --frozen-lockfile --ignore-scripts` followed by `bun prune`, which every other `site` task depends on, and which takes no alias because `mise install` is mise's own command |
 | `site:links` | `mise links` | lychee over the built site with no network, checking every link, asset, and heading fragment against the files the build wrote |
 | `site:lint` | | Oxlint over the site's TypeScript and Vue |
+| `site:served` | `mise served` | Reads the built site and holds every drawing in it to the sheet served beside it |
 | `site:test` | | The site's Vitest suite, forwarding any further arguments |
 | `site:typecheck` | `mise typecheck` | `tsc` over the site's TypeScript |
 | `workspace:link` | | Links a worktree's `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them |

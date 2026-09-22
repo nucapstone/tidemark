@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import { OPEN }                  from '../../theme/components/coast-map.ts'
 import { CHART }                 from '../../lib/shared/coast.ts'
-import { PLATE_MARK, themedCss } from '../../lib/shared/paint.ts'
+import { embedded, PLATE_MARK, standalone, themedCss } from '../../lib/shared/paint.ts'
+import { measurementChain }      from '../../lib/shared/drawings.ts'
 import { docsDir }               from '../../lib/shared/paths.ts'
 
 const base = fs.readFileSync(
@@ -26,6 +27,14 @@ describe('the stylesheets the theme serves', () => {
   it('keys no rule on an address the build rewrites', () => {
     const selectors = [...base.matchAll(/^([^@{}\n][^{}\n]*)\{/gmu)].map(([, found]) => found!.trim())
     expect(selectors.filter(one => /\[src|figures\/|\/assets\//u.test(one))).toStrictEqual([])
+  })
+
+  // The committed file is a document of its own that a browser reads without the site's
+  // sheet, so it carries its own rules, whereas the same drawing set inside a page must not.
+  it('gives the committed file its own rules and the embedded drawing none', () => {
+    const drawing = measurementChain()
+    expect(standalone(drawing)).toContain('<style')
+    expect(embedded(drawing, 'a stretch of water')).not.toContain('<style')
   })
 
   it('paints a drawing paper from a custom property the dark class redefines', () => {

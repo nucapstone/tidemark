@@ -30,8 +30,8 @@ const loose  = [...carried].filter((name) => !painted.has(name)).toSorted()
 if (loose.length > 0) {
   faults.push("the sheet paints no rule for " + loose.join(", "))
 }
-if (/prefers-color-scheme/u.test(sheet)) {
-  faults.push("the sheet decides a colour by scheme query rather than by the dark class")
+if (!/\.dark\s+\.tr\s*\{/u.test(sheet)) {
+  faults.push("the sheet paints no mark under the dark class, so a drawing follows the desktop scheme")
 }
 if (pages.some((page) => /<img[^>]+figures\//u.test(page))) {
   faults.push("a page reaches a drawing through an image, which reads the desktop scheme")

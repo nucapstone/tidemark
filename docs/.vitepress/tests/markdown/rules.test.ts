@@ -23,4 +23,12 @@ describe('the rules the site adds, against a page the site ships', () => {
     expect(html).toContain(`class="${PLATE_MARK} tr`)
     expect(html).not.toMatch(/<img[^>]*figures/u)
   })
+
+  // A drawing set inside a page is painted by the sheet the site serves. Carrying rules of
+  // its own would mean the committed file's text was inlined rather than the drawing redrawn,
+  // and that file paints itself from a scheme query, which follows the desktop rather than
+  // the class the theme sets.
+  it('leaves the drawing to the sheet the site serves rather than giving it rules of its own', () => {
+    expect(rendered('related-work/gauge.md')).not.toContain('<style')
+  })
 })
