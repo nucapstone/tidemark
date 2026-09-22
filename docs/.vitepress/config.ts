@@ -13,8 +13,9 @@ import * as paths                 from './lib/shared/paths.ts'
 
 const { description, homepage } = projectFacts(import.meta.url)
 
-const base = new URL(homepage).pathname
-const docs = paths.docsDir(import.meta.url)
+const base    = new URL(homepage).pathname
+const docs    = paths.docsDir(import.meta.url)
+const sidebar = await buildSidebar(paths.pagesDir(import.meta.url))
 
 export default defineConfig({
   base        : base,
@@ -33,7 +34,7 @@ export default defineConfig({
     nav       : buildNav(),
     outline   : { label: 'On This Page', level: [2, 3] },
     search    : { provider: 'local' },
-    sidebar   : buildSidebar(paths.pagesDir(import.meta.url)),
+    sidebar   : sidebar,
     siteTitle : false
   },
 

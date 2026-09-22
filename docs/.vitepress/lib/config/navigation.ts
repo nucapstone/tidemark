@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import type { DefaultTheme } from 'vitepress'
+import { createMarkdownRenderer, type DefaultTheme } from 'vitepress'
 
 import { contentPages }           from '../shared/content-page.ts'
 import { FOCUSES }                from '../shared/paint.ts'
@@ -25,16 +25,18 @@ export function buildNav(sections: readonly Section[] = SECTIONS): DefaultTheme.
     ({ activeMatch: `^${sectionRoute(slug)}`, link: sectionRoute(slug), text: label }))
 }
 
-export function buildSidebar(
+export async function buildSidebar(
   srcDir   : string,
   sections : readonly Section[] = SECTIONS
-): DefaultTheme.SidebarMulti {
+): Promise<DefaultTheme.SidebarMulti> {
+  const md = await createMarkdownRenderer(srcDir)
+
   return Object.fromEntries(sections.map(({ label, slug }) => [sectionRoute(slug), {
     base  : sectionRoute(slug),
     items : [{
       items : [
         { link: '/', text: OVERVIEW_LABEL },
-        ...contentPages(path.join(srcDir, slug), LEADING[slug])
+        ...contentPages(path.join(srcDir, slug), md, LEADING[slug])
           .map(page => ({ link: page.slug, text: page.title }))
       ],
       text  : label
