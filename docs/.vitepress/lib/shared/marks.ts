@@ -1,12 +1,7 @@
-import { of }   from './paint.ts'
-import * as svg from './svg.ts'
+import { of }                from './paint.ts'
+import { GAUGE, type Swath } from './schemas.ts'
+import * as svg              from './svg.ts'
 
-export interface Swath {
-  nadir : number
-  reach : number
-}
-
-export const BEAM: Swath = { nadir: 34, reach: 86 }
 export const CROWN       = 16
 
 export const beamWash = (crown: number, level: number): string =>
@@ -31,7 +26,7 @@ export const arrowhead = (point: svg.Point, direction: number): string =>
 export const cone = (x: number, face: number, water: number): string =>
   `M${svg.xy([x - 5, face])} L${svg.xy([x - 12, water + 10])} H${svg.fmt(x + 12)} L${svg.xy([x + 5, face])} Z`
 
-export const faceOf = (deck: number): number => deck + 21
+const faceOf = (deck: number): number => deck + GAUGE.face
 
 export function dimension(x: number, from: number, to: number, known = true): string[] {
   const head = (y: number, direction: number) =>

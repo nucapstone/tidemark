@@ -2,8 +2,8 @@ import type { MarkdownRenderer } from 'vitepress'
 import { describe, expect, it }  from 'vitest'
 
 import { embedDrawings } from '../../lib/markdown/embedding.ts'
-import { nested }        from '../common/markup.ts'
 import { PLATE_MARK }    from '../../lib/shared/paint.ts'
+import { nested }        from '../common/markup.ts'
 
 const token = (src: string | null, alt: string) =>
   ({ attrGet: (name: string) => (name === 'src' ? src : null), content: alt })

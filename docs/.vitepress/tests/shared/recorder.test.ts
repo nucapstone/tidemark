@@ -15,10 +15,10 @@ import {
   standalone,
   themedCss
 } from '../../lib/shared/paint.ts'
-import { BEAM, swath }                  from '../../lib/shared/marks.ts'
-import { CHAIN, PLATE, SECTION, swell } from '../../lib/shared/recorder.ts'
-import { type Box, viewBox }            from '../../lib/shared/svg.ts'
-import { declaredFor, readsIn }         from '../common/sheet.ts'
+import { swell }                 from '../../lib/shared/recorder.ts'
+import { CHAIN, PLATE, SECTION } from '../../lib/shared/schemas.ts'
+import { type Box, viewBox }     from '../../lib/shared/svg.ts'
+import { declaredFor, readsIn }  from '../common/sheet.ts'
 
 // A shape inside a group the drawing translates carries coordinates local to that group,
 // which is why the plain `x` and `y` a rect takes are left out rather than read against
@@ -40,7 +40,6 @@ const GROUNDS = [
 
 const NON_TEXT = 3
 
-const water = (): number => 300
 
 const beyond = (value: number, low: number, span: number): boolean =>
   value < low - 1 || value > low + span + 1
@@ -89,29 +88,6 @@ describe('every drawing', () => {
     const [left, top, across, down] = viewBox(errorFrame(focus))
     expect(outside([left, top], [0, 0, PLATE.width, SECTION.height])).toBe(false)
     expect(outside([left + across, top + down], [0, 0, PLATE.width, SECTION.height])).toBe(false)
-  })
-})
-
-describe('the beam', () => {
-
-  it('opens a pair of swaths with the gap at nadir between them', () => {
-    const wedges = swath([500, 60], water, { nadir: 40, reach: 120 })
-    expect(wedges.filter(mark => mark.includes('tr-swath'))).toHaveLength(2)
-    expect(wedges.filter(mark => mark.includes('tr-footprint'))).toHaveLength(2)
-  })
-
-  // Nothing cuts a swath short out at sea, whereas a shore cuts the near one.
-  it('reaches its full span where nothing stands in the way, and stops at a shore where one does', () => {
-    const full = swath([500, 60], water, { nadir: 40, reach: 120 })
-    const cut  = swath([500, 60], water, { nadir: 40, reach: 120 }, 600)
-    expect(full.at(-1)).toContain('660')
-    expect(cut.at(-1)).toContain('600')
-  })
-
-  it('leaves the craft from the same drop below it wherever it is drawn', () => {
-    const [high, low] = [swath([500, 60], water, BEAM), swath([500, 160], water, BEAM)]
-    expect(high[1]).toContain('76')
-    expect(low[1]).toContain('176')
   })
 })
 

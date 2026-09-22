@@ -1,6 +1,7 @@
 import * as marks    from './marks.ts'
 import * as paint    from './paint.ts'
 import * as recorder from './recorder.ts'
+import * as schemas  from './schemas.ts'
 import * as svg      from './svg.ts'
 
 type Crop = svg.Box
@@ -22,8 +23,8 @@ const role = (name: paint.Focus) => ({ 'data-role': name })
  * swath stops short of the shore, which is both truer and what clears the
  * space around the gauge.
  */
-export function coastSection(focus?: paint.Focus, coast: recorder.Coast = recorder.COAST, share = 1): string {
-  const spec                  = recorder.SECTION
+export function coastSection(focus?: paint.Focus, coast: schemas.Coast = schemas.COAST, share = 1): string {
+  const spec                  = schemas.SECTION
   const shore                 = recorder.shoreline(coast)
   const sea                   = (x: number) => recorder.swell(x, coast)
   const water                 = svg.range(40, coast.shoreline, 4).map(x => [x, sea(x)] as svg.Point)
@@ -60,7 +61,7 @@ export function coastSection(focus?: paint.Focus, coast: recorder.Coast = record
   ], spec)
 }
 
-const pins = (coast: recorder.Coast, near: number): Record<paint.Focus, readonly [svg.Point, svg.Point]> => ({
+const pins = (coast: schemas.Coast, near: number): Record<paint.Focus, readonly [svg.Point, svg.Point]> => ({
   gauge     : [[coast.sensor - 44, coast.deck + 20], [coast.sensor - 7, coast.deck + 28]],
   height    : [[coast.sensor + 156, 292], [coast.sensor + 96, 292]],
   satellite : [[444, 318], [470, 318]],
@@ -72,7 +73,7 @@ const pins = (coast: recorder.Coast, near: number): Record<paint.Focus, readonly
  * around. Every corner is read off the same coast the scene is drawn from, so
  * moving the pier or the orbit carries each frame with it.
  */
-const covers = (coast: recorder.Coast, sea: (x: number) => number): Record<paint.Focus, readonly svg.Point[]> => {
+const covers = (coast: schemas.Coast, sea: (x: number) => number): Record<paint.Focus, readonly svg.Point[]> => {
   const near = coast.sensor - coast.standoff
   return {
     gauge     : [[coast.sensor - 40, coast.deck - 8], [coast.sensor + 40, sea(coast.sensor) + 16]],
@@ -89,13 +90,13 @@ const around = (points: readonly svg.Point[]): Crop => {
   return [left, top, Math.max(...xs) + MARGIN - left, Math.max(...ys) + MARGIN - top]
 }
 
-const shaped = ([left, top, across, down]: Crop, spec: recorder.Plate): Crop => {
+const shaped = ([left, top, across, down]: Crop, spec: schemas.Plate): Crop => {
   const wide = Math.max(across, down * FRAME.shape, spec.width / FRAME.closest)
   const tall = wide / FRAME.shape
   return [left - (wide - across) / 2, top - (tall - down) / 2, wide, tall]
 }
 
-const held = ([left, top, across, down]: Crop, spec: recorder.Plate): Crop => {
+const held = ([left, top, across, down]: Crop, spec: schemas.Plate): Crop => {
   const fit          = Math.min(1, spec.width / across, spec.height / down)
   const [wide, tall] = [across * fit, down * fit]
   return [
@@ -111,8 +112,8 @@ const held = ([left, top, across, down]: Crop, spec: recorder.Plate): Crop => {
  * it. Everything else falls back, so a frame reads as a detail of the whole
  * rather than a drawing of its own.
  */
-export function errorFrame(focus: paint.Focus, coast: recorder.Coast = recorder.COAST): string {
-  const spec    = recorder.SECTION
+export function errorFrame(focus: paint.Focus, coast: schemas.Coast = schemas.COAST): string {
+  const spec    = schemas.SECTION
   const sea     = (x: number) => recorder.swell(x, coast)
   const corners = [...covers(coast, sea)[focus], ...pins(coast, coast.sensor - coast.standoff)[focus]]
   const box     = held(shaped(around(corners), spec), spec)
@@ -125,15 +126,15 @@ export function errorFrame(focus: paint.Focus, coast: recorder.Coast = recorder.
  * sum is seen rather than asserted. The water's height and the gauge's reading
  * add to the sensor's height, which is the one the project is after.
  */
-export function measurementChain(coast: recorder.Coast = recorder.COAST): string {
-  const spec              = recorder.CHAIN
+export function measurementChain(coast: schemas.Coast = schemas.COAST): string {
+  const spec              = schemas.CHAIN
   const [water, datum]    = [380, 600]
   const face              = 256
   const [column, offset]  = [506, 44]
   const orbit             = [250, 60] as svg.Point
   const sensor            = 392
   const [shore, edge]     = [52, spec.width]
-  const sea               = (x: number) => water + 4 * Math.sin(recorder.TAU * x / 110)
+  const sea               = (x: number) => water + 4 * Math.sin(svg.TAU * x / 110)
   const surface           = svg.range(shore, edge, 4).map(x => [x, sea(x)] as svg.Point)
 
   return recorder.plate('A satellite above a stretch of water and a sensor on a dock, with '
@@ -142,7 +143,7 @@ export function measurementChain(coast: recorder.Coast = recorder.COAST): string
     ...recorder.staff(28, 40, datum, spec),
     marks.craft(orbit),
     svg.el('path', { class: paint.of('sea'), d: svg.closedTo(svg.trail(surface), datum, shore, edge) }),
-    ...marks.swath(orbit, sea, marks.BEAM),
+    ...marks.swath(orbit, sea, schemas.BEAM),
     svg.el('path', { class: paint.of('trace'), d: svg.trail(surface) }),
     ...marks.gauge(sensor, coast.deck + 44, water, edge - sensor, false),
     svg.el('path', { class: paint.of('datum'), d: svg.level(datum, shore, edge) }),

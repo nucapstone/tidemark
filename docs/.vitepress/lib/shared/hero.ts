@@ -3,13 +3,13 @@ import { of }        from './paint.ts'
 import * as recorder from './recorder.ts'
 import {
   type Frame,
-  STRIP,
   columnAt,
   frameAt,
   readings,
   solveAt
 } from './strip.ts'
-import * as svg from './svg.ts'
+import * as schemas from './schemas.ts'
+import * as svg     from './svg.ts'
 
 /**
  * How far through a crossing the drawing is emitted at, which is the moment the pass
@@ -22,7 +22,7 @@ const REST = 0.83
  * The frame the drawing is emitted at, reached by advancing a whole crossing so each
  * place took its reading as the track came over it rather than all of them at once.
  */
-function resting(sea: recorder.Sea, spec: recorder.Plate): Frame {
+function resting(sea: schemas.Sea, spec: schemas.Plate): Frame {
   const holding = readings(sea)
   let was       = 0
   let frame     = frameAt(holding, 0, was, sea, spec)
@@ -77,17 +77,17 @@ function callout(chain: Frame['chain'], column: number, solve: number): string {
     svg.el('g', { class: 'tr-tone-satellite' }, [
       svg.el('path', { class: `${of('dotted')} tm-above`, d: chain.above }),
       svg.el('path', { class: `${of('arrow')} tm-above-at`, d: chain.aboveAt }),
-      svg.el('path', { class: of('arrow'), d: marks.arrowhead([column, STRIP.zero], -1) }),
+      svg.el('path', { class: of('arrow'), d: marks.arrowhead([column, schemas.STRIP.zero], -1) }),
       svg.words('h', { class: `${of('serif')} tm-h`, x: svg.fmt(column - 24), y: svg.fmt(chain.letters[0]!) })
     ]),
     svg.el('g', { class: 'tr-tone-gauge' }, [
       svg.el('path', { class: `${of('dotted')} tm-below`, d: chain.below }),
       svg.el('path', { class: `${of('arrow')} tm-below-at`, d: chain.belowAt }),
-      svg.el('path', { class: of('arrow'), d: marks.arrowhead([column, STRIP.face], 1) }),
+      svg.el('path', { class: of('arrow'), d: marks.arrowhead([column, schemas.STRIP.face], 1) }),
       svg.words('d', { class: `${of('serif')} tm-d`, x: svg.fmt(column - 24), y: svg.fmt(chain.letters[1]!) })
     ]),
-    ...marks.dimension(solve, STRIP.zero, STRIP.face, false),
-    svg.words('z', { class: of('serif'), x: svg.fmt(solve + 24), y: svg.fmt(STRIP.face + 33) })
+    ...marks.dimension(solve, schemas.STRIP.zero, schemas.STRIP.face, false),
+    svg.words('z', { class: of('serif'), x: svg.fmt(solve + 24), y: svg.fmt(schemas.STRIP.face + 33) })
   ])
 }
 
@@ -103,15 +103,15 @@ function callout(chain: Frame['chain'], column: number, solve: number): string {
  * motion keeps the resting frame.
  */
 export function heroStrip(
-  sea  : recorder.Sea = recorder.SEA,
-  spec : recorder.Plate = recorder.PLATE
+  sea  : schemas.Sea = schemas.SEA,
+  spec : schemas.Plate = schemas.PLATE
 ): string {
   const places   = recorder.passesAt(sea)
   const first    = resting(sea, spec)
   const column   = columnAt(sea)
   const solve    = solveAt(sea)
   const inset    = spec.inset
-  const dock     = marks.gauge(sea.sensor, STRIP.deck, sea.mid, spec.width - sea.sensor, false, 'tm')
+  const dock     = marks.gauge(sea.sensor, schemas.STRIP.deck, sea.mid, spec.width - sea.sensor, false, 'tm')
 
   return recorder.plate(
     'A stretch of the Maine coast where a satellite pass crosses from the left, every place its '
@@ -121,11 +121,11 @@ export function heroStrip(
     [
       svg.el('defs', {}, [
         marks.beamWash(0, sea.mid),
-        wash('tr-deep', [sea.mid - 46, STRIP.zero], 'wash-stop', [[0, 0.18], [1, 0.02]]),
+        wash('tr-deep', [sea.mid - 46, schemas.STRIP.zero], 'wash-stop', [[0, 0.18], [1, 0.02]]),
         svg.el('clipPath', { id: 'tr-sky' }, [svg.el('path', { class: 'tm-sky', d: first.sky })])
       ]),
       dock[0]!,
-      svg.el('path', { class: of('tick'), d: svg.ticks(svg.range(inset, spec.width - inset, 12), STRIP.zero, 5) }),
+      svg.el('path', { class: of('tick'), d: svg.ticks(svg.range(inset, spec.width - inset, 12), schemas.STRIP.zero, 5) }),
       svg.el('path', { class: `${of('sea')} tm-body`, d: first.body, fill: 'url(#tr-deep)' }),
       svg.el('g', { class: 'tm-beam', 'clip-path': 'url(#tr-sky)', opacity: svg.fmt(first.shown) }, [
         ...first.wedges.map(d => svg.el('path', { class: `${of('swath')} tm-wedge`, d })),
@@ -136,7 +136,7 @@ export function heroStrip(
       svg.el('g', { class: 'tm-lit', opacity: svg.fmt(first.shown) },
         first.lit.map(d => svg.el('path', { class: `${of('edge')} tm-edge`, d }))),
       ...first.pins.flatMap((pin, index) => standing(pin, places[index]!)),
-      svg.el('path', { class: of('datum'), d: svg.level(STRIP.zero, inset, spec.width - inset) }),
+      svg.el('path', { class: of('datum'), d: svg.level(schemas.STRIP.zero, inset, spec.width - inset) }),
       ...dock.slice(1),
       callout(first.chain, column, solve)
     ],

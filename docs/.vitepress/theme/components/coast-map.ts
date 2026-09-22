@@ -2,9 +2,9 @@ import { useTimeoutFn }                                            from '@vueuse
 import { type Ref, Teleport, type VNode, defineComponent, h, ref } from 'vue'
 
 import * as coast               from '../../lib/shared/coast.ts'
-import * as gauges              from '../../lib/shared/stations.ts'
-import { type Seat, placement } from '../../lib/shared/seating.ts'
 import { of }                   from '../../lib/shared/paint.ts'
+import { type Seat, placement } from '../../lib/shared/seating.ts'
+import * as gauges              from '../../lib/shared/stations.ts'
 import { reaching }             from '../reaching.ts'
 
 const FACTS: readonly { of: (site: readonly gauges.Station[]) => string | null, said: string }[] = [

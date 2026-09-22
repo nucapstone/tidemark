@@ -1,17 +1,11 @@
 import { type GeoGeometryObjects, type GeoPermissibleObjects, geoBounds, geoMercator, geoPath } from 'd3-geo'
 
-import { of } from './paint.ts'
-import coastline     from './coastline.json' with { type: 'json' }
-import * as recorder from './recorder.ts'
-import * as gauges   from './stations.ts'
-import * as svg      from './svg.ts'
-
-export interface Chart {
-  height : number
-  inset  : number
-  margin : number
-  width  : number
-}
+import coastline             from './coastline.json' with { type: 'json' }
+import { of }                from './paint.ts'
+import * as recorder         from './recorder.ts'
+import { CHART, type Chart } from './schemas.ts'
+import * as gauges           from './stations.ts'
+import * as svg              from './svg.ts'
 
 export interface Mapping {
   place : (station: Pick<gauges.Station, 'latitude' | 'longitude'>) => svg.Point
@@ -23,10 +17,6 @@ interface Placed {
   site   : readonly gauges.Station[]
   stands : svg.Point
 }
-
-// The plate takes the shape the gauges themselves cover, so they fill it rather
-// than crowding a band across its middle.
-export const CHART: Chart = { height: 494, inset: 14, margin: 26, width: 720 }
 
 /**
  * Maine's shore, in degrees, as one ring for the mainland and one for each
@@ -123,7 +113,7 @@ function placed(given: readonly gauges.Station[], place: (one: gauges.Station) =
     if (crowd.length === 1) return { drawn: stands, site: held[index]!, stands }
     const middle = [0, 1].map(axis =>
       crowd.reduce((sum, one) => sum + at[one]![axis]!, 0) / crowd.length)
-    const angle  = recorder.TAU * turn / crowd.length - recorder.TAU / 4
+    const angle  = svg.TAU * turn / crowd.length - svg.TAU / 4
     return {
       drawn  : [middle[0]! + FANNED * Math.cos(angle), middle[1]! + FANNED * Math.sin(angle)] as svg.Point,
       site   : held[index]!,

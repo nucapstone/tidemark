@@ -1,5 +1,5 @@
-import { paletteCss } from '../shared/palette.ts'
 import { themedCss }  from '../shared/paint.ts'
+import { paletteCss } from '../shared/palette.ts'
 
 export interface Stylesheets {
   load      : (id: string) => string | undefined

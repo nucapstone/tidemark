@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEPTHS, type View, contourAt, contoursAt, driving, inkAt } from '../../lib/shared/contours.ts'
+import { type View, contourAt, contoursAt, driving, inkAt } from '../../lib/shared/contours.ts'
+import { DEPTHS }                                           from '../../lib/shared/schemas.ts'
 
 const RUN = 1.6
 

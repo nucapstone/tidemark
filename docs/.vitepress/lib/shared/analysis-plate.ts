@@ -1,5 +1,5 @@
-import * as analysis from './analysis.ts'
 import * as runs     from './analysis-runs.ts'
+import * as analysis from './analysis.ts'
 import * as recorder from './recorder.ts'
 import * as svg      from './svg.ts'
 

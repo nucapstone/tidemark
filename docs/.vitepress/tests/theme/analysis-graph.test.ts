@@ -1,7 +1,7 @@
 import { describe, expect } from 'vitest'
 
-import * as analysis              from '../../lib/shared/analysis.ts'
 import { OVER, WASH }             from '../../lib/shared/analysis-plate.ts'
+import * as analysis              from '../../lib/shared/analysis.ts'
 import { AnalysisGraph, light }   from '../../theme/components/analysis-graph.ts'
 import { mounted, test, through } from '../common/mounting.ts'
 

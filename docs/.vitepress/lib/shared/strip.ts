@@ -1,62 +1,9 @@
 import * as marks    from './marks.ts'
 import * as recorder from './recorder.ts'
+import * as schemas  from './schemas.ts'
 import * as svg      from './svg.ts'
 
-/**
- * Where the strip lays its marks on the plate. `zero` is the datum, `deck` the
- * dock the gauge stands on, and `face` the sensor face beneath it. The craft
- * flies at `apex` and opens `swath`, and the pass fades in over `onset` at
- * either end. A crossing runs its beads out `spread` either way at each of
- * `steps`, the surface is sampled every `sample`, a ruled line stops `held`
- * short of the end it points at, and the solve column stands `beside` the
- * callout.
- */
-export interface Strip {
-  apex   : number
-  beside : number
-  deck   : number
-  face   : number
-  held   : number
-  onset  : number
-  sample : number
-  spread : number
-  steps  : readonly number[]
-  swath  : marks.Swath
-  zero   : number
-}
-
-/**
- * Seconds each mark of a reading takes, where `settle` carries the reading onto
- * the height it was just taken at, `halo` is how long its halo stands, `ripple`
- * is how long a crossing takes to run out, and `rise`, `hold`, and `fade` are
- * the pair at the gauge arriving, standing, and fading.
- */
-interface Timing {
-  fade   : number
-  halo   : number
-  hold   : number
-  ripple : number
-  rise   : number
-  settle : number
-}
-
-export const STRIP: Strip = {
-  apex   : -150,
-  beside : 36,
-  deck   : 62,
-  get face() { return marks.faceOf(this.deck) },
-  held   : 7,
-  onset  : 80,
-  sample : 4,
-  spread : 88,
-  steps  : [0, 0.34, 0.68],
-  swath  : { nadir: 30, reach: 132 },
-  zero   : 262
-}
-
-const TIMING: Timing = { fade: 2.6, halo: 0.9, hold: 2.3, ripple: 1.5, rise: 0.34, settle: 0.7 }
-
-export const BEADS = STRIP.steps.length * 2
+export const BEADS = schemas.STRIP.steps.length * 2
 
 export interface Reading {
   at   : number
@@ -103,7 +50,7 @@ export interface Frame {
   wedges : readonly string[]
 }
 
-const settle = (reading: Reading, time: number): number => svg.clamp((time - reading.at) / TIMING.settle)
+const settle = (reading: Reading, time: number): number => svg.clamp((time - reading.at) / schemas.TIMING.settle)
 
 const glide = (u: number): number => u * u * (3 - 2 * u)
 
@@ -113,12 +60,12 @@ const heightOf = (reading: Reading, time: number): number =>
   reading.from + (reading.to - reading.from) * glide(settle(reading, time))
 
 const envelope = (age: number): number =>
-  Math.min(easeOut(age / TIMING.rise), 1 - glide(svg.clamp((age - TIMING.rise - TIMING.hold) / TIMING.fade)))
+  Math.min(easeOut(age / schemas.TIMING.rise), 1 - glide(svg.clamp((age - schemas.TIMING.rise - schemas.TIMING.hold) / schemas.TIMING.fade)))
 
-const across = (sea: recorder.Sea): number[] =>
-  svg.range(-STRIP.sample * 2, sea.span + STRIP.sample * 2, STRIP.sample)
+const across = (sea: schemas.Sea): number[] =>
+  svg.range(-schemas.STRIP.sample * 2, sea.span + schemas.STRIP.sample * 2, schemas.STRIP.sample)
 
-const profile = (time: number, sea: recorder.Sea): svg.Point[] =>
+const profile = (time: number, sea: schemas.Sea): svg.Point[] =>
   across(sea).map(x => [x, recorder.surfaceAt(x, time, sea)] as svg.Point)
 
 const wentOver = (was: number, reach: number, x: number): boolean =>
@@ -128,16 +75,16 @@ const wentOver = (was: number, reach: number, x: number): boolean =>
  * The beads one crossing has run out along the surface, a pair for each step of
  * it, so a reading being taken reads as something the water carries away.
  */
-function beadsOf(x: number, age: number, time: number, sea: recorder.Sea): Bead[] {
-  return STRIP.steps.flatMap(step => {
-    const run = svg.clamp(svg.clamp(age / TIMING.ripple) - step)
+function beadsOf(x: number, age: number, time: number, sea: schemas.Sea): Bead[] {
+  return schemas.STRIP.steps.flatMap(step => {
+    const run = svg.clamp(svg.clamp(age / schemas.TIMING.ripple) - step)
     return [-1, 1].map(side => {
-      const cx = svg.clamp(x + side * run * STRIP.spread, 0, sea.span)
+      const cx = svg.clamp(x + side * run * schemas.STRIP.spread, 0, sea.span)
       return {
         cx,
         cy    : recorder.surfaceAt(cx, time, sea) - 4,
         r     : 3.2 * (1 - run),
-        shown : age >= 0 && age < TIMING.ripple && run > 0 ? 0.85 * (1 - run) : 0
+        shown : age >= 0 && age < schemas.TIMING.ripple && run > 0 ? 0.85 * (1 - run) : 0
       }
     })
   })
@@ -155,7 +102,7 @@ function pinAt(
   x       : number,
   time    : number,
   taken   : boolean,
-  sea     : recorder.Sea
+  sea     : schemas.Sea
 ): Pin {
   if (taken) {
     reading.from = heightOf(reading, time)
@@ -168,21 +115,21 @@ function pinAt(
 
   return {
     beads : beadsOf(x, age, time, sea),
-    halo  : 5 + 17 * easeOut(age / TIMING.halo),
-    leg   : svg.plumb(x, STRIP.zero, y),
-    shown : age >= 0 && age < TIMING.halo ? 0.8 * (1 - age / TIMING.halo) ** 1.6 : 0,
+    halo  : 5 + 17 * easeOut(age / schemas.TIMING.halo),
+    leg   : svg.plumb(x, schemas.STRIP.zero, y),
+    shown : age >= 0 && age < schemas.TIMING.halo ? 0.8 * (1 - age / schemas.TIMING.halo) ** 1.6 : 0,
     y
   }
 }
 
-function chainOf(level: number, age: number, sea: recorder.Sea): Chain {
+function chainOf(level: number, age: number, sea: schemas.Sea): Chain {
   const column = columnAt(sea)
   return {
-    above   : svg.plumb(column, STRIP.zero - STRIP.held, level + STRIP.held),
+    above   : svg.plumb(column, schemas.STRIP.zero - schemas.STRIP.held, level + schemas.STRIP.held),
     aboveAt : marks.arrowhead([column, level], 1),
-    below   : svg.plumb(column, level - STRIP.held, STRIP.face + STRIP.held),
+    below   : svg.plumb(column, level - schemas.STRIP.held, schemas.STRIP.face + schemas.STRIP.held),
     belowAt : marks.arrowhead([column, level], -1),
-    letters : [(STRIP.zero + level) / 2 + 6, (level + STRIP.face) / 2 + 6],
+    letters : [(schemas.STRIP.zero + level) / 2 + 6, (level + schemas.STRIP.face) / 2 + 6],
     shown   : envelope(age)
   }
 }
@@ -191,7 +138,7 @@ function chainOf(level: number, age: number, sea: recorder.Sea): Chain {
  * Where the two lengths are ruled off, which is one interval on from the gauge,
  * so the callout keeps the spacing the row of places already stands on.
  */
-export const columnAt = (sea: recorder.Sea = recorder.SEA): number =>
+export const columnAt = (sea: schemas.Sea = schemas.SEA): number =>
   sea.sensor + recorder.spacing(sea)
 
 /**
@@ -211,42 +158,42 @@ export function frameAt(
   holding : Reading[],
   time    : number,
   was     : number,
-  sea     : recorder.Sea = recorder.SEA,
-  spec    : recorder.Plate = recorder.PLATE
+  sea     : schemas.Sea = schemas.SEA,
+  spec    : schemas.Plate = schemas.PLATE
 ): Frame {
   const at     = recorder.sweptTo(time, sea)
   const level  = (x: number): number => recorder.surfaceAt(x, time, sea)
   const trace  = svg.trail(profile(time, sea))
-  const edge   = sea.span + STRIP.sample * 2
-  const crown  = STRIP.apex + marks.CROWN
+  const edge   = sea.span + schemas.STRIP.sample * 2
+  const crown  = schemas.STRIP.apex + marks.CROWN
   const pins   = recorder.passesAt(sea).map((x, index) =>
     pinAt(holding[index]!, x, time, wentOver(was, at, x), sea))
   const gauge  = pins.at(-1)!
-  const cut    = marks.reaches(at, STRIP.swath).map((span, side) =>
+  const cut    = marks.reaches(at, schemas.STRIP.swath).map((span, side) =>
     marks.swathOf(at, crown, span, level, side === 0 ? -1 : 1))
   const coneTo = gauge.y + 10
 
   return {
-    body   : svg.closedTo(trace, spec.height + 20, -STRIP.sample * 2, edge),
+    body   : svg.closedTo(trace, spec.height + 20, -schemas.STRIP.sample * 2, edge),
     chain  : chainOf(gauge.y, time - holding.at(-1)!.at, sea),
-    cone   : marks.cone(sea.sensor, STRIP.face, gauge.y),
+    cone   : marks.cone(sea.sensor, schemas.STRIP.face, gauge.y),
     coneTo,
     lit    : cut.map(({ edge: run }) => svg.trail(run)),
     pins,
     reach  : at,
-    shown  : Math.min(1, at / STRIP.onset, (sea.span - at) / STRIP.onset),
-    sky    : svg.closedTo(trace, -20, -STRIP.sample * 2, edge),
+    shown  : Math.min(1, at / schemas.STRIP.onset, (sea.span - at) / schemas.STRIP.onset),
+    sky    : svg.closedTo(trace, -20, -schemas.STRIP.sample * 2, edge),
     trace,
     track  : svg.plumb(at, 0, level(at) - 3),
     wedges : cut.map(({ wedge }) => wedge)
   }
 }
 
-export function readings(sea: recorder.Sea = recorder.SEA): Reading[] {
+export function readings(sea: schemas.Sea = schemas.SEA): Reading[] {
   return recorder.passesAt(sea).map(x => {
     const seat = recorder.surfaceAt(x, 0, sea)
     return { at: -sea.sweep, from: seat, to: seat }
   })
 }
 
-export const solveAt = (sea: recorder.Sea = recorder.SEA): number => columnAt(sea) + STRIP.beside
+export const solveAt = (sea: schemas.Sea = schemas.SEA): number => columnAt(sea) + schemas.STRIP.beside

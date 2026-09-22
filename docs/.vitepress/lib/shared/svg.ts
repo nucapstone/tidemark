@@ -4,6 +4,8 @@ export type Point = readonly [x: number, y: number]
 
 type Value = number | string
 
+export const TAU = Math.PI * 2
+
 const ESCAPES: Record<string, string> = { '"': '&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }
 
 export function clamp(value: number, low = 0, high = 1): number {

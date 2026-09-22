@@ -1,4 +1,4 @@
-import source              from './graph.json' with { type: 'json' }
+import source               from './graph.json' with { type: 'json' }
 import { type Slot, token } from './paint.ts'
 
 /**

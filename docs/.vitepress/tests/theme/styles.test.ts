@@ -3,11 +3,11 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { OPEN }                                        from '../../theme/components/coast-map.ts'
-import { CHART }                                       from '../../lib/shared/coast.ts'
-import { PLATE_MARK, embedded, standalone, themedCss } from '../../lib/shared/paint.ts'
 import { measurementChain }                            from '../../lib/shared/drawings.ts'
+import { PLATE_MARK, embedded, standalone, themedCss } from '../../lib/shared/paint.ts'
 import { docsDir }                                     from '../../lib/shared/paths.ts'
+import { CHART }                                       from '../../lib/shared/schemas.ts'
+import { OPEN }                                        from '../../theme/components/coast-map.ts'
 import { attributesIn, classesIn, declaredFor }        from '../common/sheet.ts'
 
 const base = fs.readFileSync(

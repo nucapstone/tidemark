@@ -2,9 +2,9 @@ import path from 'node:path'
 
 import { defineConfig } from 'vitepress'
 
-import { withPageData }           from './lib/config/page-data.ts'
 import { fontPreloads, siteHead } from './lib/config/head.ts'
 import { buildNav, buildSidebar } from './lib/config/navigation.ts'
+import { withPageData }           from './lib/config/page-data.ts'
 import { stylesheets }            from './lib/config/stylesheets.ts'
 import { markdownRules }          from './lib/markdown/rules.ts'
 import { PAGES_DIR, SITE_TITLE }  from './lib/shared/constants.ts'

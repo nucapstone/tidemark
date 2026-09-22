@@ -3,10 +3,10 @@ import { existsSync }            from 'node:fs'
 import path                      from 'node:path'
 import { describe, expect, it }  from 'vitest'
 
-import { FIGURE, PLACED } from '../../lib/config/placements.ts'
 import { OPENINGS }       from '../../lib/config/openings.ts'
-import { markdownRules }  from '../../lib/markdown/rules.ts'
+import { FIGURE, PLACED } from '../../lib/config/placements.ts'
 import { placeFigures }   from '../../lib/markdown/placing.ts'
+import { markdownRules }  from '../../lib/markdown/rules.ts'
 import { pagesDir }       from '../../lib/shared/paths.ts'
 
 interface Piece {

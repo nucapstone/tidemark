@@ -1,7 +1,8 @@
 import { geoContains, geoDistance } from 'd3-geo'
 import { describe, expect, it }     from 'vitest'
 
-import { CHART, COASTLINE, coastChart, keyMark, mapping }          from '../../lib/shared/coast.ts'
+import { COASTLINE, coastChart, keyMark, mapping }                 from '../../lib/shared/coast.ts'
+import { CHART }                                                   from '../../lib/shared/schemas.ts'
 import { KEY, type Mark, STATIONS, type Station, sites }           from '../../lib/shared/stations.ts'
 import { type Held, attributeOf, carrying, classesOf, elementsIn } from '../common/markup.ts'
 

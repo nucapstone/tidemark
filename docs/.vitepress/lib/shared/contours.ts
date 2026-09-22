@@ -1,11 +1,5 @@
-import { clamp, range, xy } from './svg.ts'
-
-export interface Depths {
-  height : number
-  lines  : number
-  span   : number
-  step   : number
-}
+import { DEPTHS, type Depths } from './schemas.ts'
+import { clamp, range, xy }    from './svg.ts'
 
 export interface View {
   addEventListener      : (name: string, run: () => void, held?: { passive: boolean }) => void
@@ -17,8 +11,6 @@ export interface View {
 }
 
 const BASE                  = 0.59
-export const DEPTHS: Depths = { height: 420, lines: 5, span: 1200, step: 10 }
-
 /**
  * The three runs that add up to one water surface. No two share a length or a
  * rate, and one of them travels against the other two, so the surface never

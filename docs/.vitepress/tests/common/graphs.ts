@@ -1,5 +1,5 @@
-import * as analysis        from '../../lib/shared/analysis.ts'
 import { type Run, routed } from '../../lib/shared/analysis-runs.ts'
+import * as analysis        from '../../lib/shared/analysis.ts'
 
 export const CHAIN: analysis.Step[] = [
   { kind: 'object', name: 'source', reads: [],                   says: 'Returns the rows' },

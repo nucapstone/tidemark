@@ -1,93 +1,6 @@
-import { type Swath }    from './marks.ts'
-import { type Mark, of } from './paint.ts'
-import * as svg          from './svg.ts'
-
-export interface Coast extends Swath {
-  apex      : number
-  datum     : number
-  deck      : number
-  sensor    : number
-  shoreline : number
-  standoff  : number
-}
-
-export interface Plate {
-  height : number
-  inset  : number
-  ladder : readonly { every: number, mark: Mark, reach: number }[]
-  width  : number
-}
-
-interface Run {
-  length : number
-  reach  : number
-  turn   : number
-}
-
-/**
- * The sea the strip draws. Every run travels the way the pulse does, at the
- * speed its length earns it, since deep water carries a long wave faster than a
- * short one by the square root of its length. The ground shallows toward the
- * near end, which shortens each run and slows it without changing how often it
- * arrives, so the waves bunch closer together and stand taller as they go.
- */
-export interface Sea {
-  grow     : number
-  mid      : number
-  offset   : number
-  passes   : number
-  quickest : number
-  runs     : readonly Run[]
-  sensor   : number
-  shorten  : number
-  span     : number
-  sweep    : number
-}
-
-export const COAST: Coast = {
-  apex      : 330,
-  datum     : 372,
-  deck      : 200,
-  nadir     : 50,
-  reach     : 180,
-  sensor    : 652,
-  shoreline : 762,
-  standoff  : 92
-}
-
-export const PLATE: Plate = {
-  height : 300,
-  inset  : 14,
-  ladder : [
-    { every: 10,  mark: 'tick',     reach: 4  },
-    { every: 50,  mark: 'tick-mid', reach: 7  },
-    { every: 100, mark: 'tick-top', reach: 11 }
-  ],
-  width  : 960
-}
-
-export const CHAIN: Plate = { ...PLATE, height: 660, width: 600 }
-
-export const SEA: Sea = {
-  grow     : 0.5,
-  mid      : 165,
-  offset   : 40,
-  passes   : 9,
-  quickest : 150,
-  runs     : [
-    { length: 640, reach: 14,  turn: 0 },
-    { length: 274, reach: 6,   turn: 1.1 },
-    { length: 171, reach: 3.5, turn: 2.3 },
-    { length: 96,  reach: 2,   turn: 0.4 }
-  ],
-  sensor   : 760,
-  shorten  : 0.45,
-  span     : 960,
-  sweep    : 5
-}
-
-export const SECTION: Plate = { ...PLATE, height: 410 }
-export const TAU            = Math.PI * 2
+import { of }                                                  from './paint.ts'
+import { COAST, type Coast, PLATE, type Plate, SEA, type Sea } from './schemas.ts'
+import * as svg                                                from './svg.ts'
 
 const bend = (a: svg.Point, b: svg.Point, c: svg.Point, d: svg.Point): svg.Point[] =>
   svg.range(0, 1, 0.1).map(t => {
@@ -113,7 +26,7 @@ function rungs(
 }
 
 const rateOf = (length: number, sea: Sea): number =>
-  TAU * sea.quickest * Math.sqrt(length / sea.runs[0]!.length) / length
+  svg.TAU * sea.quickest * Math.sqrt(length / sea.runs[0]!.length) / length
 
 /**
  * How far along its own cycle a run stands at a place. A wave keeps its
@@ -122,7 +35,7 @@ const rateOf = (length: number, sea: Sea): number =>
  * from one wavelength throughout.
  */
 const reached = (x: number, length: number, sea: Sea): number =>
-  TAU * sea.span / (length * sea.shorten) * Math.log(1 / (1 - sea.shorten * x / sea.span))
+  svg.TAU * sea.span / (length * sea.shorten) * Math.log(1 / (1 - sea.shorten * x / sea.span))
 
 export function passesAt(sea: Sea = SEA): number[] {
   return svg.range(0, sea.passes - 1, 1).map(index => sea.offset + index * spacing(sea))
@@ -199,7 +112,7 @@ export function surfaceAt(x: number, time: number, sea: Sea = SEA): number {
 }
 
 export function swell(x: number, coast: Coast = COAST, lift = 0, phase = 0): number {
-  return coast.datum - 122 - lift + 5 * Math.sin(TAU * x / 140 + phase) + 1.5 * Math.sin(TAU * x / 47 + 0.8 + phase)
+  return coast.datum - 122 - lift + 5 * Math.sin(svg.TAU * x / 140 + phase) + 1.5 * Math.sin(svg.TAU * x / 47 + 0.8 + phase)
 }
 
 export const sweptTo = (time: number, sea: Sea = SEA): number =>

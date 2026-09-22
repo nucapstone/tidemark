@@ -1,5 +1,6 @@
-import { type Frame, type Reading, frameAt, readings } from './strip.ts'
 import * as recorder                                   from './recorder.ts'
+import * as schemas                                    from './schemas.ts'
+import { type Frame, type Reading, frameAt, readings } from './strip.ts'
 
 export interface View {
   cancelAnimationFrame  : (handle: number) => void
@@ -23,8 +24,8 @@ const STALL = 0.05
 export function driving(
   view  : View,
   write : (frame: Frame) => void,
-  sea   : recorder.Sea = recorder.SEA,
-  spec  : recorder.Plate = recorder.PLATE
+  sea   : schemas.Sea = schemas.SEA,
+  spec  : schemas.Plate = schemas.PLATE
 ): { start: () => void, stop: () => void } {
   const held: Reading[] = readings(sea)
   let handle = 0

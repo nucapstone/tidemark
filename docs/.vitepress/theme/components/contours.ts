@@ -1,6 +1,7 @@
 import { type VNode, defineComponent, h, onMounted, onUnmounted, ref } from 'vue'
 
 import * as contours from '../../lib/shared/contours.ts'
+import * as schemas  from '../../lib/shared/schemas.ts'
 
 const line = (d: string, index: number): VNode => {
   const ink = contours.inkAt(index)
@@ -39,7 +40,7 @@ export const Contours = defineComponent({
     return (): VNode => h('div', { 'aria-hidden': 'true', class: 'tm-depths' }, [
       h('svg', {
         preserveAspectRatio : 'none',
-        viewBox             : `0 0 ${contours.DEPTHS.span} ${contours.DEPTHS.height}`
+        viewBox             : `0 0 ${schemas.DEPTHS.span} ${schemas.DEPTHS.height}`
       }, contours.contoursAt(travel.value, roll.value).map(line))
     ])
   }

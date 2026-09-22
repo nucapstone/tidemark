@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, vi } from 'vitest'
 
-import { DEPTHS }                                from '../../lib/shared/contours.ts'
+import { DEPTHS }                                from '../../lib/shared/schemas.ts'
 import { Contours }                              from '../../theme/components/contours.ts'
 import { type Rendered, mounted, test, through } from '../common/mounting.ts'
 

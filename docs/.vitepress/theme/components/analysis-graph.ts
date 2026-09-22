@@ -1,7 +1,7 @@
 import { type VNode, defineComponent, h, ref } from 'vue'
 
-import * as analysis from '../../lib/shared/analysis.ts'
 import * as plate    from '../../lib/shared/analysis-plate.ts'
+import * as analysis from '../../lib/shared/analysis.ts'
 import { reaching }  from '../reaching.ts'
 
 const SAID: Readonly<Record<analysis.Mark, string>> = {
