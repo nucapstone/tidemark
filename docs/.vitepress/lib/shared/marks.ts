@@ -1,5 +1,5 @@
 import { of }                from './paint.ts'
-import { GAUGE, type Swath } from './schemas.ts'
+import { ARROW, GAUGE, type Swath } from './schemas.ts'
 import * as svg              from './svg.ts'
 
 export const CROWN = 16
@@ -20,19 +20,19 @@ export const craft = ([x, y]: svg.Point): string =>
     svg.el('path', { d: 'M-4 9 L4 9 L7 15 L-7 15 Z' })
   ])
 
-export const arrowhead = (point: svg.Point, direction: number): string =>
-  `M${svg.xy(point)} l-2.6 ${svg.fmt(direction * 9)} h5.2 Z`
+export const arrowhead = (point: svg.Point, direction: number, { half, length } = ARROW): string =>
+  `M${svg.xy(point)} l${svg.fmt(-half)} ${svg.fmt(direction * length)} h${svg.fmt(half * 2)} Z`
 
 export const cone = (x: number, face: number, water: number): string =>
   `M${svg.xy([x - GAUGE.cone.neck, face])} L${svg.xy([x - GAUGE.cone.flare, water + GAUGE.cone.past])} H${svg.fmt(x + GAUGE.cone.flare)} L${svg.xy([x + GAUGE.cone.neck, face])} Z`
 
 const faceOf = (deck: number): number => deck + GAUGE.face
 
-export function dimension(x: number, from: number, to: number, known = true): string[] {
+export function dimension({ from, known = true, to, x }: { from: number, known?: boolean, to: number, x: number }): string[] {
   const head = (y: number, direction: number) =>
     svg.el('path', { class: of(known ? 'arrow' : 'arrow-unknown'), d: arrowhead([x, y], direction) })
   return [
-    svg.el('line', { class: of(known ? 'known' : 'unknown'), x1: x, x2: x, y1: from - 7, y2: to + 7 }),
+    svg.el('line', { class: of(known ? 'known' : 'unknown'), x1: x, x2: x, y1: from - ARROW.overrun, y2: to + ARROW.overrun }),
     head(to, 1),
     head(from, -1)
   ]
@@ -58,7 +58,14 @@ export function dimension(x: number, from: number, to: number, known = true): st
  *   hook : A name the cone and its wash carry beside their own marks, which a
  *     drawing that moves them every frame addresses them by.
  */
-export const gauge = (x: number, deck: number, water: number, reach = GAUGE.reach, post = true, hook = ''): string[] => [
+export const gauge = ({ deck, hook = '', post = true, reach = GAUGE.reach, water, x }: {
+  deck   : number
+  hook?  : string
+  post?  : boolean
+  reach? : number
+  water  : number
+  x      : number
+}): string[] => [
   svg.el('defs', {}, [
     svg.el('linearGradient', { ...(hook ? { class: `${hook}-fade` } : {}), gradientUnits: 'userSpaceOnUse', id: 'tr-cone', x1: 0, x2: 0, y1: svg.fmt(faceOf(deck)), y2: svg.fmt(water + GAUGE.cone.past) }, [
       svg.el('stop', { class: of('cone-stop'), offset: 0, 'stop-opacity': 0.24 }),

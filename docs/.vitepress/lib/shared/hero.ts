@@ -86,7 +86,7 @@ function callout(chain: Frame['chain'], column: number, solve: number): string {
       svg.el('path', { class: of('arrow'), d: marks.arrowhead([column, schemas.STRIP.face], 1) }),
       svg.words('d', { class: `${of('serif')} tm-d`, x: svg.fmt(column - 24), y: svg.fmt(chain.letters[1]!) })
     ]),
-    ...marks.dimension(solve, schemas.STRIP.zero, schemas.STRIP.face, false),
+    ...marks.dimension({ from: schemas.STRIP.zero, known: false, to: schemas.STRIP.face, x: solve }),
     svg.words('z', { class: of('serif'), x: svg.fmt(solve + 24), y: svg.fmt(schemas.STRIP.face + 33) })
   ])
 }
@@ -111,7 +111,7 @@ export function heroStrip(
   const column   = columnAt(sea)
   const solve    = solveAt(sea)
   const inset    = spec.inset
-  const dock     = marks.gauge(sea.sensor, schemas.STRIP.deck, sea.mid, spec.width - sea.sensor, false, 'tm')
+  const dock     = marks.gauge({ deck: schemas.STRIP.deck, hook: 'tm', post: false, reach: spec.width - sea.sensor, water: sea.mid, x: sea.sensor })
 
   return recorder.plate(
     'A stretch of the Maine coast where a satellite pass crosses from the left, every place its '

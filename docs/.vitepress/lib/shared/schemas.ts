@@ -3,6 +3,13 @@ import type { Mark } from './paint.ts'
 export type Along = readonly [first: number, each: number]
 
 /** The plate the map is drawn on, where pins nearer than `crowded` fan out `fanned` from their place. */
+/** An arrowhead's half-width and length, and how far past its tip the line it ends runs. */
+export interface Arrow {
+  half    : number
+  length  : number
+  overrun : number
+}
+
 export interface Chart {
   crowded : number
   fanned  : number
@@ -12,10 +19,12 @@ export interface Chart {
   width   : number
 }
 
+/** The coast in section, where `apex` and `orbit` place the craft and `offshore` is where the water begins. */
 export interface Coast extends Swath {
   apex      : number
   datum     : number
   deck      : number
+  offshore  : number
   orbit     : number
   sensor    : number
   shoreline : number
@@ -127,7 +136,6 @@ export interface Strip {
   deck   : number
   face   : number
   halo   : { falloff: number, from: number, grow: number, opacity: number }
-  held   : number
   letter : number
   onset  : number
   sample : number
@@ -152,6 +160,8 @@ export interface Timing {
   settle : number
 }
 
+export const ARROW: Arrow = { half: 2.6, length: 9, overrun: 7 }
+
 export const BEAM: Swath = { nadir: 34, reach: 86 }
 
 // The plate takes the shape the gauges themselves cover, so they fill it rather
@@ -163,6 +173,7 @@ export const COAST: Coast = {
   datum     : 372,
   deck      : 200,
   nadir     : 50,
+  offshore  : 40,
   orbit     : 56,
   reach     : 180,
   sensor    : 652,
@@ -249,7 +260,6 @@ export const STRIP: Strip = {
   deck   : 62,
   get face() { return this.deck + GAUGE.face },
   halo   : { falloff: 1.6, from: 5, grow: 17, opacity: 0.8 },
-  held   : 7,
   letter : 6,
   onset  : 80,
   sample : 4,

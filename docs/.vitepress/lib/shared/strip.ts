@@ -136,13 +136,13 @@ function chainOf(
   level                        : number,
   age                          : number,
   sea                          : schemas.Sea,
-  { face, held, letter, zero } : schemas.Strip = schemas.STRIP
+  { face, letter, zero }       : schemas.Strip = schemas.STRIP
 ): Chain {
   const column = columnAt(sea)
   return {
-    above   : svg.plumb(column, zero - held, level + held),
+    above   : svg.plumb(column, zero - schemas.ARROW.overrun, level + schemas.ARROW.overrun),
     aboveAt : marks.arrowhead([column, level], 1),
-    below   : svg.plumb(column, level - held, face + held),
+    below   : svg.plumb(column, level - schemas.ARROW.overrun, face + schemas.ARROW.overrun),
     belowAt : marks.arrowhead([column, level], -1),
     letters : [(zero + level) / 2 + letter, (level + face) / 2 + letter],
     shown   : envelope(age)
