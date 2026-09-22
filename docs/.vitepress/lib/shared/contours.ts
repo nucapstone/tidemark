@@ -1,5 +1,5 @@
-import { DEPTHS, type Depths } from './schemas.ts'
-import { clamp, range, xy }    from './svg.ts'
+import { type Along, DEPTHS, type Depths } from './schemas.ts'
+import { TAU, clamp, range, trail }        from './svg.ts'
 
 export interface View {
   addEventListener      : (name: string, run: () => void, held?: { passive: boolean }) => void
@@ -10,24 +10,6 @@ export interface View {
   scrollY               : number
 }
 
-const BASE = 0.59
-/**
- * The three runs that add up to one water surface. No two share a length or a
- * rate, and one of them travels against the other two, so the surface never
- * repeats inside a turn the way a single wave would.
- */
-const RIPPLES = [
-  { height: 1, speed: 1, waves: 3.6 },
-  { height: 0.45, speed: -0.62, waves: 6.1 },
-  { height: 0.2, speed: 1.75, waves: 10.4 }
-] as const
-
-const REACH = RIPPLES.reduce((sum, ripple) => sum + ripple.height, 0)
-const RUN = 1.6
-
-/** Milliseconds the water takes to make one turn. */
-const TURN = 24_000
-
 /**
  * The water surface at one point across the span, between one at a full crest
  * and minus one at a full trough.
@@ -36,10 +18,14 @@ const TURN = 24_000
  *   fraction : How far across the span the point sits, from zero to one.
  *   phase    : Where the surface has traveled to, in radians.
  *   stretch  : How much longer this line's runs are than the shallowest line's.
+ *   spec     : The contours the surface belongs to.
  */
-const surfaceAt = (fraction: number, phase: number, stretch: number): number =>
-  RIPPLES.reduce((sum, ripple) => sum
-    + ripple.height * Math.sin(fraction * ripple.waves * stretch * Math.PI * 2 + phase * ripple.speed), 0) / REACH
+const surfaceAt = (fraction: number, phase: number, stretch: number, spec: Depths): number =>
+  spec.ripples.reduce((sum, ripple) =>
+    sum + ripple.height * Math.sin(fraction * ripple.waves * stretch * TAU + phase * ripple.speed), 0)
+  / spec.ripples.reduce((sum, ripple) => sum + ripple.height, 0)
+
+const along = ([first, each]: Along, index: number): number => first + each * index
 
 /**
  * One contour, sampled across the span. Water moves whether or not a reader
@@ -54,18 +40,15 @@ const surfaceAt = (fraction: number, phase: number, stretch: number): number =>
  *   spec   : The plate the contours are drawn on.
  */
 export function contourAt(index: number, travel: number, roll: number, spec: Depths = DEPTHS): string {
-  const turn  = roll * Math.PI * 2
-  const open  = clamp(travel / RUN)
-  const apart = (index - (spec.lines - 1) / 2) * (30 + 14 * open)
-  const swell = 30 - index * 1.3 + 6 * Math.sin(turn + index * 0.4)
-  const drift = 9 * Math.sin(turn * 0.7 + index * 0.3)
-  const phase = turn * (1 + index * 0.07) + index * 0.8 - travel * Math.PI * 2 * (1.5 - index * 0.15)
-  const mid   = spec.height * BASE + apart + drift
+  const turn  = roll * TAU
+  const apart = (index - (spec.lines - 1) / 2) * (spec.apart + spec.opening * clamp(travel / spec.run))
+  const swell = along(spec.swell, index) + spec.sway.height * Math.sin(turn + index * spec.sway.lean)
+  const drift = spec.drift.height * Math.sin(turn * spec.drift.rate + index * spec.drift.lean)
+  const phase = turn * along(spec.rate, index) + along(spec.lag, index) - travel * TAU * along(spec.carry, index)
+  const mid   = spec.height * spec.base + apart + drift
 
-  return range(0, spec.span, spec.step)
-    .map((x, step) =>
-      `${step ? 'L' : 'M'}${xy([x, mid + swell * surfaceAt(x / spec.span, phase, 1 + index * 0.03)])}`)
-    .join(' ')
+  return trail(range(0, spec.span, spec.step).map(x =>
+    [x, mid + swell * surfaceAt(x / spec.span, phase, along(spec.stretch, index), spec)]))
 }
 
 export const contoursAt = (travel: number, roll: number, spec: Depths = DEPTHS): string[] =>
@@ -81,10 +64,12 @@ export const contoursAt = (travel: number, roll: number, spec: Depths = DEPTHS):
  * Args:
  *   view  : The window the backdrop reads its scroll and its frames from.
  *   write : Takes the scroll and the roll each time either of them moves.
+ *   spec  : The contours whose clock the roll keeps.
  */
 export function driving(
   view  : View,
-  write : (travel: number, roll: number) => void
+  write : (travel: number, roll: number) => void,
+  spec  : Depths = DEPTHS
 ): { start: () => void, stop: () => void } {
   let frame   = 0
   let pending = false
@@ -104,7 +89,7 @@ export function driving(
   }
 
   const turn = (now: number): void => {
-    roll = now / TURN
+    roll = now / spec.period
     write(travel, roll)
     frame = view.requestAnimationFrame(turn)
   }
@@ -127,6 +112,6 @@ export function driving(
  * and the width that picks it out from the rest, and every line sits near
  * enough to the paper that the type read over it never has to compete.
  */
-export const inkAt = (index: number): { opacity: number, width: number } => index === 0
-  ? { opacity: 0.4, width: 2.4 }
-  : { opacity: 0.26 - (index - 1) * 0.025, width: 1.3 }
+export const inkAt = (index: number, spec: Depths = DEPTHS): { opacity: number, width: number } => index === 0
+  ? spec.ink.lead
+  : { ...spec.ink.rest, opacity: spec.ink.rest.opacity - (index - 1) * spec.ink.fade }

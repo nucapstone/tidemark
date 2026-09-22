@@ -1,7 +1,7 @@
 import * as runs     from './analysis-runs.ts'
+import { GRAPH }     from './analysis-schemas.ts'
 import * as analysis from './analysis.ts'
 import * as recorder from './recorder.ts'
-import { GRAPH }     from './schemas.ts'
 import * as svg      from './svg.ts'
 
 export const OVER = 'tm-dag-over'

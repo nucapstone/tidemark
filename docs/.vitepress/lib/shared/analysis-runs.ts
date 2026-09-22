@@ -1,5 +1,5 @@
+import { GRAPH, ROOM, type Room } from './analysis-schemas.ts'
 import * as analysis              from './analysis.ts'
-import { GRAPH, ROOM, type Room } from './schemas.ts'
 import * as svg                   from './svg.ts'
 
 export interface Run {

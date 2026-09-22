@@ -1,5 +1,8 @@
 import type { Mark } from './paint.ts'
 
+/** A quantity the shallowest contour takes, beside what each deeper one adds to it. */
+export type Along = readonly [first: number, each: number]
+
 export interface Chart {
   height : number
   inset  : number
@@ -16,47 +19,49 @@ export interface Coast extends Swath {
   standoff  : number
 }
 
+/**
+ * The contours behind every page. `lines` of them are sampled every `step`
+ * across a plate `span` wide and `height` tall, the middle one resting `base`
+ * of the way down, and each is a sum of `ripples` that make one turn every
+ * `period` milliseconds. Every quantity that changes from one line to the next
+ * is a pair of the shallowest line's value and what each deeper line adds, so
+ * the set deepens evenly. `swell` is how tall a line stands, `stretch` how much
+ * longer its runs are, `rate` and `lag` how fast it turns and where it starts,
+ * and `carry` how many turns a window of scrolling carries it through. The
+ * lines stand `apart`, opening by `opening` over the first `run` windows a
+ * reader scrolls, while `sway` and `drift` rock them on the water's own clock,
+ * each shifted by its `lean` from one line to the next. The shallowest line is
+ * inked `lead`, and each deeper one takes `rest`, fading by `fade` a line.
+ */
 export interface Depths {
-  height : number
-  lines  : number
-  span   : number
-  step   : number
+  apart   : number
+  base    : number
+  carry   : Along
+  drift   : { height: number, lean: number, rate: number }
+  height  : number
+  ink     : { fade: number, lead: Ink, rest: Ink }
+  lag     : Along
+  lines   : number
+  opening : number
+  period  : number
+  rate    : Along
+  ripples : readonly { height: number, speed: number, waves: number }[]
+  run     : number
+  span    : number
+  step    : number
+  stretch : Along
+  swell   : Along
+  sway    : { height: number, lean: number }
 }
 
 /** The drop from a gauge's deck to the face of the sensor hanging under it. */
-interface Gauge {
-  face : number
+interface Ink {
+  opacity : number
+  width   : number
 }
 
-/**
- * How the analysis graph is laid out, routed, and painted. A step's `box` sets
- * its identifier in the monospace face the site uses, whose advance is 0.6 em
- * in JetBrains Mono and in every face of the fallback stack, with the slack in
- * `advance` covering the widest of them. The rows stand `gap` apart with `top`
- * above the first and below the last, and `edge` keeps every box and run off
- * the plate's sides. A run leaves and reaches a step `inset` off its box, keeps
- * `apart` from another run sharing its lane, levels off `level` above a step
- * more than one row down, turns its corners at `bend`, and lays a bar `sill`
- * wide at each end. It holds the color of the step it leaves until `blend[0]`
- * of the way along and takes the color of the step it reaches by `blend[1]`. A
- * reached step is ringed `halo` wide, the steps it touches are tinted with
- * corners `tint` round, and the waterline through its row stops `margin` short
- * of the row.
- */
-export interface Graph {
-  apart  : number
-  bend   : number
-  blend  : readonly [number, number]
-  box    : { advance: number, gutter: number, height: number, pad: number, radius: number, text: number }
-  edge   : number
-  gap    : number
-  halo   : number
-  inset  : number
-  level  : number
-  margin : number
-  sill   : number
-  tint   : number
-  top    : number
+interface Gauge {
+  face : number
 }
 
 export interface Plate {
@@ -64,15 +69,6 @@ export interface Plate {
   inset  : number
   ladder : readonly { every: number, mark: Mark, reach: number }[]
   width  : number
-}
-
-export interface Room {
-  clear   : readonly number[]
-  closer  : number
-  keep    : number
-  least   : number
-  overlap : number
-  reach   : number
 }
 
 interface Run {
@@ -161,25 +157,32 @@ export const COAST: Coast = {
   standoff  : 92
 }
 
-export const DEPTHS: Depths = { height: 420, lines: 5, span: 1200, step: 10 }
+export const DEPTHS: Depths = {
+  apart   : 30,
+  base    : 0.59,
+  carry   : [1.5, -0.15],
+  drift   : { height: 9, lean: 0.3, rate: 0.7 },
+  height  : 420,
+  ink     : { fade: 0.025, lead: { opacity: 0.4, width: 2.4 }, rest: { opacity: 0.26, width: 1.3 } },
+  lag     : [0, 0.8],
+  lines   : 5,
+  opening : 14,
+  period  : 24_000,
+  rate    : [1, 0.07],
+  ripples : [
+    { height: 1, speed: 1, waves: 3.6 },
+    { height: 0.45, speed: -0.62, waves: 6.1 },
+    { height: 0.2, speed: 1.75, waves: 10.4 }
+  ],
+  run     : 1.6,
+  span    : 1200,
+  step    : 10,
+  stretch : [1, 0.03],
+  swell   : [30, -1.3],
+  sway    : { height: 6, lean: 0.4 }
+}
 
 export const GAUGE: Gauge = { face: 21 }
-
-export const GRAPH: Graph = {
-  apart  : 18,
-  bend   : 7,
-  blend  : [0.6, 0.9],
-  box    : { advance: 0.62, gutter: 18, height: 28, pad: 10, radius: 3, text: 11 },
-  edge   : 10,
-  gap    : 46,
-  halo   : 7,
-  inset  : 9,
-  level  : 13,
-  margin : 11,
-  sill   : 9,
-  tint   : 8,
-  top    : 16
-}
 
 export const PLATE: Plate = {
   height : 300,
@@ -193,22 +196,6 @@ export const PLATE: Plate = {
 }
 
 export const CHAIN: Plate = { ...PLATE, height: 660, width: 600 }
-
-/**
- * How much room a run is given. The clearances are tried in order, so a crowded
- * plate still yields a column rather than dropping a run onto a step, and only
- * where every one of them fails does a run take the plate's own edge. A column
- * sits `closer` nearer to another column than to a step, since a column is a
- * line rather than a box.
- */
-export const ROOM: Room = {
-  clear   : [10, 7, 5, 3],
-  closer  : 3,
-  keep    : 5,
-  least   : 9,
-  overlap : 3,
-  reach   : 4
-}
 
 export const SEA: Sea = {
   grow     : 0.5,

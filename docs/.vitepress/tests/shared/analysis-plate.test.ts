@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import * as plate                         from '../../lib/shared/analysis-plate.ts'
+import { GRAPH }                          from '../../lib/shared/analysis-schemas.ts'
 import * as analysis                      from '../../lib/shared/analysis.ts'
-import { GRAPH }                          from '../../lib/shared/schemas.ts'
 import { CHAIN, DANGLING, GRAPHS, seats } from '../common/graphs.ts'
 
 describe('the drawing itself', () => {
