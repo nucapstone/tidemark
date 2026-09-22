@@ -3,6 +3,7 @@ import { type Ref, Teleport, type VNode, defineComponent, h, ref } from 'vue'
 import * as coast               from '../../lib/shared/coast.ts'
 import { type Seat, placement } from '../../lib/shared/seating.ts'
 import { of }                   from '../../lib/shared/paint.ts'
+import { reaching }             from '../reaching.ts'
 
 /** Every fact the catalog holds about one gauge, in the order a card states them. */
 const FACTS: readonly { of: (station: coast.Station) => string | null, said: string }[] = [
@@ -23,10 +24,6 @@ const SHUT = 200
  * whichever one happens to be drawn underneath.
  */
 const TOGETHER = 5
-
-/** The pin a pointer fell inside, which carries the gauge it stands for. */
-const pinned = (from: EventTarget | null): HTMLElement | null =>
-  ((from as HTMLElement | null)?.closest?.('[data-station]') as HTMLElement | null) ?? null
 
 /** Every gauge standing where this one stands, which is usually just itself. */
 const gathered = (station: coast.Station, place: (one: coast.Station) => readonly number[]): coast.Station[] => {
@@ -135,7 +132,7 @@ const pointing = (
     },
 
     reach: (event: PointerEvent | FocusEvent): void => {
-      const at = pinned(event.target)
+      const at = reaching(event.target, 'station')
       if (!at) return
       clearTimeout(shutting)
       if (at === over) return

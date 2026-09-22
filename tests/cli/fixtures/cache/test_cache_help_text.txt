@@ -1,0 +1,9 @@
+Usage: tidemark cache [OPTIONS]
+
+Lists the file under .cache/hamilton/ holding each step's kept result, and the  
+steps the most recent run computed.
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --verbose  Print the records the analysis steps write to standard error.     │
+│            [default: False]                                                  │
+╰──────────────────────────────────────────────────────────────────────────────╯

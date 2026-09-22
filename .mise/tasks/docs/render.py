@@ -13,8 +13,9 @@ The regions rendered today are the station table's columns
 from `StationSchema`, the service records from every record in
 `tidemark.gauges.schemas` that no other record extends, and the
 checks `mise doctor project` runs from the `[doctor.checks]` tables of
-`.mise/config.toml`. One file is written whole, the palette the site reads,
-from `Palette.shipped()`.
+`.mise/config.toml`. Three files are written whole, the palette from
+`Palette.shipped()`, the gauge positions from the catalog, and the analysis
+graph the site draws from `Graph.shape`.
 """
 
 from argparse        import ArgumentParser
@@ -32,6 +33,7 @@ from tidemark.gauges           import schemas
 from tidemark.gauges.catalog   import Catalog
 from tidemark.gauges.frames    import StationSchema
 from tidemark.identity.schemas import Palette
+from tidemark.pipeline.graph   import Graph
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -138,6 +140,15 @@ class Document(Region):
         return self.rendered()
 
 
+def as_json(value: object) -> str:
+    """
+    Returns `value` as the JSON a `Document` holds, indented, sorted by
+    key, and closed with a newline, so the file reads the same however the
+    declaration it came from is ordered.
+    """
+    return to_json(value, indent=2, sort_keys=True) + "\n"
+
+
 def cell(text: str) -> str:
     """
     Returns a description as one table cell holds it, on a single line and
@@ -160,6 +171,19 @@ def checks() -> str:
             for name, check in config["doctor"]["checks"].items()
         ]
     )
+
+
+def graph() -> str:
+    """
+    Returns the analysis graph as the JSON the site draws it from, holding
+    each step a reader can ask for, the steps it reads, what it returns, and
+    the sentence its docstring opens on.
+
+    The drawing therefore follows the package rather than a list kept
+    beside it, so a step added to a stage module reaches the site and a step
+    removed leaves it.
+    """
+    return as_json([step.model_dump() for step in Graph.over().shape])
 
 
 def kind(schema: dict) -> str:
@@ -186,10 +210,9 @@ def kind(schema: dict) -> str:
 
 def palette() -> str:
     """
-    Returns the palette as the JSON the site imports, its keys sorted so the
-    file reads the same however the declaration is ordered.
+    Returns the palette as the JSON the site imports.
     """
-    return to_json(Palette.shipped().model_dump(), indent=2, sort_keys=True) + "\n"
+    return as_json(Palette.shipped().model_dump())
 
 
 def positions() -> str:
@@ -201,8 +224,8 @@ def positions() -> str:
     published.
     """
     # The frame is indexed by each gauge's own id rather than carrying one as a column.
-    return to_json(
-        [
+    return as_json(
+        value = [
             {
                 "anchor"    : bool(row.anchor),
                 "datum"     : said(row.datum),
@@ -219,9 +242,8 @@ def positions() -> str:
                        .stations.sort_values("name")
                        .itertuples()
             )
-        ],
-        indent = 2
-    ) + "\n"
+        ]
+    )
 
 
 def read(path: Path) -> str:
@@ -336,6 +358,11 @@ def regions() -> list[Region]:
     and the function that renders it.
     """
     return [
+        Document(
+            name     = "graph",
+            page     = Path("docs/.vitepress/lib/shared/graph.json"),
+            rendered = graph
+        ),
         Document(
             name     = "palette",
             page     = Path("docs/.vitepress/lib/shared/palette.json"),

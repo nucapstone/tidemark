@@ -27,7 +27,7 @@ A label is one sea-and-tide emoji, a one-word name, a hex distinct from every ex
 | Function | A verb phrase naming the operation on a named object, the verb literal rather than figurative per `.claude/docs/writing-style.md` | `load_station`, `find_passes`, `to_navd88`, `pair_passes` |
 | Shared helper | Lives in the subpackage closer to the data it handles rather than in a `utils` module, because a `utils` name says nothing about what a reader will find there | |
 | Pipeline node | A function in the subpackage of what it produces whose parameter names name its inputs, `config` among them, driven from `tidemark.pipeline` per `.claude/docs/reproducibility.md` | `samples`, `schedule`, `pairs` |
-| Config field | One field of `PipelineConfig` in `tidemark.config` per analytic choice, in `snake_case`, matching the `[tool.tidemark]` key of the same name in kebab-case | `radius_m` for `radius-m` |
+| Config field | One field of `PipelineConfig` in `tidemark.pipeline.config` per analytic choice, in `snake_case`, matching the `[tool.tidemark]` key of the same name in kebab-case | `radius_m` for `radius-m` |
 
 ## CLI Subcommands
 
@@ -53,7 +53,7 @@ The `tidemark` command is the cyclopts `App` declared as `app = App(...)` in `sr
 
 - A key in `pyproject.toml` follows the convention of the tool that reads it, so a `[tool.prose]` key follows that tool's affirmative-boolean and noun-parameter shape and a `[tool.pytest]` key follows pytest's
 - A key the package itself reads, once one exists, is a kebab-case noun for the value it holds under `[tool.tidemark]`, a boolean phrased affirmatively so `true` names the behavior that is on, and a set or a threshold named for what it is (*`stations`, `max-distance-km`*) rather than for the check it feeds
-- The default for each setting lives once, on its field in `tidemark.config`, beside the docstring naming where that default comes from, so the repository's `pyproject.toml` carries a `[tool.tidemark]` table only when a run needs to override a value, never to repeat the defaults
+- The default for each setting lives once, on its field in `tidemark.pipeline.config`, beside the docstring naming where that default comes from, so the repository's `pyproject.toml` carries a `[tool.tidemark]` table only when a run needs to override a value, never to repeat the defaults
 - A variable the package reads at runtime is prefixed `TIDEMARK_` and named in `SCREAMING_CASE` for what it holds (*`TIDEMARK_DATA_DIR`*), and the README names every one a fresh clone needs
 - An Earthdata login is never a `TIDEMARK_` variable, because `earthaccess` reads it from the file `earthaccess.auth.netrc_path()` names or the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` variables that library documents, so every read goes through the library
 - Code that resolves that path calls `earthaccess.auth.netrc_path()` rather than composing it, since the library's own docstring gives it as the `NETRC` variable where that is set and otherwise `~/.netrc` here and `~/_netrc` on Windows, whereas prose and a message a reader sees may still name the default they most likely have

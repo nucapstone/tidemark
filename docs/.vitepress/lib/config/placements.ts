@@ -17,6 +17,7 @@ export interface Placement {
  */
 export const PLACED: Readonly<Record<string, Placement>> = {
   [sectionPage('background', 'network')] : { after: 'Distance and Survey', draw: 'identity' },
+  [sectionPage('methods', 'graph')]      : { after: 'Declaring a Step', draw: 'graph' },
   [sectionPage('sources', 'coverage')]   : { after: 'The Two Filters', draw: 'coast' }
 }
 
