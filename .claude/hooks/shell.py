@@ -22,6 +22,11 @@ from typing              import Self
 from hooks.options import flagged, operands, setting
 from hooks.writes  import edits, python_writes
 
+WRAPPERS = {
+    "command", "env", "exec", "nice", "nohup",
+    "sudo", "time", "timeout", "xargs"
+}
+
 
 class Script(BaseModel, extra="forbid", frozen=True):
     """
@@ -163,10 +168,7 @@ def unwrap(args: Sequence[str]) -> Sequence[str]:
     its options.
     """
     match args:
-        case (head, *rest) if head in {
-            "command", "env", "exec", "nice", "nohup",
-            "sudo", "time", "timeout", "xargs"
-        }:
+        case (head, *rest) if head in WRAPPERS:
             return unwrap(list(dropwhile(setting, rest)))
         case ("mise", "x" | "exec", *rest) if "--" in rest:
             return unwrap(rest[rest.index("--") + 1 :])

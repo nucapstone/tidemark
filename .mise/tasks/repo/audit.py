@@ -56,7 +56,7 @@ from collections        import defaultdict
 from collections.abc    import Iterable, Iterator, Sequence
 from functools          import cache
 from importlib.metadata import version
-from itertools          import filterfalse
+from itertools          import dropwhile, filterfalse
 from json               import loads as from_json
 from more_itertools     import always_iterable, duplicates_everseen
 from packaging          import requirements
@@ -66,6 +66,13 @@ from subprocess         import run
 from tomllib            import loads as from_toml
 from urllib.parse       import urljoin
 from yaml               import AnchorToken, safe_dump, safe_load, scan
+
+from hooks.options import setting
+from hooks.shell   import WRAPPERS, argv, captures
+
+LOCKED = {"--frozen-lockfile", "--lockfile-only"}
+
+SHEBANG = "#!/usr/bin/env -S "
 
 
 def action_pins() -> list[tuple[str, str, str]]:
@@ -93,6 +100,17 @@ def annotation(message: str, **location) -> str:
     """
     props = ",".join(f"{key}={value}" for key, value in location.items())
     return f"::error {props}::{message}" if props else f"::error::{message}"
+
+
+def behind(args: tuple[str, ...]) -> tuple[str, ...]:
+    """
+    Returns `args` with each leading wrapper and the settings it takes
+    removed.
+    """
+    if args[:1] and args[0] in WRAPPERS:
+        return behind(tuple(dropwhile(setting, args[1:])))
+
+    return args
 
 
 def exact(pin: requirements.Requirement) -> bool:
@@ -154,6 +172,18 @@ def gate() -> Iterator[str]:
             )
         ]
     )
+
+
+def invoked(line: str) -> list[tuple[str, ...]]:
+    """
+    Returns the argument vector of every command `line` runs.
+
+    A shebang is a comment to the shell, so the words it hands its
+    interpreter are read as a command of their own.
+    """
+    return [behind(argv(node)) for node in captures(
+        line.strip().removeprefix(SHEBANG)
+    )["command"]]
 
 
 def kits() -> Iterator[str]:
@@ -599,6 +629,23 @@ def saves(job: dict) -> bool:
     return any(step.get("with", {}).get("save") == "true" for step in job["steps"])
 
 
+def scripted(path: Path) -> Iterator[tuple[int, str]]:
+    """
+    Yields the number and the text of every line in `path` that a shell
+    runs, meaning its shebang and, where that shebang hands the file to
+    bash, each line of its body. A Python task's body is read by Python
+    rather than by a shell, so naming an invocation in its prose is not
+    making one.
+    """
+    lines = read(path).splitlines()
+    if not lines:
+        return
+
+    yield 1, lines[0]
+    if "bash" in lines[0]:
+        yield from enumerate(lines[1:], start=2)
+
+
 def serial(names: Sequence[str]) -> str:
     """
     Returns `names` joined the way English writes a list, two of them
@@ -680,7 +727,7 @@ def syncs() -> Iterator[str]:
                 )
 
     for path in filter(Path.is_file, sorted(Path(".mise/tasks").rglob("*"))):
-        for number, line in enumerate(read(path).splitlines(), start=1):
+        for number, line in scripted(path):
             if message := unsynced(line):
                 yield annotation(file=path, line=number, message=message)
 
@@ -717,6 +764,10 @@ def unsynced(line: str) -> str | None:
     Returns what `line` runs outside its lockfile, or `None` where it runs
     nothing these rules cover.
 
+    The line is read as bash rather than matched against a pattern, so an
+    invocation behind a `&&`, a `||`, an `exec`, or a substitution is the
+    invocation these rules see.
+
     A `uv run` opens its arguments on `--exact --locked`, which covers a run
     missing a flag and a run placing one after the command, where uv passes
     the flag on to that command. A script declaring its own dependencies
@@ -732,27 +783,15 @@ def unsynced(line: str) -> str | None:
     and `bunx --no-install` runs the copy an earlier download left in bun's
     temporary directory.
     """
-    # Each bun rule also matches past a lead a shell runs a command behind.
-    lead  = r"(?:.*(?:&& |\|\| |; |\$\(|\bexec ))?"
-    rules = [
-        (
-            r"(?:#!/usr/bin/env -S )?uv run (?!--exact --locked\b).*",
-            "runs uv without --exact --locked as its first arguments"
-        ),
-        (
-            rf"{lead}bun install\b(?!.* --(?:frozen-lockfile|lockfile-only)\b).*",
-            "installs through bun without --frozen-lockfile or --lockfile-only"
-        ),
-        (
-            rf"{lead}bunx .*",
-            "runs a tool through bunx rather than from node_modules/.bin"
-        )
-    ]
-    # `fullmatch` keeps each match on an invocation rather than a mention.
-    return next(
-        (message for pattern, message in rules if fullmatch(pattern, line.strip())),
-        None
-    )
+    for args in invoked(line):
+        if args[:2] == ("uv", "run") and args[2:4] != ("--exact", "--locked"):
+            return "runs uv without --exact --locked as its first arguments"
+        if args[:2] == ("bun", "install") and not LOCKED.intersection(args):
+            return "installs through bun without --frozen-lockfile or --lockfile-only"
+        if args[:1] == ("bunx",):
+            return "runs a tool through bunx rather than from node_modules/.bin"
+
+    return None
 
 
 @cache
