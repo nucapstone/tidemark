@@ -293,6 +293,24 @@
   margin-left     : 0.25rem;
 }
 
+/* A table is part of a page's prose rather than an object floating inside it, so it takes the
+   column's whole width instead of shrinking to its longest cell, which leaves every row ruled
+   against the paragraphs above and below it. */
+.vp-doc table {
+  display : table;
+  width   : 100%;
+}
+
+/* A phone is narrower than three columns of prose, so the table goes back to the block the
+   default theme lays out, which scrolls sideways inside itself rather than carrying the whole
+   page with it. */
+@media (max-width: 640px) {
+  .vp-doc table {
+    display : block;
+    width   : auto;
+  }
+}
+
 /* A word the glossary explains, marked once per page where the page first writes it, in a
    hue no link, heading or body text carries, so a marked word is never taken for any of
    them. The gauge map's anchor mark reads the same hue, which is the one place the two meet. */

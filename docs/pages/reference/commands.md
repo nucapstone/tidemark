@@ -12,13 +12,13 @@ uv run tidemark catalog
 
 Each subcommand also has a [mise](https://mise.jdx.dev) task wrapping it, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names all of them.
 
-`--help` on the command lists the subcommands, `--help` on a subcommand describes that one alone, and `--version` reports the installed version:
+`--help` and `--version` describe the interface without running any of it.
 
-```bash
-uv run tidemark --help
-uv run tidemark catalog --help
-uv run tidemark --version
-```
+| **Invocation** | **What It Reports** |
+|---|---|
+| `uv run tidemark --help` | *Every subcommand, one line each* |
+| `uv run tidemark catalog --help` | *One subcommand alone, with each parameter it takes* |
+| `uv run tidemark --version` | *The installed version* |
 
 ## Every Subcommand
 

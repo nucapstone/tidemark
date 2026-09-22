@@ -4,24 +4,14 @@
 
 ## Running a Task
 
-A task runs by its full `<group>:<name>` name:
+A task is named by its group and its own name, and mise takes whatever follows that name as arguments for the tool the task wraps.
 
-```bash
-mise run repo:audit
-```
-
-The tasks run most often also carry a one-word alias, which skips both the group and the `run`:
-
-```bash
-mise audit
-```
-
-Tokens after the task name reach the tool the task wraps, with a leading `--` where a token would otherwise read as a flag for mise itself:
-
-```bash
-mise test tests/storage/cache.py -k prepare
-mise format -- --diff
-```
+| **Invocation** | **What It Runs** |
+|---|---|
+| `mise run repo:audit` | *A task by its full `<group>:<name>` name* |
+| `mise audit` | *The same task by the one-word alias the most-used tasks carry* |
+| `mise test tests/storage/cache.py -k prepare` | *A task with tokens passed through to the tool it wraps* |
+| `mise format -- --diff` | *The same, behind a `--` where a token would otherwise read as a flag for mise itself* |
 
 ## The Groups
 
