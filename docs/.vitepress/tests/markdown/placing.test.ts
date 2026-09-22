@@ -1,48 +1,25 @@
-import type { MarkdownRenderer } from 'vitepress'
-import { existsSync }            from 'node:fs'
-import path                      from 'node:path'
-import { describe, expect, it }  from 'vitest'
+import { existsSync }               from 'node:fs'
+import path                         from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
 
 import { OPENINGS }       from '../../lib/config/openings.ts'
 import { FIGURE, PLACED } from '../../lib/config/placements.ts'
 import { placeFigures }   from '../../lib/markdown/placing.ts'
 import { markdownRules }  from '../../lib/markdown/rules.ts'
 import { pagesDir }       from '../../lib/shared/paths.ts'
+import { renderer }       from '../common/renderer.ts'
 
-interface Piece {
-  content : string
-  type    : string
-}
-
+const md    = await renderer(placeFigures)
 const pages = pagesDir(import.meta.url)
 
-class Mint implements Piece {
-  content = ''
-  type: string
-  constructor(type: string) { this.type = type }
-}
-
-const section = (title: string): Piece[] => [
-  Object.assign(new Mint('heading_open'), { content: '' }),
-  Object.assign(new Mint('inline'), { content: title }),
-  Object.assign(new Mint('heading_close'), { content: '' }),
-  Object.assign(new Mint('paragraph_open'), { content: '' }),
-  Object.assign(new Mint('inline'), { content: `what ${title} is about` }),
-  Object.assign(new Mint('paragraph_close'), { content: '' })
-]
-
-function walked(relativePath: string, tokens: Piece[]): Piece[] {
-  const rules: ((state: unknown) => boolean)[] = []
-  const md = { core: { ruler: { push: (_: string, rule: (given: unknown) => boolean) => rules.push(rule) } } }
-  placeFigures(md as unknown as MarkdownRenderer)
-  for (const rule of rules) rule({ env: { relativePath }, Token: Mint, tokens })
-  return tokens
-}
-
-const drawnAt = (tokens: Piece[]): number =>
-  tokens.findIndex(token => token.content.startsWith(`<${FIGURE}`))
-
 const [page, placement] = Object.entries(PLACED)[0]!
+
+const section = (title: string): string => `## ${title}\n\nwhat ${title} is about\n\n`
+
+const parsed = (relativePath: string, ...titles: string[]) => md.parse(titles.map(section).join(''), { relativePath })
+
+const drawnAt = (tokens: ReturnType<typeof parsed>): number =>
+  tokens.findIndex(token => token.content.startsWith(`<${FIGURE}`))
 
 describe('placing a drawing inside the section it belongs to', () => {
   it.each(Object.keys(PLACED))('%s is a page the site builds', named => {
@@ -53,44 +30,38 @@ describe('placing a drawing inside the section it belongs to', () => {
     expect(OPENINGS).toContain(asked.draw)
   })
 
-  it.each(Object.entries(PLACED))('%s still carries the section its drawing goes in', (named, asked) => {
-    expect(existsSync(path.join(pages, named))).toBe(true)
-    expect(walked(named, [...section('Ahead'), ...section(asked.after), ...section('After')])).toBeDefined()
-  })
-
   it('puts the drawing at the end of the named section rather than at the head of the page', () => {
-    const tokens = walked(page, [...section('Ahead'), ...section(placement.after), ...section('After')])
-    expect(drawnAt(tokens)).toBe(12)
-    expect(tokens[drawnAt(tokens)]!.content).toContain(`name="${placement.draw}"`)
+    const tokens = parsed(page, 'Ahead', placement.after, 'After')
+    const at     = drawnAt(tokens)
+    expect(tokens[at]!.content).toContain(`name="${placement.draw}"`)
+    expect(tokens[at - 1]!.type).toBe('paragraph_close')
+    expect(tokens[at + 2]!.content).toBe('After')
   })
 
   it('places it before the next heading, so it never slides into the section after', () => {
-    const tokens = walked(page, [...section(placement.after), ...section('After')])
+    const tokens = parsed(page, placement.after, 'After')
     expect(tokens[drawnAt(tokens) + 1]!.type).toBe('heading_open')
   })
 
   it('places it last where the section it names is the page’s own last', () => {
-    const tokens = walked(page, section(placement.after))
+    const tokens = parsed(page, placement.after)
     expect(drawnAt(tokens)).toBe(tokens.length - 1)
   })
 
   it('leaves a page that asks for no drawing exactly as the renderer handed it over', () => {
-    const tokens = walked('reproduce/clone.md', section(placement.after))
-    expect(drawnAt(tokens)).toBe(-1)
+    expect(drawnAt(parsed('reproduce/clone.md', placement.after))).toBe(-1)
   })
 
   it('stops the build where a page no longer has the section its drawing goes in', () => {
-    expect(() => walked(page, section('Renamed Since'))).toThrow(placement.after)
+    expect(() => parsed(page, 'Renamed Since')).toThrow(placement.after)
   })
 
-  it('runs after the rules that mark a word, so a heading is a heading by the time it reads one', () => {
-    const named: string[] = []
-    const ruler = {
-      after : (_: string, name: string) => named.push(name),
-      push  : (name: string) => named.push(name)
-    }
-    markdownRules({ core: { ruler }, renderer: { rules: {} } } as unknown as MarkdownRenderer)
-    expect(named.at(-1)).toBe('tidemark-figures')
-    expect(named).toHaveLength(3)
+  it('runs after the rules that mark a word, so a heading is a heading by the time it reads one', async () => {
+    const site  = await renderer()
+    const after = vi.spyOn(site.core.ruler, 'after')
+    const push  = vi.spyOn(site.core.ruler, 'push')
+    markdownRules(site)
+    expect(push.mock.calls.at(-1)![0]).toBe('tidemark-figures')
+    expect(push.mock.invocationCallOrder.at(-1)).toBeGreaterThan(Math.max(...after.mock.invocationCallOrder))
   })
 })

@@ -1,33 +1,24 @@
-import type { MarkdownRenderer } from 'vitepress'
-import { describe, expect, it }  from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { citeMark } from '../../lib/markdown/citing.ts'
+import { renderer } from '../common/renderer.ts'
 
-function renderer(): MarkdownRenderer {
-  return { renderer: { rules: {} } } as unknown as MarkdownRenderer
-}
+const md = await renderer(citeMark)
 
-const reference = (id: number, subId: number): unknown => [{ meta: { id, subId } }]
-
-function printed(id: number, subId: number): string {
-  const md = renderer()
-  citeMark(md)
-  const rule = md.renderer.rules.footnote_caption as (tokens: unknown, index: number) => string
-  return rule(reference(id, subId), 0)
-}
+const cited = (source: string): string[] =>
+  [...md.render(source).matchAll(/<sup class="footnote-ref"><a href="#footnote\d+">([^<]*)<\/a>/gu)]
+    .map(([, caption]) => caption!)
 
 describe('how a citation is numbered', () => {
-  it('numbers the first study on a page as one, counting from the reader rather than the index', () => {
-    expect(printed(0, 0)).toBe('[1]')
+  it('numbers the first study on a page as one', () => {
+    expect(cited('One[^a].\n\n[^a]: First.\n')).toStrictEqual(['[1]'])
   })
 
   it('numbers a second reference to one study exactly as it numbered the first', () => {
-    expect(printed(0, 1)).toBe(printed(0, 0))
-    expect(printed(0, 5)).toBe('[1]')
+    expect(cited('One[^a], and again[^a], and again[^a].\n\n[^a]: First.\n')).toStrictEqual(['[1]', '[1]', '[1]'])
   })
 
   it('keeps two studies apart, so a citation still says which one it points at', () => {
-    expect(printed(1, 0)).toBe('[2]')
-    expect(printed(2, 0)).toBe('[3]')
+    expect(cited('One[^a], two[^b], three[^c].\n\n[^a]: A.\n[^b]: B.\n[^c]: C.\n')).toStrictEqual(['[1]', '[2]', '[3]'])
   })
 })

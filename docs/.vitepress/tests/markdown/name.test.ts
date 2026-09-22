@@ -1,84 +1,36 @@
-import type { MarkdownRenderer } from 'vitepress'
-import { describe, expect, it }  from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { NAME_MARK, nameMark } from '../../lib/markdown/name.ts'
 import { SITE_TITLE }          from '../../lib/shared/constants.ts'
+import { renderer }            from '../common/renderer.ts'
 
-interface Piece {
-  attrs?    : [string, string][]
-  children? : Piece[] | null
-  content   : string
-  level     : number
-  type      : string
-}
+const md = await renderer(nameMark)
 
-class Mint implements Piece {
-  attrs: [string, string][] = []
-  children: Piece[] | null = null
-  content = ''
-  level = 0
-  type: string
-  constructor(type: string) { this.type = type }
-  attrSet(name: string, value: string): void { this.attrs.push([name, value]) }
-}
+const painted = `<span class="${NAME_MARK}">${SITE_TITLE}</span>`
 
-function walked(tokens: Piece[]): Piece[] {
-  const rules: ((state: unknown) => boolean)[] = []
-  const md = { core: { ruler: { after: (_: string, __: string, rule: (given: unknown) => boolean) => rules.push(rule) } } }
-  nameMark(md as unknown as MarkdownRenderer)
-  for (const rule of rules) rule({ env: {}, Token: Mint, tokens })
-  return tokens
-}
-
-const text = (content: string): Piece => Object.assign(new Mint('text'), { content })
-
-const inline = (...children: Piece[]): Piece => Object.assign(new Mint('inline'), { children })
-
-const opened = (children: Piece[]): Piece[] =>
-  children.filter(child => child.type === 'span_open')
+const count = (source: string): number => md.render(source).split(painted).length - 1
 
 describe('painting the project name', () => {
-  it('wraps each mention a page makes in its own prose', () => {
-    const [block] = walked([inline(text(`So ${SITE_TITLE} compares them, and ${SITE_TITLE} reports.`))])
-    expect(opened(block!.children!)).toHaveLength(2)
+  it('wraps each mention a page makes in its own span', () => {
+    expect(count(`So ${SITE_TITLE} compares them, and ${SITE_TITLE} reports.`)).toBe(2)
   })
 
-  it('names the class the theme paints', () => {
-    const [block] = walked([inline(text(SITE_TITLE))])
-    expect((opened(block!.children!)[0] as Mint).attrs).toStrictEqual([['class', NAME_MARK]])
-  })
-
-  it('closes every span it opens, so the renderer never sees raw markup', () => {
-    const [block] = walked([inline(text(`${SITE_TITLE} and ${SITE_TITLE}`))])
-    const kinds   = block!.children!.map(child => child.type)
-    expect(kinds.filter(kind => kind === 'span_open')).toHaveLength(2)
-    expect(kinds.filter(kind => kind === 'span_close')).toHaveLength(2)
-  })
-
-  it('keeps the name itself as the words between the pair', () => {
-    const [block] = walked([inline(text(`by ${SITE_TITLE}.`))])
-    expect(block!.children!.map(child => child.content)).toStrictEqual(['by ', '', SITE_TITLE, '', '.'])
+  it('keeps the name itself as the words inside the span, and the sentence around it', () => {
+    expect(md.render(`by ${SITE_TITLE}.`)).toBe(`<p>by ${painted}.</p>\n`)
   })
 
   it('leaves a heading alone, since its words reach the page outline', () => {
-    const tokens = walked([
-      Object.assign(new Mint('heading_open'), {}),
-      inline(text(SITE_TITLE)),
-      Object.assign(new Mint('heading_close'), {}),
-      Object.assign(new Mint('paragraph_open'), {}),
-      inline(text(SITE_TITLE))
-    ])
-    expect(opened(tokens[1]!.children!)).toHaveLength(0)
-    expect(opened(tokens[4]!.children!)).toHaveLength(1)
+    const html = md.render(`# ${SITE_TITLE}\n\n${SITE_TITLE} again`)
+    expect(html.split('</h1>')[0]).not.toContain(painted)
+    expect(count(`# ${SITE_TITLE}\n\n${SITE_TITLE} again`)).toBe(1)
   })
 
   it('leaves a code span alone, since the package is written in lower case there', () => {
-    const [block] = walked([inline(Object.assign(new Mint('code_inline'), { content: SITE_TITLE }))])
-    expect(opened(block!.children!)).toHaveLength(0)
+    expect(count(`the \`${SITE_TITLE}\` command`)).toBe(0)
   })
 
   it.each([`${SITE_TITLE}s`, `pre-${SITE_TITLE}`, `${SITE_TITLE}_run`, SITE_TITLE.toLowerCase()])(
     'reads %s as part of another word rather than as the name',
-    content => expect(opened(walked([inline(text(content))])[0]!.children!)).toHaveLength(0)
+    content => expect(count(content)).toBe(0)
   )
 })
