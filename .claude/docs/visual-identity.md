@@ -6,8 +6,8 @@ This file is the operational reference for *Tidemark*'s visual identity, holding
 
 | **Role** | **Face** | **Status** |
 |---|---|---|
-| Display and wordmark | Young Serif, picked over Gloock | Settled by the user on 2026-09-13 |
-| Body | Literata, which shares Young Serif's large x-height and low contrast at text weight and carries optical sizes and a weight axis, so heading and paragraph read as one family, picked over Gelasio after a look at Bitter | Settled by the user on 2026-09-13 |
+| Display and wordmark | Young Serif, picked over Gloock | Settled |
+| Body | Literata, which shares Young Serif's large x-height and low contrast at text weight and carries optical sizes and a weight axis, so heading and paragraph read as one family, picked over Gelasio after a look at Bitter | Settled |
 | Code | JetBrains Mono | Settled |
 | Figures | Literata for titles and axis labels, Avenir Next for tick values and legends, per `.claude/docs/plotting.md` | Settled |
 
@@ -38,7 +38,7 @@ The lead color is **Toronto**, a deep periwinkle blue, and the secondary is **Ca
 | `success` | `#8cc5a3` | Celadon | Cool complement, success state, tip callouts, the `🏝️ site` label |
 | `cool` | `#7db3e0` | Chambray | Cool accent, the `🛟 gauges` label, a second series color |
 | `violet` | `#8a80cb` | Ube | Below the primary, the `🐟 classroom` label, a figure series |
-| `teal` | `#4b8488` | Seacaller | GMRI's `#057871` kept in the deep register, the `⛴️ pipeline` label, a figure series, picked over Monte Carlo `#7ecfc0` on 2026-09-14 because the two pastels read as one beside Celadon |
+| `teal` | `#4b8488` | Seacaller | GMRI's `#057871` kept in the deep register, the `⛴️ pipeline` label, a figure series, picked over Monte Carlo `#7ecfc0` because the two pastels read as one beside Celadon |
 | `warning` | `#e8c840` | Eureka | Warning state |
 | `critical` | `#e8876f` | Apricot | Critical state |
 
@@ -63,7 +63,7 @@ The ramp is derived from Toronto so the brand stays a single hue across both mod
 | Toronto Mid | `color-mix(in oklch, #5069ad, white 27%)` |
 | Toronto Pale | `color-mix(in oklch, #5069ad, white 45%)` |
 
-Toronto is the brand color under both schemes, so the wordmark, buttons, badges, rules, and every other fill keep the same hex on Cararra and on the near black rather than swapping to a paler step. Body-size text is the one refinement, measured on 2026-09-19 against the **4.5:1** contrast that WCAG asks of text, where a fill needs only 3:1:
+Toronto is the brand color under both schemes, so the wordmark, buttons, badges, rules, and every other fill keep the same hex on Cararra and on the near black rather than swapping to a paler step. Body-size text is the one refinement, held to the **4.5:1** contrast that WCAG asks of text, where a fill needs only 3:1:
 
 | **Text** | **On Cararra** | **On Near Black** |
 |---|---|---|
@@ -72,7 +72,7 @@ Toronto is the brand color under both schemes, so the wordmark, buttons, badges,
 | Toronto Mid `#7c91c4` | 2.77 | 5.56 |
 | Toronto Pale `#9babd3` | 2.03 | 7.59 |
 
-A link therefore reads Toronto on the light ground with Deep as its hover, and Mid on the dark ground with Pale as its hover, which the site's suite holds in `docs/.vitepress/tests/shared/palette.test.ts`. The user settled this pairing on 2026-09-20, refining the earlier one, which read Toronto as the link under both schemes with Mid as the light hover. Every ground a page sets text on is declared in `palette.json` beside the ramp (*`ground-lift` for the light scheme's raised surfaces, `dark-lift` and `dark-sink` for the dark scheme's*), so the same suite holds a link at the ratio on each of them. Toronto Mid, with its OKLab chroma halved, which resolves to `#8792ac`, is the fill of the letters around the monogram in the title, where the monogram itself stays Toronto, so the mark reads as the anchor of the word on both grounds from one file with no scheme swap. The site wires the default theme's brand variables to this ramp.
+A link therefore reads Toronto on the light ground with Deep as its hover, and Mid on the dark ground with Pale as its hover, which the site's suite holds in `docs/.vitepress/tests/shared/palette.test.ts`. This pairing refines the earlier one, which read Toronto as the link under both schemes with Mid as the light hover. Every ground a page sets text on is declared in `palette.json` beside the ramp (*`ground-lift` for the light scheme's raised surfaces, `dark-lift` and `dark-sink` for the dark scheme's*), so the same suite holds a link at the ratio on each of them. Toronto Mid, with its OKLab chroma halved, which resolves to `#8792ac`, is the fill of the letters around the monogram in the title, where the monogram itself stays Toronto, so the mark reads as the anchor of the word on both grounds from one file with no scheme swap. The site wires the default theme's brand variables to this ramp.
 
 ### Label Colors
 
@@ -111,7 +111,7 @@ The sequence alternates cool and warm so adjacent slots stay distinct, and the s
 
 | **Surface** | **Text** |
 |---|---|
-| Tagline, picked by the user on 2026-09-14 from the twelve on the identity page | *Satellite altimetry against Maine's tide gauges.* |
+| Tagline, picked from the twelve on the identity page | *Satellite altimetry against Maine's tide gauges.* |
 | Byline, the repository description on GitHub | *Tests whether SWOT satellite altimetry can set a coastal tide gauge's elevation without a field survey, against Maine's gauge network.* |
 | Topics | `swot`, `altimetry`, `tide-gauge`, `sea-level`, `coastal-flooding`, `gulf-of-maine`, `geodesy`, `vertical-datum`, `remote-sensing`, `xarray`, `python` |
 
@@ -159,17 +159,20 @@ The modules under `docs/.vitepress/lib/shared/` divide by concern, and a new dra
 | `drawings.ts` | The four compositions, each one a short arrangement of those builders |
 
 - A coordinate follows from an option record rather than being typed in, so the passes space themselves from their count, each gap scatters by the golden angle, and a frame is a window expressed as a share of the plate it is cut from
-- A drawing the theme renders carries its marks inline, where the theme paints them and the site’s dark class reaches them, which is what the splash, the gauge map, and the analysis graph each do. Every drawing a page shows reaches a reader the same way, through the rule that swaps the image its Markdown names for the marks themselves, and is also a committed file under `docs/pages/figures/`, written by `mise figures` and pinned by a snapshot, because the page stays bare Markdown that has to read the same on GitHub
+- A drawing the theme renders carries its marks inline, where the theme paints them and the site’s dark class reaches them, which is what the splash, the gauge map, and the analysis graph each do. Every drawing a page names as a Markdown image reaches the reader the same way, through the rule that swaps that image for the marks themselves, and is also a committed file under `docs/pages/figures/`, written by `mise figures` and pinned by a snapshot, because the page stays bare Markdown that has to read the same on GitHub
 - A committed file still paints its own paper and its own rules for both schemes, because a browser reads an SVG inside an `<img>` element as a document of its own, which takes the desktop’s color setting rather than the `dark` class the site sets, and WebKit ignores the site’s own toggle for one
+
+## Settled Decisions
+
+- The repository's `docs/` stays plain Markdown written to publish as-is, which VitePress renders into the Pages site through the `site:build` task, and the palette above reaches the default theme through `docs/.vitepress/theme/styles/tokens.css`, per `.claude/docs/docs-site.md` → The Theme
+- The tagline is settled, and the glyph treatment and the standalone mark are settled by the monogram. The site loads the faces through their Fontsource packages in `docs/.vitepress/theme/index.ts`, leaving the wordmark's construction for the identity page's issue to record
+- The sand settled as Cashmere `#e3c3a3`, picked over Whiskey from the eight neighbors on the identity page, and the user then named it the secondary, so its token is `secondary` and Celadon's is `success`, with the README carrying no tagline beneath the title by the same decision
+- Celadon and Monte Carlo read as too close for the user, sitting 4 apart in OKLab, so Monte Carlo gave way to Seacaller `#4b8488`, which is Monte Carlo taken 28% toward black and 20° toward cyan and named Seacaller, one word at the user's ask, for the nearest entry in the color.pizza list, Sea Caller `#45868b` at a distance of 1.25, once the Name That Color match Smalt Blue read as flat, putting the pair 21 apart with Celadon untouched
+- The wordmark's letter color settled as Toronto Mid with its chroma halved, `#8792ac`, which is `CHROMA = 0.5` in `docs/identity/render.py` with `LETTERS` at 27% and `TURN` at 0, picked from the greens and grays on the identity page after the violet turns were dropped
+- The label set settled after two adversarial reviews and the user's notes, and its colors follow the order in Label Colors above, with `🧭 model` added later for the estimator work in Cashmere and `🌗 analysis` narrowed to the matchup, the error budget, and the figures
+- The marks settled with the user keeping the first pass except the shark on `🦈 Audit`, the mask on `🤿 Suite` and the testing header, the full moon on the releasing header, and the gate renamed `⚓ All Clear` in the workflow, the ruleset context, and every doc, with `gha:brief` renamed `gha:summarize` alongside them because a step summary is what both of its subcommands render
+- The site rows' marks settled with the user picking the boatbuilder's saw on `🪚 Build`, the sponge on `🧽 Lint`, the signal flag on `🚩 Types`, the goggles on `🥽 Vitest` beside the mask on `🤿 Suite`, the bailer on `🪣 Cruft`, and the anchor chain on `⛓️ Links` ahead of `⚓ All Clear`, after a first set of reef animals read as too tropical and a second set of general programming glyphs read as unrelated to the rows' names, and the backpack of `🎒 Setting Up` went to the two Kit jobs of `🌊 Warm` alongside them, since both install the toolchain
 
 ## Open Items
 
-- The repository's `docs/` stays plain Markdown written to publish as-is, which VitePress renders into the Pages site through the `site:build` task, and the palette above reaches the default theme through `docs/.vitepress/theme/styles/tokens.css`, per `.claude/docs/docs-site.md` → The Theme
-- The label-only hues, the wordmark's letter color `#8792ac`, and the fills inside the marks under `docs/assets/` are still literal copies that no check holds against `palette.json`, which the identity page's issue extends `repo:audit` to cover
-- The tagline settled on 2026-09-14, and the glyph treatment and the standalone mark are settled by the monogram, leaving the wordmark issue in the backlog to load the faces on the site and record the construction
-- The sand settled as Cashmere `#e3c3a3` on 2026-09-13, picked over Whiskey from the eight neighbors on the identity page, and the user named it the secondary on 2026-09-14, so its token is `secondary` and Celadon's is `success`, with the README carrying no tagline beneath the title by the same decision
-- Celadon and Monte Carlo read as too close for the user on 2026-09-13, sitting 4 apart in OKLab, so Monte Carlo gave way on 2026-09-14 to Seacaller `#4b8488`, which is Monte Carlo taken 28% toward black and 20° toward cyan and named Seacaller, one word at the user's ask, for the nearest entry in the color.pizza list, Sea Caller `#45868b` at a distance of 1.25, once the Name That Color match Smalt Blue read as flat, putting the pair 21 apart with Celadon untouched
-- The wordmark's letter color settled on 2026-09-14 as Toronto Mid with its chroma halved, `#8792ac`, which is `CHROMA = 0.5` in `docs/identity/render.py` with `LETTERS` at 27% and `TURN` at 0, picked from the greens and grays on the identity page after the violet turns were dropped
-- The label set settled on 2026-09-13 after two adversarial reviews and the user's notes, and its colors follow the order in Label Colors above, with `🧭 model` added on 2026-09-14 for the estimator work in Cashmere and `🌗 analysis` narrowed to the matchup, the error budget, and the figures
-- The marks settled on 2026-09-14, the user keeping the first pass except the shark on `🦈 Audit`, the mask on `🤿 Suite` and the testing header, the full moon on the releasing header, and the gate renamed `⚓ All Clear` in the workflow, the ruleset context, and every doc, with `gha:brief` renamed `gha:summarize` the same day because a step summary is what both of its subcommands render
-- The site rows' marks settled on 2026-09-20, the user picking the boatbuilder's saw on `🪚 Build`, the sponge on `🧽 Lint`, the signal flag on `🚩 Types`, the goggles on `🥽 Vitest` beside the mask on `🤿 Suite`, the bailer on `🪣 Cruft`, and the anchor chain on `⛓️ Links` ahead of `⚓ All Clear`, after a first set of reef animals read as too tropical and a second set of general programming glyphs read as unrelated to the rows' names, and the backpack of `🎒 Setting Up` went to the two Kit jobs of `🌊 Warm` the same day, since both install the toolchain
+The label-only hues, the wordmark's letter color `#8792ac`, and the fills inside the marks under `docs/assets/` are still literal copies that no check holds against `palette.json`, which the identity page's issue extends `repo:audit` to cover.

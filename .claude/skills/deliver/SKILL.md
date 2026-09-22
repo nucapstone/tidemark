@@ -22,7 +22,7 @@ The skill's checks run adversarially, presuming the implementation departed from
 
 ## Never Cite a Local Path
 
-Never cite local, non-tracked paths in the PR body. This is the hardest rule in `CLAUDE.md`'s Hard Rules section and the one this skill exists to enforce. Everything under the parent-level `docs/unfiled/`, `docs/class/`, and `docs/identity/`, `memory/`, and every other parent-level artifact is off-limits from PR content, whereas the repository's own `docs/` is tracked and a citation of it is legitimate. The PR body must be fully interpretable from the repository alone, meaning only paths returned by `git ls-files` may appear in it. `#N` references to GitHub issues are fine.
+Never cite local, non-tracked paths in the PR body. This is the hardest rule in `CLAUDE.md`'s Hard Rules section and the one this skill exists to enforce. Everything under the parent-level `docs/unfiled/`, `docs/class/`, `docs/identity/`, and `docs/papers/`, `memory/`, and every other parent-level artifact is off-limits from PR content, whereas the repository's own `docs/` is tracked and a citation of it is legitimate. The PR body must be fully interpretable from the repository alone, meaning only paths returned by `git ls-files` may appear in it. `#N` references to GitHub issues are fine.
 
 ## Step 1: Read Context
 
@@ -132,7 +132,7 @@ DRAFT=$(mktemp /tmp/tidemark-pr-body.XXXXXX)
 mise run drafts:lint "$DRAFT"
 ```
 
-The same lint takes an unfiled spec's path (*`docs/unfiled/<slug>.md`*) when run by hand before that spec is filed as the GitHub issue body, and `-` reads a draft from stdin where no file exists yet.
+The same lint takes an unfiled spec's path (*`docs/unfiled/<milestone>/<slug>.md`*) when run by hand before that spec is filed as the GitHub issue body, and `-` reads a draft from stdin where no file exists yet.
 
 2. For each remaining backticked path in the body, confirm it is tracked from the issue's worktree, because a path that looks in-repo (*`src/tidemark/gauges/typo.py`*) yet is untracked clears the lint and must still not ship:
 
@@ -142,7 +142,7 @@ git ls-files | grep -F <path>
 
 3. If any path is not in `git ls-files`, either inline the content the citation was carrying or rewrite the sentence to not need the citation.
 
-The lint already covers the unambiguous parent-level offenders (*`docs/unfiled/`, `docs/class/`, `docs/identity/`, and the `~/Documents/`, `~/.claude/`, and `/Users/` home or absolute paths*), skipping external URLs and runtime cache paths, so the `git ls-files` cross-check carries anything outside that set (*a bare `memory/` citation, an untracked in-repo path*). GitHub issue numbers (*`#3`, `#6`*) and tracked in-repo paths (*`src/tidemark/cli/login.py`, `pyproject.toml`, `.mise/config.toml`, `docs/pages/index.md`, `.github/README.md`*) are fine.
+The lint already covers the unambiguous parent-level offenders (*`docs/unfiled/`, `docs/class/`, `docs/identity/`, `docs/papers/`, and the `~/Documents/`, `~/.claude/`, and `/Users/` home or absolute paths*), skipping external URLs and runtime cache paths, so the `git ls-files` cross-check carries anything outside that set (*a bare `memory/` citation, an untracked in-repo path*). GitHub issue numbers (*`#3`, `#6`*) and tracked in-repo paths (*`src/tidemark/cli/login.py`, `pyproject.toml`, `.mise/config.toml`, `docs/pages/index.md`, `.github/README.md`*) are fine.
 
 ## Step 7: Present the Publish Recipe
 

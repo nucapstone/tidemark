@@ -37,7 +37,7 @@ The README, the site under the repository's `docs/`, and every issue and PR body
 
 **Nothing reaches GitHub without approval.** Every push, PR creation, PR edit, merge, comment, label, release, ruleset, milestone, and `gh api` mutation waits for an explicit go-ahead, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
 
-**Never improvise on, abridge, or reorder a skill's procedure.** When a skill specifies rounds, passes, or numbered steps, carry out every one, individually and in sequence, exactly as written. Never collapse the sequence into a single sweep, batch several rounds into one approval, skip a step as a presumed no-op, or jump ahead to a later step. Surface every finding in the round that produces it, and never defer, withhold, or reassign a finding to a later round or a different pass because you judge it belongs there. A `Workflow` or `Explore` fan-out is a search aid that feeds at most one round, never a stand-in for the round sequence. Running each pass individually governs how the work is done and never how often the run stops. A pass ends its turn only when it produces findings awaiting a selection. Every other pass, meaning an empty one, one whose approved set has already landed, or a sub-skill that applies its own fixes while it reads, posts its report and opens the next pass in the same turn. A flag the skill itself documents is not improvisation.
+**Never improvise on, abridge, or reorder a skill's procedure.** When a skill specifies rounds, passes, or numbered steps, carry out every one, individually and in sequence, exactly as written. Never collapse the sequence into a single sweep, batch several rounds into one approval, skip a step as a presumed no-op, or jump ahead to a later step. Surface every finding in the round that produces it, and never defer, withhold, or reassign a finding to a later round or a different pass because you judge it belongs there. The one deferral this rule names as part of the sequence is `/build` → Critical Rule 14, where a pass whose findings all leave the code unchanged still renders them in its own message and applies them at one consolidated gate ahead of `/commit`. A `Workflow` or `Explore` fan-out is a search aid that feeds at most one round, never a stand-in for the round sequence. Running each pass individually governs how the work is done and never how often the run stops. A pass ends its turn only when it produces findings awaiting a selection. Every other pass, meaning an empty one, one whose approved set has already landed, or a sub-skill that applies its own fixes while it reads, posts its report and opens the next pass in the same turn. A flag the skill itself documents is not improvisation.
 
 **Review adversarially, presuming defects until a clean second pass proves otherwise.** Every review-shaped pass (*a tightening round, a style sweep, a coverage audit, a spec comparison, a pre-flight lint*) opens from the presumption that the work under review was produced quickly enough to reinvent what the installed stack already provides, skip the tighter idiom, and leave errors and duplication behind, whoever produced it and above all when it is your own fresh output. An empty result is a claim about the search rather than a fact about the code, so it earns a second scrupulous pass before the scope counts as converged.
 
@@ -195,7 +195,7 @@ type(scope): concise description
 | **Part** | **Rule** |
 |---|---|
 | Type | `feat`, `fix`, `refactor`, `chore`, `docs`, or `test` |
-| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `identity`*) |
+| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `identity`, `pipeline`, `storage`*) |
 | Title | Lowercase after the prefix, encompassing and descriptive |
 | Body | A hyphenated list of thematic changes, each opening on a verb and capped near **15 words** counting a backticked token as one |
 | Bullet casing | Capitalized, unless the bullet opens with a backticked identifier (*`gh issue develop`*) or another lowercase-required token |
@@ -369,7 +369,6 @@ Each worktree is the repository:
 │   ├── CONTRIBUTING.md           The path a unit of work takes from issue to weekly release
 │   ├── PULL_REQUEST_TEMPLATE.md  The house sections a hand-opened PR starts from
 │   ├── labels.toml               The label registry
-│   │                             pull request skips
 │   ├── release.yml               The release-notes categories
 │   └── rulesets/                 main.json and tags.json
 ├── data/                         Fetched and stakeholder-provided inputs, gitignored past .gitkeep
@@ -478,7 +477,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | `mise figures` | `site:figures` | Writes each drawing a page embeds to `docs/pages/figures/` from the module that draws it, which the site's suite pins so a hand edit fails |
 | | `site:install` | `bun install --frozen-lockfile --ignore-scripts` followed by `bun prune`, which removes from `docs/node_modules` a package `docs/bun.lock` no longer names, the pair every other `site` task depends on |
 | `mise links` | `site:links` | lychee over the built site with no network, checking every link, asset, and heading fragment against the files the build wrote, which covers what `site:build`'s own check leaves out |
-| | `site:lint` | Oxlint over the site's TypeScript and Vue, with its correctness, pedantic, performance, and suspicious categories all denied, as annotations on the changed line under GitHub Actions |
+| | `site:lint` | Oxlint over the site's TypeScript, with its correctness, pedantic, performance, and suspicious categories all denied, as annotations on the changed line under GitHub Actions |
 | `mise served` | `site:served` | Reads the built site and holds every drawing in it to the sheet the build serves beside it, failing where a mark reaches a page the sheet never paints |
 | | `site:test` | The site's Vitest suite, forwarding any further arguments |
 | `mise typecheck` | `site:typecheck` | `tsc` over the site's TypeScript under the strict settings `@vue/tsconfig` sets, refusing a single-file component it cannot read |

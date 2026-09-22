@@ -215,7 +215,7 @@ A genuinely mathematical expression renders as inline math (*`$...$`*) rather th
 - The title is `#`, used once per document, then `##`, `###`, and `####` in order
 - Every heading uses title case, capitalizing each significant word, the first and last word, and every word of four or more letters whatever its part of speech (*With, From, Past, Into, Over, After, Between*), and lowercasing only the articles (*a, an, the*), the coordinating conjunctions (*and, but, or, nor*), and prepositions of three letters or fewer (*of, to, in, on, by, for, per*)
 - An inline code identifier keeps its source casing
-- Two or three clear words in the common case and never more than four, since a longer heading is a sign the framing belongs in the opening paragraph
+- Two or three clear words in the common case and never more than five, since a longer heading is a sign the framing belongs in the opening paragraph
 - A heading names its subject rather than asking about it, so none opens on *Why*, *Where*, *What*, *Which*, *How*, *When*, or *Whether*, and a question the section answers belongs in its opening sentence (*"Where the Data Comes From" becomes "Inside the Station Catalog"*)
 - No trailing punctuation, where a mid-heading colon for a numbered step (*`## Step 1: Read Context`*) stays acceptable
 - A README section opens on a project mark (*🌊, 🗺️, 🔭, 🪢*) or a domain emoji, whereas a page under the repository's `docs/`, a file under `.claude/docs/`, and a skill file all take plain headings, because the deployed site relies on its prose rather than on a glyph to make a section legible
@@ -364,7 +364,7 @@ Before publishing any Markdown file at the parent level or in the repository, sc
 - [ ] Bold reserved for specific numbers and concept labels on first usage
 - [ ] Backticks used for code-shaped tokens and punctuation tokens referenced as syntactic elements
 - [ ] No hardcoded counts of project-internal cardinalities
-- [ ] Headings in title case, three to five words, no trailing punctuation
+- [ ] Headings in title case, two to five words, no trailing punctuation
 - [ ] Bullets parallel in shape, no hard line wraps in prose
 - [ ] Connective vocabulary varies across paragraphs
 - [ ] Show-don't-tell discipline, no shortcut verbs, no coined codenames or table-geometry shorthand

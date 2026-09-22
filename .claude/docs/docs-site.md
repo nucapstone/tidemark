@@ -48,7 +48,7 @@ A drawing reaches a page by one of the routes below, never above the page's firs
 
 | **Place** | **Declared In** | **Drawn By** |
 |---|---|---|
-| Inside the section that explains it | `lib/config/placements.ts`, one entry naming the page, the section's own heading, and the drawing | *The `placeFigures` rule, which writes the tag the theme resolves* |
+| Inside the section that explains it | `PLACED` in `lib/config/placements.ts`, one entry naming the page, the section's own heading, and the drawing | *The `placeFigures` rule, which writes the tag the theme resolves* |
 | Under the page's last words | `CLOSES` in `lib/config/openings.ts`, which `withClosing` reads onto the page's frontmatter | *The theme's `doc-after` slot* |
 | In place of the image the page embeds | `FIGURES` in `lib/config/figures.ts`, which pairs each committed file's name with the call that draws it | *The `embedDrawings` rule, which sets the drawing inside the page so the theme paints it* |
 
@@ -56,7 +56,7 @@ A placement names its section by that section's own words, so renaming a heading
 
 A drawing carries no width of its own and scales to the column it sits in, so a box and the type inside it grow together and the drawing lines up with the prose and the tables around it.
 
-A drawing a reader only looks at is written to `docs/pages/figures/` by `mise figures` and pinned by a snapshot, whereas one a reader reaches into is a component under `theme/components/` that draws itself in the browser, which is what the gauge map and the analysis graph each are, and no file is written for it. Both are named in `lib/config/openings.ts` and placed the same way, so a page never says which kind it carries.
+A drawing a reader only looks at is written to `docs/pages/figures/` by `mise figures` and pinned by a snapshot, whereas one a reader reaches into is a component under `theme/components/` that draws itself in the browser, which is what the gauge map and the analysis graph each are, and no file is written for it. The committed files are named in `FIGURES` in `lib/config/figures.ts` and the components in `OPENINGS` in `lib/config/openings.ts`, and both reach a page by the routes above, so a page never says which kind it carries.
 
 ### The Build’s Own Checks
 
@@ -90,7 +90,8 @@ The theme under `docs/.vitepress/theme/` extends the default theme and replaces 
 - A page runs substantive prose under short headings, reaching for a table only where the content is a genuine lookup a reader compares row by row, a numbered list for a procedure, and a bullet list for an enumeration, and it states no fact twice in different words
 - A table spans the column it sits in, which the theme gives it by laying every table out as a block, so no column is sized to its own content and two tables on one page line up with each other. A two-row pairing is bullets rather than a table, per `writing-style.md` → Tables
 - A page addresses two readers at once, the stakeholder who wants the finding and a general reader who wants the story, so it opens on what the result means before it names the product, the datum, or the statistic that produced it
-- The sentence before an embedded figure names the task that regenerates it, so a reader can go from the picture to the command in one line, and a page never carries a result the repository cannot reproduce from a fresh clone
+- The sentence before a figure carrying a measured result names the task that regenerates it, so a reader can go from the picture to the command in one line, whereas a schematic says plainly that it draws no result, per `plotting.md` → Sharing the Drawings’ Voice
+- A page never carries a result the repository cannot reproduce from a fresh clone
 - A page answers questions about *Tidemark* alone, never teaching SWOT processing, geodesy, or the Python stack in general, so it names the product *Tidemark* reads, the correction it applies, and the reference it moves heights onto, and links the canonical documentation for anything a reader would learn from that documentation rather than from here
 - A page under `docs/` is cited from a PR body by its tracked path, which the lint leaves alone because `git ls-files` returns it
 
