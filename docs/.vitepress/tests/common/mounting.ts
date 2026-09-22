@@ -1,47 +1,42 @@
-import { test as base, vi }    from 'vitest'
-import { type VNode, isVNode } from 'vue'
-
-export type Rendered = VNode & { children: unknown[], props: Record<string, unknown> }
+import { test as base, vi }                       from 'vitest'
+import { type Component, createApp, h, nextTick } from 'vue'
 
 /**
- * Drives a component the way Vue would, with no instance behind it, handing
- * back a fresh render on demand beside a way to fire one of its handlers.
+ * Mounts a component into the page the way the site does, handing back the
+ * element it was mounted into beside a way to send it an event and wait for the
+ * render that follows.
  *
  * Args:
  *   component : The component under test.
- *   props     : What Vue would pass it.
- *   context   : The slots and emitters Vue would pass beside them.
+ *   props     : What the page passes it.
+ *   slots     : What the page writes inside it.
  */
-export function mounted<P, C>(
-  component : { setup?: unknown },
-  props     : P,
-  context   : C
-): { draw: () => Rendered, fire: (name: string, given?: unknown) => void } {
-  const render = (component.setup as (props: P, context: C) => () => Rendered)(props, context)
-  return {
-    draw : render,
-    fire : (name, given: unknown = {}) => {
-      (render().props[name] as (event: unknown) => void)(given)
-    }
-  }
-}
+export function mounted(
+  component : Component,
+  props     : Record<string, unknown> = {},
+  slots     : Record<string, () => unknown> = {}
+): { fire: (at: Element, sent: Event | string) => Promise<void>, host: HTMLElement } {
+  const host = document.createElement('div')
+  document.body.append(host)
+  createApp({ render: () => h(component, props, slots) }).mount(host)
 
-export function through(node: unknown, found: Rendered[] = []): Rendered[] {
-  if (Array.isArray(node)) for (const child of node) through(child, found)
-  else if (isVNode(node)) {
-    found.push(node as Rendered)
-    through((node as Rendered).children, found)
+  return {
+    fire: async (at, sent) => {
+      at.dispatchEvent(typeof sent === 'string' ? new Event(sent, { bubbles: true }) : sent)
+      await nextTick()
+    },
+    host
   }
-  return found
 }
 
 /**
- * A stopped clock and a frame that never fires, which every component test
- * needs and no plain runtime provides. It runs on its own, so a test names it
- * only when it wants to drive a frame itself.
+ * A stopped clock, a frame that never fires, and an empty page, which every
+ * component test needs. It runs on its own, so a test names it only when it
+ * wants to drive a frame itself.
  */
 export const test = base.extend<{ clock: void }>({
   clock: [async ({ onTestFinished }, use) => {
+    document.body.replaceChildren()
     vi.useFakeTimers()
     vi.stubGlobal('requestAnimationFrame', vi.fn())
     onTestFinished(() => {
@@ -51,3 +46,9 @@ export const test = base.extend<{ clock: void }>({
     await use()
   }, { auto: true }]
 })
+
+/** Moves the stopped clock on, and waits for whatever it closes to leave the page. */
+export async function after(milliseconds: number): Promise<void> {
+  vi.advanceTimersByTime(milliseconds)
+  await nextTick()
+}

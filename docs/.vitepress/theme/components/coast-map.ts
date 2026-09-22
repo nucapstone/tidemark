@@ -1,11 +1,11 @@
-import { useTimeoutFn }                                            from '@vueuse/core'
 import { type Ref, Teleport, type VNode, defineComponent, h, ref } from 'vue'
 
-import * as coast               from '../../lib/shared/coast.ts'
-import { of }                   from '../../lib/shared/paint.ts'
-import { type Seat, placement } from '../../lib/shared/seating.ts'
-import * as gauges              from '../../lib/shared/stations.ts'
-import { reaching }             from '../reaching.ts'
+import * as coast    from '../../lib/shared/coast.ts'
+import { of }        from '../../lib/shared/paint.ts'
+import { type Seat } from '../../lib/shared/seating.ts'
+import * as gauges   from '../../lib/shared/stations.ts'
+import { Card }      from '../card.ts'
+import { reaching }  from '../reaching.ts'
 
 const FACTS: readonly { of: (site: readonly gauges.Station[]) => string | null, said: string }[] = [
   { of: site => listed(site.map(one => one.operator)), said: 'Operator' },
@@ -64,7 +64,7 @@ const entry = (site: readonly gauges.Station[]): VNode => h('div', { class: 'tm-
  * The card itself, which names the place a reader reached and the sentence its
  * vertical reference stands on.
  */
-const card = (
+const stationCard = (
   site  : readonly gauges.Station[],
   seat  : Seat,
   panel : Ref<HTMLElement | undefined>
@@ -100,58 +100,6 @@ const key = (): VNode => h('div', { class: 'tm-chart-key' }, gauges.KEY.map(mark
 ])))
 
 /**
- * The pointer and focus handling the map keeps, which opens the card for the
- * pin a reader reaches and closes it a beat after they leave, so a pointer
- * crossing the gap onto the card keeps it open. A pointer resting on one pin
- * sends a move event per frame, and the card it opened does not change, so the
- * work is done once per pin rather than once per event.
- *
- * Args:
- *   shown : The gauges the open card states, which emptying closes it.
- *   seat  : Where the card sits against the window.
- *   panel : The card itself, once the browser has drawn it.
- */
-const pointing = (
-  shown : Ref<gauges.Station[]>,
-  seat  : Ref<Seat>,
-  panel : Ref<HTMLElement | undefined>
-): { leave: () => void, reach: (event: PointerEvent | FocusEvent) => void } => {
-  let over: HTMLElement | undefined
-
-  const shutting = useTimeoutFn(() => {
-    shown.value = []
-    over?.removeAttribute(OPEN)
-    over = undefined
-  }, SHUT, { immediate: false })
-
-  const measure = (): void => {
-    if (!over || !panel.value) return
-    seat.value = placement(over.getBoundingClientRect(), panel.value.getBoundingClientRect(), {
-      height : window.innerHeight,
-      width  : window.innerWidth
-    })
-  }
-
-  return {
-    leave: (): void => { shutting.start() },
-
-    reach: (event: PointerEvent | FocusEvent): void => {
-      const at = reaching(event.target, 'station')
-      if (!at) return
-      shutting.stop()
-      if (at === over) return
-      const station = gauges.STATIONS.find(one => one.station === at.dataset.station)
-      if (!station) return
-      over?.removeAttribute(OPEN)
-      over = at
-      at.setAttribute(OPEN, '')
-      shown.value = [...gathered(station)]
-      requestAnimationFrame(measure)
-    }
-  }
-}
-
-/**
  * Every gauge the catalog carries, each at its own position, with a card of
  * what the catalog holds about whichever one a reader points at. The card is
  * seated against the window by the same rule a glossary word's card follows,
@@ -163,23 +111,41 @@ export const CoastMap = defineComponent({
 
   setup() {
     const chart            = coast.coastChart()
-    const shown            = ref<gauges.Station[]>([])
-    const panel            = ref<HTMLElement>()
-    const seat             = ref<Seat>({ above: false, left: 0, top: 0 })
-    const { leave, reach } = pointing(shown, seat, panel)
+    const shown = ref<gauges.Station[]>([])
+    let over: HTMLElement | undefined
+
+    const card = new Card(() => {
+      shown.value = []
+      over?.removeAttribute(OPEN)
+      over = undefined
+    }, SHUT)
+
+    const reach = (event: PointerEvent | FocusEvent): void => {
+      const at = reaching(event.target, 'station')
+      if (!at) return
+      card.hold()
+      if (at === over) return
+      const station = gauges.STATIONS.find(one => one.station === at.dataset.station)
+      if (!station) return
+      over?.removeAttribute(OPEN)
+      over = at
+      at.setAttribute(OPEN, '')
+      shown.value = [...gathered(station)]
+      card.seatBeside(() => over)
+    }
 
     return () => h('div', {
       class          : 'tm-coast',
       onFocusin      : reach,
-      onFocusout     : leave,
-      onPointerleave : leave,
+      onFocusout     : card.release,
+      onPointerleave : card.release,
       onPointermove  : reach
     }, [
       h('div', { class: 'tm-coast-frame' }, [
         h('div', { class: 'tm-coast-plate', innerHTML: chart }),
         key()
       ]),
-      shown.value.length > 0 ? h(Teleport, { to: 'body' }, [card(shown.value, seat.value, panel)]) : null,
+      shown.value.length > 0 ? h(Teleport, { to: 'body' }, [stationCard(shown.value, card.seat.value, card.panel)]) : null,
       h('p', { class: 'tm-coast-rest' }, shown.value.length > 0 ? '' : resting())
     ])
   }

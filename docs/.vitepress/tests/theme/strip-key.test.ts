@@ -1,15 +1,16 @@
+// @vitest-environment happy-dom
 import { readFileSync }     from 'node:fs'
 import { describe, expect } from 'vitest'
 
-import * as paint              from '../../lib/shared/paint.ts'
-import { READINGS, StripKey }  from '../../theme/components/strip-key.ts'
-import { type Rendered, test } from '../common/mounting.ts'
+import * as paint             from '../../lib/shared/paint.ts'
+import { READINGS, StripKey } from '../../theme/components/strip-key.ts'
+import { mounted, test }      from '../common/mounting.ts'
 
-const rack = (): Rendered[] => (StripKey() as unknown as Rendered).children as Rendered[]
+const rack = (): HTMLElement => mounted(StripKey).host
 
 describe('the key', () => {
   test('names one entry per mark the drawing carries', () => {
-    expect(rack()).toHaveLength(READINGS.length)
+    expect(rack().querySelector('.tm-key-rack')!.children).toHaveLength(READINGS.length)
   })
 
   test.each(READINGS)('says what the $name records in a full sentence', reading => {
@@ -28,9 +29,9 @@ describe('the key', () => {
 
   // Every entry is read at once, so none of them is behind a pointer a phone has not got.
   test('states every entry at rest, without a control to open one', () => {
-    const drawn = JSON.stringify(rack())
-    expect(drawn).not.toMatch(/button|onPointerenter|onFocus/u)
-    for (const reading of READINGS) expect(drawn).toContain(reading.name)
+    const key = rack()
+    expect(key.querySelectorAll('button, [tabindex]')).toHaveLength(0)
+    for (const reading of READINGS) expect(key.textContent).toContain(reading.name)
   })
 
   test('sets the letter beside the three lengths and leaves the other two without one', () => {

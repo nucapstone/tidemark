@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 import { OVER, WASH, analysisGraph } from '../../lib/shared/analysis-plate.ts'
 import * as analysis                 from '../../lib/shared/analysis.ts'
 import { AnalysisGraph, light }      from '../../theme/components/analysis-graph.ts'
-import { mounted, test, through }    from '../common/mounting.ts'
+import { mounted, test }             from '../common/mounting.ts'
 
 const LEAF = analysis.STEPS.find(step => step.reads.length > 0)!.name
 const ROOT = analysis.STEPS.find(step => step.reads.length === 0)!.name
@@ -38,21 +38,15 @@ const heldBy = (steps: Marked[]): string[] =>
 const nearBy = (steps: Marked[]): string[] =>
   steps.filter(step => step.dataset.near === '1').map(step => step.dataset.step!)
 
-const twice = (target: unknown): number => {
-  const map   = mounted(AnalysisGraph, {}, {})
-  const plate = through(map.draw()).find(node =>
-    (node.props?.class as string | undefined) === 'tm-dag-plate')!
-  const move  = plate.props.onPointermove as (event: unknown) => void
-  move({ target })
-  move({ target })
-  return through(map.draw()).length
+const graph = () => {
+  const drawn = mounted(AnalysisGraph)
+  const plate = document.querySelector<HTMLElement>('.tm-dag-plate')!
+  const step  = (name: string): Element => plate.querySelector(`[data-step="${name}"]`)!
+  return { ...drawn, lit: () => plate.querySelector('svg')!.dataset.lit, plate, step }
 }
 
-const rendered = () => mounted(AnalysisGraph, {}, {}).draw()
-
-const named = (): string[] => through(rendered())
-  .filter(node => (node.props?.class as string | undefined) === 'tm-dag-key-name')
-  .map(node => node.children as unknown as string)
+const named = (): string[] =>
+  [...(graph(), document.querySelectorAll('.tm-dag-key-name'))].map(name => name.textContent!)
 
 describe('reaching for a step', () => {
   test('holds every step that one touches and sets the rest back', () => {
@@ -121,27 +115,30 @@ describe('the key the drawing carries', () => {
   })
 
   test('draws the graph itself beside the key', () => {
-    const plate = through(rendered()).find(node =>
-      (node.props?.class as string | undefined) === 'tm-dag-plate')!
-    expect(plate.props.innerHTML as string).toContain('tm-dag-box')
+    expect(graph().plate.querySelector('.tm-dag-box')).not.toBeNull()
   })
 })
 
 describe('the step a pointer fell inside', () => {
-  test('survives a pointer over a step with no drawing behind it', () => {
-    expect(twice({ closest: () => ({ dataset: { step: ROOT } }) })).toBeGreaterThan(0)
+  test('lights the step a pointer falls inside', async () => {
+    const drawn = graph()
+    await drawn.fire(drawn.step(ROOT), 'pointermove')
+    expect(drawn.lit()).toBe('1')
   })
 
-  test('survives a pointer that landed on no step at all', () => {
-    expect(twice({ closest: () => null })).toBeGreaterThan(0)
+  test('lights nothing where a pointer lands on the plate between the steps', async () => {
+    const drawn = graph()
+    await drawn.fire(drawn.plate, 'pointermove')
+    expect(drawn.lit()).not.toBe('1')
   })
 })
 
 describe('reaching a step with the keyboard', () => {
-  test('wires focus to the handlers a pointer uses, so a step lights either way', () => {
-    const plate = through(rendered()).find(node =>
-      (node.props?.class as string | undefined) === 'tm-dag-plate')!
-    expect(plate.props.onFocusin).toBe(plate.props.onPointermove)
-    expect(plate.props.onFocusout).toBe(plate.props.onPointerleave)
+  test('lights a step reached by focus, and sets it back once focus leaves', async () => {
+    const drawn = graph()
+    await drawn.fire(drawn.step(ROOT), 'focusin')
+    expect(drawn.lit()).toBe('1')
+    await drawn.fire(drawn.step(ROOT), 'focusout')
+    expect(drawn.lit()).toBe('0')
   })
 })
