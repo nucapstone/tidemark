@@ -124,8 +124,8 @@ const drawSteps = (plan: analysis.Laid): string[] =>
  * Draws the analysis graph, as the steps the package declares and the runs
  * between them.
  *
- * A narrower column scales the drawing down, and the cap holds a wider one from
- * scaling it past the size its own type was set at.
+ * The drawing scales to the column it sits in, so a box and the name inside it
+ * grow together and the whole plate reads at one size.
  *
  * Args:
  *   plan: The laid-out graph, which defaults to the steps the package declares.
@@ -141,7 +141,7 @@ export function analysisGraph(plan: analysis.Laid = analysis.laid()): string {
     svg.el('g', {}, drawRuns(drawn, mark)),
     svg.el('g', {}, drawSteps(plan)),
     svg.el('g', { class: OVER })
-  ], plan, 'tm-dag', { style: `max-width:${svg.fmt(plan.width)}px` })
+  ], plan, 'tm-dag')
 }
 
 /**

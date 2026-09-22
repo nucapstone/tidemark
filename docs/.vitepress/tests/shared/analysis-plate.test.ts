@@ -49,9 +49,8 @@ describe('the color a run is drawn in', () => {
     expect(plate.analysisGraph(analysis.laid([]))).not.toContain('NaN')
   })
 
-  it('caps itself at the size its own type was set at', () => {
-    const plan = analysis.laid(CHAIN)
-    expect(plate.analysisGraph(plan)).toContain(`max-width:${plan.width}px`)
+  it('carries no width of its own, so it scales to the column it sits in', () => {
+    expect(plate.analysisGraph(analysis.laid(CHAIN))).not.toContain('max-width')
   })
 
   it('takes each step’s own sentence, so the package supplies the words', () => {

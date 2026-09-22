@@ -239,6 +239,8 @@ A genuinely mathematical expression renders as inline math (*`$...$`*) rather th
 - Align the columns in the source when feasible so the raw Markdown reads in a plain editor, and fall back to compact pipes when one cell is dramatically wider than its siblings
 - Every column header is bolded and in title case, so the header row reads apart from the rows beneath it wherever the table renders
 - Where two or more columns carry long prose, set one of them off differently, usually the descriptive column in italics beside the identifying column left plain, so a reader's eye separates the two without counting pipes, unless every prose column already carries an aside or a quoted phrase, since italics do not nest
+- A two-row pairing reads as two bullets rather than as a table, the identifying phrase bolded and the descriptive half italicized, since a header row earns its place only once three or more rows read as a lookup
+- A table on a page under the repository's `docs/` spans the column it sits in, per `docs-site.md` → The Rules a Page Keeps, so no column is sized to its own content and two tables on one page line up with each other
 
 ---
 

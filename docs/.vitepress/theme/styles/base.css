@@ -366,6 +366,11 @@
   content : ' \2192';
 }
 
+/* The body that defines a word, which leaves the site, so its mark leaves the line. */
+.tm-term-source::after {
+  content : ' \2197';
+}
+
 .tm-term-more:hover,
 .tm-term-more:focus-visible {
   text-decoration       : underline;
@@ -896,8 +901,8 @@
   border-radius : 8px;
   background    : var(--vp-c-bg-alt);
   padding       : 0.9rem 2.2rem 0.9rem 0.8rem;
-  width         : fit-content;
-  max-width     : 100%;
+  width         : 100%;
+  box-sizing    : border-box;
 }
 
 .tm-dag-plate svg {

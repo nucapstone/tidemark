@@ -26,7 +26,15 @@ function opened(
   }, [
     h('span', { class: 'tm-term-word' }, term),
     h('span', { class: 'tm-term-says' }, entry.definition),
-    entry.href ? h('a', { class: 'tm-term-more', href: withBase(entry.href) }, 'Read the page') : null
+    entry.href ? h('a', { class: 'tm-term-more', href: withBase(entry.href) }, 'Read the page') : null,
+    entry.source
+      ? h('a', {
+        class  : 'tm-term-more tm-term-source',
+        href   : entry.source.url,
+        rel    : 'noreferrer',
+        target : '_blank'
+      }, entry.source.said)
+      : null
   ])
 }
 
