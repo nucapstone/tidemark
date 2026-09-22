@@ -6,13 +6,18 @@
 
 /* A table spans the measure rather than shrinking to its longest cell, since the default
    theme leaves it a block whose columns still size to their content, so two tables on a
-   page line up with each other and with the prose around them. Below this width the
-   default's own block and horizontal scroll stay, because a table wider than the screen
+   page line up with each other and with the prose around them. The narrow width puts the
+   default's own block and horizontal scroll back, because a table wider than the screen
    scrolls inside itself there rather than carrying the whole page sideways. */
-@media (min-width: 768px) {
+.vp-doc table {
+  display : table;
+  width   : 100%;
+}
+
+@media (max-width: 640px) {
   .vp-doc table {
-    display : table;
-    width   : 100%;
+    display    : block;
+    overflow-x : auto;
   }
 }
 
