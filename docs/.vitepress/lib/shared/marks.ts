@@ -2,7 +2,7 @@ import { of }                from './paint.ts'
 import { GAUGE, type Swath } from './schemas.ts'
 import * as svg              from './svg.ts'
 
-export const CROWN       = 16
+export const CROWN = 16
 
 export const beamWash = (crown: number, level: number): string =>
   svg.el('linearGradient', { gradientUnits: 'userSpaceOnUse', id: 'tr-beam', x1: 0, x2: 0, y1: svg.fmt(crown), y2: svg.fmt(level) }, [

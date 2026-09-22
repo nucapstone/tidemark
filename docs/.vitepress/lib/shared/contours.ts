@@ -10,7 +10,7 @@ export interface View {
   scrollY               : number
 }
 
-const BASE                  = 0.59
+const BASE = 0.59
 /**
  * The three runs that add up to one water surface. No two share a length or a
  * rate, and one of them travels against the other two, so the surface never

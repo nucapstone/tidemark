@@ -1,31 +1,20 @@
 import * as runs     from './analysis-runs.ts'
 import * as analysis from './analysis.ts'
 import * as recorder from './recorder.ts'
+import { GRAPH }     from './schemas.ts'
 import * as svg      from './svg.ts'
 
-const ARRIVED     = 0.75
-const BEND        = 7
-const MARGIN      = 11
 export const OVER = 'tm-dag-over'
-const SILL        = 9
-const TINT        = 8
-
-/**
- * Where along a run the color changes from the step it leaves to the step it
- * reaches. The change is held back to the last stretch, so it falls where the
- * run arrives rather than halfway along.
- */
-const TURN        = [0, 0.6, 0.9, 1] as const
 export const WASH = 'tm-dag-wash'
 
 const ends = (run: runs.Run): readonly [svg.Point, svg.Point] =>
   [run.points[0]!, run.points.at(-1)!]
 
 const haloed = (seat: analysis.Seat): Record<string, number> => ({
-  height : seat.h + analysis.HALO * 2,
-  width  : seat.w + analysis.HALO * 2,
-  x      : seat.left - analysis.HALO,
-  y      : seat.y - analysis.HALO
+  height : seat.h + GRAPH.halo * 2,
+  width  : seat.w + GRAPH.halo * 2,
+  x      : seat.left - GRAPH.halo,
+  y      : seat.y - GRAPH.halo
 })
 
 /**
@@ -38,10 +27,8 @@ const gradient = (id: string, run: runs.Run, from: analysis.Mark, to: analysis.M
     gradientUnits : 'userSpaceOnUse',
     id,
     x1: head[0], x2: foot[0], y1: head[1], y2: foot[1]
-  }, TURN.map(offset => svg.el('stop', {
-    offset,
-    'stop-color': analysis.ink(offset < ARRIVED ? from : to)
-  })))
+  }, ([[0, from], [GRAPH.blend[0], from], [GRAPH.blend[1], to], [1, to]] as const)
+    .map(([offset, mark]) => svg.el('stop', { offset, 'stop-color': analysis.ink(mark) })))
 }
 
 const gradientOf = (index: number): string => `tm-dag-g${index}`
@@ -49,7 +36,7 @@ const sill = (at: Record<string, string>, x: number, y: number, mark: analysis.M
   svg.el('path', {
     ...at,
     class  : 'tm-dag-sill',
-    d      : `M${svg.xy([x - SILL / 2, y])} h${SILL}`,
+    d      : `M${svg.xy([x - GRAPH.sill / 2, y])} h${GRAPH.sill}`,
     stroke : analysis.ink(mark)
   })
 
@@ -61,7 +48,7 @@ const drawRuns = (drawn: readonly runs.Run[], mark: (name: string) => analysis.M
       svg.el('path', {
         ...at,
         class  : 'tm-dag-run',
-        d      : svg.eased(run.points, BEND),
+        d      : svg.eased(run.points, GRAPH.bend),
         stroke : `url(#${gradientOf(index)})`
       }),
       sill(at, head[0], head[1], mark(run.from)),
@@ -88,15 +75,15 @@ const drawSteps = (plan: analysis.Laid): string[] =>
       svg.el('rect', {
         class  : 'tm-dag-box',
         height : seat.h,
-        rx     : analysis.BOX.radius,
+        rx     : GRAPH.box.radius,
         width  : seat.w,
         x      : seat.left,
         y      : seat.y
       }),
       svg.words(step.name, {
         class       : 'tm-dag-name',
-        'font-size' : analysis.BOX.text,
-        x           : seat.left + analysis.BOX.pad,
+        'font-size' : GRAPH.box.text,
+        x           : seat.left + GRAPH.box.pad,
         y           : seat.y + seat.h / 2
       }),
       svg.el('rect', { class: 'tm-dag-reach', ...haloed(seat) })
@@ -145,8 +132,8 @@ export function tide(name: string, plan: analysis.Laid): { over: string, under: 
   const held  = plan.at.get(name)!
   const lit   = analysis.kin(name, plan.steps)
   const row   = plan.bands[held.depth]!.map(step => plan.at.get(step.name)!)
-  const left  = Math.min(...row.map(seat => seat.left)) - MARGIN
-  const right = Math.max(...row.map(seat => seat.right)) + MARGIN
+  const left  = Math.min(...row.map(seat => seat.left)) - GRAPH.margin
+  const right = Math.max(...row.map(seat => seat.right)) + GRAPH.margin
   const y     = held.y + held.h / 2
 
   const under = [...lit]
@@ -156,14 +143,14 @@ export function tide(name: string, plan: analysis.Laid): { over: string, under: 
       class : 'tm-dag-tint',
       fill  : `color-mix(in oklch, ${analysis.ink(seat.depth < held.depth ? 'from' : 'into')} `
             + '24%, var(--vp-c-bg-alt))',
-      rx    : TINT,
+      rx    : GRAPH.tint,
       ...haloed(seat)
     }))
     .join('')
 
   const over = svg.el('path', {
     class : 'tm-dag-waterline',
-    d     : [svg.level(y, analysis.EDGE - 4, left), svg.level(y, right, plan.width - analysis.EDGE + 4)].join(' ')
+    d     : [svg.level(y, GRAPH.edge - 4, left), svg.level(y, right, plan.width - GRAPH.edge + 4)].join(' ')
   })
 
   return { over, under }

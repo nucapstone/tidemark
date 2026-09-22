@@ -1,16 +1,6 @@
 import source               from './graph.json' with { type: 'json' }
 import { type Slot, token } from './paint.ts'
-
-/**
- * How a step's box is drawn. The identifier is set in the monospace face the
- * site uses for one, whose advance is 0.6 em in JetBrains Mono and in every
- * face of the fallback stack, with the slack here covering the widest of them.
- */
-export const BOX   = { advance: 0.62, gutter: 18, height: 28, pad: 10, radius: 3, text: 11 } as const
-export const EDGE  = 10
-export const GAP   = 46
-export const HALO  = 7
-export const INSET = 9
+import { GRAPH }            from './schemas.ts'
 
 /**
  * Which slot of the drawing vocabulary paints each mark, which is what makes
@@ -36,8 +26,6 @@ export const STEPS = source as readonly Step[]
  * which the key draws as a ring and which no step ever carries.
  */
 export const TIDES = ['from', 'into'] as const satisfies readonly Mark[]
-const TOP          = 16
-
 export type Mark = keyof typeof SLOT
 
 type StepKind = Exclude<Mark, 'entry' | (typeof TIDES)[number]>
@@ -147,23 +135,24 @@ export function laid(steps: readonly Step[] = STEPS): Laid {
   const rows    = Math.max(1, bands.length)
   const widest  = Math.max(1, ...bands.map(band => band.length))
   const longest = Math.max(1, ...steps.map(step => step.name.length))
-  const w       = Math.ceil(longest * BOX.text * BOX.advance) + BOX.pad * 2
-  const lane    = w + BOX.gutter
-  const width   = widest * lane + EDGE * 2
+  const w       = Math.ceil(longest * GRAPH.box.text * GRAPH.box.advance) + GRAPH.box.pad * 2
+  const lane    = w + GRAPH.box.gutter
+  const pitch   = GRAPH.box.height + GRAPH.gap
+  const width   = widest * lane + GRAPH.edge * 2
   const at      = new Map<string, Seat>()
 
   bands.forEach((band, index) => {
     const start = (width - band.length * lane) / 2
     band.forEach((step, place) => {
-      const x = Math.round(start + place * lane + lane / 2)
+      const x = Math.round(start + (place + 0.5) * lane)
       at.set(step.name, {
         depth : index,
-        h     : BOX.height,
+        h     : GRAPH.box.height,
         left  : x - w / 2,
         right : x + w / 2,
         w,
         x,
-        y     : TOP + index * (BOX.height + GAP)
+        y     : GRAPH.top + index * pitch
       })
     })
   })
@@ -171,7 +160,7 @@ export function laid(steps: readonly Step[] = STEPS): Laid {
   return {
     at,
     bands,
-    height : TOP + rows * (BOX.height + GAP) - GAP + TOP,
+    height : GRAPH.top * 2 + rows * pitch - GRAPH.gap,
     steps,
     width
   }

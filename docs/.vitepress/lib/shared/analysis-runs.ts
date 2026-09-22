@@ -1,38 +1,11 @@
-import * as analysis from './analysis.ts'
-import * as svg      from './svg.ts'
-
-const APART = 18
-const LEVEL = 13
-
-/**
- * How much room a run is given. The clearances are tried in order, so a crowded
- * plate still yields a column rather than dropping a run onto a step, and only
- * where every one of them fails does a run take the plate's own edge. A column
- * sits `closer` nearer to another column than to a step, since a column is a
- * line rather than a box.
- */
-export const ROOM: Room = {
-  clear   : [10, 7, 5, 3],
-  closer  : 3,
-  keep    : 5,
-  least   : 9,
-  overlap : 3,
-  reach   : 4
-}
+import * as analysis              from './analysis.ts'
+import { GRAPH, ROOM, type Room } from './schemas.ts'
+import * as svg                   from './svg.ts'
 
 export interface Run {
   from   : string
   points : svg.Point[]
   to     : string
-}
-
-export interface Room {
-  clear   : readonly number[]
-  closer  : number
-  keep    : number
-  least   : number
-  overlap : number
-  reach   : number
 }
 
 const along = (list: analysis.Edge[], reach: (run: analysis.Edge) => number): analysis.Edge[] =>
@@ -87,7 +60,7 @@ function channelled(
       .toSorted((one, two) => one.lo - two.lo)
       .forEach(reach => {
         const free = held.findIndex(row =>
-          row.every(other => reach.lo > other.hi + APART || reach.hi < other.lo - APART))
+          row.every(other => reach.lo > other.hi + GRAPH.apart || reach.hi < other.lo - GRAPH.apart))
         const index = free < 0 ? held.push([]) - 1 : free
         held[index]!.push(reach)
         lane.set(reach.run, index)
@@ -97,8 +70,8 @@ function channelled(
 
   return run => {
     const from = plan.at.get(run.from)!
-    const room = analysis.GAP - analysis.INSET * 2
-    return from.y + from.h + analysis.INSET
+    const room = GRAPH.gap - GRAPH.inset * 2
+    return from.y + from.h + GRAPH.inset
          + (lane.get(run)! + 1) * room / (lanes.get(from.depth)! + 1)
   }
 }
@@ -125,12 +98,12 @@ function freeSpans(
   })
 
   const free: [number, number][] = []
-  let edge = analysis.EDGE
+  let edge = GRAPH.edge
   merged.forEach(span => {
     if (span[0] - edge > least) free.push([edge, span[0]])
     edge = Math.max(edge, span[1])
   })
-  if (plan.width - analysis.EDGE - edge > least) free.push([edge, plan.width - analysis.EDGE])
+  if (plan.width - GRAPH.edge - edge > least) free.push([edge, plan.width - GRAPH.edge])
 
   return free
 }
@@ -177,7 +150,7 @@ function clear(
     if (best !== undefined) return Math.round(best)
   }
 
-  return want < plan.width / 2 ? analysis.EDGE : plan.width - analysis.EDGE
+  return want < plan.width / 2 ? GRAPH.edge : plan.width - GRAPH.edge
 }
 
 /**
@@ -210,7 +183,7 @@ export function routed(plan: analysis.Laid, room: Room = ROOM): Run[] {
     if (to.depth === from.depth + 1) {
       points.push([x2, turn], [x2, to.y])
     } else {
-      const level = to.y - LEVEL
+      const level = to.y - GRAPH.level
       const down  = clear(plan, taken, (x1 + x2) / 2, turn, level, room)
       taken.push({ foot: level, top: turn, x: down })
       points.push([down, turn], [down, level], [x2, level], [x2, to.y])

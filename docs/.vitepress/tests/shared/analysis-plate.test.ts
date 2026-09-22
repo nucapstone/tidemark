@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import * as plate                         from '../../lib/shared/analysis-plate.ts'
 import * as analysis                      from '../../lib/shared/analysis.ts'
+import { GRAPH }                          from '../../lib/shared/schemas.ts'
 import { CHAIN, DANGLING, GRAPHS, seats } from '../common/graphs.ts'
 
 describe('the drawing itself', () => {
@@ -81,7 +82,7 @@ describe('the tide a held step raises', () => {
     const washed    = [...under.matchAll(/x="([\d.]+)"/gu)].map(([, x]) => Number(x))
     const beside    = plan.at.get('right')!
     expect(analysis.kin('left', CHAIN).has('right')).toBe(false)
-    expect(washed).not.toContainEqual(beside.left - analysis.HALO)
+    expect(washed).not.toContainEqual(beside.left - GRAPH.halo)
     expect(washed.length).toBeGreaterThan(0)
   })
 
