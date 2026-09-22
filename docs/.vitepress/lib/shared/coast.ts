@@ -32,28 +32,14 @@ export const CHART: Chart = { height: 494, inset: 14, margin: 26, width: 720 }
 /** The clip the shore is drawn inside, so the state runs to the plate's edge and no further. */
 const PLATE = 'tm-coast-plate'
 
-/**
- * Where the gauges spread, in degrees, which is what the map is scaled to
- * rather than any boundary of the state. The coast is whatever the stations
- * themselves trace out.
- */
 const spread = (given: readonly gauges.Station[]): GeoGeometryObjects => ({
   coordinates : given.map(one => [one.longitude, one.latitude]),
   type        : 'MultiPoint'
 })
 
 /**
- * The mark one kind of gauge carries, a cross where its vertical reference is
- * established, a ring where it is not, and the same cross turned onto its
- * corner where NOAA has removed the station. The map draws it at a position
- * and the key draws it in a glyph, so the two can never drift apart, and the
- * turn is taken about the mark's own center, which keeps all three inside the
- * one seat and reading apart at the size the key draws them.
- *
- * Args:
- *   kind   : Which of the three marks this gauge takes.
- *   center : Where the mark is drawn.
- *   reach  : How far the mark runs from its own center.
+ * The mark one kind of gauge carries, a cross for an anchor, a ring for a
+ * target, and that cross turned onto its corner for a station NOAA removed.
  */
 const stand = (kind: gauges.Mark, [x, y]: svg.Point, reach = 4): string => kind === 'target'
   ? svg.el('circle', { cx: svg.fmt(x), cy: svg.fmt(y), r: svg.fmt(reach) })
@@ -62,11 +48,9 @@ const stand = (kind: gauges.Mark, [x, y]: svg.Point, reach = 4): string => kind 
     ...kind === 'retired' ? { transform: `rotate(45 ${svg.fmt(x)} ${svg.fmt(y)})` } : {}
   })
 
-/** The classes one mark is drawn under, which the map and the key both take from here. */
 const marked = (kind: gauges.Mark): string =>
   `tm-pin ${of(kind === 'target' ? 'target' : 'anchor')}${kind === 'retired' ? ' tm-pin-retired' : ''}`
 
-/** Which mark a place takes, a removal standing ahead of the kind of gauge it was. */
 const kindOf = (site: readonly gauges.Station[]): gauges.Mark => {
   if (site.some(one => one.retired)) return 'retired'
   return site[0]!.anchor ? 'anchor' : 'target'

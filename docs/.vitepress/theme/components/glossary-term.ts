@@ -1,8 +1,14 @@
-import { withBase } from 'vitepress'
+import { useTimeoutFn } from '@vueuse/core'
+import { withBase }     from 'vitepress'
 import { type Ref, Teleport, type VNode, computed, defineComponent, h, ref } from 'vue'
 
 import { type Entry, GLOSSARY } from '../../lib/glossary/entries.ts'
 import { placement, type Seat } from '../../lib/shared/seating.ts'
+
+/** Milliseconds a card stays up after the pointer leaves. */
+const SHUT = 260
+
+let minted = 0
 
 /**
  * A word the glossary explains, which opens its entry beside itself when a
@@ -38,12 +44,6 @@ function opened(
   ])
 }
 
-/** One card per word on a page, named so the word can point a screen reader at it. */
-let minted = 0
-
-/** How long a card stays open after the pointer leaves, which is the time to reach it. */
-const SHUT = 260
-
 /**
  * Opens a card at once and closes it a beat later, so a pointer has time to
  * cross the gap from the word onto the card and reach the link at its foot.
@@ -53,14 +53,11 @@ const SHUT = 260
  *   measure : Where the card fits, run once the browser has drawn it.
  */
 function holding(open: Ref<boolean>, measure: () => void): { hide: () => void, show: () => void } {
-  let shutting: ReturnType<typeof setTimeout> | undefined
+  const shutting = useTimeoutFn(() => { open.value = false }, SHUT, { immediate: false })
   return {
-    hide: () => {
-      clearTimeout(shutting)
-      shutting = setTimeout(() => { open.value = false }, SHUT)
-    },
+    hide: () => { shutting.start() },
     show: () => {
-      clearTimeout(shutting)
+      shutting.stop()
       open.value = true
       requestAnimationFrame(measure)
     }

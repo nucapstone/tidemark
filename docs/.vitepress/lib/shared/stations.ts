@@ -39,9 +39,7 @@ export type Mark = (typeof KEY)[number]['mark']
 /**
  * Every gauge sharing one pin, which is every gauge the catalog lists at one
  * position under one name. Two sensors on one pier are one site, whereas two
- * gauges a kilometer apart are two, however near their pins fall. The three
- * facts are keyed as JSON rather than joined on a separator, so no station
- * name can spell out the key of another place.
+ * gauges a kilometer apart are two, however near their pins fall.
  */
 export const sites = (given: readonly Station[] = STATIONS): Station[][] =>
   [...Map.groupBy(given, station =>

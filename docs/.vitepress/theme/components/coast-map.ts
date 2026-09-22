@@ -1,3 +1,4 @@
+import { useTimeoutFn } from '@vueuse/core'
 import { type Ref, Teleport, type VNode, defineComponent, h, ref } from 'vue'
 
 import * as coast               from '../../lib/shared/coast.ts'
@@ -6,25 +7,6 @@ import { type Seat, placement } from '../../lib/shared/seating.ts'
 import { of }                   from '../../lib/shared/paint.ts'
 import { reaching }             from '../reaching.ts'
 
-/**
- * How the catalog spells each word it spells with capitals of its own, which
- * is what lets a value the ERDDAP publishes in lower case take the form the
- * catalog already uses for it rather than one written down by hand.
- */
-const SPELLED: ReadonlyMap<string, string> = new Map(
-  gauges.STATIONS.map(station => [station.operator.toLowerCase(), station.operator])
-)
-
-/** A value the catalog spells in lower case, written the way the catalog writes it. */
-const written = (value: string): string =>
-  SPELLED.get(value.toLowerCase())
-  ?? (value === value.toLowerCase() ? value[0]!.toUpperCase() + value.slice(1) : value)
-
-/** What a place carries for one fact, stated once where the gauges standing there agree. */
-const listed = (values: readonly (string | null)[]): string | null =>
-  [...new Set(values.filter(one => one !== null).map(written))].join(', ') || null
-
-/** Every fact a card states about a place, each read across the gauges standing there. */
 const FACTS: readonly { of: (site: readonly gauges.Station[]) => string | null, said: string }[] = [
   { of: site => listed(site.map(one => one.operator)), said: 'Operator' },
   { of: site => listed(site.map(one => one.vendor)), said: 'Vendor' },
@@ -33,8 +15,24 @@ const FACTS: readonly { of: (site: readonly gauges.Station[]) => string | null, 
   { of: site => listed(site.map(one => one.retired)), said: 'Retired' }
 ]
 
-/** Every gauge the catalog carries, gathered into the places they stand. */
+export const OPEN = 'data-open'
+
+/** Milliseconds a card stays up after the pointer leaves. */
+const SHUT = 200
+
 const SITES = gauges.sites()
+
+/** How the catalog spells a word the ERDDAP publishes in lower case. */
+const SPELLED: ReadonlyMap<string, string> = new Map(
+  gauges.STATIONS.map(station => [station.operator.toLowerCase(), station.operator])
+)
+
+const written = (value: string): string =>
+  SPELLED.get(value.toLowerCase())
+  ?? (value === value.toLowerCase() ? value[0]!.toUpperCase() + value.slice(1) : value)
+
+const listed = (values: readonly (string | null)[]): string | null =>
+  [...new Set(values.filter(one => one !== null).map(written))].join(', ') || null
 
 /**
  * What the chart says under itself before a reader points at a gauge, which
@@ -44,13 +42,6 @@ const resting = (): string => SITES.length === gauges.STATIONS.length
   ? `${gauges.STATIONS.length} gauges along the Maine coast`
   : `${gauges.STATIONS.length} gauges at ${SITES.length} places along the Maine coast`
 
-/** How far a pointer may stray from a pin before the card it opened closes. */
-const SHUT = 200
-
-/** The mark the pin whose card is open carries, which the theme holds at a reached pin's size. */
-export const OPEN = 'data-open'
-
-/** Every gauge the catalog lists where this one stands, which is usually just itself. */
 const gathered = (station: gauges.Station): readonly gauges.Station[] =>
   SITES.find(site => site.some(one => one.station === station.station))!
 
@@ -126,7 +117,12 @@ const pointing = (
   panel : Ref<HTMLElement | undefined>
 ): { leave: () => void, reach: (event: PointerEvent | FocusEvent) => void } => {
   let over: HTMLElement | undefined
-  let shutting: ReturnType<typeof setTimeout> | undefined
+
+  const shutting = useTimeoutFn(() => {
+    shown.value = []
+    over?.removeAttribute(OPEN)
+    over = undefined
+  }, SHUT, { immediate: false })
 
   const measure = (): void => {
     if (!over || !panel.value) return
@@ -137,19 +133,12 @@ const pointing = (
   }
 
   return {
-    leave: (): void => {
-      clearTimeout(shutting)
-      shutting = setTimeout(() => {
-        shown.value = []
-        over?.removeAttribute(OPEN)
-        over = undefined
-      }, SHUT)
-    },
+    leave: (): void => { shutting.start() },
 
     reach: (event: PointerEvent | FocusEvent): void => {
       const at = reaching(event.target, 'station')
       if (!at) return
-      clearTimeout(shutting)
+      shutting.stop()
       if (at === over) return
       const station = gauges.STATIONS.find(one => one.station === at.dataset.station)
       if (!station) return

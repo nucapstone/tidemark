@@ -20,7 +20,6 @@ export const attributeOf = (node: ElementNode, named: string): string | undefine
 export const classesOf = (node: ElementNode): string[] =>
   (attributeOf(node, 'class') ?? '').split(/\s+/u).filter(Boolean)
 
-/** The first of `held` setting `named` to `value`, beside the elements it is drawn inside. */
 export const carrying = (held: readonly Held[], named: string, value: string): Held =>
   held.find(one => attributeOf(one.node, named) === value)!
 
