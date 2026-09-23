@@ -39,7 +39,7 @@ Nothing empties `.cache/hamilton/`, since `mise run data:clean` reaches `data/` 
 
 Every analytic choice the comparison depends on is a field of `PipelineConfig`, each with a default and a note on where that default comes from, so a threshold is a named field a reader can look up rather than a number sitting in the middle of a function. The settings include the box around the Maine coast that the SWOT search covers and the distance from a gauge within which a SWOT measurement is compared against that gauge.
 
-The settings reach the steps as a single input, which the cache fingerprints along with everything else, so a step that reads a setting computes again when that setting moves and a step that ignores it does not. Changing one takes two forms:
+The settings reach the steps as a single input, which the cache fingerprints along with everything else, so a step that takes the settings computes again when any of them moves, and a step that takes none of them does not. Changing one takes two forms:
 
 - **For one run**, *pass it to `tidemark run` as a flag, such as `--config.radius-m 50000` for a distance of 50 km*
 - **For every run**, *set it in a `[tool.tidemark]` table in `pyproject.toml`*

@@ -21,7 +21,7 @@ The distinction is the whole point of the skill, and mistaking it produces a rep
 
 A finding that names a line of code rather than a statement the project makes is outside this skill, however real it is, and it goes back to the caller as a note rather than into the report. Reading the diff for bugs is what a code review does, and running one here buries the two findings this pass exists to surface under a list nobody asked it for.
 
-The team runs agent sessions on this repository independently, and the drift this skill exists to catch is the kind no test and no formatter can see. A session pins a different product, calls a phenomenon by a new name, writes an expression in a second notation, reshapes the estimator, or tells a different story about what the comparison establishes and where it stops. Each of those reads fine on its own page and contradicts the page beside it, so the pages stop agreeing with each other, and the instructor, the stakeholder, and a teammate each meet a contradiction.
+The team runs agent sessions on this repository independently, and the drift this skill exists to catch is the kind no test and no formatter can detect. A session pins a different product, calls a phenomenon by a new name, writes an expression in a second notation, reshapes the estimator, or tells a different story about what the comparison establishes and where it stops. Each of those reads fine on its own page and contradicts the page beside it, so the pages stop agreeing with each other, and the instructor, the stakeholder, and a teammate each meet a contradiction.
 
 Open the adjudication presuming the content in scope was written without reading what the repository already says, because the session that wrote it had its own task in view and not the corpus. The job is to locate where a new claim and an established claim pull apart, so read every statement asking what the project has already said about it instead of scanning for whatever stands out. A sweep that returns nothing is a claim about the search rather than a fact about the content, so re-run it once against a freshly gathered corpus before reporting empty.
 
@@ -49,7 +49,7 @@ Precedent is read out of what the repository already carries rather than out of 
 
 | **Source** | **Read It With** |
 |---|---|
-| The configuration's field docstrings, which are the de facto register of every analytic choice | `grep -n` through `src/tidemark/config.py` once the pipeline lands it, since `use_attribute_docstrings` makes each one the field's description |
+| The configuration's field docstrings, which are the de facto register of every analytic choice | `grep -n` through `src/tidemark/pipeline/config.py`, since `use_attribute_docstrings` makes each one the field's description |
 | The pages under `docs/` | `git ls-files 'docs/*.md'` and read each in full |
 | The docstrings under `src/tidemark/` | `grep -rn '"""' src/tidemark/`, then read the module |
 | The bibliography annotations in `docs/references.bib` | The `annote` field of each entry once the literature review lands it, which states what a study did and how far it can guide the method |
@@ -70,7 +70,7 @@ A binary file, a lockfile, and a snapshot fixture carry no prose and are dropped
 
 ## Step 2: Gather the Precedent Corpus
 
-Gather the corpus once, from the sources the table above names, and redirect it to one scratch file under a fresh `mktemp -d /tmp/tidemark-precedent.XXXXXX` so the reading pass greps it repeatedly instead of re-running each sweep. The corpus is a transient read rather than an artifact, so it stays in the scratch directory and nothing commits it.
+Gather the corpus once, from the sources the table above names, and redirect it to one scratch file under a fresh `mktemp -d /tmp/tidemark-<issue>-precedent.XXXXXX`, dropping the `<issue>-` when no issue owns the scope, so the reading pass greps it repeatedly instead of re-running each sweep. The corpus is a transient read rather than an artifact, so nothing commits it, and the session removes the scratch directory once Step 4's report is out, per `.claude/docs/git-workflow.md` → Clearing Scratch.
 
 Gather the whole corpus even when the scope is one file, because the point of comparison is everything the project has said rather than the neighborhood of the change.
 
@@ -94,7 +94,7 @@ A **disagreement** sets both statements side by side with their locations, cover
 |  | **Statement** | **Where** |
 |---|---|---|
 | Established | <verbatim> | `docs/pages/index.md:20` |
-| In scope | <verbatim> | `docs/methods.md:14` |
+| In scope | <verbatim> | `docs/pages/methods/graph.md:14` |
 
 One sentence naming what the two cannot both hold, or what each account leaves the other unable to say.
 ```

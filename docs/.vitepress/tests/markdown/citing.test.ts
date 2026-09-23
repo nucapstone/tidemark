@@ -1,36 +1,47 @@
-import type { MarkdownRenderer } from 'vitepress'
-import { describe, expect, it }  from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { citeMark } from '../../lib/markdown/citing.ts'
+import { CITED_AFTER, citeMark } from '../../lib/markdown/citing.ts'
+import { renderer }              from '../common/renderer.ts'
 
-/** A renderer that keeps whatever rule the mark installs, which is all this rule touches. */
-function renderer(): MarkdownRenderer {
-  return { renderer: { rules: {} } } as unknown as MarkdownRenderer
-}
+const md = await renderer(citeMark)
 
-/** One reference as markdown-it-footnote hands it to the caption rule. */
-const reference = (id: number, subId: number): unknown => [{ meta: { id, subId } }]
-
-/** What a page prints for one reference to a study. */
-function printed(id: number, subId: number): string {
-  const md = renderer()
-  citeMark(md)
-  const rule = md.renderer.rules.footnote_caption as (tokens: unknown, index: number) => string
-  return rule(reference(id, subId), 0)
+const cited = (source: string): string[] => {
+  const refs = md.parse(source, {})
+    .flatMap(token => token.children ?? [])
+    .filter(token => token.type === 'footnote_ref')
+  const caption = md.renderer.rules.footnote_caption!
+  return refs.map((_, index) => caption(refs, index, md.options, {}, md.renderer))
 }
 
 describe('how a citation is numbered', () => {
-  it('numbers the first study on a page as one, counting from the reader rather than the index', () => {
-    expect(printed(0, 0)).toBe('[1]')
+  it('numbers the first study on a page as one', () => {
+    expect(cited('One[^a].\n\n[^a]: First.\n')).toStrictEqual(['[1]'])
   })
 
   it('numbers a second reference to one study exactly as it numbered the first', () => {
-    expect(printed(0, 1)).toBe(printed(0, 0))
-    expect(printed(0, 5)).toBe('[1]')
+    expect(cited('One[^a], and again[^a], and again[^a].\n\n[^a]: First.\n'))
+      .toStrictEqual(['[1]', '[1]', '[1]'])
   })
 
   it('keeps two studies apart, so a citation still says which one it points at', () => {
-    expect(printed(1, 0)).toBe('[2]')
-    expect(printed(2, 0)).toBe('[3]')
+    expect(cited('One[^a], two[^b], three[^c].\n\n[^a]: A.\n[^b]: B.\n[^c]: C.\n'))
+      .toStrictEqual(['[1]', '[2]', '[3]'])
+  })
+})
+
+describe('setting two citations side by side', () => {
+  it('gaps a mark the page writes straight after another', () => {
+    const html = md.render('Both[^a][^b].\n\n[^a]: A.\n[^b]: B.\n')
+    expect(html.match(new RegExp(CITED_AFTER, 'gu'))).toHaveLength(1)
+  })
+
+  it('leaves a mark alone where text or a space stands between it and the last one', () => {
+    expect(md.render('One[^a], two[^b], and [^a] [^b].\n\n[^a]: A.\n[^b]: B.\n')).not.toContain(CITED_AFTER)
+  })
+
+  it('joins every back link after a study’s first to the one before it, so the arrows wrap together', () => {
+    const html = md.render('One[^a], again[^a], and again[^a].\n\n[^a]: A.\n')
+    expect(html.match(/\u00A0<a href="#footnote-ref1:\d"/gu)).toHaveLength(2)
+    expect(html).toContain(' <a href="#footnote-ref1" class="footnote-backref">')
   })
 })

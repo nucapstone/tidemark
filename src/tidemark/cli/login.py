@@ -18,20 +18,21 @@ from earthaccess            import Auth, login as authenticate
 from earthaccess.auth       import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from earthaccess.system     import PROD
-from enum        import StrEnum, auto
-from jwt         import InvalidTokenError, decode
-from logging     import NullHandler, getLogger
-from netrc       import NetrcParseError
-from os          import environ
-from pathlib     import Path
-from pydantic    import BaseModel, Field, SecretStr
-from requests    import RequestException
-from rich.prompt import InvalidResponse, Prompt
-from tinynetrc   import Netrc
-from typing      import ClassVar, Self, TYPE_CHECKING
+from enum          import StrEnum, auto
+from jwt           import InvalidTokenError, decode
+from logging       import NullHandler, getLogger
+from netrc         import NetrcParseError
+from os            import environ
+from pathlib       import Path
+from pydantic      import BaseModel, Field, SecretStr
+from requests      import RequestException
+from rich.prompt   import InvalidResponse, Prompt
+from tinynetrc     import Netrc
+from typing        import ClassVar, Self, TYPE_CHECKING
+from unittest.mock import patch
 
 if TYPE_CHECKING:
-    from rich.console import Console
+    from cyclopts import App
 
 getLogger("earthaccess").addHandler(NullHandler())
 
@@ -105,7 +106,7 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
         pair that is the only supported way to hand `earthaccess` a username
         and password, since no public call takes one.
 
-        `EARTHDATA_TOKEN` is cleared alongside the pair, because
+        `EARTHDATA_TOKEN` is cleared while the pair is set, because
         `Auth._get_credentials` reads a token ahead of a username and
         password and would otherwise check that token rather than this
         credential, and all three are put back afterwards so no process the
@@ -114,19 +115,9 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
         Raises:
             LoginAttemptFailure: When Earthdata rejects the credential.
         """
-        pair = self.environment
-        held = {name: environ.pop(name, None) for name in (*pair, "EARTHDATA_TOKEN")}
-
-        environ.update(pair)
-
-        try:
+        with patch.dict(environ, self.environment):
+            environ.pop("EARTHDATA_TOKEN", None)
             authenticate(strategy=Source.ENVIRONMENT)
-        finally:
-            for name, value in held.items():
-                if value is None:
-                    environ.pop(name, None)
-                else:
-                    environ[name] = value
 
     @classmethod
     def entered(cls) -> Self:
@@ -140,19 +131,19 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
         returns any other default on an empty entry before the check for
         one runs.
         """
-        asking = prompting()
+        console = cli().console
 
-        asking.print(
+        console.print(
             "Log in to NASA Earthdata, registering a free account at "
             "https://urs.earthdata.nasa.gov first if you do not have one."
         )
 
         username = Entered.ask(
             "Username",
-            console = asking,
+            console = console,
             default = cls.remembered() or ...
         )
-        password = Entered.ask("Password", console=asking, password=True)
+        password = Entered.ask("Password", console=console, password=True)
 
         return cls(password=password, username=username)
 
@@ -178,7 +169,7 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
         path = netrc_path()
 
         path.touch(mode=0o600)
-        path.chmod(0o600)  # touch sets the mode on creation alone.
+        path.chmod(0o600)  # `touch` sets the mode on creation alone.
 
         with Netrc(path) as entry:
             entry[PROD.edl_hostname] = {
@@ -306,7 +297,7 @@ class Expiry(BaseModel, extra="forbid", use_attribute_docstrings=True):
         Returns the expiry the `exp` claim in `token` carries.
 
         Skips the signature check, which Earthdata runs when a request
-        carries the token, and sets `verify_exp` back on, since pyjwt turns
+        carries the token, and sets `verify_exp` back on, since PyJWT turns
         the expiry check off along with the signature, whereas `require`
         holds either way and refuses a token carrying no `exp`.
 
@@ -325,7 +316,7 @@ class Expiry(BaseModel, extra="forbid", use_attribute_docstrings=True):
                 }
             )
             day = datetime.fromtimestamp(claims["exp"], UTC).date()
-        # pyjwt catches only `ValueError` around `int(exp)`, so other types escape raw.
+        # PyJWT catches only `ValueError` around `int(exp)`, so other types escape raw.
         except (OSError, OverflowError, TypeError, ValueError) as error:
             raise InvalidTokenError(
                 "the exp claim carries no time a date can be read from"
@@ -414,14 +405,14 @@ class Unsaved(Exception):
     """
 
 
-def console() -> Console:
+def cli() -> App:
     """
-    Returns the console the app writes errors through, imported here because
-    the app imports this module to register the command.
+    Returns the app this command is registered on, imported here because the
+    app imports this module to register the command.
     """
     from tidemark.cli import app
 
-    return app.error_console
+    return app
 
 
 def log_in() -> int | str:
@@ -459,7 +450,7 @@ def log_in() -> int | str:
                     f"variables before ~/.netrc{source.remedy}."
                 )
 
-            console().print(
+            cli().error_console.print(
                 f"{source.rejected(error)}, so the login typed below replaces it."
             )
             continue
@@ -554,16 +545,6 @@ def login(*, check: bool = False) -> int | str:
         )
 
 
-def prompting() -> Console:
-    """
-    Returns the console the prompt reads and writes through, imported here
-    because the app imports this module to register the command.
-    """
-    from tidemark.cli import app
-
-    return app.console
-
-
 def reason(error: LoginAttemptFailure) -> str:
     """
     Returns what Earthdata answered when it rejected a login, read out of
@@ -590,7 +571,7 @@ def refuse(problem: str) -> int:
     Args:
         problem: One sentence naming what went wrong, ending in a period.
     """
-    console().print(
+    cli().error_console.print(
         f"{problem} Run `mise run data:login` to save a new login, or register a "
         "free account at https://urs.earthdata.nasa.gov."
     )

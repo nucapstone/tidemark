@@ -2,17 +2,15 @@
 # MISE alias       = "audit"
 # MISE description = "Audit the pins, the registries, the gates, and the task tree"
 """
-Audits repository invariants no other gate covers, exiting nonzero if any of
-them fails.
+Audits repository invariants no other gate covers, as the `repo:audit` task
+the `🦈 Audit` row runs, exiting nonzero if any of them fails.
 
     parity     Every cross-config pin and shared declaration agrees across
                its homes, the citation file and `LICENSE.md` included, and
                the hatchling build requirement is an exact pin.
     labels     Every label the release-notes categories name exists in the
                registry, every registry label sits in exactly one category,
-               every hex is six lowercase hex digits no other label uses, and
-               the label table in `.github/CONTRIBUTING.md` mirrors the
-               registry.
+               and every hex is six lowercase hex digits no other label uses.
     gate       Every workflow ends on a gate job that waits for every other
                job in it, and each gate job's name is the status check the
                main-branch ruleset requires.
@@ -28,9 +26,10 @@ them fails.
                manifest does not declare, which GitHub only warns about, and
                the `🌊 Warm` push filter names every file a cache key is
                built from, so a change to one saves a fresh entry.
-    renders    Every region of a page under `docs/` that `docs:render`
-               writes still matches the declaration it is read from, so a
-               column renamed in a schema reaches the page documenting it.
+    renders    Every region `docs:render` writes still matches the
+               declaration it is read from, so a column renamed in a schema
+               reaches the page documenting it and a label added to the
+               registry reaches the table `.github/CONTRIBUTING.md` carries.
     rows       The tasks the rows of every pull-request workflow run are
                the tasks `repo:ci` depends on, so the local sweep and a
                pull request run the same checks.
@@ -61,23 +60,29 @@ from json               import loads as from_json
 from more_itertools     import always_iterable, duplicates_everseen
 from packaging          import requirements
 from pathlib            import Path
-from re                 import MULTILINE, findall, finditer, fullmatch, search
+from re                 import findall, fullmatch, search
+from runpy              import run_path
 from subprocess         import run
 from tomllib            import loads as from_toml
 from urllib.parse       import urljoin
 from yaml               import AnchorToken, safe_dump, safe_load, scan
 
+from hooks.shell import argv, captures, stripped
+
+LOCKED = {"--frozen-lockfile", "--lockfile-only"}
+
 
 def action_pins() -> list[tuple[str, str, str]]:
     """
-    Returns one parity pair per repeat of a third-party action pin,
-    comparing every later home's commit against the first home's.
+    Returns one parity pair per repeat of a third-party action pin across
+    the steps of every workflow and composite action, comparing every later
+    home's commit against the first home's.
     """
     homes = defaultdict(list)
-    for path in yamls(Path(".github")):
-        text = read(path)
-        for match in finditer(r"uses\s*:\s*(?!\./)([\w.-]+/[\w./-]+)@(\S+)", text):
-            homes[match[1]].append((path, match[2]))
+    for path, step in steps():
+        action, _, pin = step.get("uses", "").partition("@")
+        if pin and not action.startswith("./"):
+            homes[action].append((path, pin))
 
     return [
         (f"{action} in {first} ↔ {home}", pin, repeat)
@@ -93,6 +98,22 @@ def annotation(message: str, **location) -> str:
     """
     props = ",".join(f"{key}={value}" for key, value in location.items())
     return f"::error {props}::{message}" if props else f"::error::{message}"
+
+
+def drifted(regions: Iterable) -> Iterator[str]:
+    """
+    Yields the annotation a region of `docs:render` carries for each of
+    `regions` that has drifted from the declaration it is rendered from,
+    and one naming the error where a region cannot be read, such as a page
+    carrying no single ordered pair of markers, so a broken page is never
+    read as drift.
+    """
+    for region in regions:
+        try:
+            if region.drift:
+                yield region.annotation
+        except (OSError, ValueError) as error:
+            yield annotation(file=region.page, message=str(error))
 
 
 def exact(pin: requirements.Requirement) -> bool:
@@ -156,6 +177,18 @@ def gate() -> Iterator[str]:
     )
 
 
+def invoked(line: str) -> list[tuple[str, ...]]:
+    """
+    Returns the argument vector of every command `line` runs.
+
+    A shebang is a comment to the shell, so the words it hands its
+    interpreter are read as a command of their own.
+    """
+    return [stripped(argv(node)) for node in captures(
+        line.strip().removeprefix("#!/usr/bin/env -S ")
+    )["command"]]
+
+
 def kits() -> Iterator[str]:
     """
     Yields an annotation where the tool subsets the workflows install differ
@@ -180,15 +213,11 @@ def kits() -> Iterator[str]:
 def labels() -> Iterator[str]:
     """
     Yields an annotation for every drift between the label registry at
-    `.github/labels.toml`, the release-notes categories, and the label table
-    in `.github/CONTRIBUTING.md`, covering a category label the registry
-    does not declare, a registry label in no category or in more than one, a
-    hex that is malformed or shared, and a table row that names or describes
-    a label differently from the registry.
+    `.github/labels.toml` and the release-notes categories, covering a
+    category label the registry does not declare, a registry label in no
+    category or in more than one, and a hex that is malformed or shared.
     """
-    catalog  = ".github/labels.toml"
-    guide    = ".github/CONTRIBUTING.md"
-    registry = from_toml(read(catalog))["labels"]
+    registry = from_toml(read(".github/labels.toml"))["labels"]
     declared = {label["name"] for label in registry}
     named    = [
         label
@@ -199,24 +228,13 @@ def labels() -> Iterator[str]:
         if label != "*"
     ]
     categorized = set(named)
-    section     = extract(
-        message = f"{guide} carries no Picking Up an Issue section",
-        pattern = r"(?s)Picking Up an Issue\n(.*?)\n---",
-        text    = read(guide)
-    )
-    mirrored     = dict(findall(r"^\| `([^`]+)` \| ([^|]+?) \|$", section, MULTILINE))
-    descriptions = {label["name"]: label["description"] for label in registry}
-    hexes        = [label["color"] for label in registry]
-    findings     = [
+    hexes       = [label["color"] for label in registry]
+    findings    = [
         (categorized - declared, "release.yml names labels the registry lacks"),
         (declared - categorized, "registry labels in no release.yml category"),
         (
             set(duplicates_everseen(named)),
             "labels in more than one release.yml category"
-        ),
-        (
-            mirrored.items() ^ descriptions.items(),
-            f"{guide} label rows that differ from {catalog}"
         ),
         (
             [color for color in hexes if not fullmatch(r"[0-9a-f]{6}", color)],
@@ -226,6 +244,23 @@ def labels() -> Iterator[str]:
     ]
 
     yield from report(findings)
+
+
+@cache
+def listed() -> dict[str, dict]:
+    """
+    Returns every task the repository declares, hidden ones included and
+    global ones left out, keyed by its name, each carrying the tasks it
+    depends on, the `run` an inline task declares, and the file a file task
+    lives in.
+    """
+    listing = run(
+        ["mise", "tasks", "ls", "--hidden", "--json", "--local"],
+        capture_output = True,
+        check          = True,
+        text           = True
+    )
+    return {task["name"]: task for task in from_json(listing.stdout)}
 
 
 def locked() -> Iterator[str]:
@@ -312,9 +347,12 @@ def parity() -> Iterator[str]:
     followed by `License`, which is SPDX's full name for the MIT license the
     manifest declares.
 
-    The `required-version` uv reads from the manifest is compared with the
-    `uv` mise pins, so a machine running any other release stops at uv's
-    own error.
+    The manifest's `requires-python` is compared with the Python version
+    Prose targets, which Prose reads from its own table alone, with the
+    summarize script's own `requires-python`, and with the major and minor
+    of the `python` mise pins, which catches the interpreter moving above
+    the floor, since uv's `only-system` preference already stops a run on
+    one below it.
 
     The site's coverage provider is compared with `vitest`, because the
     provider's peer range is that exact version and Bun installs a mismatch
@@ -339,6 +377,7 @@ def parity() -> Iterator[str]:
     homepage = project["urls"]["Homepage"]
     cited    = safe_load(read("CITATION.cff"))
     notice   = read("LICENSE.md")
+    script   = read(".mise/tasks/gha/summarize.py")
 
     pairs = [
         (
@@ -349,6 +388,25 @@ def parity() -> Iterator[str]:
                 pattern = r"python\.svg.*?(\d+\.\d+)\+",
                 text    = landing
             ),
+            major_minor(project["requires-python"])
+        ),
+        (
+            "pyproject.toml target-version ↔ pyproject.toml requires-python",
+            manifest["tool"]["prose"]["target-version"],
+            major_minor(project["requires-python"])
+        ),
+        (
+            "gha/summarize.py requires-python ↔ pyproject.toml requires-python",
+            extract(
+                message = "the summarize task declares no requires-python",
+                pattern = r'requires-python\s*=\s*"([^"]+)"',
+                text    = script
+            ),
+            project["requires-python"]
+        ),
+        (
+            ".mise/config.toml python ↔ pyproject.toml requires-python",
+            major_minor(tools["python"]),
             major_minor(project["requires-python"])
         ),
         (
@@ -411,7 +469,7 @@ def parity() -> Iterator[str]:
             extract(
                 message = "the summarize task pins no jinja2 version",
                 pattern = r'jinja2==(\S+?)"',
-                text    = read(".mise/tasks/gha/summarize.py")
+                text    = script
             ),
             version("jinja2")
         ),
@@ -506,8 +564,7 @@ def provisions() -> Iterator[str]:
         ".mise/mise.lock",
         *findall(r"hashFiles\('([^']+)'\)", manifest)
     }
-    # PyYAML reads the bare key `on` as the boolean `True`, per YAML 1.1.
-    if unwatched := sorted(keyed - set(safe_load(read(warm))[True]["push"]["paths"])):
+    if unwatched := sorted(keyed - set(triggers(warm)["push"]["paths"])):
         yield annotation(
             file    = warm,
             message = f"the push filter omits files a cache key hashes: {unwatched}"
@@ -523,26 +580,10 @@ def read(path: str | Path) -> str:
 
 def renders() -> Iterator[str]:
     """
-    Yields the annotation `docs:render --check` prints for each page that
-    has drifted from the declaration it is rendered from. Where the task
-    fails without printing one, it yields an annotation carrying the last
-    line the task wrote to standard error, which is the exception beneath a
-    traceback, since a workflow command ends at its first newline. A missing
-    marker or a failed import is therefore never read as drift.
+    Yields what `drifted` reports for every region `docs:render` writes,
+    reading the regions from the task script in this process.
     """
-    rendering = run(
-        ["mise", "run", "docs:render", "--check"],
-        capture_output = True,
-        text           = True
-    )
-    if rendering.returncode:
-        raised = rendering.stderr.strip().splitlines()[-1:]
-        yield from [
-            line for line in rendering.stdout.splitlines() if line.startswith("::error")
-        ] or map(
-            annotation,
-            raised or ["docs:render --check failed and printed nothing"]
-        )
+    return drifted(run_path(".mise/tasks/docs/render.py")["regions"]())
 
 
 def report(findings: list[tuple]) -> Iterator[str]:
@@ -562,27 +603,15 @@ def rows() -> Iterator[str]:
     that no row runs, reading the rows of every job that carries a matrix in
     a workflow a pull request fires, so the local sweep and a pull request
     run the same checks however the rows are split across workflows.
-
-    The dependencies are read from the task's own `#MISE` frontmatter, which
-    is TOML once the marker is removed from each line.
     """
     ran = {
         row["command"].removeprefix("mise run ")
-        # PyYAML reads the bare key `on` as the boolean `True`, per YAML 1.1.
         for path, jobs in workflows().items()
-        if "pull_request" in safe_load(read(path))[True]
+        if "pull_request" in triggers(path)
         for job in jobs.values()
         for row in matrix(job)
     }
-    swept = set(
-        from_toml(
-            "\n".join(
-                line.removeprefix("#MISE ")
-                for line in read(".mise/tasks/repo/ci").splitlines()
-                if line.startswith("#MISE ")
-            )
-        )["depends"]
-    )
+    swept = set(listed()["repo:ci"]["depends"])
     yield from report(
         findings = [
             (ran - swept, "a row runs tasks repo:ci does not depend on"),
@@ -599,6 +628,23 @@ def saves(job: dict) -> bool:
     return any(step.get("with", {}).get("save") == "true" for step in job["steps"])
 
 
+def scripted(path: Path) -> Iterator[tuple[int, str]]:
+    """
+    Yields the number and the text of every line in `path` that a shell
+    runs, meaning its shebang and, where that shebang hands the file to
+    bash, each line of its body. A Python task's body is read by Python
+    rather than by a shell, so naming an invocation in its prose is not
+    making one.
+    """
+    lines = read(path).splitlines()
+    if not lines:
+        return
+
+    yield 1, lines[0]
+    if "bash" in lines[0]:
+        yield from enumerate(lines[1:], start=2)
+
+
 def serial(names: Sequence[str]) -> str:
     """
     Returns `names` joined the way English writes a list, two of them
@@ -609,6 +655,23 @@ def serial(names: Sequence[str]) -> str:
         return " and ".join(names)
 
     return f"{', '.join(names[:-1])}, and {names[-1]}"
+
+
+def steps() -> list[tuple[Path, dict]]:
+    """
+    Returns every step of every workflow job and every composite action,
+    each beside the path of the file declaring it.
+    """
+    return [
+        (path, step)
+        for path, jobs in workflows().items()
+        for job in jobs.values()
+        for step in job.get("steps", [])
+    ] + [
+        (path, step)
+        for path in manifests_at()
+        for step in safe_load(read(path))["runs"]["steps"]
+    ]
 
 
 def subsets(jobs: Iterable[dict]) -> set[str]:
@@ -661,28 +724,27 @@ def summaries() -> Iterator[str]:
 
 def syncs() -> Iterator[str]:
     """
-    Yields an annotation for every invocation `unsynced` reports, reading a
-    task's shebang, its body, and the `run` an inline task declares.
+    Yields an annotation for every invocation `unsynced` reports across the
+    tasks mise lists, reading a file task's shebang and body and the `run`
+    an inline task declares.
 
     The `hooks:hook` task is the one exemption, opening its `uv run` on
     `--no-sync` so a lockfile lagging its manifest never fails the hook, per
     `.claude/docs/ci.md`.
     """
-    declared = from_toml(read(".mise/config.toml")).get("tasks", {})
-    for name, spec in sorted(declared.items()):
-        if name != "hooks:hook":
-            for message in sorted(
-                set(filter(None, map(unsynced, spec.get("run", "").splitlines())))
-            ):
+    for name, task in sorted(listed().items()):
+        if task["file"]:
+            path = Path(task["file"]).relative_to(Path.cwd())
+            for number, line in scripted(path):
+                if message := unsynced(line):
+                    yield annotation(file=path, line=number, message=message)
+        elif name != "hooks:hook":
+            lines = "\n".join(task["run"]).splitlines()
+            for message in sorted(set(filter(None, map(unsynced, lines)))):
                 yield annotation(
-                    file    = ".mise/config.toml",
+                    file    = Path(task["source"]).relative_to(Path.cwd()),
                     message = f"the {name} task {message}"
                 )
-
-    for path in filter(Path.is_file, sorted(Path(".mise/tasks").rglob("*"))):
-        for number, line in enumerate(read(path).splitlines(), start=1):
-            if message := unsynced(line):
-                yield annotation(file=path, line=number, message=message)
 
 
 def tasks() -> Iterator[str]:
@@ -712,10 +774,21 @@ def tasks() -> Iterator[str]:
             print(f"::warning::{message}")
 
 
+def triggers(path: Path) -> dict:
+    """
+    Returns the events the workflow at `path` runs on, which PyYAML files
+    under the boolean `True`, since YAML 1.1 reads the bare key `on` as one.
+    """
+    return safe_load(read(path))[True]
+
+
 def unsynced(line: str) -> str | None:
     """
     Returns what `line` runs outside its lockfile, or `None` where it runs
     nothing these rules cover.
+
+    The line is read as bash, so an invocation behind a `&&`, a `||`, an
+    `exec`, a `mise x --`, or a substitution is one these rules match.
 
     A `uv run` opens its arguments on `--exact --locked`, which covers a run
     missing a flag and a run placing one after the command, where uv passes
@@ -732,52 +805,30 @@ def unsynced(line: str) -> str | None:
     and `bunx --no-install` runs the copy an earlier download left in bun's
     temporary directory.
     """
-    # Each bun rule also matches past a lead a shell runs a command behind.
-    lead  = r"(?:.*(?:&& |\|\| |; |\$\(|\bexec ))?"
-    rules = [
-        (
-            r"(?:#!/usr/bin/env -S )?uv run (?!--exact --locked\b).*",
-            "runs uv without --exact --locked as its first arguments"
-        ),
-        (
-            rf"{lead}bun install\b(?!.* --(?:frozen-lockfile|lockfile-only)\b).*",
-            "installs through bun without --frozen-lockfile or --lockfile-only"
-        ),
-        (
-            rf"{lead}bunx .*",
-            "runs a tool through bunx rather than from node_modules/.bin"
-        )
-    ]
-    # `fullmatch` keeps each match on an invocation rather than a mention.
-    return next(
-        (message for pattern, message in rules if fullmatch(pattern, line.strip())),
-        None
-    )
+    for args in invoked(line):
+        if args[:2] == ("uv", "run") and args[2:4] != ("--exact", "--locked"):
+            return "runs uv without --exact --locked as its first arguments"
+        if args[:2] == ("bun", "install") and LOCKED.isdisjoint(args):
+            return "installs through bun without --frozen-lockfile or --lockfile-only"
+        if args[:1] == ("bunx",):
+            return "runs a tool through bunx rather than from node_modules/.bin"
+
+    return None
 
 
 @cache
 def workflows() -> dict[Path, dict]:
     """
-    Returns the `jobs` mapping of every workflow, keyed by the path of the
-    file it was read from. The audit runs once and five checks read this, so
-    the parse is held rather than repeated for each of them.
+    Returns the `jobs` mapping of every workflow, under either spelling of
+    the YAML suffix GitHub runs, keyed by the path of the file it was read
+    from. The audit runs once and several checks read this, so the parse is
+    held rather than repeated for each of them.
     """
-    return {path: safe_load(read(path))["jobs"] for path in yamls(
-        root = Path(".github/workflows")
-    )}
-
-
-def yamls(root: Path) -> list[Path]:
-    """
-    Returns every YAML file under `root`, under either spelling of the
-    suffix, since a workflow may take one and the parity check has to read
-    the same set the gate check reads.
-    """
-    return sorted(
-        path
-        for path in root.rglob("*")
-        if path.is_file() and path.suffix in {".yaml", ".yml"}
-    )
+    return {
+        path: safe_load(read(path))["jobs"]
+        for path in sorted(Path(".github/workflows").iterdir())
+        if path.suffix in {".yaml", ".yml"}
+    }
 
 
 if __name__ == "__main__":

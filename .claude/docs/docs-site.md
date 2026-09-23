@@ -4,7 +4,7 @@ The repository's `docs/` folder is the public-facing site, and the class guidanc
 
 | **Path** | **Holds** |
 |---|---|
-| `docs/pages/index.md` | The front page, bare Markdown that reads whole on GitHub, which the site lays out as its home page with a hero and three story cards set from `lib/config/front-page.ts` |
+| `docs/pages/index.md` | The front page, bare Markdown that reads whole on GitHub, which the site lays out as its home page with a hero set from `lib/config/front-page.ts`, and whose Reading Order, The Data, and The Team the theme draws as a tide staff beside a plate, a card per input, and a benchmark disk |
 | `docs/pages/<section>/` | One directory per section the registry in `docs/.vitepress/lib/shared/registries.ts` declares, opening on an `index.md` overview, where the navigation bar and the sidebar both derive from that registry and each sidebar entry reads its label from the page's first heading |
 | `docs/pages/background/network.md` | Why a low-cost gauge's reading is unusable until its sensor's elevation has been surveyed, what that survey achieves, and what a satellite could change, drawn from the published account of Maine's network |
 | `docs/pages/sources/stations.md` | Where each part of the station catalog comes from, which service publishes it, the notices a rebuild reports, and what the table leaves open |
@@ -21,40 +21,57 @@ The repository's `docs/` folder is the public-facing site, and the class guidanc
 VitePress turns the folder into the published site, and the identity at `.claude/docs/visual-identity.md` reaches it through the theme rather than through anything a page carries, so a page reads the same on GitHub's file view as on the site.
 
 - A page reads well as bare Markdown, meaning no framework-specific frontmatter, no custom containers, and no component tags, and where a page needs a framework option (*a layout, a hidden sidebar*), the configuration sets it through VitePress's `transformPageData` hook, keyed on the page's path, rather than the page carrying it
-- The front page is the one page with a layout of its own. `withFrontPage` in `lib/config/front-page.ts` gives it the default theme's home layout, its hero, and its feature cards through `transformPageData`, and because the hero restates the page's opening, one rule in `theme/styles/base.css` hides what precedes the page's first section heading on the site alone. The build never checks a link the configuration sets, so `tests/config/front-page.test.ts` holds each hero and card link to a page that exists
+- The front page is the one page with a layout of its own. `withFrontPage` in `lib/config/front-page.ts` gives it the default theme's home layout and its hero through `transformPageData`, beside what the page's own sections read from the repository under `FRONT_KEY`, meaning the authors and the address `pyproject.toml` declares and the first commands `reproduce/clone.md` gives. Because the hero restates the page's opening, one rule in `theme/styles/openings.css` hides what precedes the page's first section heading on the site alone. The build never checks a link the configuration sets, so `tests/config/front-page.test.ts` holds each hero link to a page that exists
 - A sidebar entry takes its label from the page's first heading, which is also what VitePress reads for the page title, so a page names itself once
-- A section is a directory opening on an `index.md` overview and one entry in the `SECTIONS` registry, from which the navigation bar and the sidebar both derive, so adding a page to a section needs no configuration edit and adding a section needs one line
+- A section is a directory opening on an `index.md` overview and one entry in the `SECTIONS` registry, from which the navigation bar and the sidebar both derive, so adding a page to a section needs no configuration edit and adding a section needs one entry. The entry also carries the one kind of question the section answers and what it holds today, which the front page's reading order sets on its rung and its plate, while the page a section opens on is read off the sidebar, which already orders the section's pages
 - A link between pages is relative and names the `.md` file (*`sources/stations.md`, `../index.md`*), the one spelling GitHub's file view and VitePress both resolve, and an embedded asset takes a relative path opening on `./` or `../`, which VitePress requires
 - `docs/.vitepress/config.ts` stays a thin assembly of functions from `lib/`, each a pure function a test calls, and it reads the site's address and description out of `pyproject.toml` rather than restating them
 
 ### Marking a Page's Own Words
 
-Every rule `markdownRules` registers in `lib/markdown/rules.ts` runs over a page as VitePress renders it, so a page stays bare Markdown and every mark arrives at render time. Each one rewrites only a run of plain text, which leaves a code span, an image, an existing link's address, and a heading exactly as written, because a heading's words also reach the page's outline and its sidebar entry.
+Every rule `markdownRules` registers in `lib/markdown/rules.ts` runs over a page as VitePress renders it, so a page stays bare Markdown and every mark arrives at render time. A rule that marks a word rewrites only a run of plain text, which leaves a code span, an image, an existing link's address, and a heading exactly as written, because a heading's words also reach the page's outline and its sidebar entry.
 
 | **Rule** | **What It Does** | **Where It Stops** |
 |---|---|---|
 | `nameMark` | Marks *every* time a page writes the project's name in its own prose, in the brand color | *A heading, a code span, and the name inside a longer or hyphenated word* |
 | `glossaryMark` | Marks *the first* time a page writes a word the glossary carries, once per page per entry | *All of the above, plus a word already inside a link* |
-| `placeFigures` | Puts a page's drawing at the end of the section `lib/config/placements.ts` names it for | *A page naming no drawing, whereas a page naming a section it no longer has fails the build* |
+| `wholeMark` | Keeps a run that reads as one word on one line, meaning a measurement beside its unit, a name beside its number, and a hyphenated compound holding a number or joining two capitalized names, and runs after the others so a word the glossary explains is already a token of its own | *A heading and a code span* |
+| `placeFigures` | Puts each of a page's drawings at the end of the section `lib/config/placements.ts` names it for, or around that section's words where the drawing wraps them | *A page naming no drawing, whereas a page naming a section it no longer has fails the build* |
+| `embedDrawings` | Replaces each image a page embeds with the drawing that image names, so the site's own theme paints it | *An image that names no drawing, which stays the image the page wrote* |
 
 The words the site explains live in `lib/glossary/entries.ts`, one entry per word, each carrying a definition in plain language and every other spelling a page may use. An entry earns its place by being a word a reader meets on a page here rather than by being a term of the field, so one lands as the page that needs it lands. A definition is published prose, so it takes the conventions at `writing-style.md` like any other sentence, which the suite checks. Where the site has a page that treats the word at length, the entry names it and the reader is offered it.
 
 The pieces those rules share sit in `lib/markdown/tokens.ts`, meaning the pattern that matches a phrase standing on its own, the walk that skips a heading, and the split that rewrites a run of text around each match. A new rule is a short caller of those rather than another traversal.
 
+VitePress keeps one Markdown renderer per process and hands the first one built to every later caller, so the configuration reads through `rendering` in `lib/config/rendering.ts`, which releases the renderer with `disposeMdItInstance` before the site builds its own, both for the page headings the sidebar lists and for the setup page's first code block the front page shows. A test builds one through `tests/common/renderer.ts`, which releases the last one first. A renderer left in place is the one the build then renders every page through, which drops every rule `markdownRules` registers, whereas one released before its read settles stops the dev server, since Shiki finishes highlighting a code block after the render that asks for it, which is why `rendering` awaits the read and a code block renders through `renderAsync`.
+
 ### Placing a Drawing
 
-A drawing reaches a page from the theme rather than from the page's own Markdown, and it lands in one of two places, never above the page's first heading, because a reader meets a drawing having just read the prose that needs it.
+A drawing reaches a page by one of the routes below, never above the page's first heading, because a reader meets a drawing having just read the prose that needs it. Where the theme supplies the drawing, the page carries no mention of it at all. Where the page writes a plain Markdown image instead, the renderer replaces that image with the drawing itself, so the same page still shows the drawing on GitHub's file view.
 
 | **Place** | **Declared In** | **Drawn By** |
 |---|---|---|
-| Inside the section that explains it | `lib/config/placements.ts`, one entry naming the page, the section's own heading, and the drawing | *The `placeFigures` rule, which writes the tag the theme resolves* |
+| Inside the section that explains it | `PLACED` in `lib/config/placements.ts`, a list per page, each entry naming the section's own heading, the drawing, and whether the drawing wraps the section's own words | *The `placeFigures` rule, which writes the tag the theme resolves* |
 | Under the page's last words | `CLOSES` in `lib/config/openings.ts`, which `withClosing` reads onto the page's frontmatter | *The theme's `doc-after` slot* |
+| In place of the image the page embeds | `FIGURES` in `lib/config/figures.ts`, which pairs each committed file's name with the call that draws it | *The `embedDrawings` rule, which sets the drawing inside the page so the theme paints it* |
 
-A placement names its section by that section's own words, so renaming a heading either carries its drawing along or fails the build rather than leaving the drawing somewhere a reader no longer expects it.
+A placement names its section by that section's own words, so renaming a heading either carries its drawing along or fails the build rather than leaving the drawing somewhere a reader no longer expects it. A section ends at the next heading or at the studies the page cites, whichever comes first, and two drawings in one section follow each other in the order `PLACED` lists them. A drawing that wraps its section takes the section's words in as its own, which is how the inputs set their cards ahead of the words and the team sets its disk beside them, while the page itself still carries only its Markdown.
+
+| **Page** | **Section** | **Drawing** |
+|---|---|---|
+| `index.md` | Reading Order | *The tide staff, one rung per section, with the water rising to the rung a reader reaches for and a plate beside it* |
+| `index.md` | The Data | *A card per input with its marks and its access stamps, wrapping the section's words* |
+| `index.md` | The Team | *The benchmark disk beside the section's words* |
+| `background/network.md` | Distance and Survey | *The sum, then the survey's open wait beside the satellite's repeat* |
+| `background/network.md` | The Height From Orbit | *The measurement chain at an anchor and beside a survey's band* |
+| `methods/graph.md` | Declaring a Step | *The analysis graph* |
+| `sources/coverage.md` | The Two Filters | *The gauge map* |
 
 A drawing carries no width of its own and scales to the column it sits in, so a box and the type inside it grow together and the drawing lines up with the prose and the tables around it.
 
-A drawing a reader only looks at is written to `docs/pages/figures/` by `mise figures` and pinned by a snapshot, whereas one a reader reaches into is a component under `theme/components/` that draws itself in the browser, which is what the gauge map and the analysis graph each are, and no file is written for it. Both are named in `lib/config/openings.ts` and placed the same way, so a page never says which kind it carries.
+A drawing a reader only looks at is written to `docs/pages/figures/` by `mise figures` and pinned by a snapshot, whereas one a reader reaches into is a component under `theme/components/` that draws itself in the browser, which is what the gauge map and the analysis graph each are, and no file is written for it. The committed files are named in `FIGURES` in `lib/config/figures.ts` and the components in `OPENINGS` in `lib/shared/content-schemas.ts`, and both reach a page by the routes above, so a page never says which kind it carries.
+
+A change to a drawing is checked by looking at its render rather than at its diff, in both schemes and under the site's own toggle, since the numbers in a path show nothing a reader sees. Playwright's `colorScheme` emulation sets the operating system's preference and the `dark` class together, so a check of the toggle clicks the site's own switch against the operating system's setting rather than emulating a scheme.
 
 ### The Build’s Own Checks
 
@@ -70,16 +87,29 @@ The theme under `docs/.vitepress/theme/` extends the default theme and replaces 
 | `lib/shared/palette.json` | The same palette as `docs:render` writes it for the site, never edited by hand, which `repo:audit` holds to the declaration |
 | `lib/shared/stations.json` | Every gauge the catalog carries, written by `docs:render` for the map, never edited by hand |
 | `lib/shared/graph.json` | The analysis graph as `Graph.shape` describes it, written by `docs:render` for the drawing on the methods page, never edited by hand |
+| `lib/shared/records.json` | Each service record's fields beside the type each holds, written by `docs:render` from the same declarations as `reference/records.md` for the Reference plate on the front page, never edited by hand |
 | `lib/shared/palette.ts` | Imports that file and returns the palette as CSS custom properties named `--tm-<name>`, computing no color of its own, while `tests/shared/palette.test.ts` holds each ramp step's color to its recorded mix through culori's oklch interpolation |
-| `lib/config/stylesheets.ts` | Serves each generated stylesheet as a virtual module, the palette as `virtual:tidemark-palette.css` and the recorder's marks and motion as `virtual:tidemark-recorder.css`, so both join the hashed stylesheet rather than repeating in every page's head |
+| `lib/config/stylesheets.ts` | Serves each generated stylesheet as a virtual module through one Vite plugin, the palette as `virtual:tidemark-palette.css` and the drawings' one rule set with each scheme's colors as `virtual:tidemark-recorder.css`, so both join the hashed stylesheet rather than repeating in every page's head |
 | `theme/styles/tokens.css` | Sets the default theme's own `--vp-*` variables from the palette under both color schemes, which is the whole of the theming, since the default theme reads every color and face from those variables |
-| `theme/styles/base.css` | Sets headings in the display face at its one weight, because the default theme sets them at 600 and the browser would otherwise synthesize a bold the face does not have, and moves a code block's language label to its far corner in the mono face, since the default theme leaves it in the body face, which is a serif here |
-| `theme/index.ts` | Imports `vitepress/theme-without-fonts`, so the default theme's Inter files never ship, then the three faces from their Fontsource packages, and fills the `nav-bar-title-before` slot with `docs/assets/title.svg` under `alt="tidemark"` and the `home-hero-image` slot with `docs/assets/logo.svg` under an empty `alt`, since the monogram beside the hero is decoration |
+| `theme/styles/page.css` | Sets headings in the display face at its one weight, because the default theme sets them at 600 and the browser would otherwise synthesize a bold the face does not have, and moves a code block's language label to its far corner in the mono face, since the default theme leaves it in the body face, which is a serif here, beside the rules for tables, citations, and embedded drawings |
+| `theme/styles/*.css` | One sheet per component beside it, meaning the backdrop in `depths.css`, the front page's hero, strip, reading order, inputs, and team in `splash.css`, the openings, the cadence, and the anchor panels in `openings.css`, and the glossary card, the gauge map, and the analysis graph in `glossary.css`, `coast.css`, and `graph.css`, each imported by `theme/index.ts` in that order |
+| `theme/index.ts` | Imports `vitepress/theme-without-fonts`, so the default theme's Inter files never ship, then the three faces from their Fontsource packages, and fills the default layout's slots, meaning `nav-bar-title-before` with `docs/assets/logo.svg` and `home-hero-info-before` with `docs/assets/title.svg`, both under `alt="tidemark"`, `home-hero-before` with the backdrop, `home-hero-after` with the strip, and `doc-after` with a page's closing drawing |
+| `theme/card.ts` and `theme/motion.ts` | The two pieces the components share, meaning `Card`, which opens a card on the mark a reader reaches for, eases it in and out through the `tm-card` transition, closes it a beat after they leave, and seats it inside the window beside its mark and keeps it there as the page scrolls or the window resizes, and `useDriven`, which runs a drawing on the browser's clock from mounting to unmounting, pauses it while its plate is scrolled out of view, and holds the drawing still for as long as a reader has reduced motion on |
+| `theme/rising.ts` | `useRising`, which measures the reading order's staff as the page lays it out, rules it, and raises the water behind it to the rung a reader reaches for on the spring `RISE` sets, through `useDriven`, so the water runs only while the staff is on the screen and stands straight at the rung for a reader who prefers reduced motion |
+| `theme/components/` | One module per piece a page carries beyond its Markdown, each a component returning `h()`, meaning the backdrop, the strip and its key, the openings, the two ways with the sum and the cadence, the reading order, the inputs, the team, the anchor panels, the glossary card, the gauge map, and the analysis graph |
 
 - A ramp step is never written into a stylesheet as a literal `color-mix` toward black, because the build's CSS minifier folds that form into a different color than a browser computes, whereas a mix that carries a `var()` argument passes through untouched, so an alpha wash stays in CSS and a ramp step comes from the palette module
 - The two faces a page sets above the fold are preloaded through `transformHead`, which receives each asset already hashed and prefixed with the base path
 - Body-size text that reads `--vp-c-brand-1` takes Toronto on the light ground and Toronto Mid on the dark one, per `.claude/docs/visual-identity.md` → Brand Ramp, and `tests/shared/palette.test.ts` holds each pairing at the AA ratio
 - A Vue component lands only with a page that needs it, since each one enters the coverage the `🥽 Vitest` row measures
+
+### Stylesheet Form
+
+No formatter reads the sheets under `theme/styles/` either, so their form is kept by hand, as the TypeScript's is per `typescript-style.md`.
+
+- Consecutive declaration rows with no blank line between them pad each property so every colon lands one space past the longest in the group, with one space after it, whereas a declaration with no row beside it, such as the only one in a rule or one in a rule written on a single row, writes `prop: value` unpadded (*`.tm-opening { margin-bottom: 2.5rem; }`*)
+- A string value and an attribute selector's value take single quotes (*`[data-lit='1']`, `'Young Serif'`*), keeping double quotes only around a value that holds a `'`
+- Declarations stay in the order they are written, grouped by what they set rather than sorted, because a shorthand written after its longhand resets it, and rule blocks stay in theirs, because the later of two equally specific rules wins
 
 ## The Rules a Page Keeps
 
@@ -87,7 +117,8 @@ The theme under `docs/.vitepress/theme/` extends the default theme and replaces 
 - A page runs substantive prose under short headings, reaching for a table only where the content is a genuine lookup a reader compares row by row, a numbered list for a procedure, and a bullet list for an enumeration, and it states no fact twice in different words
 - A table spans the column it sits in, which the theme gives it by laying every table out as a block, so no column is sized to its own content and two tables on one page line up with each other. A two-row pairing is bullets rather than a table, per `writing-style.md` → Tables
 - A page addresses two readers at once, the stakeholder who wants the finding and a general reader who wants the story, so it opens on what the result means before it names the product, the datum, or the statistic that produced it
-- The sentence before an embedded figure names the task that regenerates it, so a reader can go from the picture to the command in one line, and a page never carries a result the repository cannot reproduce from a fresh clone
+- The sentence before a figure carrying a measured result names the task that regenerates it, so a reader can go from the picture to the command in one line, whereas a schematic says plainly that it draws no result, per `plotting.md` → Sharing the Drawings’ Voice
+- A page never carries a result the repository cannot reproduce from a fresh clone
 - A page answers questions about *Tidemark* alone, never teaching SWOT processing, geodesy, or the Python stack in general, so it names the product *Tidemark* reads, the correction it applies, and the reference it moves heights onto, and links the canonical documentation for anything a reader would learn from that documentation rather than from here
 - A page under `docs/` is cited from a PR body by its tracked path, which the lint leaves alone because `git ls-files` returns it
 

@@ -1,5 +1,4 @@
 {% extends "base.md.j2" %}
-{% block workflow %}Draft{% endblock %}
 {% block body %}
 {% set cut = needs.cut.outputs %}
 {% set release = "[*Tidemark* " ~ cut.version ~ "](" ~ cut.url ~ ")" %}

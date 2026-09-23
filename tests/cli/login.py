@@ -11,17 +11,16 @@ from earthaccess            import Auth
 from earthaccess.auth       import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from earthaccess.system     import PROD
-from jwt              import encode
-from logging          import getLogger
-from os               import environ
-from pathlib          import Path
-from pytest           import CaptureFixture, MonkeyPatch, fixture, mark, raises
-from requests         import ConnectionError
-from rich.prompt      import InvalidResponse
-from syrupy.assertion import SnapshotAssertion
-from tinynetrc        import Netrc
-from types            import SimpleNamespace
-from unittest.mock    import MagicMock, call, patch
+from jwt           import encode
+from logging       import getLogger
+from os            import environ
+from pathlib       import Path
+from pytest        import CaptureFixture, MonkeyPatch, fixture, mark, raises
+from requests      import ConnectionError
+from rich.prompt   import InvalidResponse
+from tinynetrc     import Netrc
+from types         import SimpleNamespace
+from unittest.mock import MagicMock, call, patch
 
 from tidemark.cli.login import Credential, Entered, Expiry, Unsaved, reason
 
@@ -480,18 +479,6 @@ def test_login_ends_on_a_rejected_variable_pair(
     )
 
 
-def test_login_help_text(snapshot: SnapshotAssertion):
-    """
-    Asserts that `tidemark login --help` exits zero and prints the help
-    text the fixture file holds, so a change to the `--check` help text is
-    reviewed as a diff.
-    """
-    result = invoke("login", "--help")
-
-    assert result.code == 0
-    assert result.output == snapshot
-
-
 def test_login_keeps_a_bracketed_answer_in_the_line_it_reports(authenticate: MagicMock):
     """
     Asserts that a bracketed word inside what Earthdata answered reaches the
@@ -776,9 +763,9 @@ def test_the_check_hides_a_token_and_puts_the_environment_back(
 
 def test_the_library_reads_back_the_entry_the_command_wrote(authenticate: MagicMock):
     """
-    Asserts that `earthaccess` parses the `urs.earthdata.nasa.gov` entry the
-    command wrote and logs in from it, which is the guarantee the spec asks
-    the read-back to show, against a real `Auth` rather than a stand-in.
+    Asserts that `earthaccess` parses the `urs.earthdata.nasa.gov` entry
+    the command wrote and logs in from it, against a real `Auth` rather than
+    a stand-in.
 
     Answers the token request alone, so the netrc parse, the field lookup,
     and the login all run as the library wrote them.

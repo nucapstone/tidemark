@@ -9,11 +9,11 @@ from pytest       import mark, param
 from hooks.paths    import Checkout
 from hooks.protocol import Verdict
 
-SKILLS  = sorted(path.parent.name for path in Checkout().skills.glob("*/SKILL.md"))
 OUTSIDE = [
     param("code-review", id="skill-from-outside-the-project"),
     param("../docs", id="name-leaving-the-skills-folder")
 ]
+SKILLS = sorted(path.parent.name for path in Checkout().skills.glob("*/SKILL.md"))
 
 
 def test_a_slash_command_name_keeps_its_leading_slash_out():

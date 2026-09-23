@@ -6,8 +6,8 @@ This file is the operational reference for *Tidemark*'s visual identity, holding
 
 | **Role** | **Face** | **Status** |
 |---|---|---|
-| Display and wordmark | Young Serif, picked over Gloock | Settled by the user on 2026-09-13 |
-| Body | Literata, which shares Young Serif's large x-height and low contrast at text weight and carries optical sizes and a weight axis, so heading and paragraph read as one family, picked over Gelasio after a look at Bitter | Settled by the user on 2026-09-13 |
+| Display and wordmark | Young Serif, picked over Gloock | Settled |
+| Body | Literata, which shares Young Serif's large x-height and low contrast at text weight and carries optical sizes and a weight axis, so heading and paragraph read as one family, picked over Gelasio after a look at Bitter | Settled |
 | Code | JetBrains Mono | Settled |
 | Figures | Literata for titles and axis labels, Avenir Next for tick values and legends, per `.claude/docs/plotting.md` | Settled |
 
@@ -38,7 +38,7 @@ The lead color is **Toronto**, a deep periwinkle blue, and the secondary is **Ca
 | `success` | `#8cc5a3` | Celadon | Cool complement, success state, tip callouts, the `🏝️ site` label |
 | `cool` | `#7db3e0` | Chambray | Cool accent, the `🛟 gauges` label, a second series color |
 | `violet` | `#8a80cb` | Ube | Below the primary, the `🐟 classroom` label, a figure series |
-| `teal` | `#4b8488` | Seacaller | GMRI's `#057871` kept in the deep register, the `⛴️ pipeline` label, a figure series, picked over Monte Carlo `#7ecfc0` on 2026-09-14 because the two pastels read as one beside Celadon |
+| `teal` | `#4b8488` | Seacaller | GMRI's `#057871` kept in the deep register, the `⛴️ pipeline` label, a figure series, picked over Monte Carlo `#7ecfc0` because the two pastels read as one beside Celadon |
 | `warning` | `#e8c840` | Eureka | Warning state |
 | `critical` | `#e8876f` | Apricot | Critical state |
 
@@ -63,7 +63,7 @@ The ramp is derived from Toronto so the brand stays a single hue across both mod
 | Toronto Mid | `color-mix(in oklch, #5069ad, white 27%)` |
 | Toronto Pale | `color-mix(in oklch, #5069ad, white 45%)` |
 
-Toronto is the brand color under both schemes, so the wordmark, buttons, badges, rules, and every other fill keep the same hex on Cararra and on the near black rather than swapping to a paler step. Body-size text is the one refinement, measured on 2026-09-19 against the **4.5:1** contrast that WCAG asks of text, where a fill needs only 3:1:
+Toronto is the brand color under both schemes, so the wordmark, buttons, badges, rules, and every other fill keep the same hex on Cararra and on the near black rather than swapping to a paler step. Body-size text is the one refinement, held to the **4.5:1** contrast that WCAG asks of text, where a fill needs only 3:1:
 
 | **Text** | **On Cararra** | **On Near Black** |
 |---|---|---|
@@ -72,7 +72,7 @@ Toronto is the brand color under both schemes, so the wordmark, buttons, badges,
 | Toronto Mid `#7c91c4` | 2.77 | 5.56 |
 | Toronto Pale `#9babd3` | 2.03 | 7.59 |
 
-A link therefore reads Toronto on the light ground with Deep as its hover, and Mid on the dark ground with Pale as its hover, which the site's suite holds in `docs/.vitepress/tests/shared/palette.test.ts`. The user settled this pairing on 2026-09-20, refining the earlier one, which read Toronto as the link under both schemes with Mid as the light hover. Every ground a page sets text on is declared in `palette.json` beside the ramp (*`ground-lift` for the light scheme's raised surfaces, `dark-lift` and `dark-sink` for the dark scheme's*), so the same suite holds a link at the ratio on each of them. Toronto Mid, with its OKLab chroma halved, which resolves to `#8792ac`, is the fill of the letters around the monogram in the title, where the monogram itself stays Toronto, so the mark reads as the anchor of the word on both grounds from one file with no scheme swap. The site wires the default theme's brand variables to this ramp.
+A link therefore reads Toronto on the light ground with Deep as its hover, and Mid on the dark ground with Pale as its hover, which the site's suite holds in `docs/.vitepress/tests/shared/palette.test.ts`. This pairing refines the earlier one, which read Toronto as the link under both schemes with Mid as the light hover. Every ground a page sets text on is declared in `palette.json` beside the ramp (*`ground-lift` for the light scheme's raised surfaces, `dark-lift` and `dark-sink` for the dark scheme's*), so the same suite holds a link at the ratio on each of them. Toronto Mid, with its OKLab chroma halved, which resolves to `#8792ac`, is the fill of the letters around the monogram in the title, where the monogram itself stays Toronto, so the mark reads as the anchor of the word on both grounds from one file with no scheme swap. The site wires the default theme's brand variables to this ramp.
 
 ### Label Colors
 
@@ -111,7 +111,7 @@ The sequence alternates cool and warm so adjacent slots stay distinct, and the s
 
 | **Surface** | **Text** |
 |---|---|
-| Tagline, picked by the user on 2026-09-14 from the twelve on the identity page | *Satellite altimetry against Maine's tide gauges.* |
+| Tagline, picked from the twelve on the identity page | *Satellite altimetry against Maine's tide gauges.* |
 | Byline, the repository description on GitHub | *Tests whether SWOT satellite altimetry can set a coastal tide gauge's elevation without a field survey, against Maine's gauge network.* |
 | Topics | `swot`, `altimetry`, `tide-gauge`, `sea-level`, `coastal-flooding`, `gulf-of-maine`, `geodesy`, `vertical-datum`, `remote-sensing`, `xarray`, `python` |
 
@@ -127,22 +127,26 @@ Every schematic drawing the site carries is in one style, named for the instrume
 
 | **Element** | **What It Means** |
 |---|---|
-| A rail at each edge, carrying a ladder of ticks at ten, fifty, and a hundred | *The tape the pen runs on, and the only scale a strip claims* |
-| The same ladder stood on end as a tide staff | *The one honest axis on a drawing of a coast, since a section has no time in it* |
-| One heavy continuous trace | *What an instrument records without pause, which on this project is the gauge* |
-| A thin full-height stroke with a dot at each rail | *One satellite pass, drawn as the pen touching down* |
-| A bar from the trace to an open ring | *A reading taken at that pass, and the gap between the two instruments* |
-| A solid dimension line with arrowheads | *A length that is measured* |
-| The same line dashed | *The unknown, which on this project is the sensor’s height* |
+| A dashed datum | *The zero every height is measured from, dashed because it is a reference surface rather than anything in the water or the ground* |
+| A ticked ladder stood on end as a tide staff | *The one honest axis on a drawing of a coast, since a section has no time in it* |
+| One heavy continuous trace | *The water's own surface, which is the only thing on a strip that never stops moving* |
+| A pair of pale wedges either side of a dotted track | *One satellite pass, where the wedges are the swaths it reads and the track is the altimeter covering the gap between them* |
+| A pale leg standing on the datum under a filled pin | *A reading a pass left at that place, held at the height it measured, where the pin marks where the pass met the water* |
+| A pair of beads running out along the surface both ways | *A reading being taken, which the water carries away from the place rather than a mark appearing on it* |
+| A cone fading out into the water | *What the gauge reads down through, drawn with no end a reader could mistake for a measurement* |
+| A dotted line with arrowheads, ruled beside the drawing | *A length called out rather than measured where it stands, which is how the pair at the gauge reads* |
+| A solid dimension line with arrowheads | *A length that is measured, which the sensor’s height is at an anchor, where an agency has already established it* |
+| The same line dashed | *The unknown, which on this project is the sensor’s height wherever no agency or survey has established it* |
+| A pale band about the top of a solid sensor’s height | *The band a survey is designed to hold that height inside, drawn at a schematic height rather than a measured one* |
+| A pale triangle over a dotted line | *A surveyed benchmark, which marks what the stakeholder supplies by hand* |
 | An open numbered disc on its own paper, with a leader | *A number the page’s own list explains, never a label the drawing carries* |
-| A nib at the end of a trace, with blank tape beyond it | *The work is unfinished, which is the honest state of every result here* |
 
 ### Rules the Drawings Keep
 
 - A drawing claims no result the pages disclaim, so nothing converges on an answer while `background/network.md` still says that nothing on the site claims one
 - No sentence sits inside a drawing, because a pass stroke crosses any label and no word survives a phone. A caption in HTML or the page’s own numbered list carries the words, and a legend swatch is the mark itself drawn at swatch size rather than a shape built again in CSS
-- Color carries one meaning each, in that the trace is Toronto, a satellite mark is Apricot, the measured and unknown lengths are Toronto Deep, the ground is Cashmere, and everything built by hand is the grid gray
-- An informative mark clears the 3:1 non-text ratio on both grounds, which is why the light scheme takes `apricot-ink` and `muted-ink` rather than the hues themselves, and the dark scheme takes `seacaller-lift`. `tests/shared/recorder.test.ts` holds each one
+- Color carries one meaning each, in that the water's trace is Toronto Deep on the light scheme and Toronto Mid on the dark, the water's height above the datum is Apricot, the gauge and the distance it reads down to the water are both Celadon, the sensor’s height the two add up to is Ube, whether or not anyone has established it, the datum and the shore are Cashmere, the moment a reading is taken is Seacaller, and everything built by hand is the grid gray on the light scheme and the light ground on the dark
+- An informative mark clears the 3:1 non-text ratio on both grounds, which is why the light scheme takes `apricot-ink`, `cashmere-ink`, `celadon-ink`, `muted-ink`, and `ube-ink` rather than the hues themselves, and the dark scheme takes `seacaller-lift` and `ube-lift`. `tests/shared/paint.test.ts` holds each one, and Toronto itself fails it on the dark plate at **2.97**, which is why the water keeps Toronto Mid there
 - No mark carries an opacity below one where a reader has to see it, since opacity is how a stroke quietly falls under the ratio
 
 ### Building a Drawing
@@ -151,23 +155,35 @@ The modules under `docs/.vitepress/lib/shared/` divide by concern, and a new dra
 
 | **Module** | **Holds** |
 |---|---|
-| `svg.ts` | The primitives, where `el` escapes every attribute and `fmt` rounds to a tenth, so a drawing is well formed and byte stable wherever it is built |
-| `paint.ts` | Every mark as one object, from which the rule set, the site’s themed sheet, a committed file’s own sheet, and a legend swatch are all derived, so a misspelt mark fails to compile |
-| `recorder.ts` | The plate, the strip, and the coast as option records, the geometry each one derives, and the builders every drawing shares |
-| `drawings.ts` | The four compositions, each one a short arrangement of those builders |
+| `svg.ts` | The primitives, where `el` rounds every number it writes to a tenth and escapes every attribute, so a drawing is well formed and byte stable wherever it is built |
+| `schemas.ts`, `strip-schemas.ts`, `front-schemas.ts`, `network-schemas.ts` | Every drawing’s tuning as a typed record the function drawing it receives, meaning the plate, the coast, the gauge, the chain, and the map, with the strip’s sea, its layout, and its timing in the second file, the front page’s thumbnail crops, benchmark disk, staff, and rising water in the third, and the cadence and the chain at an anchor and beside a survey in the fourth |
+| `paint.ts` | Every mark’s paint as one object beside the palette color each scheme gives each slot, from which the one rule set reading the slots as `--tr-` custom properties is built, so the site’s sheet and a committed file’s own sheet differ only in how they fill the slots, and a misspelled mark fails to compile. It also names the slot each length of `z = h + d` takes, which a page’s own letters read too, and lays a drawing on its paper under the one root, whether a page carries it or a committed file does |
+| `recorder.ts` | The plate every drawing sits on and the geometry the records derive, meaning where the passes stand, the water’s surface at a moment, one run of a still drawing’s water, the shore, the staff, and the reading order’s staff and the water rising behind it on its spring |
+| `marks.ts` | The marks the drawings share, meaning the satellite, the gauge on its pier, the cone it reads down through, the swaths, a dimension line, a numbered disc, and the swatches the strip’s key, the anchor panels, the inputs, and the cadence draw from them |
+| `drawings.ts` | The coast in section, the frame cut from it for each error, and the measurement chain, each a short arrangement of those marks handed to `paint.ts` as a `Drawing` record of its box, its label, and its marks, where the chain’s record says which lengths it carries and whether each is measured, so the same drawing stands at a gauge nobody has surveyed, at an anchor, and beside a survey |
+| `sketches.ts`, `disk.ts` | The thumbnails the front page’s reading order cuts from the drawings each section opens on, and the benchmark disk the team is stamped on, which nests the hero’s own wordmark from `docs/assets/title.svg` |
+| `strip.ts`, `hero.ts`, `frames.ts` | The splash strip, where `strip.ts` computes the frame at any moment, `hero.ts` writes the resting frame the page is served with, and `frames.ts` advances it on the browser’s clock |
+| `coast.ts`, `stations.ts` | The gauge map, projected through d3-geo, with the gauges at one place gathered under one pin |
+| `analysis.ts` and the modules beside it | The analysis graph, laid out, routed, and drawn from the steps `graph.json` lists |
+| `contours.ts` | The backdrop’s moving contour lines |
 
-- A coordinate follows from an option record rather than being typed in, so the passes space themselves from their count, each gap scatters by the golden angle, and a frame is a window expressed as a share of the plate it is cut from
-- A drawing the theme renders carries its marks inline, where the theme paints them and the site’s dark class reaches them, which is what the splash, the gauge map, and the analysis graph each do. Every other drawing is a committed file under `docs/pages/figures/`, written by `mise figures` and pinned by a snapshot, since a page is bare Markdown that has to read the same on GitHub
-- A committed file paints its own paper and its own dark scheme, because an image cannot read the site’s theme and WebKit ignores the site’s own toggle for one
+- A coordinate follows from a record rather than being typed in, so the passes space themselves from their count and each error’s frame is a window fitted around that source’s own marks at the one shape every frame shares
+- A dimension whose exact value changes nothing a reader sees takes a round number, since a figure such as 17.3 in a record reads as measured when it was only chosen
+- A drawing the theme renders carries its marks inline, where the theme paints them and the site’s dark class reaches them, which is what the splash, the gauge map, and the analysis graph each do. Every drawing a page names as a Markdown image reaches the reader the same way, through the rule that swaps that image for the marks themselves, and is also a committed file under `docs/pages/figures/`, written by `mise figures` and pinned by a snapshot, because the page stays bare Markdown that has to read the same on GitHub
+- A mark filled from a gradient takes that fill as an attribute beside the mark rather than from the rule set, and `svg.scoped` gives a drawing’s ids and every reference to them a suffix of its own, so two drawings on one page each fill from their own gradient, since a reference reaches the first element on the page carrying its id
+- A committed file still paints its own paper and its own rules for both schemes, because a browser reads an SVG inside an `<img>` element as a document of its own, which takes the desktop’s color setting rather than the `dark` class the site sets, and WebKit ignores the site’s own toggle for one
+
+## Settled Decisions
+
+- The repository's `docs/` stays plain Markdown written to publish as-is, which VitePress renders into the Pages site through the `site:build` task, and the palette above reaches the default theme through `docs/.vitepress/theme/styles/tokens.css`, per `.claude/docs/docs-site.md` → The Theme
+- The tagline is settled, and the glyph treatment and the standalone mark are settled by the monogram. The site loads the faces through their Fontsource packages in `docs/.vitepress/theme/index.ts`, leaving the wordmark's construction for the identity page's issue to record
+- The sand settled as Cashmere `#e3c3a3`, picked over Whiskey from the eight neighbors on the identity page, and the user then named it the secondary, so its token is `secondary` and Celadon's is `success`, with the README carrying no tagline beneath the title by the same decision
+- Celadon and Monte Carlo read as too close for the user, sitting 4 apart in OKLab, so Monte Carlo gave way to Seacaller `#4b8488`, which is Monte Carlo taken 28% toward black and 20° toward cyan and named Seacaller, one word at the user's ask, for the nearest entry in the color.pizza list, Sea Caller `#45868b` at a distance of 1.25, once the Name That Color match Smalt Blue read as flat, putting the pair 21 apart with Celadon untouched
+- The wordmark's letter color settled as Toronto Mid with its chroma halved, `#8792ac`, which is `CHROMA = 0.5` in `docs/identity/render.py` with `LETTERS` at 27% and `TURN` at 0, picked from the greens and grays on the identity page after the violet turns were dropped
+- The label set settled after two adversarial reviews and the user's notes, and its colors follow the order in Label Colors above, with `🧭 model` added later for the estimator work in Cashmere and `🌗 analysis` narrowed to the matchup, the error budget, and the figures
+- The marks settled with the user keeping the first pass except the shark on `🦈 Audit`, the mask on `🤿 Suite` and the testing header, the full moon on the releasing header, and the gate renamed `⚓ All Clear` in the workflow, the ruleset context, and every doc, with `gha:brief` renamed `gha:summarize` alongside them because a step summary is what both of its subcommands render
+- The site rows' marks settled with the user picking the boatbuilder's saw on `🪚 Build`, the sponge on `🧽 Lint`, the signal flag on `🚩 Types`, the goggles on `🥽 Vitest` beside the mask on `🤿 Suite`, the bailer on `🪣 Cruft`, and the anchor chain on `⛓️ Links` ahead of `⚓ All Clear`, after a first set of reef animals read as too tropical and a second set of general programming glyphs read as unrelated to the rows' names, and the backpack of `🎒 Setting Up` went to the two Kit jobs of `🌊 Warm` alongside them, since both install the toolchain
 
 ## Open Items
 
-- The repository's `docs/` stays plain Markdown written to publish as-is, which VitePress renders into the Pages site through the `site:build` task, and the palette above reaches the default theme through `docs/.vitepress/theme/styles/tokens.css`, per `.claude/docs/docs-site.md` → The Theme
-- The label-only hues, the wordmark's letter color `#8792ac`, and the fills inside the marks under `docs/assets/` are still literal copies that no check holds against `palette.json`, which the identity page's issue extends `repo:audit` to cover
-- The tagline settled on 2026-09-14, and the glyph treatment and the standalone mark are settled by the monogram, leaving the wordmark issue in the backlog to load the faces on the site and record the construction
-- The sand settled as Cashmere `#e3c3a3` on 2026-09-13, picked over Whiskey from the eight neighbors on the identity page, and the user named it the secondary on 2026-09-14, so its token is `secondary` and Celadon's is `success`, with the README carrying no tagline beneath the title by the same decision
-- Celadon and Monte Carlo read as too close for the user on 2026-09-13, sitting 4 apart in OKLab, so Monte Carlo gave way on 2026-09-14 to Seacaller `#4b8488`, which is Monte Carlo taken 28% toward black and 20° toward cyan and named Seacaller, one word at the user's ask, for the nearest entry in the color.pizza list, Sea Caller `#45868b` at a distance of 1.25, once the Name That Color match Smalt Blue read as flat, putting the pair 21 apart with Celadon untouched
-- The wordmark's letter color settled on 2026-09-14 as Toronto Mid with its chroma halved, `#8792ac`, which is `CHROMA = 0.5` in `docs/identity/render.py` with `LETTERS` at 27% and `TURN` at 0, picked from the greens and grays on the identity page after the violet turns were dropped
-- The label set settled on 2026-09-13 after two adversarial reviews and the user's notes, and its colors follow the order in Label Colors above, with `🧭 model` added on 2026-09-14 for the estimator work in Cashmere and `🌗 analysis` narrowed to the matchup, the error budget, and the figures
-- The marks settled on 2026-09-14, the user keeping the first pass except the shark on `🦈 Audit`, the mask on `🤿 Suite` and the testing header, the full moon on the releasing header, and the gate renamed `⚓ All Clear` in the workflow, the ruleset context, and every doc, with `gha:brief` renamed `gha:summarize` the same day because a step summary is what both of its subcommands render
-- The site rows' marks settled on 2026-09-20, the user picking the boatbuilder's saw on `🪚 Build`, the sponge on `🧽 Lint`, the signal flag on `🚩 Types`, the goggles on `🥽 Vitest` beside the mask on `🤿 Suite`, the bailer on `🪣 Cruft`, and the anchor chain on `⛓️ Links` ahead of `⚓ All Clear`, after a first set of reef animals read as too tropical and a second set of general programming glyphs read as unrelated to the rows' names, and the backpack of `🎒 Setting Up` went to the two Kit jobs of `🌊 Warm` the same day, since both install the toolchain
+The label-only hues, the wordmark's letter color `#8792ac`, and the fills inside the marks under `docs/assets/` are still literal copies that no check holds against `palette.json`, which the identity page's issue extends `repo:audit` to cover.

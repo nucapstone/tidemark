@@ -1,10 +1,10 @@
 """
-Runs the analysis steps that follow the fetch through Apache Hamilton. Each
-step is a Python function whose arguments name the earlier results it needs,
-and Hamilton reads those names to work out the order the steps run in.
-Hamilton calls each step a node, the steps together a graph, and the object
-that runs the graph a driver. `tidemark run` computes the steps, `tidemark
-cache` reports the results they have kept.
+Runs the analysis steps that follow the fetch through Apache Hamilton.
+Each step is a Python function whose arguments name the earlier results it
+needs, and Hamilton reads those names to work out the order the steps run
+in. Hamilton calls each step a node, the steps together a graph, and the
+object that runs the graph a driver. `tidemark run` computes the steps, and
+`tidemark cache` reports the results they have kept.
 
 Hamilton keeps each result under `.cache/hamilton/`, filed under a
 fingerprint of the code and inputs that produced it, so a rerun repeats
@@ -297,14 +297,14 @@ class Graph(BaseModel, extra="forbid"):
         """
         declared = self.declared
         wanted   = set(declared)
-        holding  = {variable.name: variable for variable in self.variables}
+        nodes    = {variable.name: variable for variable in self.variables}
 
         return [
             DeclaredStep(
-                kind  = kind_of(holding[name]),
+                kind  = kind_of(nodes[name]),
                 name  = name,
-                reads = tuple(sorted(set(reads_of(holding, name, wanted)))),
-                says  = summary_of(holding[name])
+                reads = tuple(sorted(set(reads_of(name, nodes, wanted)))),
+                says  = summary_of(nodes[name].documentation)
             )
             for name in sorted(declared)
         ]
@@ -413,9 +413,9 @@ def kind_of(variable: Variable) -> StepKind:
 
 
 def reads_of(
-    holding : Mapping[str, Variable],
-    name    : str,
-    wanted  : Collection[str]
+    name   : str,
+    nodes  : Mapping[str, Variable],
+    wanted : Collection[str]
 ) -> Iterator[str]:
     """
     Yields the steps `name` reads, following a dependency through the nodes
@@ -423,30 +423,28 @@ def reads_of(
     ask for.
 
     Args:
-        holding : Every node the graph declares, under its own name.
-        name    : The step whose dependencies to follow.
-        wanted  : The names a reader can ask for.
+        name   : The step whose dependencies to follow.
+        nodes  : Every node the graph declares, under its own name.
+        wanted : The names a reader can ask for.
     """
-    for dependency in holding[name].required_dependencies:
+    for dependency in nodes[name].required_dependencies:
         if dependency in wanted:
             yield dependency
-        elif dependency in holding:
-            yield from reads_of(holding, dependency, wanted)
+        elif dependency in nodes:
+            yield from reads_of(dependency, nodes, wanted)
 
 
-def summary_of(variable: Variable) -> str:
+def summary_of(docstring: str | None) -> str:
     """
-    Returns the opening paragraph of a step's docstring as one line, which
-    is what the site's drawing shows for it, and an empty string for a node
-    Hamilton generated and no author wrote a docstring for.
+    Returns the opening paragraph of `docstring` as one line without its
+    closing full stop, which is what the site's drawing shows for a step,
+    and an empty string where no author wrote one, as for a node Hamilton
+    generated.
 
     The split is on the blank line the formatter leaves after the summary
     rather than on a full stop, which an abbreviation inside the summary
     would otherwise cut the line at.
-
-    Args:
-        variable: The node Hamilton holds for the step.
     """
-    said = cleandoc(variable.documentation or "").partition("\n\n")[0]
+    said = cleandoc(docstring or "").partition("\n\n")[0]
 
     return " ".join(said.split()).removesuffix(".")

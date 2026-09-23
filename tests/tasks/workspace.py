@@ -8,17 +8,15 @@ Each case reads the shell body out of `.mise/config.toml` and runs it
 through `/bin/sh`, so a case cannot drift from the declaration it is about.
 """
 
-from common.hooks import ROOT
+from common.hooks import MISE
 from os           import environ
 from pathlib      import Path
 from pytest       import mark, param
 from shutil       import rmtree
 from subprocess   import CompletedProcess, run as spawn
-from tomllib      import loads as from_toml
 
-CONFIG = from_toml((ROOT / ".mise" / "config.toml").read_text(encoding="utf-8"))
-CHECK  = CONFIG["doctor"]["checks"]["workspace"]["run"]
-LINK   = CONFIG["tasks"]["workspace:link"]["run"]
+CHECK  = MISE["doctor"]["checks"]["workspace"]["run"]
+LINK   = MISE["tasks"]["workspace:link"]["run"]
 PIECES = ["hooks", "settings.json", "skills"]
 
 
@@ -126,9 +124,8 @@ def test_the_task_links_the_pieces_a_session_above_the_worktrees_reads(tmp_path:
 
 def test_the_task_repoints_an_entry_another_worktree_made(tmp_path: Path):
     """
-    Pins that a second run moves each link onto the checkout it ran in
-    rather than writing inside the link already there, so the task points
-    each link at the checkout it ran in.
+    Pins that a run from a second worktree moves each link onto that
+    worktree rather than writing inside the link the first run left there.
     """
     second = checkout("worktrees", tmp_path, slug="28-other")
 

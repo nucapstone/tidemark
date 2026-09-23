@@ -1,13 +1,9 @@
-import { existsSync }           from 'node:fs'
-import path                     from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { CLOSES }                     from '../../lib/config/openings.ts'
-import { SOURCES, besides, numbered } from '../../lib/config/sources.ts'
-import { FOCUSES }                    from '../../lib/shared/paint.ts'
-import { pagesDir }                   from '../../lib/shared/paths.ts'
-
-const pages = pagesDir(import.meta.url)
+import { CLOSES }           from '../../lib/config/openings.ts'
+import { SOURCES, besides } from '../../lib/config/sources.ts'
+import { FOCUSES }          from '../../lib/shared/paint.ts'
+import { PAGES, pageFile }  from '../common/pages.ts'
 
 describe('the four sources', () => {
   it('holds one for each source the drawing numbers', () => {
@@ -17,16 +13,16 @@ describe('the four sources', () => {
   // The number beside a page and the number on the figure are one fact, not two.
   it.each(FOCUSES)('numbers %s as the drawing numbers its own pip', focus => {
     const source = SOURCES.find(one => one.page.endsWith(`/${focus}`))!
-    expect(numbered(source)).toBe(FOCUSES.indexOf(focus) + 1)
+    expect(source.number).toBe(FOCUSES.indexOf(focus) + 1)
   })
 
-  it.each(SOURCES)('$title leads to a page the site builds', source => {
-    expect(existsSync(path.join(pages, `${source.page.replace(/^\//u, '')}.md`))).toBe(true)
+  it.each(SOURCES)('$title leads to a page the site builds, under the name its route reads', source => {
+    expect(PAGES).toContain(source.file)
+    expect(pageFile(source.page)).toBe(source.file)
   })
 
   it.each(SOURCES)('$title says what its source is in a full sentence', source => {
-    expect(source.says.trim().endsWith('.')).toBe(true)
-    expect(source.says).not.toMatch(/—|[a-z]; [a-z]/u)
+    expect(source.says).toBeHouseSentence()
   })
 
   it('closes each of those four pages on the rail that leads to the other three', () => {
@@ -34,12 +30,8 @@ describe('the four sources', () => {
     expect(closed).toStrictEqual(FOCUSES.map(focus => `related-work/${focus}.md`).toSorted())
   })
 
-  it.each(Object.keys(CLOSES))('%s is a page the site builds', page => {
-    expect(existsSync(path.join(pages, page))).toBe(true)
-  })
-
   it.each(Object.keys(CLOSES))('leaves %s off the rail it closes on, which a reader is already on', page => {
-    expect(besides(page).map(source => `${source.page.slice(1)}.md`)).not.toContain(page)
+    expect(besides(page).map(source => source.file)).not.toContain(page)
     expect(besides(page)).toHaveLength(SOURCES.length - 1)
   })
 

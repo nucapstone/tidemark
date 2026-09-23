@@ -1,0 +1,160 @@
+/* The analysis graph, as the steps the package declares. A step is a box, a run is a line
+   drawn from the color of the step it leaves into the color of the step it reaches, and
+   each run lays a short bar on the border it leaves from and the one it lands on. */
+.tm-dag-frame {
+  position      : relative;
+  border        : var(--tm-hairline);
+  border-radius : 8px;
+  background    : var(--vp-c-bg-alt);
+  padding       : 0.9rem 2.2rem 0.9rem 0.8rem;
+  width         : 100%;
+  box-sizing    : border-box;
+}
+
+.tm-dag-plate svg {
+  display : block;
+  width   : 100%;
+  height  : auto;
+}
+
+.tm-dag-box {
+  fill         : var(--vp-c-bg);
+  stroke       : var(--vp-c-divider);
+  stroke-width : 1.2;
+}
+
+.tm-dag-name {
+  font-family       : var(--vp-font-family-mono);
+  fill              : var(--vp-c-text-1);
+  dominant-baseline : central;
+}
+
+.tm-dag-run,
+.tm-dag-sill,
+.tm-dag-step { transition: opacity 200ms var(--tm-glide); }
+
+.tm-dag-run,
+.tm-dag-sill { fill: none; }
+
+.tm-dag-run {
+  stroke-width    : 3;
+  stroke-linecap  : round;
+  stroke-linejoin : round;
+  opacity         : 0.85;
+}
+
+.tm-dag-sill {
+  stroke-width   : 2.6;
+  stroke-linecap : butt;
+  opacity        : 0.9;
+}
+
+.tm-dag-reach {
+  fill   : transparent;
+  cursor : pointer;
+}
+
+.tm-dag[data-lit='1'] {
+  .tm-dag-step[data-near='0'] { opacity: 0.2; }
+
+  :is(.tm-dag-run, .tm-dag-sill)[data-near='0'] { opacity: 0.07; }
+
+  .tm-dag-run[data-near='1'] {
+    opacity          : 1;
+    stroke-dasharray : 7 5;
+    animation        : tm-dag-travel 900ms linear infinite;
+  }
+}
+
+@keyframes tm-dag-travel {
+  to { stroke-dashoffset: -24; }
+}
+
+.tm-dag-step {
+  &:focus-visible { outline: none; }
+
+  &:is([data-on='1'], :focus-visible) .tm-dag-box { stroke-width: 2; }
+
+  &[data-on='1'] .tm-dag-box { stroke: var(--vp-c-text-2); }
+
+  &:focus-visible .tm-dag-box { stroke: var(--vp-c-brand-1); }
+}
+
+.tm-dag-tint { stroke: none; }
+
+.tm-dag-waterline {
+  fill             : none;
+  stroke           : var(--vp-c-text-3);
+  stroke-width     : 1;
+  stroke-dasharray : 3 5;
+  opacity          : 0.6;
+}
+
+.tm-dag-key {
+  position       : absolute;
+  right          : 0.8rem;
+  bottom         : 0.8rem;
+  z-index        : 2;
+  display        : flex;
+  flex-direction : column;
+  align-items    : center;
+  gap            : 0.3rem;
+}
+
+.tm-dag-key-row {
+  position      : relative;
+  display       : flex;
+  align-items   : center;
+  padding       : 0.1rem;
+  border-radius : 9px;
+
+  &:focus-visible { outline: 2px solid var(--tm-dag-ink); }
+}
+
+.tm-dag-key-dot {
+  flex-shrink   : 0;
+  width         : 11px;
+  height        : 11px;
+  border-radius : 50%;
+  background    : var(--tm-dag-ink);
+}
+
+.tm-dag-key-ring {
+  width      : 13px;
+  height     : 13px;
+  border     : 3px solid var(--tm-dag-ink);
+  background : var(--vp-c-bg);
+}
+
+/* The name reaches over the drawing, so it carries its own ground to stay legible, and a
+   pointer passes through it to the step beneath, since the row's own dot opens it. */
+.tm-dag-key-name {
+  position                   : absolute;
+  right                      : calc(100% + 0.4rem);
+  top                        : 50%;
+  translate                  : 0 -50%;
+  border                     : var(--tm-hairline);
+  border-radius              : 5px;
+  background                 : var(--vp-c-bg);
+  padding                    : 0.16rem 0.4rem;
+  white-space                : nowrap;
+  color                      : var(--tm-dag-ink);
+  opacity                    : 0;
+  transform                  : translateX(5px);
+  transition-duration        : 180ms;
+  transition-property        : opacity, transform;
+  transition-timing-function : var(--tm-glide);
+  pointer-events             : none;
+}
+
+.tm-dag-key-row:is(:hover, :focus-visible) .tm-dag-key-name {
+  opacity   : 1;
+  transform : none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-dag-key-name,
+  .tm-dag-run,
+  .tm-dag-sill,
+  .tm-dag-step { transition-duration: 1ms; animation: none; }
+}
