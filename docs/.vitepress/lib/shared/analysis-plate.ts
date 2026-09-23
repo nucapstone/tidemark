@@ -1,8 +1,8 @@
-import * as runs     from './analysis-runs.ts'
-import { GRAPH }     from './analysis-schemas.ts'
-import * as analysis from './analysis.ts'
-import * as recorder from './recorder.ts'
-import * as svg      from './svg.ts'
+import * as runs       from './analysis-runs.ts'
+import type { Graph } from './analysis-schemas.ts'
+import * as analysis   from './analysis.ts'
+import * as recorder   from './recorder.ts'
+import * as svg        from './svg.ts'
 
 export const OVER = 'tm-dag-over'
 export const WASH = 'tm-dag-wash'
@@ -10,49 +10,73 @@ export const WASH = 'tm-dag-wash'
 const ends = (run: runs.Run): readonly [svg.Point, svg.Point] =>
   [run.points[0]!, run.points.at(-1)!]
 
-const haloed = (seat: analysis.Seat): Record<string, number> => ({
-  height : seat.h + GRAPH.lit.halo * 2,
-  width  : seat.w + GRAPH.lit.halo * 2,
-  x      : seat.left - GRAPH.lit.halo,
-  y      : seat.y - GRAPH.lit.halo
+const haloed = (seat: analysis.Seat, { lit }: Graph): Record<string, number> => ({
+  height : seat.h + lit.halo * 2,
+  width  : seat.w + lit.halo * 2,
+  x      : seat.left - lit.halo,
+  y      : seat.y - lit.halo
 })
 
 /**
  * A run's gradient, laid along the straight line between its two ends, so the
  * color at the arrival is the color of the step it reaches.
  */
-const gradient = (id: string, run: runs.Run, from: analysis.Mark, to: analysis.Mark): string => {
+function gradient(
+  id    : string,
+  run   : runs.Run,
+  from  : analysis.Mark,
+  to    : analysis.Mark,
+  graph : Graph
+): string {
   const [head, foot] = ends(run)
+  const [hold, turn] = graph.run.blend
   return svg.el('linearGradient', {
     gradientUnits : 'userSpaceOnUse',
-    id,
-    x1: head[0], x2: foot[0], y1: head[1], y2: foot[1]
-  }, ([[0, from], [GRAPH.run.blend[0], from], [GRAPH.run.blend[1], to], [1, to]] as const)
+    id            : id,
+    x1            : head[0],
+    x2            : foot[0],
+    y1            : head[1],
+    y2            : foot[1]
+  }, ([[0, from], [hold, from], [turn, to], [1, to]] as const)
     .map(([offset, mark]) => svg.el('stop', { offset, 'stop-color': analysis.ink(mark) })))
 }
 
 const gradientOf = (index: number): string => `tm-dag-g${index}`
-const sill = (at: Record<string, string>, [x, y]: svg.Point, mark: analysis.Mark): string =>
-  svg.el('path', {
+
+function sill(
+  at    : Record<string, string>,
+  end   : svg.Point,
+  mark  : analysis.Mark,
+  graph : Graph
+): string {
+  const [x, y] = end
+  const half   = graph.run.sill / 2
+  return svg.el('path', {
     ...at,
     class  : 'tm-dag-sill',
-    d      : `M${svg.xy([x - GRAPH.run.sill / 2, y])} h${GRAPH.run.sill}`,
+    d      : svg.level(y, x - half, x + half),
     stroke : analysis.ink(mark)
   })
+}
 
-const drawRuns = (drawn: readonly runs.Run[], mark: (name: string) => analysis.Mark): string[] =>
-  drawn.flatMap((run, index) => {
+function drawRuns(
+  drawn : readonly runs.Run[],
+  mark  : (name: string) => analysis.Mark,
+  graph : Graph
+): string[] {
+  return drawn.flatMap((run, index) => {
     const at = { 'data-from': run.from, 'data-to': run.to }
     return [
       svg.el('path', {
         ...at,
         class  : 'tm-dag-run',
-        d      : svg.eased(run.points, GRAPH.run.bend),
+        d      : svg.eased(run.points, graph.run.bend),
         stroke : `url(#${gradientOf(index)})`
       }),
-      ...ends(run).map((end, side) => sill(at, end, mark(side === 0 ? run.from : run.to)))
+      ...ends(run).map((end, side) => sill(at, end, mark(side === 0 ? run.from : run.to), graph))
     ]
   })
+}
 
 /**
  * Every step drawn, as its box, its name, its own sentence, and the area a
@@ -61,7 +85,8 @@ const drawRuns = (drawn: readonly runs.Run[], mark: (name: string) => analysis.M
  */
 const drawSteps = (plan: analysis.Laid): string[] =>
   plan.steps.map(step => {
-    const seat = plan.at.get(step.name)!
+    const seat    = plan.at.get(step.name)!
+    const { box } = plan.graph
     return svg.el('g', {
       class       : 'tm-dag-step',
       'data-near' : '1',
@@ -73,18 +98,18 @@ const drawSteps = (plan: analysis.Laid): string[] =>
       svg.el('rect', {
         class  : 'tm-dag-box',
         height : seat.h,
-        rx     : GRAPH.box.radius,
+        rx     : box.radius,
         width  : seat.w,
         x      : seat.left,
         y      : seat.y
       }),
       svg.words(step.name, {
         class       : 'tm-dag-name',
-        'font-size' : GRAPH.box.text,
-        x           : seat.left + GRAPH.box.pad,
+        'font-size' : box.text,
+        x           : seat.left + box.pad,
         y           : seat.y + seat.h / 2
       }),
-      svg.el('rect', { class: 'tm-dag-reach', ...haloed(seat) })
+      svg.el('rect', { class: 'tm-dag-reach', ...haloed(seat, plan.graph) })
     ])
   })
 
@@ -104,30 +129,26 @@ export function analysisGraph(plan: analysis.Laid = analysis.laid()): string {
 
   return recorder.plate(analysis.label(plan), [
     svg.el('defs', {}, drawn.map((run, index) =>
-      gradient(gradientOf(index), run, mark(run.from), mark(run.to)))),
+      gradient(gradientOf(index), run, mark(run.from), mark(run.to), plan.graph))),
     svg.el('g', { class: WASH }),
-    svg.el('g', {}, drawRuns(drawn, mark)),
+    svg.el('g', {}, drawRuns(drawn, mark, plan.graph)),
     svg.el('g', {}, drawSteps(plan)),
     svg.el('g', { class: OVER })
-  ], plan, 'tm-dag')
+  ], { mark: 'tm-dag', spec: plan })
 }
 
 /**
  * The tide a held step raises, as the wash laid under the drawing and the
- * waterline laid over it.
- *
- * Every step the held one descends from is washed warm and every step it ends
- * up in is washed cool, one wash per step rather than one per layer, so a step
- * standing in the same row as an ancestor is never tinted along with it. The
- * waterline runs in the margins beside the held step's own row, which keeps it
- * off the names it would otherwise cross.
+ * waterline laid over it. Each step the held one descends from is washed warm
+ * and each it ends up in cool, one wash per step, and the waterline runs in the
+ * margins beside the held row.
  *
  * Args:
  *   name : The step a reader is holding.
  *   plan : The laid-out graph.
  */
 export function tide(name: string, plan: analysis.Laid): { over: string, under: string } {
-  const { lit: { margin, mix, past, tint }, rows: { edge } } = GRAPH
+  const { lit: { margin, mix, past, tint }, rows: { edge } } = plan.graph
   const held  = plan.at.get(name)!
   const lit   = analysis.kin(name, plan.steps)
   const row   = plan.bands[held.depth]!.map(step => plan.at.get(step.name)!)
@@ -143,7 +164,7 @@ export function tide(name: string, plan: analysis.Laid): { over: string, under: 
       fill  : `color-mix(in oklch, ${analysis.ink(seat.depth < held.depth ? 'from' : 'into')} `
             + `${mix}%, var(--vp-c-bg-alt))`,
       rx    : tint,
-      ...haloed(seat)
+      ...haloed(seat, plan.graph)
     }))
     .join('')
 

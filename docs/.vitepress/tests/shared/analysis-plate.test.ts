@@ -1,49 +1,58 @@
 import { describe, expect, it } from 'vitest'
 
-import * as plate                         from '../../lib/shared/analysis-plate.ts'
-import { GRAPH }                          from '../../lib/shared/analysis-schemas.ts'
-import * as analysis                      from '../../lib/shared/analysis.ts'
-import { CHAIN, DANGLING, GRAPHS, seats } from '../common/graphs.ts'
+import * as plate    from '../../lib/shared/analysis-plate.ts'
+import { GRAPH }     from '../../lib/shared/analysis-schemas.ts'
+import * as analysis from '../../lib/shared/analysis.ts'
+import * as graphs   from '../common/graphs.ts'
+import * as markup   from '../common/markup.ts'
+
+const marked = (drawn: string, mark: string): markup.Held[] =>
+  markup.elementsIn(drawn).filter(one => markup.classesOf(one.node).includes(mark))
+
+const read = (held: readonly markup.Held[], named: string): (string | undefined)[] =>
+  held.map(one => markup.attributeOf(one.node, named))
 
 describe('the drawing itself', () => {
   it('draws a box and a reachable area for every step the package declares', () => {
     const drawn = plate.analysisGraph()
-    expect(drawn.match(/tm-dag-box/gu)).toHaveLength(analysis.STEPS.length)
-    expect(drawn.match(/tm-dag-reach/gu)).toHaveLength(analysis.STEPS.length)
+    expect(marked(drawn, 'tm-dag-box')).toHaveLength(analysis.STEPS.length)
+    expect(marked(drawn, 'tm-dag-reach')).toHaveLength(analysis.STEPS.length)
   })
 
   it('lays a bar on the border each run leaves from and the one it lands on', () => {
-    expect(plate.analysisGraph(analysis.laid(CHAIN)).match(/tm-dag-sill/gu))
-      .toHaveLength(analysis.edges(CHAIN).length * 2)
+    expect(marked(plate.analysisGraph(analysis.laid(graphs.CHAIN)), 'tm-dag-sill'))
+      .toHaveLength(analysis.edges(graphs.CHAIN).length * 2)
   })
 
   it('draws no run for a read the graph holds no step for, rather than failing', () => {
-    expect(plate.analysisGraph(analysis.laid(DANGLING)).match(/tm-dag-run/gu)).toHaveLength(1)
+    expect(marked(plate.analysisGraph(analysis.laid(graphs.DANGLING)), 'tm-dag-run')).toHaveLength(1)
   })
-
 })
 
 describe('the color a run is drawn in', () => {
   it('holds the leaving color until the run is nearly down, so the turn falls at the arrival', () => {
-    const stops = [...plate.analysisGraph(analysis.laid(CHAIN))
-      .matchAll(/offset="([\d.]+)" stop-color="([^"]+)"/gu)]
-    expect(stops.slice(0, 4).map(([, offset]) => Number(offset))).toEqual([0, 0.6, 0.9, 1])
-    expect(stops[0]![2]).toBe(stops[1]![2])
-    expect(stops[2]![2]).toBe(stops[3]![2])
+    const stops = markup.elementsIn(plate.analysisGraph(analysis.laid(graphs.CHAIN)))
+      .filter(one => one.node.tag === 'stop')
+      .slice(0, 4)
+    const color = read(stops, 'stop-color')
+    expect(read(stops, 'offset').map(Number)).toEqual([0, ...GRAPH.run.blend, 1])
+    expect(color[0]).toBe(color[1])
+    expect(color[2]).toBe(color[3])
   })
 
   it('never lets a run render as a filled shape, which a stroke-only path must not', () => {
-    expect(plate.analysisGraph()).not.toMatch(/class="tm-dag-run"[^>]*fill="(?!none)/u)
+    expect(read(marked(plate.analysisGraph(), 'tm-dag-run'), 'fill').filter(Boolean)).toEqual([])
   })
 
   it('carries the two groups the lighting writes into', () => {
     const drawn = plate.analysisGraph()
-    expect(drawn).toContain(`class="${plate.WASH}"`)
-    expect(drawn).toContain(`class="${plate.OVER}"`)
+    expect(marked(drawn, plate.WASH)).toHaveLength(1)
+    expect(marked(drawn, plate.OVER)).toHaveLength(1)
   })
 
   it('stands on the same plate every other drawing stands on', () => {
-    expect(plate.analysisGraph()).toContain('class="tr tm-dag"')
+    const [root] = markup.elementsIn(plate.analysisGraph())
+    expect(markup.classesOf(root!.node)).toEqual(['tr', 'tm-dag'])
   })
 
   it('draws a graph declaring no step without a length it could not measure', () => {
@@ -51,11 +60,11 @@ describe('the color a run is drawn in', () => {
   })
 
   it('carries no width of its own, so it scales to the column it sits in', () => {
-    expect(plate.analysisGraph(analysis.laid(CHAIN))).not.toContain('max-width')
+    expect(plate.analysisGraph(analysis.laid(graphs.CHAIN))).not.toContain('max-width')
   })
 
   it('takes each step’s own sentence, so the package supplies the words', () => {
-    expect(plate.analysisGraph(analysis.laid(CHAIN))).toContain('source: Returns the rows')
+    expect(plate.analysisGraph(analysis.laid(graphs.CHAIN))).toContain('source: Returns the rows')
   })
 
   it('titles a step the package wrote no sentence for with its name alone', () => {
@@ -64,40 +73,39 @@ describe('the color a run is drawn in', () => {
   })
 
   it('leaves every step reachable by keyboard, so a reader can hold one without a pointer', () => {
-    expect(plate.analysisGraph().match(/tabindex="0"/gu)).toHaveLength(analysis.STEPS.length)
+    expect(read(marked(plate.analysisGraph(), 'tm-dag-step'), 'tabindex'))
+      .toEqual(analysis.STEPS.map(() => '0'))
   })
 })
 
 describe('the tide a held step raises', () => {
   it('washes what it came from apart from what it ends up in', () => {
-    const { plan }  = seats()
+    const { plan }  = graphs.seats()
     const { under } = plate.tide('joined', plan)
     expect(under).toContain(analysis.ink('from'))
     expect(under).toContain(analysis.ink('into'))
   })
 
   it('washes one step at a time, so a step beside an ancestor is never tinted with it', () => {
-    const { plan }  = seats()
-    const { under } = plate.tide('left', plan)
-    const washed    = [...under.matchAll(/x="([\d.]+)"/gu)].map(([, x]) => Number(x))
-    const beside    = plan.at.get('right')!
-    expect(analysis.kin('left', CHAIN).has('right')).toBe(false)
+    const { plan } = graphs.seats()
+    const washed   = read(markup.elementsIn(plate.tide('left', plan).under), 'x').map(Number)
+    const beside   = plan.at.get('right')!
+    expect(analysis.kin('left', graphs.CHAIN).has('right')).toBe(false)
     expect(washed).not.toContainEqual(beside.left - GRAPH.lit.halo)
     expect(washed.length).toBeGreaterThan(0)
   })
 
   it('runs the waterline in the margins rather than across the row it marks', () => {
-    const { plan } = seats()
+    const { plan } = graphs.seats()
     const { over } = plate.tide('joined', plan)
-    expect(over).toContain('tm-dag-waterline')
+    expect(marked(over, 'tm-dag-waterline')).toHaveLength(1)
     expect(over).not.toContain(`H${plan.at.get('joined')!.x}`)
   })
 
-  it.each(GRAPHS)('keeps every wash inside the plate, on %s', (_, steps) => {
-    const { plan } = seats(steps)
+  it.each(graphs.GRAPHS)('keeps every wash inside the plate, on %s', (_, steps) => {
+    const { plan } = graphs.seats(steps)
     for (const step of steps) {
-      const { under } = plate.tide(step.name, plan)
-      for (const [, x] of under.matchAll(/x="(-?[\d.]+)"/gu)) {
+      for (const x of read(markup.elementsIn(plate.tide(step.name, plan).under), 'x')) {
         expect(Number(x)).toBeGreaterThanOrEqual(0)
       }
     }

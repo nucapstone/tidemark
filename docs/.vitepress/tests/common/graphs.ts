@@ -64,9 +64,10 @@ export const crossedBy = (
 ): analysis.Seat[] =>
   [...plan.at.values()].filter(seat => top < seat.y && seat.y < foot && seat.left < x && x < seat.right)
 
-export const seats = (
-  steps: analysis.Step[] = CHAIN
-): { plan: analysis.Laid, runs: Run[] } => {
+/** A graph of one step named `name` that reads nothing and says nothing. */
+export const lone = (name: string): analysis.Step[] => [{ kind: 'object', name, reads: [], says: '' }]
+
+export const seats = (steps: analysis.Step[] = CHAIN): { plan: analysis.Laid, runs: Run[] } => {
   const plan = analysis.laid(steps)
   return { plan, runs: routed(plan) }
 }

@@ -1,42 +1,10 @@
-import { GRAPH }            from './analysis-schemas.ts'
-import { closure }          from './closure.ts'
-import source               from './graph.json' with { type: 'json' }
-import { type Slot, token } from './paint.ts'
+import { type EdgeLabel, type GraphLabel, type NodeLabel, graphlib, layout } from '@dagrejs/dagre'
 
-/**
- * Which slot of the drawing vocabulary paints each mark, which is what makes
- * the colors come from the shared palette and follow the site's scheme without
- * this drawing keeping a palette of its own.
- *
- * The step kinds the package declares are the members other than the entry and
- * the two tides. The graph arrives as JSON, so the suite rather than the
- * compiler is what holds a kind the package adds to a slot that paints it.
- */
-export const SLOT = {
-  entry  : 'accent',
-  from   : 'solve',
-  into   : 'trace',
-  object : 'pulse',
-  table  : 'stand'
-} as const satisfies Readonly<Record<string, Slot>>
-
-export const STEPS = source as readonly Step[]
-
-/**
- * The two marks that name a direction rather than something a step returns,
- * which the key draws as a ring and which no step ever carries.
- */
-export const TIDES = ['from', 'into'] as const satisfies readonly Mark[]
-export type Mark = keyof typeof SLOT
-
-type StepKind = Exclude<Mark, 'entry' | (typeof TIDES)[number]>
-
-export interface Step {
-  kind  : StepKind
-  name  : string
-  reads : readonly string[]
-  says  : string
-}
+import { GRAPH, type Graph } from './analysis-schemas.ts'
+import { closure }           from './closure.ts'
+import source                from './graph.json' with { type: 'json' }
+import { type Slot, token }  from './paint.ts'
+import type { Point }        from './svg.ts'
 
 export interface Edge {
   from : string
@@ -44,11 +12,36 @@ export interface Edge {
 }
 
 /**
- * Where a step sits once the graph has been laid out, which `Laid` carries.
- * The two edges are set beside the center, because the routing, the drawing,
- * and the tide each measure from a border rather than from the middle, and
- * nothing moves one afterwards, so the two cannot drift from the center they
- * were set from.
+ * The graph once laid out, where `columns` holds the column each run spanning
+ * more than one layer descends, keyed by the run in `runs` it belongs to.
+ */
+export interface Laid {
+  at      : Map<string, Seat>
+  bands   : Step[][]
+  columns : ReadonlyMap<Edge, number>
+  graph   : Graph
+  height  : number
+  runs    : readonly Edge[]
+  steps   : readonly Step[]
+  width   : number
+}
+
+export type Mark = keyof typeof SLOT
+
+/**
+ * What dagre hands back, as where each step's box is centered, where each run
+ * spanning more than one layer descends, and how tall the layers stand.
+ */
+interface Plot {
+  center : (name: string) => Point
+  column : (run: Edge) => number
+  height : number
+}
+
+/**
+ * Where a step sits once the graph has been laid out. Both edges are set once
+ * beside the center, since the routing, the drawing, and the tide each measure
+ * from a border.
  */
 export interface Seat {
   readonly depth : number
@@ -60,13 +53,33 @@ export interface Seat {
   readonly y     : number
 }
 
-export interface Laid {
-  at     : Map<string, Seat>
-  bands  : Step[][]
-  height : number
-  steps  : readonly Step[]
-  width  : number
+export interface Step {
+  kind  : StepKind
+  name  : string
+  reads : readonly string[]
+  says  : string
 }
+
+type StepKind = Exclude<Mark, 'entry' | (typeof TIDES)[number]>
+
+/**
+ * Which slot of the drawing vocabulary paints each mark. The step kinds the
+ * package declares are the members other than the entry and the two tides, and
+ * the suite rather than the compiler holds each kind the package adds to a slot.
+ */
+export const SLOT = {
+  entry  : 'accent',
+  from   : 'solve',
+  into   : 'trace',
+  object : 'pulse',
+  table  : 'stand'
+} as const satisfies Readonly<Record<string, Slot>>
+export const STEPS = source as readonly Step[]
+/**
+ * The two marks that name a direction rather than something a step returns,
+ * which the key draws as a ring and which no step ever carries.
+ */
+export const TIDES = ['from', 'into'] as const satisfies readonly Mark[]
 
 export const by = (steps: readonly Step[], name: string): Step | undefined =>
   steps.find(step => step.name === name)
@@ -106,102 +119,107 @@ export const kinds = (steps: readonly Step[] = STEPS): Mark[] =>
 
 export const label = (plan: Laid): string =>
   `The ${plan.steps.length} steps of the analysis graph in ${plan.bands.length} layers, `
-  + `with ${edges(plan.steps).length} runs between them, `
+  + `with ${plan.runs.length} runs between them, `
   + 'each drawn from the step it leaves into the step it reaches'
 
 /**
- * Gives every step a seat on a plate sized to hold them.
+ * Gives every step a seat and every run spanning more than one layer a column,
+ * on a plate sized to hold them.
  *
- * The lane is made wide enough for the longest identifier the graph declares,
- * so the plate widens when a step with a longer name joins rather than the name
- * running into its own border. The plate is as tall as the layers make it, and
- * a graph declaring no step lays an empty plate rather than one measured from
- * nothing.
+ * Every box is as wide as the longest name the graph declares, and the plate
+ * holds every box and every column with `rows.edge` and half a gutter to spare,
+ * so a graph declaring no step lays a plate one box wide.
+ *
+ * Args:
+ *   steps : The steps to lay out, which default to the ones the package declares.
+ *   graph : How much room the boxes, the layers, and the runs are given.
  */
-export function laid(steps: readonly Step[] = STEPS): Laid {
-  const { box, rows } = GRAPH
-  const bands         = layered(steps)
-  const widest        = Math.max(1, ...bands.map(band => band.length))
+export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH): Laid {
+  const { box, rows } = graph
   const longest       = Math.max(1, ...steps.map(step => step.name.length))
   const w             = Math.ceil(longest * box.text * box.advance) + box.pad * 2
-  const lane          = w + box.gutter
-  const pitch         = box.height + rows.gap
-  const width         = widest * lane + rows.edge * 2
+  const runs          = edges(steps)
+  const plot          = plotted(steps, runs, w, graph)
+  const bands         = [...Map.groupBy(steps, step => plot.center(step.name)[1])]
+    .toSorted(([one], [two]) => one - two)
+    .map(([, band]) => band.toSorted((one, two) =>
+      plot.center(one.name)[0] - plot.center(two.name)[0]))
+  const depth         = new Map(bands.flatMap((band, index) =>
+    band.map(step => [step.name, index] as const)))
+  const down          = new Map(runs
+    .filter(one => depth.get(one.to)! > depth.get(one.from)! + 1)
+    .map(one => [one, plot.column(one)]))
+  const xs            = steps.map(step => plot.center(step.name)[0])
+  const across        = [0, w, ...xs.flatMap(x => [x - w / 2, x + w / 2]), ...down.values()]
+  const reach         = rows.edge + box.gutter / 2
+  const lo            = Math.min(...across) - reach
   const at            = new Map<string, Seat>()
 
-  bands.forEach((band, depth) => {
-    const start = (width - band.length * lane) / 2
-    band.forEach((step, place) => {
-      const x = Math.round(start + (place + 0.5) * lane)
-      at.set(step.name, {
-        depth,
-        h     : box.height,
-        left  : x - w / 2,
-        right : x + w / 2,
-        w,
-        x,
-        y     : rows.top + depth * pitch
-      })
+  bands.forEach((band, index) => band.forEach(step => {
+    const [x, y] = plot.center(step.name)
+    const middle = Math.round(x - lo)
+    at.set(step.name, {
+      depth : index,
+      h     : box.height,
+      left  : middle - w / 2,
+      right : middle + w / 2,
+      w     : w,
+      x     : middle,
+      y     : rows.top + y - box.height / 2
     })
-  })
+  }))
 
   return {
-    at,
-    bands,
-    height : rows.top * 2 + Math.max(1, bands.length) * pitch - rows.gap,
-    steps,
-    width
+    at      : at,
+    bands   : bands,
+    columns : new Map([...down].map(([one, x]) => [one, Math.round(x - lo)])),
+    graph   : graph,
+    height  : rows.top * 2 + Math.max(box.height, plot.height),
+    runs    : runs,
+    steps   : steps,
+    width   : Math.max(...across) + reach - lo
   }
 }
 
 /**
- * Sorts the steps into layers and into a place within each layer.
+ * Lays the steps out through dagre, which sorts them into layers, orders each
+ * layer to keep the runs from crossing, and stands each run spanning more than
+ * one layer on a column of its own, clear of every box it passes.
  *
- * A step sits one layer below the deepest step it reads, so the layer a step
- * lands in is read out of the declarations rather than assigned. Within a layer
- * the steps are ordered by the mean place of what they read, which keeps a run
- * from crossing the ones beside it more than it has to.
+ * Steps sharing a layer, the steps they read, and the steps reading them are
+ * laid out alike, so they take their spots in the order the package declares
+ * them, whichever order dagre left them in, and their runs trade with them.
  */
-export function layered(steps: readonly Step[] = STEPS): Step[][] {
-  const depth = new Map<string, number>()
+function plotted(steps: readonly Step[], runs: readonly Edge[], w: number, graph: Graph): Plot {
+  const { box, rows, run } = graph
+  const plot = new graphlib.Graph<GraphLabel, NodeLabel, EdgeLabel>()
+    .setGraph({ edgesep: run.apart, nodesep: box.gutter, ranksep: rows.gap })
 
-  const of = (name: string): number => {
-    const known = depth.get(name)
-    if (known !== undefined) return known
-    depth.set(name, 0)
-    const step = by(steps, name)
-    const deep = step && step.reads.length > 0 ? 1 + Math.max(...step.reads.map(of)) : 0
-    depth.set(name, deep)
-    return deep
+  steps.forEach(step => plot.setNode(step.name, { height: box.height, width: w }))
+  runs.forEach(one => plot.setEdge(one.from, one.to, { labelpos: 'c' }))
+  layout(plot)
+
+  const across = (name: string): number => plot.node(name).x!
+  const twin   = (step: Step): string => JSON.stringify([
+    plot.node(step.name).y,
+    runs.filter(one => one.to === step.name).map(one => one.from).toSorted(),
+    runs.filter(one => one.from === step.name).map(one => one.to)
+  ])
+  const spots  = new Map([...Map.groupBy(steps, twin).values()].flatMap(group => {
+    const held = group.map(step => step.name).toSorted((one, two) => across(one) - across(two))
+    return group.map((step, index) => [step.name, held[index]!] as const)
+  }))
+  const spot   = (name: string): string => spots.get(name)!
+
+  return {
+    center : name => [across(spot(name)), plot.node(spot(name)).y!],
+    column : one => plot.edge(spot(one.from), spot(one.to)).points![1]!.x,
+    height : plot.graph().height!
   }
-
-  steps.forEach(step => of(step.name))
-
-  const bands: Step[][] = []
-  steps.forEach(step => (bands[depth.get(step.name)!] ??= []).push(step))
-
-  const place = new Map<string, number>()
-
-  const pull = (step: Step): number => {
-    const above = step.reads.filter(read => place.has(read)).map(read => place.get(read)!)
-    return above.length > 0
-      ? above.reduce((sum, one) => sum + one, 0) / above.length
-      : Number.MAX_SAFE_INTEGER
-  }
-
-  return bands.map((band, index) => {
-    const row = index > 0 ? band.toSorted((one, two) => pull(one) - pull(two)) : band
-    row.forEach((step, seat) => place.set(step.name, seat))
-    return row
-  })
 }
 
 /**
- * The mark a step is painted in, which is its kind except where it reads no
- * other step.
- *
- * A step reading nothing is an entry, meaning the analysis gets that result
- * from outside itself, and `reads` already says so rather than the package
- * declaring the same fact twice.
+ * The mark a step is painted in, which is its kind, or `entry` where it reads
+ * no other step.
  */
 export const markOf = (step: Step): Mark => step.reads.length > 0 ? step.kind : 'entry'

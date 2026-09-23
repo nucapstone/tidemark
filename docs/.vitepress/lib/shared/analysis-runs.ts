@@ -1,34 +1,29 @@
-import { GRAPH, ROOM, type Room } from './analysis-schemas.ts'
-import * as analysis              from './analysis.ts'
-import * as svg                   from './svg.ts'
+import type { Edge, Laid } from './analysis.ts'
+import type { Point }      from './svg.ts'
 
 export interface Run {
   from   : string
-  points : svg.Point[]
+  points : Point[]
   to     : string
 }
 
-interface Column {
-  foot : number
-  top  : number
-  x    : number
-}
+type Side = 'in' | 'out'
 
-const met = (run: analysis.Edge, side: 'in' | 'out'): string => side === 'out' ? run.from : run.to
+const met = (run: Edge, side: Side): string => side === 'out' ? run.from : run.to
 
 /**
  * Where each run meets a step's border, spaced along it so two runs never
- * arrive on the same line, in the order of the steps at their other ends.
+ * arrive on the same line, in the order of where each heads from there, which
+ * is its column where it has one and the step at its other end where it has not.
  */
-function ported(
-  plan : analysis.Laid,
-  runs : readonly analysis.Edge[]
-): (run: analysis.Edge, side: 'in' | 'out') => number {
-  const seatOf = (name: string) => plan.at.get(name)!
-  const ranked = (side: 'in' | 'out', other: 'in' | 'out') => new Map(
-    [...Map.groupBy(runs, run => met(run, side))].map(([name, list]) =>
-      [name, list.toSorted((one, two) => seatOf(met(one, other)).x - seatOf(met(two, other)).x)] as const))
-  const order  = { in: ranked('in', 'out'), out: ranked('out', 'in') }
+function ported(plan: Laid): (run: Edge, side: Side) => number {
+  const seatOf  = (name: string) => plan.at.get(name)!
+  const heading = (run: Edge, side: Side): number =>
+    plan.columns.get(run) ?? seatOf(met(run, side === 'in' ? 'out' : 'in')).x
+  const ranked  = (side: Side) => new Map(
+    [...Map.groupBy(plan.runs, run => met(run, side))].map(([name, list]) =>
+      [name, list.toSorted((one, two) => heading(one, side) - heading(two, side))] as const))
+  const order   = { in: ranked('in'), out: ranked('out') }
 
   return (run, side) => {
     const seat = seatOf(met(run, side))
@@ -38,30 +33,37 @@ function ported(
 }
 
 /**
- * Gives every run the channel it turns in within its own gutter.
+ * Gives every run the channel it turns in within the gutter below its step.
  *
- * A channel is shared by any two runs whose horizontal reaches do not meet, so
- * a crowded gutter stays shallow rather than stacking one lane per run.
+ * A channel is shared by any two runs whose turns do not meet, so a crowded
+ * gutter stays shallow rather than stacking one lane per run. Runs take their
+ * channels in order of how far each heads from its step, furthest first, and
+ * each takes the highest channel free of every turn it would meet. A run
+ * heading straight down turns nowhere and takes none.
  */
-function channelled(
-  plan : analysis.Laid,
-  runs : readonly analysis.Edge[],
-  at   : ReturnType<typeof ported>
-): (run: analysis.Edge) => number {
-  const lane  = new Map<analysis.Edge, number>()
+function channelled(plan: Laid, at: ReturnType<typeof ported>): (run: Edge) => number {
+  const { rows, run: { apart, inset } } = plan.graph
+  const lane  = new Map<Edge, number>()
   const lanes = new Map<number, number>()
 
-  Map.groupBy(runs, run => plan.at.get(run.from)!.depth).forEach((list, depth) => {
+  Map.groupBy(plan.runs, run => plan.at.get(run.from)!.depth).forEach((list, depth) => {
     const held: { hi: number, lo: number }[][] = []
     list
       .map(run => {
-        const [one, two] = [at(run, 'out'), at(run, 'in')]
-        return { hi: Math.max(one, two), lo: Math.min(one, two), run }
+        const leave  = at(run, 'out')
+        const toward = plan.columns.get(run) ?? at(run, 'in')
+        return {
+          far : Math.abs(toward - plan.at.get(run.from)!.x),
+          hi  : Math.max(leave, toward),
+          lo  : Math.min(leave, toward),
+          run : run
+        }
       })
-      .toSorted((one, two) => one.lo - two.lo)
+      .filter(reach => reach.hi > reach.lo)
+      .toSorted((one, two) => two.far - one.far)
       .forEach(reach => {
         const free = held.findIndex(row =>
-          row.every(other => reach.lo > other.hi + GRAPH.run.apart || reach.hi < other.lo - GRAPH.run.apart))
+          row.every(other => reach.lo > other.hi + apart || reach.hi < other.lo - apart))
         const index = free < 0 ? held.push([]) - 1 : free
         held[index]!.push(reach)
         lane.set(reach.run, index)
@@ -70,126 +72,38 @@ function channelled(
   })
 
   return run => {
-    const from = plan.at.get(run.from)!
-    const room = GRAPH.rows.gap - GRAPH.run.inset * 2
-    return from.y + from.h + GRAPH.run.inset
-         + (lane.get(run)! + 1) * room / (lanes.get(from.depth)! + 1)
+    const from  = plan.at.get(run.from)!
+    const room  = rows.gap - inset * 2
+    const index = lane.get(run) ?? 0
+    return from.y + from.h + inset + (index + 1) * room / (lanes.get(from.depth)! + 1)
   }
 }
 
 /**
- * The stretches of plate left open once every blocked span has been merged
- * together, which is where a column may stand.
- *
- * Args:
- *   plan    : The laid-out graph, whose plate sets the two outer edges.
- *   blocked : Every span a column has to miss, in any order.
- *   least   : How wide a stretch has to be to hold a column at all.
+ * Routes every run from the step it leaves to the step it reaches, leaving at a
+ * port of its own, turning in a channel shared only with runs whose turns do
+ * not meet its own, and, across more than one layer, descending the column the
+ * layout stood it on.
  */
-function freeSpans(
-  plan    : analysis.Laid,
-  blocked : readonly [number, number][],
-  least   : number
-): [number, number][] {
-  const merged: [number, number][] = []
-  blocked.toSorted((one, two) => one[0] - two[0]).forEach(span => {
-    const last = merged.at(-1)
-    if (last && span[0] <= last[1]) last[1] = Math.max(last[1], span[1])
-    else merged.push([...span])
-  })
+export function routed(plan: Laid): Run[] {
+  const at      = ported(plan)
+  const channel = channelled(plan, at)
 
-  const free: [number, number][] = []
-  let edge = GRAPH.rows.edge
-  merged.forEach(span => {
-    if (span[0] - edge > least) free.push([edge, span[0]])
-    edge = Math.max(edge, span[1])
-  })
-  if (plan.width - GRAPH.rows.edge - edge > least) free.push([edge, plan.width - GRAPH.rows.edge])
-
-  return free
-}
-
-/**
- * Finds a column clear of every step a run would otherwise cross and of every
- * column already taken over the same stretch.
- *
- * Args:
- *   plan  : The laid-out graph, whose steps the column has to miss.
- *   taken : The columns already placed, which a new one keeps off.
- *   want  : Where the run would descend if nothing stood in the way.
- *   top   : Where the column begins.
- *   foot  : Where the column ends.
- *   room  : How much room the run is given.
- */
-function clear(
-  plan  : analysis.Laid,
-  taken : readonly Column[],
-  want  : number,
-  top   : number,
-  foot  : number,
-  room  : Room
-): number {
-  const boxes = [...plan.at.values()]
-
-  for (const pad of room.clear) {
-    const blocked: [number, number][] = boxes
-      .filter(seat => seat.y < foot - room.reach)
-      .filter(seat => seat.y + seat.h > top + room.reach)
-      .map(seat => [seat.left - pad, seat.right + pad])
-
-    const keep = Math.max(room.keep, pad - room.closer)
-    taken
-      .filter(held => top < held.foot - room.overlap)
-      .filter(held => held.top < foot - room.overlap)
-      .forEach(held => blocked.push([held.x - keep, held.x + keep]))
-
-    const best = freeSpans(plan, blocked, room.least)
-      .map(([lo, hi]) => svg.clamp(want, lo + room.reach, hi - room.reach))
-      .toSorted((one, two) => Math.abs(one - want) - Math.abs(two - want))
-      .at(0)
-
-    if (best !== undefined) return Math.round(best)
-  }
-
-  return want < plan.width / 2 ? GRAPH.rows.edge : plan.width - GRAPH.rows.edge
-}
-
-/**
- * Routes every run from the step it leaves to the step it reaches.
- *
- * A run leaves at a port of its own along its step's foot, turns in a channel
- * shared only with runs whose horizontal reach does not meet its own, and where
- * it spans more than one layer descends a column found clear of every step it
- * would otherwise cross. Nothing is positioned from coordinates written down,
- * so a step moving moves its runs with it.
- *
- * Args:
- *   plan : The laid-out graph.
- *   room : How much room each run is given while a column is found for it.
- */
-export function routed(plan: analysis.Laid, room: Room = ROOM): Run[] {
-  const runs    = analysis.edges(plan.steps)
-  const at      = ported(plan, runs)
-  const channel = channelled(plan, runs, at)
-  const taken: Column[] = []
-
-  return runs.map(run => {
-    const from = plan.at.get(run.from)!
-    const to   = plan.at.get(run.to)!
-    const x1   = at(run, 'out')
-    const x2   = at(run, 'in')
-    const turn = channel(run)
-    const points: svg.Point[] = [[x1, from.y + from.h], [x1, turn]]
-
-    if (to.depth === from.depth + 1) {
-      points.push([x2, turn], [x2, to.y])
-    } else {
-      const level = to.y - GRAPH.run.level
-      const down  = clear(plan, taken, (x1 + x2) / 2, turn, level, room)
-      taken.push({ foot: level, top: turn, x: down })
-      points.push([down, turn], [down, level], [x2, level], [x2, to.y])
+  return plan.runs.map(run => {
+    const from  = plan.at.get(run.from)!
+    const to    = plan.at.get(run.to)!
+    const x1    = at(run, 'out')
+    const x2    = at(run, 'in')
+    const turn  = channel(run)
+    const down  = plan.columns.get(run)
+    const level = to.y - plan.graph.run.level
+    const turns: Point[] = down === undefined
+      ? [[x2, turn]]
+      : [[down, turn], [down, level], [x2, level]]
+    return {
+      from   : run.from,
+      points : [[x1, from.y + from.h], [x1, turn], ...turns, [x2, to.y]],
+      to     : run.to
     }
-
-    return { from: run.from, points, to: run.to }
   })
 }
