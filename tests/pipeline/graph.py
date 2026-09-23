@@ -433,7 +433,7 @@ def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
     """
     Asserts the steps come back sorted by name rather than in the order
     Hamilton holds its nodes, which a release of Hamilton is free to change
-    and which decides where the site seats the first layer.
+    and which sets where the site seats the first layer.
     """
     shape = Graph.over(config, STAGES).shape
 

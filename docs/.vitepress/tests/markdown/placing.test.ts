@@ -51,7 +51,7 @@ describe('placing a drawing inside the section it belongs to', () => {
     expect(drawnAt(tokens)).toBe(tokens.length - 1)
   })
 
-  it('leaves a page that asks for no drawing exactly as the renderer handed it over', () => {
+  it('leaves a page that names no drawing exactly as the renderer handed it over', () => {
     expect(drawnAt(parsed('reproduce/clone.md', placement.after))).toBe(-1)
   })
 

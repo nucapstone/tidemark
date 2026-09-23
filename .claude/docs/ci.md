@@ -36,7 +36,7 @@ The CI rows, each a `mise run` of one task:
 - The `⛓️ Links` row runs with no network, so its verdict depends on the change under review rather than on whether another site is up that day. An external address is therefore checked by no row, except that a link to the site's own homepage in the README or in CONTRIBUTING is mapped onto the built site and checked there. `ONLINE=1 mise links` checks every one by hand, through a variable rather than a forwarded flag, because lychee refuses `--offline` given twice and the task already passes it
 - The rows and `repo:ci` list the same tasks in two homes, which the audit's `rows` check holds in step
 - `site:lint` and `site:coverage` take no alias, since `mise check` and `mise coverage` already name the package's, so each surfaces as `mise run site:<verb>`, per `.claude/docs/taxonomy.md` → Mise Tasks
-- A lint finding from the `🪻 Prose` row is fixed in the source or held out with a `# prose: skip` trailing the construct where its shape carries meaning the tool cannot see, per `.claude/docs/python-style.md`
+- A lint finding from the `🪻 Prose` row is fixed in the source or held out with a `# prose: skip` trailing the construct where its shape carries meaning the tool cannot detect, per `.claude/docs/python-style.md`
 
 ### The Audit Row's Checks
 

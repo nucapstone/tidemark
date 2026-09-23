@@ -92,14 +92,13 @@ def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
 @fixture(autouse=True)
 def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     """
-    Clears every shell variable `CLEARED` names, any of which would let
-    the machine running the suite change a result. A console reads some
-    of them before it decides whether to print color and how wide the
-    terminal is, some hold a NASA Earthdata login, `GITHUB_OUTPUT` and
-    `GITHUB_STEP_SUMMARY` name the files a GitHub Actions runner collects
-    a step's outputs and a run's summary page from, and the rest name the
-    directories where a tool keeps its configuration, data, and state, which
-    the XDG convention defines.
+    Clears every shell variable `CLEARED` names, any of which would let the
+    machine running the suite change a result. Some of them set whether a
+    console prints color and how wide it lays out a line, some hold a NASA
+    Earthdata login, `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY` name the
+    files a GitHub Actions runner collects a step's outputs and a run's
+    summary page from, and the rest name the directories where a tool keeps
+    its configuration, data, and state, which the XDG convention defines.
 
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
     from choosing a color system, then points `HOME` and `HOOKS_STATE_DIR`

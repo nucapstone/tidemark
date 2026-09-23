@@ -788,7 +788,7 @@ def unsynced(line: str) -> str | None:
     nothing these rules cover.
 
     The line is read as bash, so an invocation behind a `&&`, a `||`, an
-    `exec`, a `mise x --`, or a substitution is one these rules see.
+    `exec`, a `mise x --`, or a substitution is one these rules match.
 
     A `uv run` opens its arguments on `--exact --locked`, which covers a run
     missing a flag and a run placing one after the command, where uv passes

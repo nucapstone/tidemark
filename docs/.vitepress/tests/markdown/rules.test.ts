@@ -19,7 +19,7 @@ describe('the rules the site adds, against a page the site ships', () => {
   })
 
   it.each(['../figures/error_gauge.svg', '/tidemark/assets/error_gauge.B-zK8eyx.svg'])(
-    'knows a drawing loaded as an image from %s',
+    'detects a drawing loaded as an image from %s',
     source => {
       expect(markup.elementsIn(`<img src="${source}">`).filter(markup.figured)).toHaveLength(1)
     }

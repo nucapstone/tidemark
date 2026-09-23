@@ -365,8 +365,8 @@ def test_the_routing_script_reads_a_cwd_carrying_a_comma_or_a_brace(
 def test_the_routing_script_runs_as_a_posix_shell_script():
     """
     Pins the shebang and the executable bit the settings command depends on,
-    since Claude Code runs the script by path and the script runs before it
-    knows which checkout provisions an interpreter.
+    since Claude Code runs the script by path and the script runs before the
+    checkout that provisions an interpreter is known.
     """
     assert (
         SCRIPT.read_text().splitlines()[0],

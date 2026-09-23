@@ -23,7 +23,7 @@ The `🪻 Prose` row fails on either nonzero code, so a lint finding is decided 
 
 ### Skip Markers
 
-Mark the construct in place rather than loosening the rule globally, and reach for the marker only when the ordering or shape carries meaning the tool cannot see:
+Mark the construct in place rather than loosening the rule globally, and reach for the marker only when the ordering or shape carries meaning the tool cannot detect:
 
 ```python
 STATIONS = [  # prose: skip

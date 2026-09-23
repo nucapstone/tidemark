@@ -39,7 +39,7 @@ What remains after formatting is a lint finding, since a lint rule never rewrite
 - `bare-imports` is taken by naming the symbols the module uses in a `from` import
 - `line-overflow` on a line no reshape brings within budget is fixed in the line's content, usually a string or a URL moved to a variable
 
-When ordering carries meaning the tool cannot see, mark the construct with a `# prose: skip` trailing its opening line rather than loosening the rule globally.
+When ordering carries meaning the tool cannot detect, mark the construct with a `# prose: skip` trailing its opening line rather than loosening the rule globally.
 
 ## Step 4: Review the Judgment Calls
 

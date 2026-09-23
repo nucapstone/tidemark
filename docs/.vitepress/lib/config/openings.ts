@@ -7,7 +7,7 @@ export const CLOSING_KEY = 'closing'
 /**
  * Which page closes on which drawing, read from the error sources themselves. A
  * drawing either closes a page or sits in a section, which
- * `lib/config/placements.ts` decides.
+ * `lib/config/placements.ts` sets out.
  */
 export const CLOSES: Readonly<Record<string, Opening>> = Object.fromEntries(
   SOURCES.map(source => [source.file, 'sources'])

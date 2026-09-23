@@ -31,7 +31,7 @@ const startsAt = (line: readonly Point[]): number => line[0]![1]
 
 /**
  * The page's own window, with every frame it is asked for held back until a
- * test runs it, so a test decides when time passes. Each drive lets go of the
+ * test runs it, so a test sets when time passes. Each drive lets go of the
  * window once its test ends, so no listener outlives the test that added it.
  */
 function viewing(write: (travel: number, roll: number) => void = () => {}): {

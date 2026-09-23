@@ -46,7 +46,7 @@ A CLI test pins what *Tidemark* defines on the command, meaning the help text it
 
 ### The Shared Fixtures
 
-Each fixture below lives in `tests/conftest.py`, and the autouse `environment` fixture clears the shell variables a console reads before it decides whether to print color, the ones holding a NASA Earthdata login, the files a GitHub Actions runner collects a step's outputs and a run's summary page from, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns.
+Each fixture below lives in `tests/conftest.py`, and the autouse `environment` fixture clears the shell variables that set whether a console prints color, the ones holding a NASA Earthdata login, the files a GitHub Actions runner collects a step's outputs and a run's summary page from, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns.
 
 | **Fixture** | **Returns** |
 |---|---|

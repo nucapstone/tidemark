@@ -4,7 +4,7 @@ repository and in the untracked trees beside it, through `Edit` and `Write`
 alike and through `NotebookEdit`.
 
 Each case names a path relative to the `checkout` fixture rather than
-building its own root, so one fixture decides what the hooks resolve against
+building its own root, so one fixture sets what the hooks resolve against
 and a case states only the place it is about.
 """
 

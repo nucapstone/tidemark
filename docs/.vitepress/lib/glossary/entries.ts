@@ -60,7 +60,7 @@ export const GLOSSARY: Record<string, Entry> = {
   estuary: {
     aliases    : ['estuaries', 'estuarine'],
     definition : 'Where a river meets the sea and the water is part fresh and part salt. A gauge '
-               + 'at the head of one sees a different tide from a gauge on the open coast, which '
+               + 'at the head of one records a different tide from a gauge on the open coast, which '
                + 'is why the comparison is run across both.',
     href       : pageRoute('related-work', 'water')
   },
@@ -89,7 +89,7 @@ export const GLOSSARY: Record<string, Entry> = {
   granule: {
     aliases    : ['granules'],
     definition : 'One file of a mission archive, covering one stretch of one pass over one window '
-               + 'of time. A fetch asks for the granules that cover a place and a period rather '
+               + 'of time. A fetch requests the granules that cover a place and a period rather '
                + 'than for a whole archive.'
   },
 
