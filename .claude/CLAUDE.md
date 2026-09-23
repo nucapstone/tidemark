@@ -445,11 +445,13 @@ Every cache sits under `.cache/<tool>/`, which `.gitignore` excludes:
 | Coverage data | `.cache/coverage/data` | `[tool.coverage.run].data_file` |
 | The formatter | `.cache/prose` | `PROSE_CACHE_DIR` in the `[env]` block |
 | Bytecode | `.cache/pycache` | `PYTHONPYCACHEPREFIX` in the `[env]` block |
+| Node's compiled modules | `.cache/node` | `NODE_COMPILE_CACHE` in the `[env]` block |
 | Hypothesis | `.cache/hypothesis` | `HYPOTHESIS_STORAGE_DIRECTORY` in the `[env]` block |
 | The advisory ledger | `.cache/ledger` | `HOOKS_STATE_DIR` in the `[env]` block |
 | Bun's packages | `.cache/bun` | `[install.cache].dir` in `docs/bunfig.toml` |
 | VitePress | `.cache/vitepress` | `cacheDir` in `docs/.vitepress/config.ts` |
 | Vitest | `.cache/vitest` | `cacheDir` in `docs/.vitepress/vitest.config.ts` |
+| tsc's build info | `.cache/tsc` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
 | The site's coverage reports | `.cache/coverage/site` | `coverage.reportsDirectory` in `docs/.vitepress/vitest.config.ts` |
 
 The development loop is exposed as mise tasks, each an executable file under `.mise/tasks/<group>/<name>` that mise auto-discovers and `mise tasks` lists. Run every operation through its task, passing any further arguments after the task name with a leading `--` optional (*`mise test tests/cache.py -k prepare`, `mise test -- --snapshot-update`, `mise format -- --diff`*), rather than calling `uv run`, `pytest`, or `prose` directly. Each task pins its flags against the toolset `.mise/config.toml` provisions, and the `[env]` block there applies only under mise, so a bare `uv run pytest` leaves `.hypothesis/` and `__pycache__/` in the tree and runs without `UV_LOCKED`, the variable that makes every `uv run` and `uv sync` refuse a `uv.lock` lagging its manifest rather than rewrite it. The `[tool.uv]` table in `pyproject.toml` applies with or without mise, so a bare `uv sync` stops at uv's own error where the shell's uv is another release or no Python 3.14 is on the path, rather than building the environment on an interpreter uv downloads. A one-off command with no task behind it therefore runs through `mise x --` (*`mise x -- uv run --locked python -c "..."`*) to take the same environment.

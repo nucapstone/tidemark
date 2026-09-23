@@ -6,5 +6,5 @@
 
 node_modules/.bin/vitest run \
   --config .vitepress/vitest.config.ts \
-  --update \
+  --update=all \
   .vitepress/tests/shared/figures.test.ts

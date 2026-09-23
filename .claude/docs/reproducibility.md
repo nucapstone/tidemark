@@ -113,12 +113,14 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | coverage | `.cache/coverage/data` | `[tool.coverage.run].data_file` |
 | The formatter | `.cache/prose/` | `PROSE_CACHE_DIR` in the mise `[env]` block |
 | The interpreter's bytecode | `.cache/pycache/` | `PYTHONPYCACHEPREFIX` in the mise `[env]` block |
+| Node's compiled modules | `.cache/node/` | `NODE_COMPILE_CACHE` in the mise `[env]` block |
 | Hypothesis | `.cache/hypothesis/` | `HYPOTHESIS_STORAGE_DIRECTORY` in the mise `[env]` block |
 | Hamilton | `.cache/hamilton/` | The driver's `with_cache` path in `tidemark.pipeline` |
 | The advisory ledger | `.cache/ledger/` | `HOOKS_STATE_DIR` in the mise `[env]` block |
 | Bun's packages | `.cache/bun/` | `[install.cache].dir` in `docs/bunfig.toml` |
 | VitePress | `.cache/vitepress/` | `cacheDir` in `docs/.vitepress/config.ts` |
 | Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/vitest.config.ts` |
+| tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/vitest.config.ts` |
 
 The settings below hold a machine to the pinned toolchain, where the `[tool.uv]` table in `pyproject.toml` applies with or without mise and the rest apply only under it:

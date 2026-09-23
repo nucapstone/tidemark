@@ -63,6 +63,7 @@ timeout     = "5s"
 [env]
 HOOKS_STATE_DIR              = "{{config_root}}/.cache/ledger"
 HYPOTHESIS_STORAGE_DIRECTORY = "{{config_root}}/.cache/hypothesis"
+NODE_COMPILE_CACHE           = "{{config_root}}/.cache/node"
 PROSE_CACHE_DIR              = "{{config_root}}/.cache/prose"
 PYTHONPATH                   = "{{config_root}}/.claude"
 PYTHONPYCACHEPREFIX          = "{{config_root}}/.cache/pycache"

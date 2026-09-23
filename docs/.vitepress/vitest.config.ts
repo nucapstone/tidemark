@@ -10,6 +10,7 @@ export default defineConfig({
   test: {
     expect              : { requireAssertions: true },
     include             : ['.vitepress/tests/**/*.test.ts'],
+    pool                : 'threads',
     reporters           : process.env.GITHUB_ACTIONS
                         ? ['default', ['github-actions', { jobSummary: { enabled: false } }]]
                         : ['default'],

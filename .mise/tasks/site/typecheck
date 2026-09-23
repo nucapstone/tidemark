@@ -12,4 +12,9 @@ if [[ -n "$components" ]]; then
   exit 1
 fi
 
-node_modules/.bin/tsc --noEmit --project .vitepress "$@"
+node_modules/.bin/tsc \
+  --incremental \
+  --noEmit \
+  --project .vitepress \
+  --tsBuildInfoFile ../.cache/tsc/site.tsbuildinfo \
+  "$@"
