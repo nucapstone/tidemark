@@ -23,7 +23,7 @@ ABOVE = {
 }
 DENIALS = {
     "enter-worktree" : Payload.tool_call("EnterWorktree", {}),
-    "notebook"       : Payload.edit(ROOT / "draft.ipynb", "Edit"),
+    "notebook"       : Payload.edit(ROOT / "draft.ipynb"),
     "pathspec"       : Payload.bash("git checkout main -- README.md", ROOT),
     "push"           : Payload.bash("git push --force", ROOT),
     "shallow"        : Payload.bash("git fetch --depth=1", ROOT),
@@ -38,16 +38,16 @@ MATCHED = {
 }
 REPOSITORY = {
     "commit"       : Payload.bash("git commit -m x", ROOT),
-    "config"       : Payload.edit(ROOT / "pyproject.toml", "Edit"),
-    "hooks"        : Payload.edit(ROOT / ".claude/settings.json", "Edit"),
-    "instructions" : Payload.edit(ROOT / ".claude/CLAUDE.md", "Edit"),
-    "published"    : Payload.edit(ROOT / "docs/pages/index.md", "Edit"),
-    "python"       : Payload.edit(ROOT / "src/tidemark/storage/cache.py", "Edit"),
+    "config"       : Payload.edit(ROOT / "pyproject.toml"),
+    "hooks"        : Payload.edit(ROOT / ".claude/settings.json"),
+    "instructions" : Payload.edit(ROOT / ".claude/CLAUDE.md"),
+    "published"    : Payload.edit(ROOT / "docs/pages/index.md"),
+    "python"       : Payload.edit(ROOT / "src/tidemark/storage/cache.py"),
     "session"      : Payload.session("startup"),
     "skill"        : Payload.skill("build"),
-    "tasks"        : Payload.edit(ROOT / ".mise/tasks/py/test", "Edit"),
-    "typescript"   : Payload.edit(ROOT / "docs/.vitepress/config.ts", "Edit"),
-    "workflows"    : Payload.edit(ROOT / ".github/workflows/ci.yml", "Edit")
+    "tasks"        : Payload.edit(ROOT / ".mise/tasks/py/test"),
+    "typescript"   : Payload.edit(ROOT / "docs/.vitepress/config.ts"),
+    "workflows"    : Payload.edit(ROOT / ".github/workflows/ci.yml")
 }
 SOURCE = "".join(map(Path.read_text, PACKAGE.glob("*.py")))
 TOKENS = r"\S/\S|\.(json|md|py|toml|ya?ml)\b|(?<![\w-])--?[A-Za-z]"
@@ -139,7 +139,7 @@ def test_every_parent_level_advisory_is_reachable(
     Pins that a payload naming a place in the untracked trees beside a bare
     clone's worktrees still produces that place's advisory.
     """
-    assert key in Payload.edit(workspace / relative, "Edit").verdict().advice
+    assert key in Payload.edit(workspace / relative).verdict().advice
 
 
 def test_the_entry_advisory_is_reachable(workspace: Path):

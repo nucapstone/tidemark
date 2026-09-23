@@ -160,18 +160,27 @@ def interpreter(program: str) -> str:
     return "python" if release in {"", "3"} or numbered else name
 
 
-def unwrap(args: Sequence[str]) -> Sequence[str]:
+def stripped(args: Sequence[str]) -> tuple[str, ...]:
     """
     Returns `args` with each leading wrapper removed, meaning `command`,
     `env`, `exec`, `nice`, `nohup`, `sudo`, `time`, `timeout`, and `xargs`
-    with their settings, `mise exec` through its `--`, and `uv run` with
-    its options.
+    with their settings, and `mise exec` through its `--`, where a `uv run`
+    and its options stay in place.
     """
     match args:
         case (head, *rest) if head in WRAPPERS:
-            return unwrap(list(dropwhile(setting, rest)))
+            return stripped(tuple(dropwhile(setting, rest)))
         case ("mise", "x" | "exec", *rest) if "--" in rest:
-            return unwrap(rest[rest.index("--") + 1 :])
+            return stripped(tuple(rest[rest.index("--") + 1 :]))
+    return tuple(args)
+
+
+def unwrap(args: Sequence[str]) -> Sequence[str]:
+    """
+    Returns `args` with every wrapper `stripped` removes taken off, and a
+    `uv run` with its options as well.
+    """
+    match stripped(args):
         case ("uv", "run", *rest):
             valued = {
                 "--directory", "--env-file", "--extra", "--group", "--index",
@@ -179,7 +188,7 @@ def unwrap(args: Sequence[str]) -> Sequence[str]:
                 "--with-editable", "--with-requirements", "-p", "-w"
             }
             return unwrap(operands(rest, valued))
-    return args
+        case bare: return bare
 
 
 def word(node: Node) -> str:

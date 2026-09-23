@@ -12,6 +12,7 @@ running hook. The ledger keeps one empty file per advisory key under
 
 from functools           import cache
 from importlib.resources import files
+from json                import dumps
 from os       import environ
 from pathlib  import Path
 from pydantic import BaseModel, Field, model_validator
@@ -175,13 +176,14 @@ class Verdict(BaseModel, extra="forbid", frozen=True):
 
     def delivered(self, request: Request) -> dict | None:
         """
-        Returns this verdict's reply and records every advisory it carries
-        as received, so a caller that reaches the user marks the ledger and
-        one that only renders does not.
+        Prints this verdict's reply as the JSON Claude Code reads and then
+        records every advisory it carries as received, returning the reply.
+        The ledger is marked after the print, so a failure writing the reply
+        leaves the advisory to show again, and a caller that only renders
+        through `reply` marks nothing.
         """
-        reply = self.reply(request)
-
-        if reply is not None:
+        if (reply := self.reply(request)) is not None:
+            print(dumps(reply))
             Ledger.of(request).record(self.advice)
 
         return reply

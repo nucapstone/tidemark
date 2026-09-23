@@ -13,7 +13,7 @@ from io           import StringIO
 from json         import dumps, loads
 from pytest       import CaptureFixture, MonkeyPatch
 
-from hooks.protocol import Advice
+from hooks.protocol import Verdict
 from hooks.route    import main
 
 
@@ -50,8 +50,7 @@ def test_route_prints_nothing_when_the_verdict_adds_nothing(
     """
     Pins that a routed payload whose file matches no rule prints nothing.
     """
-    payload = Payload.edit(ROOT / "LICENSE.md", "Edit")
-    assert printed(capsys, monkeypatch, payload) is None
+    assert printed(capsys, monkeypatch, Payload.edit(ROOT / "LICENSE.md")) is None
 
 
 def test_route_prints_the_reply_the_module_renders(
@@ -61,10 +60,6 @@ def test_route_prints_the_reply_the_module_renders(
     """
     Pins that a routed payload prints the denial its module returns.
     """
-    assert printed(capsys, monkeypatch, Payload.bash("git push --force", ROOT)) == {
-        "hookSpecificOutput": {
-            "hookEventName"            : "PreToolUse",
-            "permissionDecision"       : "deny",
-            "permissionDecisionReason" : Advice.declared().deny["push"]
-        }
-    }
+    payload = Payload.bash("git push --force", ROOT)
+
+    assert printed(capsys, monkeypatch, payload) == payload.reply(Verdict(deny="push"))

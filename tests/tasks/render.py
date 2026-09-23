@@ -5,6 +5,7 @@ without writing to it.
 """
 
 from collections.abc import Callable
+from common.hooks    import MISE
 from inspect         import getmembers, isclass
 from json            import loads as from_json
 from pathlib         import Path
@@ -26,10 +27,11 @@ def render(load_task: Callable[[str], ModuleType]) -> ModuleType:
 
 
 @fixture
-def stale(render: ModuleType, tmp_path: Path) -> object:
+def stale(monkeypatch: MonkeyPatch, render: ModuleType, tmp_path: Path) -> object:
     """
     Returns the stations region pointed at a scratch page whose table is out
-    of date, with prose on either side of the markers.
+    of date, with prose on either side of the markers, as the one region the
+    task renders.
     """
     page = tmp_path / "stations.md"
     page.write_text(
@@ -37,7 +39,9 @@ def stale(render: ModuleType, tmp_path: Path) -> object:
         "<!-- /tidemark-stations -->\n\nafter\n",
         encoding = "utf-8"
     )
-    return render.Region(name="stations", page=page, rendered=render.stations)
+    region = render.Region(name="stations", page=page, rendered=render.stations)
+    monkeypatch.setattr(render, "regions", lambda: [region])
+    return region
 
 
 def test_a_document_is_written_whole_and_then_found_in_step(
@@ -74,10 +78,10 @@ def test_a_run_writes_the_page_once_and_then_finds_it_in_step(
     Asserts a plain run rewrites a drifted page, that the check then passes,
     and that a second run has nothing left to write.
     """
-    assert render.main([stale], []) == 0
+    assert render.main() == 0
     assert "Rendered" in capsys.readouterr().out
-    assert render.main([stale], ["--check"]) == 0
-    assert render.main([stale], []) == 0
+    assert render.main(check=True) == 0
+    assert render.main() == 0
     assert capsys.readouterr().out == ""
 
 
@@ -141,9 +145,9 @@ def test_an_unknown_flag_is_refused(render: ModuleType, stale: object):
     to the path that writes.
     """
     with raises(SystemExit) as stopped:
-        render.main([stale], ["--chekc"])
+        render.app(["--chekc"])
 
-    assert stopped.value.code == 2
+    assert stopped.value.code == 1
     assert "stale" in stale.page.read_text(encoding="utf-8")
 
 
@@ -191,7 +195,7 @@ def test_check_reports_the_drift_and_leaves_the_page_alone(
     """
     committed = stale.page.read_text(encoding="utf-8")
 
-    assert render.main([stale], ["--check"]) == 1
+    assert render.main(check=True) == 1
     reported = capsys.readouterr().out
     assert reported.startswith(
         f"::error file={stale.page}::the stations region has drifted"
@@ -246,14 +250,12 @@ def test_the_checks_table_names_every_check_with_its_hint(
     added without a hint never reaches the page as a blank.
     """
     monkeypatch.chdir(pytestconfig.rootpath)
-    config               = pytestconfig.rootpath / ".mise/config.toml"
-    declared             = from_toml(config.read_text(encoding="utf-8"))
     header, ruled, *rows = render.checks().splitlines()
 
     assert header == "| **Check** | **What It Confirms** | **When It Fails** |"
     assert ruled == "|---|---|---|"
     assert [row.split(" | ")[0] for row in rows] == [
-        f"| `{name}`" for name in declared["doctor"]["checks"]
+        f"| `{name}`" for name in MISE["doctor"]["checks"]
     ]
     assert all(cell.strip(" |*") for row in rows for cell in row.split(" | "))
 
@@ -278,6 +280,27 @@ def test_the_graph_region_writes_the_steps_the_package_declares(
     assert [step["name"] for step in written] == declared
     assert all(step.keys() == set(DeclaredStep.model_fields) for step in written)
     assert all(read in declared for step in written for read in step["reads"])
+
+
+def test_the_label_table_names_every_label_in_the_order_declared(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    render       : ModuleType
+):
+    """
+    Asserts the label table carries one row per label the registry at
+    `.github/labels.toml` declares, in the order declared, so a label added
+    there reaches `.github/CONTRIBUTING.md` without a second edit.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+    registry             = pytestconfig.rootpath / ".github/labels.toml"
+    declared             = from_toml(registry.read_text(encoding="utf-8"))["labels"]
+    header, ruled, *rows = render.labels().splitlines()
+
+    assert (header, ruled) == ("| **Label** | **Covers** |", "|---|---|")
+    assert rows == [
+        f"| `{label['name']}` | {label['description']} |" for label in declared
+    ]
 
 
 def test_the_regions_carry_the_graph_the_site_reads(render: ModuleType):

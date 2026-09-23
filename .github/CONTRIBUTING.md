@@ -1,6 +1,6 @@
 # Contributing
 
-***Tidemark*** compares satellite sea level against tide gauge records, and every unit of work on it is an issue, then a branch, then a pull request, then a line in that week's release notes. This page is organized by the workstreams a teammate performs, each with its steps in order and its conventions in a table, whereas `.github/README.md` holds the project's aims and the layout of the tree.
+***Tidemark*** compares satellite sea level against tide gauge records, and every change to it starts as an issue, then becomes a branch, then a pull request, then a line in that week's release notes. This page follows the work a teammate does from setting up to the weekly release, each part with its steps in order and its conventions in a table, whereas `.github/README.md` holds the project's aims and the commands that set up a clone.
 
 ---
 
@@ -22,12 +22,12 @@ The Quickstart in `.github/README.md` covers installing mise, the pinned interpr
 
 | **Convention** | **Rule** |
 |---|---|
-| Diagnostics | `mise doctor project` runs the checks that `.mise/config.toml` declares under `[doctor.checks]`, which the Quickstart in `.github/README.md` describes. A stage that later needs something else from the machine, such as the geoid grid the datum transform will read, adds its own check under `[doctor.checks]` in the same pull request as the code that reads it, and describes what the check confirms in the Quickstart's paragraph on `mise doctor project`. No workflow runs these checks, because a runner holds no NASA Earthdata login, and a check that reaches a live service would fail a pull request whenever that service is down |
+| Diagnostics | `mise doctor project` runs the checks that `.mise/config.toml` declares under `[doctor.checks]`, which the table on the site's [From a Fresh Clone](https://tidemark.fyi/reproduce/clone) page lists. A stage that later needs something else from the machine, such as the geoid grid the datum transform will read, adds its own check under `[doctor.checks]` in the same pull request as the code that reads it, with a `description` saying what the check confirms and a `hint` naming what fixes a failure, and `mise run docs:render` writes both into that table. No workflow runs these checks, because a runner holds no NASA Earthdata login, and a check that reaches a live service would fail a pull request whenever that service is down |
 | Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so every cache sits under that one directory, covering `.cache/pytest`, `.cache/coverage`, `.cache/prose`, `.cache/pycache`, `.cache/hypothesis`, and `.cache/ledger` for the package, and `.cache/bun`, `.cache/vitepress`, and `.cache/vitest` for the site |
 | Environment | Every command runs through its mise task or `mise x --`, which applies the `[env]` block, so `uv` builds `.venv` from `uv.lock` on the interpreter mise pins |
-| Data | Nothing under `data/` is committed and no credential enters the repository, with the README's Data section naming each source's directory and what `mise run data:clean` removes |
-| Agent tooling | `.claude/` is tracked, so a clone carries the project instructions, the skills, and the hook modules that check each editing tool call. A plain clone provisions nothing further for them, in that `uv sync` installs the parsing libraries they read as part of the dev group, `[tool.pytest].pythonpath` reaches them without an install, and `mise test` and `mise check` cover them beside the rest of the tree. A bare clone takes one step more, `mise run workspace:link`, which links a worktree's `hooks`, `settings.json`, and `skills` into the directory holding every worktree so a session started there reads them, and the `workspace` check reports when nothing is linked there or when the worktree it named is gone |
-| Tasks | `mise tasks` lists every task, `mise test`, `mise coverage`, and `mise format` pass further arguments to the tool they wrap (*`mise test tests/storage/cache.py -k prepare`, `mise format -- --diff`*), and `mise ci` runs the full local sweep |
+| Data | Nothing under `data/` is committed and no credential enters the repository, with the site's [From a Fresh Clone](https://tidemark.fyi/reproduce/clone#the-data-directory) page naming each source's directory and what `mise run data:clean` removes |
+| Agent tooling | `.claude/` is tracked, so a clone carries the project instructions, the skills, and the hook modules that check each editing tool call. A plain clone provisions nothing further for them, in that `uv sync` installs the parsing libraries they read as part of the dev group, `[tool.pytest].pythonpath` reaches them without an install, and `mise test` and `mise check` cover them beside the rest of the tree. A bare clone takes one step more, `mise run workspace:link`, per `.claude/docs/git-workflow.md` → Setting Up the Bare Clone, which links a worktree's `hooks`, `settings.json`, and `skills` into the directory holding every worktree so a session started there reads them, and the `workspace` check reports when nothing is linked there or when the worktree it named is gone |
+| Tasks | `mise tasks` lists every task, `mise test`, `mise coverage`, and `mise format` pass further arguments to the tool they wrap (*`mise test tests/storage/cache.py -k prepare`, `mise format -- --diff`*), and `mise ci` runs every check a pull request runs |
 
 ---
 
@@ -39,6 +39,8 @@ Filing a new one in the browser starts from a template, where `Issue spec` opens
 2. Confirm the issue carries at least one label from the registry below, since the release notes sort by them.
 3. Cut a branch from an up-to-date `main` named `N/two-or-three-terms` (*`12/gauge-catalog`, `31/swot-pass-finder`*).
 4. Build and commit on that branch, and open the pull request when `mise ci` is green.
+
+<!-- tidemark-labels -->
 
 | **Label** | **Covers** |
 |---|---|
@@ -54,7 +56,9 @@ Filing a new one in the browser starts from a template, where `Issue spec` opens
 | `🐟 classroom` | Work the project carries for the course rather than for the research |
 | `🦞 bug` | Wrong output or a broken run, in any domain |
 
-Labels live in `.github/labels.toml`, which `mise run gha:labels` syncs to the repository, so a label is added or renamed there rather than in the settings page. An issue that is not finished by release day moves to the next milestone rather than delaying the release.
+<!-- /tidemark-labels -->
+
+Labels live in `.github/labels.toml`, which `mise run gha:labels` syncs to the repository and from which `mise run docs:render` writes the table above, so a label is added or renamed there rather than in the settings page or in the table. An issue that is not finished by release day moves to the next milestone rather than delaying the release.
 
 ---
 
@@ -149,8 +153,8 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
-| `🪝 Lockfile` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, and `docs/bun.lock` match their manifests |
-| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the task tree, the flags that hold every install to its lockfile, and the tables the pages render from the package's own declarations, each check named in the audit task's own report |
+| `🪝 Lockfile` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests |
+| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the task tree, the flags that hold every install to its lockfile, and every table and file `docs:render` writes from the declaration it mirrors, each check named in the audit task's own report |
 | `🪻 Prose` | `mise check` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml` |
 | `🪚 Build` | `mise build` | VitePress renders every page under `docs/`, failing on a link between pages that leads nowhere |
@@ -159,7 +163,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🥽 Vitest` | `mise run site:coverage` | The site's suite passes under coverage, which stays at or above **95%** on statements, branches, functions, and lines |
 | `🪣 Cruft` | `mise cruft` | knip reports no unused file, export, or dependency in the site and no import cycle |
 | `⛓️ Links` | `mise links` | Every link, asset, and heading fragment in the built site names a file or a heading the build wrote |
-| `🪟 Served` | `mise served` | Every drawing in the built site is painted by the sheet served beside it, rather than by rules of its own or a scheme query |
+| `🪟 Served` | `mise served` | Every mark a page in the built site carries has a rule in the sheet served beside it, that sheet sets the drawings' colors again under the dark class, no query on the reader's color scheme paints a drawing's mark, no page reaches a drawing through an image, and a page carries a drawing inside the prose container the sheet sizes it in |
 | `⚓ All Clear` | | The gate both `🌊 CI` and `🌊 Site` end on, rendering that run's summary and failing when any of its rows failed |
 
 After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version, whereas one lands in `docs/package.json` at an exact version, which `docs/bunfig.toml` sets as Bun's default.

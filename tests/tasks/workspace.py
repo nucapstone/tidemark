@@ -8,17 +8,15 @@ Each case reads the shell body out of `.mise/config.toml` and runs it
 through `/bin/sh`, so a case cannot drift from the declaration it is about.
 """
 
-from common.hooks import ROOT
+from common.hooks import MISE
 from os           import environ
 from pathlib      import Path
 from pytest       import mark, param
 from shutil       import rmtree
 from subprocess   import CompletedProcess, run as spawn
-from tomllib      import loads as from_toml
 
-CONFIG = from_toml((ROOT / ".mise" / "config.toml").read_text(encoding="utf-8"))
-CHECK  = CONFIG["doctor"]["checks"]["workspace"]["run"]
-LINK   = CONFIG["tasks"]["workspace:link"]["run"]
+CHECK  = MISE["doctor"]["checks"]["workspace"]["run"]
+LINK   = MISE["tasks"]["workspace:link"]["run"]
 PIECES = ["hooks", "settings.json", "skills"]
 
 

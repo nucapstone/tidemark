@@ -1,9 +1,9 @@
 """
-Holds what the hook test modules share, meaning the repository root the
-hooks resolve, the hook package's folder, a scratch directory outside the
-checkout, and the `Payload` record that builds one Claude Code payload per
-hook event, reads it as the record every hook reads, and reports what the
-hooks make of it.
+Holds what the hook test modules share, meaning the repository root
+the hooks resolve, the `.mise/config.toml` under it read once, the hook
+package's folder, a scratch directory outside the checkout, and the
+`Payload` record that builds one Claude Code payload per hook event, reads
+it as the record every hook reads, and reports what the hooks make of it.
 
 A case names a payload rather than a hook, because `Payload.verdict` routes
 through the same table `hooks.route` reads, so a payload wired to the wrong
@@ -14,12 +14,14 @@ from dataclasses import dataclass
 from functools   import cached_property
 from importlib   import import_module
 from pathlib     import Path
+from tomllib     import loads as from_toml
 from typing      import Self
 
 from hooks.paths    import Checkout
 from hooks.protocol import Advice, Request, Verdict
 
 ROOT    = Checkout.repository()
+MISE    = from_toml((ROOT / ".mise" / "config.toml").read_text(encoding="utf-8"))
 PACKAGE = ROOT / ".claude" / "hooks"
 SCRATCH = Path("/tmp/tidemark-scratch.abc123")
 
@@ -70,10 +72,11 @@ class Payload:
         return reply and reply["hookSpecificOutput"]["additionalContext"]
 
     @classmethod
-    def edit(cls, path: Path, tool: str) -> Self:
+    def edit(cls, path: Path, tool: str = "Edit") -> Self:
         """
-        Returns an `Edit`, `Write`, or `NotebookEdit` payload for `path`,
-        under the input field the named tool writes its path to.
+        Returns an `Edit` payload for `path`, or the `Write` or
+        `NotebookEdit` one `tool` names, under the input field that tool
+        writes its path to.
         """
         written = "notebook_path" if tool == "NotebookEdit" else "file_path"
 

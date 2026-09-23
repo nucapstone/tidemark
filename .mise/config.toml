@@ -37,9 +37,9 @@ run         = "curl --fail --max-time 10 --output /dev/null --silent https://das
 timeout     = "15s"
 
 [doctor.checks.lockfile]
-description = "`uv.lock` and `docs/bun.lock` resolve what `pyproject.toml` and `docs/package.json` declare"
+description = "`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare"
 hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest."
-run         = "uv lock --check && bun install --cwd docs --dry-run --frozen-lockfile"
+run         = "mise run lock:check"
 timeout     = "30s"
 
 [doctor.checks.urs]
@@ -74,13 +74,11 @@ lockfile_platforms = ["linux-x64", "macos-arm64", "macos-x64"]
 
 [tasks."drafts:lint"]
 description = "Lint a public-bound draft for local paths, banned marks, and banned words"
-env         = { PYTHONPATH = "{{config_root}}/.claude" }
 hide        = true
 run         = "uv run --exact --locked python -m drafts.lint"
 
 [tasks."hooks:hook"]
 description = "Route the Claude Code payload on stdin to its hook module"
-env         = { PYTHONPATH = "{{config_root}}/.claude" }
 hide        = true
 quiet       = true
 raw         = true

@@ -6,7 +6,7 @@ and pins that the mise config points the advisory ledger at the repository's
 cache.
 """
 
-from common.hooks import PACKAGE, Payload, ROOT, SCRATCH
+from common.hooks import MISE, PACKAGE, Payload, ROOT, SCRATCH
 from importlib    import import_module
 from json         import dumps, loads
 from os           import environ
@@ -206,8 +206,7 @@ def test_the_hook_task_never_fails_on_repository_state():
     the hook, which `.claude/settings.json` turns into a non-blocking error
     and so leaves every denial off until the relock lands.
     """
-    config  = from_toml((ROOT / ".mise" / "config.toml").read_text())
-    command = config["tasks"]["hooks:hook"]["run"]
+    command = MISE["tasks"]["hooks:hook"]["run"]
     assert ("--no-sync" in command, "--locked" in command) == (True, False)
 
 
@@ -236,8 +235,7 @@ def test_the_mise_config_declares_the_ledger_directory():
     cache, since the hooks read that variable from the environment and
     repeat every advisory on every call when nothing sets it.
     """
-    config = from_toml((ROOT / ".mise" / "config.toml").read_text())
-    assert config["env"]["HOOKS_STATE_DIR"] == "{{config_root}}/.cache/ledger"
+    assert MISE["env"]["HOOKS_STATE_DIR"] == "{{config_root}}/.cache/ledger"
 
 
 def test_the_project_gates_reach_the_tracked_hooks():
@@ -273,6 +271,19 @@ def test_the_routing_script_reads_the_payloads_own_cwd(shape: dict, tmp_path: Pa
     spawn(["git", "init", "--quiet", str(working)], check=True)
 
     assert resolved(Payload(shape | {"cwd": str(working)}), tmp_path) == str(working)
+
+
+def test_the_routing_script_reads_a_cwd_carrying_a_comma_or_a_brace(tmp_path: Path):
+    """
+    Pins that a checkout whose path carries a comma or a brace is the one
+    the script names, since the script reads the payload as JSON and those
+    marks separate nothing inside a string.
+    """
+    working = tmp_path / "gauges,{maine}"
+    working.mkdir()
+    spawn(["git", "init", "--quiet", str(working)], check=True)
+
+    assert resolved(Payload.bash("ls", working), tmp_path) == str(working)
 
 
 def test_the_routing_script_runs_as_a_posix_shell_script():
