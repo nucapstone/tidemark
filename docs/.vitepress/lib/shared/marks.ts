@@ -3,7 +3,7 @@ import * as schemas          from './schemas.ts'
 import { STRIP, type Strip } from './strip-schemas.ts'
 import * as svg              from './svg.ts'
 
-export type Swatch = 'above' | 'below' | 'pass' | 'place' | 'solve'
+export type Swatch = 'above' | 'band' | 'below' | 'bench' | 'gauge' | 'pass' | 'place' | 'solve'
 
 export const CROWN    = 16
 const SENSOR          = 'h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z'
@@ -137,7 +137,8 @@ export function gauge({ deck, reach, water, x, hook = '', post = true }: {
     svg.el('path', { class: paint.of('built'), d: built.join(' ') }),
     svg.el('path', {
       class : hook ? `${paint.of('cone')} ${hook}-cone` : paint.of('cone'),
-      d     : cone(x, schemas.faceOf(deck), water)
+      d     : cone(x, schemas.faceOf(deck), water),
+      fill  : paint.filled('cone')
     }),
     svg.el('path', { class: paint.of('sensor'), d: `M${svg.xy([x - 10, deck + hang])} ${SENSOR}` })
   ]
@@ -154,6 +155,21 @@ export function key(mark: Swatch): string {
     above : [called('h')],
     below : [called('d')],
     solve : dimension({ from: 31, known: false, to: 1, x: 15 }),
+
+    band: [
+      svg.el('rect', { class: paint.of('band'), height: 8, width: 18, x: 6, y: 1 }),
+      svg.el('g', { class: paint.tone('z') }, dimension({ from: 31, to: 5, x: 15 }))
+    ],
+
+    bench: [
+      svg.el('path', { class: paint.of('bench-line'), d: svg.level(20, 1, 29) }),
+      svg.el('path', { class: paint.of('bench'), d: svg.polygon([[15, 11], [7.8, 23.8], [22.2, 23.8]]) })
+    ],
+
+    gauge: [
+      svg.el('path', { class: paint.of('built'), d: svg.level(6, 1, 29) }),
+      svg.el('path', { class: paint.of('sensor'), d: `M${svg.xy([5, 8])} ${SENSOR}` })
+    ],
 
     pass: [
       svg.el('path', { class: paint.of('track'), d: svg.plumb(15, 3, 19) }),
@@ -224,7 +240,7 @@ export function swath(
   return [
     svg.el('defs', {}, [beamWash(crown, sea(apex))]),
     ...swaths(apex, crown, spec, sea, limit).flatMap(({ edge, wedge }) => [
-      svg.el('path', { class: paint.of('swath'), d: wedge }),
+      svg.el('path', { class: paint.of('swath'), d: wedge, fill: paint.filled('beam') }),
       svg.el('path', { class: paint.of('footprint'), d: svg.trail(edge) })
     ])
   ]

@@ -213,3 +213,11 @@ describe('where the map seats its pins', () => {
     expect(east).toStrictEqual(east.toSorted((one, other) => one - other))
   })
 })
+
+describe('the map cut to a thumbnail', () => {
+  it('shows the window it is given and keeps every pin the whole map carries', () => {
+    const cut = coast.coastChart(gauges.STATIONS, CHART, [0, 7, 720, 480])
+    expect(markup.attributeOf(markup.elementsIn(cut)[0]!.node, 'viewBox')).toBe('0 7 720 480')
+    expect(cut.match(/class="tm-pin /gu)).toHaveLength(coast.coastChart().match(/class="tm-pin /gu)!.length)
+  })
+})

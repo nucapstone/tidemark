@@ -112,3 +112,14 @@ describe('ticks', () => {
     expect(svg.ticks([10], 5, 4, false)).toBe('M5 10 h4')
   })
 })
+
+describe('scoped', () => {
+  it('gives every id and every reference to one the same suffix, and nothing else', () => {
+    const drawn = '<clipPath id="tr-paper"/><g clip-path="url(#tr-paper)"><textPath href="#tr-path"/>'
+                + '<path class="tr-id" fill="url(#tr-cone)"/></g>'
+    expect(svg.scoped(drawn, 'here')).toBe(
+        '<clipPath id="tr-paper-here"/><g clip-path="url(#tr-paper-here)"><textPath href="#tr-path-here"/>'
+      + '<path class="tr-id" fill="url(#tr-cone-here)"/></g>'
+    )
+  })
+})

@@ -129,7 +129,7 @@
 
 .tm-coast .tm-shore { pointer-events: none; }
 
-.tm-coast .tm-shore .tr-ground { stroke-opacity: 0.3; }
+.tm-chart .tm-shore .tr-ground { stroke-opacity: 0.3; }
 
 .tm-pin { cursor: pointer; }
 

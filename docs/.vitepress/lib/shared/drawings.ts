@@ -6,6 +6,17 @@ import * as svg      from './svg.ts'
 
 type Crop = svg.Box
 
+/**
+ * Where one length of the chain runs, the vertical it stands on, and the marks
+ * it carries beside its line.
+ */
+interface Span {
+  from   : number
+  marked : readonly string[]
+  to     : number
+  x      : number
+}
+
 const around = (points: readonly svg.Point[], { margin }: schemas.Framing): Crop => {
   const xs          = points.map(([x]) => x)
   const ys          = points.map(([, y]) => y)
@@ -190,15 +201,42 @@ export function errorFrame(
 /**
  * The three lengths the comparison rests on, stacked on one vertical so the sum
  * is seen rather than asserted. The water's height and the gauge's reading add
- * to the sensor's height, which is the one the project is after, and each
- * length is drawn in one tone with its heads and its letter.
+ * to the sensor's height, and each length is drawn in one tone with its heads
+ * and its letter, solid where a source measures it and dashed where none does.
+ * The record says which lengths a chain carries, so the same drawing stands at
+ * a gauge nobody has surveyed, at an anchor, and beside a survey's band.
  */
 export function measurementChain(chain: schemas.Chain = schemas.CHAIN): paint.Drawing {
-  const { apart, column, datum, letter, sensor, shore, water, width } = chain
+  const { apart, band, column, datum, lengths, letter, orbit, sensor, shore, water, width } = chain
   const face    = schemas.faceOf(chain.deck)
+  const sum     = column + apart
   const sea     = (x: number) => water + recorder.wave(x, chain.swell)
   const surface = svg.sampled(shore, width, 4, sea)
   const body    = svg.polygon([...surface, [width, datum], [shore, datum]])
+  const atFace  = marks.witness(sensor, sum, face)
+  const banded  = band ? [svg.el('rect', {
+    class  : paint.of('band'),
+    height : band.height,
+    width  : band.width,
+    x      : sum - band.width / 2,
+    y      : face - band.height / 2
+  })] : []
+
+  const spans: Record<paint.Length, Span> = {
+    d : { from: water, marked: [atFace], to: face, x: column },
+    h : { from: datum, marked: [marks.witness(sensor, column, water)], to: water, x: column },
+    z : { from: datum, marked: [...lengths.d === undefined ? [atFace] : [], ...banded], to: face, x: sum }
+  }
+
+  const drawn = (name: paint.Length): string[] => {
+    const { from, marked, to, x } = spans[name]
+    const known                   = lengths[name]
+    return known === undefined ? [] : [svg.el('g', { class: paint.tone(name) }, [
+      ...marked,
+      ...marks.dimension({ from, known, to, x }),
+      named(name, name === 'z' ? x + letter : x - letter, from, to)
+    ])]
+  }
 
   return {
     box   : whole(chain),
@@ -206,26 +244,13 @@ export function measurementChain(chain: schemas.Chain = schemas.CHAIN): paint.Dr
           + 'and the sensor’s reading stacked beside the dashed height the two of them add up to',
     marks : [
       ...recorder.staff(datum, chain),
-      marks.craft(chain.orbit),
+      ...orbit ? [marks.craft(orbit)] : [],
       svg.el('path', { class: paint.of('sea'), d: body }),
-      ...marks.swath(chain.orbit, sea, schemas.BEAM),
+      ...orbit ? marks.swath(orbit, sea, schemas.BEAM) : [],
       svg.el('path', { class: paint.of('trace'), d: svg.trail(surface) }),
       ...marks.gauge({ deck: chain.deck, post: false, reach: width - sensor, water, x: sensor }),
       svg.el('path', { class: paint.of('datum'), d: svg.level(datum, shore, width) }),
-      svg.el('g', { class: paint.tone('h') }, [
-        marks.witness(sensor, column, water),
-        ...marks.dimension({ from: datum, to: water, x: column }),
-        named('h', column - letter, datum, water)
-      ]),
-      svg.el('g', { class: paint.tone('d') }, [
-        marks.witness(sensor, column + apart, face),
-        ...marks.dimension({ from: water, to: face, x: column }),
-        named('d', column - letter, water, face)
-      ]),
-      svg.el('g', { class: paint.tone('z') }, [
-        ...marks.dimension({ from: datum, known: false, to: face, x: column + apart }),
-        named('z', column + apart + letter, datum, face)
-      ])
+      ...(['h', 'd', 'z'] as const).flatMap(drawn)
     ]
   }
 }

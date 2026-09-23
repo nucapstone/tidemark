@@ -8,6 +8,11 @@ type Value = number | string
 
 const ESCAPES: Record<string, string> = { '"': '&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }
 /**
+ * An id a drawing declares, or a reference to one, split into what leads it
+ * and the id itself.
+ */
+const REFERENCED = /(\bid="|url\(#|href="#)([^")]+)/gu
+/**
  * How near two places along a span sit before they count as one, which
  * absorbs the drift of adding a step many times over.
  */
@@ -107,6 +112,15 @@ export function sampled(from: number, to: number, step: number, at: (x: number) 
   const short  = to - places.at(-1)! > SAME ? [to] : []
   return [...places, ...short].map(x => [x, at(x)])
 }
+
+/**
+ * Gives every id a drawing declares, and every reference to one, the suffix
+ * `scope`, so two drawings on one page each fill from their own gradient and
+ * trim to their own paper, since a reference resolves to the first element in
+ * the page that carries its id.
+ */
+export const scoped = (markup: string, scope: string): string =>
+  markup.replaceAll(REFERENCED, (_, lead: string, id: string) => `${lead}${id}-${scope}`)
 
 export function ticks(at: readonly number[], from: number, reach: number, across = true): string {
   return at.map(value => across

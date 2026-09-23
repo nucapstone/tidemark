@@ -1,4 +1,4 @@
-import type { Mark } from './paint.ts'
+import type { Length, Mark } from './paint.ts'
 
 export type Along = readonly [first: number, each: number]
 
@@ -34,21 +34,26 @@ export interface Cards {
 }
 
 /**
- * The lengths the chain stacks, where `apart` is how far the dashed sum stands
- * outboard of the two it adds up, and `letter` how far each name sits beside
- * its length.
+ * The lengths the chain stacks, where `apart` is how far the sum stands
+ * outboard of the two it adds up, `letter` how far each name sits beside its
+ * length, and `lengths` which of the three the chain dimensions, each beside
+ * whether a source measures it, which draws it solid. The satellite flies at
+ * `orbit`, which a chain drawn at the gauge alone leaves out, and a survey's
+ * `band` stands about the sensor's height on the sum where one holds it.
  */
 export interface Chain extends Plate {
-  apart  : number
-  column : number
-  datum  : number
-  deck   : number
-  letter : number
-  orbit  : readonly [x: number, y: number]
-  sensor : number
-  shore  : number
-  swell  : Wave
-  water  : number
+  apart   : number
+  column  : number
+  datum   : number
+  deck    : number
+  lengths : Readonly<Partial<Record<Length, boolean>>>
+  letter  : number
+  sensor  : number
+  shore   : number
+  swell   : Wave
+  water   : number
+  band?   : { height: number, width: number }
+  orbit?  : readonly [x: number, y: number]
 }
 
 /**
@@ -259,22 +264,23 @@ export const PLATE: Plate = {
   ]
 }
 export const SEATING: Seating = { edge: 12, gap: 8 }
-// Stands after PLATE, which it spreads.
+// Each stands after PLATE, which it spreads.
 export const CHAIN: Chain = {
   ...PLATE,
-  apart  : 44,
-  column : 506,
-  datum  : 600,
-  deck   : 240,
-  height : 660,
-  letter : 24,
-  orbit  : [250, 60],
-  sensor : 390,
-  shore  : 50,
-  staff  : { ...PLATE.staff, x: 28 },
-  swell  : { height: 4, lag: 0, length: 110 },
-  water  : 380,
-  width  : 600
+  apart   : 44,
+  column  : 506,
+  datum   : 600,
+  deck    : 240,
+  height  : 660,
+  lengths : { d: true, h: true, z: false },
+  letter  : 24,
+  orbit   : [250, 60],
+  sensor  : 390,
+  shore   : 50,
+  staff   : { ...PLATE.staff, x: 28 },
+  swell   : { height: 4, lag: 0, length: 110 },
+  water   : 380,
+  width   : 600
 }
 export const SECTION: Plate = { ...PLATE, height: 410 }
 

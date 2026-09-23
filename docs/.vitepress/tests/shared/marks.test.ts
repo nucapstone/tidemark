@@ -20,13 +20,16 @@ const TOKENED = new Set(['dark', 'tr'])
 /**
  * Every mark anything on the site actually draws, which is each committed
  * figure on its own paper, the strip beneath the splash, the chart of the
- * network, and each swatch the strip's key sets beside its words.
+ * network, each swatch the strip's key sets beside its words, and the swatches
+ * of the survey's band, its benchmark, and the gauge the cadence starts from,
+ * which the panels, the inputs, and the cadence set beside theirs.
  */
 const carried = (): Set<string> => new Set([
   ...Object.values(FIGURES).map(draw => paint.standalone(draw())),
   heroStrip(),
   coastChart(),
-  ...READINGS.map(reading => marks.key(reading.mark))
+  ...READINGS.map(reading => marks.key(reading.mark)),
+  ...(['band', 'bench', 'gauge'] as const).map(marks.key)
 ].flatMap(drawn => Array.from(marksIn(drawn))).filter(name => name.startsWith('tr-')))
 
 const declared = (): Set<string> =>

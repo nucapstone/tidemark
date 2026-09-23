@@ -135,15 +135,17 @@ Every schematic drawing the site carries is in one style, named for the instrume
 | A pair of beads running out along the surface both ways | *A reading being taken, which the water carries away from the place rather than a mark appearing on it* |
 | A cone fading out into the water | *What the gauge reads down through, drawn with no end a reader could mistake for a measurement* |
 | A dotted line with arrowheads, ruled beside the drawing | *A length called out rather than measured where it stands, which is how the pair at the gauge reads* |
-| A solid dimension line with arrowheads | *A length that is measured* |
-| The same line dashed | *The unknown, which on this project is the sensor’s height* |
+| A solid dimension line with arrowheads | *A length that is measured, which the sensor’s height is at an anchor, where an agency has already established it* |
+| The same line dashed | *The unknown, which on this project is the sensor’s height wherever no agency or survey has established it* |
+| A pale band about the top of a solid sensor’s height | *The band a survey is designed to hold that height inside, drawn at a schematic height rather than a measured one* |
+| A pale triangle over a dotted line | *A surveyed benchmark, which marks what the stakeholder supplies by hand* |
 | An open numbered disc on its own paper, with a leader | *A number the page’s own list explains, never a label the drawing carries* |
 
 ### Rules the Drawings Keep
 
 - A drawing claims no result the pages disclaim, so nothing converges on an answer while `background/network.md` still says that nothing on the site claims one
 - No sentence sits inside a drawing, because a pass stroke crosses any label and no word survives a phone. A caption in HTML or the page’s own numbered list carries the words, and a legend swatch is the mark itself drawn at swatch size rather than a shape built again in CSS
-- Color carries one meaning each, in that the water's trace is Toronto Deep on the light scheme and Toronto Mid on the dark, the water's height above the datum is Apricot, the gauge and the distance it reads down to the water are both Celadon, the sum nobody has measured is Ube, the datum and the shore are Cashmere, the moment a reading is taken is Seacaller, and everything built by hand is the grid gray on the light scheme and the light ground on the dark
+- Color carries one meaning each, in that the water's trace is Toronto Deep on the light scheme and Toronto Mid on the dark, the water's height above the datum is Apricot, the gauge and the distance it reads down to the water are both Celadon, the sensor’s height the two add up to is Ube, whether or not anyone has established it, the datum and the shore are Cashmere, the moment a reading is taken is Seacaller, and everything built by hand is the grid gray on the light scheme and the light ground on the dark
 - An informative mark clears the 3:1 non-text ratio on both grounds, which is why the light scheme takes `apricot-ink`, `cashmere-ink`, `celadon-ink`, `muted-ink`, and `ube-ink` rather than the hues themselves, and the dark scheme takes `seacaller-lift` and `ube-lift`. `tests/shared/paint.test.ts` holds each one, and Toronto itself fails it on the dark plate at **2.97**, which is why the water keeps Toronto Mid there
 - No mark carries an opacity below one where a reader has to see it, since opacity is how a stroke quietly falls under the ratio
 
@@ -154,11 +156,12 @@ The modules under `docs/.vitepress/lib/shared/` divide by concern, and a new dra
 | **Module** | **Holds** |
 |---|---|
 | `svg.ts` | The primitives, where `el` rounds every number it writes to a tenth and escapes every attribute, so a drawing is well formed and byte stable wherever it is built |
-| `schemas.ts`, `strip-schemas.ts` | Every drawing’s tuning as a typed record the function drawing it receives, meaning the plate, the coast, the gauge, and the map, with the strip’s sea, its layout, and its timing in the second file |
+| `schemas.ts`, `strip-schemas.ts`, `front-schemas.ts`, `network-schemas.ts` | Every drawing’s tuning as a typed record the function drawing it receives, meaning the plate, the coast, the gauge, the chain, and the map, with the strip’s sea, its layout, and its timing in the second file, the front page’s thumbnail crops, benchmark disk, staff, and rising water in the third, and the cadence and the chain at an anchor and beside a survey in the fourth |
 | `paint.ts` | Every mark’s paint as one object beside the palette color each scheme gives each slot, from which the one rule set reading the slots as `--tr-` custom properties is built, so the site’s sheet and a committed file’s own sheet differ only in how they fill the slots, and a misspelled mark fails to compile. It also names the slot each length of `z = h + d` takes, which a page’s own letters read too, and lays a drawing on its paper under the one root, whether a page carries it or a committed file does |
-| `recorder.ts` | The plate every drawing sits on and the geometry the records derive, meaning where the passes stand, the water’s surface at a moment, one run of a still drawing’s water, the shore, and the staff |
-| `marks.ts` | The marks the drawings share, meaning the satellite, the gauge on its pier, the cone it reads down through, the swaths, a dimension line, a numbered disc, and the swatches the strip’s key draws from them |
-| `drawings.ts` | The coast in section, the frame cut from it for each error, and the measurement chain, each a short arrangement of those marks handed to `paint.ts` as a `Drawing` record of its box, its label, and its marks |
+| `recorder.ts` | The plate every drawing sits on and the geometry the records derive, meaning where the passes stand, the water’s surface at a moment, one run of a still drawing’s water, the shore, the staff, and the reading order’s staff and the water rising behind it on its spring |
+| `marks.ts` | The marks the drawings share, meaning the satellite, the gauge on its pier, the cone it reads down through, the swaths, a dimension line, a numbered disc, and the swatches the strip’s key, the anchor panels, the inputs, and the cadence draw from them |
+| `drawings.ts` | The coast in section, the frame cut from it for each error, and the measurement chain, each a short arrangement of those marks handed to `paint.ts` as a `Drawing` record of its box, its label, and its marks, where the chain’s record says which lengths it carries and whether each is measured, so the same drawing stands at a gauge nobody has surveyed, at an anchor, and beside a survey |
+| `sketches.ts`, `disk.ts` | The thumbnails the front page’s reading order cuts from the drawings each section opens on, and the benchmark disk the team is stamped on, which nests the hero’s own wordmark from `docs/assets/title.svg` |
 | `strip.ts`, `hero.ts`, `frames.ts` | The splash strip, where `strip.ts` computes the frame at any moment, `hero.ts` writes the resting frame the page is served with, and `frames.ts` advances it on the browser’s clock |
 | `coast.ts`, `stations.ts` | The gauge map, projected through d3-geo, with the gauges at one place gathered under one pin |
 | `analysis.ts` and the modules beside it | The analysis graph, laid out, routed, and drawn from the steps `graph.json` lists |
@@ -167,6 +170,7 @@ The modules under `docs/.vitepress/lib/shared/` divide by concern, and a new dra
 - A coordinate follows from a record rather than being typed in, so the passes space themselves from their count and each error’s frame is a window fitted around that source’s own marks at the one shape every frame shares
 - A dimension whose exact value changes nothing a reader sees takes a round number, since a figure such as 17.3 in a record reads as measured when it was only chosen
 - A drawing the theme renders carries its marks inline, where the theme paints them and the site’s dark class reaches them, which is what the splash, the gauge map, and the analysis graph each do. Every drawing a page names as a Markdown image reaches the reader the same way, through the rule that swaps that image for the marks themselves, and is also a committed file under `docs/pages/figures/`, written by `mise figures` and pinned by a snapshot, because the page stays bare Markdown that has to read the same on GitHub
+- A mark filled from a gradient takes that fill as an attribute beside the mark rather than from the rule set, and `svg.scoped` gives a drawing’s ids and every reference to them a suffix of its own, so two drawings on one page each fill from their own gradient, since a reference reaches the first element on the page carrying its id
 - A committed file still paints its own paper and its own rules for both schemes, because a browser reads an SVG inside an `<img>` element as a document of its own, which takes the desktop’s color setting rather than the `dark` class the site sets, and WebKit ignores the site’s own toggle for one
 
 ## Settled Decisions

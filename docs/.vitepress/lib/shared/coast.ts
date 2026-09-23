@@ -182,10 +182,16 @@ const whole = (from: number, to: number): number[] => svg.range(Math.ceil(from),
  * a headland is drawn on that headland.
  *
  * Args:
- *   given : The gauges to draw, which the catalog supplies.
- *   spec  : The plate they are drawn on.
+ *   given  : The gauges to draw, which the catalog supplies.
+ *   spec   : The plate they are drawn on.
+ *   window : The part of the plate the chart shows, which is all of it unless a
+ *     thumbnail cuts it closer.
  */
-export function coastChart(given: readonly gauges.Station[] = gauges.STATIONS, spec: Chart = CHART): string {
+export function coastChart(
+  given  : readonly gauges.Station[] = gauges.STATIONS,
+  spec   : Chart                     = CHART,
+  window : svg.Box                   = [0, 0, spec.width, spec.height]
+): string {
   const { place, trace }               = mapping(given, spec)
   const [[west, south], [east, north]] = geoBounds(spread(given))
   const frame                          = { height: spec.height, width: spec.width, x: 0, y: 0 }
@@ -214,7 +220,7 @@ export function coastChart(given: readonly gauges.Station[] = gauges.STATIONS, s
       ...pins.map(one => leader(one, spec)),
       ...pins.map(one => pin(one, spec))
     ],
-    { mark: 'tm-chart', role: 'group', spec }
+    { mark: 'tm-chart', role: 'group', spec, window }
   )
 }
 

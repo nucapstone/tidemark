@@ -116,9 +116,10 @@ export function heroStrip(
         svg.el('clipPath', { id: 'tr-sky' }, [svg.el('path', { class: strip.hook('sky'), d: first.sky })])
       ]),
       dock[0]!,
-      svg.el('path', { class: marked('depth', 'body'), d: first.body }),
+      svg.el('path', { class: marked('depth', 'body'), d: first.body, fill: paint.filled('depth') }),
       svg.el('g', { class: strip.hook('beam'), 'clip-path': 'url(#tr-sky)', opacity: first.shown }, [
-        ...first.wedges.map(d => svg.el('path', { class: marked('swath', 'wedge'), d })),
+        ...first.wedges.map(d =>
+          svg.el('path', { class: marked('swath', 'wedge'), d, fill: paint.filled('beam') })),
         ...first.lit.map(d => svg.el('path', { class: marked('glow', 'glow'), d })),
         svg.el('path', { class: marked('track', 'track'), d: first.track })
       ]),
