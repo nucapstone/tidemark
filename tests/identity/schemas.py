@@ -52,6 +52,16 @@ def test_each_step_description_sits_on_its_own_field():
             {"ramps": {"toronto": {"mid": {"share": 27, "toward": "white"}}}},
             "Field required",
             id = "step-without-its-color"
+        ),
+        param(
+            {"series": ["toronto", "indigo"]},
+            "no hue is named indigo",
+            id = "unknown-series"
+        ),
+        param(
+            {"series": ["toronto", "dark"]},
+            "no hue is named dark",
+            id = "neutral-series"
         )
     ]
 )
@@ -82,6 +92,16 @@ def test_every_color_is_reachable_by_one_name():
     )
 
 
+def test_the_cycle_takes_each_series_hue_in_order():
+    """
+    Asserts `cycle` holds the hex of each hue the series names, in the
+    series' own order.
+    """
+    palette = Palette.shipped()
+
+    assert palette.cycle == [palette.hues[name] for name in palette.series]
+
+
 def test_the_palette_leads_with_toronto():
     """
     Asserts the brand ramp mixes from Toronto, the lead color every surface
@@ -91,3 +111,15 @@ def test_the_palette_leads_with_toronto():
 
     assert palette.hues["toronto"] == "#5069ad"
     assert "toronto" in palette.ramps
+
+
+def test_the_series_leave_out_the_state_colors():
+    """
+    Asserts the series open on Toronto and never reach Eureka or Apricot,
+    which mark a warning and a failure, so no series is colored like an
+    alarm.
+    """
+    series = Palette.shipped().series
+
+    assert series[0] == "toronto"
+    assert {"apricot", "eureka"}.isdisjoint(series)

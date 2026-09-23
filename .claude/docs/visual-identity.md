@@ -105,7 +105,7 @@ For bar charts, gauge series, and map layers:
 Toronto → Cashmere → Celadon → Ube → Chambray → Seacaller
 ```
 
-The sequence alternates cool and warm so adjacent slots stay distinct, and the state colors (*Eureka, Apricot*) are excluded from it.
+The sequence alternates cool and warm so adjacent slots stay distinct, and the state colors (*Eureka, Apricot*) are excluded from it. `series` on `Palette.shipped()` in `tidemark.identity.schemas` declares the order once, and the chart theme takes each hue in turn through `Palette.cycle`.
 
 ## Tagline and Byline
 

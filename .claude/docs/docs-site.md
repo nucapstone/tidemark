@@ -83,7 +83,7 @@ The theme under `docs/.vitepress/theme/` extends the default theme and replaces 
 
 | **Piece** | **What It Does** |
 |---|---|
-| `src/tidemark/identity/schemas.py` | Holds the `Palette` record, whose `shipped()` declares every hue, every neutral, and each ramp step as its color beside the mix that produces it, the one place a color is written down, as the Pydantic record a figure reads directly |
+| `src/tidemark/identity/schemas.py` | Holds the `Palette` record, whose `shipped()` declares every hue, every neutral, and each ramp step as its color beside the mix that produces it, and the order a chart's series take the hues in, the one place a color is written down, as the Pydantic record the chart theme in `tidemark.figures.theme` reads directly |
 | `lib/shared/palette.json` | The same palette as `docs:render` writes it for the site, never edited by hand, which `repo:audit` holds to the declaration |
 | `lib/shared/stations.json` | Every gauge the catalog carries, written by `docs:render` for the map, never edited by hand |
 | `lib/shared/graph.json` | The analysis graph as `Graph.shape` describes it, written by `docs:render` for the drawing on the methods page, never edited by hand |

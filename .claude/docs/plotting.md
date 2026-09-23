@@ -1,6 +1,6 @@
 # Plotting Conventions
 
-Every matplotlib and seaborn figure in *Tidemark* keeps to the conventions below, so a chart reads as clearly as well-formatted code and the stakeholder or a peer interprets it from the site page without the surrounding prose. The figure a function writes to `docs/pages/figures/` is the figure the site embeds. The palette and the type stack come from `visual-identity.md`, and the theme below is written down here until `src/tidemark/figures/` lands with the first figure and becomes the one place it lives.
+Every matplotlib and seaborn figure in *Tidemark* keeps to the conventions below, so a chart reads as clearly as well-formatted code and the stakeholder or a peer interprets it from the site page without the surrounding prose. The figure a function writes to `docs/pages/figures/` is the figure the site embeds. The palette and the type stack come from `visual-identity.md`, the theme lives in `tidemark.figures.theme`, and the helpers every chart finishes with live in `tidemark.figures.charts`, so this file describes both rather than restating either.
 
 ## Library Choice
 
@@ -15,63 +15,28 @@ A figure carrying a measured result and a schematic explaining an idea sit on th
 
 ## Chart Theme
 
-A single `plt.rcParams.update(...)` call in the shared module drives the look of every chart, and each figure builder imports the module rather than restating the theme. No function resets the theme partway through, so every figure drawn after the import shares one look.
+`Theme().params` in `tidemark.figures.theme` holds the look every chart shares as the rcParams matplotlib reads, built from `Palette.shipped()` so no hex is written a second time. A figure builder draws inside `matplotlib.rc_context(Theme().params)`, which [matplotlib documents](https://matplotlib.org/stable/users/explain/customizing.html) as the way to change the rcParams for one block, so every chart drawn inside it shares one look and nothing it sets reaches code outside it.
 
 | **Choice** | **Value** | **Reason** |
 |---|---|---|
-| Background | Dark, the near black `#1a1a1a` | *The site's dark ground, and `savefig.facecolor` keeps it on the PNG the site embeds* |
-| Titles and axis labels | Literata, the project's body face, through `apply_serif` | *One serif across the page and the figure on it* |
-| Tick values, legend text, body text | Avenir Next, falling through Helvetica Neue, Helvetica, and Arial | *The macOS humanist sans-serif that pairs with Literata, with a chain that covers a reader's Linux machine* |
-| Categorical cycle | The order `visual-identity.md` → Categorical-Viz Order sets | *A cool hue beside a warm or a violet one, so adjacent series stay distinct* |
-| State colors | Eureka for a warning, Apricot for a failure or a rejected reading | *Kept out of the cycle so a series is never colored like an alarm* |
-| Default figure size | `(14, 8)` | *Single-panel charts inherit it, and grids and long time series set their own* |
+| Background | Dark, the palette's near black `dark` | *The site's dark ground, which the saved file keeps because `savefig.facecolor` takes the figure's own color by default* |
+| Titles and axis labels | Literata, falling back to Georgia and Palatino, through `label`, with the title semibold | *One serif across the page and the figure on it* |
+| Tick values and legends | Avenir Next, falling through Helvetica Neue, Helvetica, and Arial | *The macOS humanist sans-serif that pairs with Literata, with a chain that covers a reader's Linux machine* |
+| Categorical cycle | `Palette.series`, taken in turn through `Palette.cycle` | *A cool hue beside a warm or a violet one, so adjacent series stay distinct* |
+| State colors | Eureka for a warning, Apricot for a failure or a rejected reading | *Kept out of the series so a series is never colored like an alarm* |
+| Size | 960 by 540 points, one drawing plate wide, with tick values at 16 points, axis labels a step larger, and the title a step larger again | *A point on a chart draws as one unit does on a drawing, and the text stays legible at the width of the site's text column* |
+| Chrome | The rails, the ladder of ticks, the trace, and the open ring, at the widths `paint.ts` gives the same marks | *The drawings' own marks, per Sharing the Drawings' Voice* |
+| Layout | Constrained layout, through `figure.constrained_layout.use` | *Keeps titles, labels, and grid rows apart without a call in each builder* |
 
 ```python
-PALETTE = {
-    "apricot"     : "#e8876f",
-    "cashmere"    : "#e3c3a3",
-    "celadon"     : "#8cc5a3",
-    "chambray"    : "#7db3e0",
-    "eureka"      : "#e8c840",
-    "seacaller"   : "#4b8488",
-    "toronto"     : "#5069ad",
-    "ube"         : "#8a80cb"
-}
-
-plt.rcParams.update({
-    "axes.edgecolor"    : "#535353",
-    "axes.facecolor"    : "#1a1a1a",
-    "axes.grid"         : True,
-    "axes.labelcolor"   : "#f2f1ee",
-    "axes.labelsize"    : 10,
-    "axes.spines.right" : False,
-    "axes.spines.top"   : False,
-    "axes.titlesize"    : 13,
-    "axes.titleweight"  : "semibold",
-    "figure.dpi"        : 150,
-    "figure.facecolor"  : "#1a1a1a",
-    "figure.figsize"    : (14, 8),
-    "font.family"       : "sans-serif",
-    "font.sans-serif"   : ["Avenir Next", "Helvetica Neue", "Helvetica", "Arial"],
-    "font.serif"        : ["Literata", "Georgia", "Palatino"],
-    "font.size"         : 9,
-    "grid.alpha"        : 0.5,
-    "grid.color"        : "#535353",
-    "grid.linestyle"    : ":",
-    "savefig.facecolor" : "#1a1a1a",
-    "text.color"        : "#f2f1ee",
-    "xtick.color"       : "#999999",
-    "xtick.labelsize"   : 8,
-    "ytick.color"       : "#999999",
-    "ytick.labelsize"   : 8
-})
-
-sns.set_palette([PALETTE[name] for name in ("toronto", "cashmere", "celadon", "ube", "chambray", "seacaller")])
+with rc_context(Theme().params):
+    fig, ax = plt.subplots()
+    sns.histplot(residuals_df, x="residual_m", ax=ax, bins="auto", kde=True)
+    label(ax, title="How the Residuals Spread at Portland", xlabel="Residual (m)")
+    save(fig, "portland_residuals.png")
 ```
 
-The eight hexes in `PALETTE` are the categorical colors `visual-identity.md` declares under its role tokens, where `toronto` is `primary`, `cashmere` is `secondary`, `celadon` is `success`, `chambray` is `cool`, `ube` is `violet`, `seacaller` is `teal`, `eureka` is `warning`, and `apricot` is `critical`, so a palette change lands in that file first and reaches this block second. `Palette.shipped()` in `tidemark.identity.schemas` now declares those hexes, the four neutrals, and each ramp step once, and its `colors` property names every one of them, so the theme module reads them from there when it lands rather than restating the block above.
-
-`plt.rcParams.update(...)` is the source of truth for the theme, and `sns.set_palette(...)` only sets the categorical color cycle without touching typography or backgrounds, so matplotlib's rcParams remain the values every later seaborn call reads. A font missing on a reader's machine falls through the chain silently, so the figure the site embeds is the one rendered here and committed, and a re-render elsewhere is allowed to differ in typeface without counting as a reproducibility failure.
+seaborn reads the same rcParams, and its `color_palette()` called with no argument returns the current matplotlib cycle, so a seaborn call inside the block takes the series with no `sns.set_palette`. A font missing on a reader's machine falls through the chain, so the figure the site embeds is the one rendered here and committed, and a re-render elsewhere may differ in typeface without counting as a reproducibility failure. Where Literata is missing, the chain falls to Georgia, which carries no semibold, so matplotlib logs one `findfont` line naming the weight it used instead.
 
 ### No `sns.set_style` or `sns.set_theme`
 
@@ -81,69 +46,26 @@ The eight hexes in `PALETTE` are the categorical colors `visual-identity.md` dec
 
 ## Chart Helpers
 
-The helpers in the shared module sit beside the rcParams block, remove the repetition that setting titles in serif and body text in sans-serif would otherwise force on every chart, and bundle the finalization sequence into one call.
-
-```python
-def apply_serif(ax, *, title=None, xlabel=None, ylabel=None):
-    """
-    Re-styles a chart's title, axis labels, and legend text in the serif font.
-
-    Args:
-        ax     : Matplotlib axes whose labels should be re-styled.
-        title  : `None` keeps the existing title, `""` clears it, and any
-                 other string replaces it. Always re-applied in serif.
-        xlabel : Same convention as `title` for the x-axis label.
-        ylabel : Same convention as `title` for the y-axis label.
-    """
-    for setter, getter, val in (
-        (ax.set_title,  ax.get_title,  title),
-        (ax.set_xlabel, ax.get_xlabel, xlabel),
-        (ax.set_ylabel, ax.get_ylabel, ylabel)
-    ):
-        setter(getter() if val is None else val, fontfamily="serif")
-
-    if (legend := ax.get_legend()) is not None:
-        for text in legend.get_texts():
-            text.set_fontfamily("serif")
-        legend.get_title().set_fontfamily("serif")
-
-
-def save_chart(fig, path: Path, *, h_pad: float = 1.08):
-    """
-    Applies `tight_layout` to a figure, writes it to `path`, and closes it.
-
-    Args:
-        fig   : Matplotlib figure to lay out and save.
-        path  : Destination under `docs/pages/figures/`, whose parent is created on demand.
-        h_pad : Vertical row padding passed to `fig.tight_layout`, where
-                multi-row subplot grids typically need `2` or higher.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.tight_layout(h_pad=h_pad)
-    fig.savefig(path, bbox_inches="tight")
-    plt.close(fig)
-```
+The helpers in `tidemark.figures.charts` finish every chart, because matplotlib has no rcParam naming a font family for a title or an axis label alone.
 
 | **Every Chart** | **Call** |
 |---|---|
-| Sets its title, axis labels, and legend text in serif, leaving tick values in sans-serif | *`apply_serif(ax, title=..., ...)`* |
-| Ends by laying out, saving under `docs/pages/figures/`, and closing | *`save_chart(fig, Path("docs/pages/figures") / "portland_pass_matchup.png")`* |
-| With a multi-row grid, pads the rows | *`save_chart(fig, path, h_pad=2.5)`* |
+| Sets its title and axis labels in the serif, keeping tick values and the legend in the sans-serif | *`label(ax, title=..., xlabel=..., ylabel=...)`, where a label left out keeps the text a plotting call wrote* |
+| Ends by writing it under `docs/pages/figures/` in the format its name's suffix gives, then closing it | *`save(fig, "portland_pass_matchup.png")`* |
 
-`bbox_inches="tight"` is what keeps axis labels from being cropped, and closing the figure keeps a builder that draws several charts from holding every one open.
+Closing the figure keeps a builder that draws several charts from holding every one open, and constrained layout keeps each axis label inside the saved file.
 
 ### Figure-Level Seaborn Helpers
 
-A figure-level helper (*`sns.pairplot`, `sns.catplot`, `sns.relplot`, `sns.displot`, `sns.jointplot`*) returns a `PairGrid`, `FacetGrid`, or `JointGrid` rather than a single `Axes`, so `apply_serif` does not reach its legend, which lives at `grid.legend`. Capture the grid, restyle the legend by hand, and save through `grid.figure`, with a one-line `#` comment naming why the pattern differs:
+A figure-level helper (*`sns.pairplot`, `sns.catplot`, `sns.relplot`, `sns.displot`, `sns.jointplot`*) returns a `PairGrid`, `FacetGrid`, or `JointGrid` rather than a single `Axes`, so each of its axes is labeled in turn and the grid is saved through `grid.figure`. Its legend needs nothing, because a legend keeps the sans-serif the theme sets:
 
 ```python
 grid = sns.relplot(residuals_df, x="pass_time", y="residual_m", hue="station", kind="line")
 
-for text in grid.legend.get_texts():
-    text.set_fontfamily("serif")
-grid.legend.get_title().set_fontfamily("serif")
+for ax in grid.axes.flat:
+    label(ax)
 
-save_chart(grid.figure, Path("docs/pages/figures") / "residuals_by_station.png")
+save(grid.figure, "residuals_by_station.png")
 ```
 
 ## Chart-Type Selection
@@ -165,18 +87,18 @@ A residual histogram per station and a running-estimate line answer the project'
 
 ## Figure Size and Layout
 
-- Single-panel charts inherit `(14, 8)` from the rcParams and set nothing
-- `figsize` is passed only when the chart needs the room (*a heatmap across twenty stations at `(12, 10)`, a year of six-minute readings on a wide panel*) or a multi-panel grid needs an aspect
-- A multi-row grid takes `save_chart(fig, path, h_pad=2.5)` so titles and tick labels do not collide
+- Single-panel charts inherit the plate's 960 by 540 points from the theme and set nothing
+- `figsize` is passed, in inches, only when the chart needs the room (*a heatmap across twenty stations, a year of six-minute readings on a wide panel*) or a multi-panel grid needs an aspect
+- Constrained layout keeps a grid's titles and tick labels apart, so no builder pads its rows
 
 ```python
 fig, axes = plt.subplots(2, 2)
 
 for ax, station in zip(axes.flat, stations):
     sns.histplot(residuals_df.loc[residuals_df["station"] == station, "residual_m"], ax=ax, kde=True)
-    apply_serif(ax, title=station)
+    label(ax, title=station)
 
-save_chart(fig, Path("docs/pages/figures") / "residual_histograms.png", h_pad=2.5)
+save(fig, "residual_histograms.png")
 ```
 
 ## Titles, Labels, and Units
@@ -186,7 +108,7 @@ save_chart(fig, Path("docs/pages/figures") / "residual_histograms.png", h_pad=2.
 | Title | Title case, naming what the chart shows in human terms | *"Water Level at Portland Across the August Passes"* rather than *"plot1"* |
 | Axis label | The variable and its unit | *"Residual (m)"*, *"Distance From Gauge (m)"* |
 | Height axis | The vertical reference in the label, because a reader comparing two figures needs to know both sit on one surface | *"Water Level (m, NAVD88)"* |
-| Font | Serif, through `apply_serif` rather than direct `ax.set_*` calls, passing only `title` when the seaborn default label is right | |
+| Font | Serif, through `label` rather than direct `ax.set_*` calls, passing only `title` when the seaborn default label is right | |
 
 ## Color and Palette
 
@@ -196,13 +118,13 @@ save_chart(fig, Path("docs/pages/figures") / "residual_histograms.png", h_pad=2.
 | *An ordered or numeric quantity, such as a height or a distance* | A sequential palette (*`mako`, `viridis`*) |
 | *A value with a meaningful zero, such as a residual or a SWOT-minus-gauge difference* | A diverging palette (*`coolwarm`, `RdBu`*) with `center=0` and symmetric `vmin` and `vmax` |
 
-Every heatmap calls `ax.grid(False)` after `apply_serif`, since the theme's `axes.grid` otherwise draws dotted gridlines through the cells.
+Every heatmap calls `ax.grid(False)` after `label`, since the theme's `axes.grid` otherwise draws dotted gridlines through the cells.
 
 ## Annotations and Reference Lines
 
 | **Add** | **Example** |
 |---|---|
-| A reference line where it anchors the eye on a meaningful threshold | *`ax.axhline(0, color="gray", linestyle="--", linewidth=1)` on a residual plot, `ax.axvline(pass_instant, color=PALETTE["cashmere"], linewidth=1)` on a water level series* |
+| A reference line where it anchors the eye on a meaningful threshold | *`ax.axhline(0, color=palette.neutrals["muted"], linestyle="--", linewidth=1)` on a residual plot, `ax.axvline(pass_instant, color=palette.hues["cashmere"], linewidth=1)` on a water level series, with `palette` as `Palette.shipped()`* |
 | An annotation on a point that is the substance of the chart | *The surveyed elevation on a running-estimate plot, the pass a quality flag rejected, the estuary gauge whose residual runs largest* |
 
 Never annotate every point, because an annotation on every point leaves no point standing out.

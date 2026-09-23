@@ -9,18 +9,22 @@ running it, and the collection hook lets a test open a network connection
 only when it carries the `network` mark.
 """
 
-from collections.abc  import Callable
-from common.hooks     import SCRATCH
-from common.services  import Answered, Recorded
-from hypothesis       import settings
-from importlib.util   import module_from_spec, spec_from_file_location
-from pathlib          import Path
-from pytest           import Config, Item, MonkeyPatch, TempPathFactory, fixture, mark
-from syrupy.assertion import SnapshotAssertion
+from collections.abc   import Callable, Iterator
+from common.hooks      import SCRATCH
+from common.services   import Answered, Recorded
+from hypothesis        import settings
+from importlib.util    import module_from_spec, spec_from_file_location
+from matplotlib        import rc_context
+from matplotlib.axes   import Axes
+from matplotlib.figure import Figure
+from pathlib           import Path
+from pytest            import Config, Item, MonkeyPatch, TempPathFactory, fixture, mark
+from syrupy.assertion  import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from types import ModuleType
 
 from hooks.paths             import Checkout
+from tidemark.figures.theme  import Theme
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.schemas import Fetched
 from tidemark.storage.cache  import Store
@@ -65,6 +69,17 @@ def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
         return session
 
     return point
+
+
+@fixture
+def chart() -> Iterator[Axes]:
+    """
+    Yields an empty chart with the shipped theme in force until the test
+    ends, on a figure built directly rather than through pyplot, so no test
+    reaches a plotting backend.
+    """
+    with rc_context(Theme().params):
+        yield Figure().subplots()
 
 
 @fixture
