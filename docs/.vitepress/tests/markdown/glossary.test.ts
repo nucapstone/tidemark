@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { TERM_MARK, glossaryMark } from '../../lib/markdown/glossary.ts'
-import { renderer }                from '../common/renderer.ts'
+import { GLOSSARY_TERM }      from '../../lib/glossary/entries.ts'
+import { TERM, glossaryMark } from '../../lib/markdown/glossary.ts'
+import { renderer }           from '../common/renderer.ts'
 
-const md = await renderer(glossaryMark)
+const md    = await renderer(glossaryMark)
+const Token = new md.core.State('', md, {}).Token
 
-const marked = (source: string): string[] =>
-  [...md.render(source).matchAll(/<GlossaryTerm term="([^"]*)">([^<]*)<\/GlossaryTerm>/gu)]
-    .map(([, term, word]) => `${term}:${word}`)
+const marked = (source: string): string[] => md.parse(source, {})
+  .flatMap(token => token.children ?? [])
+  .filter(token => token.type === TERM)
+  .map(token => `${token.meta.term}:${token.content}`)
 
 describe('explaining a word', () => {
   it('marks the first time a page writes it', () => {
@@ -57,16 +60,12 @@ describe('leaving a word as written', () => {
 
 describe('rendering a marked word', () => {
   it('hands the word to the component that explains it', () => {
-    expect(md.render('a datum')).toContain('<GlossaryTerm term="datum">datum</GlossaryTerm>')
+    expect(md.render('a datum')).toBe(`<p>a <${GLOSSARY_TERM} term="datum">datum</${GLOSSARY_TERM}></p>\n`)
   })
 
-  it('escapes what it writes, through the escaping the renderer itself applies', () => {
-    expect(md.utils.escapeHtml('<b>&"')).toBe('&lt;b&gt;&amp;&quot;')
-  })
-})
-
-describe('the mark itself', () => {
-  it('names the class the theme paints', () => {
-    expect(TERM_MARK).toBe('tm-term')
+  it('escapes the word and the entry it names, so neither writes markup into the page', () => {
+    const hostile = Object.assign(new Token(TERM, '', 0), { content: '<b>&', meta: { term: '"<i>' } })
+    expect(md.renderer.render([hostile], md.options, {}))
+      .toBe(`<${GLOSSARY_TERM} term="&quot;&lt;i&gt;">&lt;b&gt;&amp;</${GLOSSARY_TERM}>`)
   })
 })

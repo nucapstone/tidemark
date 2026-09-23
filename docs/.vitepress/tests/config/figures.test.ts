@@ -1,27 +1,31 @@
-import fs   from 'node:fs'
 import path from 'node:path'
 
+import { globSync }             from 'tinyglobby'
 import { describe, expect, it } from 'vitest'
 
-import { FIGURES }  from '../../lib/config/figures.ts'
-import { pagesDir } from '../../lib/shared/paths.ts'
+import { FIGURES }           from '../../lib/config/figures.ts'
+import { pagesDir }          from '../../lib/shared/paths.ts'
+import { PAGES, markdownOf } from '../common/pages.ts'
+import { renderer }          from '../common/renderer.ts'
 
-const pages   = pagesDir(import.meta.url)
-const sources = fs
-  .readdirSync(pages, { encoding: 'utf8', recursive: true })
-  .filter(name => name.endsWith('.md'))
-  .flatMap(name => [...fs.readFileSync(path.join(pages, name), 'utf8')
-    .matchAll(/!\[[^\]]*\]\(([^)]+\.svg)\)/gu)].map(found => found[1]!))
+const md = await renderer()
+
+const drawings = (sources: readonly string[]): string[] =>
+  [...new Set(sources.map(source => path.basename(source, '.svg')))].toSorted()
+
+const embedded = PAGES.flatMap(page => md.parse(markdownOf(page), {}))
+  .flatMap(token => token.children ?? [])
+  .filter(token => token.type === 'image')
+  .map(token => token.attrGet('src')!)
+  .filter(source => source.endsWith('.svg'))
 
 describe('the drawings a page embeds', () => {
   it('names exactly the drawings the pages embed', () => {
-    expect([...new Set(sources.map(source => path.basename(source, '.svg')))].toSorted())
-      .toStrictEqual(Object.keys(FIGURES).toSorted())
+    expect(drawings(embedded)).toStrictEqual(Object.keys(FIGURES).toSorted())
   })
 
   it('names every committed drawing, so none is left for the suite to miss', () => {
-    expect(Object.keys(FIGURES).toSorted()).toStrictEqual(
-      fs.readdirSync(path.join(pages, 'figures')).map(file => path.basename(file, '.svg')).toSorted()
-    )
+    const committed = globSync('*.svg', { cwd: path.join(pagesDir(import.meta.url), 'figures') })
+    expect(drawings(committed)).toStrictEqual(Object.keys(FIGURES).toSorted())
   })
 })

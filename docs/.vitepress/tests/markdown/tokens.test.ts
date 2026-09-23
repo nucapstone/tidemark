@@ -1,37 +1,35 @@
 import { describe, expect, it } from 'vitest'
 
-import { KEEP, bodyInlines, bounded, replaceText } from '../../lib/markdown/tokens.ts'
-import { renderer }                                from '../common/renderer.ts'
+import * as tokens  from '../../lib/markdown/tokens.ts'
+import { renderer } from '../common/renderer.ts'
 
 const md    = await renderer()
 const Token = new md.core.State('', md, {}).Token
 
-type Parsed = ReturnType<typeof md.parse>[number]
+const parsed = (source: string): tokens.Piece[] => md.parse(source, {})
 
-const parsed = (source: string): Parsed[] => md.parse(source, {})
-
-const inlineOf = (source: string): Parsed[] =>
+const inlineOf = (source: string): tokens.Piece[] =>
   parsed(source).find(token => token.type === 'inline')!.children!
 
-const shout = (found: RegExpExecArray): Parsed[] =>
+const shout = (found: RegExpExecArray): tokens.Piece[] =>
   [Object.assign(new Token('shout', '', 0), { content: found[1]! })]
 
-const pattern = (): RegExp => bounded('pass')
+const pattern = (): RegExp => tokens.bounded('pass')
 
-function afterTheFirst(): (found: RegExpExecArray) => Parsed[] | null {
+function afterTheFirst(): (found: RegExpExecArray) => tokens.Piece[] | null {
   let seen = 0
-  return found => (seen++ === 0 ? KEEP : shout(found))
+  return found => (seen++ === 0 ? tokens.KEEP : shout(found))
 }
 
-const unlinked = (children: Parsed[]): Parsed[] =>
+const unlinked = (children: tokens.Piece[]): tokens.Piece[] =>
   children.filter(child => !child.type.startsWith('link_'))
 
-const read = (children: Parsed[]): string =>
+const read = (children: tokens.Piece[]): string =>
   children.map(child => (child.type === 'text' ? child.content : `[${child.content}]`)).join('')
 
 function visited(source: string): string[] {
   const seen: string[] = []
-  bodyInlines({ tokens: parsed(source) }, children => { seen.push(read(children)); return children })
+  tokens.bodyInlines({ tokens: parsed(source) }, children => { seen.push(read(children)); return children })
   return seen
 }
 
@@ -44,15 +42,16 @@ describe('a bounded pattern', () => {
     { finds: false, says: 'the word inside a hyphenated compound', text: 'a half-pass-width' },
     { finds: false, says: 'the word inside an underscored name', text: 'pass_number' }
   ])('finds $says', ({ finds, text: source }) => {
-    expect(bounded('pass').test(source)).toBe(finds)
+    expect(tokens.bounded('pass').test(source)).toBe(finds)
   })
 
   it('reads the phrase back as its first group', () => {
-    expect(bounded('sea surface height').exec('the sea surface height rises')?.[1]).toBe('sea surface height')
+    const phrase = 'sea surface height'
+    expect(tokens.bounded(phrase).exec(`the ${phrase} rises`)?.[1]).toBe(phrase)
   })
 
   it('lets the longest of several phrases win where they are given longest first', () => {
-    const either = bounded(['sea surface height', 'height'].join('|'))
+    const either = tokens.bounded(['sea surface height', 'height'].join('|'))
     expect(either.exec('the sea surface height')?.[1]).toBe('sea surface height')
   })
 })
@@ -68,33 +67,33 @@ describe('walking a page body', () => {
 
   it('walks a token carrying no children without failing', () => {
     const page = [new Token('inline', '', 0)]
-    expect(() => bodyInlines({ tokens: page }, children => children)).not.toThrow()
+    expect(() => tokens.bodyInlines({ tokens: page }, children => children)).not.toThrow()
   })
 })
 
 describe('replacing runs of text', () => {
   it('cuts one run into the text around each match', () => {
-    const out = replaceText(inlineOf('one pass then another pass here'), Token, pattern(), shout)
+    const out = tokens.replaceText(inlineOf('one pass then another pass here'), Token, pattern(), shout)
     expect(read(out)).toBe('one [pass] then another [pass] here')
   })
 
   it('keeps a run carrying no match as the one token it was', () => {
     const only = inlineOf('nothing to find')
-    expect(replaceText(only, Token, pattern(), shout)).toStrictEqual(only)
+    expect(tokens.replaceText(only, Token, pattern(), shout)).toStrictEqual(only)
   })
 
   it('leaves every token that is not text alone, which is how a code span survives', () => {
     const span = inlineOf('`pass`')
-    expect(replaceText(span, Token, pattern(), shout)).toStrictEqual(span)
+    expect(tokens.replaceText(span, Token, pattern(), shout)).toStrictEqual(span)
   })
 
   it('leaves a match the caller declines exactly as the page wrote it', () => {
-    const out = replaceText(inlineOf('one pass here'), Token, pattern(), () => KEEP)
+    const out = tokens.replaceText(inlineOf('one pass here'), Token, pattern(), () => tokens.KEEP)
     expect(read(out)).toBe('one pass here')
   })
 
   it('carries on scanning after a match the caller declines', () => {
-    const out = replaceText(inlineOf('pass and pass'), Token, pattern(), afterTheFirst())
+    const out = tokens.replaceText(inlineOf('pass and pass'), Token, pattern(), afterTheFirst())
     expect(read(out)).toBe('pass and [pass]')
   })
 
@@ -102,12 +101,12 @@ describe('replacing runs of text', () => {
     { inLinks: true,  reads: 'a [pass] over' },
     { inLinks: false, reads: 'a pass over' }
   ])('rewrites text inside a link when told to ($inLinks)', ({ inLinks, reads }) => {
-    const out = replaceText(inlineOf('[a pass over](x)'), Token, pattern(), shout, inLinks)
+    const out = tokens.replaceText(inlineOf('[a pass over](x)'), Token, pattern(), shout, inLinks)
     expect(read(unlinked(out))).toBe(reads)
   })
 
   it('rewrites again once a link has closed', () => {
-    const out = replaceText(inlineOf('[a pass](x)and a pass'), Token, pattern(), shout, false)
+    const out = tokens.replaceText(inlineOf('[a pass](x)and a pass'), Token, pattern(), shout, false)
     expect(read(unlinked(out))).toBe('a passand a [pass]')
   })
 })

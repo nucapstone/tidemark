@@ -16,6 +16,7 @@ export default defineConfig({
     resolveSnapshotPath : (testPath, extension) => testPath + extension,
     restoreMocks        : true,
     sequence            : { shuffle: true },
+    setupFiles          : ['.vitepress/tests/common/matchers.ts'],
     unstubEnvs          : true,
     unstubGlobals       : true,
 

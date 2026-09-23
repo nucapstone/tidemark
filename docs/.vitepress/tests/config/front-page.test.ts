@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { frontPage, withFrontPage } from '../../lib/config/front-page.ts'
 import { pagesDir }                 from '../../lib/shared/paths.ts'
+import { PAGES, pageFile }          from '../common/pages.ts'
 
 interface Linked { link: string, linkText?: string }
 
@@ -33,7 +34,7 @@ describe('withFrontPage', () => {
 describe('the front page', () => {
   // The build checks a link written in Markdown and never one the configuration sets.
   it.each([...hero.actions, ...features])('links $link to a page that exists', ({ link }) => {
-    expect(fs.existsSync(path.join(pagesDir(import.meta.url), `${link}.md`))).toBe(true)
+    expect(PAGES).toContain(pageFile(link))
   })
 
   // Renaming a page and leaving the card that opens it is how the two drift apart.

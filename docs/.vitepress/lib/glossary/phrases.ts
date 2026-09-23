@@ -1,4 +1,5 @@
-import { type Entry, GLOSSARY } from './entries.ts'
+import type { Entry } from '../shared/content-schemas.ts'
+import { GLOSSARY }   from './entries.ts'
 
 /**
  * Every spelling a page may write, pointing at the entry it belongs to, with

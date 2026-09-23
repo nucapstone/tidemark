@@ -1,20 +1,6 @@
 import { ALL_SOURCES } from '../config/sources.ts'
+import type { Entry }  from '../shared/content-schemas.ts'
 import { pageRoute }   from '../shared/routes.ts'
-
-/**
- * One word the site explains the first time a page uses it, so a reader meets
- * the vocabulary without leaving the sentence they are in.
- */
-export interface Entry {
-  aliases?   : readonly string[]
-  definition : string
-  href?      : string
-  /**
-   * The body that defines the word or operates the thing it names, for a term
-   * the project did not coin, with the words the link reads under.
-   */
-  source?    : { said: string, url: string }
-}
 
 /**
  * The words the site explains, keyed by the spelling the pages use most. Each
@@ -254,3 +240,4 @@ export const GLOSSARY: Record<string, Entry> = {
     href       : pageRoute('background', 'network')
   }
 }
+export const GLOSSARY_TERM = 'GlossaryTerm'

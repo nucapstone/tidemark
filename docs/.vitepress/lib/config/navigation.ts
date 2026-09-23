@@ -25,12 +25,20 @@ export function buildNav(sections: readonly Section[] = SECTIONS): DefaultTheme.
     ({ activeMatch: `^${sectionRoute(slug)}`, link: sectionRoute(slug), text: label }))
 }
 
+/**
+ * Builds one sidebar group per section from its pages' own first headings, and
+ * releases the renderer it reads them through. VitePress keeps one renderer per
+ * process and hands the first one built to every later caller, so the site
+ * would otherwise render every page without the rules it adds.
+ *
+ * Args:
+ *   srcDir   : The folder the site's pages sit in.
+ *   sections : The sections to build a group for.
+ */
 export async function buildSidebar(
   srcDir   : string,
   sections : readonly Section[] = SECTIONS
 ): Promise<DefaultTheme.SidebarMulti> {
-  // VitePress keeps one renderer per process and hands the first one built to every later
-  // caller, so the one read here is released before the site builds its own with its rules.
   const md = await createMarkdownRenderer(srcDir)
   try {
     return Object.fromEntries(sections.map(({ label, slug }) => [sectionRoute(slug), {

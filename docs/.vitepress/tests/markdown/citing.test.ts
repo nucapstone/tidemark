@@ -5,9 +5,13 @@ import { renderer } from '../common/renderer.ts'
 
 const md = await renderer(citeMark)
 
-const cited = (source: string): string[] =>
-  [...md.render(source).matchAll(/<sup class="footnote-ref"><a href="#footnote\d+">([^<]*)<\/a>/gu)]
-    .map(([, caption]) => caption!)
+const cited = (source: string): string[] => {
+  const refs = md.parse(source, {})
+    .flatMap(token => token.children ?? [])
+    .filter(token => token.type === 'footnote_ref')
+  const caption = md.renderer.rules.footnote_caption!
+  return refs.map((_, index) => caption(refs, index, md.options, {}, md.renderer))
+}
 
 describe('how a citation is numbered', () => {
   it('numbers the first study on a page as one', () => {

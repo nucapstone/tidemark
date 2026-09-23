@@ -9,12 +9,12 @@ import { PAGES_DIR }    from '../../lib/shared/constants.ts'
 import { projectFacts } from '../../lib/shared/manifest.ts'
 import { docsDir }      from '../../lib/shared/paths.ts'
 
-const { description, homepage } = projectFacts(import.meta.url)
+const { base, description, homepage } = projectFacts(import.meta.url)
 
 describe('the site configuration', () => {
   it('takes its address and its description from the manifest rather than restating them', () => {
     expect(config).toMatchObject({
-      base        : new URL(homepage).pathname,
+      base        : base,
       description : description,
       sitemap     : { hostname: homepage }
     })

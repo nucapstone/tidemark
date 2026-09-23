@@ -6,24 +6,12 @@ import type { MarkdownRenderer } from 'vitepress'
  */
 type Core = Parameters<Parameters<MarkdownRenderer['core']['ruler']['after']>[2]>[0]
 
-/**
- * The little of a markdown-it token these rules read and build, declared here
- * so each rule stays a pure function a test can drive without a renderer. The
- * one function that does take a renderer, `markRuns`, takes it as a type alone
- * and is what holds the casts markdown-it's own types force.
- */
-export interface Piece {
-  children : Piece[] | null
-  content  : string
-  level    : number
-  meta?    : Record<string, unknown>
-  type     : string
-}
-
-export type Mint<T> = new (type: string, tag: string, nesting: 0 | 1 | -1) => T
+/** One token of that document, typed off the same signature. */
+export type Piece = Core['tokens'][number]
 
 export const KEEP = null
-const text       = <T extends Piece>(content: string, level: number, mint: Mint<T>): T =>
+
+const text = (content: string, level: number, mint: Core['Token']): Piece =>
   Object.assign(new mint('text', '', 0), { content, level })
 
 /**
@@ -35,9 +23,9 @@ const text       = <T extends Piece>(content: string, level: number, mint: Mint<
  *   state : The document markdown-it is walking.
  *   visit : Given one block and its children, returns what replaces them.
  */
-export function bodyInlines<T extends { children: T[] | null, type: string }>(
-  state : { tokens: T[] },
-  visit : (children: T[]) => T[]
+export function bodyInlines(
+  state : { tokens: Piece[] },
+  visit : (children: Piece[]) => Piece[]
 ): void {
   for (const [index, block] of state.tokens.entries()) {
     const heading = state.tokens[index - 1]?.type.startsWith('heading_') ?? false
@@ -81,9 +69,8 @@ export function markRuns(
   inLinks = true
 ): void {
   md.core.ruler.after('inline', name, state => {
-    bodyInlines<Piece>(state as never, children =>
-      replaceText(children, state.Token as never, pattern,
-        (found, run) => swap(found, run, state), inLinks))
+    bodyInlines(state, children =>
+      replaceText(children, state.Token, pattern, (found, run) => swap(found, run, state), inLinks))
     return true
   })
 }
@@ -102,13 +89,13 @@ export function markRuns(
  *   swap     : Given one match and the run it sits in, what replaces it.
  *   inLinks  : Whether to rewrite text that already sits inside a link.
  */
-export function replaceText<T extends Piece>(
-  children : T[],
-  mint     : Mint<T>,
+export function replaceText(
+  children : Piece[],
+  mint     : Core['Token'],
   pattern  : RegExp,
-  swap     : (match: RegExpExecArray, run: T) => T[] | null,
+  swap     : (match: RegExpExecArray, run: Piece) => Piece[] | null,
   inLinks  = true
-): T[] {
+): Piece[] {
   let depth = 0
 
   return children.flatMap(child => {
@@ -119,13 +106,13 @@ export function replaceText<T extends Piece>(
   })
 }
 
-function divide<T extends Piece>(
-  run     : T,
-  mint    : Mint<T>,
+function divide(
+  run     : Piece,
+  mint    : Core['Token'],
   pattern : RegExp,
-  swap    : (match: RegExpExecArray, run: T) => T[] | null
-): T[] {
-  const pieces: T[] = []
+  swap    : (match: RegExpExecArray, run: Piece) => Piece[] | null
+): Piece[] {
+  const pieces: Piece[] = []
   let cursor = 0
 
   for (const found of run.content.matchAll(pattern)) {

@@ -1,32 +1,24 @@
-import { existsSync }           from 'node:fs'
-import path                     from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { GLOSSARY } from '../../lib/glossary/entries.ts'
-import { phrases }  from '../../lib/glossary/phrases.ts'
-import { pagesDir } from '../../lib/shared/paths.ts'
+import { GLOSSARY }        from '../../lib/glossary/entries.ts'
+import { phrases }         from '../../lib/glossary/phrases.ts'
+import { PAGES, pageFile } from '../common/pages.ts'
 
 const entries = Object.entries(GLOSSARY)
-const pages   = pagesDir(import.meta.url)
 
 describe('every entry', () => {
+  // A definition is published prose, so it keeps the house connectives like any other sentence.
   it.each(entries)('%s says what the word means in a full sentence', (_, entry) => {
-    expect(entry.definition.trim().endsWith('.')).toBe(true)
+    expect(entry.definition).toBeHouseSentence()
     expect(entry.definition.length).toBeGreaterThan(40)
   })
 
-  // The house connectives, since a definition is published prose like any other.
-  it.each(entries)('%s joins its clauses with a word rather than a mark', (_, entry) => {
-    expect(entry.definition).not.toMatch(/—/u)
-    expect(entry.definition).not.toMatch(/[a-z]; [a-z]/u)
-  })
-
   it.each(entries.filter(([, entry]) => entry.href))('%s points at a page the site builds', (_, entry) => {
-    expect(existsSync(path.join(pages, `${entry.href!.replace(/^\//u, '')}.md`))).toBe(true)
+    expect(PAGES).toContain(pageFile(entry.href!))
   })
 
   it.each(entries)('%s names itself among the spellings it answers to', term => {
-    expect(phrases().get(term as unknown as string)).toBe(term)
+    expect(phrases().get(term)).toBe(term)
   })
 })
 

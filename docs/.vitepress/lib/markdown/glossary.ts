@@ -1,12 +1,11 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { GLOSSARY } from '../glossary/entries.ts'
-import { phrases }  from '../glossary/phrases.ts'
-import * as tokens  from './tokens.ts'
+import { GLOSSARY, GLOSSARY_TERM } from '../glossary/entries.ts'
+import { phrases }                 from '../glossary/phrases.ts'
+import * as tokens                 from './tokens.ts'
 
-const SHOWN            = 'tidemarkTermsShown'
-const TERM             = 'tidemark_term'
-export const TERM_MARK = 'tm-term'
+const SHOWN       = 'tidemarkTermsShown'
+export const TERM = 'tidemark_term'
 
 /**
  * Explains each word the glossary carries the first time a page writes it, and
@@ -36,6 +35,6 @@ export function glossaryMark(md: MarkdownRenderer): void {
   md.renderer.rules[TERM] = (stream, index) => {
     const token = stream[index]!
     const term  = md.utils.escapeHtml(String(token.meta.term))
-    return `<GlossaryTerm term="${term}">${md.utils.escapeHtml(token.content)}</GlossaryTerm>`
+    return `<${GLOSSARY_TERM} term="${term}">${md.utils.escapeHtml(token.content)}</${GLOSSARY_TERM}>`
   }
 }

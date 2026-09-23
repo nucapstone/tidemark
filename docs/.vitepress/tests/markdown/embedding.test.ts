@@ -2,54 +2,62 @@ import { describe, expect, it } from 'vitest'
 
 import { embedDrawings } from '../../lib/markdown/embedding.ts'
 import { PLATE_MARK }    from '../../lib/shared/paint.ts'
-import { nested }        from '../common/markup.ts'
+import * as markup       from '../common/markup.ts'
 import { renderer }      from '../common/renderer.ts'
 
 const md = await renderer(embedDrawings)
 
 const render = (src: string, alt: string): string => md.renderInline(`![${alt}](${src})`)
 
+const root = (src: string, alt: string): markup.Held['node'] =>
+  markup.elementsIn(render(src, alt))[0]!.node
+
+const imaged = (src: string, alt: string): (string | undefined)[] => {
+  const image = root(src, alt)
+  return [image.tag, markup.attributeOf(image, 'src'), markup.attributeOf(image, 'alt')]
+}
+
 describe('drawing each figure into the page that embeds it', () => {
   it('draws the figure itself where a page names one', () => {
-    const drawn = render('../figures/error_gauge.svg', 'The gauge and its cone')
-    expect(drawn.startsWith('<svg')).toBe(true)
-    expect(drawn).toContain(`class="${PLATE_MARK} tr"`)
+    const drawn = root('../figures/error_gauge.svg', 'The gauge and its cone')
+    expect(drawn.tag).toBe('svg')
+    expect(markup.classesOf(drawn)).toStrictEqual([PLATE_MARK, 'tr'])
   })
 
   it('gives the drawing the words the page wrote for it', () => {
-    const drawn = render('../figures/error_water.svg', 'The water between the readings')
-    expect(drawn).toContain('aria-label="The water between the readings"')
-    expect(drawn).not.toContain('aria-label="A satellite images')
+    const drawn = root('../figures/error_water.svg', 'The water between the readings')
+    expect(markup.attributeOf(drawn, 'aria-label')).toBe('The water between the readings')
   })
 
   it('lays the paper the drawing sits on inside the plate, and trims it to that paper', () => {
     const drawn = render('../figures/error_height.svg', 'The height it was installed at')
-    expect(nested(drawn, PLATE_MARK, 'tr-paper')).toBe(true)
-    expect(drawn).toContain('clip-path="url(#tr-paper)"')
+    expect(markup.nested(drawn, PLATE_MARK, 'tr-paper')).toBe(true)
+    expect(markup.elementsIn(drawn).map(one => markup.attributeOf(one.node, 'clip-path')))
+      .toContain('url(#tr-paper)')
   })
 
   it('carries no stylesheet of its own, since the site serves the one that paints it', () => {
     const drawn = render('../figures/error_sources.svg', 'All four sources')
-    expect(drawn).not.toContain('<style')
-    expect(drawn).not.toContain('prefers-color-scheme')
+    expect(markup.elementsIn(drawn).map(one => one.node.tag)).not.toContain('style')
   })
 
   it('sets no width or height, so the theme sizes it to the page’s text column', () => {
-    const drawn = render('../figures/measurement_sum.svg', 'The three lengths')
-    expect(/<svg[^>]*\swidth="/u.test(drawn)).toBe(false)
+    const drawn = root('../figures/measurement_sum.svg', 'The three lengths')
+    expect([markup.attributeOf(drawn, 'width'), markup.attributeOf(drawn, 'height')])
+      .toStrictEqual([undefined, undefined])
   })
 
   it('keeps the drawing its own label where the page supplies none', () => {
-    const drawn = render('../figures/error_gauge.svg', '')
-    expect(drawn).toContain('aria-label="A satellite images')
+    expect(markup.attributeOf(root('../figures/error_gauge.svg', ''), 'aria-label'))
+      .toContain('A satellite images')
   })
 
   it('leaves an image naming no drawing to the rule it wrapped', () => {
-    expect(render('../assets/title.svg', 'tidemark'))
-      .toMatch(/^<img src="..\/assets\/title.svg" alt="tidemark"/u)
+    expect(imaged('../assets/title.svg', 'tidemark'))
+      .toStrictEqual(['img', '../assets/title.svg', 'tidemark'])
   })
 
   it('leaves an image carrying no source at all to the rule it wrapped', () => {
-    expect(render('', '')).toMatch(/^<img src="" alt=""/u)
+    expect(imaged('', '')).toStrictEqual(['img', '', ''])
   })
 })

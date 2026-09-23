@@ -1,14 +1,10 @@
-import { FOCUSES, type Focus } from '../shared/paint.ts'
-import { pageRoute }           from '../shared/routes.ts'
+import type { Source }            from '../shared/content-schemas.ts'
+import { FOCUSES, type Focus }    from '../shared/paint.ts'
+import { pageRoute, sectionPage } from '../shared/routes.ts'
 
 export const ALL_SOURCES = 'errors'
 
-/**
- * The four sources, keyed by the same names the drawing numbers its pips with,
- * so the number beside a page and the number on the figure are one fact rather
- * than two that can drift apart.
- */
-const SAID: Readonly<Record<Focus, Omit<Source, 'page'>>> = {
+const SAID: Readonly<Record<Focus, Pick<Source, 'says' | 'title'>>> = {
   gauge: {
     says  : 'What a tide gauge itself gets wrong before anything is compared against it.',
     title : 'The Gauge’s Reading'
@@ -27,14 +23,15 @@ const SAID: Readonly<Record<Focus, Omit<Source, 'page'>>> = {
   }
 }
 
-export const SOURCES: readonly Source[] = FOCUSES.map(focus =>
-  Object.assign({ page: pageRoute('related-work', focus) }, SAID[focus]))
-
-export interface Source {
-  page  : string
-  says  : string
-  title : string
-}
+/**
+ * The four sources in the order the drawing numbers its pips, so the number
+ * beside a page and the number on the figure are one fact.
+ */
+export const SOURCES: readonly Source[] = FOCUSES.map((focus, index) => Object.assign({
+  file   : sectionPage('related-work', focus),
+  number : index + 1,
+  page   : pageRoute('related-work', focus)
+}, SAID[focus]))
 
 /**
  * The sources other than the one a page takes in full, which is the rail that
@@ -42,9 +39,7 @@ export interface Source {
  * four.
  *
  * Args:
- *   page : Which page the rail is being drawn under.
+ *   page : Which page the rail is being drawn under, as VitePress names it.
  */
 export const besides = (page?: string): readonly Source[] =>
-  SOURCES.filter(source => `${source.page.slice(1)}.md` !== page)
-
-export const numbered = (source: Source): number => SOURCES.indexOf(source) + 1
+  SOURCES.filter(source => source.file !== page)
