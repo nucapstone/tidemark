@@ -11,18 +11,16 @@ import { attributeOf, carrying, classesOf, elementsIn, marksIn } from '../common
 import { classesIn }  from '../common/sheet.ts'
 
 /**
- * The two classes the sheet names that hold its tokens rather than painting a mark, since
- * `.dark .tr` is where every custom property is set and neither half of it is a mark.
+ * The two classes the sheet names that hold its tokens rather than painting a
+ * mark, since `.dark .tr` is where every custom property is set and neither
+ * half of it is a mark.
  */
 const TOKENED = new Set(['dark', 'tr'])
 
-const declared = (): Set<string> =>
-  new Set([...classesIn(paint.themedCss())].filter(name => !TOKENED.has(name)))
-
 /**
- * Every mark anything on the site actually draws, which is each committed figure
- * on its own paper, the strip beneath the splash, the chart of the network, and
- * each swatch the strip's key sets beside its words.
+ * Every mark anything on the site actually draws, which is each committed
+ * figure on its own paper, the strip beneath the splash, the chart of the
+ * network, and each swatch the strip's key sets beside its words.
  */
 const carried = (): Set<string> => new Set([
   ...Object.values(FIGURES).map(draw => paint.standalone(draw())),
@@ -30,6 +28,9 @@ const carried = (): Set<string> => new Set([
   coastChart(),
   ...READINGS.map(reading => marks.key(reading.mark))
 ].flatMap(drawn => Array.from(marksIn(drawn))).filter(name => name.startsWith('tr-')))
+
+const declared = (): Set<string> =>
+  new Set([...classesIn(paint.themedCss())].filter(name => !TOKENED.has(name)))
 
 const water = (): number => 300
 

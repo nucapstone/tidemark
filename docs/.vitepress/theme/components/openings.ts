@@ -1,4 +1,4 @@
-import { withBase }                          from 'vitepress'
+import { withBase }                            from 'vitepress'
 import { type VNode, defineAsyncComponent, h } from 'vue'
 
 import { besides }      from '../../lib/config/sources.ts'
@@ -8,7 +8,10 @@ import { CoastMap }     from './coast-map.ts'
 
 type Letter = (typeof TERMS)[number]['letter']
 
-/** The analysis graph, loaded only on the page that draws it, since its layout carries dagre. */
+/**
+ * The analysis graph, loaded only on the page that draws it, since its layout
+ * carries dagre.
+ */
 const AnalysisGraph = defineAsyncComponent(async () => (await import('./analysis-graph.ts')).AnalysisGraph)
 const DRAWN: Record<Opening, (at?: string) => VNode> = {
   coast      : () => h(CoastMap),
@@ -17,7 +20,10 @@ const DRAWN: Record<Opening, (at?: string) => VNode> = {
   sources    : sources,
   'two-ways' : twoWays
 }
-/** The three lengths the comparison rests on, and which instrument supplies each one. */
+/**
+ * The three lengths the comparison rests on, and which instrument supplies each
+ * one.
+ */
 const TERMS = [
   { letter: 'z', says: 'The elevation of the sensor',    who: 'nobody measures' },
   { letter: 'h', says: 'The height of the water',        who: 'the satellite reads' },
@@ -41,11 +47,9 @@ const WAYS = [
   }
 ] as const
 
-const term = (letter: Letter): VNode => h('i', { class: ['tm-sum-term', tone(letter)] }, letter)
-
 function identity(): VNode {
   return h('div', { class: 'tr tm-opening tm-identity' }, [
-    h('p', { class: 'tm-sum', role: 'img', 'aria-label': 'z equals h plus d' }, [
+    h('p', { 'aria-label': 'z equals h plus d', class: 'tm-sum', role: 'img' }, [
       term('z'), h('span', { class: 'tm-sum-op' }, '='),
       term('h'), h('span', { class: 'tm-sum-op' }, '+'),
       term('d')
@@ -81,6 +85,8 @@ function sources(at?: string): VNode {
     ])))
 }
 
+const term = (letter: Letter): VNode => h('i', { class: ['tm-sum-term', tone(letter)] }, letter)
+
 function twoWays(): VNode {
   return h('div', { class: 'tm-opening tm-two-ways' }, [
     h('p', { class: 'tm-ask' }, 'Two ways to establish an elevation.'),
@@ -96,7 +102,8 @@ function twoWays(): VNode {
  * The drawing a page opens or closes on.
  *
  * Args:
- *   named : What the page's frontmatter asks for, which is absent on most pages.
+ *   named : What the page's frontmatter asks for, which is absent on most
+ *     pages.
  *   at    : Which page it is being drawn under, which the rail of sources reads
  *     so it never leads back to the page a reader is already on.
  */

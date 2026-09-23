@@ -13,13 +13,13 @@ const md      = await renderer()
 const sources = (metaUrl: string): string => path.join(pagesDir(metaUrl), 'sources')
 
 describe('contentPages', () => {
-  test('lists a directory\'s pages by name, titled by first heading, past its overview', ({ checkout }) => {
+  test('lists a directory’s pages by name, titled by first heading, past its overview', ({ checkout }) => {
     const { metaUrl } = checkout({
+      'docs/pages/sources/gauges.md'   : '#  The Gauge Records  \n',
       'docs/pages/sources/index.md'    : '# Sources\n',
       'docs/pages/sources/notes.txt'   : 'not a page\n',
       'docs/pages/sources/stations.md' : 'Front matter of no kind.\n\n# Where the Data Comes From\n\n'
-                                       + '## The Services\n',
-      'docs/pages/sources/gauges.md'   : '#  The Gauge Records  \n'
+                                       + '## The Services\n'
     })
     expect(contentPages(sources(metaUrl), md)).toStrictEqual([
       { slug: 'gauges',   title: 'The Gauge Records'         },

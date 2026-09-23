@@ -1,5 +1,6 @@
+import path from 'node:path'
+
 import { type AttributeNode, type ElementNode, NodeTypes, parse } from '@vue/compiler-dom'
-import path                                                        from 'node:path'
 
 import { FIGURES } from '../../lib/config/figures.ts'
 
@@ -40,7 +41,9 @@ export const nested = (markup: string, outer: string, inner: string): boolean =>
   elementsIn(markup).some(one => classesOf(one.node).includes(inner)
     && one.above.some(above => classesOf(above).includes(outer)))
 
-/** The text of every `<style>` the markup carries, which is a sheet of its own. */
+/**
+ * The text of every `<style>` the markup carries, which is a sheet of its own.
+ */
 export const stylesIn = (markup: string): string[] => elementsIn(markup)
   .filter(one => one.node.tag === 'style')
   .map(one => one.node.children.map(child => child.type === NodeTypes.TEXT ? child.content : '').join(''))

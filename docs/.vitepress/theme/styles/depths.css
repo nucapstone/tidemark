@@ -7,9 +7,9 @@
   pointer-events : none;
 }
 
-.tm-depths svg { display : block; width : 100%; height : 100%; }
+.tm-depths svg { display: block; width: 100%; height: 100%; }
 
-.VPHome { position : relative; z-index : 1; }
+.VPHome { position: relative; z-index: 1; }
 
 .VPHero .container {
   flex-direction : column;

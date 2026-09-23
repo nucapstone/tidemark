@@ -78,16 +78,16 @@ export const SEA: Sea = {
   offset   : 40,
   passes   : 9,
   quickest : 150,
+  sensor   : 760,
+  shorten  : 0.45,
+  span     : schemas.PLATE.width,
+  sweep    : 5,
   runs     : [
     { length: 640, reach: 14,  turn: 0 },
     { length: 274, reach: 6,   turn: 1.1 },
     { length: 171, reach: 3.5, turn: 2.3 },
     { length: 96,  reach: 2,   turn: 0.4 }
-  ],
-  sensor   : 760,
-  shorten  : 0.45,
-  span     : schemas.PLATE.width,
-  sweep    : 5
+  ]
 }
 export const STRIP: Strip = {
   apex   : -150,

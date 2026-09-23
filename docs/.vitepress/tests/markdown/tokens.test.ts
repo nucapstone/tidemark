@@ -6,26 +6,26 @@ import { renderer } from '../common/renderer.ts'
 const md    = await renderer()
 const Token = new md.core.State('', md, {}).Token
 
-const parsed = (source: string): tokens.Piece[] => md.parse(source, {})
+function afterTheFirst(): (found: RegExpExecArray) => tokens.Piece[] | null {
+  let seen = 0
+  return found => seen++ === 0 ? tokens.KEEP : shout(found)
+}
 
 const inlineOf = (source: string): tokens.Piece[] =>
   parsed(source).find(token => token.type === 'inline')!.children!
 
-const shout = (found: RegExpExecArray): tokens.Piece[] =>
-  [Object.assign(new Token('shout', '', 0), { content: found[1]! })]
+const parsed = (source: string): tokens.Piece[] => md.parse(source, {})
 
 const pattern = (): RegExp => tokens.bounded('pass')
 
-function afterTheFirst(): (found: RegExpExecArray) => tokens.Piece[] | null {
-  let seen = 0
-  return found => (seen++ === 0 ? tokens.KEEP : shout(found))
-}
+const read = (children: tokens.Piece[]): string =>
+  children.map(child => child.type === 'text' ? child.content : `[${child.content}]`).join('')
+
+const shout = (found: RegExpExecArray): tokens.Piece[] =>
+  [Object.assign(new Token('shout', '', 0), { content: found[1]! })]
 
 const unlinked = (children: tokens.Piece[]): tokens.Piece[] =>
   children.filter(child => !child.type.startsWith('link_'))
-
-const read = (children: tokens.Piece[]): string =>
-  children.map(child => (child.type === 'text' ? child.content : `[${child.content}]`)).join('')
 
 function visited(source: string): string[] {
   const seen: string[] = []

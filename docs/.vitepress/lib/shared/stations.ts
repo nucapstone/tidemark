@@ -1,5 +1,9 @@
 import stations from './stations.json' with { type: 'json' }
 
+export type Mark = (typeof KEY)[number]['mark']
+
+type Standing = 'anchor' | 'target'
+
 export interface Station {
   anchor    : boolean
   datum     : string | null
@@ -13,30 +17,26 @@ export interface Station {
   vendor    : string | null
 }
 
-export type Mark = (typeof KEY)[number]['mark']
-
-type Standing = 'anchor' | 'target'
-
 const REMOVED = 'NOAA has removed the station, and the catalog carries the date it went.'
 export const STANDING: Readonly<Record<Standing, string>> = {
   anchor : 'Its vertical reference is already established, so the comparison '
          + 'holds it as an anchor.',
   target : 'Its sensor elevation is not yet surveyed, which is the number this project is after.'
 }
-export const KEY = [
+// No cast, so a column the render task stops writing fails to compile here.
+export const STATIONS: readonly Station[] = stations
+export const KEY                          = [
   { mark: 'anchor', name: 'Anchor', said: STANDING.anchor },
   { mark: 'target', name: 'Target', said: STANDING.target },
   { mark: 'retired', name: 'Retired', said: REMOVED }
 ] as const
-// No cast, so a column the render task stops writing fails to compile here.
-export const STATIONS: readonly Station[] = stations
 
 /**
  * Every gauge sharing one pin, which is every gauge the catalog lists at one
  * position under one name. Two sensors on one pier are one site, whereas two
  * gauges a kilometer apart are two, however near their pins fall. The three
- * facts are keyed as JSON rather than joined on a separator, so no station
- * name can spell out the key of another place.
+ * facts are keyed as JSON rather than joined on a separator, so no station name
+ * can spell out the key of another place.
  */
 export const sites = (given: readonly Station[] = STATIONS): Station[][] =>
   [...Map.groupBy(given, station =>

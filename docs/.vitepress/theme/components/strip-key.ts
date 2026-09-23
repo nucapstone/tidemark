@@ -3,10 +3,10 @@ import { type VNode, h } from 'vue'
 import * as marks from '../../lib/shared/marks.ts'
 
 interface Reading {
-  letter? : string
   mark    : marks.Swatch
   name    : string
   says    : string
+  letter? : string
 }
 
 export const READINGS: readonly Reading[] = [
@@ -32,16 +32,16 @@ export const READINGS: readonly Reading[] = [
            + 'together and the figure a survey crew would otherwise have to come out and supply.'
   },
   {
-    mark   : 'place',
-    name   : 'What a pass leaves',
-    says   : 'Every place the pass came over keeps the height it measured there, standing up from '
-           + 'the datum at even intervals, with the gauge the last of them.'
+    mark : 'place',
+    name : 'What a pass leaves',
+    says : 'Every place the pass came over keeps the height it measured there, standing up from '
+         + 'the datum at even intervals, with the gauge the last of them.'
   },
   {
-    mark   : 'pass',
-    name   : 'The pass overhead',
-    says   : 'Two swaths read the surface either side of the track, with a gap at nadir between '
-           + 'them that an altimeter riding the track covers.'
+    mark : 'pass',
+    name : 'The pass overhead',
+    says : 'Two swaths read the surface either side of the track, with a gap at nadir between '
+         + 'them that an altimeter riding the track covers.'
   }
 ]
 

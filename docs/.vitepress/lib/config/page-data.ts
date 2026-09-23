@@ -9,7 +9,7 @@ import { withClosing }   from './openings.ts'
  * and the rest may take a closing drawing, and no page takes both.
  *
  * Args:
- *   page : The page VitePress is about to render.
+ *   page: The page VitePress is about to render.
  */
 export function withPageData(
   page: Pick<PageData, 'frontmatter' | 'relativePath'>

@@ -1,69 +1,13 @@
-import * as runs       from './analysis-runs.ts'
+import * as runs      from './analysis-runs.ts'
 import type { Graph } from './analysis-schemas.ts'
-import * as analysis   from './analysis.ts'
-import * as recorder   from './recorder.ts'
-import * as svg        from './svg.ts'
+import * as analysis  from './analysis.ts'
+import * as recorder  from './recorder.ts'
+import * as svg       from './svg.ts'
 
 export const OVER = 'tm-dag-over'
 export const WASH = 'tm-dag-wash'
 
-const ends = (run: runs.Run): readonly [svg.Point, svg.Point] =>
-  [run.points[0]!, run.points.at(-1)!]
-
-const haloed = (seat: analysis.Seat, { lit }: Graph): Record<string, number> => ({
-  height : seat.h + lit.halo * 2,
-  width  : seat.w + lit.halo * 2,
-  x      : seat.left - lit.halo,
-  y      : seat.y - lit.halo
-})
-
-/**
- * A run's gradient, laid along the straight line between its two ends, so the
- * color at the arrival is the color of the step it reaches.
- */
-function gradient(
-  id    : string,
-  run   : runs.Run,
-  from  : analysis.Mark,
-  to    : analysis.Mark,
-  graph : Graph
-): string {
-  const [head, foot] = ends(run)
-  const [hold, turn] = graph.run.blend
-  return svg.el('linearGradient', {
-    gradientUnits : 'userSpaceOnUse',
-    id            : id,
-    x1            : head[0],
-    x2            : foot[0],
-    y1            : head[1],
-    y2            : foot[1]
-  }, ([[0, from], [hold, from], [turn, to], [1, to]] as const)
-    .map(([offset, mark]) => svg.el('stop', { offset, 'stop-color': analysis.ink(mark) })))
-}
-
-const gradientOf = (index: number): string => `tm-dag-g${index}`
-
-function sill(
-  at    : Record<string, string>,
-  end   : svg.Point,
-  mark  : analysis.Mark,
-  graph : Graph
-): string {
-  const [x, y] = end
-  const half   = graph.run.sill / 2
-  return svg.el('path', {
-    ...at,
-    class  : 'tm-dag-sill',
-    d      : svg.level(y, x - half, x + half),
-    stroke : analysis.ink(mark)
-  })
-}
-
-function drawRuns(
-  drawn : readonly runs.Run[],
-  mark  : (name: string) => analysis.Mark,
-  graph : Graph
-): string[] {
+function drawRuns(drawn: readonly runs.Run[], mark: (name: string) => analysis.Mark, graph: Graph): string[] {
   return drawn.flatMap((run, index) => {
     const at = { 'data-from': run.from, 'data-to': run.to }
     return [
@@ -112,6 +56,47 @@ const drawSteps = (plan: analysis.Laid): string[] =>
       svg.el('rect', { class: 'tm-dag-reach', ...haloed(seat, plan.graph) })
     ])
   })
+
+const ends = (run: runs.Run): readonly [svg.Point, svg.Point] =>
+  [run.points[0]!, run.points.at(-1)!]
+
+/**
+ * A run's gradient, laid along the straight line between its two ends, so the
+ * color at the arrival is the color of the step it reaches.
+ */
+function gradient(id: string, run: runs.Run, from: analysis.Mark, to: analysis.Mark, graph: Graph): string {
+  const [head, foot] = ends(run)
+  const [hold, turn] = graph.run.blend
+  return svg.el('linearGradient', {
+    gradientUnits : 'userSpaceOnUse',
+    id            : id,
+    x1            : head[0],
+    x2            : foot[0],
+    y1            : head[1],
+    y2            : foot[1]
+  }, ([[0, from], [hold, from], [turn, to], [1, to]] as const)
+    .map(([offset, mark]) => svg.el('stop', { offset, 'stop-color': analysis.ink(mark) })))
+}
+
+const gradientOf = (index: number): string => `tm-dag-g${index}`
+
+const haloed = (seat: analysis.Seat, { lit }: Graph): Record<string, number> => ({
+  height : seat.h + lit.halo * 2,
+  width  : seat.w + lit.halo * 2,
+  x      : seat.left - lit.halo,
+  y      : seat.y - lit.halo
+})
+
+function sill(at: Record<string, string>, end: svg.Point, mark: analysis.Mark, graph: Graph): string {
+  const [x, y] = end
+  const half   = graph.run.sill / 2
+  return svg.el('path', {
+    ...at,
+    class  : 'tm-dag-sill',
+    d      : svg.level(y, x - half, x + half),
+    stroke : analysis.ink(mark)
+  })
+}
 
 /**
  * Draws the analysis graph, as the steps the package declares and the runs

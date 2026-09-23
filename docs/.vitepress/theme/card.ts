@@ -1,6 +1,5 @@
 import { createSharedComposable, useElementBounding, useTimeoutFn, useWindowSize } from '@vueuse/core'
-import { Teleport, computed, h, reactive, ref, shallowRef, useId, watch }          from 'vue'
-import type { Ref, VNode }                                                         from 'vue'
+import { type Ref, Teleport, type VNode, computed, h, reactive, ref, shallowRef, useId, watch } from 'vue'
 
 import { placement } from '../lib/shared/seating.ts'
 
@@ -13,7 +12,9 @@ interface Seated {
   style : { left: string, top: string }
 }
 
-/** The window's size, read once for every card on the page. */
+/**
+ * The window's size, read once for every card on the page.
+ */
 const useRoom = createSharedComposable(useWindowSize)
 
 /**
@@ -24,7 +25,7 @@ const useRoom = createSharedComposable(useWindowSize)
  * resizes, or the card takes on words of another length.
  *
  * Args:
- *   shut : Milliseconds the card stays up after the reader leaves.
+ *   shut: Milliseconds the card stays up after the reader leaves.
  */
 export class Card<T> {
   readonly held  = shallowRef<T>()
@@ -37,7 +38,10 @@ export class Card<T> {
   readonly #room     = reactive(useRoom())
   readonly #shutting : ReturnType<typeof useTimeoutFn>
 
-  /** Where the card stands in the window, beside its mark and wholly on the screen. */
+  /**
+   * Where the card stands in the window, beside its mark and wholly on the
+   * screen.
+   */
   readonly seat = computed(() => placement(this.#reached, this.#measured, this.#room))
 
   constructor(shut: number) {
@@ -51,7 +55,10 @@ export class Card<T> {
     }, { flush: 'post' })
   }
 
-  /** What the panel element takes, so the card measures it, seats it, and names it. */
+  /**
+   * What the panel element takes, so the card measures it, seats it, and names
+   * it.
+   */
   get seated(): Seated {
     const { left, top } = this.seat.value
     return { id: this.id, ref: this.panel, role: 'tooltip', style: { left: `${left}px`, top: `${top}px` } }
@@ -78,7 +85,7 @@ export class Card<T> {
    * The card as the page draws it while it is open, and nothing once it closes.
    *
    * Args:
-   *   drawn : How the card states what it holds.
+   *   drawn: How the card states what it holds.
    */
   readonly shown = (drawn: (what: T) => VNode): VNode | null => this.held.value === undefined
     ? null

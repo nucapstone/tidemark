@@ -9,11 +9,11 @@ const SHEETS: Readonly<Record<string, () => string>> = {
 }
 
 /**
- * Serves each generated stylesheet as a virtual module, so it joins the
- * hashed stylesheet the build writes rather than repeating in every page's
- * head, and neither sheet is ever kept as a file beside its source. The id
- * each one resolves to opens on a null byte, which is how Vite marks a module
- * no file stands behind.
+ * Serves each generated stylesheet as a virtual module, so it joins the hashed
+ * stylesheet the build writes rather than repeating in every page's head, and
+ * neither sheet is ever kept as a file beside its source. The id each one
+ * resolves to opens on a null byte, which is how Vite marks a module no file
+ * stands behind.
  */
 export function stylesheets() {
   return {

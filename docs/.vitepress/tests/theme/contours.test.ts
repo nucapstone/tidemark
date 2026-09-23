@@ -6,7 +6,11 @@ import { DEPTHS }       from '../../lib/shared/schemas.ts'
 import { Contours }     from '../../theme/components/contours.ts'
 import { asking, test } from '../common/mounting.ts'
 
-/** The water on an empty page, for a reader whose own setting says `wanted`. */
+const scrolling = (spy: MockInstance): boolean => spy.mock.calls.some(([name]) => name === 'scroll')
+
+/**
+ * The water on an empty page, for a reader whose own setting says `wanted`.
+ */
 const water = async (wanted: 'no-preference' | 'reduce' = 'no-preference') => {
   await asking(wanted)
   const frames   = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
@@ -17,8 +21,6 @@ const water = async (wanted: 'no-preference' | 'reduce' = 'no-preference') => {
 
   return { cancel, drawn, frames, listen, paths: drawn.findAll('path'), unlisten }
 }
-
-const scrolling = (spy: MockInstance): boolean => spy.mock.calls.some(([name]) => name === 'scroll')
 
 describe('the water at the foot of the splash', () => {
   test('draws one line per contour the plate declares', async () => {

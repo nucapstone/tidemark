@@ -20,9 +20,9 @@
 }
 
 /* The sand the drawings give their land, which the light scheme takes as the sand's own ink. */
-:root { --tm-said : var(--tm-cashmere-ink); }
+:root { --tm-said: var(--tm-cashmere-ink); }
 
-.dark { --tm-said : var(--tm-cashmere); }
+.dark { --tm-said: var(--tm-cashmere); }
 
 /* One line right under the wordmark, in the project's second hue, breaking only on a screen
    too narrow to hold it. */
@@ -37,7 +37,7 @@
 }
 
 .VPHero .actions {
-  justify-content : center;
+  justify-content: center;
 }
 
 .tm-strip {
@@ -53,7 +53,7 @@
 
 /* The edges fade out short of the first place the pass reads, so every place stands at full strength. */
 .tm-strip-plate {
-  mask-image : linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
 }
 
 .tm-strip svg {
@@ -99,9 +99,9 @@
   color       : var(--vp-c-text-1);
 }
 
-.tm-key-letter { font : italic 1.05rem/1 var(--tm-font-serif); }
+.tm-key-letter { font: italic 1.05rem/1 var(--tm-font-serif); }
 
-.tm-key-name { white-space : nowrap; }
+.tm-key-name { white-space: nowrap; }
 
 .tm-key-says {
   grid-column : 2;

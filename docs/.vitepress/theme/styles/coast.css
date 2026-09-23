@@ -6,7 +6,7 @@
   padding       : 0.5rem;
 }
 
-.tm-coast-frame { position : relative; }
+.tm-coast-frame { position: relative; }
 
 /* The rows stretch to the widest name, so every mark sits on one column and every name
    opens on another. */
@@ -38,10 +38,10 @@
 
 /* The hue a gauge's kind takes, on its mark, on its row in the key, and on its card alike. */
 :is(.tm-chart-key-row, .tm-pin).tr-anchor,
-.tm-station-anchor { --tm-stand : var(--tm-celadon-shown); }
+.tm-station-anchor { --tm-stand: var(--tm-celadon-shown); }
 
 :is(.tm-chart-key-row, .tm-pin).tr-target,
-.tm-station-target { --tm-stand : var(--tm-apricot-shown); }
+.tm-station-target { --tm-stand: var(--tm-apricot-shown); }
 
 .tm-chart-key-mark svg {
   display : block;
@@ -83,7 +83,7 @@
 
 /* The crest rides the waterline up, scalloped so the level reads as water rather than as a fill. */
 .tm-chart-key-sea::after {
-  content    : "";
+  content    : '';
   position   : absolute;
   inset      : -5px 0 auto 0;
   height     : 6px;
@@ -103,11 +103,11 @@
 }
 
 .tm-chart-key-row:is(:hover, :focus-within) {
-  .tm-chart-key-panel { opacity : 1; }
-  .tm-chart-key-sea   { height : 100%; }
-  .tm-chart-key-said  { clip-path : inset(0); }
+  .tm-chart-key-panel { opacity: 1; }
+  .tm-chart-key-sea   { height: 100%; }
+  .tm-chart-key-said  { clip-path: inset(0); }
 
-  :is(.tm-chart-key-panel, .tm-chart-key-sea, .tm-chart-key-said) { transition-delay : 130ms; }
+  :is(.tm-chart-key-panel, .tm-chart-key-sea, .tm-chart-key-said) { transition-delay: 130ms; }
 }
 
 .tm-coast-plate svg {
@@ -119,20 +119,20 @@
 /* The water carries the tone and the land is left as paper, so the gauges sit on the edge
    between the two, which is where they are. */
 .tm-coast-sea {
-  fill : color-mix(in oklch, var(--tm-toronto) 9%, var(--vp-c-bg));
+  fill: color-mix(in oklch, var(--tm-toronto) 9%, var(--vp-c-bg));
 }
 
 .dark .tm-coast-sea {
-  fill : color-mix(in oklch, var(--tm-toronto) 22%, var(--vp-c-bg));
+  fill: color-mix(in oklch, var(--tm-toronto) 22%, var(--vp-c-bg));
 }
 
-.tm-coast-land { fill : var(--vp-c-bg); }
+.tm-coast-land { fill: var(--vp-c-bg); }
 
-.tm-coast .tm-shore { pointer-events : none; }
+.tm-coast .tm-shore { pointer-events: none; }
 
-.tm-coast .tm-shore .tr-ground { stroke-opacity : 0.3; }
+.tm-coast .tm-shore .tr-ground { stroke-opacity: 0.3; }
 
-.tm-pin { cursor : pointer; }
+.tm-pin { cursor: pointer; }
 
 .tm-pin-seat {
   fill                       : var(--vp-c-bg);
@@ -145,7 +145,7 @@
 
 /* A gauge NOAA has removed keeps the mark of its own kind and takes a broken seat, since
    what changed is that it stopped reporting rather than what it was there for. */
-.tm-pin-retired .tm-pin-seat { stroke-dasharray : 3 2.5; }
+.tm-pin-retired .tm-pin-seat { stroke-dasharray: 3 2.5; }
 
 .tm-pin:is(:hover, :focus-visible) .tm-pin-seat,
 .tm-coast-plate .tm-pin[data-open] .tm-pin-seat {
@@ -160,20 +160,20 @@
   transform-origin : center;
   transition       : transform 180ms var(--tm-glide);
 
-  &:focus-visible { outline : none; }
+  &:focus-visible { outline: none; }
 
   &:hover,
   &:focus-visible,
-  &[data-open] { transform : scale(1.32); }
+  &[data-open] { transform: scale(1.32); }
 
-  &[data-open] .tm-pin-seat { stroke-width : 1.6; }
+  &[data-open] .tm-pin-seat { stroke-width: 1.6; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tm-chart-key-panel,
   .tm-chart-key-sea,
   .tm-chart-key-said,
-  .tm-coast-plate .tm-pin { transition-duration : 1ms; }
+  .tm-coast-plate .tm-pin { transition-duration: 1ms; }
 }
 
 .tm-coast-rest {
@@ -193,7 +193,7 @@
   width          : min(20rem, calc(100vw - 1.5rem));
 }
 
-.tm-station-one { background : var(--vp-c-bg-elv); }
+.tm-station-one { background: var(--vp-c-bg-elv); }
 
 .tm-station-name,
 .tm-station-where {
@@ -208,7 +208,7 @@
   font-size   : 0.95rem;
 }
 
-.tm-station-where { padding : 0 0.8rem 0.55rem; }
+.tm-station-where { padding: 0 0.8rem 0.55rem; }
 
 /* The coordinates sit on the card's own surface rather than on the band's tint, which is
    what lets a reader take the digits at the size they are set in. */
@@ -236,7 +236,7 @@
 
   /* A label sits on the first baseline of the value beside it, since the two are set in
      different faces at different sizes and no other alignment puts them on one line. */
-  dt { color : var(--vp-c-text-3); }
+  dt { color: var(--vp-c-text-3); }
 
   dd {
     margin        : 0;

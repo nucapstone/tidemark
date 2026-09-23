@@ -13,11 +13,7 @@ const { base, description, homepage } = projectFacts(import.meta.url)
 
 describe('the site configuration', () => {
   it('takes its address and its description from the manifest rather than restating them', () => {
-    expect(config).toMatchObject({
-      base        : base,
-      description : description,
-      sitemap     : { hostname: homepage }
-    })
+    expect(config).toMatchObject({ base, description, sitemap: { hostname: homepage } })
   })
 
   it('reads the pages from their own directory and the public files from beside it', () => {

@@ -11,13 +11,13 @@ import { renderer }          from '../common/renderer.ts'
 const md                = await renderer(placeFigures)
 const [page, placement] = Object.entries(PLACED)[0]!
 
-const section = (title: string): string => `## ${title}\n\nwhat ${title} is about\n\n`
+const drawnAt = (tokens: readonly Piece[]): number =>
+  tokens.findIndex(token => token.content.startsWith(`<${FIGURE}`))
 
 const parsed = (relativePath: string, ...titles: string[]): Piece[] =>
   md.parse(titles.map(section).join(''), { relativePath })
 
-const drawnAt = (tokens: readonly Piece[]): number =>
-  tokens.findIndex(token => token.content.startsWith(`<${FIGURE}`))
+const section = (title: string): string => `## ${title}\n\nwhat ${title} is about\n\n`
 
 describe('placing a drawing inside the section it belongs to', () => {
   it.each(Object.keys(PLACED))('%s is a page the site builds', named => {

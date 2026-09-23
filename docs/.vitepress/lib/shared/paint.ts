@@ -1,7 +1,10 @@
 import { PALETTE, type PaletteName, swatch } from './palette.ts'
 import * as svg                              from './svg.ts'
 
-/** A drawing before its root is written, which a page and a committed file each write their own. */
+/**
+ * A drawing before its root is written, which a page and a committed file each
+ * write their own.
+ */
 export interface Drawing {
   box   : svg.Box
   label : string
@@ -16,17 +19,25 @@ export type Mark = keyof typeof MARKS
 
 export type Slot = (typeof SLOTS)[number]
 
-/** The CSS a rule sets, under the camel-case names the DOM gives each property. */
+/**
+ * The CSS a rule sets, under the camel-case names the DOM gives each property.
+ */
 type Style = Readonly<Partial<Record<Extract<keyof CSSStyleDeclaration, string>, number | string>>>
 
 const CAPPED         = { strokeLinecap: 'round' } as const satisfies Style
 export const FOCUSES = ['gauge', 'satellite', 'height', 'water'] as const
-/** The font stacks the drawings set their words in, which the site also serves as `--tm-font-*`. */
+/**
+ * The font stacks the drawings set their words in, which the site also serves
+ * as `--tm-font-*`.
+ */
 const FONTS = {
   mono  : 'ui-monospace, SFMono-Regular, Menlo, monospace',
   serif : 'Georgia, "Times New Roman", serif'
 } as const
-/** The id of each gradient a mark fills from, which the drawing carrying it writes. */
+/**
+ * The id of each gradient a mark fills from, which the drawing carrying it
+ * writes.
+ */
 export const GRADIENTS = { beam: 'tr-beam', cone: 'tr-cone', depth: 'tr-depth' } as const
 /**
  * The slot each length of `z = h + d` is painted in, its line, its heads, and
@@ -58,10 +69,6 @@ const MARKS = {
   halo            : solid('ground'),
   key             : { overflow: 'visible', verticalAlign: 'middle' },
   known           : outline('deep', 1.5),
-  land            : {
-    fill   : `color-mix(in oklch, ${token('shore')} 38%, ${token('ground')})`,
-    stroke : 'none'
-  },
   leader          : outline('deep', 0.75, { strokeOpacity: 0.75 }),
   leg             : outline('leg', 2, { strokeLinecap: 'butt' }),
   paper           : outline('faint', 1, { fill: token('ground'), vectorEffect: 'non-scaling-stroke' }),
@@ -78,14 +85,18 @@ const MARKS = {
   tick            : outline('sand', 0.75),
   'tick-mid'      : outline('sand', 1),
   'tick-top'      : outline('sand', 1),
-  track           : outline('ink', 0.75, { strokeDasharray: '2 7', strokeOpacity: 0.28 }),
   trace           : outline('trace', 2.5, { ...CAPPED, strokeLinejoin: 'round' }),
+  track           : outline('ink', 0.75, { strokeDasharray: '2 7', strokeOpacity: 0.28 }),
   unknown         : outline('solve', 1.5, { strokeDasharray: '5 4' }),
   'wash-stop'     : { stopColor: token('trace') },
-  witness         : outline('deep', 0.75, { strokeOpacity: 0.6 })
+  witness         : outline('deep', 0.75, { strokeOpacity: 0.6 }),
+  land            : {
+    fill   : `color-mix(in oklch, ${token('shore')} 38%, ${token('ground')})`,
+    stroke : 'none'
+  }
 } as const satisfies Record<string, Style>
 export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
-  dark  : {
+  dark: {
     accent : 'apricot',
     deep   : 'toronto-pale',
     faint  : 'muted',
@@ -99,7 +110,8 @@ export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
     stand  : 'celadon',
     trace  : 'toronto-mid'
   },
-  light : {
+
+  light: {
     accent : 'apricot-ink',
     deep   : 'toronto-deep',
     faint  : 'muted-ink',
@@ -119,8 +131,9 @@ export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
  * `theme/styles/page.css` sizes to the width of the page's text column.
  */
 export const PLATE_MARK = 'tr-plate'
-export const SLOTS = ['accent', 'deep', 'faint', 'ground', 'ink', 'leg', 'pulse',
-  'sand', 'shore', 'solve', 'stand', 'trace'] as const
+export const SLOTS      = [
+  'accent', 'deep', 'faint', 'ground', 'ink', 'leg', 'pulse', 'sand', 'shore', 'solve', 'stand', 'trace'
+] as const
 
 const declarations = (style: Style): string => Object.entries(style)
   .map(([name, value]) => `${name.replaceAll(/[A-Z]/gu, upper => `-${upper.toLowerCase()}`)}: ${value}`)
@@ -128,26 +141,24 @@ const declarations = (style: Style): string => Object.entries(style)
 
 const oneOf = (...marks: Mark[]): string => `:is(${marks.map(mark => `.${of(mark)}`).join(', ')})`
 
-/** A stroke with no fill, which most marks are. */
+/**
+ * A stroke with no fill, which most marks are.
+ */
 function outline(slot: Slot, width: number, extras: Style = {}): Style {
   return { fill: 'none', stroke: token(slot), strokeWidth: width, ...extras }
 }
 
 /**
- * A drawing laid on its own paper and trimmed to it, under the one root its
- * box is written into. The paper is inset by half the stroke it carries, so
- * that stroke falls inside the box rather than across its edge.
+ * A drawing laid on its own paper and trimmed to it, under the one root its box
+ * is written into. The paper is inset by half the stroke it carries, so that
+ * stroke falls inside the box rather than across its edge.
  *
  * Args:
  *   root : What the root carries beyond the drawing's label and its role.
  *   head : What the root holds ahead of the paper.
  */
-function papered(
-  { box, label, marks } : Drawing,
-  root                  : svg.Attributes,
-  head                  : readonly string[] = []
-): string {
-  const mark                      = of('paper')
+function papered({ box, label, marks }: Drawing, root: svg.Attributes, head: readonly string[] = []): string {
+  const mark  = of('paper')
   const [left, top, across, down] = box
   const named = { 'aria-label': label, class: 'tr', role: 'img', ...root }
   const shape = { height: down - 1, rx: 6, width: across - 1, x: left + 0.5, y: top + 0.5 }
@@ -197,8 +208,8 @@ function solid(slot: Slot, extras: Style = {}): Style {
  *
  * Args:
  *   scheme : Which scheme's palette names to set.
- *   color  : How a palette name is written, as its hex where the drawing
- *     stands alone and as the site's own palette property inside a page.
+ *   color  : How a palette name is written, as its hex where the drawing stands
+ *     alone and as the site's own palette property inside a page.
  */
 function tokens(scheme: keyof typeof PAINTS, color: (name: PaletteName) => string): string {
   return SLOTS.map(slot => `${property(slot)}: ${color(PAINTS[scheme][slot])};`).join(' ')
@@ -226,7 +237,7 @@ export const of = (mark: Mark): string => `tr-${mark}`
  */
 export function standalone(drawing: Drawing): string {
   const [, , across, down] = drawing.box
-  const sheet = [
+  const sheet              = [
     `.tr { ${tokens('light', name => PALETTE[name])} }`,
     `@media (prefers-color-scheme: dark) { .tr { ${tokens('dark', name => PALETTE[name])} } }`,
     rules()
@@ -235,13 +246,15 @@ export function standalone(drawing: Drawing): string {
 }
 
 /**
- * The rules the site serves, where each slot points at the palette property
- * the site already declares and the theme's dark class points it at another,
- * so one rule set paints both schemes. It also declares the drawings' font
- * stacks as `--tm-font-*`, which the theme's own faces fall back on.
+ * The rules the site serves, where each slot points at the palette property the
+ * site already declares and the theme's dark class points it at another, so one
+ * rule set paints both schemes. It also declares the drawings' font stacks as
+ * `--tm-font-*`, which the theme's own faces fall back on.
  */
 export function themedCss(): string {
-  const fonts = Object.entries(FONTS).map(([name, stack]) => `--tm-font-${name}: ${stack};`).join(' ')
+  const fonts = Object.entries(FONTS)
+    .map(([name, stack]) => `--tm-font-${name}: ${stack};`)
+    .join(' ')
   return [
     `:root { ${fonts} }`,
     `.tr { ${tokens('light', swatch)} }`,

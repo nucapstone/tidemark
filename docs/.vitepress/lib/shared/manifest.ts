@@ -6,17 +6,24 @@ import { parse } from 'smol-toml'
 import { repoRoot }      from './paths.ts'
 import { requireString } from './require-string.ts'
 
+interface Manifest {
+  project?: {
+    description? : unknown
+    urls?        : Record<string, unknown>
+  }
+}
+
 export interface ProjectFacts {
   base        : string
   description : string
   homepage    : string
 }
 
-interface Manifest {
-  project?: {
-    description? : unknown
-    urls?        : Record<string, unknown>
-  }
+// The base path and every address joined onto the homepage both depend on the closing slash.
+function requireHomepage(value: unknown, file: string): string {
+  const homepage = requireString(value, `no project.urls.Homepage in ${file}`)
+  if (!homepage.endsWith('/')) throw new Error(`project.urls.Homepage in ${file} must end in a slash`)
+  return homepage
 }
 
 /**
@@ -30,11 +37,4 @@ export function projectFacts(metaUrl: string): ProjectFacts {
   const homepage    = requireHomepage(manifest.project?.urls?.Homepage, file)
 
   return { base: new URL(homepage).pathname, description, homepage }
-}
-
-// The base path and every address joined onto the homepage both depend on the closing slash.
-function requireHomepage(value: unknown, file: string): string {
-  const homepage = requireString(value, `no project.urls.Homepage in ${file}`)
-  if (!homepage.endsWith('/')) throw new Error(`project.urls.Homepage in ${file} must end in a slash`)
-  return homepage
 }

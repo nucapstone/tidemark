@@ -1,7 +1,7 @@
 /* A word the glossary explains, marked once per page where the page first writes it, in a
    hue no link, heading or body text carries, so a marked word is never taken for any of
    them. */
-:root { --tm-term : var(--tm-celadon-shown); }
+:root { --tm-term: var(--tm-celadon-shown); }
 
 .tm-term {
   border-bottom : 1px dotted var(--tm-term);
@@ -51,7 +51,7 @@
   color           : var(--vp-c-brand-1);
   text-decoration : none;
 
-  &::after { content : ' \2192'; }
+  &::after { content: ' \2192'; }
 
   &:hover,
   &:focus-visible {
@@ -60,4 +60,4 @@
   }
 }
 
-.tm-term-source::after { content : ' \2197'; }
+.tm-term-source::after { content: ' \2197'; }

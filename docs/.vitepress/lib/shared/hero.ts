@@ -13,36 +13,6 @@ import * as svg          from './svg.ts'
  */
 const REST = 0.83
 
-/** A mark's paint beside the name the page that animates it finds it by. */
-const marked = (mark: paint.Mark, name: strip.Hook): string => `${paint.of(mark)} ${strip.hook(name)}`
-
-/**
- * The frame the drawing is emitted at, reached by advancing a whole crossing so
- * each place took its reading as the track came over it. Only the last moment
- * is drawn.
- */
-function resting(sea: stripSchemas.Sea, spec: schemas.Plate, layout: stripSchemas.Strip): strip.Frame {
-  const held  = strip.readings(sea)
-  const times = svg.range(0, sea.sweep * REST, 1 / 30)
-  const was   = times.slice(0, -1).reduce((stood, time) => strip.advance(held, time, stood, sea), 0)
-  return strip.frameAt(held, times.at(-1)!, was, sea, spec, layout)
-}
-
-function standing(
-  pin             : strip.Frame['pins'][number],
-  x               : number,
-  { pin: radius } : stripSchemas.Strip = stripSchemas.STRIP
-): string[] {
-  return [
-    ...pin.beads.map(bead =>
-      svg.circle([bead.cx, bead.cy], bead.r, { class: marked('bead', 'bead'), opacity: bead.shown })),
-    svg.el('path', { class: marked('shade', 'shade'), d: pin.leg }),
-    svg.el('path', { class: marked('leg', 'leg'), d: pin.leg }),
-    svg.circle([x, pin.y], pin.halo, { class: marked('ring', 'halo'), opacity: pin.shown }),
-    svg.circle([x, pin.y], radius, { class: marked('pin', 'pin') })
-  ]
-}
-
 /**
  * The two lengths a gauge's reading is the sum of, each drawn in the tone of
  * what measures it, with the unknown dimensioned beside them.
@@ -79,13 +49,45 @@ function callout(
 }
 
 /**
+ * A mark's paint beside the name the page that animates it finds it by.
+ */
+const marked = (mark: paint.Mark, name: strip.Hook): string => `${paint.of(mark)} ${strip.hook(name)}`
+
+/**
+ * The frame the drawing is emitted at, reached by advancing a whole crossing so
+ * each place took its reading as the track came over it. Only the last moment
+ * is drawn.
+ */
+function resting(sea: stripSchemas.Sea, spec: schemas.Plate, layout: stripSchemas.Strip): strip.Frame {
+  const held  = strip.readings(sea)
+  const times = svg.range(0, sea.sweep * REST, 1 / 30)
+  const was   = times.slice(0, -1).reduce((stood, time) => strip.advance(held, time, stood, sea), 0)
+  return strip.frameAt(held, times.at(-1)!, was, sea, spec, layout)
+}
+
+function standing(
+  pin             : strip.Frame['pins'][number],
+  x               : number,
+  { pin: radius } : stripSchemas.Strip = stripSchemas.STRIP
+): string[] {
+  return [
+    ...pin.beads.map(bead =>
+      svg.circle([bead.cx, bead.cy], bead.r, { class: marked('bead', 'bead'), opacity: bead.shown })),
+    svg.el('path', { class: marked('shade', 'shade'), d: pin.leg }),
+    svg.el('path', { class: marked('leg', 'leg'), d: pin.leg }),
+    svg.circle([x, pin.y], pin.halo, { class: marked('ring', 'halo'), opacity: pin.shown }),
+    svg.circle([x, pin.y], radius, { class: marked('pin', 'pin') })
+  ]
+}
+
+/**
  * The splash page's strip. A pass crosses above water that shallows toward a
  * gauge on a dock, recording the water's height at every place its track comes
  * over, and the sum stands beside the gauge while the reading is fresh.
  */
 export function heroStrip(
-  sea    : stripSchemas.Sea = stripSchemas.SEA,
-  spec   : schemas.Plate = schemas.PLATE,
+  sea    : stripSchemas.Sea   = stripSchemas.SEA,
+  spec   : schemas.Plate      = schemas.PLATE,
   layout : stripSchemas.Strip = stripSchemas.STRIP
 ): string {
   const { deck, tick, zero } = layout
@@ -104,7 +106,7 @@ export function heroStrip(
   })
 
   return recorder.plate(
-    'A stretch of the Maine coast where a satellite pass crosses from the left, every place its '
+      'A stretch of the Maine coast where a satellite pass crosses from the left, every place its '
     + 'track comes over keeps the height of the water it measured there, and a gauge on a dock at '
     + 'the right reads the distance down to the same water, so the two together give the height of '
     + 'the sensor above the datum that nobody has surveyed',

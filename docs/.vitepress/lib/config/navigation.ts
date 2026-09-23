@@ -11,13 +11,12 @@ import { ALL_SOURCES }            from './sources.ts'
 /**
  * The pages a section leads with, for a section whose reading order is a fact
  * of its own rather than the order its filenames happen to fall in. Related
- * Work reads the four sources in the order the drawing numbers them, behind
- * the page that sets all four side by side.
+ * Work reads the four sources in the order the drawing numbers them, behind the
+ * page that sets all four side by side.
  */
 const LEADING: Partial<Record<Section['slug'], readonly string[]>> = {
   'related-work': [ALL_SOURCES, ...FOCUSES]
 }
-
 const OVERVIEW_LABEL = 'Overview'
 
 export function buildNav(sections: readonly Section[] = SECTIONS): DefaultTheme.NavItem[] {
@@ -44,12 +43,12 @@ export async function buildSidebar(
     return Object.fromEntries(sections.map(({ label, slug }) => [sectionRoute(slug), {
       base  : sectionRoute(slug),
       items : [{
+        text  : label,
         items : [
           { link: '/', text: OVERVIEW_LABEL },
           ...contentPages(path.join(srcDir, slug), md, LEADING[slug])
             .map(page => ({ link: page.slug, text: page.title }))
-        ],
-        text  : label
+        ]
       }]
     }]))
   } finally {

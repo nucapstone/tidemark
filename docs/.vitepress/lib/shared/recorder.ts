@@ -12,6 +12,18 @@ const bend = (...controls: readonly svg.Point[]): svg.Point[] =>
     return [along(0), along(1)]
   })
 
+const rateOf = (length: number, sea: Sea): number =>
+  svg.TAU * sea.quickest * Math.sqrt(length / sea.runs[0]!.length) / length
+
+/**
+ * How far along its own cycle a run stands at a place. A wave keeps its
+ * frequency as it runs ashore and gives up its length instead, so the phase is
+ * gathered across a wavenumber that grows toward the near end rather than taken
+ * from one wavelength throughout.
+ */
+const reached = (x: number, length: number, sea: Sea): number =>
+  svg.TAU * sea.span / (length * sea.shorten) * Math.log(1 / (1 - sea.shorten * x / sea.span))
+
 /**
  * One path per rung of the ladder, each value drawn at the coarsest rung it
  * divides, which is what keeps a rail and a staff the same ladder.
@@ -28,32 +40,20 @@ function rungs(
   }))
 }
 
-const rateOf = (length: number, sea: Sea): number =>
-  svg.TAU * sea.quickest * Math.sqrt(length / sea.runs[0]!.length) / length
-
-/**
- * How far along its own cycle a run stands at a place. A wave keeps its
- * frequency as it runs ashore and gives up its length instead, so the phase is
- * gathered across a wavenumber that grows toward the near end rather than taken
- * from one wavelength throughout.
- */
-const reached = (x: number, length: number, sea: Sea): number =>
-  svg.TAU * sea.span / (length * sea.shorten) * Math.log(1 / (1 - sea.shorten * x / sea.span))
-
 export const passesAt = (sea: Sea = SEA): number[] => svg.range(sea.offset, sea.sensor, spacing(sea))
 
 /**
- * A drawing on its own plate, which every figure here is laid out on. The
- * spec is read for its width and its height alone, so a chart ruled in
- * degrees stands on the same plate as a drawing ruled in ticks.
+ * A drawing on its own plate, which every figure here is laid out on. The spec
+ * is read for its width and its height alone, so a chart ruled in degrees
+ * stands on the same plate as a drawing ruled in ticks.
  *
  * Args:
  *   label    : What the drawing shows, which a reader hears in place of it.
  *   children : The marks laid on the plate.
- *   mark     : A further class the plate carries, for a drawing with styling
- *     of its own.
- *   role     : What a screen reader takes the plate for, which is a group
- *     where the marks inside it take the focus themselves.
+ *   mark     : A further class the plate carries, for a drawing with styling of
+ *     its own.
+ *   role     : What a screen reader takes the plate for, which is a group where
+ *     the marks inside it take the focus themselves.
  *   spec     : How wide and how tall the plate is.
  */
 export function plate(
@@ -76,13 +76,13 @@ export const railPair = (spec: { height: number, inset: number, width: number })
   })
 
 /**
- * The land in section, from the plate's far edge down to the foot of the
- * shore. Its shelf runs `shelf` inland of the shoreline, and the pier's deck
- * comes in to end on it.
+ * The land in section, from the plate's far edge down to the foot of the shore.
+ * Its shelf runs `shelf` inland of the shoreline, and the pier's deck comes in
+ * to end on it.
  */
 export function shoreline(
   coast : schemas.Coast = schemas.COAST,
-  width : number = schemas.SECTION.width
+  width : number        = schemas.SECTION.width
 ): svg.Point[] {
   const [edge, toe] = [coast.shoreline + coast.shelf, coast.shoreline]
   const controls    = ([
@@ -126,6 +126,9 @@ export const swell = (x: number, { datum, swell: sea }: schemas.Coast = schemas.
 
 export const sweptTo = (time: number, sea: Sea = SEA): number => time / sea.sweep % 1 * sea.span
 
-/** Where one run of a still drawing's water stands at a place, above or below its level. */
+/**
+ * Where one run of a still drawing's water stands at a place, above or below
+ * its level.
+ */
 export const wave = (x: number, { height, lag, length }: schemas.Wave): number =>
   height * Math.sin(svg.TAU * x / length + lag)

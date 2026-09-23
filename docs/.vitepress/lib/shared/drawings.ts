@@ -6,6 +6,32 @@ import * as svg      from './svg.ts'
 
 type Crop = svg.Box
 
+const around = (points: readonly svg.Point[], { margin }: schemas.Framing): Crop => {
+  const xs          = points.map(([x]) => x)
+  const ys          = points.map(([, y]) => y)
+  const [left, top] = [Math.min(...xs) - margin, Math.min(...ys) - margin]
+  return [left, top, Math.max(...xs) + margin - left, Math.max(...ys) + margin - top]
+}
+
+/**
+ * The ground each source's own marks cover, which is what its frame is cut
+ * around. Every corner is read off the same coast the scene is drawn from, so
+ * moving the pier or the orbit carries each frame with it.
+ */
+const covers = (
+  coast : schemas.Coast,
+  sea   : (x: number) => number
+): Record<paint.Focus, readonly svg.Point[]> => {
+  const near = coast.sensor - coast.standoff
+  const out  = coast.sensor + coast.callout.witness + schemas.ARROW.overrun
+  return {
+    gauge     : [[coast.sensor - 40, coast.deck - 8], [coast.sensor + 40, sea(coast.sensor) + 16]],
+    height    : [[coast.sensor - 14, coast.deck], [out, coast.datum]],
+    satellite : [[coast.apex - coast.nadir - coast.reach, coast.orbit - 20], [near, coast.datum]],
+    water     : [[near, sea(near) - 14], [coast.sensor, coast.datum]]
+  }
+}
+
 const grounds = (coast: schemas.Coast, spec: schemas.Plate, sea: (x: number) => number) => {
   const shore = recorder.shoreline(coast, spec.width)
   const water = svg.sampled(coast.offshore, coast.shoreline, 4, sea)
@@ -31,6 +57,12 @@ const heightOf = (coast: schemas.Coast): string[] => {
   ]
 }
 
+const held = ([left, top, across, down]: Crop, spec: schemas.Plate): Crop => {
+  const fit          = Math.min(1, spec.width / across, spec.height / down)
+  const [wide, tall] = [across * fit, down * fit]
+  return [svg.clamp(left, 0, spec.width - wide), svg.clamp(top, 0, spec.height - tall), wide, tall]
+}
+
 const knownOf = (coast: schemas.Coast): string => {
   const { rule } = coast.callout
   const near     = coast.sensor - coast.standoff
@@ -42,18 +74,52 @@ const knownOf = (coast: schemas.Coast): string => {
   return svg.el('path', { class: paint.of('known'), d: d.join(' ') })
 }
 
-/** A length's letter, set beside the middle of the length it names. */
+/**
+ * A length's letter, set beside the middle of the length it names.
+ */
 const named = (name: string, x: number, from: number, to: number): string =>
   svg.words(name, { class: paint.of('serif'), dy: '0.32em', x, y: (from + to) / 2 })
 
+/**
+ * Where each numbered pin stands and the mark its leader runs to, every leader
+ * the same length and each pin standing clear of the marks around its own.
+ */
+const pins = (
+  coast : schemas.Coast,
+  sea   : (x: number) => number
+): Record<paint.Focus, readonly [svg.Point, svg.Point]> => {
+  const { lead, rule, sample, witness } = coast.callout
+  const led = ([x, y]: svg.Point, [across, down]: svg.Point): [svg.Point, svg.Point] => {
+    const step = lead / Math.hypot(across, down)
+    return [[x + across * step, y + down * step], [x, y]]
+  }
+  const middle = coast.sensor - coast.standoff / 2
+  return {
+    gauge     : led([coast.sensor - schemas.GAUGE.cone.neck, schemas.faceOf(coast.deck)], [-3, -1]),
+    height    : led([coast.sensor + witness, rule], [1, 0]),
+    satellite : led([sample, (coast.datum + sea(sample)) / 2], [-1, 0]),
+    water     : led([middle, rule], [-1, 1])
+  }
+}
+
 const role = (name: paint.Focus) => ({ 'data-role': name })
+
+const shaped = (
+  [left, top, across, down] : Crop,
+  spec                      : schemas.Plate,
+  { closest, shape }        : schemas.Framing
+): Crop => {
+  const wide = Math.max(across, down * shape, spec.width / closest)
+  const tall = wide / shape
+  return [left - (wide - across) / 2, top - (tall - down) / 2, wide, tall]
+}
 
 const whole = ({ height, width }: schemas.Plate): svg.Box => [0, 0, width, height]
 
 /**
  * The coast in section, where each of four errors enters the comparison. The
- * swath stops short of the shore, which is both truer and what clears the
- * space around the gauge, and the pier runs in to meet the land's shelf.
+ * swath stops short of the shore, which is both truer and what clears the space
+ * around the gauge, and the pier runs in to meet the land's shelf.
  */
 export function coastSection({ coast = schemas.COAST, focus, window = whole(schemas.SECTION) }: {
   coast?  : schemas.Coast
@@ -106,82 +172,13 @@ export function coastSection({ coast = schemas.COAST, focus, window = whole(sche
 }
 
 /**
- * Where each numbered pin stands and the mark its leader runs to, every leader
- * the same length and each pin standing clear of the marks around its own.
- */
-const pins = (
-  coast : schemas.Coast,
-  sea   : (x: number) => number
-): Record<paint.Focus, readonly [svg.Point, svg.Point]> => {
-  const { lead, rule, sample, witness } = coast.callout
-  const led    = ([x, y]: svg.Point, [across, down]: svg.Point): [svg.Point, svg.Point] => {
-    const step = lead / Math.hypot(across, down)
-    return [[x + across * step, y + down * step], [x, y]]
-  }
-  const middle = coast.sensor - coast.standoff / 2
-  return {
-    gauge     : led([coast.sensor - schemas.GAUGE.cone.neck, schemas.faceOf(coast.deck)], [-3, -1]),
-    height    : led([coast.sensor + witness, rule], [1, 0]),
-    satellite : led([sample, (coast.datum + sea(sample)) / 2], [-1, 0]),
-    water     : led([middle, rule], [-1, 1])
-  }
-}
-
-/**
- * The ground each source's own marks cover, which is what its frame is cut
- * around. Every corner is read off the same coast the scene is drawn from, so
- * moving the pier or the orbit carries each frame with it.
- */
-const covers = (
-  coast : schemas.Coast,
-  sea   : (x: number) => number
-): Record<paint.Focus, readonly svg.Point[]> => {
-  const near = coast.sensor - coast.standoff
-  const out  = coast.sensor + coast.callout.witness + schemas.ARROW.overrun
-  return {
-    gauge     : [[coast.sensor - 40, coast.deck - 8], [coast.sensor + 40, sea(coast.sensor) + 16]],
-    height    : [[coast.sensor - 14, coast.deck], [out, coast.datum]],
-    satellite : [[coast.apex - coast.nadir - coast.reach, coast.orbit - 20], [near, coast.datum]],
-    water     : [[near, sea(near) - 14], [coast.sensor, coast.datum]]
-  }
-}
-
-const around = (points: readonly svg.Point[], { margin }: schemas.Framing): Crop => {
-  const xs          = points.map(([x]) => x)
-  const ys          = points.map(([, y]) => y)
-  const [left, top] = [Math.min(...xs) - margin, Math.min(...ys) - margin]
-  return [left, top, Math.max(...xs) + margin - left, Math.max(...ys) + margin - top]
-}
-
-const shaped = (
-  [left, top, across, down] : Crop,
-  spec                      : schemas.Plate,
-  { closest, shape }        : schemas.Framing
-): Crop => {
-  const wide = Math.max(across, down * shape, spec.width / closest)
-  const tall = wide / shape
-  return [left - (wide - across) / 2, top - (tall - down) / 2, wide, tall]
-}
-
-const held = ([left, top, across, down]: Crop, spec: schemas.Plate): Crop => {
-  const fit          = Math.min(1, spec.width / across, spec.height / down)
-  const [wide, tall] = [across * fit, down * fit]
-  return [
-    svg.clamp(left, 0, spec.width - wide),
-    svg.clamp(top, 0, spec.height - tall),
-    wide,
-    tall
-  ]
-}
-
-/**
  * One source cut from that same scene, for the head of the section explaining
  * it. Everything else falls back, so a frame reads as a detail of the whole
  * rather than a drawing of its own.
  */
 export function errorFrame(
   focus   : paint.Focus,
-  coast   : schemas.Coast = schemas.COAST,
+  coast   : schemas.Coast   = schemas.COAST,
   framing : schemas.Framing = schemas.FRAMING
 ): paint.Drawing {
   const spec    = schemas.SECTION
@@ -191,9 +188,9 @@ export function errorFrame(
 }
 
 /**
- * The three lengths the comparison rests on, stacked on one vertical so the
- * sum is seen rather than asserted. The water's height and the gauge's reading
- * add to the sensor's height, which is the one the project is after, and each
+ * The three lengths the comparison rests on, stacked on one vertical so the sum
+ * is seen rather than asserted. The water's height and the gauge's reading add
+ * to the sensor's height, which is the one the project is after, and each
  * length is drawn in one tone with its heads and its letter.
  */
 export function measurementChain(chain: schemas.Chain = schemas.CHAIN): paint.Drawing {

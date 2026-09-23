@@ -14,13 +14,36 @@ export const OPEN = 'data-open'
 const SITES       = gauges.sites()
 const SITE_OF     = new Map(SITES.flatMap(site => site.map(one => [one.station, site] as const)))
 /**
- * How the catalog spells each word it spells with capitals of its own, which
- * is what lets a value the ERDDAP publishes in lower case take the form the
+ * How the catalog spells each word it spells with capitals of its own, which is
+ * what lets a value the ERDDAP publishes in lower case take the form the
  * catalog already uses for it rather than one written down by hand.
  */
 const SPELLED: ReadonlyMap<string, string> = new Map(
   gauges.STATIONS.map(station => [station.operator.toLowerCase(), station.operator])
 )
+
+const degrees = (station: gauges.Station): string =>
+  `${Math.abs(station.latitude).toFixed(4)}° N, ${Math.abs(station.longitude).toFixed(4)}° W`
+
+/**
+ * The key in the chart's lower corner. Reaching for a mark fills its panel with
+ * that mark's own water, and the sentence is uncovered by the level rising to
+ * it, so the color a reader sees in the corner is the color on the coast.
+ */
+const key = (): VNode => h('div', { class: 'tm-chart-key' }, gauges.KEY.map(mark => h('div', {
+  class    : ['tm-chart-key-row', of(gauges.toneOf(mark.mark))],
+  tabindex : 0
+}, [
+  h('span', { class: 'tm-chart-key-mark', innerHTML: coast.keyMark(mark.mark) }),
+  h('span', { class: 'tm-caps tm-chart-key-name' }, mark.name),
+  h('span', { class: 'tm-chart-key-panel' }, [
+    h('i', { class: 'tm-chart-key-sea' }),
+    h('span', { class: 'tm-chart-key-said' }, mark.said)
+  ])
+])))
+
+const listed = (values: readonly (string | null)[]): string | null =>
+  [...new Set(values.filter(one => one !== null).map(written))].join(', ') || null
 
 /**
  * What the chart says under itself before a reader points at a gauge, which
@@ -29,15 +52,6 @@ const SPELLED: ReadonlyMap<string, string> = new Map(
 const resting = (): string => SITES.length === gauges.STATIONS.length
   ? `${gauges.STATIONS.length} gauges along the Maine coast`
   : `${gauges.STATIONS.length} gauges at ${SITES.length} places along the Maine coast`
-
-const written = (value: string): string =>
-  SPELLED.get(value.toLowerCase()) ?? (value === value.toLowerCase() ? capitalize(value) : value)
-
-const listed = (values: readonly (string | null)[]): string | null =>
-  [...new Set(values.filter(one => one !== null).map(written))].join(', ') || null
-
-const degrees = (station: gauges.Station): string =>
-  `${Math.abs(station.latitude).toFixed(4)}° N, ${Math.abs(station.longitude).toFixed(4)}° W`
 
 /**
  * The card for one place, which names it, states every fact the catalog
@@ -60,29 +74,15 @@ const stationCard = (site: Site, card: Card<Site>): VNode => {
   ])
 }
 
-/**
- * The key in the chart's lower corner. Reaching for a mark fills its panel with
- * that mark's own water, and the sentence is uncovered by the level rising to
- * it, so the color a reader sees in the corner is the color on the coast.
- */
-const key = (): VNode => h('div', { class: 'tm-chart-key' }, gauges.KEY.map(mark => h('div', {
-  class    : ['tm-chart-key-row', of(gauges.toneOf(mark.mark))],
-  tabindex : 0
-}, [
-  h('span', { class: 'tm-chart-key-mark', innerHTML: coast.keyMark(mark.mark) }),
-  h('span', { class: 'tm-caps tm-chart-key-name' }, mark.name),
-  h('span', { class: 'tm-chart-key-panel' }, [
-    h('i', { class: 'tm-chart-key-sea' }),
-    h('span', { class: 'tm-chart-key-said' }, mark.said)
-  ])
-])))
+const written = (value: string): string =>
+  SPELLED.get(value.toLowerCase()) ?? (value === value.toLowerCase() ? capitalize(value) : value)
 
 /**
  * Every gauge the catalog carries, each at its own position, with a card of
  * what the catalog holds about whichever one a reader points at or tabs onto.
  */
 export const CoastMap = defineComponent({
-  name : 'CoastMap',
+  name: 'CoastMap',
 
   setup() {
     const card  = new Card<Site>(CARDS.station)
@@ -114,10 +114,7 @@ export const CoastMap = defineComponent({
       onPointerleave : card.release,
       onPointermove  : reach
     }, [
-      h('div', { class: 'tm-coast-frame' }, [
-        h('div', { class: 'tm-coast-plate', innerHTML: chart }),
-        key()
-      ]),
+      h('div', { class: 'tm-coast-frame' }, [h('div', { class: 'tm-coast-plate', innerHTML: chart }), key()]),
       card.shown(site => stationCard(site, card)),
       h('p', { class: 'tm-caps tm-coast-rest' }, card.held.value ? '' : resting())
     ])

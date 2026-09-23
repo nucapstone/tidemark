@@ -2,7 +2,10 @@ import type { Mark } from './paint.ts'
 
 export type Along = readonly [first: number, each: number]
 
-/** An arrowhead's half-width and length, and how far past its tip the line it ends runs. */
+/**
+ * An arrowhead's half-width and length, and how far past its tip the line it
+ * ends runs.
+ */
 export interface Arrow {
   half    : number
   length  : number
@@ -11,9 +14,9 @@ export interface Arrow {
 
 /**
  * Where the section's callouts stand, meaning the height of the rule over the
- * pier's known length, where the satellite's height is taken, how far
- * outboard of the sensor its own height is dimensioned, and the one leader
- * length every numbered pin keeps.
+ * pier's known length, where the satellite's height is taken, how far outboard
+ * of the sensor its own height is dimensioned, and the one leader length every
+ * numbered pin keeps.
  */
 interface Callout {
   lead    : number
@@ -22,7 +25,9 @@ interface Callout {
   witness : number
 }
 
-/** How long each card stays up once a reader leaves it, in milliseconds. */
+/**
+ * How long each card stays up once a reader leaves it, in milliseconds.
+ */
 export interface Cards {
   glossary : number
   station  : number
@@ -64,8 +69,8 @@ export interface Chart {
 }
 
 /**
- * The coast in section, where the land's shelf runs `shelf` inland of the
- * foot of the shore at `shoreline`, and the pier's deck comes in onto it.
+ * The coast in section, where the land's shelf runs `shelf` inland of the foot
+ * of the shore at `shoreline`, and the pier's deck comes in onto it.
  */
 export interface Coast extends Swath {
   apex      : number
@@ -108,8 +113,8 @@ export interface Depths {
   span    : number
   step    : number
   stretch : Along
-  swell   : Along
   sway    : { height: number, lean: number }
+  swell   : Along
 }
 
 /**
@@ -154,7 +159,10 @@ export interface Plate {
   width  : number
 }
 
-/** How far a card stands from the window's edge, and from the mark that opened it. */
+/**
+ * How far a card stands from the window's edge, and from the mark that opened
+ * it.
+ */
 export interface Seating {
   edge : number
   gap  : number
@@ -176,7 +184,7 @@ export interface Wave {
 }
 
 export const ARROW: Arrow = { half: 2.6, length: 9, overrun: 7 }
-export const BEAM: Swath = { nadir: 35, reach: 85 }
+export const BEAM: Swath  = { nadir: 35, reach: 85 }
 export const CARDS: Cards = { glossary: 250, station: 200 }
 export const CHART: Chart = {
   fanned : 10,
@@ -218,20 +226,20 @@ export const DEPTHS: Depths = {
   opening : 14,
   period  : 24_000,
   rate    : [1, 0.07],
-  ripples : [
-    { height: 1, speed: 1, waves: 3.6 },
-    { height: 0.45, speed: -0.62, waves: 6.1 },
-    { height: 0.2, speed: 1.75, waves: 10.4 }
-  ],
   run     : 1.6,
   span    : 1200,
   step    : 10,
   stretch : [1, 0.03],
+  sway    : { height: 6, lean: 0.4 },
   swell   : [30, -1.3],
-  sway    : { height: 6, lean: 0.4 }
+  ripples : [
+    { height: 1, speed: 1, waves: 3.6 },
+    { height: 0.45, speed: -0.62, waves: 6.1 },
+    { height: 0.2, speed: 1.75, waves: 10.4 }
+  ]
 }
 export const FRAMING: Framing = { closest: 2.4, margin: 26, shape: 16 / 9 }
-export const GAUGE: Gauge = {
+export const GAUGE: Gauge     = {
   cone     : { flare: 12, neck: 5, past: 10 },
   face     : 21,
   hang     : 5,
@@ -241,14 +249,15 @@ export const GAUGE: Gauge = {
 export const PLATE: Plate = {
   height : 300,
   inset  : 14,
+  staff  : { foot: 26, top: 40, x: 36 },
+  width  : 960,
   ladder : [
     { every: 10,  mark: 'tick',     reach: 4  },
     { every: 50,  mark: 'tick-mid', reach: 7  },
     { every: 100, mark: 'tick-top', reach: 11 }
-  ],
-  staff  : { foot: 26, top: 40, x: 36 },
-  width  : 960
+  ]
 }
+export const SEATING: Seating = { edge: 12, gap: 8 }
 // Stands after PLATE, which it spreads.
 export const CHAIN: Chain = {
   ...PLATE,
@@ -266,11 +275,15 @@ export const CHAIN: Chain = {
   water  : 380,
   width  : 600
 }
-export const SEATING: Seating = { edge: 12, gap: 8 }
 export const SECTION: Plate = { ...PLATE, height: 410 }
 
-/** Where the sensor's face sits under a deck standing at `deck`. */
+/**
+ * Where the sensor's face sits under a deck standing at `deck`.
+ */
 export const faceOf = (deck: number, { face } = GAUGE): number => deck + face
 
-/** Where the cone a sensor reads down through ends, a little past the water at `water`. */
+/**
+ * Where the cone a sensor reads down through ends, a little past the water at
+ * `water`.
+ */
 export const footOf = (water: number, { cone } = GAUGE): number => water + cone.past

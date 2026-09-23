@@ -2,8 +2,8 @@ import { type MaybeComputedElementRef, useElementVisibility, usePreferredReduced
 import { onMounted, onUnmounted, watch } from 'vue'
 
 /**
- * Runs a drawing on the browser's clock from the moment it is mounted until
- * it is taken off the page, and holds it wherever it stands for as long as a
+ * Runs a drawing on the browser's clock from the moment it is mounted until it
+ * is taken off the page, and holds it wherever it stands for as long as a
  * reader prefers reduced motion or its plate is scrolled off the screen. A
  * reader who prefers reduced motion from the start keeps the resting frame the
  * drawing was rendered with.

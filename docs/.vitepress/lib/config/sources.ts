@@ -3,26 +3,27 @@ import { FOCUSES, type Focus }    from '../shared/paint.ts'
 import { pageRoute, sectionPage } from '../shared/routes.ts'
 
 export const ALL_SOURCES = 'errors'
-
 const SAID: Readonly<Record<Focus, Pick<Source, 'says' | 'title'>>> = {
   gauge: {
     says  : 'What a tide gauge itself gets wrong before anything is compared against it.',
     title : 'The Gauge’s Reading'
   },
+
   height: {
     says  : 'The elevation a sensor was installed at, which this project exists to recover.',
     title : 'The Sensor’s Height'
   },
+
   satellite: {
     says  : 'What the satellite’s own height carries before it reaches a gauge at all.',
     title : 'The Satellite’s Reading'
   },
+
   water: {
     says  : 'Everything the water does between the moment each instrument reads it.',
     title : 'The Moving Water'
   }
 }
-
 /**
  * The four sources in the order the drawing numbers its pips, so the number
  * beside a page and the number on the figure are one fact.
@@ -39,7 +40,7 @@ export const SOURCES: readonly Source[] = FOCUSES.map((focus, index) => Object.a
  * four.
  *
  * Args:
- *   page : Which page the rail is being drawn under, as VitePress names it.
+ *   page: Which page the rail is being drawn under, as VitePress names it.
  */
 export const besides = (page?: string): readonly Source[] =>
   SOURCES.filter(source => source.file !== page)

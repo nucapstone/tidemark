@@ -10,21 +10,47 @@ const LAST                  = DEPTHS.lines - 1
 const LINES                 = range(0, LAST, 1)
 const stops: (() => void)[] = []
 
-const depths = (line: readonly Point[]): number[] => line.map(([, y]) => y)
-
-const middle = (line: readonly Point[]): number =>
-  depths(line).reduce((sum, y) => sum + y, 0) / line.length
-
-const startsAt = (line: readonly Point[]): number => line[0]![1]
-
 const crestsOf = (line: readonly Point[]): number[] => {
   const ys = depths(line)
   return ys.filter((y, step) => step > 0 && step < ys.length - 1 && y < ys[step - 1]! && y <= ys[step + 1]!)
 }
 
+const depths = (line: readonly Point[]): number[] => line.map(([, y]) => y)
+
+const middle = (line: readonly Point[]): number =>
+  depths(line).reduce((sum, y) => sum + y, 0) / line.length
+
 const moved = (index: number, from: number, to: number): number => {
   const other = depths(contours.contourAt(index, to, 0))
   return Math.max(...depths(contours.contourAt(index, from, 0)).map((y, step) => Math.abs(y - other[step]!)))
+}
+
+const scrolled = (): boolean => window.dispatchEvent(new Event('scroll'))
+
+const startsAt = (line: readonly Point[]): number => line[0]![1]
+
+/**
+ * The page's own window, with every frame it is asked for held back until a
+ * test runs it, so a test decides when time passes. Each drive lets go of the
+ * window once its test ends, so no listener outlives the test that added it.
+ */
+function viewing(write: (travel: number, roll: number) => void = () => {}): {
+  cancel   : ReturnType<typeof vi.spyOn>
+  drive    : ReturnType<typeof contours.driving>
+  frames   : FrameRequestCallback[]
+  unlisten : ReturnType<typeof vi.spyOn>
+} {
+  const frames: FrameRequestCallback[] = []
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => frames.push(run))
+  const drive = contours.driving(window, write)
+  stops.push(drive.stop)
+
+  return {
+    cancel   : vi.spyOn(window, 'cancelAnimationFrame'),
+    drive    : drive,
+    frames   : frames,
+    unlisten : vi.spyOn(window, 'removeEventListener')
+  }
 }
 
 describe('the weight the contours carry', () => {
@@ -110,32 +136,6 @@ describe('what the scroll does to the water', () => {
   })
 })
 
-/**
- * The page's own window, with every frame it is asked for held back until a
- * test runs it, so a test decides when time passes. Each drive lets go of the
- * window once its test ends, so no listener outlives the test that added it.
- */
-function viewing(write: (travel: number, roll: number) => void = () => {}): {
-  cancel   : ReturnType<typeof vi.spyOn>
-  drive    : ReturnType<typeof contours.driving>
-  frames   : FrameRequestCallback[]
-  unlisten : ReturnType<typeof vi.spyOn>
-} {
-  const frames: FrameRequestCallback[] = []
-  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => frames.push(run))
-  const drive = contours.driving(window, write)
-  stops.push(drive.stop)
-
-  return {
-    cancel   : vi.spyOn(window, 'cancelAnimationFrame'),
-    drive    : drive,
-    frames   : frames,
-    unlisten : vi.spyOn(window, 'removeEventListener')
-  }
-}
-
-const scrolled = (): boolean => window.dispatchEvent(new Event('scroll'))
-
 afterEach(() => {
   stops.splice(0).forEach(stop => stop())
   vi.restoreAllMocks()
@@ -151,7 +151,7 @@ describe('driving the backdrop', () => {
 
   it('reports the scroll in windows of the page, and follows the clock beside it', () => {
     const seen: [number, number][] = []
-    const view = viewing((travel, roll) => seen.push([travel, roll]))
+    const view                     = viewing((travel, roll) => seen.push([travel, roll]))
     view.drive.start()
     window.scrollTo(0, 800)
     scrolled()
@@ -172,7 +172,7 @@ describe('driving the backdrop', () => {
 
   it('keeps answering the wheel however far down the page a reader has gone', () => {
     const seen: number[] = []
-    const view = viewing(travel => seen.push(travel))
+    const view           = viewing(travel => seen.push(travel))
     window.scrollTo(0, 99_000)
     view.drive.start()
     expect(seen.at(-1)).toBe(99_000 / window.innerHeight)

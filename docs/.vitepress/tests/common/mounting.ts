@@ -3,10 +3,6 @@ import type { DetachedWindowAPI }                from 'happy-dom'
 import { test as base, vi }                      from 'vitest'
 import { nextTick }                              from 'vue'
 
-/** The browser the page runs in, whose window and settings a test sets as a reader's system would. */
-export const browser = (): DetachedWindowAPI =>
-  (window as unknown as { happyDOM: DetachedWindowAPI }).happyDOM
-
 /**
  * An empty page on a stopped clock, in a window of the default size, whose
  * frames never fire and whose reader welcomes motion, which every component
@@ -29,7 +25,10 @@ export const test = base.extend<{ page: void }>({
   }, { auto: true }]
 })
 
-/** Moves the stopped clock on, and waits for whatever it closes to leave the page. */
+/**
+ * Moves the stopped clock on, and waits for whatever it closes to leave the
+ * page.
+ */
 export async function after(milliseconds: number): Promise<void> {
   vi.advanceTimersByTime(milliseconds)
   await nextTick()
@@ -40,7 +39,7 @@ export async function after(milliseconds: number): Promise<void> {
  * answer.
  *
  * Args:
- *   wanted : What the reader's own setting says.
+ *   wanted: What the reader's own setting says.
  */
 export async function asking(wanted: 'no-preference' | 'reduce'): Promise<void> {
   browser().settings.device.prefersReducedMotion = wanted
@@ -48,3 +47,10 @@ export async function asking(wanted: 'no-preference' | 'reduce'): Promise<void> 
   window.dispatchEvent(new Event('resize'))
   await nextTick()
 }
+
+/**
+ * The browser the page runs in, whose window and settings a test sets as a
+ * reader's system would.
+ */
+export const browser = (): DetachedWindowAPI =>
+  (window as unknown as { happyDOM: DetachedWindowAPI }).happyDOM

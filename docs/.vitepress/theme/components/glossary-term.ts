@@ -1,4 +1,4 @@
-import { withBase }                                                from 'vitepress'
+import { withBase } from 'vitepress'
 import { type VNode, computed, defineComponent, h, ref, withKeys } from 'vue'
 
 import { GLOSSARY, GLOSSARY_TERM } from '../../lib/glossary/entries.ts'
@@ -6,7 +6,9 @@ import type { Entry }              from '../../lib/shared/content-schemas.ts'
 import { CARDS }                   from '../../lib/shared/schemas.ts'
 import { Card }                    from '../card.ts'
 
-/** The card that names a word, states what it means, and leads to more on it. */
+/**
+ * The card that names a word, states what it means, and leads to more on it.
+ */
 function opened(term: string, entry: Entry, card: Card<Entry>): VNode {
   return h('span', { class: 'tm-term-card', ...card.seated }, [
     h('span', { class: 'tm-caps tm-term-word' }, term),

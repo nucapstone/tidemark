@@ -46,12 +46,10 @@ export function eased(points: readonly Point[], radius: number): string {
   return [`M${xy(points[0]!)}`, ...corners, `L${xy(points.at(-1)!)}`].join('')
 }
 
-export function el(
-  name       : string,
-  attributes : Attributes = {},
-  children   : readonly string[] = []
-): string {
-  const pairs = Object.entries(attributes).map(([key, value]) => ` ${key}="${escape(value)}"`).join('')
+export function el(name: string, attributes: Attributes = {}, children: readonly string[] = []): string {
+  const pairs = Object.entries(attributes)
+    .map(([key, value]) => ` ${key}="${escape(value)}"`)
+    .join('')
   return children.length > 0 ? `<${name}${pairs}>${children.join('')}</${name}>` : `<${name}${pairs}/>`
 }
 
@@ -59,7 +57,10 @@ export function escape(value: Value): string {
   return fmt(value).replaceAll(/["&<>]/gu, character => ESCAPES[character]!)
 }
 
-/** Rounds to a tenth, so a drawing renders the same byte for byte wherever it is built. */
+/**
+ * Rounds to a tenth, so a drawing renders the same byte for byte wherever it is
+ * built.
+ */
 export function fmt(value: Value): string {
   if (typeof value === 'string') return value
   const rounded = Math.round(value * 10) / 10
@@ -77,11 +78,17 @@ export function range(from: number, to: number, step: number): number[] {
   return Array.from({ length: Math.max(count, 0) }, (_, index) => from + index * step)
 }
 
-/** Builds a document's root, writing `box` as its viewBox beside the SVG namespace. */
+/**
+ * Builds a document's root, writing `box` as its viewBox beside the SVG
+ * namespace.
+ */
 export const root = (box: Box, attributes: Attributes, children: readonly string[]): string =>
   el('svg', { ...attributes, viewBox: box.map(fmt).join(' '), xmlns: XMLNS }, children)
 
-/** Samples a curve every `step` from `from` to `to`, at the height `at` gives each place. */
+/**
+ * Samples a curve every `step` from `from` to `to`, at the height `at` gives
+ * each place.
+ */
 export const sampled = (from: number, to: number, step: number, at: (x: number) => number): Point[] =>
   range(from, to, step).map(x => [x, at(x)])
 

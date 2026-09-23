@@ -7,9 +7,9 @@ import { fmt }                         from '../../lib/shared/svg.ts'
 import { useDriven }                   from '../motion.ts'
 import { StripKey }                    from './strip-key.ts'
 
-type Pin = Frame['pins'][number]
-
 type Bead = Pin['beads'][number]
+
+type Pin = Frame['pins'][number]
 
 type Written = readonly [mark: Hook, name: string, of: (frame: Frame) => readonly (number | string)[]]
 
@@ -23,9 +23,9 @@ const pins = (read: (pin: Pin) => number | string) => (frame: Frame): (number | 
   frame.pins.map(read)
 
 /**
- * Every mark a frame moves, by its class, beside the attribute it takes and
- * the values it reads off the frame, one for each mark of that class in the
- * order the plate declares them.
+ * Every mark a frame moves, by its class, beside the attribute it takes and the
+ * values it reads off the frame, one for each mark of that class in the order
+ * the plate declares them.
  */
 const WRITTEN: readonly Written[] = [
   ['above',    'd',       once(frame => frame.chain.above)],
@@ -58,7 +58,6 @@ const WRITTEN: readonly Written[] = [
   ['wedge',    'd',       frame => frame.wedges]
 ]
 const strip = heroStrip()
-
 /**
  * The plate the strip is drawn on, which advances a frame at a time once it is
  * mounted and holds still while it is scrolled off the screen. Every attribute
@@ -66,7 +65,7 @@ const strip = heroStrip()
  * addressed exactly as the plain element it replaced.
  */
 const Plate = defineComponent({
-  name : 'Plate',
+  name: 'Plate',
 
   setup() {
     const face = ref<HTMLElement>()
@@ -92,13 +91,13 @@ export const marquee = (): VNode => h('figure', { class: 'tm-strip' }, [
  * attributes as they stood until it shows again.
  *
  * Args:
- *   face : The element the plate was rendered into.
+ *   face: The element the plate was rendered into.
  */
 export function painting(face: Element): (frame: Frame) => void {
   const marks   = WRITTEN.map(([mark]) => [...face.querySelectorAll(`.${hook(mark)}`)])
   const shownAt = WRITTEN.map(([mark, name]) =>
     WRITTEN.findIndex(([other, named]) => name !== 'opacity' && other === mark && named === 'opacity'))
-  const wrote   = WRITTEN.map((): string[] => [])
+  const wrote = WRITTEN.map((): string[] => [])
   return (frame: Frame): void => {
     const texts = WRITTEN.map(([, , of]) => of(frame).map(fmt))
     WRITTEN.forEach(([, name], row) => texts[row]!.forEach((text, at) => {

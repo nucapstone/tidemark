@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import { SEATING }             from '../../lib/shared/schemas.ts'
+import { SEATING }              from '../../lib/shared/schemas.ts'
 import { type Rect, placement } from '../../lib/shared/seating.ts'
 
 const ROOM = { height: 800, width: 1200 }
 
-const word = (left: number, top: number): Rect =>
-  ({ bottom: top + 20, height: 20, left, top, width: 80 })
-
 const panel = (width = 300, height = 120): Rect =>
   ({ bottom: height, height, left: 0, top: 0, width })
+
+const word = (left: number, top: number): Rect =>
+  ({ bottom: top + 20, height: 20, left, top, width: 80 })
 
 describe('seating a panel', () => {
   it('opens under the word where the room below is enough', () => {

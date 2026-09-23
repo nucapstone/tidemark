@@ -17,7 +17,8 @@ const { features, hero, layout } = frontPage() as {
 
 const titled = (link: string): string =>
   fs.readFileSync(path.join(pagesDir(import.meta.url), `${link}.md`), 'utf8')
-    .split('\n')[0]!.replace(/^#\s*/u, '')
+    .split('\n')[0]!
+    .replace(/^#\s*/u, '')
 
 describe('withFrontPage', () => {
   it('gives the front page the home layout, keeping what the page itself set', () => {

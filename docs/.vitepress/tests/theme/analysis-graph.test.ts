@@ -7,46 +7,21 @@ import * as analysis            from '../../lib/shared/analysis.ts'
 import { AnalysisGraph, light } from '../../theme/components/analysis-graph.ts'
 import { test }                 from '../common/mounting.ts'
 
-const LEAF  = analysis.STEPS.find(step => step.reads.length > 0)!.name
-/** The shipped graph with `targets` reading nothing, so it is still drawn but no longer kin to the root. */
+const LEAF = analysis.STEPS.find(step => step.reads.length > 0)!.name
+/**
+ * The shipped graph with `targets` reading nothing, so it is still drawn but no
+ * longer kin to the root.
+ */
 const LOOSE = analysis.STEPS.map(step => step.name === 'targets' ? { ...step, reads: [] } : step)
 const ROOT  = analysis.STEPS.find(step => step.reads.length === 0)!.name
-
-/**
- * The graph drawn from `steps` onto an empty page, beside a way to hold a
- * step on it through that same layout and a read of what each pane of the
- * tide holds.
- */
-function plated(steps: readonly analysis.Step[] = analysis.STEPS): {
-  drawn  : SVGSVGElement,
-  hold   : (name: string | null) => void,
-  runs   : SVGElement[],
-  steps  : SVGElement[],
-  washed : () => string[]
-} {
-  const plan = analysis.laid(steps)
-  document.body.innerHTML = plate.analysisGraph(plan)
-  const drawn = document.body.querySelector('svg')!
-  return {
-    drawn  : drawn,
-    hold   : name => { light(drawn, name, plan) },
-    runs   : [...drawn.querySelectorAll<SVGElement>('.tm-dag-run')],
-    steps  : [...drawn.querySelectorAll<SVGElement>('[data-step]')],
-    washed : () => [plate.WASH, plate.OVER].map(pane => drawn.querySelector(`.${pane}`)!.innerHTML)
-  }
-}
 
 const flagged = (marks: SVGElement[], flag: 'near' | 'on'): SVGElement[] =>
   marks.filter(mark => mark.dataset[flag] === '1')
 
-const joined = (run: SVGElement): string => `${run.dataset.from}>${run.dataset.to}`
-
-const named = (step: SVGElement): string => step.dataset.step!
-
-const touching = (runs: SVGElement[], lit: ReadonlySet<string>): string[] =>
-  runs.filter(run => lit.has(run.dataset.from!) && lit.has(run.dataset.to!)).map(joined)
-
-/** The component on an empty page, beside a way to reach a step and a read of whether it is lit. */
+/**
+ * The component on an empty page, beside a way to reach a step and a read of
+ * whether it is lit.
+ */
 const graph = () => {
   const face = mount(AnalysisGraph).find('.tm-dag-plate')
   return {
@@ -56,7 +31,38 @@ const graph = () => {
   }
 }
 
+const joined = (run: SVGElement): string => `${run.dataset.from}>${run.dataset.to}`
+
 const keyed = (): string[] => mount(AnalysisGraph).findAll('.tm-dag-key-name').map(name => name.text())
+
+const named = (step: SVGElement): string => step.dataset.step!
+
+/**
+ * The graph drawn from `steps` onto an empty page, beside a way to hold a step
+ * on it through that same layout and a read of what each pane of the tide
+ * holds.
+ */
+function plated(steps: readonly analysis.Step[] = analysis.STEPS): {
+  drawn  : SVGSVGElement,
+  hold   : (name: string | null) => void,
+  runs   : SVGElement[],
+  steps  : SVGElement[],
+  washed : () => string[]
+} {
+  const plan              = analysis.laid(steps)
+  document.body.innerHTML = plate.analysisGraph(plan)
+  const drawn             = document.body.querySelector('svg')!
+  return {
+    drawn  : drawn,
+    hold   : name => { light(drawn, name, plan) },
+    runs   : [...drawn.querySelectorAll<SVGElement>('.tm-dag-run')],
+    steps  : [...drawn.querySelectorAll<SVGElement>('[data-step]')],
+    washed : () => [plate.WASH, plate.OVER].map(pane => drawn.querySelector(`.${pane}`)!.innerHTML)
+  }
+}
+
+const touching = (runs: SVGElement[], lit: ReadonlySet<string>): string[] =>
+  runs.filter(run => lit.has(run.dataset.from!) && lit.has(run.dataset.to!)).map(joined)
 
 describe('reaching for a step', () => {
   test('holds every step that one touches and sets the rest back', () => {

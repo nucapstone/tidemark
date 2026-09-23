@@ -67,11 +67,11 @@
     transition      : color 140ms var(--tm-glide);
 
     &:hover,
-    &:focus-visible { color : var(--tm-cite-deep); }
+    &:focus-visible { color: var(--tm-cite-deep); }
   }
 
   /* Two studies cited together read as one number without a gap between the marks. */
-  .footnote-ref + .footnote-ref { margin-left : 0.18em; }
+  .footnote-ref + .footnote-ref { margin-left: 0.18em; }
 
   .footnotes-sep {
     width      : 4rem;
@@ -85,17 +85,17 @@
     color     : var(--vp-c-text-2);
 
     &::before {
-      content : "Studies cited";
+      content : 'Studies cited';
       display : block;
       color   : var(--tm-cite);
       margin  : 0.9rem 0 0.4rem;
     }
   }
 
-  .footnotes-list { padding-left : 1.4rem; }
+  .footnotes-list { padding-left: 1.4rem; }
 
   .footnote-item {
-    margin : 0.45rem 0;
+    margin: 0.45rem 0;
 
     &::marker {
       font-family : var(--vp-font-family-mono);
@@ -108,7 +108,7 @@
       line-height : 1.55;
     }
 
-    :is(cite, em) { font-style : italic; }
+    :is(cite, em) { font-style: italic; }
   }
 
   .footnote-backref {

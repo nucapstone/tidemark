@@ -22,7 +22,6 @@
 .tr-halo { fill: var(--tr-ground); stroke: none; }
 .tr-key { overflow: visible; vertical-align: middle; }
 .tr-known { fill: none; stroke: var(--tr-deep); stroke-width: 1.5; }
-.tr-land { fill: color-mix(in oklch, var(--tr-shore) 38%, var(--tr-ground)); stroke: none; }
 .tr-leader { fill: none; stroke: var(--tr-deep); stroke-width: 0.75; stroke-opacity: 0.75; }
 .tr-leg { fill: none; stroke: var(--tr-leg); stroke-width: 2; stroke-linecap: butt; }
 .tr-paper { fill: var(--tr-ground); stroke: var(--tr-faint); stroke-width: 1; vector-effect: non-scaling-stroke; }
@@ -39,11 +38,12 @@
 .tr-tick { fill: none; stroke: var(--tr-sand); stroke-width: 0.75; }
 .tr-tick-mid { fill: none; stroke: var(--tr-sand); stroke-width: 1; }
 .tr-tick-top { fill: none; stroke: var(--tr-sand); stroke-width: 1; }
-.tr-track { fill: none; stroke: var(--tr-ink); stroke-width: 0.75; stroke-dasharray: 2 7; stroke-opacity: 0.28; }
 .tr-trace { fill: none; stroke: var(--tr-trace); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.tr-track { fill: none; stroke: var(--tr-ink); stroke-width: 0.75; stroke-dasharray: 2 7; stroke-opacity: 0.28; }
 .tr-unknown { fill: none; stroke: var(--tr-solve); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .tr-wash-stop { stop-color: var(--tr-trace); }
 .tr-witness { fill: none; stroke: var(--tr-deep); stroke-width: 0.75; stroke-opacity: 0.6; }
+.tr-land { fill: color-mix(in oklch, var(--tr-shore) 38%, var(--tr-ground)); stroke: none; }
 .tr-tone-d { color: var(--tr-stand); }
 .tr-tone-d :is(.tr-dotted, .tr-known, .tr-witness) { stroke: var(--tr-stand); }
 .tr-tone-d :is(.tr-arrow, .tr-serif) { fill: var(--tr-stand); }

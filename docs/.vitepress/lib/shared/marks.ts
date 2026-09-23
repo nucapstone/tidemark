@@ -9,19 +9,25 @@ export const CROWN    = 16
 const SENSOR          = 'h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z'
 const SWATCH: svg.Box = [0, 0, 30, 32]
 
+const called = (length: paint.Length): string =>
+  svg.el('g', { class: paint.tone(length) }, dimension({ from: 31, line: 'dotted', to: 1, x: 15 }))
+
+const scaledAbout = ([x, y]: svg.Point, share: number): string =>
+  `translate(${svg.xy([x, y])}) scale(${share}) translate(${svg.xy([-x, -y])})`
+
 /**
  * A gradient running down `span`, each step an offset along it beside how much
  * of the mark's color shows there.
  *
  * Args:
- *   hook : A name the gradient carries for a drawing that moves it every frame.
+ *   hook: A name the gradient carries for a drawing that moves it every frame.
  */
-const wash = ({ hook = '', id, mark, span, steps }: {
-  hook? : string
+const wash = ({ id, mark, span, steps, hook = '' }: {
   id    : string
   mark  : paint.Mark
   span  : readonly [number, number]
   steps : readonly (readonly [number, number])[]
+  hook? : string
 }): string => svg.el('linearGradient', {
   ...(hook ? { class: hook } : {}),
   gradientUnits : 'userSpaceOnUse',
@@ -62,7 +68,10 @@ export const craft = ([x, y]: svg.Point): string =>
     svg.el('path', { d: 'M-4 9 L4 9 L7 15 L-7 15 Z' })
   ])
 
-/** The wash the strip's water deepens through, from over its middle down to the datum. */
+/**
+ * The wash the strip's water deepens through, from over its middle down to the
+ * datum.
+ */
 export const depthWash = (middle: number, { wash: { above, stops }, zero }: Strip = STRIP): string =>
   wash({ id: paint.GRADIENTS.depth, mark: 'wash-stop', span: [middle - above, zero], steps: stops })
 
@@ -77,10 +86,10 @@ export const depthWash = (middle: number, { wash: { above, stops }, zero }: Stri
  */
 export function dimension({ from, known = true, line = known ? 'known' : 'unknown', to, x }: {
   from   : number
-  known? : boolean
-  line?  : 'dotted' | 'known' | 'unknown'
   to     : number
   x      : number
+  known? : boolean
+  line?  : 'dotted' | 'known' | 'unknown'
 }): string[] {
   const { overrun } = schemas.ARROW
   const head        = (y: number, direction: number) =>
@@ -97,22 +106,22 @@ export function dimension({ from, known = true, line = known ? 'known' : 'unknow
  * the surface and fades out there.
  *
  * Args:
+ *   reach : How far the deck runs inboard of the sensor.
  *   hook  : A name the cone and its wash carry for a drawing that moves them
  *     every frame.
  *   post  : Whether a piling drops from the deck, which a drawing of the
  *     lengths alone leaves off.
- *   reach : How far the deck runs inboard of the sensor.
  */
-export function gauge({ deck, hook = '', post = true, reach, water, x }: {
+export function gauge({ deck, reach, water, x, hook = '', post = true }: {
   deck  : number
-  hook? : string
-  post? : boolean
   reach : number
   water : number
   x     : number
+  hook? : string
+  post? : boolean
 }): string[] {
   const { hang, overhang, post: piling } = schemas.GAUGE
-  const fade = wash({
+  const fade                             = wash({
     hook  : hook ? `${hook}-fade` : '',
     id    : paint.GRADIENTS.cone,
     mark  : 'cone-stop',
@@ -134,40 +143,36 @@ export function gauge({ deck, hook = '', post = true, reach, water, x }: {
   ]
 }
 
-const called = (length: paint.Length): string =>
-  svg.el('g', { class: paint.tone(length) }, dimension({ from: 31, line: 'dotted', to: 1, x: 15 }))
-
 /**
  * The swatch a key sets beside its words, drawn from the very mark it names, so
  * a reader matches it against the drawing rather than against a shape built
  * again in CSS.
  */
 export function key(mark: Swatch): string {
-  const [, , across, down] = SWATCH
+  const [, , across, down]                          = SWATCH
   const swatches: Record<Swatch, readonly string[]> = {
     above : [called('h')],
     below : [called('d')],
-    pass  : [
+    solve : dimension({ from: 31, known: false, to: 1, x: 15 }),
+
+    pass: [
       svg.el('path', { class: paint.of('track'), d: svg.plumb(15, 3, 19) }),
       svg.el('path', { class: paint.of('edge'), d: svg.level(22, 2, 11) }),
       svg.el('path', { class: paint.of('edge'), d: svg.level(22, 19, 28) })
     ],
-    place : [
+
+    place: [
       // The leg is near white, so the swatch carries the water it stands in or it reads as a gap.
       svg.el('rect', { class: paint.of('sea'), height: 19, width: 30, x: 0, y: 9 }),
       svg.el('path', { class: paint.of('datum'), d: svg.level(28, 1, 29) }),
       svg.el('path', { class: paint.of('shade'), d: svg.plumb(15, 28, 9) }),
       svg.el('path', { class: paint.of('leg'), d: svg.plumb(15, 28, 9) }),
       svg.circle([15, 9], STRIP.pin, { class: paint.of('pin') })
-    ],
-    solve : dimension({ from: 31, known: false, to: 1, x: 15 })
+    ]
   }
   const named = { 'aria-hidden': 'true', class: `tr ${paint.of('key')}`, height: down, width: across }
   return svg.root(SWATCH, named, swatches[mark])
 }
-
-const scaledAbout = ([x, y]: svg.Point, share: number): string =>
-  `translate(${svg.xy([x, y])}) scale(${share}) translate(${svg.xy([-x, -y])})`
 
 /**
  * A number beside the mark it names, on its own paper so no stroke runs under
@@ -194,9 +199,9 @@ export function pip(number: number, at: svg.Point, to: svg.Point, share = 1): st
 }
 
 /**
- * The two swaths the satellite reads through, opening from just under the
- * craft onto the water with the gap at nadir between them, and the strip each
- * one lands on.
+ * The two swaths the satellite reads through, opening from just under the craft
+ * onto the water with the gap at nadir between them, and the strip each one
+ * lands on.
  *
  * Args:
  *   at    : Where the craft sits, which the beam leaves a fixed drop below.
@@ -246,7 +251,10 @@ export function swaths(
   })
 }
 
-/** The line that carries a height out from the sensor to the length dimensioned at `x`. */
+/**
+ * The line that carries a height out from the sensor to the length dimensioned
+ * at `x`.
+ */
 export const witness = (sensor: number, x: number, y: number): string => svg.el('line', {
   class : paint.of('witness'),
   x1    : sensor + schemas.GAUGE.overhang,

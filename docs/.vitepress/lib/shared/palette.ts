@@ -12,5 +12,7 @@ export function paletteCss(palette: Record<string, string> = PALETTE): string {
   return `:root {\n${lines.join('\n')}\n}\n`
 }
 
-/** A palette color as the custom property the site declares for it. */
+/**
+ * A palette color as the custom property the site declares for it.
+ */
 export const swatch = (name: PaletteName): string => `var(${property(name)})`

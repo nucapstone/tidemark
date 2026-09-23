@@ -6,10 +6,34 @@ import type { MarkdownRenderer } from 'vitepress'
  */
 type Core = Parameters<Parameters<MarkdownRenderer['core']['ruler']['after']>[2]>[0]
 
-/** One token of that document, typed off the same signature. */
+/**
+ * One token of that document, typed off the same signature.
+ */
 export type Piece = Core['tokens'][number]
 
 export const KEEP = null
+
+function divide(
+  run     : Piece,
+  mint    : Core['Token'],
+  pattern : RegExp,
+  swap    : (match: RegExpExecArray, run: Piece) => Piece[] | null
+): Piece[] {
+  const pieces: Piece[] = []
+  let cursor            = 0
+
+  for (const found of run.content.matchAll(pattern)) {
+    const replacement = swap(found, run)
+    if (!replacement) continue
+    if (found.index > cursor) pieces.push(text(run.content.slice(cursor, found.index), run.level, mint))
+    pieces.push(...replacement)
+    cursor = found.index + found[0].length
+  }
+
+  if (pieces.length === 0) return [run]
+  if (cursor < run.content.length) pieces.push(text(run.content.slice(cursor), run.level, mint))
+  return pieces
+}
 
 const text = (content: string, level: number, mint: Core['Token']): Piece =>
   Object.assign(new mint('text', '', 0), { content, level })
@@ -23,10 +47,7 @@ const text = (content: string, level: number, mint: Core['Token']): Piece =>
  *   state : The document markdown-it is walking.
  *   visit : Given one block and its children, returns what replaces them.
  */
-export function bodyInlines(
-  state : { tokens: Piece[] },
-  visit : (children: Piece[]) => Piece[]
-): void {
+export function bodyInlines(state: { tokens: Piece[] }, visit: (children: Piece[]) => Piece[]): void {
   for (const [index, block] of state.tokens.entries()) {
     const heading = state.tokens[index - 1]?.type.startsWith('heading_') ?? false
     if (block.type === 'inline' && block.children && !heading) {
@@ -41,7 +62,7 @@ export function bodyInlines(
  * phrase itself is the first group, which every rule reads back.
  *
  * Args:
- *   source : One phrase, or several joined by a pipe for the longest to win.
+ *   source: One phrase, or several joined by a pipe for the longest to win.
  */
 export function bounded(source: string): RegExp {
   return new RegExp(String.raw`(?<![\w-])(${source})(?![\w-])`, 'gu')
@@ -77,10 +98,10 @@ export function markRuns(
 
 /**
  * Rewrites every run of plain text among `children` around each match of
- * `pattern`, leaving every other kind of token exactly as it was, which is
- * what keeps a code span, an image, and a token another rule already minted
- * out of reach. A replacement of `KEEP` leaves that one match as written and
- * carries on scanning the rest of the run.
+ * `pattern`, leaving every other kind of token exactly as it was, which is what
+ * keeps a code span, an image, and a token another rule already minted out of
+ * reach. A replacement of `KEEP` leaves that one match as written and carries
+ * on scanning the rest of the run.
  *
  * Args:
  *   children : The children of one inline token.
@@ -104,26 +125,4 @@ export function replaceText(
     if (child.type !== 'text' || (!inLinks && depth > 0)) return [child]
     return divide(child, mint, pattern, swap)
   })
-}
-
-function divide(
-  run     : Piece,
-  mint    : Core['Token'],
-  pattern : RegExp,
-  swap    : (match: RegExpExecArray, run: Piece) => Piece[] | null
-): Piece[] {
-  const pieces: Piece[] = []
-  let cursor = 0
-
-  for (const found of run.content.matchAll(pattern)) {
-    const replacement = swap(found, run)
-    if (!replacement) continue
-    if (found.index > cursor) pieces.push(text(run.content.slice(cursor, found.index), run.level, mint))
-    pieces.push(...replacement)
-    cursor = found.index + found[0].length
-  }
-
-  if (pieces.length === 0) return [run]
-  if (cursor < run.content.length) pieces.push(text(run.content.slice(cursor), run.level, mint))
-  return pieces
 }

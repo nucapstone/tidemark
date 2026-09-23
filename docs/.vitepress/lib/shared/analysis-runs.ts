@@ -9,29 +9,6 @@ export interface Run {
 
 type Side = 'in' | 'out'
 
-const met = (run: Edge, side: Side): string => side === 'out' ? run.from : run.to
-
-/**
- * Where each run meets a step's border, spaced along it so two runs never
- * arrive on the same line, in the order of where each heads from there, which
- * is its column where it has one and the step at its other end where it has not.
- */
-function ported(plan: Laid): (run: Edge, side: Side) => number {
-  const seatOf  = (name: string) => plan.at.get(name)!
-  const heading = (run: Edge, side: Side): number =>
-    plan.columns.get(run) ?? seatOf(met(run, side === 'in' ? 'out' : 'in')).x
-  const ranked  = (side: Side) => new Map(
-    [...Map.groupBy(plan.runs, run => met(run, side))].map(([name, list]) =>
-      [name, list.toSorted((one, two) => heading(one, side) - heading(two, side))] as const))
-  const order   = { in: ranked('in'), out: ranked('out') }
-
-  return (run, side) => {
-    const seat = seatOf(met(run, side))
-    const list = order[side].get(met(run, side))!
-    return seat.left + (list.indexOf(run) + 1) * seat.w / (list.length + 1)
-  }
-}
-
 /**
  * Gives every run the channel it turns in within the gutter below its step.
  *
@@ -43,8 +20,8 @@ function ported(plan: Laid): (run: Edge, side: Side) => number {
  */
 function channelled(plan: Laid, at: ReturnType<typeof ported>): (run: Edge) => number {
   const { rows, run: { apart, inset } } = plan.graph
-  const lane  = new Map<Edge, number>()
-  const lanes = new Map<number, number>()
+  const lane                            = new Map<Edge, number>()
+  const lanes                           = new Map<number, number>()
 
   Map.groupBy(plan.runs, run => plan.at.get(run.from)!.depth).forEach((list, depth) => {
     const held: { hi: number, lo: number }[][] = []
@@ -79,6 +56,30 @@ function channelled(plan: Laid, at: ReturnType<typeof ported>): (run: Edge) => n
   }
 }
 
+const met = (run: Edge, side: Side): string => side === 'out' ? run.from : run.to
+
+/**
+ * Where each run meets a step's border, spaced along it so two runs never
+ * arrive on the same line, in the order of where each heads from there, which
+ * is its column where it has one and the step at its other end where it has
+ * not.
+ */
+function ported(plan: Laid): (run: Edge, side: Side) => number {
+  const seatOf  = (name: string) => plan.at.get(name)!
+  const heading = (run: Edge, side: Side): number =>
+    plan.columns.get(run) ?? seatOf(met(run, side === 'in' ? 'out' : 'in')).x
+  const ranked = (side: Side) => new Map(
+    [...Map.groupBy(plan.runs, run => met(run, side))].map(([name, list]) =>
+      [name, list.toSorted((one, two) => heading(one, side) - heading(two, side))] as const))
+  const order = { in: ranked('in'), out: ranked('out') }
+
+  return (run, side) => {
+    const seat = seatOf(met(run, side))
+    const list = order[side].get(met(run, side))!
+    return seat.left + (list.indexOf(run) + 1) * seat.w / (list.length + 1)
+  }
+}
+
 /**
  * Routes every run from the step it leaves to the step it reaches, leaving at a
  * port of its own, turning in a channel shared only with runs whose turns do
@@ -90,20 +91,16 @@ export function routed(plan: Laid): Run[] {
   const channel = channelled(plan, at)
 
   return plan.runs.map(run => {
-    const from  = plan.at.get(run.from)!
-    const to    = plan.at.get(run.to)!
-    const x1    = at(run, 'out')
-    const x2    = at(run, 'in')
-    const turn  = channel(run)
-    const down  = plan.columns.get(run)
-    const level = to.y - plan.graph.run.level
+    const from           = plan.at.get(run.from)!
+    const to             = plan.at.get(run.to)!
+    const x1             = at(run, 'out')
+    const x2             = at(run, 'in')
+    const turn           = channel(run)
+    const down           = plan.columns.get(run)
+    const level          = to.y - plan.graph.run.level
     const turns: Point[] = down === undefined
       ? [[x2, turn]]
       : [[down, turn], [down, level], [x2, level]]
-    return {
-      from   : run.from,
-      points : [[x1, from.y + from.h], [x1, turn], ...turns, [x2, to.y]],
-      to     : run.to
-    }
+    return { from: run.from, points: [[x1, from.y + from.h], [x1, turn], ...turns, [x2, to.y]], to: run.to }
   })
 }

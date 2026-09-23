@@ -4,25 +4,11 @@ import * as schemas      from './schemas.ts'
 import * as stripSchemas from './strip-schemas.ts'
 import * as svg          from './svg.ts'
 
-export interface Reading {
-  at   : number
-  from : number
-  to   : number
-}
-
 interface Bead {
   cx    : number
   cy    : number
   r     : number
   shown : number
-}
-
-interface Pin {
-  beads : readonly Bead[]
-  halo  : number
-  leg   : string
-  shown : number
-  y     : number
 }
 
 interface Chain {
@@ -51,6 +37,20 @@ export interface Frame {
 
 export type Hook = (typeof HOOKS)[number]
 
+interface Pin {
+  beads : readonly Bead[]
+  halo  : number
+  leg   : string
+  shown : number
+  y     : number
+}
+
+export interface Reading {
+  at   : number
+  from : number
+  to   : number
+}
+
 export const BEADS = stripSchemas.STRIP.steps.length * 2
 /**
  * The name each mark the strip moves carries beside its own paint, which the
@@ -61,22 +61,6 @@ export const HOOKS = [
   'glow', 'h', 'halo', 'leg', 'lit', 'pin', 'shade', 'sky', 'trace', 'track', 'wedge'
 ] as const
 
-const settle = (reading: Reading, time: number, { settle: over } = stripSchemas.TIMING): number =>
-  svg.clamp((time - reading.at) / over)
-
-const glide = (u: number): number => u * u * (3 - 2 * u)
-
-const easeOut = (u: number): number => 1 - (1 - svg.clamp(u)) ** 4
-
-const heightOf = (reading: Reading, time: number): number =>
-  reading.from + (reading.to - reading.from) * glide(settle(reading, time))
-
-const envelope = (age: number, { fade, hold, rise } = stripSchemas.TIMING): number =>
-  Math.min(easeOut(age / rise), 1 - glide(svg.clamp((age - rise - hold) / fade)))
-
-const wentOver = (was: number, reach: number, x: number): boolean =>
-  was <= reach ? was < x && x <= reach : x > was || x <= reach
-
 /**
  * The beads one crossing has run out along the surface, a pair leaving at each
  * of its steps and every pair fading out by the time the ripple ends.
@@ -86,7 +70,7 @@ function beadsOf(
   age                     : number,
   time                    : number,
   sea                     : stripSchemas.Sea,
-  { bead, spread, steps } : stripSchemas.Strip = stripSchemas.STRIP,
+  { bead, spread, steps } : stripSchemas.Strip  = stripSchemas.STRIP,
   { ripple }              : stripSchemas.Timing = stripSchemas.TIMING
 ): Bead[] {
   return steps.flatMap(step => {
@@ -103,13 +87,43 @@ function beadsOf(
   })
 }
 
-/** One place's marks, drawn from the reading it holds at that moment. */
+function chainOf(
+  level                  : number,
+  age                    : number,
+  sea                    : stripSchemas.Sea,
+  { face, letter, zero } : stripSchemas.Strip = stripSchemas.STRIP,
+  { overrun }            : schemas.Arrow      = schemas.ARROW
+): Chain {
+  const column = columnAt(sea)
+  return {
+    above   : svg.plumb(column, zero - overrun, level + overrun),
+    aboveAt : marks.arrowhead([column, level], 1),
+    below   : svg.plumb(column, level - overrun, face + overrun),
+    belowAt : marks.arrowhead([column, level], -1),
+    letters : [(zero + level) / 2 + letter.nudge, (level + face) / 2 + letter.nudge],
+    shown   : envelope(age)
+  }
+}
+
+const easeOut = (u: number): number => 1 - (1 - svg.clamp(u)) ** 4
+
+const envelope = (age: number, { fade, hold, rise } = stripSchemas.TIMING): number =>
+  Math.min(easeOut(age / rise), 1 - glide(svg.clamp((age - rise - hold) / fade)))
+
+const glide = (u: number): number => u * u * (3 - 2 * u)
+
+const heightOf = (reading: Reading, time: number): number =>
+  reading.from + (reading.to - reading.from) * glide(settle(reading, time))
+
+/**
+ * One place's marks, drawn from the reading it holds at that moment.
+ */
 function pinAt(
   reading    : Reading,
   x          : number,
   time       : number,
   sea        : stripSchemas.Sea,
-  strip      : stripSchemas.Strip = stripSchemas.STRIP,
+  strip      : stripSchemas.Strip  = stripSchemas.STRIP,
   { stands } : stripSchemas.Timing = stripSchemas.TIMING
 ): Pin {
   const y        = heightOf(reading, time)
@@ -125,23 +139,11 @@ function pinAt(
   }
 }
 
-function chainOf(
-  level                  : number,
-  age                    : number,
-  sea                    : stripSchemas.Sea,
-  { face, letter, zero } : stripSchemas.Strip = stripSchemas.STRIP,
-  { overrun }            : schemas.Arrow = schemas.ARROW
-): Chain {
-  const column = columnAt(sea)
-  return {
-    above   : svg.plumb(column, zero - overrun, level + overrun),
-    aboveAt : marks.arrowhead([column, level], 1),
-    below   : svg.plumb(column, level - overrun, face + overrun),
-    belowAt : marks.arrowhead([column, level], -1),
-    letters : [(zero + level) / 2 + letter.nudge, (level + face) / 2 + letter.nudge],
-    shown   : envelope(age)
-  }
-}
+const settle = (reading: Reading, time: number, { settle: over } = stripSchemas.TIMING): number =>
+  svg.clamp((time - reading.at) / over)
+
+const wentOver = (was: number, reach: number, x: number): boolean =>
+  was <= reach ? was < x && x <= reach : x > was || x <= reach
 
 /**
  * Retakes the reading at every place the track has just come over, which
@@ -193,8 +195,8 @@ export function frameAt(
   holding : Reading[],
   time    : number,
   was     : number,
-  sea     : stripSchemas.Sea = stripSchemas.SEA,
-  spec    : schemas.Plate = schemas.PLATE,
+  sea     : stripSchemas.Sea   = stripSchemas.SEA,
+  spec    : schemas.Plate      = schemas.PLATE,
   strip   : stripSchemas.Strip = stripSchemas.STRIP
 ): Frame {
   const at     = advance(holding, time, was, sea)
@@ -251,15 +253,15 @@ export const solveAt = (sea: stripSchemas.Sea = stripSchemas.SEA, { beside } = s
  *   strip : Where the strip lays its marks on that plate.
  */
 export function sweeping(
-  sea   : stripSchemas.Sea = stripSchemas.SEA,
-  spec  : schemas.Plate = schemas.PLATE,
+  sea   : stripSchemas.Sea   = stripSchemas.SEA,
+  spec  : schemas.Plate      = schemas.PLATE,
   strip : stripSchemas.Strip = stripSchemas.STRIP
 ): (time: number) => Frame {
   const held = readings(sea)
   let was    = 0
   return time => {
     const frame = frameAt(held, time, was, sea, spec, strip)
-    was = frame.reach
+    was         = frame.reach
     return frame
   }
 }

@@ -1,11 +1,11 @@
-import {
-  type Declaration,
-  type MediaCondition,
-  type Rule,
-  type Selector,
-  type SelectorComponent,
-  type TokenOrValue,
-  transform
+import { transform } from 'lightningcss'
+import type {
+  Declaration,
+  MediaCondition,
+  Rule,
+  Selector,
+  SelectorComponent,
+  TokenOrValue
 } from 'lightningcss'
 
 export interface Declared {
@@ -19,61 +19,17 @@ export interface Matched {
   value : string | undefined
 }
 
-type Styled = Extract<Rule, { type: 'style' }>['value']
-
 type Queried = Extract<Rule, { type: 'media' }>['value']
 
-/** Every style rule and every media rule a sheet sets, at any depth of nesting. */
-function parsed(css: string): { media: Queried[], style: Styled[] } {
-  const found = { media: [] as Queried[], style: [] as Styled[] }
-  transform({
-    code     : Buffer.from(css),
-    filename : 'sheet.css',
-    visitor  : {
-      Rule: {
-        media : rule => { found.media.push(rule.value) },
-        style : rule => { found.style.push(rule.value) }
-      }
-    }
-  })
-  return found
-}
-
-const styled = (css: string): Styled[] => parsed(css).style
-
-/** Every feature a media condition asks about, however deep in `and`, `or`, and `not` it sits. */
-const featuresOf = (condition: MediaCondition | null | undefined): string[] => {
-  if (condition?.type === 'feature') return [String(condition.value.name)]
-  if (condition?.type === 'not') return featuresOf(condition.value)
-  return condition?.type === 'operation' ? condition.conditions.flatMap(featuresOf) : []
-}
+type Styled = Extract<Rule, { type: 'style' }>['value']
 
 /**
- * Every declaration one rule makes, the parser holding the `!important` ones
- * apart from the rest.
+ * Every class a selector asks an element to carry, leaving out those a `:not()`
+ * asks it to lack.
  */
-const settingsIn = (rule: Styled): Declaration[] =>
-  [...rule.declarations?.declarations ?? [], ...rule.declarations?.importantDeclarations ?? []]
-
-// A bare `:host` carries a null selector list where lightningcss types the field as an array.
-const nestedIn = (part: SelectorComponent): Selector[] =>
-  'selectors' in part ? (part.selectors as Selector[] | null) ?? [] : []
-
-/** Every class a selector asks an element to carry, leaving out those a `:not()` asks it to lack. */
 const classesOf = (selector: Selector): string[] => selector.flatMap(part => {
   if (part.type === 'class') return [part.name]
   return part.type === 'pseudo-class' && part.kind === 'not' ? [] : nestedIn(part).flatMap(classesOf)
-})
-
-const matchedBy = (selector: Selector): Matched[] => selector.flatMap(part =>
-  part.type === 'attribute'
-    ? [{ name: part.name, value: part.operation?.value }]
-    : nestedIn(part).flatMap(matchedBy))
-
-const readsOf = (tokens: TokenOrValue[]): string[] => tokens.flatMap(token => {
-  if (token.type === 'var') return [token.value.name.ident, ...readsOf(token.value.fallback ?? [])]
-  if (token.type === 'function') return readsOf(token.value.arguments)
-  return []
 })
 
 /**
@@ -97,6 +53,61 @@ function declaredBy(setting: Declaration): Declared {
     reads   : []
   }
 }
+
+/**
+ * Every feature a media condition asks about, however deep in `and`, `or`, and
+ * `not` it sits.
+ */
+const featuresOf = (condition: MediaCondition | null | undefined): string[] => {
+  if (condition?.type === 'feature') return [String(condition.value.name)]
+  if (condition?.type === 'not') return featuresOf(condition.value)
+  return condition?.type === 'operation' ? condition.conditions.flatMap(featuresOf) : []
+}
+
+const matchedBy = (selector: Selector): Matched[] => selector.flatMap(part =>
+  part.type === 'attribute'
+    ? [{ name: part.name, value: part.operation?.value }]
+    : nestedIn(part).flatMap(matchedBy))
+
+// A bare `:host` carries a null selector list where lightningcss types the field as an array.
+const nestedIn = (part: SelectorComponent): Selector[] =>
+  'selectors' in part ? (part.selectors as Selector[] | null) ?? [] : []
+
+/**
+ * Every style rule and every media rule a sheet sets, at any depth of nesting.
+ */
+function parsed(css: string): { media: Queried[], style: Styled[] } {
+  const found = { media: [] as Queried[], style: [] as Styled[] }
+  transform({
+    code     : Buffer.from(css),
+    filename : 'sheet.css',
+    visitor  : {
+      Rule: {
+        media : rule => { found.media.push(rule.value) },
+        style : rule => { found.style.push(rule.value) }
+      }
+    }
+  })
+  return found
+}
+
+const readsOf = (tokens: TokenOrValue[]): string[] => tokens.flatMap(token => {
+  if (token.type === 'var') return [token.value.name.ident, ...readsOf(token.value.fallback ?? [])]
+  if (token.type === 'function') return readsOf(token.value.arguments)
+  return []
+})
+
+const schemed = (rule: Queried): boolean =>
+  rule.query.mediaQueries.some(query => featuresOf(query.condition).includes('prefers-color-scheme'))
+
+/**
+ * Every declaration one rule makes, the parser holding the `!important` ones
+ * apart from the rest.
+ */
+const settingsIn = (rule: Styled): Declaration[] =>
+  [...rule.declarations?.declarations ?? [], ...rule.declarations?.importantDeclarations ?? []]
+
+const styled = (css: string): Styled[] => parsed(css).style
 
 export const attributesIn = (css: string): Matched[] =>
   styled(css).flatMap(rule => rule.selectors.flatMap(matchedBy))
@@ -125,10 +136,9 @@ export const declaredFor = (css: string, ...names: string[]): Record<string, Dec
 export const readsIn = (css: string): Set<string> =>
   new Set(styled(css).flatMap(rule => settingsIn(rule).flatMap(setting => declaredBy(setting).reads)))
 
-const schemed = (rule: Queried): boolean =>
-  rule.query.mediaQueries.some(query => featuresOf(query.condition).includes('prefers-color-scheme'))
-
-/** Every class a rule names inside a media query on the reader's color scheme. */
+/**
+ * Every class a rule names inside a media query on the reader's color scheme.
+ */
 export const schemedIn = (css: string): Set<string> => new Set(parsed(css).media.filter(schemed)
   .flatMap(rule => rule.rules)
   .flatMap(inner => inner.type === 'style' ? inner.value.selectors.flatMap(classesOf) : []))

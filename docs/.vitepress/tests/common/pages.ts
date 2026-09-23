@@ -6,8 +6,10 @@ import { globSync } from 'tinyglobby'
 import { pagesDir } from '../../lib/shared/paths.ts'
 
 const DIRECTORY = pagesDir(import.meta.url)
-
-/** Every page the site builds, named as VitePress names it, relative to the pages folder. */
+/**
+ * Every page the site builds, named as VitePress names it, relative to the
+ * pages folder.
+ */
 export const PAGES = globSync('**/*.md', { cwd: DIRECTORY })
 
 export const markdownOf = (page: string): string => fs.readFileSync(path.join(DIRECTORY, page), 'utf8')

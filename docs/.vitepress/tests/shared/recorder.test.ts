@@ -14,7 +14,6 @@ import { spread }                            from '../common/measure.ts'
 const ACROSS = ['cx', 'x1', 'x2']
 const DOWN   = ['cy', 'y1', 'y2']
 const FRAMES = new Set(paint.FOCUSES.map(focus => `error_${focus}`))
-
 /**
  * Every plate the site draws, as the markup it roots and the box it was built
  * over, with each committed figure written as the file `mise figures` commits.
@@ -39,9 +38,9 @@ const outside = ([x, y]: [number, number], [left, top, across, down]: Box): bool
 const rootOf = (markup: string) => elementsIn(markup)[0]!.node
 
 /**
- * Every coordinate of one kind a drawing sets that its box does not reach,
- * read one attribute at a time so a shape setting four of them has all four
- * held rather than the first pair alone.
+ * Every coordinate of one kind a drawing sets that its box does not reach, read
+ * one attribute at a time so a shape setting four of them has all four held
+ * rather than the first pair alone.
  */
 const strays = (markup: string, kinds: readonly string[], low: number, span: number): string[] =>
   elementsIn(markup).flatMap(({ node }) => kinds
@@ -78,7 +77,7 @@ describe('every drawing', () => {
 
   it.each(paint.FOCUSES)('the %s frame windows a part of the plate it is cut from', focus => {
     const [left, top, across, down] = drawings.errorFrame(focus).box
-    const plate: Box                 = [0, 0, schemas.PLATE.width, schemas.SECTION.height]
+    const plate: Box                = [0, 0, schemas.PLATE.width, schemas.SECTION.height]
     expect(outside([left, top], plate)).toBe(false)
     expect(outside([left + across, top + down], plate)).toBe(false)
   })

@@ -13,10 +13,11 @@ import * as sheet           from '../common/sheet.ts'
 const SHEETS = globSync('*.css', { absolute: true, cwd: new URL('../../theme/styles/', import.meta.url) })
   .map(one => fs.readFileSync(one, 'utf8'))
   .join('\n')
-
 const painted = paint.themedCss()
 
-/** Whether a class belongs to the drawings' own namespace. */
+/**
+ * Whether a class belongs to the drawings' own namespace.
+ */
 const drawn = (name: string): boolean => name === 'tr' || name.startsWith('tr-')
 
 describe('the stylesheets the theme serves', () => {

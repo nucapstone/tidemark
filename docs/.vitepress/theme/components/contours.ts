@@ -4,10 +4,23 @@ import * as contours from '../../lib/shared/contours.ts'
 import * as schemas  from '../../lib/shared/schemas.ts'
 import { useDriven } from '../motion.ts'
 
+/**
+ * What writes the water onto the lines already on the drawing each time it
+ * moves.
+ *
+ * Args:
+ *   face: The drawing the lines were rendered into.
+ */
+const drawing = (face: Element): ((travel: number, roll: number) => void) => {
+  const lines = [...face.children]
+  return (travel, roll) =>
+    contours.contoursAt(travel, roll).forEach((d, index) => lines[index]?.setAttribute('d', d))
+}
+
 const line = (d: string, index: number): VNode => {
   const ink = contours.inkAt(index)
   return h('path', {
-    d,
+    d                : d,
     fill             : 'none',
     opacity          : ink.opacity.toFixed(3),
     stroke           : index === 0 ? 'var(--tm-toronto)' : 'var(--tm-toronto-pale)',
@@ -17,25 +30,12 @@ const line = (d: string, index: number): VNode => {
 }
 
 /**
- * What writes the water onto the lines already on the drawing each time it
- * moves.
- *
- * Args:
- *   face : The drawing the lines were rendered into.
- */
-const drawing = (face: Element): ((travel: number, roll: number) => void) => {
-  const lines = [...face.children]
-  return (travel, roll) =>
-    contours.contoursAt(travel, roll).forEach((d, index) => lines[index]?.setAttribute('d', d))
-}
-
-/**
  * The water at the foot of the splash. It rolls on its own clock, and a reader
  * scrolling carries the whole surface across the screen. The first frame is the
  * resting state, so the drawing is there before anything moves.
  */
 export const Contours = defineComponent({
-  name : 'Contours',
+  name: 'Contours',
 
   setup() {
     const face = ref<Element>()

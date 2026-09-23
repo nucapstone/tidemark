@@ -4,8 +4,7 @@ import { describe, expect, it }                 from 'vitest'
 import * as palette from '../../lib/shared/palette.ts'
 
 const BODY_TEXT = 4.5
-
-const STEPS = Object.entries(palette.RAMPS).flatMap(([color, ramp]) =>
+const STEPS     = Object.entries(palette.RAMPS).flatMap(([color, ramp]) =>
   Object.entries(ramp).map(([step, { hex, share, toward }]) =>
     ({ color: color as palette.PaletteName, hex, share, step, toward })))
 

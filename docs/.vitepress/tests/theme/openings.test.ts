@@ -3,7 +3,9 @@ import { type VueWrapper, mount }   from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick }                 from 'vue'
 
-/** VitePress resolves this against the site's own base only inside a build. */
+/**
+ * VitePress resolves this against the site's own base only inside a build.
+ */
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 
 import { SOURCES }     from '../../lib/config/sources.ts'

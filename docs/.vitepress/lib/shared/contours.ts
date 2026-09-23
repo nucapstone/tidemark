@@ -3,6 +3,8 @@ import { useEventListener, useRafFn } from '@vueuse/core'
 import * as schemas from './schemas.ts'
 import * as svg     from './svg.ts'
 
+const along = ([first, each]: schemas.Along, index: number): number => first + each * index
+
 /**
  * The water surface at one point across the span, between the height of every
  * ripple together at a full crest and minus that at a full trough.
@@ -16,8 +18,6 @@ import * as svg     from './svg.ts'
 const surfaceAt = (fraction: number, phase: number, stretch: number, spec: schemas.Depths): number =>
   spec.ripples.reduce((sum, ripple) =>
     sum + ripple.height * Math.sin(fraction * ripple.waves * stretch * svg.TAU + phase * ripple.speed), 0)
-
-const along = ([first, each]: schemas.Along, index: number): number => first + each * index
 
 /**
  * One contour, sampled across the span. The roll runs on its own clock, and
@@ -36,12 +36,12 @@ export function contourAt(
   roll   : number,
   spec   : schemas.Depths = schemas.DEPTHS
 ): svg.Point[] {
-  const turn    = roll * svg.TAU
-  const apart   = (index - (spec.lines - 1) / 2) * (spec.apart + spec.opening * svg.clamp(travel / spec.run))
-  const swell   = along(spec.swell, index) + spec.sway.height * Math.sin(turn + index * spec.sway.lean)
-  const drift   = spec.drift.height * Math.sin(turn * spec.drift.rate + index * spec.drift.lean)
-  const phase   = turn * along(spec.rate, index) + along(spec.lag, index)
-                - travel * svg.TAU * along(spec.carry, index)
+  const turn  = roll * svg.TAU
+  const apart = (index - (spec.lines - 1) / 2) * (spec.apart + spec.opening * svg.clamp(travel / spec.run))
+  const swell = along(spec.swell, index) + spec.sway.height * Math.sin(turn + index * spec.sway.lean)
+  const drift = spec.drift.height * Math.sin(turn * spec.drift.rate + index * spec.drift.lean)
+  const phase = turn * along(spec.rate, index) + along(spec.lag, index)
+              - travel * svg.TAU * along(spec.carry, index)
   const mid     = spec.height * spec.base + apart + drift
   const stretch = along(spec.stretch, index)
   const whole   = spec.ripples.reduce((sum, ripple) => sum + ripple.height, 0)
@@ -83,6 +83,7 @@ export function driving(
       unlisten = useEventListener(view, 'scroll', follow.resume, { passive: true })
       clock.resume()
     },
+
     stop: () => {
       unlisten?.()
       follow.pause()

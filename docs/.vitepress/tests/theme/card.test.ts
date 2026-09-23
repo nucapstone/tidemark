@@ -11,9 +11,8 @@ import { after, browser, test } from '../common/mounting.ts'
 type Stands = Record<'mark' | 'panel', DOMRect>
 
 const SHUT = CARDS.glossary
-
 const Host = defineComponent({
-  setup : () => ({ card: new Card<string>(SHUT) }),
+  setup: () => ({ card: new Card<string>(SHUT) }),
 
   render() {
     return h('div', [
@@ -23,14 +22,10 @@ const Host = defineComponent({
   }
 })
 
-const said = (what: string): VNode => h('span', {}, what)
-
-const standing = (): Stands => ({ mark: new DOMRect(200, 100, 40, 20), panel: new DOMRect(0, 0, 300, 150) })
-
 /**
- * A page holding one mark and the card it opens, where each element measures
- * as `stands` says its class does, so a test moves the mark or sizes the card
- * the way a layout would.
+ * A page holding one mark and the card it opens, where each element measures as
+ * `stands` says its class does, so a test moves the mark or sizes the card the
+ * way a layout would.
  */
 function hosted(stands = standing()): { card: Card<string>, mark: HTMLElement } {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function measured(this: Element) {
@@ -40,9 +35,15 @@ function hosted(stands = standing()): { card: Card<string>, mark: HTMLElement } 
   return { card: vm.card, mark: document.querySelector<HTMLElement>('.mark')! }
 }
 
-/** Where the card should stand for these rects in a window of the current size. */
+const said = (what: string): VNode => h('span', {}, what)
+
+/**
+ * Where the card should stand for these rects in a window of the current size.
+ */
 const seatFor = ({ mark, panel }: Stands): Seat =>
   placement(mark, panel, { height: innerHeight, width: innerWidth })
+
+const standing = (): Stands => ({ mark: new DOMRect(200, 100, 40, 20), panel: new DOMRect(0, 0, 300, 150) })
 
 describe('a card a reader opens', () => {
   test('holds what it was opened on, beside the mark it was opened beside', () => {
@@ -89,7 +90,7 @@ describe('a card a reader opens', () => {
 
 describe('where a card sits', () => {
   test('seats itself beside its mark once both are on the page', async () => {
-    const stands = standing()
+    const stands         = standing()
     const { card, mark } = hosted(stands)
     card.open('the words', mark)
     await nextTick()
@@ -99,7 +100,7 @@ describe('where a card sits', () => {
   })
 
   test('follows its mark as the page scrolls under it', async () => {
-    const stands = standing()
+    const stands         = standing()
     const { card, mark } = hosted(stands)
     card.open('the words', mark)
     await nextTick()
@@ -109,7 +110,7 @@ describe('where a card sits', () => {
   })
 
   test('holds itself inside a window that narrows while it is open', async () => {
-    const stands = standing()
+    const stands         = standing()
     const { card, mark } = hosted(stands)
     card.open('the words', mark)
     await nextTick()

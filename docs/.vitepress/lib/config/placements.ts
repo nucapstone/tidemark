@@ -2,7 +2,6 @@ import type { Placement } from '../shared/content-schemas.ts'
 import { sectionPage }    from '../shared/routes.ts'
 
 export const FIGURE = 'TidemarkFigure'
-
 /**
  * Which drawing sits inside which section of which page, matched on the
  * heading's own words, so renaming a section moves its drawing or fails the

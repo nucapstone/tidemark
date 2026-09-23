@@ -12,11 +12,6 @@ import { test }              from '../common/mounting.ts'
 const FRAME = strip.frameAt(strip.readings(), 0.2, 0)
 const STAMP = 'stamped'
 
-const plate = (): Element => {
-  document.body.innerHTML = heroStrip()
-  return document.body.firstElementChild!
-}
-
 /**
  * The strip as the page draws it, painted at a frame taken while the beam is
  * still coming in, so every mark a test reads differs from the one the plate
@@ -27,6 +22,11 @@ const painted = (): Element => {
   painting(face)(FRAME)
 
   return face
+}
+
+const plate = (): Element => {
+  document.body.innerHTML = heroStrip()
+  return document.body.firstElementChild!
 }
 
 /**

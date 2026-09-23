@@ -11,8 +11,33 @@ export interface ContentPage {
   title : string
 }
 
-/** The inline tokens VitePress reads a page's title out of. */
+/**
+ * The inline tokens VitePress reads a page's title out of.
+ */
 const TITLED = new Set(['code_inline', 'emoji', 'text'])
+
+/**
+ * Returns the words of the first first-level heading in the parsed document the
+ * way VitePress titles the page, which leaves out a `# ` inside frontmatter, a
+ * fenced block, or an HTML comment, and any markup the heading carries.
+ */
+const markdownH1 = (content: string, md: MarkdownRenderer): string | undefined => {
+  const tokens = md.parse(content, {})
+  const opened = tokens.findIndex(token => token.type === 'heading_open' && token.tag === 'h1')
+
+  return opened === -1 ? undefined : tokens[opened + 1]?.children
+    ?.filter(child => TITLED.has(child.type) && !child.meta?.isPermalinkSymbol)
+    .map(child => child.content)
+    .join('')
+    .trim()
+}
+
+function pageTitle(file: string, md: MarkdownRenderer): string {
+  return requireString(
+    markdownH1(fs.readFileSync(file, 'utf8'), md),
+    `${file} carries no first-level heading to name it by`
+  )
+}
 
 /**
  * Lists one section's pages, each titled by its own first heading, ordered by
@@ -36,32 +61,6 @@ export function contentPages(
 
   return globSync('*.md', { cwd: directory, ignore: 'index.md' })
     .toSorted()
-    .map(file => ({
-      slug  : path.basename(file, '.md'),
-      title : pageTitle(path.join(directory, file), md)
-    }))
+    .map(file => ({ slug: path.basename(file, '.md'), title: pageTitle(path.join(directory, file), md) }))
     .toSorted((one, other) => ranked(one.slug) - ranked(other.slug))
-}
-
-/**
- * Returns the words of the first first-level heading in the parsed document the
- * way VitePress titles the page, which leaves out a `# ` inside frontmatter, a
- * fenced block, or an HTML comment, and any markup the heading carries.
- */
-const markdownH1 = (content: string, md: MarkdownRenderer): string | undefined => {
-  const tokens = md.parse(content, {})
-  const opened = tokens.findIndex(token => token.type === 'heading_open' && token.tag === 'h1')
-
-  return opened === -1 ? undefined : tokens[opened + 1]?.children
-    ?.filter(child => TITLED.has(child.type) && !child.meta?.isPermalinkSymbol)
-    .map(child => child.content)
-    .join('')
-    .trim()
-}
-
-function pageTitle(file: string, md: MarkdownRenderer): string {
-  return requireString(
-    markdownH1(fs.readFileSync(file, 'utf8'), md),
-    `${file} carries no first-level heading to name it by`
-  )
 }

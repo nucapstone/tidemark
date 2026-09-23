@@ -30,7 +30,10 @@ describe('the layers a graph falls into', () => {
   })
 
   it.each(graphs.GRAPHS)('holds every step of %s in exactly one layer', (_, steps) => {
-    expect(analysis.laid(steps).bands.flat().map(step => step.name).toSorted())
+    expect(analysis.laid(steps)
+      .bands.flat()
+      .map(step => step.name)
+      .toSorted())
       .toEqual(steps.map(step => step.name).toSorted())
   })
 
@@ -170,7 +173,7 @@ describe('the marks the drawing paints', () => {
 describe('what the drawing says to a reader who cannot see it', () => {
   it('counts the steps, the layers, and the runs rather than stating them', () => {
     expect(analysis.label(analysis.laid(graphs.CHAIN))).toBe(
-      'The 5 steps of the analysis graph in 4 layers, with 6 runs between them, '
+        'The 5 steps of the analysis graph in 4 layers, with 6 runs between them, '
       + 'each drawn from the step it leaves into the step it reaches'
     )
   })

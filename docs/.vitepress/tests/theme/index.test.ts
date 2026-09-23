@@ -13,25 +13,25 @@ vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'La
 const open = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown>, relativePath: '' }))
 
 vi.mock('vitepress', () => ({
+  withBase : (path: string) => `/under${path}`,
   useData  : () => ({
     frontmatter : { value: open.frontmatter },
     page        : { value: { relativePath: open.relativePath } }
-  }),
-  withBase : (path: string) => `/under${path}`
+  })
 }))
-
-const slots = (): Record<string, () => VNode> =>
-  (theme.Layout() as VNode & { children: Record<string, () => VNode> }).children
 
 const classOf = (node: VNode | null | undefined): unknown => node?.props?.class
 
 function registered(name: string): VNode | null {
   let held: { setup: (props: { name: string }) => () => VNode | null } | undefined
   theme.enhanceApp!({
-    app : { component: (named: string, given: never) => { if (named === FIGURE) held = given } }
+    app: { component: (named: string, given: never) => { if (named === FIGURE) held = given } }
   } as never)
   return held!.setup({ name })()
 }
+
+const slots = (): Record<string, () => VNode> =>
+  (theme.Layout() as VNode & { children: Record<string, () => VNode> }).children
 
 describe('the theme', () => {
   it('extends the default theme rather than replacing it', () => {
@@ -62,14 +62,14 @@ describe('the theme', () => {
 
 describe('what a page closes on', () => {
   it('closes a page that takes one error source on the rail of the other three', () => {
-    open.frontmatter = { closing: 'sources' }
+    open.frontmatter  = { closing: 'sources' }
     open.relativePath = 'related-work/gauge.md'
-    const rail = slots()['doc-after']!()
+    const rail        = slots()['doc-after']!()
     expect(classOf(rail)).toBe('tm-sources')
   })
 
   it('closes an ordinary page on nothing', () => {
-    open.frontmatter = {}
+    open.frontmatter  = {}
     open.relativePath = 'sources/stations.md'
     expect(slots()['doc-after']!()).toBeNull()
   })

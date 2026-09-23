@@ -14,7 +14,7 @@ export const TERM = 'tidemark_term'
  * since it is on its way somewhere the reader chose.
  *
  * Args:
- *   md : The renderer VitePress builds for the site.
+ *   md: The renderer VitePress builds for the site.
  */
 export function glossaryMark(md: MarkdownRenderer): void {
   const known   = phrases(GLOSSARY)

@@ -32,47 +32,10 @@ interface Placed {
  */
 export const COASTLINE: readonly (readonly svg.Point[])[] = coastline as unknown as svg.Point[][]
 const PLATE = 'tm-coast-plate'
-/** The shore as one shape the projection can trace or test a gauge against. */
+/**
+ * The shore as one shape the projection can trace or test a gauge against.
+ */
 export const SHORE: GeoGeometryObjects = { coordinates: coastline.map(ring => [ring]), type: 'MultiPolygon' }
-
-/**
- * Where the gauges spread, in degrees, which is what the map is scaled to
- * rather than any boundary of the state. The coast is whatever the stations
- * themselves trace out.
- */
-const spread = (given: readonly gauges.Station[]): GeoGeometryObjects => ({
-  coordinates : given.map(lonLat),
-  type        : 'MultiPoint'
-})
-
-/**
- * The mark one kind of gauge carries, a cross where its vertical reference is
- * established, a ring where it is not, and the same cross turned onto its
- * corner where NOAA has removed the station. The map draws it at a position
- * and the key draws it in a glyph, so the two can never drift apart, and the
- * turn is taken about the mark's own center, which keeps all three inside the
- * one seat and reading apart at the size the key draws them.
- *
- * Args:
- *   kind   : Which of the three marks this gauge takes.
- *   center : Where the mark is drawn.
- *   reach  : How far the mark runs from its own center.
- */
-const stand = (kind: gauges.Mark, [x, y]: svg.Point, reach: number): string => kind === 'target'
-  ? svg.circle([x, y], reach)
-  : svg.el('path', {
-    d : [svg.ticks([y], x - reach, reach * 2, false), svg.ticks([x], y - reach, reach * 2)].join(' '),
-    ...kind === 'retired' ? { transform: `rotate(45 ${svg.xy([x, y])})` } : {}
-  })
-
-const seat = (at: svg.Point, sized: Chart['pin']): string =>
-  svg.circle(at, sized.seat, { class: 'tm-pin-seat' })
-
-const marked = (kind: gauges.Mark): string =>
-  `tm-pin ${of(gauges.toneOf(kind))}${kind === 'retired' ? ' tm-pin-retired' : ''}`
-
-const kindOf = (site: readonly gauges.Station[]): gauges.Mark =>
-  site.some(one => one.retired) ? 'retired' : gauges.standingOf(site[0]!)
 
 /**
  * The sites near enough to cover one another, gathered through every chain of
@@ -87,6 +50,43 @@ function crowds(at: readonly svg.Point[], spec: Chart): number[][] {
     .map((_, index) => closure(index, near))
     .filter((crowd, index) => Math.min(...crowd) === index)
     .map(crowd => Array.from(crowd))
+}
+
+const kindOf = (site: readonly gauges.Station[]): gauges.Mark =>
+  site.some(one => one.retired) ? 'retired' : gauges.standingOf(site[0]!)
+
+const marked = (kind: gauges.Mark): string =>
+  `tm-pin ${of(gauges.toneOf(kind))}${kind === 'retired' ? ' tm-pin-retired' : ''}`
+
+/**
+ * A gauge whose vertical reference is established, against one whose is not. A
+ * seat behind each one lifts it off the shore, so what a reader can point at
+ * reads as the figure and the coast reads as the ground it sits on. A pin the
+ * map moved off its own position carries a leader back to where the gauge
+ * stands, with a dot marking that position. Each pin takes the focus under its
+ * place's name, so a reader holding it with the keyboard opens its card the way
+ * a pointer does.
+ */
+function pin({ drawn, site, stands }: Placed, { pin: sized } = CHART): string {
+  const place = site[0]!
+  const kind  = kindOf(site)
+  const lead  = drawn === stands ? [] : [
+    svg.el('path', { class: of('leader'), d: svg.trail([stands, drawn]) }),
+    svg.circle(stands, sized.dot, { class: of('leader') })
+  ]
+
+  return svg.el('g', {
+    'aria-label'   : place.name,
+    class          : marked(kind),
+    'data-station' : place.station,
+    role           : 'button',
+    tabindex       : 0
+  }, [
+    ...lead,
+    seat(drawn, sized),
+    svg.circle(drawn, sized.reach, { class: of('reach') }),
+    stand(kind, drawn, sized.mark)
+  ])
 }
 
 /**
@@ -122,59 +122,61 @@ function placed(
 }
 
 /**
- * A gauge whose vertical reference is established, against one whose is not.
- * A seat behind each one lifts it off the shore, so what a reader can point at
- * reads as the figure and the coast reads as the ground it sits on. A pin the
- * map moved off its own position carries a leader back to where the gauge
- * stands, with a dot marking that position. Each pin takes the focus under its
- * place's name, so a reader holding it with the keyboard opens its card the
- * way a pointer does.
+ * A whole degree's ticks along two opposite borders, each pointing in toward
+ * the map.
  */
-function pin({ drawn, site, stands }: Placed, { pin: sized } = CHART): string {
-  const place = site[0]!
-  const kind  = kindOf(site)
-  const lead  = drawn === stands ? [] : [
-    svg.el('path', { class: of('leader'), d: svg.trail([stands, drawn]) }),
-    svg.circle(stands, sized.dot, { class: of('leader') })
-  ]
-
-  return svg.el('g', {
-    'aria-label'   : place.name,
-    class          : marked(kind),
-    'data-station' : place.station,
-    role           : 'button',
-    tabindex       : 0
-  }, [
-    ...lead,
-    seat(drawn, sized),
-    svg.circle(drawn, sized.reach, { class: of('reach') }),
-    stand(kind, drawn, sized.mark)
-  ])
-}
-
-const whole = (from: number, to: number): number[] => svg.range(Math.ceil(from), Math.floor(to), 1)
-
-/** A whole degree's ticks along two opposite borders, each pointing in toward the map. */
 const rim = (at: readonly number[], near: number, far: number, spec: Chart, across = true): string =>
   svg.el('path', {
     class : of('tick-top'),
     d     : [svg.ticks(at, near, spec.tick, across), svg.ticks(at, far, -spec.tick, across)].join(' ')
   })
 
+const seat = (at: svg.Point, sized: Chart['pin']): string =>
+  svg.circle(at, sized.seat, { class: 'tm-pin-seat' })
+
+/**
+ * Where the gauges spread, in degrees, which is what the map is scaled to
+ * rather than any boundary of the state. The coast is whatever the stations
+ * themselves trace out.
+ */
+const spread = (given: readonly gauges.Station[]): GeoGeometryObjects => ({
+  coordinates : given.map(lonLat),
+  type        : 'MultiPoint'
+})
+
+/**
+ * The mark one kind of gauge carries, a cross where its vertical reference is
+ * established, a ring where it is not, and the same cross turned onto its
+ * corner where NOAA has removed the station. The map draws it at a position and
+ * the key draws it in a glyph, so the two can never drift apart, and the turn
+ * is taken about the mark's own center, which keeps all three inside the one
+ * seat and reading apart at the size the key draws them.
+ *
+ * Args:
+ *   kind   : Which of the three marks this gauge takes.
+ *   center : Where the mark is drawn.
+ *   reach  : How far the mark runs from its own center.
+ */
+const stand = (kind: gauges.Mark, [x, y]: svg.Point, reach: number): string => kind === 'target'
+  ? svg.circle([x, y], reach)
+  : svg.el('path', {
+    d: [svg.ticks([y], x - reach, reach * 2, false), svg.ticks([x], y - reach, reach * 2)].join(' '),
+    ...kind === 'retired' ? { transform: `rotate(45 ${svg.xy([x, y])})` } : {}
+  })
+
+const whole = (from: number, to: number): number[] => svg.range(Math.ceil(from), Math.floor(to), 1)
+
 /**
  * Every gauge the catalog carries, each at its own position, on a plate ruled
- * in whole degrees with the state's own outline behind them. The shore is
- * drawn through the same projection the gauges are placed by, so a gauge that
- * sits on a headland is drawn on that headland.
+ * in whole degrees with the state's own outline behind them. The shore is drawn
+ * through the same projection the gauges are placed by, so a gauge that sits on
+ * a headland is drawn on that headland.
  *
  * Args:
  *   given : The gauges to draw, which the catalog supplies.
  *   spec  : The plate they are drawn on.
  */
-export function coastChart(
-  given : readonly gauges.Station[] = gauges.STATIONS,
-  spec  : Chart = CHART
-): string {
+export function coastChart(given: readonly gauges.Station[] = gauges.STATIONS, spec: Chart = CHART): string {
   const { place, trace }               = mapping(given, spec)
   const [[west, south], [east, north]] = geoBounds(spread(given))
   const frame                          = { height: spec.height, width: spec.width, x: 0, y: 0 }
@@ -186,13 +188,11 @@ export function coastChart(
     place({ latitude, longitude: west })[1])
 
   return recorder.plate(
-    `Every tide gauge the catalog carries, ${given.length} of them, each at its own position `
+      `Every tide gauge the catalog carries, ${given.length} of them, each at its own position `
     + 'along the Maine coast, where gauges too near one another to point at separately are '
     + 'drawn apart and joined back to the place they share',
     [
-      svg.el('defs', {}, [
-        svg.el('clipPath', { id: PLATE }, [svg.el('rect', frame)])
-      ]),
+      svg.el('defs', {}, [svg.el('clipPath', { id: PLATE }, [svg.el('rect', frame)])]),
       svg.el('g', { class: 'tm-shore', 'clip-path': `url(#${PLATE})` }, [
         svg.el('rect', { class: 'tm-coast-sea', ...frame }),
         svg.el('path', { class: 'tm-coast-land', d: shore, 'fill-rule': 'evenodd' }),
@@ -207,7 +207,10 @@ export function coastChart(
   )
 }
 
-/** The glyph the key shows for one mark, drawn as the map draws the gauge itself. */
+/**
+ * The glyph the key shows for one mark, drawn as the map draws the gauge
+ * itself.
+ */
 export function keyMark(mark: gauges.Mark): string {
   const sized  = CHART.pin
   const middle = [sized.key / 2, sized.key / 2] as const
@@ -228,18 +231,12 @@ export const lonLat = ({ latitude, longitude }: Located): [number, number] => [l
  *   given : The gauges the map is drawn around, which set its bounds.
  *   spec  : The plate they are drawn on.
  */
-export function mapping(
-  given : readonly gauges.Station[] = gauges.STATIONS,
-  spec  : Chart = CHART
-): Mapping {
+export function mapping(given: readonly gauges.Station[] = gauges.STATIONS, spec: Chart = CHART): Mapping {
   const fitted = geoMercator().fitExtent(
     [[spec.margin, spec.margin], [spec.width - spec.margin, spec.height - spec.margin]],
     spread(given)
   )
   const traced = geoPath(fitted).digits(2)
 
-  return {
-    place : station => fitted(lonLat(station))! as svg.Point,
-    trace : shape => traced(shape) ?? ''
-  }
+  return { place: station => fitted(lonLat(station))! as svg.Point, trace: shape => traced(shape) ?? '' }
 }

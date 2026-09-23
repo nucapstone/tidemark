@@ -9,15 +9,6 @@ export function frontPage(): PageData['frontmatter'] {
   return {
     layout: 'home',
 
-    hero: {
-      tagline : 'Satellite altimetry against Maine’s tide gauges.',
-
-      actions: [
-        { link: pageRoute('background', 'network'), text: 'Read the Background', theme: 'brand' },
-        { link: pageRoute('reproduce', 'clone'),    text: 'Reproduce the Work',  theme: 'alt'   }
-      ]
-    },
-
     features: [
       {
         details  : 'A low-cost gauge measures the distance from its sensor down to the water, '
@@ -42,7 +33,15 @@ export function frontPage(): PageData['frontmatter'] {
         linkText : 'The Four Error Sources',
         title    : 'Enough Passes Could Replace the Visit'
       }
-    ]
+    ],
+
+    hero: {
+      tagline : 'Satellite altimetry against Maine’s tide gauges.',
+      actions : [
+        { link: pageRoute('background', 'network'), text: 'Read the Background', theme: 'brand' },
+        { link: pageRoute('reproduce', 'clone'),    text: 'Reproduce the Work',  theme: 'alt'   }
+      ]
+    }
   }
 }
 

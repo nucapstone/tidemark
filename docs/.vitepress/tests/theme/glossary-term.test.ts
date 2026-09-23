@@ -10,19 +10,21 @@ import { after, test }  from '../common/mounting.ts'
 const LEAVING = ['pointerleave', 'blur']
 const SHUT    = CARDS.glossary
 
-/** VitePress resolves this against the site's own base only inside a build. */
+/**
+ * VitePress resolves this against the site's own base only inside a build.
+ */
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
-
-const panel = (): HTMLElement | null => document.querySelector('.tm-term-card')
-
-const term = (name: string) =>
-  mount(GlossaryTerm, { props: { term: name }, slots: { default: () => 'the words' } })
 
 const opened = async (name: string) => {
   const one = term(name)
   await one.trigger('focus')
   return one
 }
+
+const panel = (): HTMLElement | null => document.querySelector('.tm-term-card')
+
+const term = (name: string) =>
+  mount(GlossaryTerm, { props: { term: name }, slots: { default: () => 'the words' } })
 
 describe('a word the glossary explains', () => {
   test('stands as a span a reader can point at or tab onto', () => {

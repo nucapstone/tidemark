@@ -12,9 +12,9 @@ import { type Frame, sweeping } from './strip.ts'
 export function driving(
   view      : Window,
   write     : (frame: Frame) => void,
-  sea       : stripSchemas.Sea = stripSchemas.SEA,
-  spec      : schemas.Plate = schemas.PLATE,
-  strip     : stripSchemas.Strip = stripSchemas.STRIP,
+  sea       : stripSchemas.Sea    = stripSchemas.SEA,
+  spec      : schemas.Plate       = schemas.PLATE,
+  strip     : stripSchemas.Strip  = stripSchemas.STRIP,
   { stall } : stripSchemas.Timing = stripSchemas.TIMING
 ): { start: () => void, stop: () => void } {
   const draw  = sweeping(sea, spec, strip)

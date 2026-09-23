@@ -10,18 +10,21 @@ type Stretch = readonly [Point, Point]
 const along = (list: readonly Run[], at: number): Run[] =>
   list.toSorted((one, two) => one.points.at(at)![0] - two.points.at(at)![0])
 
+/**
+ * Whether two runs cross, where a standing stretch of one lies across a stretch
+ * of the other.
+ */
+const crossing = (one: Run, two: Run): boolean => stretches(one).some(mine =>
+  stretches(two).some(theirs => upright(mine, theirs) || upright(theirs, mine)))
+
 const inside = (value: number, one: number, two: number): boolean =>
   Math.min(one, two) < value && value < Math.max(one, two)
-
-const upright = ([top, foot]: Stretch, [left, right]: Stretch): boolean =>
-  top[0] === foot[0] && inside(top[0], left[0], right[0]) && inside(left[1], top[1], foot[1])
 
 const stretches = (run: Run): Stretch[] =>
   run.points.slice(1).map((end, index) => [run.points[index]!, end])
 
-/** Whether two runs cross, where a standing stretch of one lies across a stretch of the other. */
-const crossing = (one: Run, two: Run): boolean => stretches(one).some(mine =>
-  stretches(two).some(theirs => upright(mine, theirs) || upright(theirs, mine)))
+const upright = ([top, foot]: Stretch, [left, right]: Stretch): boolean =>
+  top[0] === foot[0] && inside(top[0], left[0], right[0]) && inside(left[1], top[1], foot[1])
 
 describe('where a run leaves and where it lands', () => {
   it.each(graphs.GRAPHS)('leaves the foot of its step and meets the head of the next, on %s', (_, steps) => {

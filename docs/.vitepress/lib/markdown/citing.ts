@@ -9,7 +9,7 @@ import type { MarkdownRenderer } from 'vitepress'
  * the back link at the foot of the page returns to.
  *
  * Args:
- *   md : The renderer VitePress builds for the site.
+ *   md: The renderer VitePress builds for the site.
  */
 export function citeMark(md: MarkdownRenderer): void {
   md.renderer.rules.footnote_caption = (tokens, index): string => `[${Number(tokens[index]!.meta.id) + 1}]`

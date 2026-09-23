@@ -8,12 +8,15 @@ import { READINGS, StripKey } from '../../theme/components/strip-key.ts'
 import { marksIn }            from '../common/markup.ts'
 import { test }               from '../common/mounting.ts'
 
-const rack = (): VueWrapper => mount({ render: StripKey })
-
-/** Every class the drawn key carries that names a key, which is how two keys could meet. */
+/**
+ * Every class the drawn key carries that names a key, which is how two keys
+ * could meet.
+ */
 const keyClasses = (drawn: VueWrapper): Set<string> =>
   new Set([drawn, ...drawn.findAll('[class]')].flatMap(one => one.classes())
     .filter(name => name.startsWith('tm-') && name.includes('key')))
+
+const rack = (): VueWrapper => mount({ render: StripKey })
 
 describe('the key', () => {
   test('names one entry per mark the drawing carries', () => {

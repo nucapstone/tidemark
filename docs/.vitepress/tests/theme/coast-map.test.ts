@@ -15,7 +15,6 @@ const TARGET  = gauges.STATIONS.find(station => !station.anchor)!.station
 
 const at   = (station: string): string => `[data-station="${station}"]`
 const card = (): HTMLElement | null => document.querySelector('.tm-station')
-const pin  = (station: string): SVGElement => document.querySelector(`.tm-coast-plate ${at(station)}`)!
 
 const keyed = (name: string): HTMLElement => [...document.querySelectorAll<HTMLElement>('.tm-chart-key-row')]
   .find(row => row.textContent!.includes(name))!
@@ -33,6 +32,8 @@ const map = () => {
     press : (station: string, key: string) => drawn.find(at(station)).trigger('keydown', { key })
   }
 }
+
+const pin = (station: string): SVGElement => document.querySelector(`.tm-coast-plate ${at(station)}`)!
 
 describe('the key the chart carries', () => {
   test('names every mark a reader has to tell apart', () => {

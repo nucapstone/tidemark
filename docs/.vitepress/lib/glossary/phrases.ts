@@ -6,10 +6,11 @@ import { GLOSSARY }   from './entries.ts'
  * the longest first so a phrase always wins over the shorter one inside it.
  *
  * Args:
- *   glossary : The entries to read, which the site's own are the default for.
+ *   glossary: The entries to read, which the site's own are the default for.
  *
  * Raises:
- *   Error: Where two entries claim one spelling, since the match would be decided by order.
+ *   Error: Where two entries claim one spelling, since the match would be
+ *     decided by order.
  */
 export function phrases(glossary: Record<string, Entry> = GLOSSARY): Map<string, string> {
   const claimed = new Map<string, string>()

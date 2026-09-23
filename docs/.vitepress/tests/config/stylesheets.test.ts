@@ -7,8 +7,7 @@ import { themedCss }            from '../../lib/shared/paint.ts'
 import { paletteCss }           from '../../lib/shared/palette.ts'
 import { declaredFor, readsIn } from '../common/sheet.ts'
 
-const TOKENS = readFileSync(new URL('../../theme/styles/tokens.css', import.meta.url), 'utf8')
-
+const TOKENS              = readFileSync(new URL('../../theme/styles/tokens.css', import.meta.url), 'utf8')
 const { load, resolveId } = stylesheets()
 
 describe('stylesheets', () => {

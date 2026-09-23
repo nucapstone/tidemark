@@ -14,7 +14,7 @@ const closes = (tokens: readonly { type: string }[], opens: number): number => {
  * read.
  *
  * Args:
- *   md : The renderer VitePress builds for the site.
+ *   md: The renderer VitePress builds for the site.
  *
  * Raises:
  *   Error: Where a page names a section it no longer has, since a drawing with
@@ -33,7 +33,7 @@ export function placeFigures(md: MarkdownRenderer): void {
       throw new Error(`no section named ${placement.after} to place the ${placement.draw} drawing in`)
     }
 
-    const figure = new state.Token('html_block', '', 0)
+    const figure   = new state.Token('html_block', '', 0)
     figure.content = `<${FIGURE} name="${placement.draw}" />\n`
     state.tokens.splice(closes(state.tokens, heading), 0, figure)
     return true

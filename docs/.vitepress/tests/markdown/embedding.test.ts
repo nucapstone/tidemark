@@ -7,15 +7,15 @@ import { renderer }      from '../common/renderer.ts'
 
 const md = await renderer(embedDrawings)
 
-const render = (src: string, alt: string): string => md.renderInline(`![${alt}](${src})`)
-
-const root = (src: string, alt: string): markup.Held['node'] =>
-  markup.elementsIn(render(src, alt))[0]!.node
-
 const imaged = (src: string, alt: string): (string | undefined)[] => {
   const image = root(src, alt)
   return [image.tag, markup.attributeOf(image, 'src'), markup.attributeOf(image, 'alt')]
 }
+
+const render = (src: string, alt: string): string => md.renderInline(`![${alt}](${src})`)
+
+const root = (src: string, alt: string): markup.Held['node'] =>
+  markup.elementsIn(render(src, alt))[0]!.node
 
 describe('drawing each figure into the page that embeds it', () => {
   it('draws the figure itself where a page names one', () => {

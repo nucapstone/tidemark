@@ -21,6 +21,24 @@ const apart = (one: gauges.Station, other: gauges.Station): number =>
 const far = (one: gauges.Station, other: gauges.Station): number =>
   distance(place(one), place(other))
 
+const marks = (id: string): string => markup.attributeOf(pin(id).node, 'class')!
+
+const pin = (id: string): markup.Held => markup.carrying(DRAWN, 'data-station', id)
+
+const seat = (id: string): Point => {
+  const found = within(pin(id), 'circle').find(one => markup.classesOf(one.node).includes('tm-pin-seat'))!
+  return [Number(markup.attributeOf(found.node, 'cx')), Number(markup.attributeOf(found.node, 'cy'))]
+}
+
+const shape = (mark: gauges.Mark): string => markup.elementsIn(coast.keyMark(mark))
+  .map(one => ['d', 'r', 'transform']
+    .map(named => markup.attributeOf(one.node, named))
+    .join(''))
+  .join(' ')
+
+const within = (held: markup.Held, tag: string): markup.Held[] =>
+  DRAWN.filter(one => one.above.includes(held.node) && one.node.tag === tag)
+
 describe('the catalog the map reads', () => {
   it('carries every gauge the package ships', () => {
     expect(gauges.STATIONS.length).toBeGreaterThan(20)
@@ -73,7 +91,7 @@ describe('projecting the coast', () => {
 
   it('keeps the bearing between two gauges as it is on the ground', () => {
     const [one, other] = [gauges.STATIONS[0]!, gauges.STATIONS.at(-1)!]
-    const ground = Math.atan2(
+    const ground       = Math.atan2(
       (other.longitude - one.longitude) * Math.cos((one.latitude + other.latitude) * Math.PI / 360),
       other.latitude - one.latitude
     )
@@ -138,24 +156,6 @@ describe('the shore behind the gauges', () => {
     expect(down / (CHART.height - 2 * CHART.margin)).toBeGreaterThan(0.9)
   })
 })
-
-const shape = (mark: gauges.Mark): string => markup.elementsIn(coast.keyMark(mark))
-  .map(one => ['d', 'r', 'transform']
-    .map(named => markup.attributeOf(one.node, named))
-    .join(''))
-  .join(' ')
-
-const pin = (id: string): markup.Held => markup.carrying(DRAWN, 'data-station', id)
-
-const marks = (id: string): string => markup.attributeOf(pin(id).node, 'class')!
-
-const within = (held: markup.Held, tag: string): markup.Held[] =>
-  DRAWN.filter(one => one.above.includes(held.node) && one.node.tag === tag)
-
-const seat = (id: string): Point => {
-  const found = within(pin(id), 'circle').find(one => markup.classesOf(one.node).includes('tm-pin-seat'))!
-  return [Number(markup.attributeOf(found.node, 'cx')), Number(markup.attributeOf(found.node, 'cy'))]
-}
 
 describe('the pins the map draws', () => {
   it('draws two gauges that would cover one another far enough apart to reach each', () => {

@@ -13,14 +13,14 @@ const DRAWN  = markup.elementsIn(heroStrip())
 const TIMES  = range(1 / 60, SEA.sweep * 2, 1 / 60)
 const FRAMES = TIMES.map(strip.sweeping())
 
-const swingAcross = (from: number, to: number): number =>
-  spread(range(from, to, 8).flatMap(x => range(0, 6, 0.5).map(time => recorder.surfaceAt(x, time))))
-
 const jumpsIn = (values: readonly number[]): number[] =>
   values.slice(1).map((value, index) => Math.abs(value - values[index]!))
 
 const marked = (name: string): markup.Held[] =>
   DRAWN.filter(one => markup.classesOf(one.node).includes(name))
+
+const swingAcross = (from: number, to: number): number =>
+  spread(range(from, to, 8).flatMap(x => range(0, 6, 0.5).map(time => recorder.surfaceAt(x, time))))
 
 describe('the strip', () => {
   it('spaces its passes evenly and lands each one on a tick', () => {

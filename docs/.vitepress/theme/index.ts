@@ -39,16 +39,18 @@ const figure = defineComponent({
 })
 
 export default {
-  enhanceApp: ({ app }) => {
-    app.component(GlossaryTerm.name!, GlossaryTerm)
-    app.component(FIGURE, figure)
-  },
-  extends : DefaultTheme,
-  Layout  : () => h(DefaultTheme.Layout, null, {
+  extends: DefaultTheme,
+
+  Layout: () => h(DefaultTheme.Layout, null, {
     'doc-after'             : closes,
     'home-hero-after'       : () => h('div', { class: 'tm-opening-strip' }, [opening('two-ways'), marquee()]),
     'home-hero-before'      : () => h(Contours),
     'home-hero-info-before' : brand('tm-wordmark', MARKS.wordmark),
     'nav-bar-title-before'  : brand('logo', MARKS.monogram)
-  })
+  }),
+
+  enhanceApp: ({ app }) => {
+    app.component(GlossaryTerm.name!, GlossaryTerm)
+    app.component(FIGURE, figure)
+  }
 } satisfies Theme

@@ -10,13 +10,13 @@ import { test }                   from '../common/checkout.ts'
 
 const pages = pagesDir(import.meta.url)
 
-const titled = (title: string): string => `# ${title}\n`
-
 const listed = (built: DefaultTheme.SidebarMulti, route: string): (string | undefined)[] => {
   const group = built[route]!
   const items = Array.isArray(group) ? group : group.items
   return (items[0]?.items ?? []).map(item => item.link)
 }
+
+const titled = (title: string): string => `# ${title}\n`
 
 describe('buildNav', () => {
   test('links each registered section and marks it active only beneath its own route', () => {
@@ -36,10 +36,7 @@ describe('buildSidebar', () => {
       '/sources/': {
         base  : '/sources/',
         items : [{
-          items : [
-            { link: '/',        text: 'Overview'                  },
-            { link: 'stations', text: 'Where the Data Comes From' }
-          ],
+          items : [{ link: '/', text: 'Overview' }, { link: 'stations', text: 'Where the Data Comes From' }],
           text  : 'Sources'
         }]
       }
@@ -48,8 +45,8 @@ describe('buildSidebar', () => {
 
   test('orders the error sources as the drawing numbers them rather than by name', async ({ checkout }) => {
     const { metaUrl } = checkout({
-      'docs/pages/related-work/index.md'  : titled('Related Work'),
       'docs/pages/related-work/errors.md' : titled('The Four Error Sources'),
+      'docs/pages/related-work/index.md'  : titled('Related Work'),
       ...Object.fromEntries(FOCUSES.map(focus =>
         [`docs/pages/related-work/${focus}.md`, titled(`The ${focus} Page`)]))
     })

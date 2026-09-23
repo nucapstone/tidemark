@@ -1,11 +1,11 @@
 /* The hero restates the front page's opening, so the site hides what precedes the first section. */
 .VPHomeContent :has(> h1) > :not(h2, h2 ~ *) {
-  display : none;
+  display: none;
 }
 
-.tm-opening { margin-bottom : 2.5rem; }
+.tm-opening { margin-bottom: 2.5rem; }
 
-.tm-opening + * { margin-top : 0; }
+.tm-opening + * { margin-top: 0; }
 
 .tm-ask {
   font-family : var(--tm-font-display);
@@ -31,11 +31,11 @@
   padding-top    : 0.8rem;
 }
 
-.tm-way-now       { border-top-color : var(--tm-seacaller); }
-.dark .tm-way-now { border-top-color : var(--tm-seacaller-lift); }
-.tm-way-asks      { border-top-color : var(--tm-apricot-shown); }
+.tm-way-now       { border-top-color: var(--tm-seacaller); }
+.dark .tm-way-now { border-top-color: var(--tm-seacaller-lift); }
+.tm-way-asks      { border-top-color: var(--tm-apricot-shown); }
 
-.tm-way-when { color : var(--vp-c-text-3); }
+.tm-way-when { color: var(--vp-c-text-3); }
 
 .tm-way-title {
   font-family : var(--tm-font-display);
@@ -48,10 +48,10 @@
   color     : var(--vp-c-text-2);
 }
 
-.tm-way p { margin : 0; }
+.tm-way p { margin: 0; }
 
 @media (max-width: 640px) {
-  .tm-ways { grid-template-columns : minmax(0, 1fr); }
+  .tm-ways { grid-template-columns: minmax(0, 1fr); }
 }
 
 .tm-identity {
@@ -72,7 +72,7 @@
   margin          : 0;
 }
 
-.tm-sum-term { font-style : italic; }
+.tm-sum-term { font-style: italic; }
 
 .tm-sum-op {
   color     : var(--vp-c-text-3);
@@ -112,10 +112,10 @@
   margin     : 0;
 }
 
-.tm-sum-said .tm-sum-term { font-size : 1.1em; }
+.tm-sum-said .tm-sum-term { font-size: 1.1em; }
 
 @media (max-width: 640px) {
-  .tm-terms { grid-template-columns : minmax(0, 1fr); gap : 0.9rem; }
+  .tm-terms { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
 }
 
 /* The words and the strip stand over the water fixed behind the splash. */
@@ -156,7 +156,7 @@
   }
 }
 
-.tm-source-number { color : var(--vp-c-text-3); }
+.tm-source-number { color: var(--vp-c-text-3); }
 
 .tm-source-title {
   font-family : var(--tm-font-display);
@@ -170,7 +170,7 @@
   color     : var(--vp-c-text-2);
 }
 
-.tm-sources:not(.tm-opening .tm-sources) { margin-top : 2.5rem; }
+.tm-sources:not(.tm-opening .tm-sources) { margin-top: 2.5rem; }
 
 .tm-opening-strip > .tm-opening {
   max-width      : 54rem;
