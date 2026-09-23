@@ -1,10 +1,23 @@
-import { usePreferredReducedMotion, useRafFn, useResizeObserver }      from '@vueuse/core'
-import { type ComputedRef, type Ref, computed, onMounted, shallowRef } from 'vue'
+import { usePreferredReducedMotion, useRafFn, useResizeObserver, useTimeoutFn } from '@vueuse/core'
+import { type ComputedRef, type Ref, computed, onMounted, shallowRef }           from 'vue'
 
+import { RISE }      from '../lib/shared/front-schemas.ts'
 import * as recorder from '../lib/shared/recorder.ts'
 import { TIMING }    from '../lib/shared/strip-schemas.ts'
 import { fmt }       from '../lib/shared/svg.ts'
 import { useDriven } from './motion.ts'
+
+/**
+ * What the staff hands its rungs, meaning its ruling as the page has laid it
+ * out, the water's rise to a rung a keyboard reaches at once, and a pointer's
+ * rest on a rung and its leaving, which raise the water only after `RISE.dwell`.
+ */
+interface Rising {
+  ladder : ComputedRef<string>
+  leave  : () => void
+  reach  : (index: number) => void
+  rest   : (index: number) => void
+}
 
 /**
  * Where the page has laid the staff's parts out, each measured from the top of
@@ -37,11 +50,27 @@ function poured(water: SVGSVGElement, drawn: recorder.Waterline, width: number):
 }
 
 /**
+ * Calls `reach` for a rung only once a pointer has rested on it for
+ * `RISE.dwell`, and never for one the pointer leaves sooner.
+ */
+function useResting(reach: (index: number) => void): Pick<Rising, 'leave' | 'rest'> {
+  let rested    = 0
+  const resting = useTimeoutFn(() => { reach(rested) }, RISE.dwell * 1000, { immediate: false })
+  return {
+    leave : resting.stop,
+    rest  : (index: number): void => {
+      rested = index
+      resting.start()
+    }
+  }
+}
+
+/**
  * Raises the water behind the staff to whichever rung `at` names, on the
  * browser's clock for as long as the staff is on the screen, and straight to
  * the rung for a reader who prefers reduced motion. It hands back the staff's
  * ruling as the page has laid it out, and what a rung calls as a reader
- * reaches for it.
+ * reaches for it, at once from a keyboard and after a rest from a pointer.
  *
  * Args:
  *   staff : The element the rungs and the datum stand in.
@@ -52,7 +81,7 @@ export function useRising(
   staff : Ref<HTMLElement | undefined>,
   water : Ref<SVGSVGElement | undefined>,
   at    : Ref<number>
-): { ladder: ComputedRef<string>, reach: (index: number) => void } {
+): Rising {
   const laid                = shallowRef<recorder.Laid>()
   const motion              = usePreferredReducedMotion()
   let clock                 = 0
@@ -84,11 +113,14 @@ export function useRising(
     settle()
   })
 
+  const reach = (index: number): void => {
+    at.value = index
+    if (motion.value === 'reduce') settle()
+  }
+
   return {
     ladder : computed(() => laid.value ? recorder.readingStaff(laid.value) : ''),
-    reach  : (index: number): void => {
-      at.value = index
-      if (motion.value === 'reduce') settle()
-    }
+    reach  : reach,
+    ...useResting(reach)
   }
 }

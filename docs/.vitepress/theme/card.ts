@@ -5,17 +5,30 @@ import {
   useTimeoutFn,
   useWindowSize
 } from '@vueuse/core'
-import { type Ref, Teleport, type VNode, computed, h, reactive, ref, shallowRef, useId, watch } from 'vue'
+import {
+  type Ref,
+  Teleport,
+  Transition,
+  type VNode,
+  computed,
+  h,
+  reactive,
+  ref,
+  shallowRef,
+  useId,
+  watch
+} from 'vue'
 
 import { placement } from '../lib/shared/seating.ts'
 
 type Mark = HTMLElement | SVGElement
 
 interface Seated {
-  id    : string
-  ref   : Ref<HTMLElement | undefined>
-  role  : string
-  style : { left: string, top: string }
+  'data-above' : '' | undefined
+  id           : string
+  ref          : Ref<HTMLElement | undefined>
+  role         : string
+  style        : { left: string, top: string }
 }
 
 /**
@@ -68,8 +81,14 @@ export class Card<T> {
    * it.
    */
   get seated(): Seated {
-    const { left, top } = this.seat.value
-    return { id: this.id, ref: this.panel, role: 'tooltip', style: { left: `${left}px`, top: `${top}px` } }
+    const { above, left, top } = this.seat.value
+    return {
+      'data-above' : above ? '' : undefined,
+      id           : this.id,
+      ref          : this.panel,
+      role         : 'tooltip',
+      style        : { left: `${left}px`, top: `${top}px` }
+    }
   }
 
   readonly hold = (): void => { this.#shutting.stop() }
@@ -90,12 +109,13 @@ export class Card<T> {
   readonly release = (): void => { this.#shutting.start() }
 
   /**
-   * The card as the page draws it while it is open, and nothing once it closes.
+   * The card as the page draws it, easing in while it opens and out once it
+   * closes, through the transition the site's sheet names `tm-card`.
    *
    * Args:
    *   drawn: How the card states what it holds.
    */
-  readonly shown = (drawn: (what: T) => VNode): VNode | null => this.held.value === undefined
-    ? null
-    : h(Teleport, { to: 'body' }, [drawn(this.held.value)])
+  readonly shown = (drawn: (what: T) => VNode): VNode => h(Teleport, { to: 'body' }, [
+    h(Transition, { name: 'tm-card' }, () => this.held.value === undefined ? null : drawn(this.held.value))
+  ])
 }

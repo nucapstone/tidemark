@@ -72,12 +72,16 @@ describe('a card a reader opens', () => {
     expect(card.held.value).toBe('the words')
   })
 
-  test('draws nothing while it holds nothing, and the teleported card once it does', () => {
+  test('draws nothing while it holds nothing, and eases the teleported card in once it does', async () => {
     const { card, mark } = hosted()
-    expect(card.shown(said)).toBeNull()
+    const [eased]        = card.shown(said).children as VNode[]
+    expect([card.shown(said).props, eased!.props]).toStrictEqual([{ to: 'body' }, { name: 'tm-card' }])
+    expect(document.querySelector('.panel')).toBeNull()
     card.open('the words', mark)
-    expect(card.shown(said)?.props).toStrictEqual({ to: 'body' })
+    await nextTick()
+    expect(document.querySelector('.panel')).not.toBeNull()
   })
+
 
   test('names the panel it draws, so a mark can point a screen reader at it', async () => {
     const { card, mark } = hosted()
@@ -127,5 +131,11 @@ describe('where a card sits', () => {
     browser().setViewport({ width: 320 })
     expect(card.seat.value).toStrictEqual(seatFor(stands))
     expect(card.seat.value.left + stands.panel.width).toBeLessThan(320)
+  })
+  test('marks a card seated over its mark, so it rises toward the mark from below', async () => {
+    const { card, mark } = hosted({ mark: new DOMRect(40, 700, 60, 20), panel: new DOMRect(0, 0, 300, 150) })
+    card.open('the words', mark)
+    await nextTick()
+    expect(card.seated['data-above']).toBe('')
   })
 })

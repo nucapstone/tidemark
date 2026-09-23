@@ -153,17 +153,19 @@
 }
 
 /* A gauge grows from its own center under the pointer, so an anchor's cross and a target's
-   dot read as reached alike, and the gauge whose card is open holds that size while it is up. */
+   dot read as reached alike, and the gauge whose card is open holds that size while it is up.
+   Its reach stays the size it was drawn, and since the reach is the widest part of the pin, the
+   pin measures the same grown or not and its card never shifts as the gauge grows. */
 .tm-coast-plate .tm-pin {
-  transform-box    : fill-box;
-  transform-origin : center;
-  transition       : transform 180ms var(--tm-glide);
-
   &:focus-visible { outline: none; }
 
-  &:hover,
-  &:focus-visible,
-  &[data-open] { transform: scale(1.32); }
+  > :not(.tr-reach) {
+    transform-box    : fill-box;
+    transform-origin : center;
+    transition       : transform 180ms var(--tm-glide);
+  }
+
+  &:is(:hover, :focus-visible, [data-open]) > :not(.tr-reach) { transform: scale(1.32); }
 
   &[data-open] .tm-pin-seat { stroke-width: 1.6; }
 }
@@ -172,7 +174,7 @@
   .tm-chart-key-panel,
   .tm-chart-key-sea,
   .tm-chart-key-said,
-  .tm-coast-plate .tm-pin { transition-duration: 1ms; }
+  .tm-coast-plate .tm-pin > * { transition-duration: 1ms; }
 }
 
 .tm-coast-rest {

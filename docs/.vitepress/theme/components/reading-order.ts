@@ -12,6 +12,12 @@ import { sum }                    from './ways.ts'
 
 type Opener = ReturnType<typeof openerOf>
 
+interface Reaching {
+  onFocus      : () => void
+  onMouseenter : () => void
+  onMouseleave : () => void
+}
+
 /**
  * The analysis graph as the Methods plate shows it, loaded only once a reader
  * reaches that section.
@@ -62,10 +68,10 @@ function plateOf(section: Section['slug'], front: Front): VNode {
 /**
  * One rung of the staff, a link that states its section's number and name, its
  * question, and the page it opens on, and raises the water as a reader reaches
- * for it.
+ * for it through the handlers `reaching` gives it.
  */
-const rungOf = (section: Section, index: number, opener: Opener, reach: () => void): VNode =>
-  h('a', { class: 'tm-reading-rung', href: withBase(opener.link), onFocus: reach, onMouseenter: reach }, [
+const rungOf = (section: Section, index: number, opener: Opener, reaching: Reaching): VNode =>
+  h('a', { class: 'tm-reading-rung', href: withBase(opener.link), ...reaching }, [
     h('span', { class: 'tm-caps' }, `${String(index + 1).padStart(2, '0')} · ${section.label}`),
     h('span', { class: 'tm-reading-asks' }, section.asks),
     h('span', { class: 'tm-reading-opens' }, opener.title)
@@ -81,11 +87,11 @@ export const ReadingOrder = defineComponent({
   name: 'ReadingOrder',
 
   setup() {
-    const { frontmatter, theme } = useData()
-    const at                     = ref(0)
-    const staff                  = ref<HTMLElement>()
-    const water                  = ref<SVGSVGElement>()
-    const { ladder, reach }      = useRising(staff, water, at)
+    const { frontmatter, theme }         = useData()
+    const at                             = ref(0)
+    const staff                          = ref<HTMLElement>()
+    const water                          = ref<SVGSVGElement>()
+    const { ladder, leave, reach, rest } = useRising(staff, water, at)
 
     return (): VNode => {
       const sidebar = theme.value.sidebar as DefaultTheme.SidebarMulti
@@ -97,7 +103,11 @@ export const ReadingOrder = defineComponent({
           h('svg', { 'aria-hidden': 'true', class: 'tm-reading-ladder', innerHTML: ladder.value }),
           h('ol', { class: 'tm-reading-rungs' }, SECTIONS.map((section, index) =>
             h('li', { class: ['tm-reading-row', { 'tm-reading-on': index === at.value }] }, [
-              rungOf(section, index, openerOf(sidebar, section.slug), () => reach(index))
+              rungOf(section, index, openerOf(sidebar, section.slug), {
+                onFocus      : () => reach(index),
+                onMouseenter : () => rest(index),
+                onMouseleave : leave
+              })
             ]))),
           h('p', { class: 'tm-caps tm-reading-datum' }, 'Datum · read upward')
         ]),

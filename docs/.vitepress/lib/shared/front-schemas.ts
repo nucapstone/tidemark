@@ -46,10 +46,13 @@ export interface Disk {
  * speed, at most `rough.most` more, and the surface tilts by `tilt.gain` of its
  * acceleration, at most `tilt.most` either way. A second line runs
  * `under.drop` beneath the surface at `under.share` of its motion, `under.phase`
- * along its cycle.
+ * along its cycle. The water answers a pointer only once it has rested `dwell`
+ * seconds on a rung, so a pointer crossing the rungs on its way to the plate
+ * leaves the plate as it was.
  */
 export interface Rise {
   damping : number
+  dwell   : number
   head    : number
   hertz   : number
   rough   : { base: number, gain: number, most: number }
@@ -99,6 +102,7 @@ export const DISK: Disk = {
 }
 export const RISE: Rise = {
   damping : 0.72,
+  dwell   : 0.15,
   head    : 12,
   hertz   : 0.9,
   rough   : { base: 1.4, gain: 0.012, most: 5 },

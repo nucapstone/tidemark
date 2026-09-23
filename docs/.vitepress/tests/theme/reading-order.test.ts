@@ -81,12 +81,21 @@ describe('the reading order', () => {
 
 })
 
+/**
+ * Rests the pointer on a rung for as long as the staff waits before it answers.
+ */
+async function pointAt(staff: VueWrapper, index: number): Promise<void> {
+  await staff.findAll('.tm-reading-rung')[index]!.trigger('mouseenter')
+  vi.advanceTimersByTime(RISE.dwell * 1000)
+  await nextTick()
+}
+
 describe('reaching for a rung', () => {
   test.for(SECTIONS.map((section, index) => ({ index, section })))(
     'sets the plate for $section.label to what it holds today, never restating its rung',
     async ({ index, section }) => {
       const { staff } = staffed()
-      await staff.findAll('.tm-reading-rung')[index]!.trigger('mouseenter')
+      await pointAt(staff, index)
       const plate = staff.get('.tm-reading-plate')
       expect(plate.get('.tm-reading-today').text()).toBe(`Today${section.today}`)
       expect(plate.text()).not.toContain(section.asks)
@@ -95,6 +104,24 @@ describe('reaching for a rung', () => {
     }
   )
 
+
+  test('leaves the plate as it was while a pointer only crosses a rung on its way past', async () => {
+    const { staff } = staffed()
+    await pointAt(staff, 5)
+    const crossed = staff.findAll('.tm-reading-rung')[4]!
+    await crossed.trigger('mouseenter')
+    vi.advanceTimersByTime(RISE.dwell * 500)
+    await crossed.trigger('mouseleave')
+    vi.advanceTimersByTime(RISE.dwell * 1000)
+    await nextTick()
+    expect(staff.find('.tm-reading-terminal').exists()).toBe(true)
+  })
+
+  test('answers a keyboard at once, with no rest', async () => {
+    const { staff } = staffed()
+    await staff.findAll('.tm-reading-rung')[4]!.trigger('focus')
+    expect(staff.find('.tm-reading-record').exists()).toBe(true)
+  })
 })
 
 describe('the plate beside the staff', () => {
@@ -121,7 +148,7 @@ describe('the plate beside the staff', () => {
 
   test('loads the analysis graph for the Methods plate only once a reader reaches it', async () => {
     const { staff } = staffed()
-    await staff.findAll('.tm-reading-rung')[3]!.trigger('mouseenter')
+    await pointAt(staff, 3)
     await vi.dynamicImportSettled()
     await nextTick()
     expect(staff.get('.tm-reading-methods').html()).toContain('tm-dag-step')
@@ -129,7 +156,7 @@ describe('the plate beside the staff', () => {
 
   test('sets the Reference plate as the record its section opens on, field by field', async () => {
     const { staff } = staffed()
-    await staff.findAll('.tm-reading-rung')[4]!.trigger('mouseenter')
+    await pointAt(staff, 4)
     expect(staff.get('.tm-reading-record b').text()).toBe('CoopsStation')
     expect(staff.findAll('.tm-reading-record dt').map(field => field.text()))
       .toStrictEqual(['identifier', 'latitude', 'longitude', 'name', 'retired'])
@@ -138,7 +165,7 @@ describe('the plate beside the staff', () => {
   test('sets the Reproduce plate as its setup page’s code block, copied as every block is', async () => {
     const { staff } = staffed()
     const { setup } = site.frontmatter[FRONT_KEY] as Front
-    await staff.findAll('.tm-reading-rung')[5]!.trigger('mouseenter')
+    await pointAt(staff, 5)
     const block = staff.get('.tm-reading-terminal > [class*="language-"]')
     expect(block.find('button.copy + .lang + pre.shiki').exists()).toBe(true)
     const shown     = setup.slice(setup.indexOf('<pre')).replaceAll(/<[^>]+>/gu, '').trim()
@@ -161,7 +188,7 @@ describe('the water behind the rungs', () => {
 
   test('rises to the rung from rest, runs past it, and settles there', async () => {
     const { staff, tick, top } = staffed()
-    await staff.findAll('.tm-reading-rung')[4]!.trigger('mouseenter')
+    await staff.findAll('.tm-reading-rung')[4]!.trigger('focus')
     const heights = Array.from({ length: 120 }, (_, frame) => {
       tick(frame * 1000 / 60)
       return top()

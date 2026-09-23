@@ -6,11 +6,32 @@
 
 .NotFound .quote { text-wrap: balance; }
 
+/* A card eases in beside its mark and out again rather than appearing whole, rising from the
+   side its mark is on. It moves rather than scales, since its seat is worked out from its size. */
+.tm-card-enter-active,
+.tm-card-leave-active {
+  transition : opacity 180ms var(--tm-glide), translate 180ms var(--tm-glide);
+}
+
+.tm-card-enter-from,
+.tm-card-leave-to {
+  opacity   : 0;
+  translate : 0 -4px;
+
+  &[data-above] { translate: 0 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-card-enter-active,
+  .tm-card-leave-active { transition-duration: 1ms; }
+}
+
 /* The small capitals every caption, label, and key name is set in, which the default
    theme's code label, its copied notice, and the list of studies take as well. */
 .tm-caps,
 .vp-doc [class*='language-'] > span.lang,
 .vp-doc [class*='language-'] > button.copy.copied::before,
+.vp-doc [class*='language-'] > button.copy:hover.copied::before,
 .vp-doc .footnotes::before {
   font-family    : var(--vp-font-family-mono);
   font-size      : 0.7rem;
