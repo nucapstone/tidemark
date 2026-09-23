@@ -58,10 +58,13 @@ export interface Strip {
 
 /**
  * Seconds each mark of a reading takes from the moment the pass takes it, where
- * `stands` is how long its halo stands, and the most of a stalled frame, such
- * as a tab left in the background, that the clock carries into the next one.
+ * `enter` is how long a halo or a pair of beads takes to come up from nothing,
+ * `stands` is how long its halo stands, and `stall` is the most of a stalled
+ * frame, such as a tab left in the background, that the clock carries into the
+ * next one.
  */
 export interface Timing {
+  enter  : number
   fade   : number
   hold   : number
   ripple : number
@@ -109,6 +112,7 @@ export const STRIP: Strip = {
   zero   : 260
 }
 export const TIMING: Timing = {
+  enter  : 0.15,
   fade   : 2.6,
   hold   : 2.3,
   ripple : 1.5,

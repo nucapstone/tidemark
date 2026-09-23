@@ -81,7 +81,7 @@ function beadsOf(
         cx    : cx,
         cy    : recorder.surfaceAt(cx, time, sea) - bead.lift,
         r     : bead.radius * (1 - run),
-        shown : run > 0 ? bead.opacity * (1 - run / (1 - step)) : 0
+        shown : run > 0 ? bead.opacity * (1 - run / (1 - step)) * fadeIn(run * ripple) : 0
       }
     })
   })
@@ -110,6 +110,8 @@ const easeOut = (u: number): number => 1 - (1 - svg.clamp(u)) ** 4
 const envelope = (age: number, { fade, hold, rise } = stripSchemas.TIMING): number =>
   Math.min(easeOut(age / rise), 1 - glide(svg.clamp((age - rise - hold) / fade)))
 
+const fadeIn = (seconds: number, { enter } = stripSchemas.TIMING): number => glide(svg.clamp(seconds / enter))
+
 const glide = (u: number): number => u * u * (3 - 2 * u)
 
 const heightOf = (reading: Reading, time: number): number =>
@@ -134,7 +136,7 @@ function pinAt(
     beads : beadsOf(x, age, time, sea, strip),
     halo  : halo.from + halo.grow * easeOut(age / stands),
     leg   : svg.plumb(x, strip.zero, y),
-    shown : age >= 0 && age < stands ? halo.opacity * (1 - age / stands) ** halo.falloff : 0,
+    shown : age >= 0 && age < stands ? halo.opacity * (1 - age / stands) ** halo.falloff * fadeIn(age) : 0,
     y     : y
   }
 }

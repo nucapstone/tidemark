@@ -84,8 +84,13 @@ describe('the strip in motion', () => {
   it.each(recorder.passesAt().map((x, index) => ({ index, x })))(
     'takes the reading at $x on the frame the track passes it, not when the beam first reaches it',
     ({ index, x }) => {
-      expect(FRAMES.findIndex(frame => frame.pins[index]!.shown > 0))
-        .toBe(FRAMES.findIndex(frame => frame.reach >= x))
+      const holding = strip.readings()
+      let was       = 0
+      const taken   = TIMES.findIndex(time => {
+        was = strip.advance(holding, time, was)
+        return holding[index]!.at === time
+      })
+      expect(taken).toBe(FRAMES.findIndex(frame => frame.reach >= x))
     }
   )
 
@@ -135,5 +140,13 @@ describe('the beads a crossing leaves', () => {
     const drops = FRAMES.slice(1).flatMap((frame, step) => frame.pins.flatMap((pin, place) =>
       pin.beads.map((bead, index) => FRAMES[step]!.pins[place]!.beads[index]!.shown - bead.shown)))
     expect(Math.max(...drops)).toBeLessThan(0.05)
+  })
+
+  it('brings every bead and halo up from nothing rather than switching it on', () => {
+    const rises = FRAMES.slice(1).flatMap((frame, step) => frame.pins.flatMap((pin, place) => {
+      const before = FRAMES[step]!.pins[place]!
+      return [pin.shown - before.shown, ...pin.beads.map((bead, index) => bead.shown - before.beads[index]!.shown)]
+    }))
+    expect(Math.max(...rises)).toBeLessThan(0.2)
   })
 })
