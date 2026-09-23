@@ -12,12 +12,46 @@ from json            import loads as from_json
 from pathlib         import Path
 from pydantic        import BaseModel
 from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
-from re              import findall
+from re              import findall, fullmatch
 from tomllib         import loads as from_toml
 from types           import ModuleType
 
 from tidemark.gauges         import schemas
 from tidemark.pipeline.graph import DeclaredStep, Graph
+
+
+def contrast(first: tuple[float, ...], second: tuple[float, ...]) -> float:
+    """
+    Returns the contrast ratio WCAG 2.2 defines between two sRGB colors,
+    the lighter one's relative luminance over the darker one's, each raised
+    by 0.05.
+    """
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def luminance(color: tuple[float, ...]) -> float:
+    """
+    Returns the relative luminance WCAG 2.2 defines for an sRGB color whose
+    channels run from 0 to 1.
+    """
+    red, green, blue = (
+        channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+        for channel in color
+    )
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def resolved(declared: dict[str, str], name: str) -> tuple[float, ...]:
+    """
+    Returns the color the custom property `--tm-<name>` holds in `declared`,
+    following each `var()` it reads to the palette hex behind it.
+    """
+    value = declared[name].strip()
+    if pointed := fullmatch(r"var\(--tm-([a-z-]+)\)", value):
+        return resolved(declared, pointed[1])
+
+    return tuple(int(value[start:start + 2], 16) / 255 for start in (1, 3, 5))
 
 
 @fixture
@@ -372,3 +406,43 @@ def test_the_python_report_names_the_commit_it_measured(
         monkeypatch.setenv("COMMIT", commit)
 
     assert Coverage().get_option("html:title") == title
+
+
+@mark.parametrize("scheme", ["light", "dark"])
+def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
+    render : ModuleType,
+    scheme : str
+):
+    """
+    Asserts every color text takes in a coverage report, meaning its ink,
+    its links, its numbers, and its strings, stands at the 4.5:1 contrast
+    WCAG sets for body text against every ground the report sets it on,
+    meaning the page, a raised surface, and each line tint, under either
+    color scheme, reading a link on a tint in the deeper shade the report
+    gives it there.
+    """
+    light, _, dark = render.coverage().partition("@media (prefers-color-scheme: dark)")
+    declaration    = r"--tm-([a-z-]+)\s*:\s*([^;]+);"
+    declared       = dict(findall(declaration, light)) | (
+        dict(findall(declaration, dark)) if scheme == "dark" else {}
+    )
+    page    = resolved(declared, "page")
+    hues    = ("apricot", "celadon", "eureka")
+    tint    = float(declared["tint"].strip().removesuffix("%")) / 100
+    grounds = {"page": page, "raised": resolved(declared, "raised")} | {
+        hue: tuple(
+            tint * channel + (1 - tint) * under
+            for channel, under in zip(resolved(declared, hue), page)
+        )
+        for hue in hues
+    }
+    readings = {
+        f"{text} on {ground}": contrast(resolved(declared, text), color)
+        for ground, color in grounds.items()
+        for text in (
+            "ink", "number", "string",
+            "link-tinted" if ground in hues else "link"
+        )
+    }
+
+    assert {pair: ratio for pair, ratio in readings.items() if ratio < 4.5} == {}

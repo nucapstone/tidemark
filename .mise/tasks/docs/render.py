@@ -206,7 +206,10 @@ def coverage() -> str:
     report and read only those roles, so the two reports follow the reader's
     color scheme together and color the lines and totals a report marks
     as covered in celadon, as partly covered in eureka, and as missed in
-    apricot. A rule that has to outrank one the report marks important
+    apricot, at a lighter tint under the dark scheme. A link on one of those
+    tints takes a shade of the link color further from the page's own, and
+    code inside a mark takes the mark's own ink rather than its token's
+    color, while a rule that has to outrank one the report marks important
     carries the mark as well.
     """
     return (
@@ -220,31 +223,35 @@ def coverage() -> str:
 :root {
   color-scheme : light dark;
 
-  --tm-ink    : var(--tm-dark);
-  --tm-link   : var(--tm-toronto);
-  --tm-mono   : SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --tm-number : var(--tm-ube-ink);
-  --tm-page   : var(--tm-ground);
-  --tm-quiet  : var(--tm-muted-ink);
-  --tm-raised : var(--tm-ground-lift);
-  --tm-rule   : color-mix(in srgb, var(--tm-muted) 40%, transparent);
-  --tm-sans   : -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu,
-                "Helvetica Neue", sans-serif;
-  --tm-sprite : none;
-  --tm-string : var(--tm-toronto-deep);
+  --tm-ink         : var(--tm-dark);
+  --tm-link        : var(--tm-toronto);
+  --tm-link-tinted : var(--tm-toronto-deep);
+  --tm-mono        : SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --tm-number      : var(--tm-ube-ink);
+  --tm-page        : var(--tm-ground);
+  --tm-quiet       : var(--tm-muted-ink);
+  --tm-raised      : var(--tm-ground-lift);
+  --tm-rule        : color-mix(in srgb, var(--tm-muted) 40%, transparent);
+  --tm-sans        : -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                     Ubuntu, "Helvetica Neue", sans-serif;
+  --tm-sprite      : none;
+  --tm-string      : var(--tm-toronto-deep);
+  --tm-tint        : 25%;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --tm-ink    : var(--tm-ground);
-    --tm-link   : var(--tm-toronto-mid);
-    --tm-number : var(--tm-ube-lift);
-    --tm-page   : var(--tm-dark);
-    --tm-quiet  : var(--tm-muted);
-    --tm-raised : var(--tm-dark-lift);
-    --tm-rule   : color-mix(in srgb, var(--tm-muted) 30%, transparent);
-    --tm-sprite : invert(1);
-    --tm-string : var(--tm-chambray);
+    --tm-ink         : var(--tm-ground);
+    --tm-link        : var(--tm-toronto-mid);
+    --tm-link-tinted : var(--tm-toronto-pale);
+    --tm-number      : var(--tm-ube-lift);
+    --tm-page        : var(--tm-dark);
+    --tm-quiet       : var(--tm-muted);
+    --tm-raised      : var(--tm-dark-lift);
+    --tm-rule        : color-mix(in srgb, var(--tm-muted) 30%, transparent);
+    --tm-sprite      : invert(1);
+    --tm-string      : var(--tm-chambray);
+    --tm-tint        : 15%;
   }
 }
 
@@ -265,6 +272,10 @@ a,
 a:visited,
 div.path a:visited {
   color: var(--tm-link);
+}
+
+:is(.high, .medium, .low) a {
+  color: var(--tm-link-tinted);
 }
 
 header,
@@ -377,6 +388,10 @@ pre.prettyprint,
   font-style : italic;
 }
 
+:is(.cbranch-no, .cstat-no, .fstat-no, .cstat-yes) * {
+  color: inherit !important;
+}
+
 #source p .t {
   border-left-color: var(--tm-page);
 }
@@ -405,7 +420,7 @@ header button.run,
 header button.run.show_run,
 .high,
 .cline-yes {
-  background: color-mix(in srgb, var(--tm-celadon) 25%, transparent);
+  background: color-mix(in srgb, var(--tm-celadon) var(--tm-tint), transparent);
 }
 
 #source p.par.show_par .t,
@@ -413,7 +428,7 @@ header button.run.show_run,
 header button.par,
 header button.par.show_par,
 .medium {
-  background: color-mix(in srgb, var(--tm-eureka) 25%, transparent);
+  background: color-mix(in srgb, var(--tm-eureka) var(--tm-tint), transparent);
 }
 
 #source p.mis.show_mis .t,
@@ -422,7 +437,7 @@ header button.mis,
 header button.mis.show_mis,
 .low,
 .cline-no {
-  background: color-mix(in srgb, var(--tm-apricot) 25%, transparent);
+  background: color-mix(in srgb, var(--tm-apricot) var(--tm-tint), transparent);
 }
 
 .cstat-yes {
