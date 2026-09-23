@@ -52,6 +52,7 @@ Each fixture below lives in `tests/conftest.py`, and the autouse `environment` f
 |---|---|
 | `answering` | A function pointing a record's session at a stand-in returning canned responses without a network call |
 | `checkout` | The root the hooks resolve a written file against |
+| `clone` | The `data` store with the directory above it made a git clone, holding one commit of a `uv.lock` beside the repository's own `.gitignore`, so a recorded run reads its revision from a clone of its own |
 | `data` | A `Store` rooted at a temporary directory, with `Store.repository` pointed there so a command building its own `Store` finds the same root |
 | `load_task` | A loader that imports a task script under the worktree root as a module |
 | `scratch` | A directory outside every checkout, for a file no rule matches |

@@ -86,7 +86,7 @@ A token in `EARTHDATA_TOKEN` lasts **60 days** from when [Earthdata Login](https
 
 ## The Data Directory
 
-Each source's files sit in their own directory under `data/`, which git ignores, so nothing a fetch writes or the stakeholder shares enters the repository.
+Each source's files, and the record of each run, sit in their own directory under `data/`, which git ignores, so nothing a fetch writes, the stakeholder shares, or a run records enters the repository.
 
 | **Source** | **Directory** | **How It Arrives** |
 |---|---|---|
@@ -95,8 +95,9 @@ Each source's files sit in their own directory under `data/`, which git ignores,
 | NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | `data/coops/` | *A fetch from the public API* |
 | The station catalog | `src/tidemark/gauges/stations.parquet` | *Shipped in the package, as [Inside the Station Catalog](../sources/stations.md) explains* |
 | The stakeholder | `data/provided/` | *Requested from the authors and placed by hand* |
+| The record of each run | `data/runs/` | *Written by every `tidemark run`, as [The Record of Each Run](../methods/graph.md#the-record-of-each-run) explains* |
 
 - Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas a changed request empties the directory before the fetch writes.
-- `mise run data:clean` removes everything under `data/` except `data/provided/`, after a confirmation prompt.
+- `mise run data:clean` removes everything under `data/` except `data/provided/` and `data/runs/`, after a confirmation prompt.
 - `mise run data:catalog -- --check` reads the services behind the station catalog and reports how far their live answer has drifted from the committed table without writing anything, and [The Service Records](../reference/records.md) lists what each of those services returns.
 - A provided file comes from the stakeholder rather than from a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone.

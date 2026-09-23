@@ -1,6 +1,7 @@
 """
 Computes the analysis steps that follow the fetch, reusing every result
-Hamilton has already kept under `.cache/hamilton/`.
+Hamilton has already kept under `.cache/hamilton/`, and records the run
+under `data/runs/`.
 
 The help for `steps` and for `--verbose` sits in each one's annotation
 rather than in the `Args` block below, for the reason `tidemark.cli.logs`
@@ -14,6 +15,7 @@ from typing   import Annotated
 from tidemark.cli.logs        import Verbose, listen
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import Graph
+from tidemark.storage.cache   import Store
 
 
 def run(
@@ -27,15 +29,17 @@ def run(
     """
     Computes every analysis step, or only the steps named on the command
     line, reusing each result Hamilton has already kept rather than
-    computing it again.
+    computing it again, and records the settings and the revision of the
+    code that computed it under `data/runs/`, which `mise run data:browse`
+    opens.
 
-    Prints one line for each name the graph declares no step for, beside
-    a line naming the steps it does declare, and exits 1 without computing
-    anything, so a mistyped name is reported rather than raising partway
-    through a run.
+    Prints one line for each name the graph declares no step for, beside a
+    line naming the steps it does declare, and exits 1 without computing or
+    recording anything, so a mistyped name is reported rather than raising
+    partway through a run.
     """
     listen(verbose)
-    graph = Graph.over(config)
+    graph = Graph.over(config, recorded=True)
 
     if unknown := graph.unknown(*steps):
         print("\n".join(unknown))
@@ -48,5 +52,5 @@ def run(
     return (
         f"Returned {len(results)} of the graph's steps, computing {computed} and "
         f"reading {len(results) - computed} back, with every result under "
-        f"{Graph.destination()}"
+        f"{Graph.destination()} and the run recorded under {Store().runs}"
     )

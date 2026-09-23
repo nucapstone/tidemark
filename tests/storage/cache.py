@@ -27,19 +27,25 @@ def test_directories_resolve_under_the_repository_data_root(
     assert Store().directory(source) == pytestconfig.rootpath / "data" / source
 
 
-def test_clean_leaves_only_the_provided_files(data: Store):
+def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
     """
     Asserts that `clean` removes every fetched directory and stray file
-    under `data/`, leaving `data/provided/` and `.gitkeep` in place.
+    under `data/`, leaving `data/provided/`, `data/runs/`, and `.gitkeep`
+    in place.
     """
-    for name in [".gitkeep", "provided/survey.csv", "stray.txt", "swot/pass.nc"]:
+    for name in [
+        ".gitkeep", "provided/survey.csv", "runs/json_cache",
+        "stray.txt", "swot/pass.nc"
+    ]:
         (data.root / name).parent.mkdir(exist_ok=True, parents=True)
         (data.root / name).touch()
     data.clean()
 
     left = {path.relative_to(data.root).as_posix() for path in data.root.rglob("*")}
 
-    assert left == {".gitkeep", "provided", "provided/survey.csv"}
+    assert left == {
+        ".gitkeep", "provided", "provided/survey.csv", "runs", "runs/json_cache"
+    }
 
 
 def test_clean_unlinks_a_linked_directory(
@@ -104,12 +110,13 @@ def test_prepare_writes_the_request_as_the_manifest(data: Store, tmp_path: Path)
     }
 
 
-def test_the_provided_directory_is_the_one_clean_keeps(data: Store):
+def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):
     """
-    Asserts that a store names the stakeholder's directory as the one
-    `clean` leaves behind.
+    Asserts that a store names the stakeholder's directory and the record of
+    each run as the directories `clean` leaves behind.
     """
     assert data.provided == data.root / "provided"
+    assert data.runs     == data.root / "runs"
 
 
 @example(first={"station": "8418150"}, second={"station": "8418150"})

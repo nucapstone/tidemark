@@ -351,11 +351,12 @@ Each worktree is the repository:
 │   │                             from another checkout calls and the workspace:link task that
 │   │                             puts a .claude above the worktrees
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
-│   └── tasks/                    data/ (catalog · clean · login), docs/ (render), gha/
-│                                 (cut · labels · prune · rulesets · summarize), lock/ (check ·
-│                                 sync), py/ (check · coverage · format · test · total), repo/
-│                                 (audit · ci), site/ (build · coverage · cruft · dev · figures ·
-│                                 install · links · lint · served · test · typecheck)
+│   └── tasks/                    data/ (browse · catalog · clean · login), docs/ (render),
+│                                 gha/ (cut · labels · prune · rulesets · summarize), lock/
+│                                 (check · sync), py/ (check · coverage · format · test ·
+│                                 total), repo/ (audit · ci), site/ (build · coverage · cruft ·
+│                                 dev · figures · install · links · lint · served · test ·
+│                                 typecheck)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -373,7 +374,8 @@ Each worktree is the repository:
 │   ├── labels.toml               The label registry
 │   ├── release.yml               The release-notes categories
 │   └── rulesets/                 main.json and tags.json
-├── data/                         Fetched and stakeholder-provided inputs, gitignored past .gitkeep
+├── data/                         Fetched and stakeholder-provided inputs and the record of each
+│                                 run, gitignored past .gitkeep
 ├── docs/                         The public-facing site, plain Markdown VitePress renders for
 │                                 GitHub Pages
 │   ├── pages/                    Every page, which the configuration names as VitePress's srcDir so
@@ -470,8 +472,9 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | `mise relock` | `lock:sync` | Re-resolves every lockfile against its manifest, `uv.lock` and each script's lockfile through `uv lock --no-locked`, which lifts the `UV_LOCKED` the `[env]` block sets, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `mise test` | `py:test` | `uv run --exact --locked pytest`, forwarding any further arguments |
 | `mise total` | `py:total` | Prints the last coverage run's project total as the whole number the README badge reads |
+| | `data:browse` | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, with the settings and the revision of the code that computed each run, forwarding flags such as `--port` and stopping with a message when no run is recorded yet |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
-| | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
+| | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | | `docs:render` | Rewrites each table a page renders from one of the package's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, and the `mise doctor project` checks, and the label table in `.github/CONTRIBUTING.md` from `.github/labels.toml`, and writing whole the palette, the gauge positions, the analysis graph the site draws, and each service record's fields, and under `-- --check` writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which renders `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |

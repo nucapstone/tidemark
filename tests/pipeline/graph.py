@@ -21,6 +21,7 @@ from pytest    import MonkeyPatch, fixture, mark, param, raises
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import CachedStep, Graph, summary_of
+from tidemark.pipeline.runs   import Recorder
 from tidemark.storage.cache   import Store
 
 STAGES = "common.stages"
@@ -365,6 +366,20 @@ def test_describing_the_graph_opens_no_cache(monkeypatch: MonkeyPatch, tmp_path:
     Graph.over(None, STAGES).shape
 
     assert list(tmp_path.rglob("*")) == []
+
+
+def test_only_a_recorded_graph_attaches_a_recorder(
+    clone  : Store,
+    config : PipelineConfig
+):
+    """
+    Asserts that a graph leaving `recorded` unset runs no hook beside its
+    steps, whereas a recorded graph runs the one `Recorder`.
+    """
+    [hook] = Graph.over(config, recorded=True).adapters
+
+    assert Graph.over(config).adapters == []
+    assert isinstance(hook, Recorder)
 
 
 def test_save_to_parquet_writes_the_frame_under_data(config: PipelineConfig):
