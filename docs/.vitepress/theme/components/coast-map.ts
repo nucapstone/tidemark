@@ -1,7 +1,8 @@
-import { type VNode, capitalize, defineComponent, h } from 'vue'
+import { type VNode, capitalize, defineComponent, h, watch, withKeys, withModifiers } from 'vue'
 
 import * as coast   from '../../lib/shared/coast.ts'
 import { of }       from '../../lib/shared/paint.ts'
+import { CARDS }    from '../../lib/shared/schemas.ts'
 import * as gauges  from '../../lib/shared/stations.ts'
 import { Card }     from '../card.ts'
 import { reaching } from '../reaching.ts'
@@ -10,10 +11,8 @@ type Site = readonly gauges.Station[]
 
 const FACTS       = ['operator', 'vendor', 'sensor', 'datum', 'retired'] as const
 export const OPEN = 'data-open'
-const SHUT        = 200
 const SITES       = gauges.sites()
 const SITE_OF     = new Map(SITES.flatMap(site => site.map(one => [one.station, site] as const)))
-
 /**
  * How the catalog spells each word it spells with capitals of its own, which
  * is what lets a value the ERDDAP publishes in lower case take the form the
@@ -40,8 +39,6 @@ const listed = (values: readonly (string | null)[]): string | null =>
 const degrees = (station: gauges.Station): string =>
   `${Math.abs(station.latitude).toFixed(4)}° N, ${Math.abs(station.longitude).toFixed(4)}° W`
 
-const standing = (station: gauges.Station): 'anchor' | 'target' => station.anchor ? 'anchor' : 'target'
-
 /**
  * The card for one place, which names it, states every fact the catalog
  * publishes about the gauges standing there, and closes on the sentence its
@@ -50,16 +47,16 @@ const standing = (station: gauges.Station): 'anchor' | 'target' => station.ancho
  */
 const stationCard = (site: Site, card: Card<Site>): VNode => {
   const [place] = site as readonly [gauges.Station, ...gauges.Station[]]
-  return h('div', { class: ['tm-station', `tm-station-${standing(place)}`], ...card.seated }, [
+  return h('div', { class: ['tm-station', `tm-station-${gauges.standingOf(place)}`], ...card.seated }, [
     h('div', { class: 'tm-station-one' }, [
       h('span', { class: 'tm-station-name' }, place.name),
       h('span', { class: 'tm-station-where' }, [h('span', { class: 'tm-station-coords' }, degrees(place))]),
       h('dl', { class: 'tm-station-facts' }, FACTS.flatMap(fact => {
         const held = listed(site.map(one => one[fact]))
-        return held ? [h('dt', {}, capitalize(fact)), h('dd', {}, held)] : []
+        return held ? [h('dt', { class: 'tm-caps' }, capitalize(fact)), h('dd', {}, held)] : []
       }))
     ]),
-    h('p', { class: 'tm-station-says' }, gauges.STANDING[standing(place)])
+    h('p', { class: 'tm-station-says' }, gauges.STANDING[gauges.standingOf(place)])
   ])
 }
 
@@ -69,11 +66,11 @@ const stationCard = (site: Site, card: Card<Site>): VNode => {
  * it, so the color a reader sees in the corner is the color on the coast.
  */
 const key = (): VNode => h('div', { class: 'tm-chart-key' }, gauges.KEY.map(mark => h('div', {
-  class    : ['tm-chart-key-row', of(mark.mark === 'target' ? 'target' : 'anchor')],
+  class    : ['tm-chart-key-row', of(gauges.toneOf(mark.mark))],
   tabindex : 0
 }, [
   h('span', { class: 'tm-chart-key-mark', innerHTML: coast.keyMark(mark.mark) }),
-  h('span', { class: 'tm-chart-key-name' }, mark.name),
+  h('span', { class: 'tm-caps tm-chart-key-name' }, mark.name),
   h('span', { class: 'tm-chart-key-panel' }, [
     h('i', { class: 'tm-chart-key-sea' }),
     h('span', { class: 'tm-chart-key-said' }, mark.said)
@@ -82,40 +79,38 @@ const key = (): VNode => h('div', { class: 'tm-chart-key' }, gauges.KEY.map(mark
 
 /**
  * Every gauge the catalog carries, each at its own position, with a card of
- * what the catalog holds about whichever one a reader points at. The card is
- * seated against the window by the same rule a glossary word's card follows,
- * so it stays on the screen at a pin near any edge. Nothing is stated that the
- * catalog does not publish.
+ * what the catalog holds about whichever one a reader points at or tabs onto.
  */
 export const CoastMap = defineComponent({
   name : 'CoastMap',
 
   setup() {
+    const card  = new Card<Site>(CARDS.station)
     const chart = coast.coastChart()
-    let over: HTMLElement | undefined
 
-    const mark = (at?: HTMLElement): void => {
-      over?.removeAttribute(OPEN)
-      over = at
-      over?.setAttribute(OPEN, '')
-    }
+    watch(card.mark, (now, was) => {
+      was?.removeAttribute(OPEN)
+      was?.removeAttribute('aria-describedby')
+      now?.setAttribute(OPEN, '')
+      now?.setAttribute('aria-describedby', card.id)
+    })
 
-    const card = new Card<Site>(SHUT, mark)
-
-    const reach = (event: PointerEvent | FocusEvent): void => {
+    const reach = (event: Event): void => {
       const at = reaching(event.target, 'station')
       if (!at) return
       card.hold()
       const site = SITE_OF.get(at.dataset.station!)
-      if (at === over || !site) return
-      mark(at)
-      card.open(site, () => over)
+      if (at === card.mark.value || !site) return
+      card.open(site, at)
     }
+    const shut  = withKeys(card.release, ['esc'])
+    const press = withKeys(withModifiers(reach, ['prevent']), ['enter', 'space'])
 
     return () => h('div', {
       class          : 'tm-coast',
       onFocusin      : reach,
       onFocusout     : card.release,
+      onKeydown      : [shut, press],
       onPointerleave : card.release,
       onPointermove  : reach
     }, [
@@ -124,7 +119,7 @@ export const CoastMap = defineComponent({
         key()
       ]),
       card.shown(site => stationCard(site, card)),
-      h('p', { class: 'tm-coast-rest' }, card.held.value ? '' : resting())
+      h('p', { class: 'tm-caps tm-coast-rest' }, card.held.value ? '' : resting())
     ])
   }
 })

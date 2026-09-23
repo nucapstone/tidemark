@@ -1,43 +1,49 @@
 // @vitest-environment happy-dom
-import { describe, expect } from 'vitest'
+import { mount }                from '@vue/test-utils'
+import { describe, expect, vi } from 'vitest'
 
-import { KEY, STANDING, STATIONS }           from '../../lib/shared/stations.ts'
-import { CoastMap }                          from '../../theme/components/coast-map.ts'
-import { after, drawnAtOnce, mounted, test } from '../common/mounting.ts'
+import { CARDS }       from '../../lib/shared/schemas.ts'
+import * as gauges     from '../../lib/shared/stations.ts'
+import { CoastMap }    from '../../theme/components/coast-map.ts'
+import { after, test } from '../common/mounting.ts'
 
-const ANCHOR  = STATIONS.find(station => station.anchor)!.station
+const ANCHOR  = gauges.STATIONS.find(station => station.anchor)!.station
 const MACHIAS = 'Hohonu_tide_Machias_radar'
-const SHOP    = STATIONS.find(station => station.name.startsWith('Apprenticeshop'))!
-const SHUT    = 200
-const TARGET  = STATIONS.find(station => !station.anchor)!.station
+const SHOP    = gauges.STATIONS.find(station => station.name.startsWith('Apprenticeshop'))!
+const SHUT    = CARDS.station
+const TARGET  = gauges.STATIONS.find(station => !station.anchor)!.station
 
-const pin    = (station: string): SVGElement =>
-  document.querySelector(`.tm-coast-plate [data-station="${station}"]`)!
-const inside = (station: string): Element => pin(station).firstElementChild!
-const card   = (): HTMLElement | null => document.querySelector('.tm-station')
-const keyed  = (name: string): HTMLElement =>
-  [...document.querySelectorAll<HTMLElement>('.tm-chart-key-row')]
-    .find(row => row.textContent!.includes(name))!
+const at   = (station: string): string => `[data-station="${station}"]`
+const card = (): HTMLElement | null => document.querySelector('.tm-station')
+const pin  = (station: string): SVGElement => document.querySelector(`.tm-coast-plate ${at(station)}`)!
 
+const keyed = (name: string): HTMLElement => [...document.querySelectorAll<HTMLElement>('.tm-chart-key-row')]
+  .find(row => row.textContent!.includes(name))!
+
+/**
+ * The map on an empty page, beside a way to point at a gauge, to press a key on
+ * one, to cross the plate between them, and to leave the map altogether.
+ */
 const map = () => {
-  const drawn = mounted(CoastMap)
+  const drawn = mount(CoastMap, { attachTo: document.body })
   return {
-    ...drawn,
-    leave : () => drawn.fire(document.querySelector('.tm-coast')!, 'pointerleave'),
-    point : (station: string, sent = 'pointermove') => drawn.fire(inside(station), sent)
+    graze : () => drawn.find('.tm-coast-plate').trigger('pointermove'),
+    leave : () => drawn.trigger('pointerleave'),
+    point : (station: string, sent = 'pointermove') => drawn.find(`${at(station)} > *`).trigger(sent),
+    press : (station: string, key: string) => drawn.find(at(station)).trigger('keydown', { key })
   }
 }
 
 describe('the key the chart carries', () => {
   test('names every mark a reader has to tell apart', () => {
     map()
-    for (const mark of KEY) expect(keyed(mark.name).textContent).toContain(mark.name)
+    for (const mark of gauges.KEY) expect(keyed(mark.name).textContent).toContain(mark.name)
   })
 
   test('reads each mark the sentence a station card already states, so the two never differ', () => {
     map()
-    expect(keyed('Anchor').textContent).toContain(STANDING.anchor)
-    expect(keyed('Target').textContent).toContain(STANDING.target)
+    expect(keyed('Anchor').textContent).toContain(gauges.STANDING.anchor)
+    expect(keyed('Target').textContent).toContain(gauges.STANDING.target)
   })
 
   test('draws each glyph from the very mark the map draws on the coast', () => {
@@ -50,14 +56,14 @@ describe('the key the chart carries', () => {
 
   test('gives every row of the key a stop of its own, so a keyboard reaches each', () => {
     map()
-    for (const mark of KEY) expect(keyed(mark.name).tabIndex).toBe(0)
+    for (const mark of gauges.KEY) expect(keyed(mark.name).tabIndex).toBe(0)
   })
 })
 
 describe('the map of the gauges', () => {
   test('draws the chart and says how many gauges stand on it before a reader points at one', () => {
     map()
-    expect(document.querySelector('.tm-coast-rest')!.textContent).toContain(String(STATIONS.length))
+    expect(document.querySelector('.tm-coast-rest')!.textContent).toContain(String(gauges.STATIONS.length))
     expect(card()).toBeNull()
   })
 
@@ -72,8 +78,8 @@ describe('the map of the gauges', () => {
   })
 
   test('states only the facts the catalog publishes, leaving an empty one off the card', async () => {
-    await map().point(STATIONS.find(station => !station.vendor)!.station)
-    expect(card()!.querySelector('.tm-station-facts')!.textContent).not.toContain('Maker')
+    await map().point(gauges.STATIONS.find(station => !station.vendor)!.station)
+    expect(card()!.querySelector('.tm-station-facts')!.textContent).not.toContain('Vendor')
   })
 })
 
@@ -99,28 +105,24 @@ describe('what a card says about one gauge', () => {
 describe('where a card sits', () => {
   test('seats the card in the window rather than in the drawing, so it stays on the screen', async () => {
     await map().point(SHOP.station)
-    expect(card()!.style.left).toMatch(/px$/u)
-    expect(card()!.style.top).toMatch(/px$/u)
+    expect(card()!.style.left.endsWith('px')).toBe(true)
+    expect(card()!.style.top.endsWith('px')).toBe(true)
   })
 
-  test('measures the card once the browser has drawn it, rather than guessing at its size', async () => {
-    await map().point(SHOP.station)
-    expect(globalThis.requestAnimationFrame).toHaveBeenCalledTimes(1)
+  test('measures the gauge once, when the card opens beside it', async () => {
+    const drawn    = map()
+    const measured = vi.spyOn(pin(SHOP.station), 'getBoundingClientRect')
+    await drawn.point(SHOP.station)
+    expect(measured).toHaveBeenCalledOnce()
   })
 
-  // A pointer resting on one pin sends a move event per frame, and the card cannot change.
   test('does no further work while the pointer rests on the pin it already opened', async () => {
-    const drawn = map()
+    const drawn    = map()
+    const measured = vi.spyOn(pin(SHOP.station), 'getBoundingClientRect')
     await drawn.point(SHOP.station)
     await drawn.point(SHOP.station)
     await drawn.point(SHOP.station)
-    expect(globalThis.requestAnimationFrame).toHaveBeenCalledTimes(1)
-  })
-
-  test('leaves the seat where it was when the frame comes before the card is drawn', async () => {
-    drawnAtOnce()
-    await map().point(SHOP.station)
-    expect([card()!.style.left, card()!.style.top]).toStrictEqual(['0px', '0px'])
+    expect(measured).toHaveBeenCalledOnce()
   })
 
   test('reads a card by the kind of gauge the place holds rather than by how many', async () => {
@@ -136,7 +138,7 @@ describe('following the pointer over the map', () => {
   test('leaves the card alone where a pointer falls on the plate but on no pin', async () => {
     const drawn = map()
     await drawn.point(SHOP.station)
-    await drawn.fire(document.querySelector('.tm-coast-plate')!, 'pointermove')
+    await drawn.graze()
     expect(card()).not.toBeNull()
   })
 
@@ -144,7 +146,7 @@ describe('following the pointer over the map', () => {
     const drawn = map()
     await drawn.point(SHOP.station)
     await drawn.leave()
-    await after(SHUT + 1)
+    await after(SHUT)
     expect(card()).toBeNull()
   })
 
@@ -152,19 +154,51 @@ describe('following the pointer over the map', () => {
     const drawn = map()
     await drawn.point(SHOP.station)
     await drawn.leave()
-    await after(SHUT - 20)
+    await after(SHUT / 2)
     await drawn.point(SHOP.station)
-    await after(SHUT + 1)
+    await after(SHUT)
     expect(card()).not.toBeNull()
   })
+})
 
-  test('opens the same card for a reader who reaches a pin by keyboard', async () => {
+describe('reaching a gauge by keyboard', () => {
+  test('opens the same card for a reader who tabs onto a pin, and closes it once they tab away', async () => {
     const drawn = map()
     await drawn.point(SHOP.station, 'focusin')
-    expect(card()!.textContent).toContain('Apprenticeshop')
-    await drawn.fire(inside(SHOP.station), 'focusout')
-    await after(SHUT + 1)
+    expect(card()!.textContent).toContain(SHOP.name)
+    await drawn.point(SHOP.station, 'focusout')
+    await after(SHUT)
     expect(card()).toBeNull()
+  })
+
+  test('points a screen reader at the card the gauge opened', async () => {
+    await map().point(SHOP.station, 'focusin')
+    expect(pin(SHOP.station).getAttribute('aria-describedby')).toBe(card()!.id)
+  })
+
+  test('closes the card on the escape key', async () => {
+    const drawn = map()
+    await drawn.point(SHOP.station, 'focusin')
+    await drawn.press(SHOP.station, 'Escape')
+    await after(SHUT)
+    expect(card()).toBeNull()
+  })
+
+  test.each(['Enter', ' '])('opens the card again on %j for a reader still on the gauge', async key => {
+    const drawn = map()
+    await drawn.point(SHOP.station, 'focusin')
+    await drawn.press(SHOP.station, 'Escape')
+    await after(SHUT)
+    await drawn.press(SHOP.station, key)
+    expect(card()!.textContent).toContain(SHOP.name)
+  })
+
+  test('leaves every other key alone', async () => {
+    const drawn = map()
+    await drawn.point(SHOP.station, 'focusin')
+    await drawn.press(SHOP.station, 'a')
+    await after(SHUT)
+    expect(card()).not.toBeNull()
   })
 })
 
@@ -179,6 +213,7 @@ describe('marking the gauge whose card is open', () => {
     await drawn.point(SHOP.station)
     await drawn.point(ANCHOR)
     expect('open' in pin(SHOP.station).dataset).toBe(false)
+    expect(pin(SHOP.station).getAttribute('aria-describedby')).toBeNull()
     expect('open' in pin(ANCHOR).dataset).toBe(true)
   })
 
@@ -186,7 +221,7 @@ describe('marking the gauge whose card is open', () => {
     const drawn = map()
     await drawn.point(SHOP.station)
     await drawn.leave()
-    await after(SHUT + 1)
+    await after(SHUT)
     expect('open' in pin(SHOP.station).dataset).toBe(false)
   })
 })
@@ -204,7 +239,7 @@ describe('a place where more than one gauge stands', () => {
   })
 
   test('writes a value the catalog spells in lower case the way the catalog spells it', async () => {
-    await map().point(STATIONS.find(station => station.vendor === 'usgs')!.station)
+    await map().point(gauges.STATIONS.find(station => station.vendor === 'usgs')!.station)
     expect(card()!.textContent).toContain('USGS')
     expect(card()!.textContent).not.toContain('usgs')
   })
@@ -213,6 +248,6 @@ describe('a place where more than one gauge stands', () => {
     await map().point(MACHIAS)
     const facts = card()!.querySelectorAll('.tm-station-facts')
     expect(facts).toHaveLength(1)
-    expect(facts[0]!.textContent!.match(/NAVD88/gu)).toHaveLength(1)
+    expect(facts[0]!.textContent!.split('NAVD88')).toHaveLength(2)
   })
 })

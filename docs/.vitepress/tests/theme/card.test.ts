@@ -1,73 +1,120 @@
 // @vitest-environment happy-dom
-import { describe, expect, vi } from 'vitest'
-import { type VNode, h, ref }   from 'vue'
+import { mount }                                    from '@vue/test-utils'
+import { describe, expect, vi }                     from 'vitest'
+import { type VNode, defineComponent, h, nextTick } from 'vue'
 
-import { Card }                     from '../../theme/card.ts'
-import { after, drawnAtOnce, test } from '../common/mounting.ts'
+import { CARDS }                from '../../lib/shared/schemas.ts'
+import { type Seat, placement } from '../../lib/shared/seating.ts'
+import { Card }                 from '../../theme/card.ts'
+import { after, browser, test } from '../common/mounting.ts'
 
-const SHUT = 100
+type Stands = Record<'mark' | 'panel', DOMRect>
+
+const SHUT = CARDS.glossary
+
+const Host = defineComponent({
+  setup : () => ({ card: new Card<string>(SHUT) }),
+
+  render() {
+    return h('div', [
+      h('span', { class: 'mark' }, 'the words'),
+      this.card.shown(held => h('span', { class: 'panel', ...this.card.seated }, held))
+    ])
+  }
+})
 
 const said = (what: string): VNode => h('span', {}, what)
 
-const drawn = (): HTMLElement => {
-  const panel = document.createElement('div')
-  document.body.append(panel)
-  return panel
+const standing = (): Stands => ({ mark: new DOMRect(200, 100, 40, 20), panel: new DOMRect(0, 0, 300, 150) })
+
+/**
+ * A page holding one mark and the card it opens, where each element measures
+ * as `stands` says its class does, so a test moves the mark or sizes the card
+ * the way a layout would.
+ */
+function hosted(stands = standing()): { card: Card<string>, mark: HTMLElement } {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function measured(this: Element) {
+    return stands[this.classList.contains('panel') ? 'panel' : 'mark']
+  })
+  const { vm } = mount(Host, { attachTo: document.body })
+  return { card: vm.card, mark: document.querySelector<HTMLElement>('.mark')! }
 }
 
+/** Where the card should stand for these rects in a window of the current size. */
+const seatFor = ({ mark, panel }: Stands): Seat =>
+  placement(mark, panel, { height: innerHeight, width: innerWidth })
+
 describe('a card a reader opens', () => {
+  test('holds what it was opened on, beside the mark it was opened beside', () => {
+    const { card, mark } = hosted()
+    card.open('the words', mark)
+    expect([card.held.value, card.mark.value]).toStrictEqual(['the words', mark])
+  })
+
   test('closes a beat after the reader lets it go, and not before', async () => {
-    const close = vi.fn<() => void>()
-    new Card(SHUT, close).release()
+    const { card, mark } = hosted()
+    card.open('the words', mark)
+    card.release()
     await after(SHUT - 1)
-    expect(close).not.toHaveBeenCalled()
+    expect(card.held.value).toBe('the words')
     await after(1)
-    expect(close).toHaveBeenCalledOnce()
+    expect([card.held.value, card.mark.value]).toStrictEqual([undefined, undefined])
   })
 
   test('stays open for a reader who comes back before the beat is out', async () => {
-    const close = vi.fn<() => void>()
-    const card  = new Card(SHUT, close)
+    const { card, mark } = hosted()
+    card.open('the words', mark)
     card.release()
     await after(SHUT / 2)
     card.hold()
     await after(SHUT)
-    expect(close).not.toHaveBeenCalled()
-  })
-
-  test('holds what it was opened on until it closes, and lets it go then', async () => {
-    const card = new Card<string>(SHUT)
-    card.open('the words', drawn)
     expect(card.held.value).toBe('the words')
-    card.release()
-    await after(SHUT)
-    expect(card.held.value).toBeUndefined()
   })
 
   test('draws nothing while it holds nothing, and the teleported card once it does', () => {
-    const card = new Card<string>(SHUT)
+    const { card, mark } = hosted()
     expect(card.shown(said)).toBeNull()
-    card.open('the words', drawn)
+    card.open('the words', mark)
     expect(card.shown(said)?.props).toStrictEqual({ to: 'body' })
   })
 
+  test('names the panel it draws, so a mark can point a screen reader at it', async () => {
+    const { card, mark } = hosted()
+    card.open('the words', mark)
+    await nextTick()
+    const panel = document.querySelector('.panel')!
+    expect([panel.id, panel.getAttribute('role')]).toStrictEqual([card.id, 'tooltip'])
+  })
 })
 
 describe('where a card sits', () => {
-  test('seats itself beside its mark once the browser has drawn it', () => {
-    drawnAtOnce()
-    const card = new Card(SHUT)
-    card.panel.value = drawn()
-    card.seatBeside(drawn)
-    expect(card.seat.value).not.toStrictEqual({ above: false, left: 0, top: 0 })
+  test('seats itself beside its mark once both are on the page', async () => {
+    const stands = standing()
+    const { card, mark } = hosted(stands)
+    card.open('the words', mark)
+    await nextTick()
+    const { left, top } = seatFor(stands)
+    expect(card.seat.value).toStrictEqual(seatFor(stands))
+    expect(card.seated.style).toStrictEqual({ left: `${left}px`, top: `${top}px` })
   })
 
-  test('keeps its seat where no mark stands to measure beside', () => {
-    drawnAtOnce()
-    const card = new Card(SHUT)
-    card.panel.value = drawn()
-    const unbound = ref<HTMLElement>()
-    card.seatBeside(() => unbound.value)
-    expect(card.seated.style).toStrictEqual({ left: '0px', top: '0px' })
+  test('follows its mark as the page scrolls under it', async () => {
+    const stands = standing()
+    const { card, mark } = hosted(stands)
+    card.open('the words', mark)
+    await nextTick()
+    stands.mark = new DOMRect(200, 400, 40, 20)
+    window.dispatchEvent(new Event('scroll'))
+    expect(card.seat.value).toStrictEqual(seatFor(stands))
+  })
+
+  test('holds itself inside a window that narrows while it is open', async () => {
+    const stands = standing()
+    const { card, mark } = hosted(stands)
+    card.open('the words', mark)
+    await nextTick()
+    browser().setViewport({ width: 320 })
+    expect(card.seat.value).toStrictEqual(seatFor(stands))
+    expect(card.seat.value.left + stands.panel.width).toBeLessThan(320)
   })
 })

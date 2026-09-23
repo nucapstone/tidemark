@@ -1,24 +1,22 @@
-import { withBase }                                                       from 'vitepress'
-import { type VNode, computed, defineComponent, h, ref, useId, withKeys } from 'vue'
+import { withBase }                                                from 'vitepress'
+import { type VNode, computed, defineComponent, h, ref, withKeys } from 'vue'
 
-import { type Entry, GLOSSARY } from '../../lib/glossary/entries.ts'
-import { Card }                 from '../card.ts'
+import { GLOSSARY, GLOSSARY_TERM } from '../../lib/glossary/entries.ts'
+import type { Entry }              from '../../lib/shared/content-schemas.ts'
+import { CARDS }                   from '../../lib/shared/schemas.ts'
+import { Card }                    from '../card.ts'
 
-const SHUT = 260
-
-/**
- * A word the glossary explains, which opens its entry beside itself when a
- * reader points at it or tabs onto it. The panel is measured once it is in the
- * document, since its size follows from its words.
- */
-function opened(term: string, entry: Entry, id: string, card: Card<Entry>): VNode {
-  return h('span', { class: 'tm-term-card', id: id, role: 'tooltip', ...card.seated }, [
-    h('span', { class: 'tm-term-word' }, term),
+/** The card that names a word, states what it means, and leads to more on it. */
+function opened(term: string, entry: Entry, card: Card<Entry>): VNode {
+  return h('span', { class: 'tm-term-card', ...card.seated }, [
+    h('span', { class: 'tm-caps tm-term-word' }, term),
     h('span', { class: 'tm-term-says' }, entry.definition),
-    entry.href ? h('a', { class: 'tm-term-more', href: withBase(entry.href) }, 'Read the page') : null,
+    entry.href
+      ? h('a', { class: 'tm-caps tm-term-more', href: withBase(entry.href) }, 'Read the page')
+      : null,
     entry.source
       ? h('a', {
-        class  : 'tm-term-more tm-term-source',
+        class  : 'tm-caps tm-term-more tm-term-source',
         href   : entry.source.url,
         rel    : 'noreferrer',
         target : '_blank'
@@ -27,33 +25,35 @@ function opened(term: string, entry: Entry, id: string, card: Card<Entry>): VNod
   ])
 }
 
+/**
+ * A word the glossary explains, which opens its entry beside itself when a
+ * reader points at it or tabs onto it.
+ */
 export const GlossaryTerm = defineComponent({
-  name  : 'GlossaryTerm',
+  name  : GLOSSARY_TERM,
   props : { term: { required: true, type: String } },
 
   setup(props, { slots }) {
-    const entry   = computed(() => GLOSSARY[props.term])
-    const panelId = useId()
-    const word    = ref<HTMLElement>()
-    const card    = new Card<Entry>(SHUT)
-    const hide    = card.release
-    const show    = (): void => { card.open(entry.value!, () => word.value) }
+    const card  = new Card<Entry>(CARDS.glossary)
+    const entry = computed(() => GLOSSARY[props.term])
+    const word  = ref<HTMLElement>()
+    const show  = (): void => { card.open(entry.value!, word.value) }
 
     return () => entry.value
       ? h('span', {
-        'aria-describedby' : card.held.value ? panelId : undefined,
+        'aria-describedby' : card.held.value ? card.id : undefined,
         class              : 'tm-term',
-        onBlur             : hide,
+        onBlur             : card.release,
         onFocus            : show,
-        onKeydown          : withKeys(hide, ['esc']),
+        onKeydown          : withKeys(card.release, ['esc']),
         onPointerenter     : show,
-        onPointerleave     : hide,
+        onPointerleave     : card.release,
         ref                : word,
         tabindex           : 0
       }, [
         slots.default?.(),
-        card.shown(held => h('span', { onPointerenter: show, onPointerleave: hide },
-          [opened(props.term, held, panelId, card)]))
+        card.shown(held => h('span', { onPointerenter: show, onPointerleave: card.release },
+          [opened(props.term, held, card)]))
       ])
       : slots.default?.()
   }
