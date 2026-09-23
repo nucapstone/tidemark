@@ -155,7 +155,7 @@ describe('driving the backdrop', () => {
     view.drive.start()
     window.scrollTo(0, 800)
     scrolled()
-    view.frames.slice().forEach(run => run(12_000))
+    for (const time of [12_000, 12_050]) view.frames.slice().forEach(run => run(time))
     expect(seen.some(([travel]) => travel === 800 / window.innerHeight)).toBe(true)
     expect(seen.some(([, roll]) => roll > 0)).toBe(true)
   })

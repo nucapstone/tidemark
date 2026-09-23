@@ -61,15 +61,16 @@ const strip = heroStrip()
 
 /**
  * The plate the strip is drawn on, which advances a frame at a time once it is
- * mounted. Every attribute the caller sets falls through to the element itself,
- * so the plate is addressed exactly as the plain element it replaced.
+ * mounted and holds still while it is scrolled off the screen. Every attribute
+ * the caller sets falls through to the element itself, so the plate is
+ * addressed exactly as the plain element it replaced.
  */
 const Plate = defineComponent({
   name : 'Plate',
 
   setup() {
-    const face = ref<Element>()
-    useDriven(() => face.value && driving(window, painting(face.value)))
+    const face = ref<HTMLElement>()
+    useDriven(() => face.value && driving(window, painting(face.value)), face)
     return (): VNode => h('div', { ref: face })
   }
 })
@@ -86,14 +87,25 @@ export const marquee = (): VNode => h('figure', { class: 'tm-strip' }, [
 /**
  * What writes one frame onto the plate. The marks are gathered once, since the
  * plate is rendered from a string and nothing adds or removes one after that.
+ * The first frame writes every attribute. After it, an attribute is written
+ * only where its text has changed, and a mark at no opacity keeps its other
+ * attributes as they stood until it shows again.
  *
  * Args:
  *   face : The element the plate was rendered into.
  */
 export function painting(face: Element): (frame: Frame) => void {
-  const marks = WRITTEN.map(([mark]) => [...face.querySelectorAll(`.${hook(mark)}`)])
+  const marks   = WRITTEN.map(([mark]) => [...face.querySelectorAll(`.${hook(mark)}`)])
+  const shownAt = WRITTEN.map(([mark, name]) =>
+    WRITTEN.findIndex(([other, named]) => name !== 'opacity' && other === mark && named === 'opacity'))
+  const wrote   = WRITTEN.map((): string[] => [])
   return (frame: Frame): void => {
-    WRITTEN.forEach(([, name, of], row) => of(frame).forEach((value, at) =>
-      marks[row]![at]?.setAttribute(name, typeof value === 'number' ? fmt(value) : value)))
+    const texts = WRITTEN.map(([, , of]) => of(frame).map(fmt))
+    WRITTEN.forEach(([, name], row) => texts[row]!.forEach((text, at) => {
+      const last = wrote[row]![at]
+      if (text === last || (last !== undefined && texts[shownAt[row]!]?.[at] === '0')) return
+      wrote[row]![at] = text
+      marks[row]![at]?.setAttribute(name, text)
+    }))
   }
 }

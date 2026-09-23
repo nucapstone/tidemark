@@ -10,7 +10,8 @@ import * as markup   from '../common/markup.ts'
 import { spread }    from '../common/measure.ts'
 
 const DRAWN  = markup.elementsIn(heroStrip())
-const FRAMES = range(1 / 60, SEA.sweep * 2, 1 / 60).map(strip.sweeping())
+const TIMES  = range(1 / 60, SEA.sweep * 2, 1 / 60)
+const FRAMES = TIMES.map(strip.sweeping())
 
 const swingAcross = (from: number, to: number): number =>
   spread(range(from, to, 8).flatMap(x => range(0, 6, 0.5).map(time => recorder.surfaceAt(x, time))))
@@ -104,6 +105,14 @@ describe('the strip in motion', () => {
   it('opens on a drawing that already carries a reading at every pass', () => {
     expect(DRAWN.map(one => markup.attributeOf(one.node, 'cy'))).not.toContain('0')
     expect(marked(strip.hook('leg'))).toHaveLength(SEA.passes)
+  })
+})
+
+describe('the strip at rest', () => {
+  it('reaches the same frame by advancing the readings alone as by drawing every moment', () => {
+    const held = strip.readings()
+    const was  = TIMES.slice(0, -1).reduce((stood, time) => strip.advance(held, time, stood), 0)
+    expect(strip.frameAt(held, TIMES.at(-1)!, was)).toStrictEqual(FRAMES.at(-1))
   })
 })
 

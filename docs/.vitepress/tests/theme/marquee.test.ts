@@ -1,14 +1,21 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { mount }                    from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
+import { nextTick }                 from 'vue'
 
 import { heroStrip }         from '../../lib/shared/hero.ts'
 import * as strip            from '../../lib/shared/strip.ts'
-import { fmt }               from '../../lib/shared/svg.ts'
+import { fmt, range }        from '../../lib/shared/svg.ts'
 import { marquee, painting } from '../../theme/components/marquee.ts'
 import { test }              from '../common/mounting.ts'
 
 const FRAME = strip.frameAt(strip.readings(), 0.2, 0)
+const STAMP = 'stamped'
+
+const plate = (): Element => {
+  document.body.innerHTML = heroStrip()
+  return document.body.firstElementChild!
+}
 
 /**
  * The strip as the page draws it, painted at a frame taken while the beam is
@@ -16,11 +23,27 @@ const FRAME = strip.frameAt(strip.readings(), 0.2, 0)
  * was rendered with.
  */
 const painted = (): Element => {
-  document.body.innerHTML = heroStrip()
-  const face = document.body.firstElementChild!
+  const face = plate()
   painting(face)(FRAME)
 
   return face
+}
+
+/**
+ * The strip painted at two frames in a row, a moment after a pass is crossed
+ * and a pair of beads leaves it, with every pin's and bead's height stamped
+ * over between the two, so a test reads which ones the second frame wrote.
+ */
+const repainted = (): { after: strip.Frame, before: strip.Frame, face: Element } => {
+  const [before, after] = range(1 / 60, 44 / 60, 1 / 60).map(strip.sweeping()).slice(-2)
+  const face            = plate()
+  const paint           = painting(face)
+  paint(before!)
+  face.querySelectorAll(`.${strip.hook('pin')}, .${strip.hook('bead')}`).forEach(node =>
+    node.setAttribute('cy', STAMP))
+  paint(after!)
+
+  return { after: after!, before: before!, face }
 }
 
 const written = (face: Element, mark: strip.Hook, named: string): (string | null)[] =>
@@ -71,10 +94,43 @@ describe('painting the strip', () => {
   })
 })
 
+describe('painting the strip again', () => {
+  it('writes an attribute again only once its text has changed', () => {
+    const { after, before, face } = repainted()
+    const moved                   = after.pins.filter((pin, at) => fmt(pin.y) !== fmt(before.pins[at]!.y))
+    expect(written(face, 'pin', 'cy').filter(cy => cy !== STAMP)).toStrictEqual(moved.map(pin => fmt(pin.y)))
+  })
+
+  it('leaves a bead at no opacity where it stood, and writes it again once it shows', () => {
+    const { after, face } = repainted()
+    const shown           = after.pins.flatMap(pin => pin.beads).filter(bead => fmt(bead.shown) !== '0')
+    expect(written(face, 'bead', 'cy').filter(cy => cy !== STAMP))
+      .toStrictEqual(shown.map(bead => fmt(bead.cy)))
+  })
+})
+
 describe('the strip on the page', () => {
   test('sets the drawing on its plate and puts it on the browser’s clock', () => {
     const drawn = mount({ render: marquee })
     expect(drawn.find('.tm-strip-plate > svg').exists()).toBe(true)
     expect(globalThis.requestAnimationFrame).toHaveBeenCalled()
+  })
+
+  test('holds its clock while the plate is off the screen, and takes it up again on return', async () => {
+    const watching: ((entries: Partial<IntersectionObserverEntry>[]) => void)[] = []
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: (typeof watching)[number]) { watching.push(callback) }
+      disconnect(): void {}
+      observe(): void {}
+    })
+    const seen = async (isIntersecting: boolean): Promise<void> => {
+      watching[0]!([{ isIntersecting, time: 0 }])
+      await nextTick()
+    }
+    mount({ render: marquee })
+    await nextTick()
+    await seen(false)
+    await seen(true)
+    expect(globalThis.requestAnimationFrame).toHaveBeenCalledTimes(2)
   })
 })

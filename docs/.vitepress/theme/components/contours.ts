@@ -17,6 +17,19 @@ const line = (d: string, index: number): VNode => {
 }
 
 /**
+ * What writes the water onto the lines already on the drawing each time it
+ * moves.
+ *
+ * Args:
+ *   face : The drawing the lines were rendered into.
+ */
+const drawing = (face: Element): ((travel: number, roll: number) => void) => {
+  const lines = [...face.children]
+  return (travel, roll) =>
+    contours.contoursAt(travel, roll).forEach((d, index) => lines[index]?.setAttribute('d', d))
+}
+
+/**
  * The water at the foot of the splash. It rolls on its own clock, and a reader
  * scrolling carries the whole surface across the screen. The first frame is the
  * resting state, so the drawing is there before anything moves.
@@ -25,19 +38,15 @@ export const Contours = defineComponent({
   name : 'Contours',
 
   setup() {
-    const travel = ref(0)
-    const roll   = ref(0)
-
-    useDriven(() => contours.driving(window, (next, turn) => {
-      travel.value = next
-      roll.value   = turn
-    }))
+    const face = ref<Element>()
+    useDriven(() => face.value && contours.driving(window, drawing(face.value)))
 
     return (): VNode => h('div', { 'aria-hidden': 'true', class: 'tm-depths' }, [
       h('svg', {
         preserveAspectRatio : 'none',
+        ref                 : face,
         viewBox             : `0 0 ${schemas.DEPTHS.span} ${schemas.DEPTHS.height}`
-      }, contours.contoursAt(travel.value, roll.value).map(line))
+      }, contours.contoursAt(0, 0).map(line))
     ])
   }
 })

@@ -18,10 +18,15 @@ const marked = (mark: paint.Mark, name: strip.Hook): string => `${paint.of(mark)
 
 /**
  * The frame the drawing is emitted at, reached by advancing a whole crossing so
- * each place took its reading as the track came over it.
+ * each place took its reading as the track came over it. Only the last moment
+ * is drawn.
  */
-const resting = (sea: stripSchemas.Sea, spec: schemas.Plate, layout: stripSchemas.Strip): strip.Frame =>
-  svg.range(0, sea.sweep * REST, 1 / 30).map(strip.sweeping(sea, spec, layout)).at(-1)!
+function resting(sea: stripSchemas.Sea, spec: schemas.Plate, layout: stripSchemas.Strip): strip.Frame {
+  const held  = strip.readings(sea)
+  const times = svg.range(0, sea.sweep * REST, 1 / 30)
+  const was   = times.slice(0, -1).reduce((stood, time) => strip.advance(held, time, stood, sea), 0)
+  return strip.frameAt(held, times.at(-1)!, was, sea, spec, layout)
+}
 
 function standing(
   pin             : strip.Frame['pins'][number],

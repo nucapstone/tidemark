@@ -75,7 +75,7 @@ export function driving(
   const clock  = useRafFn(({ timestamp }) => {
     roll = timestamp / spec.period
     write(travel, roll)
-  }, { immediate: false, window: view })
+  }, { fpsLimit: spec.fps, immediate: false, window: view })
 
   return {
     start: () => {

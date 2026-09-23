@@ -44,6 +44,13 @@ describe('the water at the foot of the splash', () => {
     expect(scrolling(listen)).toBe(started)
   })
 
+  test('writes each frame straight onto the lines it rendered', async () => {
+    const { frames, paths } = await water()
+    const rested            = paths.map(one => one.attributes('d'))
+    for (const time of [6_000, 6_050]) frames.mock.calls.slice().forEach(([run]) => run(time))
+    expect(paths.every((one, index) => one.attributes('d') !== rested[index])).toBe(true)
+  })
+
   test('lets the clock and the scroll go once the page is left', async () => {
     const { cancel, drawn, unlisten } = await water()
     drawn.unmount()
