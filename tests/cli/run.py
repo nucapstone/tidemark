@@ -14,7 +14,7 @@ from tidemark.storage.cache  import Store
 
 def test_a_config_flag_reaches_the_graph(data: Store):
     """
-    Asserts that `--config.radius-m`, which cyclopts renders from the
+    Asserts that `--radius-m`, which cyclopts renders flat from the
     `radius_m` field, sets the value on the settings `tidemark run` builds
     its graph with.
     """
@@ -32,7 +32,7 @@ def test_a_config_flag_reaches_the_graph(data: Store):
             received.append(self.config)
 
     with patch("tidemark.cli.run.Graph", Recording):
-        assert invoke("run", "stations", "--config.radius-m", "99").code == 0
+        assert invoke("run", "stations", "--radius-m", "99").code == 0
 
     assert received[0].radius_m == 99
 
@@ -98,3 +98,28 @@ def test_the_default_graph_reads_the_gauge_steps(data: Store):
     fresh clone.
     """
     assert Graph.over().stages == ("tidemark.gauges.steps",)
+
+
+@mark.parametrize(
+    "flag, complaint",
+    [
+        ("--radius-m=-5",               "greater than or equal to 0"),
+        ("--quality-flag=excellent",    "'bad', 'degraded', 'good' or 'suspect'"),
+        ("--collection-short-name=a b", "String should match pattern")
+    ],
+    ids = ["bound", "closed-set", "shape"]
+)
+def test_a_value_a_setting_refuses_is_reported_on_the_command_line(
+    complaint : str,
+    data      : Store,
+    flag      : str
+):
+    """
+    Asserts that a value outside what a field accepts exits nonzero naming
+    what the field refused, so the bound, the closed set, and the shape each
+    field declares reach the command line rather than only the model.
+    """
+    result = invoke("run", flag)
+
+    assert result.code != 0
+    assert complaint in result.reported

@@ -4,7 +4,8 @@ Hamilton has already kept under `.cache/hamilton/`.
 
 The help for `steps` and for `--verbose` sits in each one's annotation
 rather than in the `Args` block below, for the reason `tidemark.cli.logs`
-sets out.
+sets out. The settings take one flag per field rather than one flag of their
+own, so each field's own description is the help cyclopts renders for it.
 """
 
 from cyclopts import Parameter
@@ -20,8 +21,8 @@ def run(
         str,
         Parameter(help="The names of the steps to compute, or none for every step.")
     ],
-    config  : PipelineConfig | None = None,
-    verbose : Verbose               = False
+    config  : Annotated[PipelineConfig | None, Parameter(name="*")] = None,
+    verbose : Verbose = False
 ) -> int | str:
     """
     Computes every analysis step, or only the steps named on the command
@@ -32,9 +33,6 @@ def run(
     a line naming the steps it does declare, and exits 1 without computing
     anything, so a mistyped name is reported rather than raising partway
     through a run.
-
-    Args:
-        config: The settings every step reads.
     """
     listen(verbose)
     graph = Graph.over(config)

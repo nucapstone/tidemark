@@ -4,13 +4,12 @@ declares, and the split between the two kinds of gauge holding over tables
 the schema itself generates.
 """
 
-from copy import deepcopy
+from common.strategies           import drawn
 from hamilton.function_modifiers import cache
-from hypothesis            import given, settings
-from hypothesis.strategies import SearchStrategy
-from pandas                import DataFrame, read_parquet
-from pathlib               import Path
-from pytest                import mark
+from hypothesis import given, settings
+from pandas     import DataFrame, read_parquet
+from pathlib    import Path
+from pytest     import mark
 
 from tidemark.gauges         import steps
 from tidemark.gauges.catalog import Catalog
@@ -40,30 +39,6 @@ def consistent(stations: DataFrame) -> DataFrame:
     stations.loc[~noaa, "coops_id"] = None
 
     return stations
-
-
-def tables(size: int = 3) -> SearchStrategy:
-    """
-    Returns the strategy the property test draws station tables from, built
-    from the schema itself so a column added to the table is generated
-    without the test naming it.
-
-    The check the schema states over the whole frame is dropped first,
-    because pandera has no way to generate for one and falls back to drawing
-    values and discarding the frames that fail, which rejects nearly every
-    draw. `consistent` applies that rule to the drawn table instead.
-
-    The drop lands on a copy, because `to_schema` returns one memoized
-    object to every caller and clearing its checks in place would take the
-    check away from the running code as well.
-
-    Args:
-        size: How many gauges each drawn table holds.
-    """
-    schema        = deepcopy(StationSchema.to_schema())
-    schema.checks = []
-
-    return schema.strategy(size=size)
 
 
 def test_a_kept_result_comes_back_as_the_table_it_was(data: Store):
@@ -163,7 +138,7 @@ def test_the_catalog_step_reads_the_shipped_table():
     assert steps.catalog().stations.equals(Catalog.shipped().stations)
 
 
-@given(stations=tables())
+@given(stations=drawn(StationSchema))
 @settings(deadline=None)
 def test_the_two_kinds_of_gauge_partition_any_table(stations: DataFrame):
     """

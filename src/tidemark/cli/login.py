@@ -4,7 +4,7 @@ login. The `data:login` task runs this command.
 
 Each failure prints one line naming what went wrong and then exits 1, and
 every one of those lines closes on the task that saves a login beside the
-page a free account is registered on, which the command's own help lists.
+page a free account is registered on, which the command's own help names.
 
 `earthaccess` attaches no handler of its own and reports a rejected login
 through `logger.exception` where no exception is being handled, so Python's
@@ -13,6 +13,7 @@ handler of last resort writes that record to standard error with a bare
 records and discards them.
 """
 
+from collections.abc        import Mapping
 from datetime               import UTC, date, datetime, timedelta
 from earthaccess            import Auth, login as authenticate
 from earthaccess.auth       import netrc_path
@@ -28,7 +29,7 @@ from pydantic      import BaseModel, Field, SecretStr
 from requests      import RequestException
 from rich.prompt   import InvalidResponse, Prompt
 from tinynetrc     import Netrc
-from typing        import ClassVar, Self, TYPE_CHECKING
+from typing        import ClassVar, Protocol, Self, TYPE_CHECKING, runtime_checkable
 from unittest.mock import patch
 
 if TYPE_CHECKING:
@@ -66,7 +67,7 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
             "EARTHDATA_USERNAME" : self.username
         }
 
-    def accepted(self) -> Auth:
+    def accepted(self) -> Login:
         """
         Returns the login read back out of the entry this credential wrote,
         once Earthdata has accepted it.
@@ -105,6 +106,11 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
         Logs in through the environment strategy, which reads the variable
         pair that is the only supported way to hand `earthaccess` a username
         and password, since no public call takes one.
+
+        The one `Auth` `earthaccess.login` holds for the process is
+        unauthenticated wherever this runs, because `log_in` reaches the
+        prompt only once every source has declined, so the early return that
+        makes `accepted` build an `Auth` of its own cannot fire here.
 
         `EARTHDATA_TOKEN` is cleared while the pair is set, because
         `Auth._get_credentials` reads a token ahead of a username and
@@ -331,7 +337,7 @@ class Expiry(BaseModel, extra="forbid", use_attribute_docstrings=True):
         )
 
     @classmethod
-    def sourced(cls, auth: Auth) -> Self:
+    def sourced(cls, auth: Login) -> Self:
         """
         Returns the expiry for `auth`, read from the answer Earthdata
         returned beside a token it issued where the login names an account,
@@ -343,13 +349,31 @@ class Expiry(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
         Raises:
             InvalidTokenError: When a token from `EARTHDATA_TOKEN` has
-                               expired, carries no expiry, or does not
-                               decode.
+                               expired, carries no expiry, does not decode,
+                               or carries an expiry no date can be read
+                               from.
         """
         if auth.username:
             return cls.answered(auth.token["expiration_date"])
 
         return cls.claimed(auth.token["access_token"])
+
+
+@runtime_checkable
+class Login(Protocol):
+    """
+    The account and the token `tidemark login` reads off the object
+    `earthaccess.login` returns.
+
+    A protocol declares those two attributes beside the code that reads
+    them, and any object carrying both satisfies it by its shape rather
+    than by what it inherits. The `Auth` class in `earthaccess` carries
+    both, with its token holding `None` until a login supplies one, and the
+    stand-in the tests build carries the same pair.
+    """
+
+    token    : Mapping[str, str] | None
+    username : str | None
 
 
 class Source(StrEnum):
@@ -432,7 +456,8 @@ def log_in() -> int | str:
 
     Raises:
         InvalidTokenError   : When the token has expired, carries no expiry,
-                              or does not decode.
+                              does not decode, or carries an expiry no date
+                              can be read from.
         LoginAttemptFailure : When Earthdata rejects the typed credential at
                               the check, before anything is written.
         Unsaved             : When the entry written for the typed
@@ -440,7 +465,7 @@ def log_in() -> int | str:
     """
     for source in Source:
         try:
-            auth = authenticate(strategy=source)
+            auth: Login = authenticate(strategy=source)
         except LoginStrategyUnavailable:
             continue
         except LoginAttemptFailure as error:
@@ -591,11 +616,12 @@ def report_source() -> int | str:
 
     Raises:
         InvalidTokenError: When the token in `EARTHDATA_TOKEN` has expired,
-                           carries no expiry, or does not decode.
+                           carries no expiry, does not decode, or carries an
+                           expiry no date can be read from.
     """
     for source in Source:
         try:
-            auth = authenticate(strategy=source)
+            auth: Login = authenticate(strategy=source)
         except LoginStrategyUnavailable:
             continue
         except LoginAttemptFailure as error:
