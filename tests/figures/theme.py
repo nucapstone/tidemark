@@ -6,13 +6,16 @@ its lines, markers, axes, and figure carry the chrome the site's drawings
 set.
 """
 
-from importlib.resources      import files
-from matplotlib               import rcParamsDefault, rc_context
-from matplotlib.axes          import Axes
-from matplotlib.colors        import is_color_like, to_rgba
-from matplotlib.font_manager  import FontProperties, findfont, fontManager
+from copy                import copy
+from importlib.resources import files
+from matplotlib          import rcParamsDefault, rc_context
+from matplotlib.axes     import Axes
+from matplotlib.colors   import is_color_like, to_rgba
+from matplotlib.font_manager  import FontProperties, findfont, fontManager, ttfFontProperty
+from matplotlib.ft2font       import FT2Font
 from matplotlib.layout_engine import ConstrainedLayoutEngine
-from pytest import mark
+from pathlib import Path
+from pytest  import MonkeyPatch, mark
 
 from tidemark.figures.theme    import Chrome, Faces, Theme
 from tidemark.identity.schemas import Palette
@@ -123,6 +126,33 @@ def test_each_axis_carries_the_ladder_of_ticks(axes: Axes, axis: str):
         palette.hues["cashmere"],
         palette.neutrals["muted"]
     )
+
+
+def test_a_shipped_face_wins_over_a_copy_the_machine_has_installed(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts the shipped Literata resolves even where the machine lists
+    another copy of the family ahead of it, registering into a copy of
+    matplotlib's list of fonts so the one every other test reads is left
+    alone.
+    """
+    fonts     = files("tidemark.figures") / "fonts"
+    installed = tmp_path / "Literata-Regular.ttf"
+    installed.write_bytes((fonts / "literata" / "Literata-Regular.ttf").read_bytes())
+    manager         = copy(fontManager)
+    manager.ttflist = [ttfFontProperty(FT2Font(str(installed))), *fontManager.ttflist]
+    monkeypatch.setattr("tidemark.figures.theme.fontManager", manager)
+
+    Faces.register.cache_clear()
+    Faces.register()
+    Faces.register.cache_clear()
+
+    found = Path(
+        manager.findfont(FontProperties(family="Literata"), fallback_to_default=False)
+    )
+    assert found == fonts / "literata" / "Literata-Regular.ttf"
 
 
 def test_chrome_names_each_width_for_the_mark_paint_declares_it_on():

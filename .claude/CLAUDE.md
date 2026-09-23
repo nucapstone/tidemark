@@ -328,8 +328,9 @@ Each worktree is the repository:
 ├── uv.lock                       Locked resolution of every dependency
 ├── CITATION.cff                  The citation, its version, authors, and license audited against
 │                                 the manifest's
-├── LICENSE.md                    The MIT License text, which the manifest and the citation name as
-│                                 MIT
+├── LICENSE.md                    The MIT License text, which the citation names as MIT and the
+│                                 manifest's license expression names ahead of the OFL-1.1 the
+│                                 shipped faces carry
 ├── .gitattributes                Marks each lockfile generated so a diff collapses it
 ├── .gitignore                    Every cache, .venv, data/ past .gitkeep, and a !.claude/ negation
 ├── .claude/

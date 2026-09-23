@@ -436,9 +436,11 @@ def parity() -> Iterator[str]:
     that has drifted from its pair, beside every finding `pinned` reports
     about the shape of a version specifier.
 
-    The title of `LICENSE.md` is compared with the manifest's license
-    followed by `License`, which is SPDX's full name for the MIT license the
-    manifest declares.
+    The manifest's license is an expression naming the MIT license the code
+    is under ahead of the SIL Open Font License the shipped faces are under,
+    so the citation file's license is compared with that first term, and the
+    title of `LICENSE.md` with the same term followed by `License`, which is
+    SPDX's full name for the MIT license.
 
     The manifest's `requires-python` is compared with the Python version
     Prose targets, which Prose reads from its own table alone, with the
@@ -476,6 +478,7 @@ def parity() -> Iterator[str]:
     homepage = project["urls"]["Homepage"]
     cited    = parsed("CITATION.cff")
     notice   = read("LICENSE.md")
+    code     = project["license"].partition(" AND ")[0]
     script   = read(".mise/tasks/gha/summarize.py")
     theme    = Theme()
     paint    = read("docs/.vitepress/lib/shared/paint.ts")
@@ -534,9 +537,15 @@ def parity() -> Iterator[str]:
             project["urls"]["Documentation"],
             homepage
         ),
-        *(
-            (f"CITATION.cff {key} ↔ pyproject.toml {key}", cited[key], project[key])
-            for key in ("license", "version")
+        (
+            "CITATION.cff license ↔ pyproject.toml license, its first term",
+            cited["license"],
+            code
+        ),
+        (
+            "CITATION.cff version ↔ pyproject.toml version",
+            cited["version"],
+            project["version"]
         ),
         (
             "CITATION.cff repository-code ↔ pyproject.toml Repository",
@@ -552,9 +561,9 @@ def parity() -> Iterator[str]:
             [author["name"] for author in project["authors"]]
         ),
         (
-            "LICENSE.md title ↔ pyproject.toml license",
+            "LICENSE.md title ↔ pyproject.toml license, its first term",
             notice.partition("\n")[0],
-            f"{project['license']} License"
+            f"{code} License"
         ),
         (
             "LICENSE.md copyright holders ↔ pyproject.toml authors",

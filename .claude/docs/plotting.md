@@ -39,7 +39,7 @@ with chart.drawn() as (_, ax):
 
 seaborn reads the same rcParams, and its `color_palette()` called with no argument returns the current matplotlib cycle, so a seaborn call inside the block takes the series with no `sns.set_palette`.
 
-The three faces ship with the package under `src/tidemark/figures/fonts/`, one directory per family holding its Regular file beside the SIL Open Font License it is published under, taken from the [Young Serif](https://github.com/noirblancrouge/YoungSerif), [Literata](https://github.com/googlefonts/literata), and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) projects. Building the theme registers them with matplotlib through `Faces.register`, so a chart renders in the same faces on every machine whatever it has installed, and a re-render reproduces the committed figure.
+The three faces ship with the package under `src/tidemark/figures/fonts/`, one directory per family holding its Regular file beside the SIL Open Font License it is published under, Young Serif as [Google Fonts](https://fonts.google.com/specimen/Young+Serif) builds it, Literata from the release files of its [project](https://github.com/googlefonts/literata), and JetBrains Mono from the font files of its [project](https://github.com/JetBrains/JetBrainsMono). Building the theme registers them with matplotlib through `Faces.register`, ahead of any copy of the same family the machine has installed, so a chart renders in the same faces on every machine whatever it has installed, and a re-render reproduces the committed figure.
 
 ### No `sns.set_style` or `sns.set_theme`
 

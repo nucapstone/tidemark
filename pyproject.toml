@@ -26,7 +26,8 @@ dependencies    = [
     "tinynetrc"
 ]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
-license         = "MIT"
+license         = "MIT AND OFL-1.1"
+license-files   = ["LICENSE.md", "src/tidemark/figures/fonts/*/OFL.txt"]
 name            = "tidemark"
 readme          = ".github/README.md"
 requires-python = ">=3.14"

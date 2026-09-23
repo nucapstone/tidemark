@@ -63,11 +63,17 @@ class Faces:
     def register():
         """
         Adds each face under `fonts/` to matplotlib's list of fonts, once
-        per process, so a chart finds every family by name whatever the
-        machine has installed.
+        per process, then moves them ahead of every font the machine has
+        installed, since matplotlib takes the first of two faces that match
+        a family equally well. A chart therefore draws in the shipped face
+        even where the machine carries another copy of the same family.
         """
-        for path in sorted((files("tidemark.figures") / "fonts").glob("*/*.ttf")):
+        shipped = {str(path) for path in (files("tidemark.figures") / "fonts").glob(
+            "*/*.ttf"
+        )}
+        for path in sorted(shipped):
             fontManager.addfont(path)
+        fontManager.ttflist.sort(key=lambda entry: entry.fname not in shipped)
 
 
 @dataclass(frozen=True)
