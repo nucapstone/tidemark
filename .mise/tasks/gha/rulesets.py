@@ -26,6 +26,14 @@ from subprocess import check_output, run
 from tomllib    import loads as from_toml
 
 
+def api(method: str, path: str, body: dict | None = None) -> str:
+    """
+    Sends `method` to `path` under the repository `gh` resolves, sending
+    `body` as JSON on stdin when given, and returns its stdout.
+    """
+    return gh("api", f"repos/{{owner}}/{{repo}}{path}", "-X", method, body=body)
+
+
 def gh(*args: str, body: dict | None = None) -> str:
     """
     Runs `gh` with `args`, sending `body` as JSON on stdin when given, and
@@ -50,16 +58,10 @@ if __name__ == "__main__":
         ruleset = from_json(path.read_text(encoding="utf-8"))
 
         if (existing := live.get(ruleset["name"])) is not None:
-            gh(
-                "api",
-                f"repos/{{owner}}/{{repo}}/rulesets/{existing}",
-                "-X",
-                "PUT",
-                body = ruleset
-            )
+            api("PUT", f"/rulesets/{existing}", ruleset)
             print(f"updated {ruleset['name']!r} from {path}")
         else:
-            gh("api", "repos/{owner}/{repo}/rulesets", "-X", "POST", body=ruleset)
+            api("POST", "/rulesets", ruleset)
             print(f"created {ruleset['name']!r} from {path}")
 
     gh(
@@ -71,40 +73,36 @@ if __name__ == "__main__":
         "--enable-squash-merge",
         f"--homepage={manifest['project']['urls']['Homepage']}"
     )
-    gh(
-        "api",
-        "repos/{owner}/{repo}",
-        "-X",
-        "PATCH",
+    api(
         body = {
             "allow_update_branch"         : True,
             "squash_merge_commit_message" : "PR_BODY",
             "squash_merge_commit_title"   : "PR_TITLE"
-        }
+        },
+        method = "PATCH",
+        path   = ""
     )
-    gh(
-        "api",
-        "repos/{owner}/{repo}/actions/permissions",
-        "-X",
-        "PUT",
-        body = {"allowed_actions": "all", "enabled": True, "sha_pinning_required": True}
+    api(
+        body = {
+            "allowed_actions"      : "all",
+            "enabled"              : True,
+            "sha_pinning_required" : True
+        },
+        method = "PUT",
+        path   = "/actions/permissions"
     )
-    gh(
-        "api",
-        "repos/{owner}/{repo}/actions/permissions/workflow",
-        "-X",
-        "PUT",
+    api(
         body = {
             "can_approve_pull_request_reviews" : False,
             "default_workflow_permissions"     : "read"
-        }
+        },
+        method = "PUT",
+        path   = "/actions/permissions/workflow"
     )
     pages = run(["gh", "api", "repos/{owner}/{repo}/pages"], capture_output=True)
-    gh(
-        "api",
-        "repos/{owner}/{repo}/pages",
-        "-X",
-        "PUT" if pages.returncode == 0 else "POST",
-        body = {"build_type": "workflow"}
+    api(
+        body   = {"build_type": "workflow"},
+        method = "PUT" if pages.returncode == 0 else "POST",
+        path   = "/pages"
     )
     print("merge, homepage, Actions, and Pages settings applied")

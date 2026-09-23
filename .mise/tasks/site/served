@@ -5,16 +5,15 @@
 #MISE dir         = "docs"
 
 node --input-type=module <<'NODE'
-import { readdirSync, readFileSync } from "node:fs"
-import { join }                      from "node:path"
+import { readFileSync } from "node:fs"
+import { globSync }     from "tinyglobby"
 
-import { attributeOf, elementsIn, marksIn, nested } from "./.vitepress/tests/common/markup.ts"
-import { classesIn, declaredFor }                   from "./.vitepress/tests/common/sheet.ts"
+import { PLATE_MARK, SLOTS }                             from "./.vitepress/lib/shared/paint.ts"
+import { elementsIn, figured, marksIn, nested, stylesIn } from "./.vitepress/tests/common/markup.ts"
+import { classesIn, declaredFor, schemedIn }             from "./.vitepress/tests/common/sheet.ts"
 
-const dist  = ".vitepress/dist"
-const under = (suffix) => readdirSync(dist, { recursive: true, withFileTypes: true })
-  .filter((entry) => entry.isFile() && entry.name.endsWith(suffix))
-  .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"))
+const under = (suffix) => globSync(`**/*${suffix}`, { absolute: true, cwd: ".vitepress/dist" })
+  .map((file) => readFileSync(file, "utf8"))
 
 const sheet = under(".css").join("")
 const pages = under(".html")
@@ -24,22 +23,28 @@ const carried = new Set(
   pages.flatMap((page) => [...marksIn(page)]).filter((name) => name.startsWith("tr-"))
 )
 
-const imaged = (page) => elementsIn(page).some((one) =>
-  one.node.tag === "img" && (attributeOf(one.node, "src") ?? "").includes("figures/"))
-
-const faults = []
-const loose  = [...carried].filter((name) => !painted.has(name)).toSorted()
+const dark    = declaredFor(sheet, "dark", "tr")
+const faults  = []
+const loose   = [...carried].filter((name) => !painted.has(name)).toSorted()
+const unset   = SLOTS.map((slot) => `--tr-${slot}`).filter((token) => !Object.hasOwn(dark, token))
+const queried = new Set(
+  [sheet, ...pages.flatMap(stylesIn)].flatMap((css) => [...schemedIn(css)])
+    .filter((name) => name === "tr" || name.startsWith("tr-"))
+)
 
 if (loose.length > 0) {
   faults.push("the sheet paints no rule for " + loose.join(", "))
 }
-if (Object.keys(declaredFor(sheet, "dark", "tr")).length === 0) {
-  faults.push("the sheet paints no mark under the dark class, so a drawing follows the desktop scheme")
+if (unset.length > 0) {
+  faults.push("the dark class sets no " + unset.join(", ") + ", so a drawing keeps the light values")
 }
-if (pages.some(imaged)) {
+if (queried.size > 0) {
+  faults.push("a scheme query paints " + [...queried].join(", ") + ", which follows the desktop scheme")
+}
+if (pages.some((page) => elementsIn(page).some(figured))) {
   faults.push("a page reaches a drawing through an image, which reads the desktop scheme")
 }
-if (!pages.some((page) => nested(page, "vp-doc", "tr-plate"))) {
+if (!pages.some((page) => nested(page, "vp-doc", PLATE_MARK))) {
   faults.push("no page carries a drawing inside the prose container the sheet sizes it under")
 }
 

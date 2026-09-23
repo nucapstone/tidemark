@@ -2,10 +2,6 @@ name        : 🌊 Warm
 run-name    : 🌊 Warm · ${{ github.ref_name }}
 permissions : { contents: read }
 
-env:
-  REF : ${{ github.ref_name }}
-  SHA : ${{ github.sha }}
-
 on:
   push:
     branches : [main]
@@ -94,4 +90,4 @@ jobs:
 
       - name : Summarize and gate
         env  : { NEEDS: "${{ toJSON(needs) }}" }
-        run  : mise run gha:summarize warm
+        run  : mise run gha:summarize

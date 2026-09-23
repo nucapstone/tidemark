@@ -2,10 +2,6 @@ name        : 🌊 Pages
 run-name    : 🌊 Pages · ${{ github.ref_name }}
 permissions : { contents: read }
 
-env:
-  REF : ${{ github.ref_name }}
-  SHA : ${{ github.sha }}
-
 on:
   push:
     branches : [main]
@@ -76,4 +72,4 @@ jobs:
 
       - name : Summarize and gate
         env  : { NEEDS: "${{ toJSON(needs) }}" }
-        run  : mise run gha:summarize pages
+        run  : mise run gha:summarize
