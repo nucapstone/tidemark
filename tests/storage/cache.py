@@ -1,15 +1,17 @@
 """
 Pins the `data/` layout and the manifest contract, covering where each
 source's directory resolves from any working directory, when `prepare`
-empties a fetched directory, and what `clean` leaves in place.
+empties a fetched directory, which request values it refuses, and what
+`clean` leaves in place.
 """
 
 from datetime              import date
 from hypothesis            import example, given
 from hypothesis.strategies import dictionaries, text
 from json    import loads as from_json
+from pandas  import Timestamp
 from pathlib import Path
-from pytest  import Config, TempPathFactory, mark
+from pytest  import Config, TempPathFactory, mark, param, raises
 
 from tidemark.storage.cache import Source, Store
 
@@ -87,19 +89,69 @@ def test_prepare_keeps_files_for_a_reordered_request(data: Store, tmp_path: Path
     assert (tmp_path / "pass.nc").exists()
 
 
+@mark.parametrize(
+    "value",
+    [
+        param({"ssh_karin", "ssha_karin"}, id="set"),
+        param(frozenset({"ssh_karin", "ssha_karin"}), id="frozenset"),
+        param(object(), id="object")
+    ]
+)
+def test_prepare_refuses_a_value_json_has_no_type_for(
+    data     : Store,
+    tmp_path : Path,
+    value    : object
+):
+    """
+    Asserts that `prepare` raises an error naming the field that holds a
+    value JSON has no type for, leaving the files an earlier request wrote
+    in place.
+    """
+    data.prepare(tmp_path, {"station": "8418150"})
+    (tmp_path / "pass.nc").touch()
+
+    with raises(TypeError, match="dict item 'variables'"):
+        data.prepare(tmp_path, {"station": "8418150", "variables": value})
+
+    assert (tmp_path / "pass.nc").exists()
+
+
+def test_prepare_refuses_a_set_nested_in_the_request(data: Store, tmp_path: Path):
+    """
+    Asserts that `prepare` refuses a `set` nested inside the request,
+    naming the top-level field that holds it, and creates no directory for a
+    request it refuses.
+    """
+    directory = tmp_path / "swot"
+
+    with raises(TypeError, match="dict item 'subset'"):
+        data.prepare(
+            directory,
+            {"subset": {"variables": ["ssh_karin", {"ssha_karin"}]}}
+        )
+
+    assert not directory.exists()
+
+
 def test_prepare_writes_the_request_as_the_manifest(data: Store, tmp_path: Path):
     """
     Asserts that `prepare` creates the directory with its parents and writes
-    the request as JSON, a tuple as a list and a date as its `str`.
+    the request as JSON, a tuple as a list and a date or a timestamp as
+    its `str`.
     """
     directory = tmp_path / "swot" / "SWOT_L2_LR_SSH_EXPERT_D"
     data.prepare(
         directory,
-        {"box": (-71.2, 43.0, -66.8, 45.2), "start": date(2024, 1, 1)}
+        {
+            "box"   : (-71.2, 43.0, -66.8, 45.2),
+            "start" : date(2024, 1, 1),
+            "stop"  : Timestamp("2024-02-01", tz="UTC")
+        }
     )
 
     assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
         "start" : "2024-01-01",
+        "stop"  : "2024-02-01 00:00:00+00:00",
         "box"   : [-71.2, 43.0, -66.8, 45.2]
     }
 

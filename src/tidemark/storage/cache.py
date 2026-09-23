@@ -6,6 +6,7 @@ directory first. `tidemark clean`, which the `data:clean` task runs, removes
 everything under `data/` except the stakeholder's files.
 """
 
+from datetime           import date
 from enum               import StrEnum, auto
 from importlib.metadata import distribution
 from json               import dumps as to_json
@@ -86,13 +87,15 @@ class Store(BaseModel, extra="forbid"):
             directory : A fetched directory under `data/`, such as a
                         collection's directory beneath the SWOT directory.
             request   : The parameters the fetch sends, each value a JSON
-                        type or a value written as its `str`, such as a
-                        `pd.Timestamp`, and never a `set`, whose `str`
-                        orders its items differently from one run to the
-                        next.
+                        type or a date, which `to_text` writes as its `str`.
+
+        Raises:
+            TypeError: When `request` holds a `set` or another value that
+                       is neither a JSON type nor a date, before anything in
+                       `directory` is removed.
         """
         manifest = directory / "manifest.json"
-        record   = to_json(request, default=str, indent=2, sort_keys=True)
+        record   = to_json(request, default=to_text, indent=2, sort_keys=True)
 
         if manifest.is_file() and manifest.read_text(encoding="utf-8") == record:
             return
@@ -109,3 +112,23 @@ class Store(BaseModel, extra="forbid"):
         every directory below resolve the same from any working directory.
         """
         return Path.from_uri(distribution("tidemark").origin.url)
+
+
+def to_text(value: object) -> str:
+    """
+    Returns the text a manifest records for `value`, a `date` or one of its
+    subclasses `datetime` and `pd.Timestamp`, and raises `TypeError` for any
+    other value JSON has no type for.
+
+    A `set` is one such value, because Python salts the hash of a string
+    with a random value in each process, so a set of strings prints its
+    items in a different order from one run to the next. `json.dumps` calls
+    this for every value it cannot write itself, and on Python 3.14 it adds
+    a note to the error naming the field that holds the value.
+    """
+    if isinstance(value, date):
+        return str(value)
+    raise TypeError(
+        f"a manifest records JSON values and dates alone, not a value of "
+        f"type {type(value).__name__}"
+    )
