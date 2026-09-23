@@ -55,8 +55,8 @@ The most common lint finding is `inlinable-bindings`, which no skip marker reach
 
 The formatter moves code as well as reshaping it, and a move produces a diff that reads as a deliberate restructuring when none was intended.
 
-- A module-level function moves to the end of the file once one of its parameters is annotated with a class that same module declares, so changing a signature to take a local record lifts the function out of the alphabetical run its neighbors keep. Verified by moving such a function back into position and running `mise format`, which sent it to the end again, whereas reverting the annotation held it in place
-- A record's fields are reordered, the ones whose line carries no assignment first and each group alphabetically, while their attribute docstrings stay where they sat, so each field ends up carrying the sentence written for whichever field moved into its place. Verified on a four-field record where `zebra`, `beta = "x"`, `mid`, and `alpha = 1` came back as `mid`, `zebra`, `alpha`, `beta` with all four docstrings left behind. A constraint inlined onto a field sorts with the assigned group on the strength of the `=` alone, even where the field stays required
+- A module-level function moves to the end of the file once one of its parameters is annotated with a class that same module declares, so changing a signature to take a local record moves the function out of the alphabetical position its neighbors hold. The same function without that annotation stays where it sat
+- A record's fields are reordered, the ones whose line carries no assignment first and each group alphabetically, while their attribute docstrings stay where they sat, so each field ends up carrying the sentence written for whichever field moved into its place. A record written as `zebra`, `beta = "x"`, `mid`, and `alpha = 1` comes back as `mid`, `zebra`, `alpha`, `beta` with all four docstrings left where they sat. A constraint inlined onto a field sorts with the assigned group because of the `=` alone, even where the field stays required
 
 So a definition in a new position is checked against an annotation change before any intent is read into it. What the field reorder does to a record's published descriptions, and what to do about it, sits under Descriptions Are Written Once below.
 
@@ -65,7 +65,7 @@ So a definition in a new position is checked against an annotation change before
 | **Key** | **Value** | **Effect** |
 |---|---|---|
 | `[tool.prose].target-version` | `"3.14"` | The version-gated rewrites (*`modernize-annotations`, `prefer-fstring`, `prune-inert-imports`*) run rather than sit idle |
-| `[tool.prose.imports].first-party` | `["drafts", "hooks", "tidemark"]` | An import from the package's own modules, or from the two flat packages under `.claude/`, lands in the local-package group beneath the external `from` imports |
+| `[tool.prose.imports].first-party` | `["drafts", "hooks", "tidemark"]` | An import from the package's own modules, or from the flat packages under `.claude/`, lands in the local-package group beneath the external `from` imports |
 
 Everything else runs at its default, including the 88-character code budget and the 76-character docstring-prose budget. Before adding an entry, measure what the default does to the file with a diff, since most of what looks like it needs an override turns out to be harmless or advisory-only.
 

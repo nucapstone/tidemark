@@ -12,7 +12,7 @@ A label is one sea-and-tide emoji, a one-word name, a hex distinct from every ex
 | Name | One lowercase word naming the domain a change lives in, so a change is labeled by where it lands rather than by what kind of change it is, the exceptions being `🦞 bug`, which names a kind, and `🐟 classroom`, which names the course as the reason for the work |
 | Hex | Six lowercase hex digits from the palette at `.claude/docs/visual-identity.md`, assigned in expected-use order and matched to the colors inside the emoji per its Label Colors section, distinct from every hex already in the registry |
 | Description | One line naming what the label covers, in the voice of the rest, ending without a period |
-| Category | Exactly one release-notes category in `.github/release.yml`, joined in the same change, because the `🦈 Audit` row fails when a category names an undeclared label, when a registry label sits in no category or in two, when a row leaves out a key or carries an extra one, when a color is malformed, or when a name or a color is shared |
+| Category | Exactly one release-notes category in `.github/release.yml`, joined in the same change, because the `🦈 Audit` row fails on any disagreement between the registry and the categories, on a malformed or shared color, and on a row whose keys are wrong, per `ci.md` → The Audit Row's Checks |
 
 - The categories sit in priority order, so a pull request with two labels files under the earlier category and one with none files under *Other*
 - The set stays granular enough that a teammate can filter the tracker by role and the weekly notes sort a week's work legibly, and no larger, so a new label earns its place only where an existing one would absorb work that reads as a different domain

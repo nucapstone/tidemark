@@ -322,6 +322,22 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             id = "parity-build-constraint-range"
         ),
         param(
+            "parity",
+            "pyproject.toml",
+            r'"hatchling==',
+            '"hatchling>=',
+            "no build-system requirement pins hatchling exactly",
+            id = "parity-hatchling-range"
+        ),
+        param(
+            "parity",
+            ".github/workflows/site.yml",
+            r"actions/checkout@\w+",
+            "actions/checkout@0000000000000000000000000000000000000000",
+            "actions/checkout in .github/workflows/ci.yml",
+            id = "parity-action-pin"
+        ),
+        param(
             "provisions",
             ".github/workflows/pages.yml",
             r"with : \{ caches: bun \}",

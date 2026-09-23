@@ -6,8 +6,8 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 
 | **Workflow** | **Fires On** | **Jobs** |
 |---|---|---|
-| `🌊 CI` (*`ci.yml`*) | A pull request touching anything outside the four directories only the site reads, and `workflow_dispatch` | *One `check` matrix holding `🪝 Lockfile`, `🦈 Audit`, `🪻 Prose`, and `🤿 Suite`, then the `⚓ All Clear` gate* |
-| `🌊 Site` (*`site.yml`*) | A pull request touching `docs/`, the site's tasks or workflow, or the pins a build reads, and `workflow_dispatch` | *One `check` matrix holding the six site rows, then its own `⚓ All Clear` gate* |
+| `🌊 CI` (*`ci.yml`*) | A pull request touching anything outside the directories only the site reads, and `workflow_dispatch` | *One `check` matrix holding `🪝 Lockfile`, `🦈 Audit`, `🪻 Prose`, and `🤿 Suite`, then the `⚓ All Clear` gate* |
+| `🌊 Site` (*`site.yml`*) | A pull request touching `docs/`, the site's tasks or workflow, or the pins a build reads, and `workflow_dispatch` | *One `check` matrix holding the site rows, then its own `⚓ All Clear` gate* |
 | `🌊 Draft` (*`draft.yml`*) | Every push to `main`, and `workflow_dispatch` | *One `🌊 Draft` job that creates, refreshes, or denies the draft release, then the `⚓ All Clear` gate that renders the step summary* |
 | `🌊 Pages` (*`pages.yml`*) | A push to `main`, and `workflow_dispatch` | *A `🌊 Build` job that runs the suite under coverage, writes the total into `docs/public/`, and renders the site with VitePress, a `🌊 Pages` job that deploys the result, then the `⚓ All Clear` gate* |
 | `🌊 Warm` (*`warm.yml`*) | A push to `main` touching the composite action, the workflow itself, the mise pins and their lockfile, or `docs/bun.lock`, which are the files a cache key is built from, and `workflow_dispatch` | *A `🦪 Sweep` job that installs every tool and the site's packages so the full tool archive and Bun's cache are saved, a `🎒 Package Kit` and a `🎒 Site Kit` job that each install one tool subset and save its archive, a `🧹 Prune` job that holds `actions: write` and deletes the replaced entries, then the `⚓ All Clear` gate that renders the step summary* |
@@ -69,7 +69,7 @@ Each pull-request workflow ends on a gate job named `⚓ All Clear` that runs `i
 - The gate provisions the toolchain through the composite action and then runs `mise run gha:summarize ci`, because `summarize.py` renders its template through jinja2, which it declares in its own inline script metadata and reaches through the `uv run --exact --locked --script` shebang rather than on the runner's interpreter, with `summarize.py.lock` beside it holding the version and hash of jinja2 and of the one package jinja2 depends on
 - The `ci` subcommand reads the whole `check` matrix as one result, so any failed row fails the gate, and the `draft` subcommand names which of the created, refreshed, and denied paths the cut took and exits nonzero on the denied path and on a run that reached none of them
 - The `🦈 Audit` row confirms that the context the ruleset requires is the name of a gate job some workflow carries, so renaming the gate fails the pull request before it can strand the ruleset
-- A required check whose workflow a filter skipped stays pending and blocks the merge, which is why `ci.yml` and `site.yml` name their gate alike and why `ci.yml`'s filter excludes only paths `site.yml` claims, so every pull request fires one of the two
+- A required check whose workflow a filter skipped stays pending and blocks the merge, which is why `ci.yml` and `site.yml` name their gate alike, with the filter overlap that keeps every pull request firing one of the two set out under Workflows Skip With Their Paths below
 
 ## Workflows Skip With Their Paths
 
@@ -77,8 +77,8 @@ A pull request that touches only the site's content starts no `🌊 CI` run, and
 
 | **Piece** | **What It Does** |
 |---|---|
-| `ci.yml`'s filter | Takes `'**'` and excludes the four directories only the site reads, so a change anywhere else fires it |
-| `site.yml`'s filter | Names `docs/**`, the site's own tasks and workflow, the provisioning action, the tool pins a build reads, and the two Markdown files lychee checks |
+| `ci.yml`'s filter | Takes `'**'` and excludes the directories only the site reads, so a change anywhere else fires it |
+| `site.yml`'s filter | Names `docs/**`, the site's own tasks and workflow, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
 | The shared gate name | Both workflows end on a job named `⚓ All Clear`, so the ruleset requires one check and whichever workflow ran reports it |
 
 - The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, and `docs/package.json`, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason

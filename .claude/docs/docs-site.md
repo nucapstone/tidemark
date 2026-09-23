@@ -4,7 +4,7 @@ The repository's `docs/` folder is the public-facing site, and the class guidanc
 
 | **Path** | **Holds** |
 |---|---|
-| `docs/pages/index.md` | The front page, bare Markdown that reads whole on GitHub, which the site lays out as its home page with a hero and three story cards set from `lib/config/front-page.ts` |
+| `docs/pages/index.md` | The front page, bare Markdown that reads whole on GitHub, which the site lays out as its home page with a hero and the story cards set from `lib/config/front-page.ts` |
 | `docs/pages/<section>/` | One directory per section the registry in `docs/.vitepress/lib/shared/registries.ts` declares, opening on an `index.md` overview, where the navigation bar and the sidebar both derive from that registry and each sidebar entry reads its label from the page's first heading |
 | `docs/pages/background/network.md` | Why a low-cost gauge's reading is unusable until its sensor's elevation has been surveyed, what that survey achieves, and what a satellite could change, drawn from the published account of Maine's network |
 | `docs/pages/sources/stations.md` | Where each part of the station catalog comes from, which service publishes it, the notices a rebuild reports, and what the table leaves open |
@@ -74,11 +74,11 @@ The theme under `docs/.vitepress/theme/` extends the default theme and replaces 
 | `lib/shared/palette.ts` | Imports that file and returns the palette as CSS custom properties named `--tm-<name>`, computing no color of its own, while `tests/shared/palette.test.ts` holds each ramp step's color to its recorded mix through culori's oklch interpolation |
 | `lib/config/stylesheets.ts` | Serves each generated stylesheet as a virtual module, the palette as `virtual:tidemark-palette.css` and the recorder's marks and motion as `virtual:tidemark-recorder.css`, so both join the hashed stylesheet rather than repeating in every page's head |
 | `theme/styles/tokens.css` | Sets the default theme's own `--vp-*` variables from the palette under both color schemes, which is the whole of the theming, since the default theme reads every color and face from those variables |
-| `theme/styles/base.css` | Sets headings in the display face at its one weight, because the default theme sets them at 600 and the browser would otherwise synthesize a bold the face does not have, and moves a code block's language label to its far corner in the mono face, since the default theme leaves it in the body face, which is a serif here, and spans a table across its container at 768px and up, since the default theme lays a table out as a block whose rows shrink to their own content and leave it short of a wide column, whereas below that width the default's contained scroll is what keeps a phone from scrolling the whole page sideways |
-| `theme/index.ts` | Imports `vitepress/theme-without-fonts`, so the default theme's Inter files never ship, then the three faces from their Fontsource packages, and fills the `nav-bar-title-before` slot with `docs/assets/title.svg` under `alt="tidemark"` and the `home-hero-image` slot with `docs/assets/logo.svg` under an empty `alt`, since the monogram beside the hero is decoration |
+| `theme/styles/base.css` | Sets headings in the display face at its one weight, because the default theme sets them at 600 and the browser would otherwise synthesize a bold the face does not have, and moves a code block's language label to its far corner in the mono face, since the default theme leaves it in the body face, which is a serif here, and spans a table across its container, since the default theme lays a table out as a block whose columns size to their own content and leave it short of a wide column, whereas under 640px the default's contained scroll is what keeps a phone from scrolling the whole page sideways |
+| `theme/index.ts` | Imports `vitepress/theme-without-fonts`, so the default theme's Inter files never ship, then each face from its Fontsource package, and fills the `nav-bar-title-before` slot with `docs/assets/title.svg` under `alt="tidemark"` and the `home-hero-image` slot with `docs/assets/logo.svg` under an empty `alt`, since the monogram beside the hero is decoration |
 
 - A ramp step is never written into a stylesheet as a literal `color-mix` toward black, because the build's CSS minifier folds that form into a different color than a browser computes, whereas a mix that carries a `var()` argument passes through untouched, so an alpha wash stays in CSS and a ramp step comes from the palette module
-- The two faces a page sets above the fold are preloaded through `transformHead`, which receives each asset already hashed and prefixed with the base path
+- The faces a page sets above the fold are preloaded through `transformHead`, which receives each asset already hashed and prefixed with the base path
 - Body-size text that reads `--vp-c-brand-1` takes Toronto on the light ground and Toronto Mid on the dark one, per `.claude/docs/visual-identity.md` → Brand Ramp, and `tests/shared/palette.test.ts` holds each pairing at the AA ratio
 - A Vue component lands only with a page that needs it, since each one enters the coverage the `🥽 Vitest` row measures
 
@@ -86,7 +86,7 @@ The theme under `docs/.vitepress/theme/` extends the default theme and replaces 
 
 - A page is published prose and takes the full conventions at `.claude/docs/writing-style.md`, with title-case headings per `.claude/docs/writing-style.md` → Headings, and those headings carry no emoji, unlike the README's
 - A page runs substantive prose under short headings, reaching for a table only where the content is a genuine lookup a reader compares row by row, a numbered list for a procedure, and a bullet list for an enumeration, and it states no fact twice in different words
-- A table spans the column it sits in, which the theme gives it by laying every table out as a block, so no column is sized to its own content and two tables on one page line up with each other. A two-row pairing is bullets rather than a table, per `writing-style.md` → Tables
+- A table spans the column it sits in, which the theme gives it by laying every table out as a table at full width instead of the default's content-sized block, so no column is sized to its own content and two tables on one page line up with each other. A two-row pairing is bullets rather than a table, per `writing-style.md` → Tables
 - A page addresses two readers at once, the stakeholder who wants the finding and a general reader who wants the story, so it opens on what the result means before it names the product, the datum, or the statistic that produced it
 - The sentence before an embedded figure names the task that regenerates it, so a reader can go from the picture to the command in one line, and a page never carries a result the repository cannot reproduce from a fresh clone
 - A page answers questions about *Tidemark* alone, never teaching SWOT processing, geodesy, or the Python stack in general, so it names the product *Tidemark* reads, the correction it applies, and the reference it moves heights onto, and links the canonical documentation for anything a reader would learn from that documentation rather than from here
@@ -103,8 +103,4 @@ A claim resting on published research cites the study with a Markdown footnote, 
 
 ## Structure Before Labels
 
-Where a page distinguishes two states (*a gauge the comparison covers from one it skips, a pass that matched from one that did not*), reach for structural separation first.
-
-Reach for two sections, two lists, or two columns before a chip, a badge, or a new vocabulary word.
-
-An invented lexicon forces every reader to learn it before reading the page, whereas grouping carries the signal with no vocabulary load.
+Where a page distinguishes two states (*a gauge the comparison covers from one it skips, a pass that matched from one that did not*), reach for two sections, two lists, or two columns before a chip, a badge, or a new vocabulary word, since an invented lexicon forces every reader to learn it before reading the page whereas grouping carries the signal with no vocabulary load.

@@ -58,9 +58,8 @@ from collections        import defaultdict
 from collections.abc    import Collection, Iterable, Iterator, Sequence
 from functools          import cache
 from importlib.metadata import version
-from itertools          import filterfalse
 from json               import loads as from_json
-from more_itertools     import always_iterable, duplicates_everseen
+from more_itertools     import always_iterable, duplicates_everseen, partition
 from packaging          import requirements
 from pathlib            import Path
 from pydantic           import BaseModel, BeforeValidator, Field, ValidationError
@@ -69,7 +68,7 @@ from subprocess         import run
 from tomllib            import loads as from_toml
 from typing             import Annotated
 from urllib.parse       import urljoin
-from yaml               import AnchorToken, safe_dump, safe_load, scan
+from yaml               import AnchorToken, safe_load, scan
 
 type Hex = Annotated[str, Field(pattern=r"^[0-9a-f]{6}$")]
 
@@ -151,14 +150,11 @@ def exact(pin: requirements.Requirement) -> bool:
 
 def extract(message: str, pattern: str, text: str) -> str:
     """
-    Returns the first capture of `pattern` in `text`, or prints an
-    annotation naming `message` and returns an empty string when nothing
-    matches.
+    Returns the first capture of `pattern` in `text`, or `message` where
+    nothing matches, so the pair this feeds reports the miss by value rather
+    than comparing two empty strings and finding them equal.
     """
-    if match := search(pattern, text):
-        return match[1]
-    print(annotation(message))
-    return ""
+    return match[1] if (match := search(pattern, text)) else message
 
 
 def gate() -> Iterator[str]:
@@ -186,11 +182,12 @@ def gate() -> Iterator[str]:
     }
     gates = {closing.name for closing in closings.values() if closing.name}
 
-    for path, jobs in flows.items():
-        if (closing := closings.get(path)) is None:
-            yield annotation("the workflow ends on no gate job", file=path)
-            continue
+    # Sorted because `Path` hashing is seeded per run, so a bare set difference
+    # would order the audit's findings differently between runs.
+    for path in sorted(flows.keys() - closings.keys()):
+        yield annotation("the workflow ends on no gate job", file=path)
 
+    for path, closing in closings.items():
         if not closing.name:
             yield annotation(
                 file    = path,
@@ -198,7 +195,7 @@ def gate() -> Iterator[str]:
                 "publishes cannot be matched against the ruleset"
             )
 
-        if unwatched := jobs.keys() - closing.needs - {"gate"}:
+        if unwatched := flows[path].keys() - closing.needs - {"gate"}:
             yield annotation(
                 file    = path,
                 message = f"the gate job does not wait for {serial(sorted(unwatched))}"
@@ -227,9 +224,8 @@ def kits() -> Iterator[str]:
     a subset no job saves is downloaded afresh on every run, and a saved
     subset no job installs is never read.
     """
-    jobs      = [job for flow in workflows().values() for job in flow.values()]
-    installed = subsets(filterfalse(saves, jobs))
-    saved     = subsets(filter(saves, jobs))
+    jobs             = [job for flow in workflows().values() for job in flow.values()]
+    installed, saved = map(subsets, partition(saves, jobs))
 
     yield from report(
         findings = [
@@ -276,9 +272,7 @@ def labels() -> Iterator[str]:
 
     named = [
         label
-        for category in safe_load(
-            read(".github/release.yml")
-        )["changelog"]["categories"]
+        for category in parsed(".github/release.yml")["changelog"]["categories"]
         for label in category["labels"]
         if label != "*"
     ]
@@ -358,7 +352,7 @@ def manifests() -> Iterator[str]:
     manifest, which the runner's manifest parser rejects before any step
     runs.
     """
-    for path in manifests_at():
+    for path in yamls(Path(".github/actions")):
         for token in scan(read(path)):
             if isinstance(token, AnchorToken):
                 yield annotation(
@@ -367,16 +361,6 @@ def manifests() -> Iterator[str]:
                     message = "the runner rejects a YAML anchor in an action manifest, "
                     f"so remove {token.value!r}"
                 )
-
-
-@cache
-def manifests_at() -> list[Path]:
-    """
-    Returns every composite action manifest under `.github/actions/`, under
-    either spelling of the suffix, since the runner accepts both and the
-    anchor it rejects has to be caught in each.
-    """
-    return yamls(Path(".github/actions"))
 
 
 def matrix(job: dict) -> list[dict]:
@@ -427,7 +411,7 @@ def parity() -> Iterator[str]:
     readme   = project["readme"]
     landing  = read(readme)
     homepage = project["urls"]["Homepage"]
-    cited    = safe_load(read("CITATION.cff"))
+    cited    = parsed("CITATION.cff")
     notice   = read("LICENSE.md")
 
     pairs = [
@@ -597,11 +581,20 @@ def provisions() -> Iterator[str]:
         *findall(r"hashFiles\('([^']+)'\)", manifest)
     }
     # PyYAML reads the bare key `on` as the boolean `True`, per YAML 1.1.
-    if unwatched := sorted(keyed - set(safe_load(read(warm))[True]["push"]["paths"])):
+    if unwatched := sorted(keyed - set(parsed(warm)[True]["push"]["paths"])):
         yield annotation(
             file    = warm,
             message = f"the push filter omits files a cache key hashes: {unwatched}"
         )
+
+
+@cache
+def parsed(path: str | Path) -> dict:
+    """
+    Returns the YAML document at `path`, held so a file two checks read is
+    parsed once.
+    """
+    return safe_load(read(path))
 
 
 @cache
@@ -661,7 +654,7 @@ def rows() -> Iterator[str]:
         row["command"].removeprefix("mise run ")
         # PyYAML reads the bare key `on` as the boolean `True`, per YAML 1.1.
         for path, jobs in workflows().items()
-        if "pull_request" in safe_load(read(path))[True]
+        if "pull_request" in parsed(path)[True]
         for job in jobs.values()
         for row in matrix(job)
     }
@@ -730,16 +723,20 @@ def summaries() -> Iterator[str]:
     composite action, that writes to the step summary. The runner adds
     whatever such a step writes to the run's summary page, beside the
     verdict the gate renders.
+
+    A step reaches that page either by naming the variable itself or by
+    running the task that reads it, so both spellings are matched.
     """
+    writes  = r"GITHUB_STEP_SUMMARY|gha:summarize"
     writers = [
         (path, f"the {job} job")
         for path, jobs in workflows().items()
         for job, spec in jobs.items()
-        if job != "gate" and "GITHUB_STEP_SUMMARY" in safe_dump(spec)
+        if job != "gate" and search(writes, str(spec))
     ] + [
         (path, "the action")
-        for path in manifests_at()
-        if "GITHUB_STEP_SUMMARY" in read(path)
+        for path in yamls(Path(".github/actions"))
+        if search(writes, read(path))
     ]
 
     for path, subject in writers:
@@ -847,14 +844,14 @@ def unsynced(line: str) -> str | None:
 def workflows() -> dict[Path, dict]:
     """
     Returns the `jobs` mapping of every workflow, keyed by the path of the
-    file it was read from. The audit runs once and five checks read this, so
-    the parse is held rather than repeated for each of them.
+    file it was read from, which the checks reading a job all share.
     """
-    return {path: safe_load(read(path))["jobs"] for path in yamls(
+    return {path: parsed(path)["jobs"] for path in yamls(
         root = Path(".github/workflows")
     )}
 
 
+@cache
 def yamls(root: Path) -> list[Path]:
     """
     Returns every YAML file under `root`, under either spelling of the

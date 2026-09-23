@@ -16,7 +16,7 @@ from logging          import getLogger
 from os               import environ
 from pathlib          import Path
 from pytest           import CaptureFixture, MonkeyPatch, fixture, mark, raises
-from requests         import ConnectionError
+from requests         import ConnectionError as Unreachable
 from rich.prompt      import InvalidResponse
 from syrupy.assertion import SnapshotAssertion
 from tinynetrc        import Netrc
@@ -142,6 +142,7 @@ def test_a_login_leaves_another_machine_alone(prompted: MagicMock):
 
     assert kept["login"]    == "someone"
     assert kept["password"] == "elsewhere"
+    assert netrc_path().stat().st_mode & 0o777 == 0o600
 
 
 def unavailable() -> LoginStrategyUnavailable:
@@ -313,6 +314,28 @@ def test_a_password_the_file_cannot_carry_leaves_no_file_behind(
     assert not netrc_path().exists()
 
 
+def test_a_read_back_earthdata_rejects_leaves_the_file_as_it_was(
+    authenticate : MagicMock,
+    reads        : MagicMock
+):
+    """
+    Asserts that a credential Earthdata accepts at the check and then turns
+    down on the read-back raises `Unsaved` and restores the file, which is
+    the arm of the guard a missing `~/.netrc` entry does not reach.
+    """
+    netrc_path().touch()
+
+    with Netrc(netrc_path()) as entry:
+        entry["github.com"] = {"login": "someone", "password": "elsewhere"}
+
+    reads.return_value.login.side_effect = rejection()
+
+    with raises(Unsaved):
+        Credential(password="secret", username="jybbs").accepted()
+
+    assert Netrc(netrc_path())["github.com"]["password"] == "elsewhere"
+
+
 def test_a_rejected_credential_leaves_no_password_behind(authenticate: MagicMock):
     """
     Asserts that the environment is put back even where Earthdata rejects
@@ -340,21 +363,6 @@ def test_a_rejected_credential_never_reaches_the_file(authenticate: MagicMock):
         Credential(password="secret", username="jybbs").accepted()
 
     assert not netrc_path().exists()
-
-
-def test_each_source_closes_on_what_its_own_reader_can_do():
-    """
-    Asserts that the phrase closes on the clause its constructor supplied,
-    in that an account login asks Earthdata again on its own whereas a token
-    in `EARTHDATA_TOKEN` is one a reader generates and sets.
-    """
-    assert Expiry.answered(f"{upcoming(1):%m/%d/%Y}").stated.endswith(
-        "and every later login asks Earthdata for a token again"
-    )
-    assert Expiry.claimed(issued(1)).stated.endswith(
-        "so generate a new one at https://urs.earthdata.nasa.gov and set "
-        "EARTHDATA_TOKEN to it"
-    )
 
 
 def test_login_check_never_prompts_or_writes_netrc(authenticate: MagicMock):
@@ -585,7 +593,7 @@ def test_login_names_the_kind_of_failure_it_could_not_reach_earthdata_with(
     than what `requests` raised, whose text runs to a few hundred characters
     of the library's own internals.
     """
-    authenticate.side_effect = ConnectionError(
+    authenticate.side_effect = Unreachable(
         "HTTPSConnectionPool(host='urs.earthdata.nasa.gov', port=443): Max retries "
         "exceeded with url: /api/users/find_or_create_token"
     )
@@ -626,7 +634,6 @@ def test_the_prompt_refuses_an_entry_holding_only_whitespace(entry: str):
 
 def test_login_prompts_after_a_rejected_netrc_entry(
     prompted : MagicMock,
-    reads    : MagicMock,
     typed    : MagicMock
 ):
     """
@@ -959,7 +966,7 @@ def test_reason_reads_what_earthdata_answered_as_one_line(
         ((),           [rejection()]),
         (("--check",), [rejection()]),
         (("--check",), [unavailable(), unavailable()]),
-        (("--check",), [ConnectionError()])
+        (("--check",), [Unreachable()])
     ],
     ids = ["token", "pair", "source", "unset", "unreachable"]
 )

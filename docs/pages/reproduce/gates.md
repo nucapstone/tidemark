@@ -6,7 +6,7 @@ A reader who reruns ***Tidemark*** should reach the same answer, and a reader wh
 
 Nothing reaches `main` except through a pull request, and a pull request merges only once a single check named `⚓ All Clear` has passed. That check is a job that waits for every other job in its run and reports their verdicts together, so a green mark means each concern passed rather than that the last one did.
 
-Each concern takes a row of its own rather than being folded into a broader one, so a failure names which one broke rather than only that something did. The rows cover:
+Each concern takes a row of its own instead of being folded into a broader one, so a failure names which one broke and not merely that something did. The rows cover:
 
 - The lockfiles, which hold every pinned tool and package to what a manifest declares
 - The repository's own declarations, which the section below covers
@@ -15,7 +15,7 @@ Each concern takes a row of its own rather than being folded into a broader one,
 
 ## The Declarations Agree
 
-Most of what a repository states about itself sits in more than one file, and a statement that drifts in one of them is the kind of error every test still passes. One row exists for that alone, and it reads each declaration against the others rather than against a description written by hand.
+Most of what a repository states about itself sits in more than one file, and a statement that drifts in one of them is an error the whole suite still runs green over. One row exists for that alone, and it reads each declaration against the others rather than against a description written by hand.
 
 - The version, the authors, the license, and the address in `CITATION.cff` are held against the same fields in `pyproject.toml`
 - The title and the copyright line of `LICENSE.md` are held against the license and the authors declared there
