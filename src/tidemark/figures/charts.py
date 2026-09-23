@@ -1,10 +1,9 @@
 """
-Holds the steps a figure builder finishes a chart with, setting its
-title and axis labels in the serif the theme names and writing it under
-`docs/pages/figures/`, the directory a page embeds its figures from.
+Holds the steps a figure builder finishes a chart with, setting its title
+and its tick values in the faces the theme ships for them and writing it
+under `docs/pages/figures/`, the directory a page embeds its figures from.
 """
 
-from matplotlib.artist import setp
 from matplotlib.axes   import Axes
 from matplotlib.figure import Figure
 from matplotlib.pyplot import close
@@ -15,9 +14,10 @@ from tidemark.storage.cache import Store
 def label(axes: Axes, **labels: str):
     """
     Sets whichever of the chart's `title`, `xlabel`, and `ylabel` `labels`
-    names, then sets all three in the serif, so a label a plotting call
-    wrote from a column name takes the serif too. The tick values and the
-    legend keep the sans-serif the theme sets as the default.
+    names, then sets the title in Young Serif and the tick values in
+    JetBrains Mono, the theme's monospace, which reaches a tick matplotlib
+    adds later as well. The axis labels and the legend keep Literata, the
+    theme's default.
 
     Args:
         axes   : The chart to label.
@@ -25,7 +25,8 @@ def label(axes: Axes, **labels: str):
                  takes, where a name left out keeps the text it has.
     """
     axes.set(**labels)
-    setp([axes.title, axes.xaxis.label, axes.yaxis.label], fontfamily="serif")
+    axes.title.set_fontfamily("Young Serif")
+    axes.tick_params(labelfontfamily="monospace")
 
 
 def save(figure: Figure, name: str):

@@ -20,8 +20,9 @@ A figure carrying a measured result and a schematic explaining an idea sit on th
 | **Choice** | **Value** | **Reason** |
 |---|---|---|
 | Background | Dark, the palette's near black `dark` | *The site's dark ground, which the saved file keeps because `savefig.facecolor` takes the figure's own color by default* |
-| Titles and axis labels | Literata, falling back to Georgia and Palatino, through `label`, with the title semibold | *One serif across the page and the figure on it* |
-| Tick values and legends | Avenir Next, falling through Helvetica Neue, Helvetica, and Arial | *The macOS humanist sans-serif that pairs with Literata, with a chain that covers a reader's Linux machine* |
+| Titles | Young Serif, through `label`, in the one regular weight it carries | *The site's display face, so a chart's title reads like the page's headings* |
+| Axis labels, legends, and annotations | Literata, the theme's default family | *The site's body face, so the words on a chart read like the page around it* |
+| Tick values | JetBrains Mono, the theme's monospace, through `label` | *The site's code face, whose numerals share one width, so tick values line up down an axis* |
 | Categorical cycle | `Palette.series`, taken in turn through `Palette.cycle` | *A cool hue beside a warm or a violet one, so adjacent series stay distinct* |
 | State colors | Eureka for a warning, Apricot for a failure or a rejected reading | *Kept out of the series so a series is never colored like an alarm* |
 | Size | 960 by 540 points, one drawing plate wide, with tick values at 16 points, axis labels a step larger, and the title a step larger again | *A point on a chart draws as one unit does on a drawing, and the text stays legible at the width of the site's text column* |
@@ -36,7 +37,9 @@ with rc_context(Theme().params):
     save(fig, "portland_residuals.png")
 ```
 
-seaborn reads the same rcParams, and its `color_palette()` called with no argument returns the current matplotlib cycle, so a seaborn call inside the block takes the series with no `sns.set_palette`. A font missing on a reader's machine falls through the chain, so the figure the site embeds is the one rendered here and committed, and a re-render elsewhere may differ in typeface without counting as a reproducibility failure. Where Literata is missing, the chain falls to Georgia, which carries no semibold, so matplotlib logs one `findfont` line naming the weight it used instead.
+seaborn reads the same rcParams, and its `color_palette()` called with no argument returns the current matplotlib cycle, so a seaborn call inside the block takes the series with no `sns.set_palette`.
+
+The three faces ship with the package under `src/tidemark/figures/fonts/`, one directory per family holding its Regular file beside the SIL Open Font License it is published under, taken from the [Young Serif](https://github.com/noirblancrouge/YoungSerif), [Literata](https://github.com/googlefonts/literata), and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) projects. Building the theme registers them with matplotlib, so a chart renders in the same faces on every machine whatever it has installed, and a re-render reproduces the committed figure.
 
 ### No `sns.set_style` or `sns.set_theme`
 
@@ -46,18 +49,18 @@ seaborn reads the same rcParams, and its `color_palette()` called with no argume
 
 ## Chart Helpers
 
-The helpers in `tidemark.figures.charts` finish every chart, because matplotlib has no rcParam naming a font family for a title or an axis label alone.
+The helpers in `tidemark.figures.charts` finish every chart, because matplotlib has no rcParam naming a font family for a title or for tick values alone.
 
 | **Every Chart** | **Call** |
 |---|---|
-| Sets its title and axis labels in the serif, keeping tick values and the legend in the sans-serif | *`label(ax, title=..., xlabel=..., ylabel=...)`, where a label left out keeps the text a plotting call wrote* |
+| Sets its title in Young Serif and its tick values in JetBrains Mono, keeping the axis labels and the legend in Literata | *`label(ax, title=..., xlabel=..., ylabel=...)`, where a label left out keeps the text a plotting call wrote* |
 | Ends by writing it under `docs/pages/figures/` in the format its name's suffix gives, then closing it | *`save(fig, "portland_pass_matchup.png")`* |
 
 Closing the figure keeps a builder that draws several charts from holding every one open, and constrained layout keeps each axis label inside the saved file.
 
 ### Figure-Level Seaborn Helpers
 
-A figure-level helper (*`sns.pairplot`, `sns.catplot`, `sns.relplot`, `sns.displot`, `sns.jointplot`*) returns a `PairGrid`, `FacetGrid`, or `JointGrid` rather than a single `Axes`, so each of its axes is labeled in turn and the grid is saved through `grid.figure`. Its legend needs nothing, because a legend keeps the sans-serif the theme sets:
+A figure-level helper (*`sns.pairplot`, `sns.catplot`, `sns.relplot`, `sns.displot`, `sns.jointplot`*) returns a `PairGrid`, `FacetGrid`, or `JointGrid` rather than a single `Axes`, so each of its axes is labeled in turn and the grid is saved through `grid.figure`. Its legend needs nothing, because a legend keeps Literata, the theme's default family:
 
 ```python
 grid = sns.relplot(residuals_df, x="pass_time", y="residual_m", hue="station", kind="line")
@@ -108,7 +111,7 @@ save(fig, "residual_histograms.png")
 | Title | Title case, naming what the chart shows in human terms | *"Water Level at Portland Across the August Passes"* rather than *"plot1"* |
 | Axis label | The variable and its unit | *"Residual (m)"*, *"Distance From Gauge (m)"* |
 | Height axis | The vertical reference in the label, because a reader comparing two figures needs to know both sit on one surface | *"Water Level (m, NAVD88)"* |
-| Font | Serif, through `label` rather than direct `ax.set_*` calls, passing only `title` when the seaborn default label is right | |
+| Font | Young Serif for the title and JetBrains Mono for tick values, both through `label` rather than direct `ax.set_*` calls, and Literata everywhere else, passing only `title` when the seaborn default label is right | |
 
 ## Color and Palette
 

@@ -9,7 +9,7 @@ This file is the operational reference for *Tidemark*'s visual identity, holding
 | Display and wordmark | Young Serif, picked over Gloock | Settled |
 | Body | Literata, which shares Young Serif's large x-height and low contrast at text weight and carries optical sizes and a weight axis, so heading and paragraph read as one family, picked over Gelasio after a look at Bitter | Settled |
 | Code | JetBrains Mono | Settled |
-| Figures | Literata for titles and axis labels, Avenir Next for tick values and legends, per `.claude/docs/plotting.md` | Settled |
+| Figures | Young Serif for titles, Literata for axis labels and legends, and JetBrains Mono for tick values, the three shipped with the package per `.claude/docs/plotting.md` | Settled |
 
 ## Logo
 
@@ -99,13 +99,7 @@ Every label takes its hex from the palette or from a label-only hue that keeps t
 
 ### Categorical-Viz Order
 
-For bar charts, gauge series, and map layers:
-
-```
-Toronto → Cashmere → Celadon → Ube → Chambray → Seacaller
-```
-
-The sequence alternates cool and warm so adjacent slots stay distinct, and the state colors (*Eureka, Apricot*) are excluded from it. `series` on `Palette.shipped()` in `tidemark.identity.schemas` declares the order once, and the chart theme takes each hue in turn through `Palette.cycle`.
+`series` on `Palette.shipped()` in `tidemark.identity.schemas` declares the order bar charts, gauge series, and map layers take their colors in, and the chart theme takes each hue in turn through `Palette.cycle`. The sequence alternates cool and warm so adjacent slots stay distinct, and the state colors (*Eureka, Apricot*) are excluded from it.
 
 ## Tagline and Byline
 

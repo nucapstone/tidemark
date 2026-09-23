@@ -1,13 +1,12 @@
 """
 Pins what the chart helpers guarantee, meaning that `label` sets a chart's
-title and axis labels in the serif while its tick values and legend keep the
-sans-serif, and that `save` writes a chart under `docs/pages/figures/` in
-the format its name gives and closes it.
+title in Young Serif and its tick values in the monospace while its axis
+labels and legend keep Literata, and that `save` writes a chart under
+`docs/pages/figures/` in the format its name gives and closes it.
 """
 
 from matplotlib.axes   import Axes
 from matplotlib.pyplot import fignum_exists, figure, switch_backend
-from matplotlib.text   import Text
 from pathlib           import Path
 from pytest            import fixture, mark, param
 
@@ -28,26 +27,26 @@ def figures(data: Store) -> Path:
     return directory
 
 
-def test_label_leaves_the_tick_values_and_legend_in_the_sans_serif(chart: Axes):
+def test_label_sets_every_tick_value_in_the_monospace(chart: Axes):
     """
-    Asserts every text on a labeled chart other than its title and axis
-    labels, the tick values and the legend among them, keeps the sans-serif
-    the theme sets as the default.
+    Asserts a labeled chart sets its tick values in the theme's monospace, a
+    tick added after `label` among them, while its legend keeps Literata.
     """
     chart.plot([0, 1], label="Portland")
     chart.legend()
     label(chart, title="Water Level at Portland")
-    unlabeled = set(chart.findobj(Text)) - {
-        chart.title, chart.xaxis.label, chart.yaxis.label
-    }
+    chart.set_xticks([0, 0.25, 0.5, 0.75, 1])
+    ticks = [*chart.get_xticklabels(), *chart.get_yticklabels()]
 
-    assert {tuple(text.get_fontfamily()) for text in unlabeled} == {("sans-serif",)}
+    assert {tuple(text.get_fontfamily()) for text in ticks} == {("monospace",)}
+    assert {tuple(text.get_fontfamily()) for text in chart.get_legend().get_texts()} == {("serif",)}
 
 
-def test_label_sets_the_title_and_axis_labels_in_the_serif(chart: Axes):
+def test_label_sets_the_title_in_young_serif_and_keeps_the_labels(chart: Axes):
     """
     Asserts `label` sets the texts it is given, keeps an axis label a
-    plotting call already wrote, and sets all three in the serif.
+    plotting call already wrote, sets the title in Young Serif, and leaves
+    the axis labels in Literata, the theme's default.
     """
     chart.set_xlabel("residual_m")
     label(chart, title="How the Residuals Spread", ylabel="Passes")
@@ -56,7 +55,11 @@ def test_label_sets_the_title_and_axis_labels_in_the_serif(chart: Axes):
     assert [text.get_text() for text in texts] == [
         "How the Residuals Spread", "residual_m", "Passes"
     ]
-    assert {tuple(text.get_fontfamily()) for text in texts} == {("serif",)}
+    assert [text.get_fontfamily() for text in texts] == [
+        ["Young Serif"],
+        ["serif"],
+        ["serif"]
+    ]
 
 
 @mark.parametrize(

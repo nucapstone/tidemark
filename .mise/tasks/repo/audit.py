@@ -67,7 +67,8 @@ from tomllib            import loads as from_toml
 from urllib.parse       import urljoin
 from yaml               import AnchorToken, safe_dump, safe_load, scan
 
-from hooks.shell import argv, captures, stripped
+from hooks.shell            import argv, captures, stripped
+from tidemark.figures.theme import Theme
 
 LOCKED = {"--frozen-lockfile", "--lockfile-only"}
 
@@ -366,6 +367,12 @@ def parity() -> Iterator[str]:
     The `Documentation` address is compared with `Homepage` as well, both
     naming one address, which the site reads out of the manifest rather
     than restating.
+
+    Each width the chart theme sets is compared with the width `paint.ts`
+    gives the same mark on a drawing, meaning the rail, the trace, the ring,
+    and the long and short ticks, and the figure's width with the width
+    `schemas.ts` gives a drawing's plate, because the theme writes those
+    numbers in Python where the drawings write them in TypeScript.
     """
     manifest = from_toml(read("pyproject.toml"))
     settings = manifest["tool"]["uv"]
@@ -378,6 +385,8 @@ def parity() -> Iterator[str]:
     cited    = safe_load(read("CITATION.cff"))
     notice   = read("LICENSE.md")
     script   = read(".mise/tasks/gha/summarize.py")
+    chart    = Theme().params
+    paint    = read("docs/.vitepress/lib/shared/paint.ts")
 
     pairs = [
         (
@@ -487,6 +496,33 @@ def parity() -> Iterator[str]:
             "pyproject.toml required-version ↔ .mise/config.toml uv",
             settings["required-version"],
             f"=={tools['uv']}"
+        ),
+        *(
+            (
+                f"src/tidemark/figures/theme.py {key} ↔ paint.ts {mark}",
+                f"{chart[key]:g}",
+                extract(
+                    message = f"paint.ts gives the {mark} mark no width",
+                    pattern = rf"(?m)^\s*'?{mark}'?\s*: outline\('\w+', ([\d.]+)",
+                    text    = paint
+                )
+            )
+            for key, mark in (
+                ("axes.linewidth", "rail"),
+                ("lines.linewidth", "trace"),
+                ("lines.markeredgewidth", "ring"),
+                ("xtick.major.width", "tick-top"),
+                ("xtick.minor.width", "tick")
+            )
+        ),
+        (
+            "src/tidemark/figures/theme.py figure width ↔ schemas.ts PLATE width",
+            f"{chart['figure.figsize'][0] * 72:g}",
+            extract(
+                message = "schemas.ts declares no PLATE width",
+                pattern = r"(?s)PLATE: Plate = \{.*?\n  width\s*: (\d+)",
+                text    = read("docs/.vitepress/lib/shared/schemas.ts")
+            )
         ),
         *action_pins()
     ]

@@ -32,8 +32,11 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         copy(root / name, tmp_path)
     for name in ("config.toml", "mise.lock"):
         copy(root / ".mise" / name, tmp_path / ".mise")
-    (tmp_path / "docs").mkdir()
+    shared = tmp_path / "docs" / ".vitepress" / "lib" / "shared"
+    shared.mkdir(parents=True)
     copy(root / "docs" / "package.json", tmp_path / "docs")
+    for name in ("paint.ts", "schemas.ts"):
+        copy(root / "docs" / ".vitepress" / "lib" / "shared" / name, shared)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
     return tmp_path
@@ -246,6 +249,22 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             '"pluggy>=',
             "pyproject.toml constrains no exact version of pluggy",
             id = "parity-build-constraint-range"
+        ),
+        param(
+            "parity",
+            "docs/.vitepress/lib/shared/paint.ts",
+            r"(trace\s+: outline\('trace', )2\.5",
+            r"\g<1>3",
+            "lines.linewidth ↔ paint.ts trace",
+            id = "parity-trace-width"
+        ),
+        param(
+            "parity",
+            "docs/.vitepress/lib/shared/schemas.ts",
+            r"(\n  width\s+: )960",
+            r"\g<1>720",
+            "figure width ↔ schemas.ts PLATE width",
+            id = "parity-plate-width"
         ),
         param(
             "provisions",

@@ -6,9 +6,11 @@ its lines, markers, axes, and figure carry the chrome the site's drawings
 set.
 """
 
-from matplotlib               import rcParamsDefault
+from importlib.resources      import files
+from matplotlib               import rcParamsDefault, rc_context
 from matplotlib.axes          import Axes
 from matplotlib.colors        import is_color_like, to_rgba
+from matplotlib.font_manager  import FontProperties, findfont, fontManager
 from matplotlib.layout_engine import ConstrainedLayoutEngine
 from pytest import mark
 
@@ -47,8 +49,8 @@ def test_a_chart_carries_a_dotted_grid_in_the_grid_gray(chart: Axes):
 def test_a_chart_sets_its_title_over_its_labels_over_its_ticks(chart: Axes):
     """
     Asserts tick values stand at 16 points, axis labels a step larger, and
-    the title a step larger again in a semibold weight, so a chart one plate
-    wide reads at the site's column width.
+    the title a step larger again in the one regular weight Young Serif
+    carries, so a chart one plate wide reads at the site's column width.
     """
     chart.set(title="Water Level", xlabel="Hours")
     assert (
@@ -56,7 +58,7 @@ def test_a_chart_sets_its_title_over_its_labels_over_its_ticks(chart: Axes):
         chart.xaxis.label.get_fontsize(),
         chart.title.get_fontsize()
     ) == (16, 19.2, 23.04)
-    assert chart.title.get_fontweight() == "semibold"
+    assert chart.title.get_fontweight() == "normal"
 
 
 def test_a_figure_is_one_plate_wide_on_the_dark_ground(chart: Axes):
@@ -170,3 +172,24 @@ def test_the_theme_reads_each_color_from_the_palette_it_is_given():
     )
 
     assert Theme(palette=palette).params["axes.facecolor"] == "#000000"
+
+
+def test_the_theme_registers_each_face_the_package_ships():
+    """
+    Asserts building the theme adds each face under `fonts/` to matplotlib's
+    list of fonts, so every one of them resolves by its own name on a
+    machine that has none of them installed.
+    """
+    shipped = sorted((files("tidemark.figures") / "fonts").glob("*/*.ttf"))
+    names   = [FontProperties(fname=path).get_name() for path in shipped]
+
+    with rc_context(Theme().params):
+        found = [
+            FontProperties(fname=findfont(name, fallback_to_default=False)).get_name()
+            for name in names
+        ]
+
+    assert {str(
+        path
+    ) for path in shipped} <= {entry.fname for entry in fontManager.ttflist}
+    assert found == names == ["JetBrains Mono", "Literata", "Young Serif"]
