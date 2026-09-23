@@ -606,6 +606,18 @@ def test_manifests_reads_an_action_under_either_suffix(audit: ModuleType, tree: 
     assert "rejects a YAML anchor" in "\n".join(audit.manifests())
 
 
+def test_parity_reads_a_license_expression_by_its_first_term(
+    audit : ModuleType,
+    tree  : Path
+):
+    """
+    Asserts that the manifest's license expression, the MIT license ahead
+    of the SIL Open Font License the shipped faces are under, matches the
+    citation file and the title of `LICENSE.md` on its first term.
+    """
+    assert [line for line in audit.parity() if "license" in line] == []
+
+
 def test_renders_reads_every_region_the_render_task_writes(
     audit        : ModuleType,
     load_task    : Callable[[str], ModuleType],
