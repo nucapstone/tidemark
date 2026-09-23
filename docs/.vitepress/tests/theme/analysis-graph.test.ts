@@ -1,15 +1,16 @@
 // @vitest-environment happy-dom
+import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
-import { OVER, WASH, analysisGraph } from '../../lib/shared/analysis-plate.ts'
-import * as analysis                 from '../../lib/shared/analysis.ts'
-import { AnalysisGraph, light }      from '../../theme/components/analysis-graph.ts'
-import { mounted, test }             from '../common/mounting.ts'
+import * as plate               from '../../lib/shared/analysis-plate.ts'
+import * as analysis            from '../../lib/shared/analysis.ts'
+import { AnalysisGraph, light } from '../../theme/components/analysis-graph.ts'
+import { test }                 from '../common/mounting.ts'
 
-const LEAF = analysis.STEPS.find(step => step.reads.length > 0)!.name
-const ROOT = analysis.STEPS.find(step => step.reads.length === 0)!.name
-
-type Marked = SVGElement
+const LEAF  = analysis.STEPS.find(step => step.reads.length > 0)!.name
+/** The shipped graph with `targets` reading nothing, so it is still drawn but no longer kin to the root. */
+const LOOSE = analysis.STEPS.map(step => step.name === 'targets' ? { ...step, reads: [] } : step)
+const ROOT  = analysis.STEPS.find(step => step.reads.length === 0)!.name
 
 /**
  * The graph drawn from `steps` onto an empty page, beside a way to hold a
@@ -19,41 +20,43 @@ type Marked = SVGElement
 function plated(steps: readonly analysis.Step[] = analysis.STEPS): {
   drawn  : SVGSVGElement,
   hold   : (name: string | null) => void,
-  runs   : Marked[],
-  steps  : Marked[],
+  runs   : SVGElement[],
+  steps  : SVGElement[],
   washed : () => string[]
 } {
   const plan = analysis.laid(steps)
-  document.body.innerHTML = analysisGraph(plan)
+  document.body.innerHTML = plate.analysisGraph(plan)
   const drawn = document.body.querySelector('svg')!
   return {
     drawn  : drawn,
     hold   : name => { light(drawn, name, plan) },
-    runs   : [...drawn.querySelectorAll<Marked>('.tm-dag-run')],
-    steps  : [...drawn.querySelectorAll<Marked>('[data-step]')],
-    washed : () => [WASH, OVER].map(pane => drawn.querySelector(`.${pane}`)!.innerHTML)
+    runs   : [...drawn.querySelectorAll<SVGElement>('.tm-dag-run')],
+    steps  : [...drawn.querySelectorAll<SVGElement>('[data-step]')],
+    washed : () => [plate.WASH, plate.OVER].map(pane => drawn.querySelector(`.${pane}`)!.innerHTML)
   }
 }
 
-const flagged = (marks: Marked[], flag: 'near' | 'on'): Marked[] =>
+const flagged = (marks: SVGElement[], flag: 'near' | 'on'): SVGElement[] =>
   marks.filter(mark => mark.dataset[flag] === '1')
 
-const joined = (run: Marked): string => `${run.dataset.from}>${run.dataset.to}`
+const joined = (run: SVGElement): string => `${run.dataset.from}>${run.dataset.to}`
 
-const named = (step: Marked): string => step.dataset.step!
+const named = (step: SVGElement): string => step.dataset.step!
 
-const touching = (runs: Marked[], lit: ReadonlySet<string>): string[] =>
+const touching = (runs: SVGElement[], lit: ReadonlySet<string>): string[] =>
   runs.filter(run => lit.has(run.dataset.from!) && lit.has(run.dataset.to!)).map(joined)
 
+/** The component on an empty page, beside a way to reach a step and a read of whether it is lit. */
 const graph = () => {
-  const drawn = mounted(AnalysisGraph)
-  const plate = document.querySelector<HTMLElement>('.tm-dag-plate')!
-  const step  = (name: string): Element => plate.querySelector(`[data-step="${name}"]`)!
-  return { ...drawn, lit: () => plate.querySelector('svg')!.dataset.lit, plate, step }
+  const face = mount(AnalysisGraph).find('.tm-dag-plate')
+  return {
+    face : face,
+    lit  : () => face.find('svg').attributes('data-lit'),
+    step : (name: string) => face.find(`[data-step="${name}"]`)
+  }
 }
 
-const keyed = (): string[] =>
-  [...(graph(), document.querySelectorAll('.tm-dag-key-name'))].map(name => name.textContent!)
+const keyed = (): string[] => mount(AnalysisGraph).findAll('.tm-dag-key-name').map(name => name.text())
 
 describe('reaching for a step', () => {
   test('holds every step that one touches and sets the rest back', () => {
@@ -76,8 +79,7 @@ describe('reaching for a step', () => {
   })
 
   test('reads what a step touches from the graph it was handed, not the shipped one', () => {
-    const fewer = analysis.STEPS.filter(step => step.name !== 'targets')
-    const { hold, steps } = plated(fewer)
+    const { hold, steps } = plated(LOOSE)
     hold(ROOT)
     expect(flagged(steps, 'near').map(named)).not.toContain('targets')
   })
@@ -122,20 +124,20 @@ describe('the key the drawing carries', () => {
   })
 
   test('draws the graph itself beside the key', () => {
-    expect(graph().plate.querySelector('.tm-dag-box')).not.toBeNull()
+    expect(graph().face.find('.tm-dag-box').exists()).toBe(true)
   })
 })
 
 describe('the step a pointer fell inside', () => {
   test('lights the step a pointer falls inside', async () => {
     const drawn = graph()
-    await drawn.fire(drawn.step(ROOT), 'pointermove')
+    await drawn.step(ROOT).trigger('pointermove')
     expect(drawn.lit()).toBe('1')
   })
 
   test('lights nothing where a pointer lands on the plate between the steps', async () => {
     const drawn = graph()
-    await drawn.fire(drawn.plate, 'pointermove')
+    await drawn.face.trigger('pointermove')
     expect(drawn.lit()).not.toBe('1')
   })
 })
@@ -143,9 +145,9 @@ describe('the step a pointer fell inside', () => {
 describe('reaching a step with the keyboard', () => {
   test('lights a step reached by focus, and sets it back once focus leaves', async () => {
     const drawn = graph()
-    await drawn.fire(drawn.step(ROOT), 'focusin')
+    await drawn.step(ROOT).trigger('focusin')
     expect(drawn.lit()).toBe('1')
-    await drawn.fire(drawn.step(ROOT), 'focusout')
+    await drawn.step(ROOT).trigger('focusout')
     expect(drawn.lit()).toBe('0')
   })
 })

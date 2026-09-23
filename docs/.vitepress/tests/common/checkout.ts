@@ -20,8 +20,9 @@ type Files = Record<string, string>
 export const test = base.extend<{ checkout: (files?: Files) => Checkout }>({
   checkout: async ({ onTestFinished }, use) => {
     await use((files = {}) => {
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tidemark-site-'))
-      onTestFinished(() => fs.rmSync(root, { force: true, recursive: true }))
+      const scratch = fs.mkdtempDisposableSync(path.join(os.tmpdir(), 'tidemark-site-'))
+      const root    = scratch.path
+      onTestFinished(() => { scratch.remove() })
       fs.mkdirSync(path.join(root, '.git'))
       for (const [name, content] of Object.entries(files)) {
         const at = path.join(root, name)

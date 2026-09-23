@@ -2,12 +2,12 @@ import DefaultTheme                 from 'vitepress/theme-without-fonts'
 import { describe, expect, it, vi } from 'vitest'
 import { type VNode, isVNode }      from 'vue'
 
-import { FIGURE }   from '../../lib/config/placements.ts'
-import { Contours } from '../../theme/components/contours.ts'
-import theme        from '../../theme/index.ts'
+import { FIGURE }        from '../../lib/config/placements.ts'
+import { GLOSSARY_TERM } from '../../lib/glossary/entries.ts'
+import { Contours }      from '../../theme/components/contours.ts'
+import theme             from '../../theme/index.ts'
 
-// The default theme resolves virtual modules only a VitePress build provides, so `site:build`
-// proves the real one loads and this suite pins what the theme adds to it.
+// The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
 
 const open = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown>, relativePath: '' }))
@@ -48,7 +48,7 @@ describe('the theme', () => {
     expect(mark.type).toBe('img')
     expect(mark.props).toMatchObject({ alt })
     // Vite inlines an asset this small, so the source is the drawing itself rather than a path.
-    expect(mark.props?.src).toMatch(/svg/u)
+    expect(mark.props?.src).toContain('svg')
   })
 
   it('leaves the monogram out of the hero, since the wordmark leads it', () => {
@@ -104,12 +104,12 @@ describe('what the theme hands the renderer', () => {
   it('registers the word the glossary explains and the drawing a section carries', () => {
     const named: string[] = []
     theme.enhanceApp!({ app: { component: (name: string) => named.push(name) } } as never)
-    expect(named).toStrictEqual(['GlossaryTerm', FIGURE])
+    expect(named).toStrictEqual([GLOSSARY_TERM, FIGURE])
   })
 
   it('draws whichever figure the rule that placed it named', () => {
     const figure = registered('identity')
-    expect(classOf(figure)).toBe('tm-opening tm-identity')
+    expect(classOf(figure)).toBe('tr tm-opening tm-identity')
   })
 
   it('draws nothing for a name no drawing answers to, rather than an empty frame', () => {

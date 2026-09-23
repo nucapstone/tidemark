@@ -1,10 +1,10 @@
 import { type VNode, h } from 'vue'
 
-import * as paint from '../../lib/shared/paint.ts'
+import * as marks from '../../lib/shared/marks.ts'
 
 interface Reading {
   letter? : string
-  mark    : paint.Swatch
+  mark    : marks.Swatch
   name    : string
   says    : string
 }
@@ -46,10 +46,10 @@ export const READINGS: readonly Reading[] = [
 ]
 
 const entry = (reading: Reading): VNode => h('div', { class: 'tm-key' }, [
-  h('i', { class: 'tm-key-mark', innerHTML: paint.key(reading.mark) }),
+  h('i', { class: 'tm-key-mark', innerHTML: marks.key(reading.mark) }),
   h('p', { class: 'tm-key-head' }, [
     reading.letter ? h('em', { class: 'tm-key-letter' }, reading.letter) : null,
-    h('span', { class: 'tm-key-name' }, reading.name)
+    h('span', { class: 'tm-caps tm-key-name' }, reading.name)
   ]),
   h('p', { class: 'tm-key-says' }, reading.says)
 ])

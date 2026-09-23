@@ -40,7 +40,7 @@ const figure = defineComponent({
 
 export default {
   enhanceApp: ({ app }) => {
-    app.component('GlossaryTerm', GlossaryTerm)
+    app.component(GlossaryTerm.name!, GlossaryTerm)
     app.component(FIGURE, figure)
   },
   extends : DefaultTheme,

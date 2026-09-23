@@ -1,5 +1,6 @@
 import {
   type Declaration,
+  type MediaCondition,
   type Rule,
   type Selector,
   type SelectorComponent,
@@ -20,14 +21,31 @@ export interface Matched {
 
 type Styled = Extract<Rule, { type: 'style' }>['value']
 
-const styled = (css: string): Styled[] => {
-  const found: Styled[] = []
+type Queried = Extract<Rule, { type: 'media' }>['value']
+
+/** Every style rule and every media rule a sheet sets, at any depth of nesting. */
+function parsed(css: string): { media: Queried[], style: Styled[] } {
+  const found = { media: [] as Queried[], style: [] as Styled[] }
   transform({
     code     : Buffer.from(css),
     filename : 'sheet.css',
-    visitor  : { Rule: rule => { if (rule.type === 'style') found.push(rule.value) } }
+    visitor  : {
+      Rule: {
+        media : rule => { found.media.push(rule.value) },
+        style : rule => { found.style.push(rule.value) }
+      }
+    }
   })
   return found
+}
+
+const styled = (css: string): Styled[] => parsed(css).style
+
+/** Every feature a media condition asks about, however deep in `and`, `or`, and `not` it sits. */
+const featuresOf = (condition: MediaCondition | null | undefined): string[] => {
+  if (condition?.type === 'feature') return [String(condition.value.name)]
+  if (condition?.type === 'not') return featuresOf(condition.value)
+  return condition?.type === 'operation' ? condition.conditions.flatMap(featuresOf) : []
 }
 
 /**
@@ -37,13 +55,15 @@ const styled = (css: string): Styled[] => {
 const settingsIn = (rule: Styled): Declaration[] =>
   [...rule.declarations?.declarations ?? [], ...rule.declarations?.importantDeclarations ?? []]
 
-// A bare `:host` carries a null selector list where lightningcss types the field as an
-// array, so the read takes the null before walking into it.
+// A bare `:host` carries a null selector list where lightningcss types the field as an array.
 const nestedIn = (part: SelectorComponent): Selector[] =>
   'selectors' in part ? (part.selectors as Selector[] | null) ?? [] : []
 
-const classesOf = (selector: Selector): string[] => selector.flatMap(part =>
-  part.type === 'class' ? [part.name] : nestedIn(part).flatMap(classesOf))
+/** Every class a selector asks an element to carry, leaving out those a `:not()` asks it to lack. */
+const classesOf = (selector: Selector): string[] => selector.flatMap(part => {
+  if (part.type === 'class') return [part.name]
+  return part.type === 'pseudo-class' && part.kind === 'not' ? [] : nestedIn(part).flatMap(classesOf)
+})
 
 const matchedBy = (selector: Selector): Matched[] => selector.flatMap(part =>
   part.type === 'attribute'
@@ -73,7 +93,7 @@ function declaredBy(setting: Declaration): Declared {
 
   return {
     name    : setting.property,
-    percent : shown?.type === 'percentage' ? shown.value * 100 : undefined,
+    percent : shown?.type === 'percentage' ? Math.round(shown.value * 10_000) / 100 : undefined,
     reads   : []
   }
 }
@@ -104,3 +124,11 @@ export const declaredFor = (css: string, ...names: string[]): Record<string, Dec
 
 export const readsIn = (css: string): Set<string> =>
   new Set(styled(css).flatMap(rule => settingsIn(rule).flatMap(setting => declaredBy(setting).reads)))
+
+const schemed = (rule: Queried): boolean =>
+  rule.query.mediaQueries.some(query => featuresOf(query.condition).includes('prefers-color-scheme'))
+
+/** Every class a rule names inside a media query on the reader's color scheme. */
+export const schemedIn = (css: string): Set<string> => new Set(parsed(css).media.filter(schemed)
+  .flatMap(rule => rule.rules)
+  .flatMap(inner => inner.type === 'style' ? inner.value.selectors.flatMap(classesOf) : []))

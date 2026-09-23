@@ -49,7 +49,7 @@ export function light(drawn: SVGSVGElement, name: string | null, plan: analysis.
  * them and costs the drawing no height.
  *
  * Args:
- *   marks: The marks the graph actually uses, which the key names.
+ *   marks : The marks the graph actually uses, which the key names.
  */
 const key = (marks: readonly analysis.Mark[]): VNode => h('div', {
   'aria-label' : 'What each mark stands for',
@@ -60,7 +60,7 @@ const key = (marks: readonly analysis.Mark[]): VNode => h('div', {
   role     : 'listitem',
   tabindex : 0
 }, [
-  h('span', { class: 'tm-dag-key-name', style: { color: analysis.ink(mark) } }, SAID[mark]),
+  h('span', { class: 'tm-caps tm-dag-key-name', style: { color: analysis.ink(mark) } }, SAID[mark]),
   h('i', {
     class : ['tm-dag-key-dot', { 'tm-dag-key-ring': ringed(mark) }],
     style : { '--tm-dag-ink': analysis.ink(mark) }

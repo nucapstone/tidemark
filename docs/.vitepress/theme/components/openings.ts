@@ -1,17 +1,27 @@
-import { withBase }      from 'vitepress'
-import { type VNode, h } from 'vue'
+import { withBase }                          from 'vitepress'
+import { type VNode, defineAsyncComponent, h } from 'vue'
 
-import type { Opening }      from '../../lib/config/openings.ts'
-import { besides, numbered } from '../../lib/config/sources.ts'
-import { AnalysisGraph }     from './analysis-graph.ts'
-import { CoastMap }          from './coast-map.ts'
+import { besides }      from '../../lib/config/sources.ts'
+import type { Opening } from '../../lib/shared/content-schemas.ts'
+import { tone }         from '../../lib/shared/paint.ts'
+import { CoastMap }     from './coast-map.ts'
 
 type Letter = (typeof TERMS)[number]['letter']
 
+/** The analysis graph, loaded only on the page that draws it, since its layout carries dagre. */
+const AnalysisGraph = defineAsyncComponent(async () => (await import('./analysis-graph.ts')).AnalysisGraph)
+const DRAWN: Record<Opening, (at?: string) => VNode> = {
+  coast      : () => h(CoastMap),
+  graph      : () => h(AnalysisGraph),
+  identity   : identity,
+  sources    : sources,
+  'two-ways' : twoWays
+}
+/** The three lengths the comparison rests on, and which instrument supplies each one. */
 const TERMS = [
-  { letter: 'z', says: 'The elevation of the sensor',    tone: 'unknown',   who: 'nobody measures' },
-  { letter: 'h', says: 'The height of the water',        tone: 'satellite', who: 'the satellite reads' },
-  { letter: 'd', says: 'The distance down to the water', tone: 'gauge',     who: 'the gauge reads' }
+  { letter: 'z', says: 'The elevation of the sensor',    who: 'nobody measures' },
+  { letter: 'h', says: 'The height of the water',        who: 'the satellite reads' },
+  { letter: 'd', says: 'The distance down to the water', who: 'the gauge reads' }
 ] as const
 const WAYS = [
   {
@@ -31,64 +41,55 @@ const WAYS = [
   }
 ] as const
 
-/**
- * The three lengths the comparison rests on, and which instrument supplies
- * each one. Each term takes the tone of whatever supplies it, which is the
- * tone that instrument's own marks carry on every drawing here. The one
- * nobody measures takes the tone the drawings give an unknown length.
- */
-const term = (letter: Letter): VNode =>
-  h('i', { class: ['tm-sum-term', `tm-sum-${TERMS.find(one => one.letter === letter)!.tone}`] }, letter)
+const term = (letter: Letter): VNode => h('i', { class: ['tm-sum-term', tone(letter)] }, letter)
 
-const twoWays = (): VNode => h('div', { class: 'tm-opening tm-two-ways' }, [
-  h('p', { class: 'tm-ask' }, 'Two ways to establish an elevation.'),
-  h('div', { class: 'tm-ways' }, WAYS.map(way => h('div', { class: `tm-way tm-way-${way.side}` }, [
-    h('span', { class: 'tm-way-when' }, way.when),
-    h('span', { class: 'tm-way-title' }, way.title),
-    h('p', {}, way.says)
-  ])))
-])
-
-const identity = (): VNode => h('div', { class: 'tm-opening tm-identity' }, [
-  h('p', { class: 'tm-sum', role: 'img', 'aria-label': 'z equals h plus d' }, [
-    term('z'), h('span', { class: 'tm-sum-op' }, '='),
-    term('h'), h('span', { class: 'tm-sum-op' }, '+'),
-    term('d')
-  ]),
-  h('div', { class: 'tm-terms' }, TERMS.map(({ letter, says, tone, who }) => h('div', {}, [
-    h('div', { class: `tm-terms-letter tm-sum-${tone}` }, letter),
-    h('div', { class: 'tm-terms-says' }, says),
-    h('div', { class: 'tm-terms-who' }, who)
-  ]))),
-  h('p', { class: 'tm-sum-said' }, [
-    'Only one of the three has to be surveyed. A gauge reports ',
-    term('d'),
-    ' from the day it is installed and a satellite pass supplies ',
-    term('h'),
-    ', which leaves ',
-    term('z'),
-    ' as the one length this page is about.'
+function identity(): VNode {
+  return h('div', { class: 'tr tm-opening tm-identity' }, [
+    h('p', { class: 'tm-sum', role: 'img', 'aria-label': 'z equals h plus d' }, [
+      term('z'), h('span', { class: 'tm-sum-op' }, '='),
+      term('h'), h('span', { class: 'tm-sum-op' }, '+'),
+      term('d')
+    ]),
+    h('div', { class: 'tm-terms' }, TERMS.map(({ letter, says, who }) => h('div', {}, [
+      h('div', { class: ['tm-terms-letter', tone(letter)] }, letter),
+      h('div', { class: 'tm-terms-says' }, says),
+      h('div', { class: 'tm-caps tm-terms-who' }, who)
+    ]))),
+    h('p', { class: 'tm-sum-said' }, [
+      'Only one of the three has to be surveyed. A gauge reports ',
+      term('d'),
+      ' from the day it is installed and a satellite pass supplies ',
+      term('h'),
+      ', which leaves ',
+      term('z'),
+      ' as the one length this page is about.'
+    ])
   ])
-])
+}
 
 /**
  * A way into each page that takes one source in full, other than the page it is
  * drawn under, numbered as the drawing and the table number them, so a reader
  * who has met the figure already knows what each number stands for.
  */
-const sources = (at?: string): VNode => h('div', { class: 'tm-sources' }, besides(at).map(source =>
-  h('a', { class: 'tm-source', href: withBase(source.page) }, [
-    h('span', { class: 'tm-source-number' }, String(numbered(source)).padStart(2, '0')),
-    h('span', { class: 'tm-source-title' }, source.title),
-    h('p', {}, source.says)
-  ])))
+function sources(at?: string): VNode {
+  return h('div', { class: 'tm-sources' }, besides(at).map(source =>
+    h('a', { class: 'tm-source', href: withBase(source.page) }, [
+      h('span', { class: 'tm-caps tm-source-number' }, String(source.number).padStart(2, '0')),
+      h('span', { class: 'tm-source-title' }, source.title),
+      h('p', {}, source.says)
+    ])))
+}
 
-const DRAWN: Record<Opening, (at?: string) => VNode> = {
-  coast: () => h(CoastMap),
-  graph: () => h(AnalysisGraph),
-  identity,
-  sources,
-  'two-ways': twoWays
+function twoWays(): VNode {
+  return h('div', { class: 'tm-opening tm-two-ways' }, [
+    h('p', { class: 'tm-ask' }, 'Two ways to establish an elevation.'),
+    h('div', { class: 'tm-ways' }, WAYS.map(way => h('div', { class: `tm-way tm-way-${way.side}` }, [
+      h('span', { class: 'tm-caps tm-way-when' }, way.when),
+      h('span', { class: 'tm-way-title' }, way.title),
+      h('p', {}, way.says)
+    ])))
+  ])
 }
 
 /**

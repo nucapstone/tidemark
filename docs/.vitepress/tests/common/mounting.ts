@@ -1,56 +1,30 @@
-import { test as base, vi }                       from 'vitest'
-import { type Component, createApp, h, nextTick } from 'vue'
+import { disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
+import type { DetachedWindowAPI }                from 'happy-dom'
+import { test as base, vi }                      from 'vitest'
+import { nextTick }                              from 'vue'
 
-interface Mounted {
-  fire    : (at: Element, sent: Event | string) => Promise<void>
-  host    : HTMLElement
-  unmount : () => void
-}
-
-/**
- * Mounts a component into the page the way the site does, handing back the
- * element it was mounted into beside a way to send it an event and wait for the
- * render that follows, and a way to take it off the page again.
- *
- * Args:
- *   component : The component under test.
- *   props     : What the page passes it.
- *   slots     : What the page writes inside it.
- */
-export function mounted(
-  component : Component,
-  props     : Record<string, unknown> = {},
-  slots     : Record<string, () => unknown> = {}
-): Mounted {
-  const host = document.createElement('div')
-  const app  = createApp({ render: () => h(component, props, slots) })
-  document.body.append(host)
-  app.mount(host)
-
-  return {
-    fire    : async (at, sent) => {
-      at.dispatchEvent(typeof sent === 'string' ? new Event(sent, { bubbles: true }) : sent)
-      await nextTick()
-    },
-    host    : host,
-    unmount : () => { app.unmount() }
-  }
-}
+/** The browser the page runs in, whose window and settings a test sets as a reader's system would. */
+export const browser = (): DetachedWindowAPI =>
+  (window as unknown as { happyDOM: DetachedWindowAPI }).happyDOM
 
 /**
- * A stopped clock, a frame that never fires, and an empty page, which every
- * component test needs. It runs on its own, so a test names it only when it
- * wants to drive a frame itself.
+ * An empty page on a stopped clock, in a window of the default size, whose
+ * frames never fire and whose reader welcomes motion, which every component
+ * test starts from. Every component the test mounts is taken off the page once
+ * it ends.
  */
-export const test = base.extend<{ clock: void }>({
-  clock: [async ({ onTestFinished }, use) => {
+export const test = base.extend<{ page: void }>({
+  page: [async ({ onTestFinished }, use) => {
     document.body.replaceChildren()
+    browser().setViewport({ height: 768, width: 1024 })
+    browser().settings.device.prefersReducedMotion = 'no-preference'
     vi.useFakeTimers()
     vi.stubGlobal('requestAnimationFrame', vi.fn())
     onTestFinished(() => {
+      disableAutoUnmount()
       vi.useRealTimers()
-      vi.unstubAllGlobals()
     })
+    enableAutoUnmount(onTestFinished)
     await use()
   }, { auto: true }]
 })
@@ -61,7 +35,16 @@ export async function after(milliseconds: number): Promise<void> {
   await nextTick()
 }
 
-/** Runs every frame the moment it is asked for, where the stopped clock would hold it back. */
-export const drawnAtOnce = (): void => {
-  vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => { run(0) })
+/**
+ * Sets whether the reader prefers reduced motion, and waits for the page to
+ * answer.
+ *
+ * Args:
+ *   wanted : What the reader's own setting says.
+ */
+export async function asking(wanted: 'no-preference' | 'reduce'): Promise<void> {
+  browser().settings.device.prefersReducedMotion = wanted
+  // happy-dom reads a media query again only when the window resizes.
+  window.dispatchEvent(new Event('resize'))
+  await nextTick()
 }
