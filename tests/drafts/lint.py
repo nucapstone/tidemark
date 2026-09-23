@@ -7,6 +7,7 @@ A case names a draft rather than a scan, because `check` is what `/deliver`
 runs and a finding it drops is a sentence that reaches GitHub unread.
 """
 
+from io      import StringIO
 from pathlib import Path
 from pytest  import CaptureFixture, MonkeyPatch, mark, param
 
@@ -171,10 +172,7 @@ def test_main_reads_a_draft_from_standard_input(
     """
     Pins that `-` reads the draft from standard input and labels it `stdin`.
     """
-    monkeypatch.setattr(
-        "drafts.lint.stdin",
-        type("Read", (), {"read": lambda self: "A footgun.\n"})()
-    )
+    monkeypatch.setattr("drafts.lint.stdin", StringIO("A footgun.\n"))
     assert (main(["-"]), capfd.readouterr().out.strip()) == (
         1, "stdin:1: banned word ('footgun') -> A footgun."
     )

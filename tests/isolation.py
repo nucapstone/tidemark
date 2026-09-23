@@ -6,7 +6,7 @@ connection, and the mark that lets a `network` test open one.
 """
 
 from collections.abc import Iterator
-from conftest        import pytest_collection_modifyitems
+from conftest        import CLEARED, pytest_collection_modifyitems
 from os              import environ
 from pathlib         import Path
 from pytest          import FixtureRequest, fixture, mark, raises, warns
@@ -49,15 +49,7 @@ def test_home_is_an_empty_directory():
     assert list(Path.home().iterdir()) == []
 
 
-@fixture(
-    params = [
-        "CLICOLOR", "COLORTERM", "COLUMNS", "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN",
-        "EARTHDATA_USERNAME", "FORCE_COLOR", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY",
-        "LINES", "NETRC", "NO_COLOR", "TTY_COMPATIBLE",
-        "TTY_INTERACTIVE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
-    ],
-    scope = "module"
-)
+@fixture(params=CLEARED, scope="module")
 def name(request: FixtureRequest) -> Iterator[str]:
     """
     Sets the variable `request.param` names and yields that name.

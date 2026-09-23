@@ -3,12 +3,11 @@ Pins the `tidemark catalog` command, covering what it writes, what it
 reports under `--check`, and the status each mode exits with.
 """
 
-from collections.abc  import Callable
-from common.cli       import invoke
-from pandas           import read_parquet
-from pathlib          import Path
-from pytest           import CaptureFixture, MonkeyPatch, fixture, mark
-from syrupy.assertion import SnapshotAssertion
+from collections.abc import Callable
+from common.cli      import invoke
+from pandas          import read_parquet
+from pathlib         import Path
+from pytest          import CaptureFixture, MonkeyPatch, fixture, mark
 
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import StationSchema
@@ -107,15 +106,3 @@ def test_catalog_command_writes_only_when_it_is_not_checking(
     assert list(written.columns) == StationSchema.columns()
     assert written.index.name    == "station"
     assert len(written)          == len(table)
-
-
-def test_catalog_help_text(snapshot: SnapshotAssertion):
-    """
-    Asserts that `tidemark catalog --help` exits zero and prints the help
-    text the fixture file holds, so a change to the `--check` help text is
-    reviewed as a diff.
-    """
-    result = invoke("catalog", "--help")
-
-    assert result.code == 0
-    assert result.output == snapshot

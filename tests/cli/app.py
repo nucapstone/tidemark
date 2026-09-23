@@ -13,12 +13,24 @@ from syrupy.assertion   import SnapshotAssertion
 from tidemark.cli import app
 
 
-def test_help_text(snapshot: SnapshotAssertion):
+@mark.parametrize(
+    "argv",
+    [
+        (),
+        ("cache", "--help"),
+        ("catalog", "--help"),
+        ("login", "--help"),
+        ("run", "--help")
+    ],
+    ids = ["tidemark", "cache", "catalog", "login", "run"]
+)
+def test_help_text(argv: tuple[str, ...], snapshot: SnapshotAssertion):
     """
-    Asserts that a bare invocation exits zero and prints the help text the
-    fixture file holds.
+    Asserts that a bare invocation and each subcommand's `--help` exit zero
+    and print the help text the fixture file holds, so a change to what a
+    command or a parameter documents is reviewed as a diff.
     """
-    result = invoke()
+    result = invoke(*argv)
 
     assert result.code == 0
     assert result.output == snapshot

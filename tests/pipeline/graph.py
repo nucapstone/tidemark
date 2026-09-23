@@ -13,7 +13,6 @@ from importlib import import_module, reload
 from loguru    import logger
 from pathlib   import Path
 from pytest    import MonkeyPatch, fixture, mark, param, raises
-from types     import SimpleNamespace
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import CachedStep, Graph, summary_of
@@ -445,7 +444,7 @@ def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
 
 
 @mark.parametrize(
-    ("documentation", "expected"),
+    ("docstring", "expected"),
     [
         param(
             "Returns a frame per pass, i.e. one per granule.",
@@ -466,8 +465,8 @@ def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
     ]
 )
 def test_a_summary_is_cut_at_the_paragraph_rather_than_the_full_stop(
-    documentation : str | None,
-    expected      : str
+    docstring : str | None,
+    expected  : str
 ):
     """
     Asserts the summary is cut at the blank line the formatter leaves rather
@@ -475,10 +474,10 @@ def test_a_summary_is_cut_at_the_paragraph_rather_than_the_full_stop(
     would otherwise cut it at.
 
     Args:
-        documentation : The docstring Hamilton holds for the node.
-        expected      : The line the drawing shows for it.
+        docstring : The docstring Hamilton holds for the node.
+        expected  : The line the drawing shows for it.
     """
-    assert summary_of(SimpleNamespace(documentation=documentation)) == expected
+    assert summary_of(docstring) == expected
 
 
 def test_the_shape_names_each_step_and_what_it_reads(config: PipelineConfig):

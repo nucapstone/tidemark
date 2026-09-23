@@ -18,20 +18,21 @@ from earthaccess            import Auth, login as authenticate
 from earthaccess.auth       import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from earthaccess.system     import PROD
-from enum        import StrEnum, auto
-from jwt         import InvalidTokenError, decode
-from logging     import NullHandler, getLogger
-from netrc       import NetrcParseError
-from os          import environ
-from pathlib     import Path
-from pydantic    import BaseModel, Field, SecretStr
-from requests    import RequestException
-from rich.prompt import InvalidResponse, Prompt
-from tinynetrc   import Netrc
-from typing      import ClassVar, Self, TYPE_CHECKING
+from enum          import StrEnum, auto
+from jwt           import InvalidTokenError, decode
+from logging       import NullHandler, getLogger
+from netrc         import NetrcParseError
+from os            import environ
+from pathlib       import Path
+from pydantic      import BaseModel, Field, SecretStr
+from requests      import RequestException
+from rich.prompt   import InvalidResponse, Prompt
+from tinynetrc     import Netrc
+from typing        import ClassVar, Self, TYPE_CHECKING
+from unittest.mock import patch
 
 if TYPE_CHECKING:
-    from rich.console import Console
+    from cyclopts import App
 
 getLogger("earthaccess").addHandler(NullHandler())
 
@@ -114,19 +115,9 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
         Raises:
             LoginAttemptFailure: When Earthdata rejects the credential.
         """
-        pair = self.environment
-        held = {name: environ.pop(name, None) for name in (*pair, "EARTHDATA_TOKEN")}
-
-        environ.update(pair)
-
-        try:
+        with patch.dict(environ, self.environment):
+            environ.pop("EARTHDATA_TOKEN", None)
             authenticate(strategy=Source.ENVIRONMENT)
-        finally:
-            for name, value in held.items():
-                if value is None:
-                    environ.pop(name, None)
-                else:
-                    environ[name] = value
 
     @classmethod
     def entered(cls) -> Self:
@@ -140,7 +131,7 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
         returns any other default on an empty entry before the check for
         one runs.
         """
-        asking = prompting()
+        asking = cli().console
 
         asking.print(
             "Log in to NASA Earthdata, registering a free account at "
@@ -414,14 +405,14 @@ class Unsaved(Exception):
     """
 
 
-def console() -> Console:
+def cli() -> App:
     """
-    Returns the console the app writes errors through, imported here because
-    the app imports this module to register the command.
+    Returns the app this command is registered on, imported here because the
+    app imports this module to register the command.
     """
     from tidemark.cli import app
 
-    return app.error_console
+    return app
 
 
 def log_in() -> int | str:
@@ -459,7 +450,7 @@ def log_in() -> int | str:
                     f"variables before ~/.netrc{source.remedy}."
                 )
 
-            console().print(
+            cli().error_console.print(
                 f"{source.rejected(error)}, so the login typed below replaces it."
             )
             continue
@@ -554,16 +545,6 @@ def login(*, check: bool = False) -> int | str:
         )
 
 
-def prompting() -> Console:
-    """
-    Returns the console the prompt reads and writes through, imported here
-    because the app imports this module to register the command.
-    """
-    from tidemark.cli import app
-
-    return app.console
-
-
 def reason(error: LoginAttemptFailure) -> str:
     """
     Returns what Earthdata answered when it rejected a login, read out of
@@ -590,7 +571,7 @@ def refuse(problem: str) -> int:
     Args:
         problem: One sentence naming what went wrong, ending in a period.
     """
-    console().print(
+    cli().error_console.print(
         f"{problem} Run `mise run data:login` to save a new login, or register a "
         "free account at https://urs.earthdata.nasa.gov."
     )

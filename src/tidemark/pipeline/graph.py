@@ -304,7 +304,7 @@ class Graph(BaseModel, extra="forbid"):
                 kind  = kind_of(holding[name]),
                 name  = name,
                 reads = tuple(sorted(set(reads_of(holding, name, wanted)))),
-                says  = summary_of(holding[name])
+                says  = summary_of(holding[name].documentation)
             )
             for name in sorted(declared)
         ]
@@ -434,19 +434,17 @@ def reads_of(
             yield from reads_of(holding, dependency, wanted)
 
 
-def summary_of(variable: Variable) -> str:
+def summary_of(docstring: str | None) -> str:
     """
-    Returns the opening paragraph of a step's docstring as one line, which
-    is what the site's drawing shows for it, and an empty string for a node
-    Hamilton generated and no author wrote a docstring for.
+    Returns the opening paragraph of `docstring` as one line without its
+    closing full stop, which is what the site's drawing shows for a step,
+    and an empty string where no author wrote one, as for a node Hamilton
+    generated.
 
     The split is on the blank line the formatter leaves after the summary
     rather than on a full stop, which an abbreviation inside the summary
     would otherwise cut the line at.
-
-    Args:
-        variable: The node Hamilton holds for the step.
     """
-    said = cleandoc(variable.documentation or "").partition("\n\n")[0]
+    said = cleandoc(docstring or "").partition("\n\n")[0]
 
     return " ".join(said.split()).removesuffix(".")

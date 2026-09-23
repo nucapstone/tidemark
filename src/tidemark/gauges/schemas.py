@@ -7,16 +7,17 @@ carries the request that returns it and reads the values the catalog stores
 out of its own fields through a property.
 """
 
-from datetime          import date
-from erddapy           import ERDDAP
-from functools         import cache
-from io                import StringIO
-from json              import loads as from_json
-from pandas            import DataFrame, read_csv
-from pydantic          import AliasPath, BaseModel, BeforeValidator, Field
-from requests          import Response, Session
-from requests.adapters import HTTPAdapter, Retry
-from typing            import Annotated, ClassVar, Self
+from datetime           import date
+from erddapy            import ERDDAP
+from functools          import cache
+from importlib.metadata import metadata
+from io                 import StringIO
+from json               import loads as from_json
+from pandas             import DataFrame, read_csv
+from pydantic           import AliasPath, BaseModel, BeforeValidator, Field
+from requests           import Response, Session
+from requests.adapters  import HTTPAdapter, Retry
+from typing             import Annotated, ClassVar, Self
 
 # The CO-OPS metadata API writes an absent removal date as an empty string.
 Retired = Annotated[date | None, BeforeValidator(lambda given: given or None)]
@@ -54,8 +55,7 @@ class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
     raises `HTTPError` before any field is read.
     """
 
-    agent   : ClassVar[str] = "tidemark (+https://github.com/nucapstone/tidemark)"
-    service : ClassVar[str]
+    service: ClassVar[str]
 
     @classmethod
     def answered(cls, url: str, **params: str) -> Response:
@@ -83,9 +83,10 @@ class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
         Returns the one session every record's requests go through, held
         open so a whole rebuild shares one connection to each service.
 
-        Every request through it names this project in its `User-Agent`,
-        which the Hohonu dashboard needs, since it refuses the one a bare
-        Python client sends.
+        Every request through it names this project in its `User-Agent` by
+        the `Repository` address the installed package's metadata carries
+        from `[project.urls]`, which the Hohonu dashboard needs, since it
+        refuses the one a bare Python client sends.
 
         The session retries a request the service never answered and one it
         answered with a server error, waiting longer between attempts each
@@ -93,7 +94,9 @@ class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
         of attempts changes.
         """
         session = Session()
-        session.headers["User-Agent"] = Fetched.agent
+        session.headers["User-Agent"] = "tidemark (+{Repository})".format_map(
+            dict(url.split(", ") for url in metadata("tidemark").get_all("Project-URL"))
+        )
 
         for protocol in ("http://", "https://"):
             session.mount(
@@ -143,9 +146,10 @@ class Positioned(BaseModel, extra="ignore", use_attribute_docstrings=True):
     """
     A record naming where its gauge sits.
 
-    Each service spells the latitude and longitude pair differently, so a
-    subclass redeclares both fields with its own aliases. What it inherits
-    is the order every pair in this package takes, which is longitude first.
+    A subclass whose service spells the latitude and longitude pair
+    differently redeclares both fields with its own aliases. What every
+    subclass inherits is the order each pair in this package takes, which is
+    longitude first.
     """
 
     latitude: float
@@ -468,28 +472,7 @@ class HohonuStation(Fetched, Positioned):
 
     service: ClassVar[str] = "https://dashboard.hohonu.io/station"
 
-    latitude: float = Field(
-        validation_alias = AliasPath("props", "pageProps", "station", "latitude")
-    )
-    """
-    Where the gauge sits in degrees north, read from the embedded page data.
-    """
-
-    longitude: float = Field(
-        validation_alias = AliasPath("props", "pageProps", "station", "longitude")
-    )
-    """
-    Where the gauge sits in degrees east, read from the embedded page data.
-    """
-
-    sensors: list[HohonuSensor] = Field(
-        validation_alias = AliasPath(
-            "props",
-            "pageProps",
-            "station",
-            "installation_sensors"
-        )
-    )
+    sensors: list[HohonuSensor] = Field(validation_alias="installation_sensors")
     """
     Every sensor installed at the gauge, which the page data spells
     `installation_sensors`.
@@ -514,21 +497,22 @@ class HohonuStation(Fetched, Positioned):
     @classmethod
     def payload(cls, response: Response) -> dict[str, object]:
         """
-        Returns the values read out of the page's `__NEXT_DATA__` element,
-        which is where Next.js writes the data behind every page it renders.
+        Returns the `station` block under `props.pageProps` in the page's
+        `__NEXT_DATA__` element, which is where Next.js writes the data
+        behind every page it renders.
 
         Raises:
             ValueError: When the page carries no such element, naming the
                         address rather than failing later on an empty body.
         """
-        embedded = response.text.partition(
-            '__NEXT_DATA__" type="application/json">'
-        )[2]
+        data = response.text.partition('__NEXT_DATA__" type="application/json">')[2]
 
-        if not embedded:
+        if not data:
             raise ValueError(f"{response.url} carries no __NEXT_DATA__ element")
 
-        return from_json(embedded.partition("</script>")[0])
+        return from_json(
+            data.partition("</script>")[0]
+        )["props"]["pageProps"]["station"]
 
 
 class ErddapCatalog(Fetched):

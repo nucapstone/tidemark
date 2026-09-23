@@ -12,12 +12,11 @@ from pandas                import DataFrame, read_parquet
 from pathlib               import Path
 from pytest                import mark
 
-from tidemark.gauges          import steps
-from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.frames   import StationSchema
-from tidemark.pipeline.config import PipelineConfig
-from tidemark.pipeline.graph  import Graph
-from tidemark.storage.cache   import Store
+from tidemark.gauges         import steps
+from tidemark.gauges.catalog import Catalog
+from tidemark.gauges.frames  import StationSchema
+from tidemark.pipeline.graph import Graph
+from tidemark.storage.cache  import Store
 
 
 def consistent(stations: DataFrame) -> DataFrame:
@@ -73,8 +72,8 @@ def test_a_kept_result_comes_back_as_the_table_it_was(data: Store):
     run produced, so the schema accepts a kept result as readily as a
     computed one.
     """
-    cold = Graph.over(PipelineConfig()).compute("stations")["stations"]
-    warm = Graph.over(PipelineConfig()).compute("stations")["stations"]
+    cold = Graph.over().compute("stations")["stations"]
+    warm = Graph.over().compute("stations")["stations"]
 
     assert cold.dtypes.equals(warm.dtypes)
     assert cold.index.dtype == warm.index.dtype
@@ -87,8 +86,8 @@ def test_a_rerun_computes_every_gauge_step_again(data: Store):
     than reading any of them back, since each one reads the shipped table or
     a property over it and so declares `RECOMPUTE`.
     """
-    Graph.over(PipelineConfig()).compute()
-    graph = Graph.over(PipelineConfig())
+    Graph.over().compute()
+    graph = Graph.over()
     graph.compute()
 
     assert set(graph.declared) <= set(graph.executed)
@@ -121,7 +120,7 @@ def test_every_gauge_step_is_read_again_on_every_run(data: Store):
     of these is a single call into `Catalog`, so without `recompute` an edit
     to the property would leave the step serving what it kept before.
     """
-    graph     = Graph.over(PipelineConfig())
+    graph     = Graph.over()
     behaviors = {
         variable.name: variable.tags.get(cache.BEHAVIOR_KEY)
         for variable in graph.variables
@@ -138,7 +137,7 @@ def test_every_subset_step_is_checked_against_the_schema(data: Store, step: str)
     check adds, so a frame breaking `StationSchema` fails at the step that
     produced it rather than several steps later.
     """
-    declared = {variable.name for variable in Graph.over(PipelineConfig()).variables}
+    declared = {variable.name for variable in Graph.over().variables}
 
     assert f"{step}_pandera_schema_validator" in declared
 
@@ -149,11 +148,11 @@ def test_the_catalog_step_never_serves_a_stale_table(data: Store, shipped: Path)
     returning the rows the first run kept, so an edit to that file reaches
     the results.
     """
-    first = Graph.over(PipelineConfig()).compute("stations")["stations"]
-    read_parquet(shipped).iloc[1:].to_parquet(shipped)
-    second = Graph.over(PipelineConfig()).compute("stations")["stations"]
+    Graph.over().compute("stations")
+    edited = read_parquet(shipped).iloc[1:]
+    edited.to_parquet(shipped)
 
-    assert len(second) == len(first) - 1
+    assert len(Graph.over().compute("stations")["stations"]) == len(edited)
 
 
 def test_the_catalog_step_reads_the_shipped_table():
