@@ -41,7 +41,7 @@ class Payload:
         Returns this payload read as the record every hook reads, so a case
         exercises the same validation `hooks.route` runs.
         """
-        return Request.model_validate(self.body)
+        return Request.parsed(self.body)
 
     @property
     def route(self) -> str:

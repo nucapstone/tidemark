@@ -73,7 +73,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 | `drafts:lint` | | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
 | `gha:cut`, `gha:prune`, `gha:summarize` | | The draft cut and the superseded cache entries, which the workflows run on the runner's own `python3`, and the step summary, which they render through `uv run --exact --locked --script` |
 | `gha:labels`, `gha:rulesets` | | The label and ruleset registries applied to the repository, each a GitHub mutation that waits for approval |
-| `hooks:hook` | | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from `.claude/hooks/hook.sh` with the checkout that payload belongs to |
+| `hooks:hook` | | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |
 | `lock:check` | `mise lockfile` | Verifies `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies against their manifests, every run, since the task declares no `sources` to skip on |
 | `lock:sync` | `mise relock` | Re-resolves every lockfile, `uv.lock` and each script's lockfile through `uv lock --no-locked`, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `py:check` | `mise check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
@@ -130,7 +130,7 @@ The settings below hold a machine to the pinned toolchain, where the `[tool.uv]`
 | `python-preference = "only-system"` beside `python-downloads = "never"` | `[tool.uv]` | *uv builds on the interpreter mise pins or stops with an error, and never downloads one of its own* |
 | `required-version` | `[tool.uv]` | *A uv other than the release mise pins stops at uv's own error, and `repo:audit` compares the two pins* |
 | `build-constraint-dependencies` | `[tool.uv]` | *Pins the packages hatchling itself depends on, which are resolved at build time outside `uv.lock`, each an exact version `repo:audit` checks and `uv.lock` records under `build-constraints`* |
-| `UV_LOCKED = "1"` | `[env]` | *Every `uv run` and `uv sync` refuses a `uv.lock` that lags the manifest rather than rewriting it, which `lock:sync` lifts with `--no-locked`, and the hooks' `uv run --no-sync` never reads the lockfile at all* |
+| `UV_LOCKED = "1"` | `[env]` | *Every `uv run` and `uv sync` refuses a `uv.lock` that lags the manifest rather than rewriting it, which `lock:sync` lifts with `--no-locked`, and the hooks never read the lockfile at all, since `hook.sh` starts `.venv/bin/python` itself and the `hooks:hook` task runs `uv run --no-sync`* |
 | `locked = true` | `[tool_config]` in `.mise/config.toml` | *`mise install` takes each tool from the address and checksum `.mise/mise.lock` records for the platform and stops where the lockfile has none, rather than resolving the tool through an API, so a machine on a platform outside `lockfile_platforms` waits on that platform being added and relocked* |
 
 There is no `.python-version`, because the pin lives in `.mise/config.toml` and `requires-python` in the manifest.

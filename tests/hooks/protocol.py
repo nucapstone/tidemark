@@ -4,8 +4,7 @@ advisory once per session and agent.
 """
 
 from common.hooks import Payload
-from pydantic     import ValidationError
-from pytest       import MonkeyPatch, mark, raises
+from pytest       import MonkeyPatch, mark, param, raises
 
 from hooks.protocol import Advice, Rule, Verdict
 
@@ -24,8 +23,8 @@ def test_a_rule_key_the_table_lacks_is_rejected():
         "workspace" : []
     }
 
-    with raises(ValidationError):
-        Advice.model_validate(declared)
+    with raises(ValueError):
+        Advice.parsed(declared)
 
 
 def test_reply_denies_with_the_reason_from_advice():
@@ -117,8 +116,25 @@ def test_a_rule_names_exactly_one_outcome(outcomes: dict):
     Pins that a rule naming no outcome and one naming both are each rejected
     on load, so neither reaches a running hook as a missing key.
     """
-    with raises(ValidationError):
+    with raises(ValueError):
         Rule(patterns=("x",), **outcomes)
+
+
+@mark.parametrize(
+    "body",
+    [
+        param({"tool_name": 1}, id="a-top-level-field"),
+        param({"tool_input": {"command": ["git", "stash"]}}, id="a-tool-input-field")
+    ]
+)
+def test_a_payload_field_that_is_not_a_string_is_rejected(body: dict):
+    """
+    Pins that a field a hook reads as a string fails on read when the
+    payload carries another type there, so a malformed payload raises before
+    any hook reads it.
+    """
+    with raises(ValueError):
+        Payload(body).request
 
 
 def test_reply_shows_every_advisory_without_a_ledger(monkeypatch: MonkeyPatch):

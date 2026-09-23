@@ -8,15 +8,16 @@ where `hooks.shell` supplies the argument vector and decides nothing about
 it.
 """
 
-from itertools import pairwise
-from pathlib   import Path
-from pydantic  import BaseModel
-from typing    import Self
+from dataclasses import dataclass
+from itertools   import pairwise
+from pathlib     import Path
+from typing      import Self
 
 from hooks.options import operands, short, spread
 
 
-class Git(BaseModel, extra="forbid", frozen=True):
+@dataclass(frozen=True)
+class Git:
     """
     One `git` invocation split around its subcommand, where `subcommand`
     is the verb such as `push` or an empty string, `args` is everything
@@ -120,7 +121,7 @@ class Git(BaseModel, extra="forbid", frozen=True):
         folders = [value for flag, value in pairwise(options) if flag == "-C"]
 
         return cls(
-            args       = rest[1:],
+            args       = tuple(rest[1:]),
             directory  = Path(*folders) if folders else None,
             subcommand = rest[0] if rest else ""
         )

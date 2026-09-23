@@ -8,16 +8,15 @@ Python handed to `python -c` or fed to it on standard input is read with
 `ast` for the paths it opens for writing.
 """
 
-from collections.abc     import Sequence
-from functools           import cache
-from importlib.resources import files
-from itertools           import chain, dropwhile
-from operator            import attrgetter
-from pathlib             import Path
-from pydantic            import BaseModel
-from tree_sitter         import Language, Node, Parser, Query, QueryCursor
-from tree_sitter_bash    import language
-from typing              import Self
+from collections.abc  import Sequence
+from dataclasses      import dataclass
+from functools        import cache
+from itertools        import chain, dropwhile
+from operator         import attrgetter
+from pathlib          import Path
+from tree_sitter      import Language, Node, Parser, Query, QueryCursor
+from tree_sitter_bash import language
+from typing           import Self
 
 from hooks.options import flagged, operands, setting
 from hooks.writes  import edits, python_writes
@@ -28,7 +27,8 @@ WRAPPERS = {
 }
 
 
-class Script(BaseModel, extra="forbid", frozen=True):
+@dataclass(frozen=True)
+class Script:
     """
     What one command line runs and writes, where `commands` holds each
     simple command as its argument vector with wrappers such as `sudo` and
@@ -51,7 +51,7 @@ class Script(BaseModel, extra="forbid", frozen=True):
         each heredoc body and here-string, both built once per process.
         """
         bash  = Language(language())
-        query = (files("hooks") / "command.scm").read_text(encoding="utf-8")
+        query = Path(__file__).with_name("command.scm").read_text(encoding="utf-8")
 
         return Parser(bash), Query(bash, query)
 

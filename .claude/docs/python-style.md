@@ -185,6 +185,8 @@ The choice among the record kinds follows what the data is rather than taste, an
 - A value derived from other fields becomes a computed field rather than a plain property wherever the dump has a reader, because `tidemark.pipeline` hands the config's dump to the Hamilton driver and a computed field travels with it
 - Validation that must report rather than raise runs through a `TypeAdapter` inside a `try`, so a malformed row becomes a finding instead of ending the run
 
+The hook package under `.claude/hooks/` is the one exception to the first row, because Claude Code starts it in a fresh interpreter on every hook event, where importing Pydantic would cost more than the hook's own work. Its records are frozen dataclasses instead, and the two read at a boundary validate by hand what the hooks rely on, with `Request.parsed` rejecting a payload field of the wrong type and `Advice.parsed` rejecting a key `advice.toml` adds or leaves out.
+
 
 ### Descriptions Are Written Once
 

@@ -12,21 +12,22 @@ for a path inside this checkout or a worktree beside it, and under
 worktrees.
 """
 
-from os.path  import expandvars
-from pathlib  import Path
-from pydantic import BaseModel, Field
+from dataclasses import dataclass, field
+from os.path     import expandvars
+from pathlib     import Path
 
 from hooks.protocol import Advice, Verdict
 
 
-class Checkout(BaseModel, extra="forbid", frozen=True):
+@dataclass(frozen=True)
+class Checkout:
     """
     The repository checkout a hook resolves a written file against, whose
     `root` defaults to the checkout holding this module and whose remaining
     values derive from it.
     """
 
-    root: Path = Field(default_factory=lambda: Checkout.repository())
+    root: Path = field(default_factory=lambda: Checkout.repository())
 
     @property
     def entry(self) -> Path | None:

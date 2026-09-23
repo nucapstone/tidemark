@@ -71,7 +71,7 @@ The task tests sit together under `tests/tasks/`, where `audit.py` proves each r
 | `Payload.from_agent` | The bare `PreToolUse` payload of one session's main agent, taking any other top-level field as a keyword, so a ledger case poses a second agent or a second session without rebuilding the payload |
 | `payload.verdict` | The verdict the routed hook module returns, resolved through the same `[[routes]]` tables `hooks.route` reads, so a payload wired to the wrong module fails here rather than passing against a hook called directly |
 | `payload.reply(verdict)` and `payload.context(*keys)` | What `Verdict.reply` prints for a verdict under that payload, and the added context alone where a case reads only the advisory text |
-| `payload.request` | The body read as the `Request` every hook reads, so a case exercises the same validation `hooks.route` runs and a wrong alias fails here rather than reading as a default |
+| `payload.request` | The body read as the `Request` every hook reads, so a case exercises the same validation `hooks.route` runs and a key read under the wrong name fails here rather than reading as a default |
 
 A hook test pins the verdict a payload must produce, and `tests/hooks/advice.py` pins as well that every advisory and denial `advice.toml` declares is reachable, so a rule that stops firing fails a case rather than going quiet.
 
