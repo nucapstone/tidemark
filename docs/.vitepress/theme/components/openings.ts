@@ -31,18 +31,19 @@ const TERMS = [
 ] as const
 const WAYS = [
   {
-    says  : 'A survey establishes the sensor’s elevation with high-precision equipment, and a new '
-          + 'gauge reports nothing a forecaster can use until one has been scheduled and carried '
-          + 'out.',
+    says  : 'A new gauge reads the water from its first hour, yet none of its readings reach a forecast '
+          + 'until a crew surveys the sensor’s elevation with high-precision equipment, one site at a '
+          + 'time.',
     side  : 'now',
-    title : 'A crew, on site',
+    title : 'A crew, when one can come',
     when  : 'Today'
   },
   {
-    says  : 'Every pass over an existing gauge is a second reading of the same water surface, and '
-          + 'enough of them may settle on the elevation a survey would have established.',
+    says  : 'SWOT crosses the same coast on a fixed repeat whether anyone schedules it or not, and '
+          + 'every pass over a gauge reads the same water from orbit, so enough passes may settle the '
+          + 'sensor’s elevation within the five centimeters a survey is designed to hold.',
     side  : 'asks',
-    title : 'A satellite, overhead',
+    title : 'A satellite, every 21 days',
     when  : 'This project asks'
   }
 ] as const
@@ -102,7 +103,7 @@ function twoWays(): VNode {
  * The drawing a page opens or closes on.
  *
  * Args:
- *   named : What the page's frontmatter asks for, which is absent on most
+ *   named : The drawing the page's frontmatter names, which is absent on most
  *     pages.
  *   at    : Which page it is being drawn under, which the rail of sources reads
  *     so it never leads back to the page a reader is already on.

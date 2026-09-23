@@ -47,8 +47,9 @@ class Catalog(BaseModel, extra="forbid"):
     @property
     def low_cost(self) -> StationFrame:
         """
-        Returns the gauges whose sensor elevation a survey establishes,
-        which is the network this project exists to place without one.
+        Returns the low-cost gauges whose sensor elevation this project
+        exists to estimate without a survey. Some already have a GNSS survey
+        to judge an estimate against, and others have none yet.
         """
         return self.stations[~self.stations.anchor]
 

@@ -1,8 +1,6 @@
 # The Sensor’s Height
 
-The third of the four, and the one this project exists to recover, meaning the elevation a sensor was installed at.
-
-[The Four Error Sources](errors.md) sets the four sources side by side. This page takes one of them in full.
+The elevation a sensor was installed at is the error this project exists to recover, since every height the gauge reports rests on that one number.
 
 At Rodrigues in the Indian Ocean, two calibration cables switched during a site visit in October 2013 made a radar gauge report the sea **43 mm** too high, and the cause came to light only after a comparison with satellite altimetry found a step of 32 ± 6 mm in the record[^ray2023].
 

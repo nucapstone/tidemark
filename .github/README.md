@@ -22,10 +22,10 @@
 
 ## 🛰️ Aims
 
-SWOT sees a given stretch of coast only when the satellite passes overhead, so it cannot replace a gauge for forecasting, but every pass over an existing gauge is a second reading of the same water surface. Where a pass crosses a gauge, the satellite's height for that water and the gauge's distance down to it add up to the sensor's elevation. *Tidemark* asks, in order:
+SWOT measures a given stretch of coast only when the satellite passes overhead, so it cannot replace a gauge for forecasting, but every pass over an existing gauge is a second reading of the same water surface. Where a pass crosses a gauge, the satellite's height for that water and the gauge's distance down to it add up to the sensor's elevation, once the two readings are matched in time and place. A pass that also crosses an anchor, meaning a NOAA reference station or a USGS gauge whose elevation an agency has already established, shows how far that pass's own height is off. *Tidemark* asks, in order:
 
-1. Whether the water height a satellite pass reports beside a gauge matches the height that gauge records at the same instant closely enough for the comparison to be worth making, once both are brought onto one vertical datum
-2. Whether the elevations the passes give a sensor settle on one answer as they accumulate, since a single pass is noisy
+1. Whether the water height a satellite pass reports beside an anchor matches the height that anchor records at the same instant closely enough for the comparison to be worth making, once both are brought onto one vertical datum
+2. Whether the elevations the passes give a low-cost gauge's sensor settle on one answer as they accumulate, once each pass is checked against the anchors it crosses, since a single pass is noisy
 3. How far that answer falls from the sensor's surveyed elevation, which is the accuracy a new gauge could expect without a survey crew's visit
 
 The survey protocol the network follows is designed to hold a sensor's vertical uncertainty under **five centimeters**, and since the network's published account[^baranes2026] does not report the uncertainty its surveys reached, that design target is the figure an estimate from orbit has to meet. [The Unsurveyed Gauge](https://tidemark.fyi/background/network) sets out where the number comes from, and nothing here claims an answer to any of these questions yet.
@@ -80,7 +80,7 @@ Each section of the [site](https://tidemark.fyi/) opens on a page summarizing wh
 | [Background](https://tidemark.fyi/background/) | *Why a gauge's reading is unusable until its sensor has been surveyed, and what a satellite could change* |
 | [Sources](https://tidemark.fyi/sources/) | *Which service publishes each input, and what that service leaves unanswered* |
 | [Related Work](https://tidemark.fyi/related-work/) | *How other teams measured and worked around each place an error enters the comparison* |
-| [Methods](https://tidemark.fyi/methods/) | *How each step of the analysis is declared, run, and checked, and why it is built that way* |
+| [Methods](https://tidemark.fyi/methods/) | *How the comparison is computed, and why each part of it is built the way it is* |
 | [Reference](https://tidemark.fyi/reference/) | *What each service's response carries, field by field* |
 | [Reproduce](https://tidemark.fyi/reproduce/) | *The path from an empty directory to a machine ready to fetch the data* |
 

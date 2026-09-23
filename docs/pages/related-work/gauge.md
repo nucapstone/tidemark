@@ -1,8 +1,6 @@
 # The Gauge’s Reading
 
-The first of the four places an error enters, meaning what a tide gauge itself gets wrong before anything is compared against it.
-
-[The Four Error Sources](errors.md) sets the four sources side by side. This page takes one of them in full.
+A tide gauge brings an error of its own to the comparison before any satellite enters it, in the scatter of each reading and in whatever drift the conditions around its sensor add.
 
 Around the Severn Estuary in the United Kingdom, the Level 3 heights that [AVISO](https://www.aviso.altimetry.fr/) builds from SWOT's own differed from a network of water level gauges by a root mean square (*the typical size of the gap between two records*) of **0.137 m** across every gauge compared, and by **0.102 m** once the network's low-cost gauges were left out[^lichtman2025].
 

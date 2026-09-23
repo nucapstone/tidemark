@@ -45,8 +45,8 @@ describe('the two ways', () => {
   })
 
   it('names who does the measuring on each side', () => {
-    expect(ways.text()).toContain('A crew, on site')
-    expect(ways.text()).toContain('A satellite, overhead')
+    expect(ways.text()).toContain('A crew, when one can come')
+    expect(ways.text()).toContain('A satellite, every 21 days')
   })
 })
 

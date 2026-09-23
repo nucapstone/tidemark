@@ -21,7 +21,8 @@ const REMOVED = 'NOAA has removed the station, and the catalog carries the date 
 export const STANDING: Readonly<Record<Standing, string>> = {
   anchor : 'Its vertical reference is already established, so the comparison '
          + 'holds it as an anchor.',
-  target : 'Its sensor elevation is not yet surveyed, which is the number this project is after.'
+  target : 'Its sensor elevation is the number this project is after. Some targets have a GNSS survey '
+         + 'to judge an estimate against, and others have none yet.'
 }
 // No cast, so a column the render task stops writing fails to compile here.
 export const STATIONS: readonly Station[] = stations

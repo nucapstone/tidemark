@@ -91,7 +91,7 @@ One gauge's sensors and position as the Hohonu dashboard holds them, which is th
 | **Field** | **Holds** | **Meaning** |
 |---|---|---|
 | `latitude` | number | *Where the gauge sits in degrees north* |
-| `longitude` | number | *Where the gauge sits in degrees east and negative west of Greenwich* |
+| `longitude` | number | *Where the gauge sits in degrees east* |
 | `sensors` | list of `HohonuSensor` | *Every sensor installed at the gauge, which the page data spells `installation_sensors`* |
 
 <!-- /tidemark-records -->

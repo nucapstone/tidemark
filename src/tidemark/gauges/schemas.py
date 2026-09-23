@@ -161,7 +161,7 @@ class Positioned(BaseModel, extra="ignore", use_attribute_docstrings=True):
 
     longitude: float
     """
-    Where the gauge sits in degrees east and negative west of Greenwich.
+    Where the gauge sits in degrees east.
     """
 
     @property

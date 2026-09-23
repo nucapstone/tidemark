@@ -1,8 +1,6 @@
 # The Moving Water
 
-The fourth of the four, meaning everything the water itself does between the moment each instrument reads it.
-
-[The Four Error Sources](errors.md) sets the four sources side by side. This page takes one of them in full.
+The water keeps moving between one instrument’s reading and the other’s, and the tide, the waves, and the slope from a harbor out to open sea each open a gap of their own.
 
 In the Severn Estuary, the tidal range grows by more than **1.5 m** between the gauges at Hinkley Point and Avonmouth[^lichtman2025], and the tide moved the water level by up to 60 cm within the 20 minutes an airborne LiDAR flight took to cover what SWOT collects in 21 seconds[^rong2026].
 

@@ -25,7 +25,7 @@ Each gauge the catalog keeps then reports the datum its own water level sits on,
 
 The table holds two kinds of gauge, and the `anchor` column says which is which.
 
-- A **target** is a gauge whose sensor elevation rests on a GNSS survey, which is the low-cost network and the thing this project exists to place without one.
+- A **target** is a low-cost gauge whose sensor elevation this project exists to estimate without a survey. Some targets already have a GNSS survey, which an estimate is judged against, and others have none yet, so the survey columns stay empty until the stakeholder shares the figures.
 - An **anchor** is a gauge whose vertical reference an agency has already established, meaning the NOAA reference stations and the USGS gauges, which the comparison holds rather than estimates.
 
 The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations all sit on the open coast, whereas the USGS gauges sit up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis, so they anchor the estuaries that nothing else does.
