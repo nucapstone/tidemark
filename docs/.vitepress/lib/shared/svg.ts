@@ -1,19 +1,21 @@
+export type Attributes = Readonly<Record<string, Value>>
+
 export type Box = readonly [left: number, top: number, across: number, down: number]
 
 export type Point = readonly [x: number, y: number]
 
 type Value = number | string
 
-export const TAU = Math.PI * 2
-
 const ESCAPES: Record<string, string> = { '"': '&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }
+export const TAU                      = Math.PI * 2
+const XMLNS                           = 'http://www.w3.org/2000/svg'
+
+export const circle = ([cx, cy]: Point, r: number, attributes: Attributes = {}): string =>
+  el('circle', { ...attributes, cx, cy, r })
 
 export function clamp(value: number, low = 0, high = 1): number {
   return Math.min(Math.max(value, low), high)
 }
-
-export const closedTo = (path: string, y: number, left: number, right: number): string =>
-  `${path} L${xy([right, y])} L${xy([left, y])} Z`
 
 export const distance = ([ax, ay]: Point, [bx, by]: Point): number => Math.hypot(ax - bx, ay - by)
 
@@ -27,16 +29,16 @@ export const distance = ([ax, ay]: Point, [bx, by]: Point): number => Math.hypot
  */
 export function eased(points: readonly Point[], radius: number): string {
   const corners = points.slice(1, -1).map((turn, index) => {
-    const [fromX, fromY] = points[index]!
-    const [ontoX, ontoY] = points[index + 2]!
-    const into           = distance(turn, [fromX, fromY])
-    const away           = distance([ontoX, ontoY], turn)
-    const reach          = Math.min(radius, into / 2, away / 2)
+    const from  = points[index]!
+    const onto  = points[index + 2]!
+    const into  = distance(turn, from)
+    const away  = distance(onto, turn)
+    const reach = Math.min(radius, into / 2, away / 2)
 
     if (reach < 1.5) return `L${xy(turn)}`
 
-    const back = [(turn[0] - fromX) / into * reach, (turn[1] - fromY) / into * reach] as const
-    const on   = [(ontoX - turn[0]) / away * reach, (ontoY - turn[1]) / away * reach] as const
+    const back = [(turn[0] - from[0]) / into * reach, (turn[1] - from[1]) / into * reach] as const
+    const on   = [(onto[0] - turn[0]) / away * reach, (onto[1] - turn[1]) / away * reach] as const
     return `L${xy([turn[0] - back[0], turn[1] - back[1]])}`
          + `Q${xy(turn)} ${xy([turn[0] + on[0], turn[1] + on[1]])}`
   })
@@ -46,7 +48,7 @@ export function eased(points: readonly Point[], radius: number): string {
 
 export function el(
   name       : string,
-  attributes : Readonly<Record<string, Value>> = {},
+  attributes : Attributes = {},
   children   : readonly string[] = []
 ): string {
   const pairs = Object.entries(attributes).map(([key, value]) => ` ${key}="${escape(value)}"`).join('')
@@ -75,6 +77,14 @@ export function range(from: number, to: number, step: number): number[] {
   return Array.from({ length: Math.max(count, 0) }, (_, index) => from + index * step)
 }
 
+/** Builds a document's root, writing `box` as its viewBox beside the SVG namespace. */
+export const root = (box: Box, attributes: Attributes, children: readonly string[]): string =>
+  el('svg', { ...attributes, viewBox: box.map(fmt).join(' '), xmlns: XMLNS }, children)
+
+/** Samples a curve every `step` from `from` to `to`, at the height `at` gives each place. */
+export const sampled = (from: number, to: number, step: number, at: (x: number) => number): Point[] =>
+  range(from, to, step).map(x => [x, at(x)])
+
 export function ticks(at: readonly number[], from: number, reach: number, across = true): string {
   return at.map(value => across
     ? `M${xy([value, from])} v${fmt(reach)}`
@@ -85,14 +95,7 @@ export function trail(points: readonly Point[], lead: 'L' | 'M' = 'M'): string {
   return points.map((point, index) => `${index === 0 ? lead : 'L'}${xy(point)}`).join(' ')
 }
 
-export function viewBox(source: string): Box {
-  const box = /viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/u.exec(source)
-  if (!box) throw new Error('an SVG carries no viewBox to read its origin and span from')
-  const [, left, top, across, down] = box
-  return [Number(left), Number(top), Number(across), Number(down)]
-}
-
-export function words(content: string, attributes: Readonly<Record<string, Value>> = {}): string {
+export function words(content: string, attributes: Attributes = {}): string {
   return el('text', attributes, [escape(content)])
 }
 

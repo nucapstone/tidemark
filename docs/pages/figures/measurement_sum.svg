@@ -1,4 +1,4 @@
-<svg width="600" height="660" aria-label="A satellite above a stretch of water and a sensor on a dock, with the water’s height and the sensor’s reading stacked beside the dashed height the two of them add up to" class="tr" role="img" viewBox="0 0 600 660" xmlns="http://www.w3.org/2000/svg">
+<svg aria-label="A satellite above a stretch of water and a sensor on a dock, with the water’s height and the sensor’s reading stacked beside the dashed height the two of them add up to" class="tr" role="img" height="660" width="600" viewBox="0 0 600 660" xmlns="http://www.w3.org/2000/svg">
 <style>
 .tr { --tr-accent: #bb6c58; --tr-deep: #37497b; --tr-faint: #848484; --tr-ground: #f8f8f6; --tr-ink: #535353; --tr-leg: #f8f8f6; --tr-pulse: #4b8488; --tr-sand: #7f6c59; --tr-shore: #e3c3a3; --tr-solve: #5a5387; --tr-stand: #4c6d59; --tr-trace: #37497b; }
 @media (prefers-color-scheme: dark) { .tr { --tr-accent: #e8876f; --tr-deep: #9babd3; --tr-faint: #999999; --tr-ground: #232323; --tr-ink: #f2f1ee; --tr-leg: #f2f1ee; --tr-pulse: #78a2a5; --tr-sand: #e3c3a3; --tr-shore: #e3c3a3; --tr-solve: #9e97d5; --tr-stand: #8cc5a3; --tr-trace: #7c91c4; } }
@@ -12,13 +12,14 @@
 .tr-cone-stop { stop-color: var(--tr-stand); }
 .tr-craft { fill: var(--tr-ground); stroke: var(--tr-ink); stroke-width: 1.25; stroke-linejoin: round; }
 .tr-datum { fill: none; stroke: var(--tr-sand); stroke-width: 1.25; stroke-dasharray: 8 5; }
+.tr-depth { fill: url(#tr-depth); stroke: none; }
 .tr-disc { fill: var(--tr-ground); stroke: var(--tr-deep); stroke-width: 1.25; }
 .tr-dotted { fill: none; stroke: var(--tr-deep); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 1.5 3.5; }
 .tr-edge { fill: none; stroke: var(--tr-accent); stroke-width: 2.25; }
 .tr-footprint { fill: none; stroke: var(--tr-accent); stroke-width: 4; stroke-opacity: 0.5; }
 .tr-glow { fill: none; stroke: var(--tr-accent); stroke-width: 9; stroke-opacity: 0.26; }
 .tr-ground { fill: none; stroke: var(--tr-ink); stroke-width: 1.25; stroke-linecap: round; }
-.tr-halo { fill: none; stroke: var(--tr-ink); stroke-width: 1.5; }
+.tr-halo { fill: var(--tr-ground); stroke: none; }
 .tr-key { overflow: visible; vertical-align: middle; }
 .tr-known { fill: none; stroke: var(--tr-deep); stroke-width: 1.5; }
 .tr-land { fill: color-mix(in oklch, var(--tr-shore) 38%, var(--tr-ground)); stroke: none; }
@@ -28,6 +29,7 @@
 .tr-pin { fill: var(--tr-accent); stroke: var(--tr-leg); stroke-width: 1; }
 .tr-rail { fill: none; stroke: var(--tr-faint); stroke-width: 1; }
 .tr-reach { fill: transparent; stroke: none; }
+.tr-ring { fill: none; stroke: var(--tr-pulse); stroke-width: 1.5; }
 .tr-sea { fill: var(--tr-trace); stroke: none; fill-opacity: 0.08; }
 .tr-sensor { fill: var(--tr-stand); stroke: none; }
 .tr-serif { fill: var(--tr-ink); font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle; }
@@ -42,10 +44,15 @@
 .tr-unknown { fill: none; stroke: var(--tr-solve); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .tr-wash-stop { stop-color: var(--tr-trace); }
 .tr-witness { fill: none; stroke: var(--tr-deep); stroke-width: 0.75; stroke-opacity: 0.6; }
-.tr-tone-gauge :is(.tr-dotted, .tr-known, .tr-witness) { stroke: var(--tr-stand); }
-.tr-tone-gauge .tr-arrow { fill: var(--tr-stand); }
-.tr-tone-satellite :is(.tr-dotted, .tr-known, .tr-witness) { stroke: var(--tr-accent); }
-.tr-tone-satellite .tr-arrow { fill: var(--tr-accent); }
+.tr-tone-d { color: var(--tr-stand); }
+.tr-tone-d :is(.tr-dotted, .tr-known, .tr-witness) { stroke: var(--tr-stand); }
+.tr-tone-d :is(.tr-arrow, .tr-serif) { fill: var(--tr-stand); }
+.tr-tone-h { color: var(--tr-accent); }
+.tr-tone-h :is(.tr-dotted, .tr-known, .tr-witness) { stroke: var(--tr-accent); }
+.tr-tone-h :is(.tr-arrow, .tr-serif) { fill: var(--tr-accent); }
+.tr-tone-z { color: var(--tr-solve); }
+.tr-tone-z :is(.tr-dotted, .tr-known, .tr-witness) { stroke: var(--tr-solve); }
+.tr-tone-z :is(.tr-arrow, .tr-serif) { fill: var(--tr-solve); }
 .tr-pip text { fill: var(--tr-deep); font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle; }
 .tr-focus [data-role] { opacity: 0.22; }
 .tr-focus .tr-land { opacity: 0.4; }
@@ -77,13 +84,8 @@
 <path class="tr-cone" d="M385 261 L378 390 L402 390 L395 261 Z"/>
 <path class="tr-sensor" d="M380 245 h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z"/>
 <path class="tr-datum" d="M50 600 H600"/>
-<g class="tr-tone-satellite"><line class="tr-witness" x1="402" x2="513" y1="380" y2="380"/><line class="tr-known" x1="506" x2="506" y1="593" y2="387"/><path class="tr-arrow" d="M506 380 l-2.6 9 h5.2 Z"/><path class="tr-arrow" d="M506 600 l-2.6 -9 h5.2 Z"/></g>
-<g class="tr-tone-gauge"><line class="tr-witness" x1="402" x2="557" y1="261" y2="261"/><line class="tr-known" x1="506" x2="506" y1="373" y2="268"/><path class="tr-arrow" d="M506 261 l-2.6 9 h5.2 Z"/><path class="tr-arrow" d="M506 380 l-2.6 -9 h5.2 Z"/></g>
-<line class="tr-unknown" x1="550" x2="550" y1="593" y2="268"/>
-<path class="tr-arrow-unknown" d="M550 261 l-2.6 9 h5.2 Z"/>
-<path class="tr-arrow-unknown" d="M550 600 l-2.6 -9 h5.2 Z"/>
-<text class="tr-serif" dy="0.32em" x="482" y="490">h</text>
-<text class="tr-serif" dy="0.32em" x="482" y="320.5">d</text>
-<text class="tr-serif" dy="0.32em" x="574" y="430.5">z</text>
+<g class="tr-tone-h"><line class="tr-witness" x1="402" x2="513" y1="380" y2="380"/><line class="tr-known" x1="506" x2="506" y1="593" y2="387"/><path class="tr-arrow" d="M506 380 L503.4 389 L508.6 389 Z"/><path class="tr-arrow" d="M506 600 L503.4 591 L508.6 591 Z"/><text class="tr-serif" dy="0.32em" x="482" y="490">h</text></g>
+<g class="tr-tone-d"><line class="tr-witness" x1="402" x2="557" y1="261" y2="261"/><line class="tr-known" x1="506" x2="506" y1="373" y2="268"/><path class="tr-arrow" d="M506 261 L503.4 270 L508.6 270 Z"/><path class="tr-arrow" d="M506 380 L503.4 371 L508.6 371 Z"/><text class="tr-serif" dy="0.32em" x="482" y="320.5">d</text></g>
+<g class="tr-tone-z"><line class="tr-unknown" x1="550" x2="550" y1="593" y2="268"/><path class="tr-arrow-unknown" d="M550 261 L547.4 270 L552.6 270 Z"/><path class="tr-arrow-unknown" d="M550 600 L547.4 591 L552.6 591 Z"/><text class="tr-serif" dy="0.32em" x="574" y="430.5">z</text></g>
 </g>
 </svg>

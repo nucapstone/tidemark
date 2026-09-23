@@ -6,36 +6,27 @@ import * as svg      from './svg.ts'
 
 type Crop = svg.Box
 
-const role = (name: paint.Focus) => ({ 'data-role': name })
-
-const grounds = (coast: schemas.Coast, spec: schemas.Plate) => {
-  const shore = recorder.shoreline(coast)
-  const water = svg.range(coast.offshore, coast.shoreline, 4)
-    .map(x => [x, recorder.swell(x, coast)] as svg.Point)
+const grounds = (coast: schemas.Coast, spec: schemas.Plate, sea: (x: number) => number) => {
+  const shore = recorder.shoreline(coast, spec.width)
+  const water = svg.sampled(coast.offshore, coast.shoreline, 4, sea)
   const bed   = shore.filter(([x]) => x <= coast.shoreline)
   return {
-    body : svg.polygon([...water, ...bed, [coast.offshore, bed.at(-1)![1]]]),
-    land : svg.polygon([
+    body  : svg.polygon([...water, ...bed, [coast.offshore, bed.at(-1)![1]]]),
+    shore : shore,
+    water : water,
+    land  : svg.polygon([
       ...shore,
       [coast.offshore, shore.at(-1)![1]],
       [coast.offshore, spec.height],
       [spec.width, spec.height]
-    ]),
-    shore,
-    water
+    ])
   }
 }
 
 const heightOf = (coast: schemas.Coast): string[] => {
-  const [face, out] = [coast.deck + schemas.GAUGE.face, coast.sensor + coast.callout.witness]
+  const [face, out] = [schemas.faceOf(coast.deck), coast.sensor + coast.callout.witness]
   return [
-    svg.el('line', {
-      class : paint.of('witness'),
-      x1    : coast.sensor + schemas.GAUGE.overhang,
-      x2    : out + schemas.ARROW.overrun,
-      y1    : face,
-      y2    : face
-    }),
+    marks.witness(coast.sensor, out, face),
     ...marks.dimension({ from: coast.datum, known: false, to: face, x: out })
   ]
 }
@@ -51,35 +42,45 @@ const knownOf = (coast: schemas.Coast): string => {
   return svg.el('path', { class: paint.of('known'), d: d.join(' ') })
 }
 
+/** A length's letter, set beside the middle of the length it names. */
+const named = (name: string, x: number, from: number, to: number): string =>
+  svg.words(name, { class: paint.of('serif'), dy: '0.32em', x, y: (from + to) / 2 })
+
+const role = (name: paint.Focus) => ({ 'data-role': name })
+
+const whole = ({ height, width }: schemas.Plate): svg.Box => [0, 0, width, height]
+
 /**
  * The coast in section, where each of four errors enters the comparison. The
  * swath stops short of the shore, which is both truer and what clears the
- * space around the gauge.
+ * space around the gauge, and the pier runs in to meet the land's shelf.
  */
-export function coastSection({ coast = schemas.COAST, focus, share = 1, window }: {
+export function coastSection({ coast = schemas.COAST, focus, window = whole(schemas.SECTION) }: {
   coast?  : schemas.Coast
   focus?  : paint.Focus
-  share?  : number
   window? : svg.Box
-} = {}): string {
+} = {}): paint.Drawing {
   const spec   = schemas.SECTION
   const sea    = (x: number) => recorder.swell(x, coast)
   const near   = coast.sensor - coast.standoff
   const orbit  = [coast.apex, coast.orbit] as svg.Point
+  const pinned = pins(coast, sea)
 
-  const { body, land, shore, water } = grounds(coast, spec)
+  const { body, land, shore, water } = grounds(coast, spec, sea)
 
   const [fade, built, cone, sensor] = marks.gauge({
     deck  : coast.deck,
+    reach : coast.shoreline + coast.shelf - coast.sensor,
     water : sea(coast.sensor),
     x     : coast.sensor
   })
 
-  return recorder.plate('A satellite images the sea in two swaths that stop short of a '
-                      + 'pier, where a sensor reads the distance down to the same water, with '
-                      + 'the water’s height drawn solid and the sensor’s height dashed from a '
-                      + 'datum', [
-    svg.el('g', { class: focus ? `tr-focus tr-focus-${focus}` : '' }, [
+  return {
+    box   : window,
+    label : 'A satellite images the sea in two swaths that stop short of a pier, where a sensor '
+          + 'reads the distance down to the same water, with the water’s height drawn solid and '
+          + 'the sensor’s height dashed from a datum',
+    marks : [svg.el('g', focus ? { class: `tr-focus tr-focus-${focus}` } : {}, [
       ...recorder.staff(coast.datum, spec),
       svg.el('path', { class: paint.of('sea'), ...role('water'), d: body }),
       svg.el('path', { class: paint.of('land'), d: land }),
@@ -91,7 +92,7 @@ export function coastSection({ coast = schemas.COAST, focus, share = 1, window }
       svg.el('g', role('gauge'), [built!, cone!]),
       svg.el('g', { 'data-role': 'sensor' }, [sensor!]),
       svg.el('g', role('satellite'), [marks.craft(orbit)]),
-      svg.el('g', role('satellite'), marks.dimension({
+      svg.el('g', { class: paint.tone('h'), ...role('satellite') }, marks.dimension({
         from : coast.datum,
         to   : sea(coast.callout.sample),
         x    : coast.callout.sample
@@ -99,9 +100,9 @@ export function coastSection({ coast = schemas.COAST, focus, share = 1, window }
       svg.el('g', role('water'), [knownOf(coast)]),
       svg.el('g', role('height'), heightOf(coast)),
       ...paint.FOCUSES.filter(name => !focus || name === focus).map(name =>
-        marks.pip(paint.FOCUSES.indexOf(name) + 1, ...pins(coast, sea)[name], share))
-    ])
-  ], spec, '', window)
+        marks.pip(paint.FOCUSES.indexOf(name) + 1, ...pinned[name], window[2] / spec.width))
+    ])]
+  }
 }
 
 /**
@@ -119,7 +120,7 @@ const pins = (
   }
   const middle = coast.sensor - coast.standoff / 2
   return {
-    gauge     : led([coast.sensor - schemas.GAUGE.cone.neck, coast.deck + schemas.GAUGE.face], [-3, -1]),
+    gauge     : led([coast.sensor - schemas.GAUGE.cone.neck, schemas.faceOf(coast.deck)], [-3, -1]),
     height    : led([coast.sensor + witness, rule], [1, 0]),
     satellite : led([sample, (coast.datum + sea(sample)) / 2], [-1, 0]),
     water     : led([middle, rule], [-1, 1])
@@ -182,55 +183,52 @@ export function errorFrame(
   focus   : paint.Focus,
   coast   : schemas.Coast = schemas.COAST,
   framing : schemas.Framing = schemas.FRAMING
-): string {
+): paint.Drawing {
   const spec    = schemas.SECTION
   const sea     = (x: number) => recorder.swell(x, coast)
   const corners = [...covers(coast, sea)[focus], ...pins(coast, sea)[focus]]
-  const window  = held(shaped(around(corners, framing), spec, framing), spec)
-  return coastSection({ coast, focus, share: window[2] / spec.width, window })
+  return coastSection({ coast, focus, window: held(shaped(around(corners, framing), spec, framing), spec) })
 }
 
 /**
  * The three lengths the comparison rests on, stacked on one vertical so the
  * sum is seen rather than asserted. The water's height and the gauge's reading
- * add to the sensor's height, which is the one the project is after.
+ * add to the sensor's height, which is the one the project is after, and each
+ * length is drawn in one tone with its heads and its letter.
  */
-export function measurementChain(chain: schemas.Chain = schemas.CHAIN): string {
+export function measurementChain(chain: schemas.Chain = schemas.CHAIN): paint.Drawing {
   const { apart, column, datum, letter, sensor, shore, water, width } = chain
-  const face    = chain.deck + schemas.GAUGE.face
-  const sea     = (x: number) => water + chain.swell.height * Math.sin(svg.TAU * x / chain.swell.length)
-  const surface = svg.range(shore, width, 4).map(x => [x, sea(x)] as svg.Point)
-  const names   = [['h', column - letter, datum, water], ['d', column - letter, water, face],
-                   ['z', column + apart + letter, datum, face]] as const
-  const witness = (y: number, x: number) =>
-    svg.el('line', {
-      class : paint.of('witness'),
-      x1    : sensor + schemas.GAUGE.overhang,
-      x2    : x + schemas.ARROW.overrun,
-      y1    : y,
-      y2    : y
-    })
+  const face    = schemas.faceOf(chain.deck)
+  const sea     = (x: number) => water + recorder.wave(x, chain.swell)
+  const surface = svg.sampled(shore, width, 4, sea)
+  const body    = svg.polygon([...surface, [width, datum], [shore, datum]])
 
-  return recorder.plate('A satellite above a stretch of water and a sensor on a dock, with '
-                      + 'the water’s height and the sensor’s reading stacked beside the dashed '
-                      + 'height the two of them add up to', [
-    ...recorder.staff(datum, chain),
-    marks.craft(chain.orbit),
-    svg.el('path', { class: paint.of('sea'), d: svg.closedTo(svg.trail(surface), datum, shore, width) }),
-    ...marks.swath(chain.orbit, sea, schemas.BEAM),
-    svg.el('path', { class: paint.of('trace'), d: svg.trail(surface) }),
-    ...marks.gauge({ deck: chain.deck, post: false, reach: width - sensor, water, x: sensor }),
-    svg.el('path', { class: paint.of('datum'), d: svg.level(datum, shore, width) }),
-    svg.el('g', { class: 'tr-tone-satellite' }, [
-      witness(water, column),
-      ...marks.dimension({ from: datum, to: water, x: column })
-    ]),
-    svg.el('g', { class: 'tr-tone-gauge' }, [
-      witness(face, column + apart),
-      ...marks.dimension({ from: water, to: face, x: column })
-    ]),
-    ...marks.dimension({ from: datum, known: false, to: face, x: column + apart }),
-    ...names.map(([name, x, from, to]) =>
-      svg.words(name, { class: paint.of('serif'), dy: '0.32em', x, y: (from + to) / 2 }))
-  ], chain)
+  return {
+    box   : whole(chain),
+    label : 'A satellite above a stretch of water and a sensor on a dock, with the water’s height '
+          + 'and the sensor’s reading stacked beside the dashed height the two of them add up to',
+    marks : [
+      ...recorder.staff(datum, chain),
+      marks.craft(chain.orbit),
+      svg.el('path', { class: paint.of('sea'), d: body }),
+      ...marks.swath(chain.orbit, sea, schemas.BEAM),
+      svg.el('path', { class: paint.of('trace'), d: svg.trail(surface) }),
+      ...marks.gauge({ deck: chain.deck, post: false, reach: width - sensor, water, x: sensor }),
+      svg.el('path', { class: paint.of('datum'), d: svg.level(datum, shore, width) }),
+      svg.el('g', { class: paint.tone('h') }, [
+        marks.witness(sensor, column, water),
+        ...marks.dimension({ from: datum, to: water, x: column }),
+        named('h', column - letter, datum, water)
+      ]),
+      svg.el('g', { class: paint.tone('d') }, [
+        marks.witness(sensor, column + apart, face),
+        ...marks.dimension({ from: water, to: face, x: column }),
+        named('d', column - letter, water, face)
+      ]),
+      svg.el('g', { class: paint.tone('z') }, [
+        ...marks.dimension({ from: datum, known: false, to: face, x: column + apart }),
+        named('z', column + apart + letter, datum, face)
+      ])
+    ]
+  }
 }

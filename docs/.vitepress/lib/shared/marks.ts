@@ -1,16 +1,54 @@
-import { type Mark, of }            from './paint.ts'
-import { ARROW, GAUGE, type Swath } from './schemas.ts'
-import * as svg                     from './svg.ts'
+import * as paint            from './paint.ts'
+import * as schemas          from './schemas.ts'
+import { STRIP, type Strip } from './strip-schemas.ts'
+import * as svg              from './svg.ts'
 
-const SENSOR = 'h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z'
+export type Swatch = 'above' | 'below' | 'pass' | 'place' | 'solve'
 
-export const CROWN = 16
+export const CROWN    = 16
+const SENSOR          = 'h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z'
+const SWATCH: svg.Box = [0, 0, 30, 32]
+
+/**
+ * A gradient running down `span`, each step an offset along it beside how much
+ * of the mark's color shows there.
+ *
+ * Args:
+ *   hook : A name the gradient carries for a drawing that moves it every frame.
+ */
+const wash = ({ hook = '', id, mark, span, steps }: {
+  hook? : string
+  id    : string
+  mark  : paint.Mark
+  span  : readonly [number, number]
+  steps : readonly (readonly [number, number])[]
+}): string => svg.el('linearGradient', {
+  ...(hook ? { class: hook } : {}),
+  gradientUnits : 'userSpaceOnUse',
+  id            : id,
+  x1            : 0,
+  x2            : 0,
+  y1            : span[0],
+  y2            : span[1]
+}, steps.map(([offset, shown]) =>
+  svg.el('stop', { class: paint.of(mark), offset, 'stop-opacity': shown })))
+
+export function arrowhead([x, y]: svg.Point, direction: number, { half, length } = schemas.ARROW): string {
+  const foot = y + direction * length
+  return svg.polygon([[x, y], [x - half, foot], [x + half, foot]])
+}
 
 export const beamWash = (crown: number, level: number): string =>
-  wash('tr-beam', [crown, level], 'beam-stop', [[0, 0], [1, 0.22]])
+  wash({ id: paint.GRADIENTS.beam, mark: 'beam-stop', span: [crown, level], steps: [[0, 0], [1, 0.2]] })
+
+export function cone(x: number, face: number, water: number, spec: schemas.Gauge = schemas.GAUGE): string {
+  const { flare, neck } = spec.cone
+  const foot            = schemas.footOf(water, spec)
+  return svg.polygon([[x - neck, face], [x - flare, foot], [x + flare, foot], [x + neck, face]])
+}
 
 export const craft = ([x, y]: svg.Point): string =>
-  svg.el('g', { class: of('craft'), transform: `translate(${svg.xy([x, y])})` }, [
+  svg.el('g', { class: paint.of('craft'), transform: `translate(${svg.xy([x, y])})` }, [
     svg.el('path', { d: 'M-56 0 H56' }),
     ...[-1, 1].map(side => svg.el('rect', {
       height    : 22,
@@ -24,102 +62,112 @@ export const craft = ([x, y]: svg.Point): string =>
     svg.el('path', { d: 'M-4 9 L4 9 L7 15 L-7 15 Z' })
   ])
 
-export const wash = (
-  id    : string,
-  span  : readonly [number, number],
-  mark  : Mark,
-  steps : readonly (readonly [number, number])[],
-  hook  = ''
-): string => svg.el('linearGradient', {
-  ...(hook ? { class: hook } : {}),
-  gradientUnits : 'userSpaceOnUse',
-  id,
-  x1            : 0,
-  x2            : 0,
-  y1            : svg.fmt(span[0]),
-  y2            : svg.fmt(span[1])
-}, steps.map(([offset, shown]) =>
-  svg.el('stop', { class: of(mark), offset, 'stop-opacity': shown })))
+/** The wash the strip's water deepens through, from over its middle down to the datum. */
+export const depthWash = (middle: number, { wash: { above, stops }, zero }: Strip = STRIP): string =>
+  wash({ id: paint.GRADIENTS.depth, mark: 'wash-stop', span: [middle - above, zero], steps: stops })
 
-export const arrowhead = (point: svg.Point, direction: number, { half, length } = ARROW): string =>
-  `M${svg.xy(point)} l${svg.fmt(-half)} ${svg.fmt(direction * length)} h${svg.fmt(half * 2)} Z`
-
-export const cone = (x: number, face: number, water: number, { flare, neck, past } = GAUGE.cone): string =>
-  svg.polygon([[x - neck, face], [x - flare, water + past], [x + flare, water + past], [x + neck, face]])
-
-const faceOf = (deck: number): number => deck + GAUGE.face
-
-const scaledAbout = (center: svg.Point, share: number): string =>
-  `translate(${svg.xy(center)}) scale(${share}) translate(${svg.xy([-center[0], -center[1]])})`
-
-export function dimension({ from, known = true, to, x }: {
+/**
+ * A length drawn between two heights, its line stopping short of the heads at
+ * either end.
+ *
+ * Args:
+ *   known : Whether a source measures the length, which is drawn solid where
+ *     one does and dashed where none does.
+ *   line  : The mark the line takes, where it departs from what `known` gives.
+ */
+export function dimension({ from, known = true, line = known ? 'known' : 'unknown', to, x }: {
   from   : number
   known? : boolean
+  line?  : 'dotted' | 'known' | 'unknown'
   to     : number
   x      : number
 }): string[] {
-  const head = (y: number, direction: number) =>
-    svg.el('path', { class: of(known ? 'arrow' : 'arrow-unknown'), d: arrowhead([x, y], direction) })
+  const { overrun } = schemas.ARROW
+  const head        = (y: number, direction: number) =>
+    svg.el('path', { class: paint.of(known ? 'arrow' : 'arrow-unknown'), d: arrowhead([x, y], direction) })
   return [
-    svg.el('line', {
-      class : of(known ? 'known' : 'unknown'),
-      x1    : x,
-      x2    : x,
-      y1    : from - ARROW.overrun,
-      y2    : to + ARROW.overrun
-    }),
+    svg.el('line', { class: paint.of(line), x1: x, x2: x, y1: from - overrun, y2: to + overrun }),
     head(to, 1),
     head(from, -1)
   ]
 }
 
 /**
- * The sensor on its pier and the cone it reads down through, the one solid
- * mark in the set.
+ * The sensor on its pier and the cone it reads down through, which runs past
+ * the surface and fades out there.
  *
  * Args:
- *   x     : Where the sensor hangs, at the pier's outboard end.
- *   deck  : The height the deck runs at.
- *   water : The height of the water the sensor reads down to.
- *   reach : How far the deck runs inboard of the sensor, which a drawing
- *     extends to its own edge so the pier reads as coming in from the shore.
- *   post  : Whether a piling drops from the deck, which a drawing showing the
- *     shore takes and a drawing of the lengths alone leaves off, since there
- *     the piling ends above the water with nothing under it.
- *
- * The cone runs past the surface and fades out there, so it dissolves into
- * the water rather than ending on a line drawn across it.
- *
- *   hook : A name the cone and its wash carry beside their own marks, which a
- *     drawing that moves them every frame addresses them by.
+ *   hook  : A name the cone and its wash carry for a drawing that moves them
+ *     every frame.
+ *   post  : Whether a piling drops from the deck, which a drawing of the
+ *     lengths alone leaves off.
+ *   reach : How far the deck runs inboard of the sensor.
  */
-export const gauge = ({ deck, hook = '', post = true, reach = GAUGE.reach, water, x }: {
-  deck   : number
-  hook?  : string
-  post?  : boolean
-  reach? : number
-  water  : number
-  x      : number
-}): string[] => [
-  svg.el('defs', {}, [
-    wash(
-      'tr-cone',
-      [faceOf(deck), water + GAUGE.cone.past],
-      'cone-stop',
-      [[0, 0.24], [0.55, 0.11], [1, 0]],
-      hook ? `${hook}-fade` : ''
-    )
-  ]),
-  svg.el('path', { class: of('built'), d: [
-    svg.level(deck, x - GAUGE.overhang, x + reach),
-    ...(post ? [svg.plumb(x + GAUGE.post.at, deck + GAUGE.hang, deck + GAUGE.post.to)] : [])
-  ].join(' ') }),
-  svg.el('path', {
-    class : hook ? `${of('cone')} ${hook}-cone` : of('cone'),
-    d     : cone(x, faceOf(deck), water)
-  }),
-  svg.el('path', { class: of('sensor'), d: `M${svg.xy([x - 10, deck + GAUGE.hang])} ${SENSOR}` })
-]
+export function gauge({ deck, hook = '', post = true, reach, water, x }: {
+  deck  : number
+  hook? : string
+  post? : boolean
+  reach : number
+  water : number
+  x     : number
+}): string[] {
+  const { hang, overhang, post: piling } = schemas.GAUGE
+  const fade = wash({
+    hook  : hook ? `${hook}-fade` : '',
+    id    : paint.GRADIENTS.cone,
+    mark  : 'cone-stop',
+    span  : [schemas.faceOf(deck), schemas.footOf(water)],
+    steps : [[0, 0.2], [0.6, 0.1], [1, 0]]
+  })
+  const built = [
+    svg.level(deck, x - overhang, x + reach),
+    ...(post ? [svg.plumb(x + piling.at, deck + hang, deck + piling.to)] : [])
+  ]
+  return [
+    svg.el('defs', {}, [fade]),
+    svg.el('path', { class: paint.of('built'), d: built.join(' ') }),
+    svg.el('path', {
+      class : hook ? `${paint.of('cone')} ${hook}-cone` : paint.of('cone'),
+      d     : cone(x, schemas.faceOf(deck), water)
+    }),
+    svg.el('path', { class: paint.of('sensor'), d: `M${svg.xy([x - 10, deck + hang])} ${SENSOR}` })
+  ]
+}
+
+const called = (length: paint.Length): string =>
+  svg.el('g', { class: paint.tone(length) }, dimension({ from: 31, line: 'dotted', to: 1, x: 15 }))
+
+/**
+ * The swatch a key sets beside its words, drawn from the very mark it names, so
+ * a reader matches it against the drawing rather than against a shape built
+ * again in CSS.
+ */
+export function key(mark: Swatch): string {
+  const [, , across, down] = SWATCH
+  const swatches: Record<Swatch, readonly string[]> = {
+    above : [called('h')],
+    below : [called('d')],
+    pass  : [
+      svg.el('path', { class: paint.of('track'), d: svg.plumb(15, 3, 19) }),
+      svg.el('path', { class: paint.of('edge'), d: svg.level(22, 2, 11) }),
+      svg.el('path', { class: paint.of('edge'), d: svg.level(22, 19, 28) })
+    ],
+    place : [
+      // The leg is near white, so the swatch carries the water it stands in or it reads as a gap.
+      svg.el('rect', { class: paint.of('sea'), height: 19, width: 30, x: 0, y: 9 }),
+      svg.el('path', { class: paint.of('datum'), d: svg.level(28, 1, 29) }),
+      svg.el('path', { class: paint.of('shade'), d: svg.plumb(15, 28, 9) }),
+      svg.el('path', { class: paint.of('leg'), d: svg.plumb(15, 28, 9) }),
+      svg.circle([15, 9], STRIP.pin, { class: paint.of('pin') })
+    ],
+    solve : dimension({ from: 31, known: false, to: 1, x: 15 })
+  }
+  const named = { 'aria-hidden': 'true', class: `tr ${paint.of('key')}`, height: down, width: across }
+  return svg.root(SWATCH, named, swatches[mark])
+}
+
+const scaledAbout = ([x, y]: svg.Point, share: number): string =>
+  `translate(${svg.xy([x, y])}) scale(${share}) translate(${svg.xy([-x, -y])})`
 
 /**
  * A number beside the mark it names, on its own paper so no stroke runs under
@@ -128,87 +176,81 @@ export const gauge = ({ deck, hook = '', post = true, reach = GAUGE.reach, water
  * Args:
  *   number : Which source the number stands for.
  *   at     : Where the number sits.
- *   points : The mark its leader runs to.
+ *   to     : The mark its leader runs to.
  *   share  : How much of the whole plate the drawing shows, which the number
  *     takes as its own scale, so it reads the same size in a detail cut close
  *     as it does in the scene that detail came from.
  */
-export function pip(number: number, [x, y]: svg.Point, [toX, toY]: svg.Point, share = 1): string {
+export function pip(number: number, at: svg.Point, to: svg.Point, share = 1): string {
   return svg.el('g', { class: 'tr-pip' }, [
-    svg.el('line', { class: of('leader'), x1: x, x2: toX, y1: y, y2: toY }),
-    svg.el('circle', { class: of('leader'), cx: toX, cy: toY, r: svg.fmt(1.75 * share) }),
-    svg.el('g', { transform: scaledAbout([x, y], share) }, [
-      svg.el('circle', { class: of('halo'), cx: x, cy: y, r: 13 }),
-      svg.el('circle', { class: of('disc'), cx: x, cy: y, r: 10.5 }),
-      svg.words(String(number), { dy: '0.36em', x, y })
+    svg.el('line', { class: paint.of('leader'), x1: at[0], x2: to[0], y1: at[1], y2: to[1] }),
+    svg.circle(to, 1.75 * share, { class: paint.of('leader') }),
+    svg.el('g', { transform: scaledAbout(at, share) }, [
+      svg.circle(at, 13, { class: paint.of('halo') }),
+      svg.circle(at, 10.5, { class: paint.of('disc') }),
+      svg.words(String(number), { dy: '0.36em', x: at[0], y: at[1] })
     ])
   ])
 }
 
 /**
- * The two stretches a swath pair lands on, either side of the gap at nadir that
- * the altimeter riding the track covers.
- *
- * Args:
- *   apex  : Where the track stands.
- *   spec  : How wide the pair opens and how far the gap at nadir runs.
- *   limit : The furthest a swath reaches, for a shore that cuts one short.
- */
-export const reaches = (apex: number, spec: Swath, limit = Infinity): [number, number][] => [
-  [apex - spec.nadir - spec.reach, apex - spec.nadir],
-  [apex + spec.nadir, Math.min(apex + spec.nadir + spec.reach, limit)]
-]
-
-/**
- * The two swaths the satellite reads through, opening from just under the craft
- * onto the water with the gap at nadir between them, and the strip each one
- * lands on picked out along the surface. Every drawing carrying a satellite
- * draws its beam from here, so the shape reads the same wherever it appears.
+ * The two swaths the satellite reads through, opening from just under the
+ * craft onto the water with the gap at nadir between them, and the strip each
+ * one lands on.
  *
  * Args:
  *   at    : Where the craft sits, which the beam leaves a fixed drop below.
- *   sea   : The water's height at a place, which each swath opens down onto.
- *   spec  : How wide the pair opens and how far the nadir gap runs.
  *   limit : The furthest a swath reaches, for a shore that cuts one short.
  */
-export function swath(at: svg.Point, sea: (x: number) => number, spec: Swath, limit = Infinity): string[] {
+export function swath(
+  at    : svg.Point,
+  sea   : (x: number) => number,
+  spec  : schemas.Swath,
+  limit : number = Infinity
+): string[] {
   const [apex, rise] = at
   const crown        = rise + CROWN
-
   return [
     svg.el('defs', {}, [beamWash(crown, sea(apex))]),
-    ...reaches(apex, spec, limit).flatMap((span, side) => {
-      const { edge, wedge } = swathOf(apex, crown, span, sea, side === 0 ? -1 : 1)
-      return [
-        svg.el('path', { class: of('swath'), d: wedge }),
-        svg.el('path', { class: of('footprint'), d: svg.trail(edge) })
-      ]
-    })
+    ...swaths(apex, crown, spec, sea, limit).flatMap(({ edge, wedge }) => [
+      svg.el('path', { class: paint.of('swath'), d: wedge }),
+      svg.el('path', { class: paint.of('footprint'), d: svg.trail(edge) })
+    ])
   ]
 }
 
 /**
- * One swath's outline beside the stretch of surface it lands on, so a drawing
- * that moves the pair every frame and one that draws it once read the same
- * shape from here.
+ * The outline of each swath of a pair beside the stretch of surface it lands
+ * on, either side of the gap at nadir, so a drawing that moves the pair every
+ * frame and one that draws it once read the same shape from here.
  *
  * Args:
- *   apex  : Where the track stands.
  *   crown : The height the beam leaves, a fixed drop under the craft.
- *   span  : The stretch this swath lands on.
- *   sea   : The water's height at a place.
- *   side  : Which of the pair this is, as -1 to the left or 1 to the right.
+ *   limit : The furthest a swath reaches, for a shore that cuts one short.
  */
-export function swathOf(
+export function swaths(
   apex  : number,
   crown : number,
-  [from, to]: readonly [number, number],
+  spec  : schemas.Swath,
   sea   : (x: number) => number,
-  side  : number
-): { edge: svg.Point[], wedge: string } {
-  const edge = svg.range(from, to, 4).map(x => [x, sea(x)] as svg.Point)
-  return {
-    edge,
-    wedge : `M${svg.xy([apex + side * 4, crown])} ${svg.trail(edge, 'L')} Z`
-  }
+  limit : number = Infinity
+): { edge: svg.Point[], wedge: string }[] {
+  const { nadir, reach } = spec
+  const spans            = [
+    [-1, apex - nadir - reach, apex - nadir],
+    [1, apex + nadir, Math.min(apex + nadir + reach, limit)]
+  ] as const
+  return spans.map(([side, from, to]) => {
+    const edge = svg.sampled(from, to, 4, sea)
+    return { edge, wedge: svg.polygon([[apex + side * 4, crown], ...edge]) }
+  })
 }
+
+/** The line that carries a height out from the sensor to the length dimensioned at `x`. */
+export const witness = (sensor: number, x: number, y: number): string => svg.el('line', {
+  class : paint.of('witness'),
+  x1    : sensor + schemas.GAUGE.overhang,
+  x2    : x + schemas.ARROW.overrun,
+  y1    : y,
+  y2    : y
+})
