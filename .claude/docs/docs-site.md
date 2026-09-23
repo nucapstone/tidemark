@@ -60,6 +60,8 @@ A drawing carries no width of its own and scales to the column it sits in, so a 
 
 A drawing a reader only looks at is written to `docs/pages/figures/` by `mise figures` and pinned by a snapshot, whereas one a reader reaches into is a component under `theme/components/` that draws itself in the browser, which is what the gauge map and the analysis graph each are, and no file is written for it. The committed files are named in `FIGURES` in `lib/config/figures.ts` and the components in `OPENINGS` in `lib/shared/content-schemas.ts`, and both reach a page by the routes above, so a page never says which kind it carries.
 
+A change to a drawing is checked by looking at its render rather than at its diff, in both schemes and under the site's own toggle, since the numbers in a path show nothing a reader sees. Playwright's `colorScheme` emulation sets the operating system's preference and the `dark` class together, so a check of the toggle clicks the site's own switch against the operating system's setting rather than emulating a scheme.
+
 ### The Build’s Own Checks
 
 `site:build` fails on a link between pages that leads nowhere, naming the file and the line, which is why the `🪚 Build` row runs it on every pull request. It does not check a fragment (*`stations.md#no-such-heading` builds*), an external link, a raw HTML `<a>` or `<img>`, or a link to a file with a known extension, which covers everything under `docs/public/`. `site:links` closes all but the external link, running lychee over the built files with no network, so the `⛓️ Links` row fails on a fragment naming no heading, a raw anchor leading nowhere, and a public file the build never wrote. An absolute link to a public file is written without the base path (*`/coverage.json`*), because VitePress prepends the base to it. A link to `references.bib` fails as a dead page link, because VitePress does not know the extension, and the file would not reach the deployment in any case, so a bibliography a reader downloads belongs under `docs/public/`.
@@ -80,13 +82,21 @@ The theme under `docs/.vitepress/theme/` extends the default theme and replaces 
 | `theme/styles/page.css` | Sets headings in the display face at its one weight, because the default theme sets them at 600 and the browser would otherwise synthesize a bold the face does not have, and moves a code block's language label to its far corner in the mono face, since the default theme leaves it in the body face, which is a serif here, beside the rules for tables, citations, and embedded drawings |
 | `theme/styles/*.css` | One sheet per component beside it, meaning the backdrop in `depths.css`, the front page's hero and strip in `splash.css`, its openings in `openings.css`, and the glossary card, the gauge map, and the analysis graph in `glossary.css`, `coast.css`, and `graph.css`, each imported by `theme/index.ts` in that order |
 | `theme/index.ts` | Imports `vitepress/theme-without-fonts`, so the default theme's Inter files never ship, then the three faces from their Fontsource packages, and fills the default layout's slots, meaning `nav-bar-title-before` with `docs/assets/logo.svg` and `home-hero-info-before` with `docs/assets/title.svg`, both under `alt="tidemark"`, `home-hero-before` with the backdrop, `home-hero-after` with the strip, and `doc-after` with a page's closing drawing |
-| `theme/card.ts` and `theme/motion.ts` | The two pieces the components share, meaning `Card`, which opens a card on the mark a reader reaches for, closes it a beat after they leave, and seats it inside the window beside its mark and keeps it there as the page scrolls or the window resizes, and `useDriven`, which runs a drawing on the browser's clock from mounting to unmounting and holds the drawing still for as long as a reader has reduced motion on |
+| `theme/card.ts` and `theme/motion.ts` | The two pieces the components share, meaning `Card`, which opens a card on the mark a reader reaches for, closes it a beat after they leave, and seats it inside the window beside its mark and keeps it there as the page scrolls or the window resizes, and `useDriven`, which runs a drawing on the browser's clock from mounting to unmounting, pauses it while its plate is scrolled out of view, and holds the drawing still for as long as a reader has reduced motion on |
 | `theme/components/` | One module per piece a page carries beyond its Markdown, each a component returning `h()`, meaning the backdrop, the strip and its key, the openings, the glossary card, the gauge map, and the analysis graph |
 
 - A ramp step is never written into a stylesheet as a literal `color-mix` toward black, because the build's CSS minifier folds that form into a different color than a browser computes, whereas a mix that carries a `var()` argument passes through untouched, so an alpha wash stays in CSS and a ramp step comes from the palette module
 - The two faces a page sets above the fold are preloaded through `transformHead`, which receives each asset already hashed and prefixed with the base path
 - Body-size text that reads `--vp-c-brand-1` takes Toronto on the light ground and Toronto Mid on the dark one, per `.claude/docs/visual-identity.md` → Brand Ramp, and `tests/shared/palette.test.ts` holds each pairing at the AA ratio
 - A Vue component lands only with a page that needs it, since each one enters the coverage the `🥽 Vitest` row measures
+
+### Stylesheet Form
+
+No formatter reads the sheets under `theme/styles/` either, so their form is kept by hand, as the TypeScript's is per `typescript-style.md`.
+
+- Consecutive declaration rows with no blank line between them pad each property so every colon lands one space past the longest in the group, with one space after it, whereas a declaration with no row beside it, such as the only one in a rule or one in a rule written on a single row, writes `prop: value` unpadded (*`.tm-opening { margin-bottom: 2.5rem; }`*)
+- A string value and an attribute selector's value take single quotes (*`[data-lit='1']`, `'Young Serif'`*), keeping double quotes only around a value that holds a `'`
+- Declarations stay in the order they are written, grouped by what they set rather than sorted, because a shorthand written after its longhand resets it, and rule blocks stay in theirs, because the later of two equally specific rules wins
 
 ## The Rules a Page Keeps
 
