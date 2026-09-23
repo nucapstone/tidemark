@@ -15,7 +15,7 @@ import { FRONT_KEY, type Front } from '../../lib/shared/content-schemas.ts'
 import { Team }                  from '../../theme/components/team.ts'
 import { test }                  from '../common/mounting.ts'
 
-Object.assign(FRONT, frontPage(import.meta.url))
+Object.assign(FRONT, frontPage(import.meta.url, ''))
 
 describe('the team', () => {
   const team = mount(Team, { slots: { default: () => h('p', { class: 'said' }, 'Advised by a professor.') } })

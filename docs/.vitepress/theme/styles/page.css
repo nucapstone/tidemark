@@ -7,9 +7,10 @@
 .NotFound .quote { text-wrap: balance; }
 
 /* The small capitals every caption, label, and key name is set in, which the default
-   theme's code label and the list of studies take as well. */
+   theme's code label, its copied notice, and the list of studies take as well. */
 .tm-caps,
 .vp-doc [class*='language-'] > span.lang,
+.vp-doc [class*='language-'] > button.copy.copied::before,
 .vp-doc .footnotes::before {
   font-family    : var(--vp-font-family-mono);
   font-size      : 0.7rem;

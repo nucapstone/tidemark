@@ -20,10 +20,6 @@ const Graphed = defineAsyncComponent(async () => {
   const drawn = await sketches.graphSketch()
   return () => h('div', { class: ['tm-reading-sketch', 'tm-reading-methods'], innerHTML: drawn })
 })
-/**
- * The title VitePress gives the copy button on every code block it renders.
- */
-const COPY   = 'Copy Code'
 const RECORD = 'CoopsStation'
 /**
  * The water's three strokes, its fill, the faint line under its surface, and
@@ -38,8 +34,8 @@ const SKETCHED = useMemoize(sketches.sketchOf)
 /**
  * What the plate beside the staff shows for a section, which is the sum the
  * background is built on, the drawing a section opens on, the record its
- * reference opens on, or the code block its setup opens on, in the markup
- * VitePress's own click handler copies from.
+ * reference opens on, or the code block its setup opens on, rendered as the
+ * site renders every code block, so VitePress's own click handler copies it.
  */
 function plateOf(section: Section['slug'], front: Front): VNode {
   if (section === 'background') {
@@ -60,14 +56,7 @@ function plateOf(section: Section['slug'], front: Front): VNode {
         [h('dt', {}, field), h('dd', {}, holds)]))
     ])
   }
-  const { lang, lines } = front.setup
-  return h('div', { class: [`language-${lang}`, 'vp-adaptive-theme', 'tm-reading-terminal'] }, [
-    h('button', { class: 'copy', title: COPY }),
-    h('span', { class: 'lang' }, lang),
-    h('pre', { class: 'vp-code' }, [
-      h('code', {}, lines.flatMap(line => ['\n', h('span', { class: 'line' }, line)]).slice(1))
-    ])
-  ])
+  return h('div', { class: 'tm-reading-terminal', innerHTML: front.setup })
 }
 
 /**

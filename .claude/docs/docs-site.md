@@ -43,7 +43,7 @@ The words the site explains live in `lib/glossary/entries.ts`, one entry per wor
 
 The pieces those rules share sit in `lib/markdown/tokens.ts`, meaning the pattern that matches a phrase standing on its own, the walk that skips a heading, and the split that rewrites a run of text around each match. A new rule is a short caller of those rather than another traversal.
 
-VitePress keeps one Markdown renderer per process and hands the first one built to every later caller, so the configuration releases the renderer it reads the page headings through with `disposeMdItInstance` before the site builds its own, and a test builds one through `tests/common/renderer.ts`, which releases the last one first. A renderer left in place is the one the build then renders every page through, which drops every rule `markdownRules` registers.
+VitePress keeps one Markdown renderer per process and hands the first one built to every later caller, so the configuration reads through `rendering` in `lib/config/rendering.ts`, which releases the renderer with `disposeMdItInstance` before the site builds its own, both for the page headings the sidebar lists and for the setup page's first code block the front page shows. A test builds one through `tests/common/renderer.ts`, which releases the last one first. A renderer left in place is the one the build then renders every page through, which drops every rule `markdownRules` registers, whereas one released before its read settles stops the dev server, since Shiki finishes highlighting a code block after the render that asks for it, which is why `rendering` awaits the read and a code block renders through `renderAsync`.
 
 ### Placing a Drawing
 

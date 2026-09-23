@@ -136,13 +136,13 @@ describe('the plate beside the staff', () => {
   })
 
   test('sets the Reproduce plate as its setup page’s code block, copied as every block is', async () => {
-    const { staff }       = staffed()
-    const { lang, lines } = (site.frontmatter[FRONT_KEY] as Front).setup
+    const { staff } = staffed()
+    const { setup } = site.frontmatter[FRONT_KEY] as Front
     await staff.findAll('.tm-reading-rung')[5]!.trigger('mouseenter')
-    const block = staff.get('.tm-reading-terminal')
-    expect(block.classes()).toContain(`language-${lang}`)
-    expect(block.get('button.copy + .lang').text()).toBe(lang)
-    expect(block.get('.lang + pre').element.textContent).toBe(lines.join('\n'))
+    const block = staff.get('.tm-reading-terminal > [class*="language-"]')
+    expect(block.find('button.copy + .lang + pre.shiki').exists()).toBe(true)
+    const shown     = setup.slice(setup.indexOf('<pre')).replaceAll(/<[^>]+>/gu, '').trim()
+    expect(block.get('pre').text()).toBe(shown)
   })
 })
 

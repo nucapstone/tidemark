@@ -1,21 +1,29 @@
 import { describe, expect, it } from 'vitest'
 
-import { frontPage, withFrontPage }    from '../../lib/config/front-page.ts'
-import { FRONT_KEY, type Front }       from '../../lib/shared/content-schemas.ts'
-import { projectFacts }                from '../../lib/shared/manifest.ts'
-import { sectionPage }                 from '../../lib/shared/routes.ts'
-import { test }                        from '../common/checkout.ts'
-import { PAGES, markdownOf, pageFile } from '../common/pages.ts'
-import { renderer }                    from '../common/renderer.ts'
+import { frontPage, setupBlock, withFrontPage } from '../../lib/config/front-page.ts'
+import { FRONT_KEY, type Front }                 from '../../lib/shared/content-schemas.ts'
+import { projectFacts }                          from '../../lib/shared/manifest.ts'
+import { pagesDir }                              from '../../lib/shared/paths.ts'
+import { sectionPage }                           from '../../lib/shared/routes.ts'
+import { test }                                  from '../common/checkout.ts'
+import { setup as block }                        from '../common/front.ts'
+import { PAGES, markdownOf, pageFile }           from '../common/pages.ts'
+import { renderer }                              from '../common/renderer.ts'
 
 interface Linked { link: string }
 
-const front                          = frontPage(import.meta.url)
+/**
+ * How VitePress opens a code block it renders, meaning the language it names,
+ * the copy button its own click handler finds, and the label beside it.
+ */
+const COPYABLE = /^<div class="language-\w+"><button [^>]*class="copy"><\/button><span class="lang">/u
+
+const front                          = frontPage(import.meta.url, block)
 const { hero, layout }               = front as { hero: { actions: Linked[] }, layout: string }
 const { address, authors, setup } = front[FRONT_KEY] as Front
 
 const added = (relativePath: string, frontmatter: Record<string, unknown> = {}) =>
-  withFrontPage({ frontmatter, relativePath }, import.meta.url)
+  withFrontPage({ frontmatter, relativePath }, import.meta.url, block)
 
 describe('withFrontPage', () => {
   it('gives the front page the home layout, keeping what the page itself set', () => {
@@ -52,18 +60,24 @@ describe('what the front page’s sections read from the repository', () => {
     expect(address).not.toMatch(/[:/]/u)
   })
 
-  it('opens the Reproduce section on the first fenced block its setup page gives', async () => {
-    const tokens = (await renderer()).parse(markdownOf(sectionPage('reproduce', 'clone')), {})
-    const fenced = tokens.find(token => token.type === 'fence')!
-    expect(setup).toStrictEqual({ lang: fenced.info.trim(), lines: fenced.content.trimEnd().split('\n') })
+  it('opens the Reproduce section on the code block it is handed', () => {
+    expect(setup).toBe(block)
+  })
+})
+
+describe('setupBlock', () => {
+  it('renders the setup page’s first fenced block exactly as the site renders that page', async () => {
+    const page = sectionPage('reproduce', 'clone')
+    const html = await (await renderer()).renderAsync(markdownOf(page), { relativePath: page })
+    expect(html).toContain(block)
+    expect(block).toMatch(COPYABLE)
+    expect(block).toContain('--shiki-light')
   })
 
-  test('stops where a setup page gives no commands to open on', ({ checkout }) => {
+  test('stops where a setup page gives no fenced block to open on', async ({ checkout }) => {
     const { metaUrl } = checkout({
-      'docs/pages/reproduce/clone.md' : '# From a Fresh Clone\n\nNo commands here.\n',
-      'pyproject.toml'                : '[project]\nauthors = [{ name = "A" }]\ndescription = "d"\n'
-                                      + '[project.urls]\nHomepage = "https://example.org/"\n'
+      'docs/pages/reproduce/clone.md': '# From a Fresh Clone\n\nNo commands here.\n'
     })
-    expect(() => frontPage(metaUrl)).toThrow('carries no fenced block')
+    await expect(setupBlock(pagesDir(metaUrl))).rejects.toThrow('carries no fenced block')
   })
 })

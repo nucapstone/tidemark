@@ -4,7 +4,7 @@ import { defineConfig } from 'vitepress'
 
 import { fontPreloads, siteHead } from './lib/config/head.ts'
 import { buildNav, buildSidebar } from './lib/config/navigation.ts'
-import { withPageData }           from './lib/config/page-data.ts'
+import { pageData }               from './lib/config/page-data.ts'
 import { stylesheets }            from './lib/config/stylesheets.ts'
 import { markdownRules }          from './lib/markdown/rules.ts'
 import { PAGES_DIR, SITE_TITLE }  from './lib/shared/constants.ts'
@@ -26,7 +26,7 @@ export default defineConfig({
   srcDir            : PAGES_DIR,
   title             : SITE_TITLE,
   transformHead     : ({ assets }) => fontPreloads(assets),
-  transformPageData : page => withPageData(page, import.meta.url),
+  transformPageData : await pageData(import.meta.url),
   vite              : { plugins: [stylesheets()], publicDir: path.join(docs, 'public') },
   themeConfig       : {
     nav       : buildNav(),

@@ -1,8 +1,8 @@
 import type { DefaultTheme } from 'vitepress'
 
-import { frontPage }    from '../../lib/config/front-page.ts'
-import { buildSidebar } from '../../lib/config/navigation.ts'
-import { pagesDir }     from '../../lib/shared/paths.ts'
+import { frontPage, setupBlock } from '../../lib/config/front-page.ts'
+import { buildSidebar }          from '../../lib/config/navigation.ts'
+import { pagesDir }              from '../../lib/shared/paths.ts'
 
 /**
  * What `useData` hands a component on the front page, meaning the page's
@@ -14,6 +14,15 @@ export interface Site {
   sidebar     : DefaultTheme.SidebarMulti
 }
 
+/**
+ * The setup page's first code block, rendered once as the configuration
+ * renders it.
+ */
+export const setup = await setupBlock(pagesDir(import.meta.url))
+
 export async function built(): Promise<Site> {
-  return { frontmatter: frontPage(import.meta.url), sidebar: await buildSidebar(pagesDir(import.meta.url)) }
+  return {
+    frontmatter : frontPage(import.meta.url, setup),
+    sidebar     : await buildSidebar(pagesDir(import.meta.url))
+  }
 }
