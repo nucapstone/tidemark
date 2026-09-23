@@ -1,4 +1,4 @@
-import type { Plugin } from 'vitepress'
+import type { Plugin } from 'vite'
 
 import { themedCss }  from '../shared/paint.ts'
 import { paletteCss } from '../shared/palette.ts'

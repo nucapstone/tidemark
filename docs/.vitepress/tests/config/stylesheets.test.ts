@@ -1,8 +1,13 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
-import { stylesheets } from '../../lib/config/stylesheets.ts'
-import { themedCss }   from '../../lib/shared/paint.ts'
-import { paletteCss }  from '../../lib/shared/palette.ts'
+import { stylesheets }          from '../../lib/config/stylesheets.ts'
+import { themedCss }            from '../../lib/shared/paint.ts'
+import { paletteCss }           from '../../lib/shared/palette.ts'
+import { declaredFor, readsIn } from '../common/sheet.ts'
+
+const TOKENS = readFileSync(new URL('../../theme/styles/tokens.css', import.meta.url), 'utf8')
 
 const { load, resolveId } = stylesheets()
 
@@ -17,5 +22,13 @@ describe('stylesheets', () => {
   it.each(['./styles/tokens.css', 'virtual:other.css'])('leaves %s to the next resolver', id => {
     expect(resolveId(id)).toBeUndefined()
     expect(load(id)).toBeUndefined()
+  })
+
+  it('serves the drawings’ font stacks for the theme’s own faces to fall back on', () => {
+    const served = Object.keys(declaredFor(themedCss())).filter(name => name.startsWith('--tm-font-'))
+    const read   = [...readsIn(TOKENS)].filter(name => name.startsWith('--tm-font-'))
+    expect(served).toStrictEqual(['--tm-font-mono', '--tm-font-serif'])
+    expect(Object.keys(declaredFor(TOKENS)).filter(name => served.includes(name))).toStrictEqual([])
+    expect(read.toSorted()).toStrictEqual(served)
   })
 })
