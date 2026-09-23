@@ -1,10 +1,8 @@
-import * as marks                                 from './marks.ts'
-import * as recorder                              from './recorder.ts'
-import * as schemas                               from './schemas.ts'
-import { STRIP, type Strip, TIMING, type Timing } from './strip-schemas.ts'
-import * as svg                                   from './svg.ts'
-
-export const BEADS = STRIP.steps.length * 2
+import * as marks        from './marks.ts'
+import * as recorder     from './recorder.ts'
+import * as schemas      from './schemas.ts'
+import * as stripSchemas from './strip-schemas.ts'
+import * as svg          from './svg.ts'
 
 export interface Reading {
   at   : number
@@ -51,7 +49,19 @@ export interface Frame {
   wedges : readonly string[]
 }
 
-const settle = (reading: Reading, time: number, { settle: over } = TIMING): number =>
+export type Hook = (typeof HOOKS)[number]
+
+export const BEADS = stripSchemas.STRIP.steps.length * 2
+/**
+ * The name each mark the strip moves carries beside its own paint, which the
+ * drawing writes it under and the page that animates it finds it by.
+ */
+export const HOOKS = [
+  'above', 'above-at', 'bead', 'beam', 'below', 'below-at', 'body', 'chain', 'cone', 'd', 'edge', 'fade',
+  'glow', 'h', 'halo', 'leg', 'lit', 'pin', 'shade', 'sky', 'trace', 'track', 'wedge'
+] as const
+
+const settle = (reading: Reading, time: number, { settle: over } = stripSchemas.TIMING): number =>
   svg.clamp((time - reading.at) / over)
 
 const glide = (u: number): number => u * u * (3 - 2 * u)
@@ -61,56 +71,51 @@ const easeOut = (u: number): number => 1 - (1 - svg.clamp(u)) ** 4
 const heightOf = (reading: Reading, time: number): number =>
   reading.from + (reading.to - reading.from) * glide(settle(reading, time))
 
-const envelope = (age: number, { fade, hold, rise } = TIMING): number =>
+const envelope = (age: number, { fade, hold, rise } = stripSchemas.TIMING): number =>
   Math.min(easeOut(age / rise), 1 - glide(svg.clamp((age - rise - hold) / fade)))
-
-const across = (sea: schemas.Sea, { pad, sample } = STRIP): number[] =>
-  svg.range(-pad, sea.span + pad, sample)
 
 const wentOver = (was: number, reach: number, x: number): boolean =>
   was <= reach ? was < x && x <= reach : x > was || x <= reach
 
 /**
- * The beads one crossing has run out along the surface, a pair for each step of
- * it, so a reading being taken reads as something the water carries away.
+ * The beads one crossing has run out along the surface, a pair leaving at each
+ * of its steps and every pair fading out by the time the ripple ends.
  */
 function beadsOf(
   x                       : number,
   age                     : number,
   time                    : number,
-  sea                     : schemas.Sea,
-  { bead, spread, steps } : Strip = STRIP,
-  { ripple }              : Timing = TIMING
+  sea                     : stripSchemas.Sea,
+  { bead, spread, steps } : stripSchemas.Strip = stripSchemas.STRIP,
+  { ripple }              : stripSchemas.Timing = stripSchemas.TIMING
 ): Bead[] {
   return steps.flatMap(step => {
     const run = svg.clamp(svg.clamp(age / ripple) - step)
     return [-1, 1].map(side => {
       const cx = svg.clamp(x + side * run * spread, 0, sea.span)
       return {
-        cx,
+        cx    : cx,
         cy    : recorder.surfaceAt(cx, time, sea) - bead.lift,
         r     : bead.radius * (1 - run),
-        shown : age >= 0 && age < ripple && run > 0 ? bead.opacity * (1 - run) : 0
+        shown : run > 0 ? bead.opacity * (1 - run / (1 - step)) : 0
       }
     })
   })
 }
 
 /**
- * One place's marks, with its reading replaced where the track has just come
- * over it. The reading is advanced in place, since it holds what it took until
- * the next crossing and no frame works that out from the clock alone. A fresh
- * reading leaves from where the mark already stands rather than from the datum,
- * so nothing rises off the floor.
+ * One place's marks, retaking its reading where the track has just come over
+ * it. A fresh reading leaves from where the mark already stands, never from the
+ * datum.
  */
 function pinAt(
-  reading          : Reading,
-  x                : number,
-  time             : number,
-  taken            : boolean,
-  sea              : schemas.Sea,
-  strip            : Strip = STRIP,
-  { halo: stands } : Timing = TIMING
+  reading    : Reading,
+  x          : number,
+  time       : number,
+  taken      : boolean,
+  sea        : stripSchemas.Sea,
+  strip      : stripSchemas.Strip = stripSchemas.STRIP,
+  { stands } : stripSchemas.Timing = stripSchemas.TIMING
 ): Pin {
   if (taken) {
     reading.from = heightOf(reading, time)
@@ -127,15 +132,15 @@ function pinAt(
     halo  : halo.from + halo.grow * easeOut(age / stands),
     leg   : svg.plumb(x, strip.zero, y),
     shown : age >= 0 && age < stands ? halo.opacity * (1 - age / stands) ** halo.falloff : 0,
-    y
+    y     : y
   }
 }
 
 function chainOf(
   level                  : number,
   age                    : number,
-  sea                    : schemas.Sea,
-  { face, letter, zero } : Strip = STRIP,
+  sea                    : stripSchemas.Sea,
+  { face, letter, zero } : stripSchemas.Strip = stripSchemas.STRIP,
   { overrun }            : schemas.Arrow = schemas.ARROW
 ): Chain {
   const column = columnAt(sea)
@@ -153,67 +158,69 @@ function chainOf(
  * Where the two lengths are ruled off, which is one interval on from the gauge,
  * so the callout keeps the spacing the row of places already stands on.
  */
-export const columnAt = (sea: schemas.Sea = schemas.SEA): number =>
+export const columnAt = (sea: stripSchemas.Sea = stripSchemas.SEA): number =>
   sea.sensor + recorder.spacing(sea)
 
 /**
  * The drawing at one moment, with each place the track has just crossed taking
- * a fresh reading. The readings are advanced in place, since a reading holds
- * what it took until the next crossing replaces it.
+ * a fresh reading, which advances `holding` in place.
  *
  * Args:
- *   holding : What each place is holding, which this advances.
- *   time    : The moment to draw, in seconds since the drawing began.
- *   was     : Where the track stood on the frame before, so a crossing is
- *     caught once rather than missed or counted twice.
- *   sea     : The water the strip draws.
- *   spec    : The plate it is drawn on.
- *   strip   : Where the strip lays its marks on that plate.
+ *   time : Seconds since the drawing began.
+ *   was  : Where the track stood on the frame before, so a crossing is caught
+ *     once.
  */
 export function frameAt(
   holding : Reading[],
   time    : number,
   was     : number,
-  sea     : schemas.Sea = schemas.SEA,
+  sea     : stripSchemas.Sea = stripSchemas.SEA,
   spec    : schemas.Plate = schemas.PLATE,
-  strip   : Strip = STRIP
+  strip   : stripSchemas.Strip = stripSchemas.STRIP
 ): Frame {
   const at     = recorder.sweptTo(time, sea)
   const level  = (x: number): number => recorder.surfaceAt(x, time, sea)
-  const trace  = svg.trail(across(sea, strip).map(x => [x, level(x)] as const))
+  const curve  = svg.sampled(-strip.pad, sea.span + strip.pad, strip.sample, level)
+  const trace  = svg.trail(curve)
   const edge   = sea.span + strip.pad
+  const closed = (y: number): string => svg.polygon([...curve, [edge, y], [-strip.pad, y]])
   const crown  = strip.apex + marks.CROWN
   const pins   = recorder.passesAt(sea).map((x, index) =>
     pinAt(holding[index]!, x, time, wentOver(was, at, x), sea, strip))
   const gauge  = pins.at(-1)!
-  const cut    = marks.reaches(at, strip.swath).map((span, side) =>
-    marks.swathOf(at, crown, span, level, side === 0 ? -1 : 1))
-  const coneTo = gauge.y + schemas.GAUGE.cone.past
+  const cut    = marks.swaths(at, crown, strip.swath, level)
 
   return {
-    body   : svg.closedTo(trace, spec.height + strip.bleed, -strip.pad, edge),
+    body   : closed(spec.height + strip.bleed),
     chain  : chainOf(gauge.y, time - holding.at(-1)!.at, sea, strip),
     cone   : marks.cone(sea.sensor, strip.face, gauge.y),
-    coneTo,
+    coneTo : schemas.footOf(gauge.y),
     lit    : cut.map(({ edge: run }) => svg.trail(run)),
-    pins,
+    pins   : pins,
     reach  : at,
     shown  : Math.min(1, at / strip.onset, (sea.span - at) / strip.onset),
-    sky    : svg.closedTo(trace, -strip.bleed, -strip.pad, edge),
-    trace,
-    track  : svg.plumb(at, 0, level(at) - 3),
+    sky    : closed(-strip.bleed),
+    trace  : trace,
+    track  : svg.plumb(at, 0, level(at) - strip.track),
     wedges : cut.map(({ wedge }) => wedge)
   }
 }
 
-export function readings(sea: schemas.Sea = schemas.SEA): Reading[] {
+export const hook = (name: Hook): string => `tm-${name}`
+
+/**
+ * What each place holds before the first crossing, which is the water under it
+ * at the start, taken a whole crossing earlier so no halo stands on it yet.
+ */
+export function readings(sea: stripSchemas.Sea = stripSchemas.SEA): Reading[] {
   return recorder.passesAt(sea).map(x => {
     const seat = recorder.surfaceAt(x, 0, sea)
     return { at: -sea.sweep, from: seat, to: seat }
   })
 }
 
-export const solveAt = (sea: schemas.Sea = schemas.SEA): number => columnAt(sea) + STRIP.beside
+export const solveAt = (sea: stripSchemas.Sea = stripSchemas.SEA, { beside } = stripSchemas.STRIP): number =>
+  columnAt(sea) + beside
 
 /**
  * Draws the strip frame after frame from one set of readings, carrying where
@@ -221,17 +228,19 @@ export const solveAt = (sea: schemas.Sea = schemas.SEA): number => columnAt(sea)
  * the two and nothing else records it.
  *
  * Args:
- *   sea  : The water the strip draws.
- *   spec : The plate it is drawn on.
+ *   sea   : The water the strip draws.
+ *   spec  : The plate it is drawn on.
+ *   strip : Where the strip lays its marks on that plate.
  */
 export function sweeping(
-  sea  : schemas.Sea = schemas.SEA,
-  spec : schemas.Plate = schemas.PLATE
+  sea   : stripSchemas.Sea = stripSchemas.SEA,
+  spec  : schemas.Plate = schemas.PLATE,
+  strip : stripSchemas.Strip = stripSchemas.STRIP
 ): (time: number) => Frame {
   const held = readings(sea)
   let was    = 0
   return time => {
-    const frame = frameAt(held, time, was, sea, spec)
+    const frame = frameAt(held, time, was, sea, spec, strip)
     was = recorder.sweptTo(time, sea)
     return frame
   }

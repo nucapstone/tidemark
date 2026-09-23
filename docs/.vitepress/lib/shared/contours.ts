@@ -1,11 +1,11 @@
 import { useEventListener, useRafFn } from '@vueuse/core'
 
-import { type Along, DEPTHS, type Depths } from './schemas.ts'
-import { TAU, clamp, range, trail }        from './svg.ts'
+import * as schemas from './schemas.ts'
+import * as svg     from './svg.ts'
 
 /**
- * The water surface at one point across the span, between one at a full crest
- * and minus one at a full trough.
+ * The water surface at one point across the span, between the height of every
+ * ripple together at a full crest and minus that at a full trough.
  *
  * Args:
  *   fraction : How far across the span the point sits, from zero to one.
@@ -13,57 +13,55 @@ import { TAU, clamp, range, trail }        from './svg.ts'
  *   stretch  : How much longer this line's runs are than the shallowest line's.
  *   spec     : The contours the surface belongs to.
  */
-const surfaceAt = (fraction: number, phase: number, stretch: number, spec: Depths): number =>
+const surfaceAt = (fraction: number, phase: number, stretch: number, spec: schemas.Depths): number =>
   spec.ripples.reduce((sum, ripple) =>
-    sum + ripple.height * Math.sin(fraction * ripple.waves * stretch * TAU + phase * ripple.speed), 0)
-  / spec.ripples.reduce((sum, ripple) => sum + ripple.height, 0)
+    sum + ripple.height * Math.sin(fraction * ripple.waves * stretch * svg.TAU + phase * ripple.speed), 0)
 
-const along = ([first, each]: Along, index: number): number => first + each * index
+const along = ([first, each]: schemas.Along, index: number): number => first + each * index
 
 /**
- * One contour, sampled across the span. Water moves whether or not a reader
- * does, so the roll runs on its own clock, and scrolling carries the whole
- * surface across the screen on top of that, the shallowest line traveling
- * furthest, which is what puts a reader's hand on the water.
+ * One contour, sampled across the span. The roll runs on its own clock, and
+ * scrolling carries the surface across on top of it, the shallowest line
+ * furthest.
  *
  * Args:
- *   index  : Which contour, counted from the shallowest, which sits highest.
+ *   index  : Which contour, counted from the shallowest.
  *   travel : How many windows of the page the reader has scrolled past.
  *   roll   : How many turns the water has made since the page opened.
- *   spec   : The plate the contours are drawn on.
+ *   spec   : The contours the line belongs to.
  */
-export function contourAt(index: number, travel: number, roll: number, spec: Depths = DEPTHS): string {
-  const turn  = roll * TAU
-  const apart = (index - (spec.lines - 1) / 2) * (spec.apart + spec.opening * clamp(travel / spec.run))
-  const swell = along(spec.swell, index) + spec.sway.height * Math.sin(turn + index * spec.sway.lean)
-  const drift = spec.drift.height * Math.sin(turn * spec.drift.rate + index * spec.drift.lean)
-  const phase = turn * along(spec.rate, index) + along(spec.lag, index)
-              - travel * TAU * along(spec.carry, index)
-  const mid   = spec.height * spec.base + apart + drift
+export function contourAt(
+  index  : number,
+  travel : number,
+  roll   : number,
+  spec   : schemas.Depths = schemas.DEPTHS
+): svg.Point[] {
+  const turn    = roll * svg.TAU
+  const apart   = (index - (spec.lines - 1) / 2) * (spec.apart + spec.opening * svg.clamp(travel / spec.run))
+  const swell   = along(spec.swell, index) + spec.sway.height * Math.sin(turn + index * spec.sway.lean)
+  const drift   = spec.drift.height * Math.sin(turn * spec.drift.rate + index * spec.drift.lean)
+  const phase   = turn * along(spec.rate, index) + along(spec.lag, index)
+                - travel * svg.TAU * along(spec.carry, index)
+  const mid     = spec.height * spec.base + apart + drift
+  const stretch = along(spec.stretch, index)
+  const whole   = spec.ripples.reduce((sum, ripple) => sum + ripple.height, 0)
 
-  return trail(range(0, spec.span, spec.step).map(x =>
-    [x, mid + swell * surfaceAt(x / spec.span, phase, along(spec.stretch, index), spec)]))
+  return svg.sampled(0, spec.span, spec.step, x =>
+    mid + swell * (surfaceAt(x / spec.span, phase, stretch, spec) / whole))
 }
 
-export const contoursAt = (travel: number, roll: number, spec: Depths = DEPTHS): string[] =>
-  range(0, spec.lines - 1, 1).map(index => contourAt(index, travel, roll, spec))
+export const contoursAt = (travel: number, roll: number, spec: schemas.Depths = schemas.DEPTHS): string[] =>
+  svg.range(0, spec.lines - 1, 1).map(index => svg.trail(contourAt(index, travel, roll, spec)))
 
 /**
- * Drives the backdrop from two things at once, a clock for the roll of the
- * water itself and the scroll for how far the whole surface has been carried
- * across, so a page with little to scroll still reads as water and every
- * movement of the wheel moves it. A scroll is read at most once a frame,
- * however many events the browser sends.
- *
- * Args:
- *   view  : The window the backdrop reads its scroll and its frames from.
- *   write : Takes the scroll and the roll each time either of them moves.
- *   spec  : The contours whose clock the roll keeps.
+ * Drives the backdrop from a clock for the water's roll and from the scroll for
+ * how far the surface has been carried, handing both to `write` whenever either
+ * moves and reading a scroll at most once a frame.
  */
 export function driving(
   view  : Window,
   write : (travel: number, roll: number) => void,
-  spec  : Depths = DEPTHS
+  spec  : schemas.Depths = schemas.DEPTHS
 ): { start: () => void, stop: () => void } {
   let travel = 0
   let roll   = 0
@@ -98,6 +96,6 @@ export function driving(
  * and the width that picks it out from the rest, and every line sits near
  * enough to the paper that the type read over it never has to compete.
  */
-export const inkAt = (index: number, spec: Depths = DEPTHS): { opacity: number, width: number } => index === 0
+export const inkAt = (index: number, spec: schemas.Depths = schemas.DEPTHS): schemas.Ink => index === 0
   ? spec.ink.lead
   : { ...spec.ink.rest, opacity: spec.ink.rest.opacity - (index - 1) * spec.ink.fade }

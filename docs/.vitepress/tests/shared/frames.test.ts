@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { driving }    from '../../lib/shared/frames.ts'
-import { SEA }        from '../../lib/shared/schemas.ts'
+import { SEA }        from '../../lib/shared/strip-schemas.ts'
 import type { Frame } from '../../lib/shared/strip.ts'
 import { range }      from '../../lib/shared/svg.ts'
 
@@ -30,7 +30,7 @@ function ticking(): {
 
   return {
     cancel : vi.spyOn(window, 'cancelAnimationFrame'),
-    frames,
+    frames : frames,
     start  : drive.start,
     stop   : drive.stop,
     tick   : now => { const run = next!; next = undefined; run(now) }
@@ -56,8 +56,6 @@ describe('driving the strip', () => {
     expect(clock.cancel).toHaveBeenCalledTimes(1)
   })
 
-  // A tab left in the background hands back one enormous gap, and carrying it
-  // whole would jump the pulse across the plate the moment the tab returns.
   it('absorbs a long stall rather than skipping the drawing forward', () => {
     const clock = ticking()
     clock.start()
@@ -67,8 +65,6 @@ describe('driving the strip', () => {
     expect(second!.reach - first!.reach).toBeLessThan(SEA.span / 10)
   })
 
-  // A reading is taken once and then held, so it survives only because the clock
-  // carries the same readings from one frame to the next.
   it('carries the readings between frames, so a reading outlives the frame that took it', () => {
     const clock = ticking()
     clock.start()

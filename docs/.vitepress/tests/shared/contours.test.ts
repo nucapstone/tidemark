@@ -1,80 +1,83 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { contourAt, contoursAt, driving, inkAt } from '../../lib/shared/contours.ts'
-import { DEPTHS }                                 from '../../lib/shared/schemas.ts'
+import * as contours         from '../../lib/shared/contours.ts'
+import { DEPTHS }            from '../../lib/shared/schemas.ts'
+import { type Point, range } from '../../lib/shared/svg.ts'
+import { spread }            from '../common/measure.ts'
 
-const RUN = 1.6
+const LAST                  = DEPTHS.lines - 1
+const LINES                 = range(0, LAST, 1)
+const stops: (() => void)[] = []
 
-const depths = (path: string): number[] =>
-  [...path.matchAll(/[ML][\d.]+ ([\d.]+)/gu)].map(([, y]) => Number(y))
+const depths = (line: readonly Point[]): number[] => line.map(([, y]) => y)
 
-const middle = (path: string): number =>
-  depths(path).reduce((sum, y) => sum + y, 0) / depths(path).length
+const middle = (line: readonly Point[]): number =>
+  depths(line).reduce((sum, y) => sum + y, 0) / line.length
 
-const startsAt = (path: string): number => Number(/^M[\d.]+ ([\d.]+)/u.exec(path)![1])
-const crestsOf = (path: string): number[] => {
-  const ys = depths(path)
+const startsAt = (line: readonly Point[]): number => line[0]![1]
+
+const crestsOf = (line: readonly Point[]): number[] => {
+  const ys = depths(line)
   return ys.filter((y, step) => step > 0 && step < ys.length - 1 && y < ys[step - 1]! && y <= ys[step + 1]!)
 }
 
 const moved = (index: number, from: number, to: number): number => {
-  const other = depths(contourAt(index, to, 0))
-  return Math.max(...depths(contourAt(index, from, 0)).map((y, step) => Math.abs(y - other[step]!)))
+  const other = depths(contours.contourAt(index, to, 0))
+  return Math.max(...depths(contours.contourAt(index, from, 0)).map((y, step) => Math.abs(y - other[step]!)))
 }
 
 describe('the weight the contours carry', () => {
   it('picks the shallowest out by its width, which is what survives being sat behind type', () => {
-    expect(inkAt(0).width).toBeGreaterThan(inkAt(1).width)
+    expect(contours.inkAt(0).width).toBeGreaterThan(contours.inkAt(1).width)
   })
 
   it('keeps every line near the paper, so nothing reads as a rule across a heading', () => {
-    const drawn = [0, 1, 2, 3, 4].map(index => inkAt(index).opacity)
+    const drawn = LINES.map(index => contours.inkAt(index).opacity)
     expect(Math.max(...drawn)).toBeLessThanOrEqual(0.4)
     expect(Math.min(...drawn)).toBeGreaterThan(0)
   })
 
   it('sinks each contour further back than the one above it', () => {
-    const deep = [1, 2, 3, 4].map(index => inkAt(index).opacity)
+    const deep = LINES.slice(1).map(index => contours.inkAt(index).opacity)
     expect(deep).toStrictEqual(deep.toSorted((one, other) => other - one))
   })
 })
 
 describe('the contours themselves', () => {
   it('draws one line for each depth the plate carries', () => {
-    expect(contoursAt(0, 0)).toHaveLength(DEPTHS.lines)
+    expect(contours.contoursAt(0, 0)).toHaveLength(DEPTHS.lines)
   })
 
   it('samples every line from one edge of the span to the other', () => {
-    const path = contourAt(0, 0, 0)
-    expect(path.startsWith('M0 ')).toBe(true)
-    expect(path).toContain(`L${DEPTHS.span} `)
+    const line = contours.contourAt(0, 0, 0)
+    expect(line[0]![0]).toBe(0)
+    expect(line.at(-1)![0]).toBe(DEPTHS.span)
   })
 
-  // A page with little to scroll still has to read as water, which is what the roll is for.
   it('moves the water on its own, with nothing scrolled at all', () => {
-    expect(startsAt(contourAt(0, 0, 0.25))).not.toBe(startsAt(contourAt(0, 0, 0)))
+    expect(startsAt(contours.contourAt(0, 0, 0.25))).not.toBe(startsAt(contours.contourAt(0, 0, 0)))
   })
 
   it('rolls each line at its own rate, so the set never reads as one shape moved', () => {
     const shifted = [0, 1, 2].map(index =>
-      startsAt(contourAt(index, 0, 0.3)) - startsAt(contourAt(index, 0, 0)))
+      startsAt(contours.contourAt(index, 0, 0.3)) - startsAt(contours.contourAt(index, 0, 0)))
     expect(new Set(shifted.map(one => one.toFixed(2))).size).toBe(shifted.length)
   })
 
   it('rises and falls on its own clock, rather than only running side to side', () => {
-    const sits = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875].map(roll => middle(contourAt(0, 0, roll)))
-    expect(Math.max(...sits) - Math.min(...sits)).toBeGreaterThan(10)
+    const sits = range(0, 0.875, 0.125).map(roll => middle(contours.contourAt(0, 0, roll)))
+    expect(spread(sits)).toBeGreaterThan(10)
   })
 
   it('gives its crests different heights, which is what a surface of several runs does', () => {
-    const crests = crestsOf(contourAt(0, 0, 0))
+    const crests = crestsOf(contours.contourAt(0, 0, 0))
     expect(crests.length).toBeGreaterThan(2)
-    expect(Math.max(...crests) - Math.min(...crests)).toBeGreaterThan(4)
+    expect(spread(crests)).toBeGreaterThan(4)
   })
 
   it('keeps the one line carrying real weight on top of the set', () => {
-    const sits = [0, 1, 2, 3, 4].map(index => middle(contourAt(index, 0, 0)))
+    const sits = LINES.map(index => middle(contours.contourAt(index, 0, 0)))
     expect(sits[0]).toBe(Math.min(...sits))
   })
 })
@@ -82,8 +85,8 @@ describe('the contours themselves', () => {
 describe('what the scroll does to the water', () => {
   it('opens the lines away from one another as the scroll goes down', () => {
     const apart = (travel: number): number =>
-      middle(contourAt(4, travel, 0)) - middle(contourAt(0, travel, 0))
-    expect(apart(RUN)).toBeGreaterThan(apart(0) + 40)
+      middle(contours.contourAt(LAST, travel, 0)) - middle(contours.contourAt(0, travel, 0))
+    expect(apart(DEPTHS.run)).toBeGreaterThan(apart(0) + 40)
   })
 
   it('carries the whole surface across the screen as the scroll goes down', () => {
@@ -91,7 +94,7 @@ describe('what the scroll does to the water', () => {
   })
 
   it('carries the shallowest line furthest, so the set parts rather than sliding as one', () => {
-    expect(moved(0, 0, 0.1)).toBeGreaterThan(moved(4, 0, 0.1))
+    expect(moved(0, 0, 0.1)).toBeGreaterThan(moved(LAST, 0, 0.1))
   })
 
   it('keeps sweeping however far past its own run the page is scrolled', () => {
@@ -100,8 +103,8 @@ describe('what the scroll does to the water', () => {
 
   it('keeps every line on the plate, however far the scroll and the turn have gone', () => {
     const drawn = [0, 0.25, 0.5, 0.75]
-      .flatMap(roll => [0, 0.8, RUN, 6].flatMap(travel => contoursAt(travel, roll)))
-      .flatMap(depths)
+      .flatMap(roll => [0, 0.8, DEPTHS.run, 6].flatMap(travel =>
+        LINES.flatMap(index => depths(contours.contourAt(index, travel, roll)))))
     expect(Math.min(...drawn)).toBeGreaterThan(0)
     expect(Math.max(...drawn)).toBeLessThan(DEPTHS.height)
   })
@@ -112,23 +115,21 @@ describe('what the scroll does to the water', () => {
  * test runs it, so a test decides when time passes. Each drive lets go of the
  * window once its test ends, so no listener outlives the test that added it.
  */
-const stops: (() => void)[] = []
-
 function viewing(write: (travel: number, roll: number) => void = () => {}): {
   cancel   : ReturnType<typeof vi.spyOn>
-  drive    : ReturnType<typeof driving>
+  drive    : ReturnType<typeof contours.driving>
   frames   : FrameRequestCallback[]
   unlisten : ReturnType<typeof vi.spyOn>
 } {
   const frames: FrameRequestCallback[] = []
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => frames.push(run))
-  const drive = driving(window, write)
+  const drive = contours.driving(window, write)
   stops.push(drive.stop)
 
   return {
     cancel   : vi.spyOn(window, 'cancelAnimationFrame'),
-    drive,
-    frames,
+    drive    : drive,
+    frames   : frames,
     unlisten : vi.spyOn(window, 'removeEventListener')
   }
 }
