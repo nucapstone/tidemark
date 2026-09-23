@@ -51,12 +51,21 @@ A rule anchored on a name no marker can trail is unreachable this way, which is 
 
 The most common lint finding is `inlinable-bindings`, which no skip marker reaches, so a binding whose name is doing the teaching (*the `tidal_range` before the threshold, the `offset` before the subtraction*) is kept by restructuring until nothing reads a value exactly once, whereas a genuinely scratch binding is inlined.
 
+### Code the Formatter Moves
+
+The formatter moves code as well as reshaping it, and a move produces a diff that reads as a deliberate restructuring when none was intended.
+
+- A module-level function moves to the end of the file once one of its parameters is annotated with a class that same module declares, so changing a signature to take a local record moves the function out of the alphabetical position its neighbors hold. The same function without that annotation stays where it sat
+- A record's fields are reordered, the ones whose line carries no assignment first and each group alphabetically, while their attribute docstrings stay where they sat, so each field ends up carrying the sentence written for whichever field moved into its place. A record written as `zebra`, `beta = "x"`, `mid`, and `alpha = 1` comes back as `mid`, `zebra`, `alpha`, `beta` with all four docstrings left where they sat. A constraint inlined onto a field sorts with the assigned group because of the `=` alone, even where the field stays required
+
+So a definition in a new position is checked against an annotation change before any intent is read into it. What the field reorder does to a record's published descriptions, and what to do about it, sits under Descriptions Are Written Once below.
+
 ## Configured Divergences
 
 | **Key** | **Value** | **Effect** |
 |---|---|---|
 | `[tool.prose].target-version` | `"3.14"` | The version-gated rewrites (*`modernize-annotations`, `prefer-fstring`, `prune-inert-imports`*) run rather than sit idle |
-| `[tool.prose.imports].first-party` | `["drafts", "hooks", "tidemark"]` | An import from the package's own modules, or from the two flat packages under `.claude/`, lands in the local-package group beneath the external `from` imports |
+| `[tool.prose.imports].first-party` | `["drafts", "hooks", "tidemark"]` | An import from the package's own modules, or from the flat packages under `.claude/`, lands in the local-package group beneath the external `from` imports |
 
 Everything else runs at its default, including the 88-character code budget and the 76-character docstring-prose budget. Before adding an entry, measure what the default does to the file with a diff, since most of what looks like it needs an override turns out to be harmless or advisory-only.
 
@@ -183,7 +192,7 @@ The choice among the record kinds follows what the data is rather than taste, an
 
 - A Pydantic model expresses a per-field rule as a constraint or a field validator, and a rule reading more than one field as a model validator running after construction, since a field validator cannot see its siblings
 - A value derived from other fields becomes a computed field rather than a plain property wherever the dump has a reader, because `tidemark.pipeline` hands the config's dump to the Hamilton driver and a computed field travels with it
-- Validation that must report rather than raise runs through a `TypeAdapter` inside a `try`, so a malformed row becomes a finding instead of ending the run
+- Validation that must report rather than raise runs inside a `try`, through a `TypeAdapter` over the rows alone or through a model's `model_validate` where a model declares the shape the file wraps them in, so a malformed row becomes a finding instead of ending the run
 
 The hook package under `.claude/hooks/` is the one exception to the first row, because Claude Code starts it in a fresh interpreter on every hook event, where importing Pydantic would cost more than the hook's own work. Its records are frozen dataclasses instead, and the two read at a boundary validate by hand what the hooks rely on, with `Request.parsed` rejecting a payload field of the wrong type and `Advice.parsed` rejecting a key `advice.toml` adds or leaves out.
 
@@ -196,7 +205,7 @@ A field's description is written on the field and read everywhere else, rather t
 - A pandera `DataFrameModel` writes the same sentence as `Field(description=...)`, which `to_schema()` carries on each column beside its dtype
 - A description reads as a noun phrase naming what the field holds rather than as a sentence about the field, since it renders in a schema and in a table rather than in prose
 
-On Prose 0.9.1 the formatter orders a record's fields with the ones whose line carries no assignment first, which keeps a required `Field(...)` among the assigned ones, and sorts each group alphabetically, and it moves a field's own line without the attribute docstring beneath it. A reorder therefore leaves each description under the wrong field, and `model_json_schema()` then publishes it there while `mise check` and the suite both stay green. Write the fields in the order the formatter keeps, re-read the class after `mise format` whenever a field is added, and pin a description to its field in a test wherever a record reaches a page, which `tests/identity/schemas.py` does for `Step`.
+The formatter reorders a record's fields and leaves each attribute docstring where it sat, per Code the Formatter Moves above, so a reorder puts every description under the wrong field and `model_json_schema()` then publishes it there while `mise check` and the suite both stay green. Write the fields in the order the formatter keeps, re-read the class after `mise format` whenever a field is added, and pin a description to its field in a test wherever a record reaches a page, which `tests/identity/schemas.py` does for `Step`.
 
 The two mechanisms differ in what survives, which is worth knowing before either is relied on. Pydantic reads an attribute docstring out of the source file, so a model defined in a string passed to `python -c` reports no description at all, whereas one in a module reports every description. Pandera keeps a column's description on the object `to_schema()` returns and drops it from the mapping `to_json_schema()` produces, so a reader of the table goes through `to_schema()`.
 
