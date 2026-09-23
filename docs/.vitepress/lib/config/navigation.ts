@@ -12,10 +12,12 @@ import { ALL_SOURCES }            from './sources.ts'
  * The pages a section leads with, for a section whose reading order is a fact
  * of its own rather than the order its filenames happen to fall in. Related
  * Work reads the four sources in the order the drawing numbers them, behind the
- * page that sets all four side by side.
+ * page that sets all four side by side, and Sources reads the catalog before
+ * the gauges it keeps.
  */
 const LEADING: Partial<Record<Section['slug'], readonly string[]>> = {
-  'related-work': [ALL_SOURCES, ...FOCUSES]
+  'related-work' : [ALL_SOURCES, ...FOCUSES],
+  sources        : ['stations', 'coverage']
 }
 const OVERVIEW_LABEL = 'Overview'
 

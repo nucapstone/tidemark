@@ -1,4 +1,10 @@
-import { createSharedComposable, useElementBounding, useTimeoutFn, useWindowSize } from '@vueuse/core'
+import {
+  createSharedComposable,
+  useElementBounding,
+  useEventListener,
+  useTimeoutFn,
+  useWindowSize
+} from '@vueuse/core'
 import { type Ref, Teleport, type VNode, computed, h, reactive, ref, shallowRef, useId, watch } from 'vue'
 
 import { placement } from '../lib/shared/seating.ts'
@@ -22,7 +28,8 @@ const useRoom = createSharedComposable(useWindowSize)
  * leave, so a pointer crossing the gap onto the card keeps it open. It is
  * teleported to the body so no ancestor of the mark can clip it, and it stays
  * seated against the window beside its mark as the page scrolls, the window
- * resizes, or the card takes on words of another length.
+ * resizes, the card takes on words of another length, or the mark finishes
+ * growing under the reader's pointer.
  *
  * Args:
  *   shut: Milliseconds the card stays up after the reader leaves.
@@ -53,6 +60,7 @@ export class Card<T> {
       this.#reached.update()
       this.#measured.update()
     }, { flush: 'post' })
+    useEventListener(this.mark, 'transitionend', () => { this.#reached.update() })
   }
 
   /**

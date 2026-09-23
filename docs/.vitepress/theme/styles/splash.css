@@ -1,6 +1,7 @@
 .VPHero .main {
   max-width : 44rem;
   order     : 0;
+  width     : 100%;
 }
 
 .tm-wordmark {
@@ -34,13 +35,28 @@
   max-width   : none;
   margin      : 0.1rem auto 0;
   color       : var(--tm-said);
+  text-wrap   : balance;
 }
 
 .VPHero .actions {
   justify-content: center;
 }
 
+.VPFeature .title { text-wrap: balance; }
+
+.VPFeature .details { text-wrap: pretty; }
+
+/* The default theme lays the link out as a row, which strands the arrow at the far edge
+   once the words wrap, so it runs inline and follows the last word. */
+.VPFeature .link-text-value {
+  display   : block;
+  text-wrap : balance;
+}
+
+/* The strip lays the page's ground over the water behind it, which eases out above the plate
+   rather than stopping at its edge. */
 .tm-strip {
+  position       : relative;
   background     : var(--vp-c-bg);
   margin         : 5rem 0 3.5rem;
   padding        : 0;
@@ -49,6 +65,15 @@
   gap            : 0.9rem;
   width          : 100vw;
   margin-inline  : calc(50% - 50vw);
+
+  &::before {
+    content        : '';
+    position       : absolute;
+    inset          : auto 0 100%;
+    height         : 1.5rem;
+    background     : linear-gradient(transparent, var(--vp-c-bg));
+    pointer-events : none;
+  }
 }
 
 /* The edges fade out short of the first place the pass reads, so every place stands at full strength. */
@@ -60,13 +85,6 @@
   display : block;
   width   : 100%;
   height  : auto;
-}
-
-.tm-strip figcaption {
-  max-width      : 52rem;
-  margin-inline  : auto;
-  padding-inline : 1.5rem;
-  width          : 100%;
 }
 
 .tm-key-rack {
@@ -89,6 +107,7 @@
 .tm-key-mark {
   display  : inline-flex;
   overflow : visible;
+  grid-row : span 2;
 }
 
 .tm-key-head {
@@ -99,7 +118,7 @@
   color       : var(--vp-c-text-1);
 }
 
-.tm-key-letter { font: italic 1.05rem/1 var(--tm-font-serif); }
+.tm-key-letter { font: italic 1.05rem/0.7 var(--tm-font-serif); }
 
 .tm-key-name { white-space: nowrap; }
 
@@ -109,4 +128,5 @@
   font-size   : 0.88rem;
   line-height : 1.55;
   color       : var(--vp-c-text-2);
+  text-wrap   : pretty;
 }

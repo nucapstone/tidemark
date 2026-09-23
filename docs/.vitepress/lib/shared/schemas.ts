@@ -54,7 +54,7 @@ export interface Chain extends Plate {
 /**
  * The plate the map is drawn on, which takes the shape the gauges themselves
  * cover, so they fill it rather than crowding a band across its middle. Pins
- * nearer than the width of their mark fan out `fanned` from their place, and
+ * nearer than the width of their seat fan out `fanned` from their place, and
  * `pin` sizes the mark, the seat behind it, the area a reader may reach for,
  * the dot a leader ends on, and the square the key draws a mark in.
  */
@@ -90,10 +90,11 @@ export interface Coast extends Swath {
  * The contours behind every page, where a pair is the shallowest line's value
  * beside what each deeper line adds to it. The middle line rests `base` of the
  * way down, the water makes one turn every `period` milliseconds and is redrawn
- * at most `fps` times a second, the lines open over the first `run` windows a
- * reader scrolls, and each window scrolled carries a line through `carry`
- * turns. No two `ripples` share a rate, and one runs against the others, so the
- * surface never repeats inside a turn.
+ * at most `fps` times a second, a cap that falls between whole frames at the
+ * common refresh rates so the water is redrawn on a steady beat, the lines open
+ * over the first `run` windows a reader scrolls, and each window scrolled
+ * carries a line through `carry` turns. No two `ripples` share a rate, and one
+ * runs against the others, so the surface never repeats inside a turn.
  */
 export interface Depths {
   apart   : number
@@ -218,7 +219,7 @@ export const DEPTHS: Depths = {
   base    : 0.6,
   carry   : [1.5, -0.15],
   drift   : { height: 9, lean: 0.3, rate: 0.7 },
-  fps     : 40,
+  fps     : 35,
   height  : 420,
   ink     : { fade: 0.025, lead: { opacity: 0.4, width: 2.4 }, rest: { opacity: 0.26, width: 1.3 } },
   lag     : [0, 0.8],

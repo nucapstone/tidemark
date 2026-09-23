@@ -1,12 +1,13 @@
 import { type VNode, h } from 'vue'
 
-import * as marks from '../../lib/shared/marks.ts'
+import * as marks            from '../../lib/shared/marks.ts'
+import { type Length, tone } from '../../lib/shared/paint.ts'
 
 interface Reading {
   mark    : marks.Swatch
   name    : string
   says    : string
-  letter? : string
+  letter? : Length
 }
 
 export const READINGS: readonly Reading[] = [
@@ -40,15 +41,15 @@ export const READINGS: readonly Reading[] = [
   {
     mark : 'pass',
     name : 'The pass overhead',
-    says : 'Two swaths read the surface either side of the track, with a gap at nadir between '
-         + 'them that an altimeter riding the track covers.'
+    says : 'Two swaths read the surface either side of the track, and an altimeter pointed '
+         + 'straight down the track measures the gap at nadir between them.'
   }
 ]
 
 const entry = (reading: Reading): VNode => h('div', { class: 'tm-key' }, [
   h('i', { class: 'tm-key-mark', innerHTML: marks.key(reading.mark) }),
   h('p', { class: 'tm-key-head' }, [
-    reading.letter ? h('em', { class: 'tm-key-letter' }, reading.letter) : null,
+    reading.letter ? h('em', { class: ['tm-key-letter', tone(reading.letter)] }, reading.letter) : null,
     h('span', { class: 'tm-caps tm-key-name' }, reading.name)
   ]),
   h('p', { class: 'tm-key-says' }, reading.says)
@@ -57,7 +58,8 @@ const entry = (reading: Reading): VNode => h('div', { class: 'tm-key' }, [
 /**
  * The strip's key, which writes out what every mark on the drawing records. All
  * of them stand at once, since a reader meets the drawing and the words for it
- * together rather than reaching for one mark at a time.
+ * together rather than reaching for one mark at a time. Each letter takes the
+ * hue its length is drawn in, which the drawings' slots supply.
  */
 export const StripKey = (): VNode =>
-  h('div', { class: 'tm-key-rack' }, READINGS.map(entry))
+  h('div', { class: 'tr tm-key-rack' }, READINGS.map(entry))

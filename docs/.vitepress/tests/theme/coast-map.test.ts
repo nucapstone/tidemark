@@ -68,6 +68,13 @@ describe('the map of the gauges', () => {
     expect(card()).toBeNull()
   })
 
+  test('keeps the caption’s room while a card is up, so the page beneath holds still', async () => {
+    await map().point(SHOP.station)
+    const rest = document.querySelector<HTMLElement>('.tm-coast-rest')!
+    expect(rest.textContent).toContain(String(gauges.STATIONS.length))
+    expect(rest.style.visibility).toBe('hidden')
+  })
+
   test('opens a card on the gauge a pointer falls inside', async () => {
     await map().point(SHOP.station)
     expect(card()!.textContent).toContain(SHOP.name)

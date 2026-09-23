@@ -109,6 +109,16 @@ describe('where a card sits', () => {
     expect(card.seat.value).toStrictEqual(seatFor(stands))
   })
 
+  test('measures its mark again once the mark has finished growing', async () => {
+    const stands         = standing()
+    const { card, mark } = hosted(stands)
+    card.open('the words', mark)
+    await nextTick()
+    stands.mark = new DOMRect(196, 96, 48, 28)
+    mark.dispatchEvent(new Event('transitionend'))
+    expect(card.seat.value).toStrictEqual(seatFor(stands))
+  })
+
   test('holds itself inside a window that narrows while it is open', async () => {
     const stands         = standing()
     const { card, mark } = hosted(stands)

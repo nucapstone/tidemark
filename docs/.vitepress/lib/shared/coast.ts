@@ -44,7 +44,7 @@ export const SHORE: GeoGeometryObjects = { coordinates: coastline.map(ring => [r
  */
 function crowds(at: readonly svg.Point[], spec: Chart): number[][] {
   const near = (one: number): number[] =>
-    [...at.keys()].filter(other => svg.distance(at[one]!, at[other]!) <= spec.pin.mark * 2)
+    [...at.keys()].filter(other => svg.distance(at[one]!, at[other]!) <= spec.pin.seat * 2)
 
   return at
     .map((_, index) => closure(index, near))
@@ -55,25 +55,32 @@ function crowds(at: readonly svg.Point[], spec: Chart): number[][] {
 const kindOf = (site: readonly gauges.Station[]): gauges.Mark =>
   site.some(one => one.retired) ? 'retired' : gauges.standingOf(site[0]!)
 
+/**
+ * The line a pin the map moved off its own position runs back to where the
+ * gauge stands, with a dot marking that position. It is drawn beneath every
+ * pin rather than inside its own, so the position it marks holds still while
+ * the pin grows under a reader's pointer.
+ */
+function leader({ drawn, stands }: Placed, { pin: sized } = CHART): string {
+  return drawn === stands ? '' : [
+    svg.el('path', { class: of('leader'), d: svg.trail([stands, drawn]) }),
+    svg.circle(stands, sized.dot, { class: of('leader') })
+  ].join('')
+}
+
 const marked = (kind: gauges.Mark): string =>
   `tm-pin ${of(gauges.toneOf(kind))}${kind === 'retired' ? ' tm-pin-retired' : ''}`
 
 /**
  * A gauge whose vertical reference is established, against one whose is not. A
  * seat behind each one lifts it off the shore, so what a reader can point at
- * reads as the figure and the coast reads as the ground it sits on. A pin the
- * map moved off its own position carries a leader back to where the gauge
- * stands, with a dot marking that position. Each pin takes the focus under its
- * place's name, so a reader holding it with the keyboard opens its card the way
- * a pointer does.
+ * reads as the figure and the coast reads as the ground it sits on. Each pin
+ * takes the focus under its place's name, so a reader holding it with the
+ * keyboard opens its card the way a pointer does.
  */
-function pin({ drawn, site, stands }: Placed, { pin: sized } = CHART): string {
+function pin({ drawn, site }: Placed, { pin: sized } = CHART): string {
   const place = site[0]!
   const kind  = kindOf(site)
-  const lead  = drawn === stands ? [] : [
-    svg.el('path', { class: of('leader'), d: svg.trail([stands, drawn]) }),
-    svg.circle(stands, sized.dot, { class: of('leader') })
-  ]
 
   return svg.el('g', {
     'aria-label'   : place.name,
@@ -82,7 +89,6 @@ function pin({ drawn, site, stands }: Placed, { pin: sized } = CHART): string {
     role           : 'button',
     tabindex       : 0
   }, [
-    ...lead,
     seat(drawn, sized),
     svg.circle(drawn, sized.reach, { class: of('reach') }),
     stand(kind, drawn, sized.mark)
@@ -92,7 +98,9 @@ function pin({ drawn, site, stands }: Placed, { pin: sized } = CHART): string {
 /**
  * Where each site's pin is drawn. A site standing on its own is drawn where it
  * is, whereas sites near enough to cover one another are fanned around the
- * point they crowd, each keeping the position it stands for.
+ * point they crowd, each keeping the position it stands for. The pins run from
+ * west to east, which is the order a keyboard reaches them in, so tabbing
+ * follows the coast rather than the alphabet.
  *
  * Args:
  *   given : The gauges the map draws.
@@ -107,8 +115,7 @@ function placed(
 ): Placed[] {
   const held = gauges.sites(given)
   const at   = held.map(site => place(site[0]!))
-
-  return crowds(at, spec).flatMap(crowd => crowd.map((index, turn) => {
+  const laid = crowds(at, spec).flatMap(crowd => crowd.map((index, turn): Placed => {
     const stands = at[index]!
     if (crowd.length === 1) return { drawn: stands, site: held[index]!, stands }
     const angle  = svg.TAU * turn / crowd.length - svg.TAU / 4
@@ -119,6 +126,8 @@ function placed(
       stands : stands
     }
   }))
+
+  return laid.toSorted((one, other) => one.stands[0] - other.stands[0])
 }
 
 /**
@@ -180,6 +189,7 @@ export function coastChart(given: readonly gauges.Station[] = gauges.STATIONS, s
   const { place, trace }               = mapping(given, spec)
   const [[west, south], [east, north]] = geoBounds(spread(given))
   const frame                          = { height: spec.height, width: spec.width, x: 0, y: 0 }
+  const pins                           = placed(given, place, spec)
   const shore                          = trace(SHORE)
 
   const meridians = whole(west, east).map(longitude =>
@@ -201,7 +211,8 @@ export function coastChart(given: readonly gauges.Station[] = gauges.STATIONS, s
       recorder.railPair(spec),
       rim(meridians, spec.inset, spec.height - spec.inset, spec),
       rim(parallels, 0, spec.width, spec, false),
-      ...placed(given, place, spec).map(one => pin(one, spec))
+      ...pins.map(one => leader(one, spec)),
+      ...pins.map(one => pin(one, spec))
     ],
     { mark: 'tm-chart', role: 'group', spec }
   )

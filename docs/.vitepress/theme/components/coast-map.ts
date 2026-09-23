@@ -80,6 +80,8 @@ const written = (value: string): string =>
 /**
  * Every gauge the catalog carries, each at its own position, with a card of
  * what the catalog holds about whichever one a reader points at or tabs onto.
+ * The caption under the chart steps aside while a card is up and keeps its
+ * room, so the page beneath never moves as the card opens.
  */
 export const CoastMap = defineComponent({
   name: 'CoastMap',
@@ -116,7 +118,10 @@ export const CoastMap = defineComponent({
     }, [
       h('div', { class: 'tm-coast-frame' }, [h('div', { class: 'tm-coast-plate', innerHTML: chart }), key()]),
       card.shown(site => stationCard(site, card)),
-      h('p', { class: 'tm-caps tm-coast-rest' }, card.held.value ? '' : resting())
+      h('p', {
+        class : 'tm-caps tm-coast-rest',
+        style : { visibility: card.held.value ? 'hidden' : 'visible' }
+      }, resting())
     ])
   }
 })

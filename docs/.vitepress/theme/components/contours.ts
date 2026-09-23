@@ -17,13 +17,18 @@ const drawing = (face: Element): ((travel: number, roll: number) => void) => {
     contours.contoursAt(travel, roll).forEach((d, index) => lines[index]?.setAttribute('d', d))
 }
 
+/**
+ * One contour's path. The shallowest takes the scheme's brand blue, which the
+ * dark ground lifts a step, so it stands out from the paler lines beneath it in
+ * both schemes.
+ */
 const line = (d: string, index: number): VNode => {
   const ink = contours.inkAt(index)
   return h('path', {
     d                : d,
     fill             : 'none',
     opacity          : ink.opacity.toFixed(3),
-    stroke           : index === 0 ? 'var(--tm-toronto)' : 'var(--tm-toronto-pale)',
+    stroke           : index === 0 ? 'var(--vp-c-brand-1)' : 'var(--tm-toronto-pale)',
     'stroke-linecap' : 'round',
     'stroke-width'   : ink.width
   })

@@ -191,4 +191,25 @@ describe('the pins the map draws', () => {
   it('runs a leader back from a pin it moved to the place that pin stands for', () => {
     expect(drawing).toContain(`class="${of('leader')}"`)
   })
+
+})
+
+describe('where the map seats its pins', () => {
+  it('draws a leader beneath the pins rather than inside one, so its dot holds still as a pin grows', () => {
+    const leaders = DRAWN.filter(one => markup.classesOf(one.node).includes(of('leader')))
+    expect(leaders.length).toBeGreaterThan(0)
+    expect(leaders.filter(one => PINS.some(held => one.above.includes(held.node)))).toStrictEqual([])
+  })
+
+  it('seats no pin over another, so every one can be reached at its own center', () => {
+    const seats = PINS.map(one => seat(markup.attributeOf(one.node, 'data-station')!))
+    const gaps  = seats.flatMap((one, index) => seats.slice(index + 1).map(other => distance(one, other)))
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(2 * CHART.pin.seat)
+  })
+
+  it('orders the pins for the keyboard along the coast, from west to east', () => {
+    const east = PINS.map(one => gauges.STATIONS.find(station =>
+      station.station === markup.attributeOf(one.node, 'data-station'))!.longitude)
+    expect(east).toStrictEqual(east.toSorted((one, other) => one - other))
+  })
 })

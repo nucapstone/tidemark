@@ -22,7 +22,6 @@
 }
 
 .tm-chart-key-row {
-  position        : relative;
   display         : flex;
   align-items     : center;
   justify-content : flex-start;
@@ -81,11 +80,11 @@
   transition : height 700ms var(--tm-glide);
 }
 
-/* The crest rides the waterline up, scalloped so the level reads as water rather than as a fill. */
+/* The crest follows the waterline up, scalloped so the level reads as water rather than as a fill. */
 .tm-chart-key-sea::after {
   content    : '';
   position   : absolute;
-  inset      : -5px 0 auto 0;
+  inset      : -6px 0 auto 0;
   height     : 6px;
   background : var(--tm-stand);
   opacity    : 0.5;
@@ -179,8 +178,8 @@
 .tm-coast-rest {
   margin     : 0.3rem 0 0.1rem;
   text-align : center;
-  min-height : 1rem;
-  color      : var(--vp-c-text-3);
+  text-wrap  : balance;
+  color      : var(--vp-c-text-2);
 }
 
 .tm-station {
@@ -210,6 +209,12 @@
 
 .tm-station-where { padding: 0 0.8rem 0.55rem; }
 
+/* The ink a kind is drawn in on the light ground is too pale for words at the size the card
+   and the key set them in, so the words take it a step deeper. */
+:root:not(.dark) :is(.tm-station-name, .tm-chart-key-name) {
+  color: color-mix(in oklch, var(--tm-stand) 80%, black);
+}
+
 /* The coordinates sit on the card's own surface rather than on the band's tint, which is
    what lets a reader take the digits at the size they are set in. */
 .tm-station-coords {
@@ -236,7 +241,7 @@
 
   /* A label sits on the first baseline of the value beside it, since the two are set in
      different faces at different sizes and no other alignment puts them on one line. */
-  dt { color: var(--vp-c-text-3); }
+  dt { color: var(--vp-c-text-2); }
 
   dd {
     margin        : 0;

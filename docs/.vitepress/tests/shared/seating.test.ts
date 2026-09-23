@@ -56,3 +56,12 @@ describe('seating a panel', () => {
     expect(seat.top).toBe(SEATING.edge)
   })
 })
+
+describe('a panel whose word leaves the window', () => {
+  it.each([
+    { says: 'the top',  top: -200 + 20 + SEATING.gap, word: word(500, -200) },
+    { says: 'the foot', top: 900 - 120 - SEATING.gap, word: word(500, 900)  }
+  ])('leaves with its word once the word scrolls past $says of the window', ({ top, word: at }) => {
+    expect(placement(at, panel(), ROOM).top).toBe(top)
+  })
+})

@@ -66,4 +66,8 @@ describe('buildSidebar', () => {
     expect(listed(await buildSidebar(pages), '/related-work/'))
       .toStrictEqual(['/', ALL_SOURCES, ...FOCUSES])
   })
+
+  test('leads Sources with the catalog, since the gauges page opens by pointing back to it', async () => {
+    expect(listed(await buildSidebar(pages), '/sources/')).toStrictEqual(['/', 'stations', 'coverage'])
+  })
 })

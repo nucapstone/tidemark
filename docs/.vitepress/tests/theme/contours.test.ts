@@ -29,7 +29,7 @@ describe('the water at the foot of the splash', () => {
 
   test('picks the shallowest line out from the rest in the brand color', async () => {
     const [first, second] = (await water()).paths
-    expect(first!.attributes('stroke')).toBe('var(--tm-toronto)')
+    expect(first!.attributes('stroke')).toBe('var(--vp-c-brand-1)')
     expect(second!.attributes('stroke')).toBe('var(--tm-toronto-pale)')
   })
 

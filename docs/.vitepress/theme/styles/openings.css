@@ -35,7 +35,7 @@
 .dark .tm-way-now { border-top-color: var(--tm-seacaller-lift); }
 .tm-way-asks      { border-top-color: var(--tm-apricot-shown); }
 
-.tm-way-when { color: var(--vp-c-text-3); }
+.tm-way-when { color: var(--vp-c-text-2); }
 
 .tm-way-title {
   font-family : var(--tm-font-display);
@@ -48,7 +48,12 @@
   color     : var(--vp-c-text-2);
 }
 
-.tm-way p { margin: 0; }
+.tm-way p {
+  margin    : 0;
+  text-wrap : pretty;
+}
+
+.tm-terms-says { text-wrap: balance; }
 
 @media (max-width: 640px) {
   .tm-ways { grid-template-columns: minmax(0, 1fr); }
@@ -74,7 +79,10 @@
 
 .tm-sum-term { font-style: italic; }
 
+/* An operator set on the letters' baseline sits low beside them, so it lifts to their middle. */
 .tm-sum-op {
+  position  : relative;
+  top       : -0.1em;
   color     : var(--vp-c-text-3);
   font-size : 0.66em;
 }
@@ -101,7 +109,7 @@
 
 .tm-terms-who {
   margin-top : auto;
-  color      : var(--vp-c-text-3);
+  color      : var(--vp-c-text-2);
 }
 
 .tm-sum-said {
@@ -112,7 +120,10 @@
   margin     : 0;
 }
 
-.tm-sum-said .tm-sum-term { font-size: 1.1em; }
+.tm-sum-said .tm-sum-term {
+  font-size   : 1.1em;
+  line-height : 1;
+}
 
 @media (max-width: 640px) {
   .tm-terms { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
@@ -130,7 +141,7 @@
 
 .tm-sources {
   display               : grid;
-  grid-template-columns : repeat(auto-fit, minmax(9rem, 1fr));
+  grid-template-columns : repeat(auto-fit, minmax(11rem, 1fr));
   gap                   : 0.8rem;
 }
 
@@ -156,7 +167,7 @@
   }
 }
 
-.tm-source-number { color: var(--vp-c-text-3); }
+.tm-source-number { color: var(--vp-c-text-2); }
 
 .tm-source-title {
   font-family : var(--tm-font-display);
@@ -172,10 +183,31 @@
 
 .tm-sources:not(.tm-opening .tm-sources) { margin-top: 2.5rem; }
 
-.tm-opening-strip > .tm-opening {
-  max-width      : 54rem;
+/* The words above the strip and the key beneath it share one column, which takes the default
+   theme's wider home gutter once the window has room for it. */
+.tm-opening-strip > .tm-opening,
+.tm-strip figcaption {
+  max-width      : 57rem;
   margin-inline  : auto;
   padding-inline : 1.5rem;
   width          : 100%;
   box-sizing     : border-box;
+
+  @media (min-width: 640px) { padding-inline: 3rem; }
+}
+
+/* The words lay the page's own ground across the whole window, so the water passes under
+   them rather than through them and eases back in below their last line. */
+.tm-opening-strip > .tm-opening {
+  position     : relative;
+  border-image : conic-gradient(var(--vp-c-bg) 0 0) fill 0 / / 0 100vw;
+
+  &::after {
+    content        : '';
+    position       : absolute;
+    inset          : 100% 0 auto;
+    height         : 1.5rem;
+    border-image   : linear-gradient(var(--vp-c-bg), transparent) fill 0 / / 0 100vw;
+    pointer-events : none;
+  }
 }
