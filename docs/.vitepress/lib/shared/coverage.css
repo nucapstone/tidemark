@@ -27,22 +27,168 @@
   --tm-ube-lift: #9e97d5;
 }
 
+:root {
+  color-scheme : light dark;
+
+  --tm-ink    : var(--tm-dark);
+  --tm-link   : var(--tm-toronto);
+  --tm-mono   : SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --tm-number : var(--tm-ube-ink);
+  --tm-page   : var(--tm-ground);
+  --tm-quiet  : var(--tm-muted-ink);
+  --tm-raised : var(--tm-ground-lift);
+  --tm-rule   : color-mix(in srgb, var(--tm-muted) 40%, transparent);
+  --tm-sans   : -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu,
+                "Helvetica Neue", sans-serif;
+  --tm-sprite : none;
+  --tm-string : var(--tm-toronto-deep);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tm-ink    : var(--tm-ground);
+    --tm-link   : var(--tm-toronto-mid);
+    --tm-number : var(--tm-ube-lift);
+    --tm-page   : var(--tm-dark);
+    --tm-quiet  : var(--tm-muted);
+    --tm-raised : var(--tm-dark-lift);
+    --tm-rule   : color-mix(in srgb, var(--tm-muted) 30%, transparent);
+    --tm-sprite : invert(1);
+    --tm-string : var(--tm-chambray);
+  }
+}
+
 body {
-  background : var(--tm-ground);
-  color      : var(--tm-dark);
+  background  : var(--tm-page);
+  color       : var(--tm-ink);
+  font-family : var(--tm-sans);
+}
+
+pre,
+kbd,
+#source,
+#index {
+  font-family: var(--tm-mono);
 }
 
 a,
+a:visited,
 div.path a:visited {
-  color: var(--tm-toronto);
+  color: var(--tm-link);
 }
 
-header {
-  background: var(--tm-ground-lift);
+header,
+.wrapper > .pad1:first-child {
+  background    : var(--tm-raised);
+  border-bottom : 1px solid var(--tm-rule);
+}
+
+.quiet,
+.coverage-summary td.empty,
+header p.text,
+footer .content,
+#index th .arrows,
+#source p .n,
+#source p .n a,
+#source p .n a:hover,
+#source p .annotate {
+  color: var(--tm-quiet);
+}
+
+.fraction,
+kbd,
+span.cline-neutral,
+header button,
+header h2 a.button,
+#help_panel {
+  background   : var(--tm-raised);
+  border-color : var(--tm-rule);
+  color        : var(--tm-ink);
+}
+
+header button.current,
+header h2 a.button.current,
+#filter_container #filter {
+  background   : var(--tm-page);
+  border-color : var(--tm-quiet);
+  color        : var(--tm-ink);
+}
+
+.coverage-summary tr,
+.coverage-summary td,
+.coverage-summary tbody,
+.keyline-all,
+pre.prettyprint,
+#index td,
+#index th,
+#scroll_marker {
+  border-color: var(--tm-rule);
+}
+
+#index th {
+  color: var(--tm-ink);
+}
+
+.cover-empty,
+#index th:hover,
+#index th[aria-sort="ascending"],
+#index th[aria-sort="descending"],
+#index tr.region:hover,
+#source p .t:hover {
+  background: var(--tm-raised);
+}
+
+#scroll_marker {
+  background: var(--tm-page);
+}
+
+#scroll_marker .marker {
+  background: var(--tm-muted);
+}
+
+.coverage-summary .sorter {
+  filter: var(--tm-sprite);
+}
+
+.pln,
+.pun,
+.opn,
+.clo,
+.typ,
+.tag,
+.atn,
+.dec,
+.var,
+.fun {
+  color: inherit;
+}
+
+.kwd,
+#source p .t .key {
+  color       : inherit;
+  font-weight : bold;
+}
+
+.str,
+.atv,
+#source p .t .str,
+#source p .t .fst {
+  color: var(--tm-string);
+}
+
+.lit,
+#source p .t .num {
+  color: var(--tm-number);
+}
+
+.com,
+#source p .t .com {
+  color      : var(--tm-quiet) !important;
+  font-style : italic;
 }
 
 #source p .t {
-  border-left-color: var(--tm-ground);
+  border-left-color: var(--tm-page);
 }
 
 #source p.run .t,
@@ -98,14 +244,29 @@ header button.mis.show_mis,
   background: color-mix(in srgb, var(--tm-apricot) 50%, transparent);
 }
 
-.cbranch-no {
-  background: var(--tm-eureka) !important;
+.cstat-skip,
+.fstat-skip,
+.cbranch-skip,
+.skip-if-branch {
+  background : color-mix(in srgb, var(--tm-muted) 30%, transparent) !important;
+  color      : inherit !important;
 }
 
+.cbranch-no {
+  background : var(--tm-eureka) !important;
+  color      : var(--tm-dark);
+}
+
+.missing-if-branch,
 .highlighted .cstat-no,
 .highlighted .fstat-no,
 .highlighted .cbranch-no {
-  background: var(--tm-apricot-ink) !important;
+  background : var(--tm-apricot-ink) !important;
+  color      : var(--tm-ground);
+}
+
+#source p .n.highlight {
+  background: var(--tm-eureka);
 }
 
 .status-line.high,
@@ -133,26 +294,4 @@ header button.mis.show_mis,
 
 .low .chart {
   border-color: var(--tm-apricot);
-}
-
-@media (prefers-color-scheme: dark) {
-  .indexfile,
-  .pyfile {
-    background : var(--tm-dark);
-    color      : var(--tm-ground);
-  }
-
-  .indexfile a,
-  .pyfile a {
-    color: var(--tm-toronto-mid);
-  }
-
-  .indexfile header,
-  .pyfile header {
-    background: var(--tm-dark-lift);
-  }
-
-  #source p .t {
-    border-left-color: var(--tm-dark);
-  }
 }

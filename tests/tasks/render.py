@@ -262,18 +262,19 @@ def test_the_checks_table_names_every_check_with_its_hint(
     assert all(cell.strip(" |*") for row in rows for cell in row.split(" | "))
 
 
-def test_the_coverage_stylesheet_declares_every_color_its_rules_read(
+def test_the_coverage_stylesheet_declares_every_property_its_rules_read(
     render: ModuleType
 ):
     """
-    Asserts every palette color the coverage stylesheet's rules read is one
-    its own block declares, so a color renamed in the palette fails here
-    rather than leaving a report's rule to fall back unseen.
+    Asserts every custom property the coverage stylesheet reads, a palette
+    color or a role such as the page or the ink, is one the sheet declares,
+    so a color renamed in the palette or a role left unset in either scheme
+    fails here rather than leaving a report's rule to fall back unseen.
     """
     sheet = render.coverage()
 
     assert set(findall(r"var\(--tm-([a-z-]+)\)", sheet)) <= set(
-        findall(r"--tm-([a-z-]+):", sheet)
+        findall(r"--tm-([a-z-]+)\s*:", sheet)
     )
 
 
