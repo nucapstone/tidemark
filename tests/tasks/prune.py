@@ -139,7 +139,7 @@ def test_replaced_returns_all_but_the_newest_entry_of_each_generation(
     """
     entries = [entry(key, created=created) for key, created in records]
 
-    assert [entry["key"] for entry in prune.replaced(entries)] == replaced_keys
+    assert [replaced["key"] for replaced in prune.replaced(entries)] == replaced_keys
 
 
 @mark.parametrize(

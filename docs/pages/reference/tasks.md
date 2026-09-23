@@ -17,11 +17,11 @@ A task is named by its group and its own name, and mise takes whatever follows t
 
 ### Data
 
-The `data:` group reaches the services the project reads and manages what lands under `data/`, which is gitignored, so nothing a fetch writes enters the repository. [Where the Data Comes From](../sources/coverage.md) describes what the catalog rebuild reads and what it writes.
+The `data:` group reaches the services the project reads and manages what lands under `data/`, which is gitignored, so nothing a fetch writes enters the repository. [Gauges and Gaps](../sources/coverage.md) describes what the catalog rebuild reads and what it writes.
 
 ### Docs
 
-The `docs:` group rewrites every block a page renders from one of the package's own declarations, including the block on [The Command Line](commands.md) naming each subcommand and the block on this page naming each task.
+The `docs:` group rewrites every block a page renders from a declaration the repository already carries, including the block on [The Command Line](commands.md) naming each subcommand, which comes from the package, and the block on this page naming each task, which comes from the frontmatter each task declares.
 
 ### GitHub Actions
 
@@ -29,7 +29,7 @@ The `gha:` group holds the GitHub-side plumbing, which is why no task in it carr
 
 ### Locks
 
-The `lock:` group keeps `uv.lock` and `.mise/mise.lock` in step with the manifests they resolve. Neither task declares the files it reads, so both run every time rather than being skipped as already current.
+The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve. Neither task declares the files it reads, so both run every time rather than being skipped as already current.
 
 ### Python
 

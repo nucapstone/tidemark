@@ -1,6 +1,6 @@
 """
-Describes the station table the package ships as `stations.csv`, so every
-read and write of that table is checked against one declaration of its
+Describes the station table the package ships as `stations.parquet`, so
+every read and write of that table is checked against one declaration of its
 columns, the type each one holds, and the values each one accepts. `Catalog`
 holds a frame this schema validated, and `tidemark catalog` writes one.
 """
@@ -8,10 +8,12 @@ holds a frame this schema validated, and `tidemark catalog` writes one.
 from pandera.pandas import DataFrameModel, Field, dataframe_check
 from pandera.typing import DataFrame, Index, Series
 
+COOPS = "coops"
 # Maine's extent in decimal degrees, which brackets every gauge this catalog
 # covers and which a swapped latitude and longitude pair falls outside.
 LATITUDE  = (43.0, 47.5)
 LONGITUDE = (-71.1, -66.9)
+NERACOOS  = "neracoos"
 
 
 class StationSchema(DataFrameModel):
@@ -127,7 +129,7 @@ class StationSchema(DataFrameModel):
             "Which service supplied the row, either the NERACOOS ERDDAP or NOAA "
             "CO-OPS"
         ),
-        isin     = ["coops", "neracoos"],
+        isin     = [COOPS, NERACOOS],
         metadata = {"source": "The ERDDAP and CO-OPS"}
     )
     station: Index[str] = Field(
@@ -212,9 +214,7 @@ class StationSchema(DataFrameModel):
         Checks that every row the CO-OPS metadata API supplied reads as an
         anchor and names the station id NOAA operates it under.
         """
-        return (stations.source != "coops") | (
-            stations.anchor & stations.coops_id.notna()
-        )
+        return (stations.source != COOPS) | stations.anchor & stations.coops_id.notna()
 
     @classmethod
     def columns(cls) -> list[str]:
@@ -222,8 +222,8 @@ class StationSchema(DataFrameModel):
         Reads the write order off the schema's own declaration.
 
         Returns:
-            The columns `stations.csv` writes, in the order it writes them,
-            which leaves out the `station` index the file opens on.
+            The columns `stations.parquet` writes, in the order it writes
+            them, which leaves out the `station` index the file opens on.
         """
         return list(cls.to_schema().columns)
 
@@ -239,7 +239,7 @@ class StationSchema(DataFrameModel):
         return [
             name
             for name, column in cls.to_schema().columns.items()
-            if column.metadata and column.metadata.get("supplied")
+            if column.metadata.get("supplied")
         ]
 
 

@@ -30,6 +30,12 @@ hint        = "Check https://podaac.jpl.nasa.gov/ for an outage notice before re
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://harmony.earthdata.nasa.gov/versions"
 timeout     = "15s"
 
+[doctor.checks.hohonu]
+description = "The Hohonu dashboard answers, so a catalog rebuild can read each gauge's sensor type and position"
+hint        = "Check https://dashboard.hohonu.io/ for an outage before rerunning `mise run data:catalog`."
+run         = "curl --fail --max-time 10 --output /dev/null --silent https://dashboard.hohonu.io/"
+timeout     = "15s"
+
 [doctor.checks.lockfile]
 description = "`uv.lock` and `docs/bun.lock` resolve what `pyproject.toml` and `docs/package.json` declare"
 hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest."

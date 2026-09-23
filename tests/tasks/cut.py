@@ -72,7 +72,8 @@ def cut(
         ([{"draft": True}], "refreshed", 0),
         ([{"draft": False}], "denied", 1),
         ([{"draft": True}, {"draft": False}], "denied", 1)
-    ]
+    ],
+    ids = ["created", "refreshed", "denied", "denied-beside-a-draft"]
 )
 def test_the_path_follows_the_release_carrying_the_version(
     capsys   : CaptureFixture[str],

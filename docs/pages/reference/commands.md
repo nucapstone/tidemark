@@ -10,7 +10,7 @@ Every subcommand runs through `uv run`, which builds the environment from `uv.lo
 uv run tidemark catalog
 ```
 
-Each subcommand also has a [mise](https://mise.jdx.dev) task wrapping it, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names all of them.
+The subcommands that reach a service or clear what a fetch wrote also have a [mise](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them, whereas `tidemark cache` and `tidemark run` take no task and run through `uv run` as above.
 
 `--help` and `--version` describe the interface without running any of it.
 
@@ -36,9 +36,23 @@ Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surfac
 
 **Commands**:
 
+* [`cache`](#tidemark-cache): Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.
 * [`catalog`](#tidemark-catalog): Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
 * [`clean`](#tidemark-clean): Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, and `.gitkeep`, which keeps the directory in git.
 * [`login`](#tidemark-login): Logs in to NASA Earthdata, or names the source that already supplies a login.
+* [`run`](#tidemark-run): Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again.
+
+#### tidemark cache
+
+```console
+tidemark cache [OPTIONS]
+```
+
+Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.
+
+**Parameters**:
+
+* `--verbose`: Print the records the analysis steps write to standard error. *[default: False]*
 
 #### tidemark catalog
 
@@ -74,22 +88,87 @@ tidemark login [OPTIONS]
 
 Logs in to NASA Earthdata, or names the source that already supplies a login.
 
-Reads the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and
-`EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in
-`~/.netrc`, and prompts when none of them is set or Earthdata rejects
-the login it found, the typed login replacing the `~/.netrc` entry.
-Prints the account it logged in as, or the expiry date of a token from
-`EARTHDATA_TOKEN`, and exits 1 when that token has expired, carries no
-expiry, or does not decode.
+Reads these sources in order:
+
+- The `EARTHDATA_TOKEN` variable
+- The `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair
+- The `urs.earthdata.nasa.gov` entry in `~/.netrc`
+
+Prompts for a username and password when none of those is set, and
+when Earthdata rejects the `~/.netrc` entry, which the typed login then
+replaces. Checks what is typed against Earthdata before writing that
+entry itself.
+
+Prints the account it logged in as beside the day its token expires and
+how many days remain, and exits 1 when:
+
+- Earthdata rejects the variable pair, which every fetch reads first
+- Earthdata rejects the login typed at the prompt
+- The password typed cannot be written as a `~/.netrc` line
+- `~/.netrc` holds a line the standard library cannot read
+- The token has expired, does not decode, or carries no readable expiry
+- Nothing answers the prompt
+- Earthdata cannot be reached at all
 
 **Parameters**:
 
 * `--check`: Reads the same sources without prompting and without writing
     `~/.netrc`, names the one that supplies the login, and exits
     1 when none of them does, when Earthdata rejects the one it
-    found, or when the token from `EARTHDATA_TOKEN` has expired,
-    carries no expiry, or does not decode. The `earthdata` check
-    in `mise doctor project` runs this mode. *[default: False]*
+    found, when the token from `EARTHDATA_TOKEN` has expired,
+    does not decode, or carries no readable expiry, or when
+    Earthdata cannot be reached at all. The `earthdata` check in
+    `mise doctor project` runs this mode. *[default: False]*
+
+#### tidemark run
+
+```console
+tidemark run [OPTIONS] [ARGS...]
+```
+
+Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again.
+
+Prints one line for each name the graph declares no step for, beside
+a line naming the steps it does declare, and exits 1 without computing
+anything, so a mistyped name is reported rather than raising partway
+through a run.
+
+**Arguments**:
+
+* `STEPS`: The names of the steps to compute, or none for every step.
+
+**Parameters**:
+
+* `--config.bounding-box`: The box the SWOT search covers, given as its west, south, east, and north
+    edges in decimal degrees, which is the order `earthaccess.search_data` and
+    `harmony.BBox` both take. The default box covers the Maine coast from
+    Eastport to Wells. *[default: (-71.2, 43.0, -66.8, 45.2)]*
+* `--config.collection-short-name`: The Earthdata name of the SWOT data collection every granule is taken
+    from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea
+    Surface Height Data Product - Expert, Version D`, which carries every
+    variable the mission publishes for a pass beside the corrections
+    applied to it, chosen while the choice among SWOT's products is still
+    open. *[default: SWOT_L2_LR_SSH_EXPERT_D]*
+* `--config.collection-version`: The version of the collection that Earthdata publishes, which the granule
+    search sends beside the collection's name. PO.DAAC ends each Version D
+    collection's short name with the same letter this setting carries, so
+    moving to a later version changes both this setting and the name above. *[default: D]*
+* `--config.min-coast-distance-m`: The distance in meters from the nearest coast that a SWOT sample has to
+    exceed to be compared against a gauge. The default of zero admits every
+    sample until a distance is measured from the data. *[default: 0]*
+* `--config.quality-flag`: The value of the SWOT product's sea surface height quality flag that a
+    sample has to carry to be compared against a gauge. The value is the name
+    the flag's `flag_meanings` attribute gives it, such as `good`, rather than
+    the number stored beneath that name. *[default: good]*
+* `--config.radius-m`: The distance in meters from a gauge within which a SWOT sample is compared
+    against that gauge. The default of 5,000 meters is a placeholder rather
+    than a measured choice, and the distance that lands here is the one the
+    comparison settles by testing a range of distances against the data. *[default: 5000]*
+* `--config.reference`: The height reference both readings are converted to before they are
+    compared. The default is NAVD 88, which the gauge records already use, and
+    it stands until converting one gauge's record in both directions shows
+    which direction to use. *[choices: ellipsoid, navd88]* *[default: navd88]*
+* `--verbose`: Print the records the analysis steps write to standard error. *[default: False]*
 
 <!-- /tidemark-commands -->
 
@@ -99,7 +178,7 @@ cyclopts renders no examples, so each one below is written by hand.
 
 ### Rebuilding the Station Catalog
 
-`tidemark catalog` reads the services that publish gauge metadata and writes the table the package ships. Run it through its task, which [Where the Data Comes From](../sources/coverage.md) describes in full:
+`tidemark catalog` reads the services that publish gauge metadata and writes the table the package ships. Run it through its task, which [Gauges and Gaps](../sources/coverage.md) describes in full:
 
 ```bash
 mise run data:catalog
@@ -123,6 +202,28 @@ Ask which source already supplies the login, without prompting and without writi
 
 ```bash
 uv run tidemark login --check
+```
+
+### Computing the Analysis Steps
+
+`tidemark run` computes every step the analysis graph declares, reading back each result Hamilton already kept rather than computing it again:
+
+```bash
+uv run tidemark run
+```
+
+Naming a step computes that step and whatever it reads, and a flag changes one setting for a single run. [The Analysis Graph](../methods/graph.md) sets out what a rerun repeats and where each setting is written down:
+
+```bash
+uv run tidemark run targets --config.radius-m 50000
+```
+
+### Reading the Kept Results
+
+`tidemark cache` names the file under `.cache/hamilton/` holding each step's kept result, beside the steps the most recent run computed:
+
+```bash
+uv run tidemark cache
 ```
 
 ### Removing Fetched Files

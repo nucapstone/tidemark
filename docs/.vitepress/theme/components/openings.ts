@@ -3,6 +3,7 @@ import { type VNode, h } from 'vue'
 
 import type { Opening }      from '../../lib/config/openings.ts'
 import { besides, numbered } from '../../lib/config/sources.ts'
+import { AnalysisGraph }     from './analysis-graph.ts'
 import { CoastMap }          from './coast-map.ts'
 
 /** The two ways the elevation of a sensor can be established, which is what the splash turns on. */
@@ -84,6 +85,7 @@ const sources = (at?: string): VNode => h('div', { class: 'tm-sources' }, beside
 
 const DRAWN: Record<Opening, (at?: string) => VNode> = {
   coast: () => h(CoastMap),
+  graph: () => h(AnalysisGraph),
   identity,
   sources,
   'two-ways': twoWays

@@ -18,6 +18,8 @@ from requests          import Response, Session
 from requests.adapters import HTTPAdapter, Retry
 from typing            import Annotated, ClassVar, Self
 
+from tidemark.gauges.frames import COOPS, NERACOOS
+
 # The CO-OPS metadata API writes an absent removal date as an empty string.
 Retired = Annotated[date | None, BeforeValidator(lambda given: given or None)]
 
@@ -45,13 +47,15 @@ class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
     A record that one request to a public service returns.
 
     Every record below reaches its service the same way, so the request
-    lives here once. A subclass names only the address it starts from and,
-    where the values do not arrive as plain JSON, how to read them out of
-    the response.
+    lives here once. A subclass names the address it starts from, or
+    inherits it from an intermediate base holding the one address a whole
+    service answers at, and names how to read the values out of the response
+    where they do not arrive as plain JSON.
 
-    A subclass that names no address raises `AttributeError` rather than
-    requesting the bare service address, and a response the service refuses
-    raises `HTTPError` before any field is read.
+    A record whose own class and bases all leave the address unset raises
+    `AttributeError` rather than requesting the bare service address, and
+    a response the service refuses raises `HTTPError` before any field is
+    read.
     """
 
     agent   : ClassVar[str] = "tidemark (+https://github.com/nucapstone/tidemark)"
@@ -194,127 +198,13 @@ class Positioned(BaseModel, extra="ignore", use_attribute_docstrings=True):
         )
 
 
-class CoopsRoster(Fetched):
+class CoopsRecord(Fetched):
     """
-    The CO-OPS listing of every water level station NOAA still operates.
-    """
-
-    service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi"
-
-    stations: list[CoopsEntry]
-    """
-    Every water level station the listing returned, with one entry for each.
-    """
-
-    @property
-    def maine(self) -> list[str]:
-        """
-        Picks the Maine stations out of the listing.
-
-        Returns:
-            The identifier of every Maine station the listing reports, in
-            ascending order.
-        """
-        return sorted(
-            entry.identifier for entry in self.stations if entry.state == "ME"
-        )
-
-    @classmethod
-    def from_service(cls) -> Self:
-        """
-        Asks CO-OPS for its water level stations.
-
-        Returns:
-            The listing of every station NOAA still operates.
-        """
-        return cls.fetched("/stations.json", type="waterlevels")
-
-
-class CoopsStation(Fetched, Positioned):
-    """
-    One NOAA reference station, read out of the `stations` list that wraps
-    it and the details block that `expand` folds into the same response.
-
-    The removal date carries no default, so a response fetched without that
-    block raises rather than reading a station NOAA has removed as one it
-    still operates.
+    A record the NOAA CO-OPS metadata API answers with, which every reader
+    of that service reaches at the one address below.
     """
 
     service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi"
-
-    identifier: str = Field(validation_alias=AliasPath("stations", 0, "id"))
-    """
-    The station id NOAA files this gauge under, read from the first entry of
-    the response's `stations` list.
-    """
-
-    latitude: float = Field(validation_alias=AliasPath("stations", 0, "lat"))
-    """
-    Where the station sits in degrees north, which the response spells `lat`.
-    """
-
-    longitude: float = Field(validation_alias=AliasPath("stations", 0, "lng"))
-    """
-    Where the station sits in degrees east, which the response spells `lng`.
-    """
-
-    name: str = Field(validation_alias=AliasPath("stations", 0, "name"))
-    """
-    The place the station sits, as NOAA names it.
-    """
-
-    retired: Retired = Field(
-        validation_alias = AliasPath("stations", 0, "details", "removed")
-    )
-    """
-    The date NOAA removed the station, which stays empty while it operates.
-    """
-
-    @property
-    def key(self) -> str:
-        """
-        Builds the key the catalog files this station under.
-
-        A station NOAA still operates takes the `NWLON_<id>` dataset the
-        NERACOOS ERDDAP carries for it. A station NOAA has removed takes its
-        bare station id instead, because that server carries no dataset for
-        a record it no longer receives.
-
-        Returns:
-            Whichever of those two keys this station takes.
-        """
-        return self.identifier if self.retired else f"NWLON_{self.identifier}"
-
-    @property
-    def record(self) -> dict[str, object]:
-        """
-        Builds the row this station contributes to the catalog.
-
-        Returns:
-            That row, with the removal date written as a plain date.
-        """
-        return {
-            "anchor"    : True,
-            "coops_id"  : self.identifier,
-            "latitude"  : self.latitude,
-            "longitude" : self.longitude,
-            "name"      : self.name,
-            "operator"  : "NOAA CO-OPS",
-            "retired"   : self.retired.isoformat() if self.retired else None,
-            "source"    : "coops",
-            "station"   : self.key
-        }
-
-    @classmethod
-    def from_identifier(cls, identifier: str) -> Self:
-        """
-        Asks CO-OPS for one station, requesting the dates that bracket its
-        record in the same response.
-
-        Returns:
-            The station NOAA publishes under `identifier`.
-        """
-        return cls.fetched(f"/stations/{identifier}.json", expand="details")
 
 
 class ErddapDataset(Positioned):
@@ -409,7 +299,7 @@ class ErddapDataset(Positioned):
             "longitude" : self.longitude,
             "name"      : self.place,
             "operator"  : self.institution,
-            "source"    : "neracoos",
+            "source"    : NERACOOS,
             "station"   : self.identifier,
             "vendor"    : self.vendor
         }
@@ -460,59 +350,13 @@ class ErddapDataset(Positioned):
         return self.identifier.partition("_")[0].lower()
 
 
-class ErddapVariables(Fetched):
+class ErddapRecord(Fetched):
     """
-    The variables and attributes one ERDDAP dataset publishes, read from the
-    information table the server keeps for it.
-
-    The vertical datum a water level sits on is an attribute of the variable
-    rather than a column of any listing, so reading it takes one request
-    per gauge.
+    A record the NERACOOS ERDDAP answers with, which every reader of that
+    server reaches at the one address below.
     """
 
     service: ClassVar[str] = "https://data.neracoos.org/erddap"
-
-    columns: list[str] = Field(
-        validation_alias = AliasPath("table", "columnNames")
-    )
-    """
-    The column names of the information table, read from `table.columnNames`.
-    """
-
-    rows: list[list[str]] = Field(validation_alias=AliasPath("table", "rows"))
-    """
-    Every row of the information table, each a list of cells in the order
-    `columns` gives.
-    """
-
-    @property
-    def datum(self) -> str | None:
-        """
-        Reads the vertical datum off the water level variable's own
-        attributes.
-
-        Returns:
-            The datum the dataset names, or `None` where no variable
-            carries a `datum` attribute, which is what the datasets
-            mirroring a NOAA station do.
-        """
-        table = DataFrame(self.rows, columns=self.columns)
-        named = table[
-            (table["Row Type"] == "attribute") & (table["Attribute Name"] == "datum")
-        ]
-
-        return named["Value"].iloc[0] if not named.empty else None
-
-    @classmethod
-    def from_dataset(cls, identifier: str) -> Self:
-        """
-        Asks the ERDDAP for one dataset's information table.
-
-        Returns:
-            The table the server keeps for the dataset `identifier`
-            names.
-        """
-        return cls.fetched(f"/info/{identifier}/index.json")
 
 
 class HohonuStation(Fetched, Positioned):
@@ -597,7 +441,126 @@ class HohonuStation(Fetched, Positioned):
         return from_json(embedded.partition("</script>")[0])
 
 
-class ErddapCatalog(Fetched):
+class CoopsRoster(CoopsRecord):
+    """
+    The CO-OPS listing of every water level station NOAA still operates.
+    """
+
+    stations: list[CoopsEntry]
+    """
+    Every water level station the listing returned, with one entry for each.
+    """
+
+    @property
+    def maine(self) -> list[str]:
+        """
+        Picks the Maine stations out of the listing.
+
+        Returns:
+            The identifier of every Maine station the listing reports, in
+            ascending order.
+        """
+        return sorted(
+            entry.identifier for entry in self.stations if entry.state == "ME"
+        )
+
+    @classmethod
+    def from_service(cls) -> Self:
+        """
+        Asks CO-OPS for its water level stations.
+
+        Returns:
+            The listing of every station NOAA still operates.
+        """
+        return cls.fetched("/stations.json", type="waterlevels")
+
+
+class CoopsStation(CoopsRecord, Positioned):
+    """
+    One NOAA reference station, read out of the `stations` list that wraps
+    it and the details block that `expand` folds into the same response.
+
+    The removal date carries no default, so a response fetched without that
+    block raises rather than reading a station NOAA has removed as one it
+    still operates.
+    """
+
+    identifier: str = Field(validation_alias=AliasPath("stations", 0, "id"))
+    """
+    The station id NOAA files this gauge under, read from the first entry of
+    the response's `stations` list.
+    """
+
+    latitude: float = Field(validation_alias=AliasPath("stations", 0, "lat"))
+    """
+    Where the station sits in degrees north, which the response spells `lat`.
+    """
+
+    longitude: float = Field(validation_alias=AliasPath("stations", 0, "lng"))
+    """
+    Where the station sits in degrees east, which the response spells `lng`.
+    """
+
+    name: str = Field(validation_alias=AliasPath("stations", 0, "name"))
+    """
+    The place the station sits, as NOAA names it.
+    """
+
+    retired: Retired = Field(
+        validation_alias = AliasPath("stations", 0, "details", "removed")
+    )
+    """
+    The date NOAA removed the station, which stays empty while it operates.
+    """
+
+    @property
+    def key(self) -> str:
+        """
+        Builds the key the catalog files this station under.
+
+        A station NOAA still operates takes the `NWLON_<id>` dataset the
+        NERACOOS ERDDAP carries for it. A station NOAA has removed takes its
+        bare station id instead, because that server carries no dataset for
+        a record it no longer receives.
+
+        Returns:
+            Whichever of those two keys this station takes.
+        """
+        return self.identifier if self.retired else f"NWLON_{self.identifier}"
+
+    @property
+    def record(self) -> dict[str, object]:
+        """
+        Builds the row this station contributes to the catalog.
+
+        Returns:
+            That row, with the removal date written as a plain date.
+        """
+        return {
+            "anchor"    : True,
+            "coops_id"  : self.identifier,
+            "latitude"  : self.latitude,
+            "longitude" : self.longitude,
+            "name"      : self.name,
+            "operator"  : "NOAA CO-OPS",
+            "retired"   : self.retired.isoformat() if self.retired else None,
+            "source"    : COOPS,
+            "station"   : self.key
+        }
+
+    @classmethod
+    def from_identifier(cls, identifier: str) -> Self:
+        """
+        Asks CO-OPS for one station, requesting the dates that bracket its
+        record in the same response.
+
+        Returns:
+            The station NOAA publishes under `identifier`.
+        """
+        return cls.fetched(f"/stations/{identifier}.json", expand="details")
+
+
+class ErddapCatalog(ErddapRecord):
     """
     Every dataset the NERACOOS ERDDAP publishes a water level for, read from
     `allDatasets`, the table the server keeps about its own holdings.
@@ -607,8 +570,6 @@ class ErddapCatalog(Fetched):
     catalog reaches every service over one connection under one retry
     policy.
     """
-
-    service: ClassVar[str] = "https://data.neracoos.org/erddap"
 
     datasets: list[ErddapDataset]
     """
@@ -677,5 +638,58 @@ class ErddapCatalog(Fetched):
                 listing.datasetID.isin(heights["Dataset ID"])
             ].to_dict("records")
         )
+
+
+class ErddapVariables(ErddapRecord):
+    """
+    The variables and attributes one ERDDAP dataset publishes, read from the
+    information table the server keeps for it.
+
+    The vertical datum a water level sits on is an attribute of the variable
+    rather than a column of any listing, so reading it takes one request
+    per gauge.
+    """
+
+    columns: list[str] = Field(
+        validation_alias = AliasPath("table", "columnNames")
+    )
+    """
+    The column names of the information table, read from `table.columnNames`.
+    """
+
+    rows: list[list[str]] = Field(validation_alias=AliasPath("table", "rows"))
+    """
+    Every row of the information table, each a list of cells in the order
+    `columns` gives.
+    """
+
+    @property
+    def datum(self) -> str | None:
+        """
+        Reads the vertical datum off the water level variable's own
+        attributes.
+
+        Returns:
+            The datum the dataset names, or `None` where no variable
+            carries a `datum` attribute, which is what the datasets
+            mirroring a NOAA station do.
+        """
+        table = DataFrame(self.rows, columns=self.columns)
+        named = table[
+            (table["Row Type"] == "attribute") & (table["Attribute Name"] == "datum")
+        ]
+
+        return named["Value"].iloc[0] if not named.empty else None
+
+    @classmethod
+    def from_dataset(cls, identifier: str) -> Self:
+        """
+        Asks the ERDDAP for one dataset's information table.
+
+        Returns:
+            The table the server keeps for the dataset `identifier`
+            names.
+        """
+        return cls.fetched(f"/info/{identifier}/index.json")
 
 

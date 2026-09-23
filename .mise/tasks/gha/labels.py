@@ -26,7 +26,7 @@ def live_labels() -> set[str]:
     """
     listing = check_output(
         ["gh", "api", "--paginate", "repos/{owner}/{repo}/labels", "--jq", ".[].name"],
-        text = True
+        encoding = "utf-8"
     )
     return set(listing.splitlines())
 

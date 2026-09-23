@@ -1,6 +1,6 @@
 # Inside the Station Catalog
 
-Comparing a satellite pass against a tide gauge starts with knowing where the gauge sits and what measures the water there, and until now ***Tidemark*** held neither. The package ships one table, `src/tidemark/gauges/stations.csv`, carrying every gauge the comparison reads. This page names the service behind each column, the rules that keep a gauge in the table, and what the table still leaves empty.
+Comparing a satellite pass against a tide gauge starts with knowing where the gauge sits and what measures the water there, and until now ***Tidemark*** held neither. The package ships one table, `src/tidemark/gauges/stations.parquet`, carrying every gauge the comparison reads. This page names the service behind each column, the rules that keep a gauge in the table, and what the table still leaves empty.
 
 ## The Services
 
@@ -46,7 +46,7 @@ The table pairs no gauge with a reference station. Which reference station a gau
 
 ## Rebuilding the Table
 
-The catalog is the one input the package ships rather than fetches, since the table is small enough to review as a diff. Rebuild it from the services:
+The catalog is the one input the package ships rather than fetches, since every later stage looks a gauge up by the one key the table indexes it under. Rebuild it from the services:
 
 ```bash
 mise run data:catalog
@@ -58,14 +58,14 @@ Read the same services without writing anything, which is what to run before a r
 mise run data:catalog -- --check
 ```
 
-The check prints every station the live answer adds, drops, or changes, and exits 1 when anything differs, so it fails a release that would otherwise ship a stale table. A rebuild reads the search once and the dataset listing once, then one page per gauge for the datum, one per mapped gauge for the sensor, and one per reference station, which comes to around fifty requests over the shared session.
+The check prints every station the live answer adds, drops, or changes, and exits 1 when anything differs, so it fails a release that would otherwise ship a stale table. A rebuild reads the ERDDAP's search and its dataset listing once each and the CO-OPS station listing once, then one page per gauge for the datum, one per mapped gauge for the sensor, and one per reference station, which comes to around fifty requests over the shared session. [The Command Line](../reference/commands.md#tidemark-catalog) describes the `tidemark catalog` subcommand behind both of those runs, beside every other subcommand the package carries.
 
 Both modes print a notice for anything the services left unread, and a notice is information rather than a failure, so a rebuild writes the table whatever it found:
 
 - A gauge maps to no Hohonu station, so its sensor type stays unread.
 - A gauge's dashboard station lists no sensor at all.
 - A gauge names a datum other than NAVD 88 for its own water level, or names none at all.
-- The two services place a gauge more than a thousandth of a degree apart, which is about **111 meters** north to south and about 80 meters east to west at these latitudes.
+- The ERDDAP and the Hohonu dashboard place a gauge more than a thousandth of a degree apart, which is about **111 meters** north to south and about 80 meters east to west at these latitudes.
 - A column no service publishes has gone missing from the table, so every gauge would read it as empty.
 
 Which gauges the catalog keeps, how each one is classified, and what it still leaves empty are set out in [Gauges and Gaps](coverage.md).

@@ -5,6 +5,7 @@ rebuild that reads every service, and the lines a drift comparison reports.
 
 from collections.abc     import Callable
 from common.services     import (
+    Recorded,
     coops_listing,
     coops_station,
     erddap_dataset,
@@ -12,7 +13,8 @@ from common.services     import (
     hohonu_page
 )
 from importlib.resources import files
-from pandas              import DataFrame, Index, read_csv
+from pandas              import DataFrame, Index, read_parquet
+from pandas.api.types    import infer_dtype
 from pathlib             import Path
 from pytest              import MonkeyPatch, fixture, mark
 
@@ -76,6 +78,17 @@ def publishing(monkeypatch: MonkeyPatch) -> Callable[..., None]:
     return point
 
 
+@fixture
+def rostered(answering: Callable[..., Recorded]):
+    """
+    Answers the CO-OPS listing with no station in it, beside the
+    single-station response Wells then takes, so a test poses only the
+    service whose answer it is about.
+    """
+    answering(CoopsRoster, coops_listing())
+    answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
+
+
 @mark.parametrize(
     "datum, named",
     [("MLLW", "'MLLW'"), (None, "no datum")],
@@ -86,6 +99,7 @@ def test_assembled_notices_a_gauge_not_on_navd88(
     datum      : str | None,
     named      : str,
     publishing : Callable,
+    rostered   : None,
     shipped    : Path
 ):
     """
@@ -94,8 +108,6 @@ def test_assembled_notices_a_gauge_not_on_navd88(
     height the comparison reads has to share one reference before a
     satellite pass can be matched against a gauge.
     """
-    answering(CoopsRoster, coops_listing())
-    answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
     answering(
         HohonuStation,
         hohonu_page(
@@ -115,6 +127,7 @@ def test_assembled_notices_a_gauge_not_on_navd88(
 def test_assembled_notices_a_gauge_the_two_services_place_apart(
     answering  : Callable,
     publishing : Callable,
+    rostered   : None,
     shipped    : Path
 ):
     """
@@ -123,8 +136,6 @@ def test_assembled_notices_a_gauge_the_two_services_place_apart(
     comparison against a satellite pass rests on the gauge sitting where the
     catalog says it does.
     """
-    answering(CoopsRoster, coops_listing())
-    answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
     answering(HohonuStation, hohonu_page(latitude=43.8445, longitude=-69.6409))
     answering(ErddapVariables, erddap_info())
 
@@ -145,8 +156,8 @@ def test_assembled_notices_a_gauge_the_two_services_place_apart(
 
 
 def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
-    answering  : Callable,
     publishing : Callable,
+    rostered   : None,
     shipped    : Path
 ):
     """
@@ -154,13 +165,8 @@ def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
     no service publishes, rather than silently writing the stakeholder's
     surveyed elevations back as empty.
     """
-    answering(CoopsRoster, coops_listing())
-    answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
     publishing()
-    read_csv(shipped, dtype=str).drop(columns=["survey_date"]).to_csv(
-        shipped,
-        index = False
-    )
+    read_parquet(shipped).drop(columns=["survey_date"]).to_parquet(shipped)
 
     assert Catalog.assembled().notices == [
         "survey_date is absent from the shipped table, so every gauge reads it as empty"
@@ -170,6 +176,7 @@ def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
 def test_assembled_reads_the_catalog_it_is_given(
     answering  : Callable,
     publishing : Callable,
+    rostered   : None,
     shipped    : Path
 ):
     """
@@ -178,8 +185,6 @@ def test_assembled_reads_the_catalog_it_is_given(
     path `tidemark catalog` takes when it compares the live answer against
     the table it already read.
     """
-    answering(CoopsRoster, coops_listing())
-    answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
     answering(ErddapVariables, erddap_info())
     answering(HohonuStation, hohonu_page(sensors=[{"sensor_type": "Radar"}]))
     publishing(erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"))
@@ -258,9 +263,9 @@ def test_drift_is_empty_for_two_equal_tables():
     """
     Asserts that comparing a catalog against itself reports nothing.
     """
-    catalogue = Catalog.shipped()
+    catalog = Catalog.shipped()
 
-    assert catalogue.drift(catalogue) == []
+    assert catalog.drift(catalog) == []
 
 
 def test_drift_names_a_station_on_only_one_side():
@@ -341,12 +346,11 @@ def test_the_shipped_table_reads_every_identifier_as_text():
     Asserts that the identifier columns come back as text, since a CO-OPS id
     read as a number loses the leading digits that are part of the id.
     """
-    catalogue = Catalog.shipped()
-    reference = catalogue.reference
-    coops     = reference[reference.source == "coops"]
+    catalog   = Catalog.shipped()
+    reference = catalog.reference
 
-    assert all(isinstance(each, str) for each in coops.coops_id)
-    assert all(isinstance(station, str) for station in catalogue.stations.index)
+    assert infer_dtype(reference[reference.source == "coops"].coops_id) == "string"
+    assert infer_dtype(catalog.stations.index) == "string"
 
 
 def test_the_shipped_table_separates_the_anchors_from_the_targets():
@@ -356,14 +360,14 @@ def test_the_shipped_table_separates_the_anchors_from_the_targets():
     both sides carry rows, and that every NOAA station carries the CO-OPS
     station id its record is fetched by.
     """
-    catalogue = Catalog.shipped()
-    reference = catalogue.reference
+    catalog   = Catalog.shipped()
+    reference = catalog.reference
 
     assert reference.anchor.all()
-    assert not catalogue.low_cost.anchor.any()
-    assert not catalogue.low_cost.empty
+    assert not catalog.low_cost.anchor.any()
+    assert not catalog.low_cost.empty
     assert not reference[reference.source == "coops"].coops_id.isna().any()
-    assert len(catalogue.low_cost) + len(reference) == len(catalogue.stations)
+    assert len(catalog.low_cost) + len(reference) == len(catalog.stations)
 
 
 def test_the_shipped_table_sits_inside_maine():
@@ -386,28 +390,32 @@ def test_unsurveyed_filters_the_gauges_that_carry_an_elevation():
     elevation is filled in, rather than passing today only because every
     gauge is unsurveyed.
     """
-    catalogue = Catalog.shipped()
-    surveyed  = catalogue.stations.copy()
+    catalog  = Catalog.shipped()
+    surveyed = catalog.stations.copy()
     surveyed.loc[surveyed.index[0], "sensor_navd88_m"] = 3.21
 
-    assert len(catalogue.unsurveyed) == len(catalogue.stations)
+    assert len(catalog.unsurveyed) == len(catalog.stations)
     assert len(Catalog(stations=surveyed).unsurveyed) == len(surveyed) - 1
 
 
-def test_writing_the_shipped_table_back_reproduces_the_file(shipped: Path):
+def test_writing_the_shipped_table_back_reproduces_the_table(shipped: Path):
     """
-    Asserts that a write reproduces the committed file byte for byte,
-    so a rebuild that reads the same answer from every service leaves
-    `stations.csv` out of the diff rather than rewriting its formatting.
+    Asserts that a write reproduces the committed table, so a rebuild that
+    reads the same answer from every service leaves `stations.parquet`
+    holding what it already held.
+
+    The comparison reads both files back rather than comparing their bytes,
+    because Parquet records the library that wrote each file in its footer,
+    so the bytes move whenever pyarrow does while the table stands.
 
     The `shipped` fixture points the catalog at a copy, so the write lands
     on the copy and the comparison reads what the package carries.
     """
     Catalog.shipped().write()
 
-    assert shipped.read_bytes() == (
-        files("tidemark.gauges") / "stations.csv"
-    ).read_bytes()
+    assert read_parquet(shipped).equals(
+        read_parquet(files("tidemark.gauges") / "stations.parquet")
+    )
 
 
 def test_written_puts_the_columns_in_the_order_the_schema_declares():

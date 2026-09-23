@@ -1,0 +1,51 @@
+# The Analysis Graph
+
+Everything ***Tidemark*** computes after fetching a file is a step, meaning a Python function that returns one result. A step's arguments name the earlier results it needs, and [Apache Hamilton](https://hamilton.apache.org/) reads those names to work out which step has to run before which. Nothing in the project writes that order down, so a new step joins the analysis by declaring the function and naming what it reads.
+
+This page sets out how a step is declared, what the project keeps between runs, and where an analytic choice is written down, closing on what happens when a step returns a table in a shape the next step cannot use.
+
+## Declaring a Step
+
+A step is an ordinary function in the subpackage of whatever it produces, so the step that separates the gauges sits beside the catalog it reads rather than in a central file listing every stage in order. `tidemark run` computes every step the graph declares, and naming one on the command line computes that step and whatever it reads:
+
+```bash
+tidemark run targets
+```
+
+Hamilton's own documentation uses three words for these, which this page and the package's docstrings both keep:
+
+| **Hamilton's Word** | **What It Names Here** |
+|---|---|
+| Node | *One step, meaning a function that returns one result* |
+| Graph | *Every step together, with the order among them* |
+| Driver | *The object that runs them, which `tidemark run` builds* |
+
+Reading the order out of the functions rather than out of a written list means the two cannot disagree, since there is only one of them. The drawing below is read from those same declarations, so it holds the steps the package declares today and includes each further step as that step lands.
+
+## The Cache Between Runs
+
+Hamilton keeps a copy of every result under `.cache/hamilton/`, filed under a fingerprint of the code and the inputs that produced it. A rerun therefore repeats only a step whose fingerprint moved and reads every other result back as it stands. `tidemark cache` names the file holding each result a later run would read back, beside the steps the most recent run computed.
+
+That fingerprint covers a step's own source alone, so two kinds of step would keep returning an old result after the thing they actually read changed:
+
+- **A step that reads a file the graph did not write**, *because the file is no part of what Hamilton fingerprinted*
+- **A step that delegates its work to a helper**, *because the helper's source sits outside the step's own*
+
+Both kinds are therefore set to compute again on every run, which also makes each step reading their result run again whenever that result moves.
+
+Nothing empties `.cache/hamilton/`, since `mise run data:clean` reaches `data/` alone. Removing that directory makes the next run compute every step again, which is what to do when a result saved under an older version of a library no longer loads.
+
+## Every Setting Declared Once
+
+Every analytic choice the comparison depends on is a field of `PipelineConfig`, each with a default and a note on where that default comes from, so a threshold is a named field a reader can look up rather than a number sitting in the middle of a function. The settings include the box around the Maine coast that the SWOT search covers and the distance from a gauge within which a SWOT measurement is compared against that gauge.
+
+The settings reach the steps as a single input, which the cache fingerprints along with everything else, so a step that reads a setting computes again when that setting moves and a step that ignores it does not. Changing one takes two forms:
+
+- **For one run**, *pass it to `tidemark run` as a flag, such as `--config.radius-m 50000` for a distance of 50 km*
+- **For every run**, *set it in a `[tool.tidemark]` table in `pyproject.toml`*
+
+The 50 km in that example sits inside the range other teams found the smallest differences at, as [The Moving Water](../related-work/water.md) reports, whereas the distance this project settles on is the one its own sweep across a range of distances picks out, so the default stands as a placeholder until then.
+
+## Checking Each Table
+
+Every step that returns a table is checked against a schema naming the columns the table carries and the values each column accepts. A table that breaks its schema stops the run at the step that computed it, rather than several steps later where the symptom would be a missing column or an impossible number with nothing left to say which step introduced it.

@@ -23,7 +23,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 | **Material** | **Where It Lives** | **When It Enters the Repository** |
 |---|---|---|
 | Research code, tests, figures, the site, the infrastructure | The repository | *As issues land* |
-| The proposal and plan drafts, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
+| Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
 | The monogram source, the Young Serif file, and the script that renders the marks | The parent-level `docs/identity/` | *Never as themselves, only as the SVG files they render under the repository's `docs/assets/`* |
 | The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
 
@@ -121,7 +121,7 @@ The rules differ by audience rather than by topic, and `.claude/docs/writing-sty
 | Published prose | The README, the site pages, issue specs and their comments, PR bodies, release notes, commit messages, docstrings, skill files, the hook advisories in `.claude/hooks/advice.toml` | *The full conventions* |
 | Conversation with the user | A findings list, a pass report, a status summary, the answer to a direct question | *The narrower set at `.claude/docs/writing-style.md` → Talking to the User* |
 
-The rules that bind both audiences are the anthropomorphism ban, the made-up-verb and compressed-shorthand ban, the *"footgun"* ban, and the engineer-speech test gating all three, because each is about precision rather than register. Never shorten a published artifact because a conversation runs short. The voice every page shares is precise, connective, and accessible, in that a sentence opens on its subject and the literal verb of the operation, carries one connective, and ends on the effect, per `.claude/docs/writing-style.md` → The Voice.
+The rules that bind both audiences are the anthropomorphism ban, the made-up-verb and compressed-shorthand ban, the *"footgun"* ban, American spelling, and the engineer-speech test gating them, because each is about precision rather than register. Never shorten a published artifact because a conversation runs short. The voice every page shares is precise, connective, and accessible, in that a sentence opens on its subject and the literal verb of the operation, carries one connective, and ends on the effect, per `.claude/docs/writing-style.md` → The Voice.
 
 ### Name Styling
 
@@ -350,8 +350,9 @@ Each worktree is the repository:
 │   │                             event calls and the workspace:link task that puts a .claude above
 │   │                             the worktrees
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
-│   └── tasks/                    data/ (catalog · clean · login), docs/ (render), gha/ (cut ·
-│                                 labels · prune · rulesets · summarize), lock/ (check · sync), py/ (check · coverage · format · test · total), repo/
+│   └── tasks/                    data/ (catalog · clean · login), docs/ (render), gha/
+│                                 (cut · labels · prune · rulesets · summarize), lock/ (check ·
+│                                 sync), py/ (check · coverage · format · test · total), repo/
 │                                 (audit · ci), site/ (build · coverage · cruft · dev · figures ·
 │                                 install · links · lint · test · typecheck)
 ├── .github/
@@ -383,6 +384,8 @@ Each worktree is the repository:
 │   │   │                         part of the station catalog comes from
 │   │   ├── related-work/         A section, an index.md overview beside one page per error source,
 │   │   │                         how other teams measured and worked around it
+│   │   ├── methods/              A section, an index.md overview beside graph.md, how the analysis
+│   │   │                         is computed and why each part of it is built that way
 │   │   ├── reference/            A section of lookup tables, an index.md overview beside
 │   │   │                         commands.md, records.md, and tasks.md, every subcommand,
 │   │   │                         every service response, and every task
@@ -466,7 +469,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | `mise relock` | `lock:sync` | Re-resolves every lockfile against its manifest, `uv.lock` and each script's lockfile through `uv lock --no-locked`, which lifts the `UV_LOCKED` the `[env]` block sets, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `mise test` | `py:test` | `uv run --exact --locked pytest`, forwarding any further arguments |
 | `mise total` | `py:total` | Prints the last coverage run's project total as the whole number the README badge reads |
-| | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.csv` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
+| | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | | `docs:render` | Rewrites each generated block from one of the package's declarations, between the pair of HTML comments that marks it, beside the files it writes whole because their format carries no comment to hold a pair, and under `-- --check` writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
@@ -502,7 +505,7 @@ Tests live under `tests/` and run through `pytest`, with the strategy, the fixtu
 | `syrupy` | `<package>/fixtures/<module>/` | Snapshots the CLI help text and the `gh` commands each draft path runs as plain files, so a change to the interface or to what a task sends GitHub is reviewed as a diff |
 | `hypothesis` | Property tests | Pins an invariant over generated inputs, its built-in `ci` and `default` profiles tuned ahead of the pipeline graph's pandera strategies |
 | `pytest-randomly` | Every run | Shuffles the order and seeds the generators, so an order-dependent test fails early |
-| Task tests | `tests/tasks/audit.py`, `cut.py`, `prune.py`, and `summarize.py` | One case per audit check proving it can still fail, which of the create, refresh, and deny paths the draft cut takes, which cache entries a prune supersedes, and each gate's verdict, with `pytest-subprocess` answering every `gh` command the cut and the prune run, since CI runs every task on each pull request and coverage leaves `.mise/tasks/` out |
+| Task tests | `tests/tasks/audit.py`, `cut.py`, `prune.py`, `render.py`, `summarize.py`, and `workspace.py` | One case per audit check proving it can still fail, which of the create, refresh, and deny paths the draft cut takes, which cache entries a prune supersedes, each region the render rewrites beside the drift it reports, each gate's verdict, and what the workspace link puts above the worktrees, with `pytest-subprocess` answering every `gh` command the cut and the prune run, since coverage leaves `.mise/tasks/` out and the `🌊 CI` rows run only `lock:check`, `repo:audit`, `py:check`, and `py:coverage` |
 
 A change carries its tests in the same commit as the code, and a test pins behavior a reader can check against the data (*a datum transform round-trips, a pass matched to the right gauge, a fetch that caches under the expected path*) rather than a line count.
 
@@ -533,7 +536,7 @@ Issue and PR labels carry one sea-and-tide emoji per research domain and per cro
 
 ## The Class
 
-DS5500 meets on Thursdays, and a release ships each week ahead of the class so the checkin reads off the release notes. The class guidance names the deliverables the repository will eventually carry (*`proposal.md`, `plan.md`, `bio.md`, the site under `docs/`, the final research report*), and each one enters the repository only when the instructor asks, drafted first under the parent-level `docs/class/` beside the checkin cadence, the roles conversation, and the class-mechanics reference the repository no longer carries. A checkin summarizes the pull requests merged since the last one and the issues the team is discussing, which is what the weekly release and the label-sorted notes exist to produce.
+DS5500 meets on Thursdays, and a release ships each week ahead of it so the checkin reads off the release notes. The project stands apart from the course beyond its attribution and where it came from, so nothing the course asks for is described in the repository, and material of that kind is drafted under the parent-level `docs/class/` beside the checkin cadence and the roles conversation. A checkin summarizes the pull requests merged since the last one and the issues the team is discussing, which is what the weekly release and the label-sorted notes exist to produce.
 
 ---
 

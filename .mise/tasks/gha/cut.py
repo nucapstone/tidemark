@@ -48,13 +48,20 @@ def create(version: str) -> str:
     )
 
 
-def emit(*lines: str):
+def emit(*, state: str, url: str, version: str):
     """
-    Appends `lines` to `$GITHUB_OUTPUT`, or prints them when it is unset.
+    Appends the version, the path taken, and the URL to `$GITHUB_OUTPUT`, or
+    prints them when it is unset.
     """
     path = environ.get("GITHUB_OUTPUT")
     with open(path, "a", encoding="utf-8") if path else nullcontext() as output:
-        print(*lines, file=output, sep="\n")
+        print(
+            f"version={version}",
+            f"state={state}",
+            f"url={url}",
+            file = output,
+            sep  = "\n"
+        )
 
 
 def existing(version: str) -> list[dict]:
@@ -122,7 +129,7 @@ def maintain() -> int:
         state = "created"
         url   = create(version)
 
-    emit(f"version={version}", f"state={state}", f"url={url}")
+    emit(state=state, url=url, version=version)
     return 1 if state == "denied" else 0
 
 

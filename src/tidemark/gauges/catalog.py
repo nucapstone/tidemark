@@ -1,16 +1,16 @@
 """
 Holds every Maine tide gauge this project compares against SWOT in one
-table the package ships as `stations.csv`, carrying the low-cost gauges
-the NERACOOS ERDDAP publishes beside the NOAA reference stations whose
-datums are already established. `Catalog.shipped` reads that table and
-`Catalog.assembled` builds it again from the services, which is what
+table the package ships as `stations.parquet`, carrying the low-cost
+gauges the NERACOOS ERDDAP publishes beside the NOAA reference stations
+whose datums are already established. `Catalog.shipped` reads that table
+and `Catalog.assembled` builds it again from the services, which is what
 `tidemark catalog` and the `data:catalog` task run. The columns a survey
 supplies stay empty until the stakeholder shares those records.
 """
 
 from importlib.resources import files
 from itertools           import chain
-from pandas              import DataFrame, isna, read_csv
+from pandas              import DataFrame, isna, read_parquet
 from pathlib             import Path
 from pydantic            import BaseModel
 from typing              import Self
@@ -85,8 +85,8 @@ class Catalog(BaseModel, extra="forbid"):
         Orders the table's columns the way the schema declares them.
 
         Returns:
-            The table in the order `stations.csv` carries, which is also
-            the order a comparison against another catalog reads.
+            The table in the order `stations.parquet` carries, which is
+            also the order a comparison against another catalog reads.
         """
         return self.stations[StationSchema.columns()]
 
@@ -140,14 +140,14 @@ class Catalog(BaseModel, extra="forbid"):
     @classmethod
     def destination(cls) -> Path:
         """
-        Locates the `stations.csv` the package ships, resolving it through
-        the installed package.
+        Locates the `stations.parquet` the package ships, resolving it
+        through the installed package.
 
         Returns:
             The path of that table, which reads the same from any working
             directory.
         """
-        return files("tidemark.gauges") / "stations.csv"
+        return files("tidemark.gauges") / "stations.parquet"
 
     def drift(self, live: Self) -> list[str]:
         """
@@ -166,9 +166,9 @@ class Catalog(BaseModel, extra="forbid"):
             an empty list where the two tables agree.
         """
         mine, theirs = self.written, live.written
-        shared       = mine.index.intersection(theirs.index)
-        cells        = mine.reindex(index=shared).compare(
-            theirs.reindex(index=shared),
+        left, right  = mine.align(theirs, axis=0, join="inner")
+        cells        = left.compare(
+            right,
             result_names = ("committed", "live")
         ).stack(level=0).dropna(how="all")
 
@@ -224,10 +224,12 @@ class Catalog(BaseModel, extra="forbid"):
                 "stays unread"
             ]
 
-        reading       = HohonuStation.from_station(mapped)
-        row["sensor"] = reading.sensed
+        reading = HohonuStation.from_station(mapped)
+        sensed  = reading.sensed
 
-        if reading.sensed is None:
+        row["sensor"] = sensed
+
+        if sensed is None:
             notices.append(f"{dataset.identifier} reads no sensor type from {mapped}")
         # A thousandth of a degree is about 111 meters north to south here.
         if dataset.apart_from(reading) > 0.001:
@@ -244,24 +246,17 @@ class Catalog(BaseModel, extra="forbid"):
         """
         Reads the table the package ships, indexed by `station`, which holds
         each gauge's NERACOOS ERDDAP dataset id, or its NOAA CO-OPS station
-        id where the ERDDAP carries no dataset for it. Every identifier
-        reads as text, because the leading digits of a CO-OPS id are part of
-        the id.
+        id where the ERDDAP carries no dataset for it. Parquet records the
+        type of every column beside its values, so each identifier reads
+        back as the text it was written as and the leading digits of a
+        CO-OPS id survive the round trip.
 
         A notice names each column no service publishes that the file no
         longer carries, read before the schema fills it in, so a rebuild
         reports the loss rather than writing the stakeholder's surveyed
         elevations back as empty.
         """
-        table = read_csv(
-            cls.destination(),
-            dtype = {
-                "coops_id" : str,
-                "hohonu"   : str,
-                "retired"  : str,
-                "station"  : str
-            }
-        ).set_index("station")
+        table = read_parquet(cls.destination())
 
         return cls(
             notices = [
@@ -275,8 +270,9 @@ class Catalog(BaseModel, extra="forbid"):
 
     def write(self):
         """
-        Writes the table to the `stations.csv` the package ships, so a
-        rebuild that changes nothing leaves the file byte for byte as it
-        was.
+        Writes the table to the `stations.parquet` the package ships,
+        carrying the `station` index and the column order the schema
+        declares, so a rebuild that changes nothing writes the same table
+        back.
         """
-        self.written.to_csv(self.destination())
+        self.written.to_parquet(self.destination())

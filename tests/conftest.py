@@ -6,7 +6,7 @@ a record's session at a stand-in returning canned responses without a
 network call, `checkout` returns the root the hooks resolve a written file
 against, `data` points a `Store` at a directory the test owns, `load_task`
 imports a task script as a module, `scratch` returns a directory outside
-every checkout, `shipped` points `stations.csv` at a copy the test owns,
+every checkout, `shipped` points `stations.parquet` at a copy the test owns,
 `snapshot` pins an expected output as a plain file under `fixtures/`, and
 `workspace` points the hooks' parent-level rules at a directory the test
 owns.
@@ -82,14 +82,14 @@ def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
 @fixture
 def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     """
-    Points every read and write of `stations.csv` at a copy inside
+    Points every read and write of `stations.parquet` at a copy inside
     `tmp_path`, so a test rebuilds the table without touching the one the
     package ships.
 
     Returns:
         That copy.
     """
-    copy = tmp_path / "stations.csv"
+    copy = tmp_path / "stations.parquet"
     copy.write_bytes(Catalog.destination().read_bytes())
     monkeypatch.setattr(Catalog, "destination", classmethod(lambda cls: copy))
 
