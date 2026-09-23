@@ -51,6 +51,78 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             id = "labels-undeclared"
         ),
         param(
+            "labels",
+            ".github/release.yml",
+            r"        - 🌗 analysis\n",
+            "",
+            "registry labels in no release.yml category: 🌗 analysis",
+            id = "labels-uncategorized"
+        ),
+        param(
+            "labels",
+            ".github/release.yml",
+            r"        - ⛵ tooling\n",
+            "        - ⛵ tooling\n        - 🌗 analysis\n",
+            "labels in more than one release.yml category: 🌗 analysis",
+            id = "labels-two-categories"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r'color       = "e8c840"',
+            'color       = "orange"',
+            "color: String should match pattern",
+            id = "labels-color-malformed"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r'color       = "e8c840"',
+            'color       = "E8C840"',
+            "color: String should match pattern",
+            id = "labels-color-uppercase"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r"\[\[labels\]\]\n",
+            '[[labels]]\nemoji       = "wrong"\n',
+            "emoji: Extra inputs are not permitted",
+            id = "labels-row-extra"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r'description = "Matchup[^\n]*\n',
+            "",
+            "description: Field required",
+            id = "labels-row-incomplete"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r"\[\[labels\]\]\n",
+            'stray       = "x"\n[[labels]]\n',
+            "stray: Extra inputs are not permitted",
+            id = "labels-file-extra"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r'name        = "🦞 bug"',
+            'name        = "🌗 analysis"',
+            "labels the registry declares more than once",
+            id = "labels-name-shared"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r'color       = "e8876f"',
+            'color       = "e8c840"',
+            "label colors shared by more than one label",
+            id = "labels-color-shared"
+        ),
+        param(
             "parity",
             "CITATION.cff",
             r"license         : \S+",
@@ -143,8 +215,24 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             ".github/workflows/pages.yml",
             r"needs           : \[build, deploy\]",
             "needs           : build",
-            "does not wait for",
+            "the gate job does not wait for deploy",
             id = "gate-unwatched"
+        ),
+        param(
+            "gate",
+            ".github/workflows/pages.yml",
+            r"    needs           : \[build, deploy\]\n",
+            "",
+            "the gate job does not wait for build and deploy",
+            id = "gate-needs-absent"
+        ),
+        param(
+            "gate",
+            ".github/workflows/ci.yml",
+            r"\n  gate:\n    name +: [^\n]*\n",
+            "\n  gate:\n",
+            "the gate job sets no name",
+            id = "gate-unnamed"
         ),
         param(
             "summaries",
@@ -248,6 +336,22 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             id = "parity-build-constraint-range"
         ),
         param(
+            "parity",
+            "pyproject.toml",
+            r'"hatchling==',
+            '"hatchling>=',
+            "no build-system requirement pins hatchling exactly",
+            id = "parity-hatchling-range"
+        ),
+        param(
+            "parity",
+            ".github/workflows/site.yml",
+            r"actions/checkout@\w+",
+            "actions/checkout@0000000000000000000000000000000000000000",
+            "actions/checkout in .github/workflows/ci.yml",
+            id = "parity-action-pin"
+        ),
+        param(
             "provisions",
             ".github/workflows/pages.yml",
             r"with : \{ caches: bun \}",
@@ -268,7 +372,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             ".github/workflows/site.yml",
             r" +- command : mise run site:cruft\n +name +: \S+ \w+\n",
             "",
-            "repo:ci depends on tasks no row runs: ['site:cruft']",
+            "repo:ci depends on tasks no row runs: site:cruft",
             id = "rows-dropped-from-the-matrix"
         ),
         param(
@@ -276,7 +380,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             ".mise/tasks/repo/ci",
             r'#MISE   "site:lint",\n',
             "",
-            "a row runs tasks repo:ci does not depend on: ['site:lint']",
+            "a row runs tasks repo:ci does not depend on: site:lint",
             id = "rows-dropped-from-the-sweep"
         ),
         param(
@@ -444,6 +548,43 @@ def test_drifted_reports_a_broken_page_apart_from_a_stale_one(
     region = render.Region(name="stations", page=written, rendered=lambda: "fresh")
 
     assert "\n".join(audit.drifted([region])).startswith(reported.format(page=written))
+
+
+def test_labels_reports_every_malformed_row(audit: ModuleType, tree: Path):
+    """
+    Asserts that one run of the label check names every row that fails the
+    parse, so a second malformed color is not hidden behind the first.
+    """
+    catalog = tree / ".github/labels.toml"
+    catalog.write_text(
+        (
+            catalog.read_text(encoding="utf-8")
+                   .replace('"e8c840"', '"orange"')
+                   .replace('"e8876f"', '"E8876F"')
+        ),
+        encoding = "utf-8"
+    )
+    assert "\n".join(audit.labels()).count(
+        "color: String should match pattern"
+    ) == 2
+
+
+def test_manifests_reads_an_action_under_either_suffix(audit: ModuleType, tree: Path):
+    """
+    Asserts that the anchor check reads a composite action named with the
+    longer suffix, which the runner accepts as readily as the shorter one.
+    """
+    manifest = tree / ".github/actions/provision/action.yml"
+    anchored = manifest.read_text(encoding="utf-8").replace(
+        "    - name",
+        "    - &install\n      name",
+        1
+    )
+
+    manifest.unlink()
+    manifest.with_suffix(".yaml").write_text(anchored, encoding="utf-8")
+
+    assert "rejects a YAML anchor" in "\n".join(audit.manifests())
 
 
 def test_renders_reads_every_region_the_render_task_writes(
