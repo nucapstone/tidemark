@@ -87,7 +87,8 @@ class Store(BaseModel, extra="forbid"):
             directory : A fetched directory under `data/`, such as a
                         collection's directory beneath the SWOT directory.
             request   : The parameters the fetch sends, each value a JSON
-                        type or a date, which `to_text` writes as its `str`.
+                        type or a date, which `to_text` writes as its `str`,
+                        and a set passed as `sorted(...)`.
 
         Raises:
             TypeError: When `request` holds a `set` or another value that
@@ -122,13 +123,16 @@ def to_text(value: object) -> str:
 
     A `set` is one such value, because Python salts the hash of a string
     with a random value in each process, so a set of strings prints its
-    items in a different order from one run to the next. `json.dumps` calls
-    this for every value it cannot write itself, and on Python 3.14 it adds
-    a note to the error naming the field that holds the value.
+    items in a different order from one run to the next. A list made
+    from a set keeps that order, which is why a set enters a request as
+    `sorted(...)`. `json.dumps` calls this for every value it cannot write
+    itself, and since Python 3.14 it adds a note to the error naming the
+    field that holds the value.
     """
     if isinstance(value, date):
         return str(value)
     raise TypeError(
         f"a manifest records JSON values and dates alone, not a value of "
-        f"type {type(value).__name__}"
+        f"type {type(value).__module__}.{type(value).__qualname__}, and a set "
+        f"enters a request as sorted(...)"
     )
