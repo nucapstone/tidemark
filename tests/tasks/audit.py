@@ -569,6 +569,24 @@ def test_labels_reports_every_malformed_row(audit: ModuleType, tree: Path):
     ) == 2
 
 
+def test_manifests_reads_an_action_under_either_suffix(audit: ModuleType, tree: Path):
+    """
+    Asserts that the anchor check reads a composite action named with the
+    longer suffix, which the runner accepts as readily as the shorter one.
+    """
+    manifest = tree / ".github/actions/provision/action.yml"
+    anchored = manifest.read_text(encoding="utf-8").replace(
+        "    - name",
+        "    - &install\n      name",
+        1
+    )
+
+    manifest.unlink()
+    manifest.with_suffix(".yaml").write_text(anchored, encoding="utf-8")
+
+    assert "rejects a YAML anchor" in "\n".join(audit.manifests())
+
+
 def test_renders_reads_every_region_the_render_task_writes(
     audit        : ModuleType,
     load_task    : Callable[[str], ModuleType],

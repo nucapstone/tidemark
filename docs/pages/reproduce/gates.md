@@ -11,7 +11,7 @@ Each concern takes a row of its own instead of being folded into a broader one, 
 - The lockfiles, which hold every pinned tool and package to what a manifest declares
 - The repository's own declarations, which the section below covers
 - The Python source, meaning the formatter, the linter, and the suite under coverage
-- The site, meaning the build, the linter, the type check, the suite under coverage, the unused-code sweep, and the link check
+- The site, meaning the build, the linter, the type check, the suite under coverage, the unused-code sweep, the link check, and a read of the built pages confirming every drawing takes its colors from the site's own stylesheet in both color schemes
 
 ## The Declarations Agree
 

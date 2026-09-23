@@ -49,7 +49,6 @@ The CI rows, each a `mise run` of one task:
 - The label registry and `release.yml` disagree in either direction, or a registry label sits in more than one category
 - The registry carries a key beside its rows, a row leaves out its name, description, or color, a row carries a further key, or a color is not six lowercase hex digits
 - Two labels share a name or a color
-- The label table in `.github/CONTRIBUTING.md` diverges from the registry
 - A workflow ends on no gate job, a gate job sets no name or does not wait for every other job, or a required check names no gate job
 - A job other than a gate, or a step inside a composite action, writes to the step summary
 - An action manifest carries a YAML anchor, which the runner's manifest parser rejects
@@ -129,7 +128,7 @@ The things the repository needs on GitHub are written down in the repository and
 
 | **Registry** | **Declares** | **Applied By** | **Audited By** |
 |---|---|---|---|
-| `.github/labels.toml` | Every label's name, color, and description | *`mise run gha:labels`, through `gh label create --force`, reporting a live label the registry lacks rather than deleting it* | The label check in `repo:audit`, both ways against `release.yml`, plus each row's keys, its hex shape, and the uniqueness of names and colors |
+| `.github/labels.toml` | Every label's name, color, and description | *`mise run gha:labels`, through `gh label create --force`, reporting a live label the registry lacks rather than deleting it, and `mise run docs:render`, which writes the label table in `.github/CONTRIBUTING.md`* | The label check in `repo:audit`, both ways against `release.yml`, plus each row's keys, its hex shape, and the uniqueness of names and colors |
 | `.github/release.yml` | The release-notes categories in priority order, so a pull request with two labels files under the earlier one | *GitHub, at `--generate-notes` time* | The same check |
 | `.github/rulesets/main.json` | Main-branch protection, meaning a pull request with squash as the only merge method, a linear history, no deletion, no force push, and `⚓ All Clear` required | *`mise run gha:rulesets`, creating each ruleset by `POST` or updating it in place by name through `PUT`* | The gate check in `repo:audit` |
 | `.github/rulesets/tags.json` | Tag protection covering every tag, meaning no update and no deletion | *`mise run gha:rulesets`* | |

@@ -10,7 +10,10 @@ the `🦈 Audit` row runs, exiting nonzero if any of them fails.
                the hatchling build requirement is an exact pin.
     labels     Every label the release-notes categories name exists in the
                registry, every registry label sits in exactly one category,
-               and every hex is six lowercase hex digits no other label uses.
+               the file declares nothing but its rows, a row carries a
+               name, a description, and a color of six lowercase hex
+               digits and no other key, and no two labels share a name or
+               a color.
     gate       Every workflow ends on a gate job that waits for every other
                job in it, and each gate job's name is the status check the
                main-branch ruleset requires.
@@ -52,7 +55,7 @@ Findings surface as `::error::` annotations naming the divergence or file.
 """
 
 from collections        import defaultdict
-from collections.abc    import Iterable, Iterator, Sequence
+from collections.abc    import Collection, Iterable, Iterator, Sequence
 from functools          import cache
 from importlib.metadata import version
 from json               import loads as from_json
@@ -402,9 +405,15 @@ def manifests() -> Iterator[str]:
 
 def manifests_at() -> list[Path]:
     """
-    Returns every composite action manifest under `.github/actions/`.
+    Returns every composite action manifest under `.github/actions/`, under
+    either spelling of the suffix, since the runner accepts both and the
+    anchor it rejects has to be caught in each.
     """
-    return sorted(Path(".github/actions").glob("*/action.yml"))
+    return sorted(
+        path
+        for path in Path(".github/actions").rglob("action.*")
+        if path.suffix in {".yaml", ".yml"}
+    )
 
 
 def matrix(job: dict) -> list[dict]:
@@ -677,7 +686,7 @@ def renders() -> Iterator[str]:
     return drifted(run_path(".mise/tasks/docs/render.py")["regions"]())
 
 
-def report(findings: list[tuple]) -> Iterator[str]:
+def report(findings: Iterable[tuple[Collection[str], str]]) -> Iterator[str]:
     """
     Yields an annotation for each finding whose values are not empty, giving
     the finding's message followed by those values.
