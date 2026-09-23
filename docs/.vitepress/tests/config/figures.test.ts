@@ -1,6 +1,6 @@
+import fs   from 'node:fs'
 import path from 'node:path'
 
-import { globSync }             from 'tinyglobby'
 import { describe, expect, it } from 'vitest'
 
 import { FIGURES }           from '../../lib/config/figures.ts'
@@ -25,7 +25,7 @@ describe('the drawings a page embeds', () => {
   })
 
   it('names every committed drawing, so none is left for the suite to miss', () => {
-    const committed = globSync('*.svg', { cwd: path.join(pagesDir(import.meta.url), 'figures') })
+    const committed = fs.globSync('*.svg', { cwd: path.join(pagesDir(import.meta.url), 'figures') })
     expect(drawings(committed)).toStrictEqual(Object.keys(FIGURES).toSorted())
   })
 })

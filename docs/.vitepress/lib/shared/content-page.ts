@@ -1,7 +1,6 @@
 import fs   from 'node:fs'
 import path from 'node:path'
 
-import { globSync }              from 'tinyglobby'
 import type { MarkdownRenderer } from 'vitepress'
 
 import { requireString } from './require-string.ts'
@@ -59,7 +58,7 @@ export function contentPages(
     return found === -1 ? leading.length : found
   }
 
-  return globSync('*.md', { cwd: directory, ignore: 'index.md' })
+  return fs.globSync('*.md', { cwd: directory, exclude: ['index.md'] })
     .toSorted()
     .map(file => ({ slug: path.basename(file, '.md'), title: pageTitle(path.join(directory, file), md) }))
     .toSorted((one, other) => ranked(one.slug) - ranked(other.slug))

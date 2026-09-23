@@ -1,6 +1,5 @@
 import fs from 'node:fs'
 
-import { globSync }             from 'tinyglobby'
 import { describe, expect, it } from 'vitest'
 
 import { measurementChain } from '../../lib/shared/drawings.ts'
@@ -10,8 +9,9 @@ import { OPEN }             from '../../theme/components/coast-map.ts'
 import { stylesIn }         from '../common/markup.ts'
 import * as sheet           from '../common/sheet.ts'
 
-const SHEETS = globSync('*.css', { absolute: true, cwd: new URL('../../theme/styles/', import.meta.url) })
-  .map(one => fs.readFileSync(one, 'utf8'))
+const STYLES = new URL('../../theme/styles/', import.meta.url)
+const SHEETS = fs.globSync('*.css', { cwd: STYLES })
+  .map(name => fs.readFileSync(new URL(name, STYLES), 'utf8'))
   .join('\n')
 const painted = paint.themedCss()
 
