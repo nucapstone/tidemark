@@ -14,6 +14,25 @@ The recipes below are the executable procedure for the bare-clone-and-worktrees 
 
 The parent `tidemark/` directory is not itself a git repository. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute, so the clone and every build directory stay out of iCloud sync and a new worktree inherits the exclusion from its parent with no per-worktree step, whereas the parent-level `docs/` syncs because nothing in it is on GitHub. `.claude/` is tracked in the repository, so every worktree checks out its own copy and a session launched there reads the settings, hooks, and skills from that checkout. A session launched at the parent reads them through the `.claude/` that `mise run workspace:link` links into it from one worktree, and `.claude/hooks/hook.sh` then resolves each payload against the checkout its `cwd` sits in.
 
+## Setting Up the Bare Clone
+
+A teammate keeping every branch checked out at once builds the layout above from nothing with the recipe below, run from the directory that will hold `tidemark/`:
+
+```bash
+git clone --bare https://github.com/nucapstone/tidemark.git tidemark/.bare
+git -C tidemark/.bare config remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"
+git -C tidemark/.bare fetch origin
+git -C tidemark/.bare worktree add ../worktrees/main main
+cd tidemark/worktrees/main
+mise trust
+mise install
+mise run workspace:link
+```
+
+- `git clone --bare` leaves `remote.origin.fetch` unset, so the second line is what lets a later `git fetch` update the remote-tracking branches each new worktree is created from
+- `uv run tidemark` and `mise doctor project` then run from that worktree exactly as they do in a plain clone
+- `mise run workspace:link` runs again from whichever worktree the level above should link into, and the `workspace` check in `mise doctor project` reports when nothing is linked there or when the worktree it linked into has since been removed
+
 ## Documentation Ceremony
 
 GitHub holds every published artifact, so no local copy of one is kept, because a copy that outlives its publication drifts from the version the user edits on GitHub and then misleads whoever reads it next.

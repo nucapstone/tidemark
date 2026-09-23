@@ -291,7 +291,7 @@ The local documentation (*`CLAUDE.md`, every file under `.claude/docs/`, every s
 
 ## Results Prose
 
-A findings page under the repository's `docs/` and the results section of `.github/README.md` present what the data show, and the stakeholder, the instructor, and a peer read them as the deliverable.
+A findings page under the repository's `docs/` presents what the data show, with the README linking to it, and the stakeholder, the instructor, and a peer read it as the deliverable.
 
 | **Shape** | **Rule** | **Example** |
 |---|---|---|

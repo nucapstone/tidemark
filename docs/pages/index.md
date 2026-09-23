@@ -19,7 +19,7 @@ Each section answers one kind of question, and the table names the page that ope
 | [Background](background/index.md) | *Why a gauge's reading is unusable until its sensor has been surveyed, and what a satellite could change* | [The Unsurveyed Gauge](background/network.md) |
 | [Sources](sources/index.md) | *Which service publishes an input the comparison reads, and what that service leaves unanswered* | [Inside the Station Catalog](sources/stations.md) |
 | [Related Work](related-work/index.md) | *How other teams have measured and worked around each place an error can enter the comparison* | [The Four Error Sources](related-work/errors.md) |
-| [Methods](methods/index.md) | *How the project computes the comparison, and why each part of it is built the way it is* | [The Analysis Graph](methods/graph.md) |
+| [Methods](methods/index.md) | *How each step of the analysis is declared, run, and checked, and why it is built that way* | [The Analysis Graph](methods/graph.md) |
 | [Reference](reference/index.md) | *What each service's response carries, field by field* | [The Service Records](reference/records.md) |
 | [Reproduce](reproduce/index.md) | *How to get from an empty directory to a machine ready to fetch the data* | [From a Fresh Clone](reproduce/clone.md) |
 

@@ -14,7 +14,7 @@ Other constant errors look the same, as 12 NOAA gauges along the US East Coast s
 
 The drawing below cuts the dashed height the sensor was installed at out of the coast on [The Four Error Sources](errors.md), and `mise figures` writes it from the module that draws it.
 
-![A detail cut from the coast on the previous page, showing the dashed height the sensor was installed at at full strength with the rest faded.](../figures/error_height.svg)
+![The dashed height the sensor was installed at, at full strength, with the rest of the coast faded.](../figures/error_height.svg)
 
 ## Its Measured Size
 

@@ -8,7 +8,7 @@ The site declares every component as a `.ts` module returning `h()`, and `site:t
 
 ## Line Length
 
-A source line past roughly **100 characters** wraps by shape, with the threshold soft enough that a small overshoot on a narrow construct (*a regular expression, a glob, a structural one-liner*) stays as it is. The shapes below each carry their own technique.
+A source line stays within **110 characters**, and one that would run past it wraps by shape, where only a regular expression or a glob that no wrap can split stays whole. The shapes below each carry their own technique.
 
 ### Wide Records Break One Field per Line
 
@@ -52,7 +52,7 @@ import type { UserConfig } from 'vitepress'
 
 ### Aligned Tabular Records Stay on One Line
 
-Where a record's narrow fields align across rows to read as a table, that column alignment is the value the shape was chosen for, so the rows stay single-line even past the budget.
+Where a record's narrow fields align across rows to read as a table, that column alignment is the value the shape was chosen for, so the rows stay single-line rather than breaking one field per line, as long as each row fits the budget.
 
 ---
 
@@ -110,9 +110,9 @@ Inside an aligned group the explicit form stays, so an entry never collapses to 
 Across a run of consecutive single-line `const` or `let` bindings with no blank line between them, the `=` aligns so every one lands at a shared column, one space past the longest binding. The cap on that padding is **40 characters**, as it is for an import block, and a run that would push one line past the cap leaves the longest binding at its natural spacing while the rest align together.
 
 ```ts
-const spec  = SECTION
-const shore = shoreline(coast)
 const near  = coast.sensor - coast.standoff
+const shore = shoreline(coast)
+const spec  = SECTION
 ```
 
 A binding whose value wraps across lines ends the run, since the `=` no longer reads as one column with its neighbors.
@@ -135,7 +135,7 @@ export function passWindow(
 
 ## Member Order
 
-A module's exported functions declare in alphabetical order, since TypeScript hoists a function declaration and no call-before-declaration hazard follows from sorting. Constants band above the functions, type and interface declarations band above those, and a private helper either heads the function block or sits beside its only caller rather than joining the sorted run. Where a real reading order carries meaning, that grouping holds as a deliberate exception.
+A module's exported functions declare in alphabetical order, since TypeScript hoists a function declaration and no call-before-declaration hazard follows from sorting. Constants band above the functions, type and interface declarations band above those, and a private helper either heads the function block or sits beside its only caller rather than joining the sorted run. The constants form one band sorted by name with no blank line inside it, each docstring sitting directly above the constant it describes, so a reader finds a value where its name sorts. Where a real reading order carries meaning, that grouping holds as a deliberate exception.
 
 ---
 
@@ -149,7 +149,7 @@ The order bends where a real idiom sets it, so a receiver the function operates 
 
 ## Structured Config
 
-A value that tunes an operation lives inside a record the function receives as an argument rather than as a module-scope constant the function reads out of its closure, so a test can pass its own record. The parameter defaults to a module-private record, which leaves every existing call site unchanged. The test to apply is whether a test could legitimately patch the value to reach a branch, and a genuinely fixed invariant stays a banded constant.
+A value that tunes an operation lives inside a record the function receives as an argument rather than as a module-scope constant the function reads out of its closure, so a test can pass its own record. The parameter defaults to a module-private record, which leaves every existing call site unchanged, and a function handing the tuning on to a helper passes the record whole rather than the fields it unpacked, so the helper reads the same record its caller was given. The test to apply is whether a test could legitimately patch the value to reach a branch, and a genuinely fixed invariant stays a banded constant.
 
 ---
 
@@ -166,6 +166,12 @@ The format a shared fact takes follows which surfaces have to read it, and three
 | YAML | *`pyyaml`, in the dev group* | *Only through a parser* | *The workflow's own syntax* |
 
 A fact that has to reach all three therefore lands in JSON. The coverage total does, in that the `🌊 Pages` workflow writes what `py:total` prints into `docs/public/coverage.json` and the badge reads it off the deployed site, and so does the palette, which `Palette.shipped()` in `tidemark.identity.schemas` declares once as a Pydantic record and `docs:render` writes to `lib/shared/palette.json` for `lib/shared/palette.ts` to import, with `repo:audit` failing where the file has drifted from the declaration. Vite also tracks an imported JSON file as a dependency of the configuration, so the dev server restarts on a palette edit with no watch code. A fact one manifest already owns is read from that manifest instead of being copied into a second file.
+
+---
+
+## The Installed Stack First
+
+A hand-rolled timer, frame loop, projection, file listing, or parser lands only after the packages `docs/package.json` names and the standard library have been checked for it, since the stack already carries most of what a drawing or a component reaches for (*`@vueuse/core` for a timeout, a frame loop, a reduced-motion preference, or an element's size, `d3-geo` for a projection, `tinyglobby` for a file listing, `lightningcss` for a stylesheet, `culori` for a color*). The call is checked against the declaration the resolved version ships under `docs/node_modules` rather than from memory, since a plausible call the pinned version does not carry is worse than the hand-rolled block it would replace.
 
 ---
 
@@ -189,7 +195,7 @@ An inline comment is rare here, reserved for domain context a reader cannot take
 
 ## Test Tree
 
-The site's tests live under `docs/.vitepress/tests/` in directories mirroring the modules under test (*`tests/shared/paths.test.ts` for `lib/shared/paths.ts`, `tests/theme/index.test.ts` for `theme/index.ts`*), with the shared harness files under `tests/common/`, as the package's own suite keeps them, so every file at a level of the tree is a test. `tests/common/checkout.ts` extends `test` with a `checkout` fixture that writes a scratch repository and returns the `import.meta.url` a module inside it would carry, which works because every function under `lib/` that reads the disk takes that URL as a parameter rather than reading its own. `tests/common/mounting.ts` mounts a component into a happy-dom document through Vue's `createApp`, the way the site does, and hands back the element it mounted into beside a way to send it an event. `tests/common/graphs.ts` holds the analysis graphs several suites lay out and route, each built to strain a different part of the routing. An artifact sits beside what it pins rather than collecting in a directory named for the tool, so a snapshot lands next to its test file and an input corpus lands in a `fixtures/` directory inside the suite's own directory.
+The site's tests live under `docs/.vitepress/tests/` in directories mirroring the modules under test (*`tests/shared/paths.test.ts` for `lib/shared/paths.ts`, `tests/theme/index.test.ts` for `theme/index.ts`*), with the shared harness files under `tests/common/`, as the package's own suite keeps them, so every file at a level of the tree is a test. `tests/common/checkout.ts` extends `test` with a `checkout` fixture that writes a scratch repository and returns the `import.meta.url` a module inside it would carry, which works because every function under `lib/` that reads the disk takes that URL as a parameter rather than reading its own. A component test mounts its component into a happy-dom document through `mount` from `@vue/test-utils` and reads it back through the wrapper that returns, whereas `tests/common/mounting.ts` holds what every component test shares beyond that, such as the stopped clock and the frame that never fires. `tests/common/renderer.ts` hands a test the Markdown renderer the site builds, releasing the one VitePress keeps for the whole process first, and `tests/common/markup.ts` and `tests/common/sheet.ts` read an element tree and a stylesheet through a parser rather than a pattern, which is how the `🪟 Served` gate reads the built site as well. `tests/common/graphs.ts` holds the analysis graphs several suites lay out and route, each built to strain a different part of the routing. `tests/common/pages.ts` lists every page the site builds, `tests/common/matchers.ts` holds the matchers the suite registers, such as `toBeHouseSentence`, and `tests/common/measure.ts` holds `spread`. An artifact sits beside what it pins rather than collecting in a directory named for the tool, so a snapshot lands next to its test file and an input corpus lands in a `fixtures/` directory inside the suite's own directory.
 
 A suite reads as one expression over a table of cases rather than as copied blocks, the same discipline `testing.md` keeps for the Python suite, where `pytest.mark.parametrize` replaces a loop. The counterpart to reach for is `it.each` for a table of cases, `test.for` where a case also needs a fixture, since `it.each` spreads each row into the arguments and leaves no place for the test context, a custom matcher wherever one assertion shape repeats, an inline snapshot for a derived value a diff should review, and a fixture through `test.extend` wherever several files set the same ground up, which is how a scratch repository and a stopped clock are both supplied. The default theme imports virtual modules only a VitePress build provides, so a theme test mocks `vitepress/theme-without-fonts` and pins what the theme adds, leaving `site:build` to prove the real one loads.
 
@@ -197,7 +203,7 @@ A suite reads as one expression over a table of cases rather than as copied bloc
 
 ## Quick-Reference Checklist
 
-- [ ] No line past roughly 100 characters except an aligned tabular record, a regular expression, a glob, or a similar structural one-liner
+- [ ] No line past 110 characters except a regular expression or a glob that no wrap can split
 - [ ] A wide record breaks one field per line with the colons aligned
 - [ ] An atomic array packs several values per row rather than one
 - [ ] A long string value wraps by `+` concatenation at a word boundary
@@ -207,10 +213,11 @@ A suite reads as one expression over a table of cases rather than as copied bloc
 - [ ] Import bands run node builtins, then packages, then relative modules, each band aligning on its own
 - [ ] An inline object type separates its members with commas
 - [ ] A signature past the budget breaks one parameter per line with the return type on its own line
-- [ ] Exports declare alphabetically, with constants and types banded above them
+- [ ] Exports declare alphabetically, with constants and types banded above them, and the constants form one sorted band with no blank line inside it
 - [ ] Parameters sort required before optional then alphabetically, except the receiver, callback, and output-mapped idioms
-- [ ] A tuning value sits in a patchable options argument rather than a module-scope constant
+- [ ] A tuning value sits in a patchable options argument rather than a module-scope constant, and the record reaches a helper whole rather than unpacked
 - [ ] A closed value set is an `as const` array with a derived union rather than an `enum`
 - [ ] A fact `pyproject.toml` already declares is read through `lib/shared/manifest.ts` rather than restated
+- [ ] A hand-rolled timer, loop, projection, listing, or parser is checked against the installed packages first
 - [ ] A fact that crosses the Python, TypeScript, and workflow surfaces lands in JSON
 - [ ] Comments stay terse and state logic rather than motivation

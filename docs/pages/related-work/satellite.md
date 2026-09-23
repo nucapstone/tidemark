@@ -12,7 +12,7 @@ The errors in question come from the spacecraft rather than from the water. Impe
 
 The drawing below cuts the satellite and the swaths it images the sea in out of the coast on [The Four Error Sources](errors.md), and `mise figures` writes it from the module that draws it.
 
-![A detail cut from the coast on the previous page, showing the satellite and the swaths it images the sea in at full strength with the rest faded.](../figures/error_satellite.svg)
+![The satellite and the swaths it images the sea in at full strength, with the rest of the coast faded.](../figures/error_satellite.svg)
 
 ## Its Measured Size
 

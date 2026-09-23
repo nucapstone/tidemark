@@ -12,7 +12,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 | Team | The user and their teammates |
 | Class | DS5500, the Data Science Capstone at Northeastern University's Roux Institute, fall 2026 |
 | Class notes | `nucapstone/fall-2026`, read off GitHub with `gh` rather than cloned |
-| Gauges | Maine's low-cost network operated by GMRI and NERACOOS, with the NOAA reference gauges as the standard whose datums are known |
+| Gauges | Maine's low-cost network operated by GMRI and NERACOOS, with the NOAA reference stations and the USGS gauges as the standard, since an agency has already established their vertical reference |
 | Repository | `nucapstone/tidemark`, private, created directly under the organization |
 | Assignment mechanics | The separate `ds5500` workspace, not here |
 
@@ -305,8 +305,8 @@ The imports near the top of this file pull `.claude/docs/writing-style.md` and `
 | **Piece** | **What It Does** |
 |---|---|
 | `.claude/settings.json` | Runs `"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh"` for every hook event, where Claude Code sets that variable to the directory the session started in, so a session started at the parent level reaches the script through the link that sits there and one started in a worktree reaches its own copy |
-| `hook.sh` | Reads every `cwd` the payload names, takes the first of them that `git rev-parse --show-toplevel` places inside a checkout, falls back to the checkout the script itself sits in where none of them does, and runs `mise -C <checkout> run --skip-tools hooks:hook \|\| exit 1` there, where `--skip-tools` skips mise's check of the global toolset before the task, about 40 ms of each call, and `\|\| exit 1` turns a failed hook into a non-blocking error rather than a block on every call it matches, since only an exit status of 2 blocks one |
-| The `hooks:hook` task in `.mise/config.toml` | Puts `.claude` on the import path and runs `hooks.route` as a module, since the package is reached by path rather than installed |
+| `hook.sh` | Reads the payload's own top-level `cwd` through `jq`, which macOS 15 and later ship and GitHub's runners carry, takes it where `git rev-parse --show-toplevel` places it inside a checkout, falls back to the checkout the script itself sits in when `jq` is absent, the `cwd` sits in no checkout, or the payload names none, and runs `mise -C <checkout> run --skip-tools hooks:hook \|\| exit 1` there, where `--skip-tools` skips mise's check of the global toolset before the task, about 40 ms of each call, and `\|\| exit 1` turns a failed hook into a non-blocking error rather than a block on every call it matches, since only an exit status of 2 blocks one |
+| The `hooks:hook` task in `.mise/config.toml` | Runs `hooks.route` as a module, with `.claude` reaching the import path through the `[env]` block, since the package is reached by path rather than installed |
 | `route.py` | Holds `main`, which reads each payload as a `Request` and passes it to the module `advice.toml` names for its event and tool |
 | `advice.toml` | Every advisory, every denial reason, the routing table, and the ordered path rules, each written once |
 | `command.scm` | The tree-sitter query capturing each command, the destination of each writing redirection, and each heredoc body, in the format tree-sitter's own tooling reads |
@@ -360,13 +360,14 @@ Each worktree is the repository:
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
 │   ├── actions/                  provision/action.yml, the composite every CI row installs through,
 │   │                             taking the tool subset and the package caches the row reads
-│   ├── scripts/                  summaries/, one Jinja template per workflow's step summary
+│   ├── scripts/                  summaries/, a base Jinja template for every step summary, plus
+│   │                             one per workflow whose summary differs
 │   ├── ISSUE_TEMPLATE/           spec.md and bug.md, the shapes a teammate filing in the browser
 │   │                             starts from, beside config.yml
 │   ├── README.md                 The landing-page README, reaching its images through
 │   │                             ../docs/assets/
 │   ├── CODEOWNERS                Who GitHub requests a review from
-│   ├── CONTRIBUTING.md           The path a unit of work takes from issue to weekly release
+│   ├── CONTRIBUTING.md           The path a change takes from issue to weekly release
 │   ├── PULL_REQUEST_TEMPLATE.md  The house sections a hand-opened PR starts from
 │   ├── labels.toml               The label registry
 │   ├── release.yml               The release-notes categories
@@ -459,7 +460,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 |---|---|---|
 | `mise audit` | `repo:audit` | Pin parity, the label registry, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task invokes, locked against `uv.lock` or read from a script's inline metadata |
 | `mise check` | `py:check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
-| `mise ci` | `repo:ci` | The full local sweep, depending on `lock:check`, `py:check`, `py:coverage`, `repo:audit`, and the site's `site:build`, `site:coverage`, `site:cruft`, `site:links`, `site:lint`, `site:served`, and `site:typecheck` |
+| `mise ci` | `repo:ci` | Every check a pull request runs, depending on `lock:check`, `py:check`, `py:coverage`, `repo:audit`, and the site's `site:build`, `site:coverage`, `site:cruft`, `site:links`, `site:lint`, `site:served`, and `site:typecheck` |
 | `mise coverage` | `py:coverage` | The suite under coverage, failing below the 95% `fail_under` target and forwarding any further arguments |
 | `mise format` | `py:format` | `prose format` over the paths `py:check` reads, forwarding flags such as `--diff` |
 | `mise lockfile` | `lock:check` | Verifies `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests, and always runs because it declares no `sources` |
@@ -469,7 +470,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
-| | `docs:render` | Rewrites each table a page renders from one of the package's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, and the `mise doctor project` checks today, and writing whole the palette, the gauge positions, and the analysis graph the site draws, and under `-- --check` writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
+| | `docs:render` | Rewrites each table a page renders from one of the package's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, and the `mise doctor project` checks, and the label table in `.github/CONTRIBUTING.md` from `.github/labels.toml`, and writing whole the palette, the gauge positions, and the analysis graph the site draws, and under `-- --check` writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which renders `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
 | | `site:coverage` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/` |
 | `mise cruft` | `site:cruft` | knip over the site, reporting an unused file, export, or dependency and an import cycle, where `docs/.vitepress/knip.ts` names the tools a site task runs from `node_modules/.bin` that no file imports |

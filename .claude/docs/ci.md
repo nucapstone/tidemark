@@ -26,28 +26,27 @@ The CI rows, each a `mise run` of one task:
 | `🥽 Vitest` | `site:coverage` | | A site test fails, or the site's coverage falls below 95% on statements, branches, functions, or lines |
 | `🪣 Cruft` | `site:cruft` | `mise cruft` | knip reports an unused file, export, or dependency in the site, or an import cycle |
 | `⛓️ Links` | `site:links` | `mise links` | A link, an asset, or a heading fragment in the built site names nothing the build wrote |
-| `🪟 Served` | `site:served` | `mise served` | A drawing in the built site carries a mark the sheet beside it never paints, reaches a page through an image, or is sized by a scheme query rather than by the dark class |
+| `🪟 Served` | `site:served` | `mise served` | A mark a page in the built site carries has no rule in the sheet served beside it, that sheet sets no drawing's colors under the dark class, a query on the reader's color scheme paints a drawing's mark, a page reaches a drawing through an image, including the hashed address Vite gives it under `/assets/`, or no page carries a drawing inside the prose container the sheet sizes it in |
 
-- The `hooks:hook` task is the one `uv run` that opens on `--no-sync` rather than on `--exact --locked`, because it runs on every editing tool call and a lockfile lagging its manifest would otherwise fail the hook, which the `|| exit 1` in `.claude/hooks/hook.sh` turns into a non-blocking error and so disables every denial until the relock lands. It is declared inline in `.mise/config.toml`, which is also why the audit's sweep over `.mise/tasks/` does not reach it. The flag means the hooks read the environment as it stands, so a clone that has not run `uv sync` yet reports a non-blocking error on each tool call until it does
+- The `hooks:hook` task is the one `uv run` that opens on `--no-sync` rather than on `--exact --locked`, because it runs on every editing tool call and a lockfile lagging its manifest would otherwise fail the hook, which the `|| exit 1` in `.claude/hooks/hook.sh` turns into a non-blocking error and so disables every denial until the relock lands. It is declared inline in `.mise/config.toml`, and the audit, which reads the tasks from mise's own listing, exempts it by name. The flag means the hooks read the environment as it stands, so a clone that has not run `uv sync` yet reports a non-blocking error on each tool call until it does
 - Each concern takes its own row because the user chose a distinct red check per cause, and folding two into a broader row would leave one red check that no longer names which cause broke
 - The site's rows sit in a workflow of their own, so the frontend and the package are read and managed apart, and each workflow carries the path filter its own rows read, per Workflows Skip With Their Paths below. Both end on a gate job of the same name, so the ruleset requires one check that whichever workflow ran reports, which is what lets a filter skip a whole workflow without stranding the merge
 - The `🪚 Build` row is what runs VitePress's dead-link check before a merge, since `🌊 Pages` builds only on a push to `main`, and the `⛓️ Links` row covers what that check leaves out, per `.claude/docs/docs-site.md` → The Build’s Own Checks
 - The `🪟 Served` row reads what the build wrote rather than what a module returns, which is the only place a drawing that reaches a page through an image, or a rule keyed on an address Vite rewrites, can be seen at all, since such a rule matches under `mise dev` and matches nothing in the deployed site. Every other site row reads a module on its own, so a rewrite that keys on something Vite rewrites passes all of them
-- The `⛓️ Links` row runs with no network, so its verdict depends on the change under review rather than on whether another site is up that day. An external address is therefore checked by no row, and the task takes no flag for it yet, since lychee refuses `--offline` given twice and the task already passes it
+- The `⛓️ Links` row runs with no network, so its verdict depends on the change under review rather than on whether another site is up that day. An external address is therefore checked by no row, except that a link to the site's own homepage in the README or in CONTRIBUTING is mapped onto the built site and checked there. `ONLINE=1 mise links` checks every one by hand, through a variable rather than a forwarded flag, because lychee refuses `--offline` given twice and the task already passes it
 - The rows and `repo:ci` list the same tasks in two homes, which the audit's `rows` check holds in step
 - `site:lint` and `site:coverage` take no alias, since `mise check` and `mise coverage` already name the package's, so each surfaces as `mise run site:<verb>`, per `.claude/docs/taxonomy.md` → Mise Tasks
 - A lint finding from the `🪻 Prose` row is fixed in the source or held out with a `# prose: skip` trailing the construct where its shape carries meaning the tool cannot see, per `.claude/docs/python-style.md`
 
 ### The Audit Row's Checks
 
-- The README's Python badge diverges from `requires-python`
+- The README's Python badge, the formatter's `target-version`, the `requires-python` the summary task declares, or the minor of the `python` mise pins diverges from the manifest's `requires-python`
 - The `CITATION.cff` version, authors, license, or repository address diverges from the manifest's
 - The title or copyright holders of `LICENSE.md` diverge from the manifest's license or authors
 - The hatchling build requirement is not an exact pin
 - The Jinja version the summary task declares diverges from the one `uv.lock` resolves
 - An action is pinned to two different commits in two homes
 - The label registry and `release.yml` disagree in either direction, or a hex is malformed or shared by two labels
-- The label table in `.github/CONTRIBUTING.md` diverges from the registry
 - A workflow ends on no gate job, a gate job does not wait for every other job, or a required check names no gate job
 - A job other than a gate, or a step inside a composite action, writes to the step summary
 - An action manifest carries a YAML anchor, which the runner's manifest parser rejects
@@ -58,7 +57,7 @@ The CI rows, each a `mise run` of one task:
 - A tool `.mise/config.toml` pins has no entry in `.mise/mise.lock` at that version, or the entry lacks a `url` or a `checksum` for a platform `lockfile_platforms` names, which `mise lock --dry-run` does not report
 - A workflow passes the provisioning action an input its manifest does not declare, which GitHub only warns about before running the action on its defaults, or the `🌊 Warm` push filter omits a file a cache key hashes
 - The tool subsets the workflows install differ from the subsets a `🌊 Warm` job saves
-- A table a page renders from one of the package's declarations has drifted from that declaration, which `docs:render --check` reports
+- A table or a file `docs:render` writes has drifted from the declaration it mirrors, as `docs:render --check` reports, which covers the label table in `.github/CONTRIBUTING.md` beside the pages' own tables
 - A task a pull-request row runs is no dependency of `repo:ci`, or the reverse
 - The site's coverage provider and `vitest` differ in version, or the major of `@types/node` differs from the major of the `node` mise pins
 
@@ -66,8 +65,8 @@ The CI rows, each a `mise run` of one task:
 
 Each pull-request workflow ends on a gate job named `⚓ All Clear` that runs `if: always()`, reads the `needs` context as JSON, renders a step summary, and exits with the verdict. The ruleset therefore requires one check per workflow rather than one per row, and a reader opens the run summary to see what passed in one line.
 
-- The gate provisions the toolchain through the composite action and then runs `mise run gha:summarize ci`, because `summarize.py` renders its template through jinja2, which it declares in its own inline script metadata and reaches through the `uv run --exact --locked --script` shebang rather than on the runner's interpreter, with `summarize.py.lock` beside it holding the version and hash of jinja2 and of the one package jinja2 depends on
-- The `ci` subcommand reads the whole `check` matrix as one result, so any failed row fails the gate, and the `draft` subcommand names which of the created, refreshed, and denied paths the cut took and exits nonzero on the denied path and on a run that reached none of them
+- The gate provisions the toolchain through the composite action and then runs `mise run gha:summarize`, which renders the template under `.github/scripts/summaries/` named for the workflow's file, falling back to `base.md.j2`, and reads the branch and the commit from the variables the runner sets. `summarize.py` renders through jinja2, which it declares in its own inline script metadata and reaches through the `uv run --exact --locked --script` shebang rather than on the runner's interpreter, with `summarize.py.lock` beside it holding the version and hash of jinja2 and of the one package jinja2 depends on
+- The gate reads the result of every job it waited on as one verdict, so any failed row fails it, and the `🌊 Draft` summary names which of the created, refreshed, and denied paths the cut took, where a denied cut and a cut that reached none of them both fail the job the gate reads
 - The `🦈 Audit` row confirms that the context the ruleset requires is the name of a gate job some workflow carries, so renaming the gate fails the pull request before it can strand the ruleset
 - A required check whose workflow a filter skipped stays pending and blocks the merge, which is why `ci.yml` and `site.yml` name their gate alike and why `ci.yml`'s filter excludes only paths `site.yml` claims, so every pull request fires one of the two
 
@@ -102,7 +101,7 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 - The `caches` input names the package caches a job restores, which is `bun` alone, Bun's install cache keyed on the hash of `docs/bun.lock`. uv's cache is left out on the evidence of the store itself, in that an entry `🌊 Warm` saved held **109,949 bytes** beside a tool archive of 108 MB, because `uv cache prune --ci` keeps only the wheels built from source and the package builds none, so every row downloaded its wheels whether or not the restore ran. A dependency that builds from source would be the reason to bring it back
 - Whether Bun's cache earns its restore is unmeasured, since no run of the site rows exists yet, so the first one is compared against a `workflow_dispatch` run that passes no `caches`, and a tie retires it as well
 - The `tools` input names a subset of the pinned tools, and mise runs a task with the rest missing because `auto_install` is off. `jdx/mise-action` hashes the subset's names into its cache key, so each subset is an archive of its own, which is why `🌊 Warm` carries a Kit job per subset, and the `🦈 Audit` row fails where the subsets the workflows install differ from the subsets a saving job saves
-- No site task calls Python, which is what lets the site rows leave it out. `site:links` reads the site's base path from `pyproject.toml` through node and the TOML parser the site's configuration already uses
+- No site task calls Python, which is what lets the site rows leave it out. `site:links` reads the site's homepage and base path through `projectFacts` in `lib/shared/manifest.ts`, the reader the site's configuration uses, which node loads through its own type stripping as it does the helpers `site:served` imports, and maps each link to the homepage onto the built site
 - The composite asks Bun for its cache directory with `bun pm cache --cwd docs`, because the step starts at the repository root, where no `package.json` sits and the bare command exits 1 with nothing printed, which the step's own guard against an empty path would turn into a failure on every row
 - `🌊 Warm` only fills caches, in that its `🦪 Sweep` job installs the tools and runs `site:install` and nothing else. It runs no test, because `actions/cache` saves at the end of a job that succeeded, so a failing test on `main` would otherwise leave every later pull request without a cache, and `🌊 Pages` already runs the suite and the site build on each push to `main`
 - `🌊 Warm` is the one caller passing `save: 'true'`, whereas every row of `🌊 CI` and the `🌊 Build` job of `🌊 Pages` take the default. A run restores what its own branch or the default branch wrote and never what another branch wrote, so a cache a pull request saved would reach no other pull request
@@ -127,7 +126,7 @@ The things the repository needs on GitHub are written down in the repository and
 
 | **Registry** | **Declares** | **Applied By** | **Audited By** |
 |---|---|---|---|
-| `.github/labels.toml` | Every label's name, color, and description | *`mise run gha:labels`, through `gh label create --force`, reporting a live label the registry lacks rather than deleting it* | The label check in `repo:audit`, both ways against `release.yml`, plus hex shape and uniqueness |
+| `.github/labels.toml` | Every label's name, color, and description | *`mise run gha:labels`, through `gh label create --force`, reporting a live label the registry lacks rather than deleting it, and `mise run docs:render`, which writes the label table in `.github/CONTRIBUTING.md`* | The label check in `repo:audit`, both ways against `release.yml`, plus hex shape and uniqueness |
 | `.github/release.yml` | The release-notes categories in priority order, so a pull request with two labels files under the earlier one | *GitHub, at `--generate-notes` time* | The same check |
 | `.github/rulesets/main.json` | Main-branch protection, meaning a pull request with squash as the only merge method, a linear history, no deletion, no force push, and `⚓ All Clear` required | *`mise run gha:rulesets`, creating each ruleset by `POST` or updating it in place by name through `PUT`* | The gate check in `repo:audit` |
 | `.github/rulesets/tags.json` | Tag protection covering every tag, meaning no update and no deletion | *`mise run gha:rulesets`* | |

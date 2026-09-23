@@ -57,7 +57,7 @@ docs/node_modules/.bin/oxlint \
 ## Environment Guards
 
 - A task that behaves differently under GitHub Actions reads `GITHUB_ACTIONS` through a guard rather than a second task, the way `py:check` chooses `--output-format github` when the variable is set and `text` otherwise, so one task serves both the runner and a developer's terminal and the two never drift apart
-- A variable a task needs from the workflow (*`SHA`, `REF`, `GH_TOKEN`*) is read with a `${NAME:-}` default where its absence is legitimate locally and bare where the task cannot run without it, so a missing value fails on the line that needs it under `set -u`
+- A variable a task reads from its environment (*`GITHUB_ACTIONS` from the runner, `ONLINE` from a reader checking the external links as well*) is read with a `${NAME:-}` default where its absence is legitimate locally and bare where the task cannot run without it, so a missing value fails on the line that needs it under `set -u`
 
 ## Libraries and Execution
 

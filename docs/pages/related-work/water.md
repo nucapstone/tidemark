@@ -14,7 +14,7 @@ Waves affect the radar and the gauge in different ways. The troughs of waves bia
 
 The drawing below cuts the stretch of water between the swath and the pier out of the coast on [The Four Error Sources](errors.md), and `mise figures` writes it from the module that draws it.
 
-![A detail cut from the coast on the previous page, showing the stretch of water between the swath and the pier at full strength with the rest faded.](../figures/error_water.svg)
+![The stretch of water between the swath and the pier at full strength, with the rest of the coast faded.](../figures/error_water.svg)
 
 ## Its Measured Size
 

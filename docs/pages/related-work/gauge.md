@@ -12,7 +12,7 @@ A gauge's reading scatters around the true water level from one sample to the ne
 
 The drawing below cuts the gauge and the cone it reads down through out of the coast on [The Four Error Sources](errors.md), and `mise figures` writes it from the module that draws it.
 
-![A detail cut from the coast on the previous page, showing the gauge and the cone it reads down through at full strength with the rest faded.](../figures/error_gauge.svg)
+![The gauge and the cone it reads down through at full strength, with the rest of the coast faded.](../figures/error_gauge.svg)
 
 ## Its Measured Size
 
