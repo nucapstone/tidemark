@@ -179,7 +179,7 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
 
 ## Scratch Work and Shared-Clone Hazards
 
-Investigation, probes, data samples, and patches live under a fresh `mktemp -d /tmp/tidemark-<purpose>.XXXXXX` rather than in a worktree, the repository root, or a job's own temp directory. They stay there when the work is done, because the system clears `/tmp` on its own, whereas every `rm` and every worktree removal needs the user's approval. A background job told to keep its temporary files under `$CLAUDE_JOB_DIR/tmp` uses this directory instead, because the suffix `mktemp` adds already keeps parallel jobs apart, and a job's directory is deleted along with the job while another session may still need the files.
+Investigation, probes, data samples, and patches live under a fresh `mktemp -d /tmp/tidemark-<issue>-<purpose>.XXXXXX` rather than in a worktree, the repository root, or a job's own temp directory, with the `<issue>-` dropped for work no issue owns, so `/cleanup` finds a branch's scratch by its number. A background job told to keep its temporary files under `$CLAUDE_JOB_DIR/tmp` uses this directory instead, because the suffix `mktemp` adds already keeps parallel jobs apart, and a job's directory is deleted along with the job while another session may still need the files.
 
 | **Need** | **Recipe** |
 |---|---|
@@ -187,6 +187,7 @@ Investigation, probes, data samples, and patches live under a fresh `mktemp -d /
 | A scratch checkout | `git clone --shared` or `git archive` into the scratch directory, never `worktree add` |
 | A deliverable for a peer session | A patch or tarball under `/tmp` |
 | Finding what sits in `/tmp` on macOS | Look under `/private/tmp`, because `/tmp` is a symlink and a `find /tmp -maxdepth 1` sweep reports nothing |
+| Whether a directory is still in use | `find <dir> -mmin -90 -print -quit`, which prints a path when anything under it changed in the last 90 minutes, whereas `find` here is bfs, which rejects a relative `-newermt '-90 minutes'` as an invalid timestamp and exits nonzero, so a sweep that discards errors reads every directory as idle |
 
 Some git operations and the `EnterWorktree` tool alter the shared clone silently, and each has a safe form:
 
@@ -197,3 +198,18 @@ Some git operations and the `EnterWorktree` tool alter the shared clone silently
 | `git checkout <ref> -- <pathspec>`, or the same without the `--` | Stages that ref's tree into the live index without moving `HEAD` and leaves behind the files that ref no longer carries | *`git show <ref>:<path>`, `git ls-tree`, or `git diff <ref> -- <path>`, bracing the variable as `"${ref}:<path>"` because zsh reads a bare `$ref:c` as the `:c` history modifier* |
 | A bare `git stash`, a `git stash pop`, or a `git stash drop` or `git stash branch` that names no entry | Reaches a stash stack every worktree and every session shares | *Park work as a temporary WIP commit* |
 | `rm -rf a/* b/*` in zsh | Aborts the whole command when either glob matches nothing | *Name the paths or use `find`* |
+| `for d in $list` in zsh | Reads a newline-separated list as one word, because zsh never splits an unquoted variable, so a removal loop matches no path and reports nothing | *Feed the list through `while IFS= read -r d`* |
+
+### Clearing Scratch
+
+macOS clears `/tmp` only at a reboot, so scratch left for the system piles up across every session on the machine until the data volume fills and every build on it stops. The session that made a scratch directory therefore clears it, on the schedule below.
+
+| **Scratch** | **Cleared** |
+|---|---|
+| A session's own `/tmp/tidemark-<issue>-<purpose>.XXXXXX` | By that session, without asking, once its figures are quoted, its findings sent, or its patch applied |
+| A study clone or a staged corpus | Once the read it serves is reported |
+| A measurement arm | Nothing is left to clear, because an arm runs in the issue's worktree against the dependencies already installed there rather than in a fresh clone, which is a second full install of `node_modules` and `.venv` |
+| A worktree's `.venv/`, `.cache/`, `docs/node_modules/`, and `docs/.vitepress/dist/` | With the worktree, through `/cleanup` once its PR merges |
+| Another session's scratch | Only once that session confirms it has finished, or the user says so |
+
+A path that an unfiled spec, an open review, or a pending decision cites as evidence stays until that work closes, whoever made it. Before a job stages a large copy, such as the fresh clone `/deliver` runs or a study clone, check the room left with `df -h /System/Volumes/Data`.

@@ -197,13 +197,13 @@ Before a release is called ready, prove it reproduces from nothing:
 5. Once the data tasks exist, run them and the subcommands the README names, and diff the regenerated `docs/pages/figures/` against the committed ones
 
 ```bash
-scratch=$(mktemp -d /tmp/tidemark-repro.XXXXXX)
+scratch=$(mktemp -d /tmp/tidemark-<issue>-repro.XXXXXX)
 git clone https://github.com/nucapstone/tidemark.git "$scratch/repo"
 cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
 mise trust && mise install && mise x -- uv run tidemark && mise ci
 ```
 
-The runner sets none of the color variables, whereas the agent's shell exports `FORCE_COLOR=3`. `rich`'s `Console.is_terminal` returns true whenever `FORCE_COLOR` is non-empty, even for a console writing into a buffer, so a console built without `color_system=None` writes escape codes the runner never prints. `no_color=True` alone removes the color and keeps the bold, so a snapshot recorded in that shell holds bold codes the runner's output lacks. `TERM=dumb` in turn stops `rich` from choosing a color system when a command writes to a real terminal. Paste the block whole, because an `unset` applies only to the commands that follow it in the same shell.
+The runner sets none of the color variables, whereas the agent's shell exports `FORCE_COLOR=3`. `rich`'s `Console.is_terminal` returns true whenever `FORCE_COLOR` is non-empty, even for a console writing into a buffer, so a console built without `color_system=None` writes escape codes the runner never prints. `no_color=True` alone removes the color and keeps the bold, so a snapshot recorded in that shell holds bold codes the runner's output lacks. `TERM=dumb` in turn stops `rich` from choosing a color system when a command writes to a real terminal. Paste the block whole, because an `unset` applies only to the commands that follow it in the same shell. The clone is a full install of both toolchains, so `rm -rf "$scratch"` runs once its result is reported, per `.claude/docs/git-workflow.md` → Clearing Scratch.
 
 `mise doctor project` serves a different purpose, in that it reports whether the machine in front of a teammate meets the requirements a clone carries, one check per requirement declared under `[doctor.checks]` in `.mise/config.toml`. It stays out of the block above on purpose, because the Earthdata check finds no credential in a scratch shell and would stop the chain at its first failure. Run it separately when the question is what a machine lacks rather than whether the repository reproduces.
 

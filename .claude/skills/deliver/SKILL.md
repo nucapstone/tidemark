@@ -68,7 +68,7 @@ Each returned disagreement then faces one further judgment this skill owns. A di
 Before a single word of the body is drafted, clone the branch into a fresh temporary directory outside the workspace and run the README's quickstart under `mise x --` with `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` unset and `TERM=dumb`, per `.claude/docs/reproducibility.md` → The Six-Month Rule. The reproducibility claim then rests on a tree the grader could have cloned rather than on the worktree this session edited:
 
 ```bash
-scratch=$(mktemp -d /tmp/tidemark-repro.XXXXXX)
+scratch=$(mktemp -d /tmp/tidemark-$ARGUMENTS-repro.XXXXXX)
 git clone --branch <branch> ~/Documents/Projects/tidemark/.bare "$scratch/repo"
 cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
 mise trust && mise install && mise x -- uv run tidemark && mise ci
@@ -179,7 +179,7 @@ The title is single-quoted, because it backticks its code tokens and a double-qu
 
 The `gh pr create` call never takes the milestone flag, because a milestone closes as soon as its weekly release ships, so by delivery time the one the issue carries can already be closed, and `--milestone` resolves only open ones and fails with `could not add to milestone '<version>': '<version>' not found`. Drop the flag, then PATCH the milestone on by number using the PR number the create call returned. Resolve that number with `gh api 'repos/nucapstone/tidemark/milestones?state=all' --jq '.[] | "\(.number): \(.title)"'`, since `state=all` is what surfaces a closed milestone at all. Never reopen a shipped milestone or mint a successor to work around this.
 
-Then raise the approval modal per `/build` → The Approval Modal, leading with **Push and open the PR** and carrying **Stop here**. On **Push and open the PR**, run the three commands sequentially, then verify with `gh pr view <N> --json milestone,labels,assignees`, surface the returned PR URL, and re-run Step 3's clone against the pushed branch so the reproducibility claim rests on what GitHub holds. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
+Then raise the approval modal per `/build` → The Approval Modal, leading with **Push and open the PR** and carrying **Stop here**. On **Push and open the PR**, run the three commands sequentially, then verify with `gh pr view <N> --json milestone,labels,assignees`, surface the returned PR URL, and re-run Step 3's clone against the pushed branch so the reproducibility claim rests on what GitHub holds. Once that clone reproduces, remove it and every other scratch directory this delivery made with `rm -rf`, keeping only a path an open review cites, before stopping at the open PR, per `.claude/docs/git-workflow.md` → Clearing Scratch. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
 
 ## Step 8: Post-Merge Cleanup
 
@@ -189,4 +189,4 @@ The PR now lives on GitHub awaiting review and squash-merge, which the user hand
 /cleanup $ARGUMENTS
 ```
 
-The `cleanup` skill verifies the merge, checks the worktree is clean, and runs `git worktree remove` + `git branch -D` against the bare clone. Do not run those commands inline from here, because the cleanup skill carries the merge-verification and clean-worktree gates that make the force-delete safe. If the user has not yet reported a merge when delivery wraps, stop at the open PR and leave cleanup for when the merge lands.
+The `cleanup` skill verifies the merge, checks the worktree is clean, runs `git worktree remove` + `git branch -D` against the bare clone, and clears the scratch the issue's sessions left under `/tmp`. Do not run those commands inline from here, because the cleanup skill carries the merge-verification and clean-worktree gates that make the force-delete safe. If the user has not yet reported a merge when delivery wraps, stop at the open PR and leave cleanup for when the merge lands.

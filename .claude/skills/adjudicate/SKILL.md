@@ -70,7 +70,7 @@ A binary file, a lockfile, and a snapshot fixture carry no prose and are dropped
 
 ## Step 2: Gather the Precedent Corpus
 
-Gather the corpus once, from the sources the table above names, and redirect it to one scratch file under a fresh `mktemp -d /tmp/tidemark-precedent.XXXXXX` so the reading pass greps it repeatedly instead of re-running each sweep. The corpus is a transient read rather than an artifact, so it stays in the scratch directory and nothing commits it.
+Gather the corpus once, from the sources the table above names, and redirect it to one scratch file under a fresh `mktemp -d /tmp/tidemark-<issue>-precedent.XXXXXX`, dropping the `<issue>-` when no issue owns the scope, so the reading pass greps it repeatedly instead of re-running each sweep. The corpus is a transient read rather than an artifact, so nothing commits it, and the session removes the scratch directory once Step 4's report is out, per `.claude/docs/git-workflow.md` → Clearing Scratch.
 
 Gather the whole corpus even when the scope is one file, because the point of comparison is everything the project has said rather than the neighborhood of the change.
 
