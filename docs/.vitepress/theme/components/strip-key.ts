@@ -10,6 +10,17 @@ interface Reading {
   letter? : Length
 }
 
+/**
+ * One row of a key as a page sets it, its swatch drawn beside the name it goes
+ * by and the sentence saying what it records.
+ */
+export interface Row {
+  drawn   : string
+  name    : string
+  says    : string
+  letter? : Length
+}
+
 export const READINGS: readonly Reading[] = [
   {
     letter : 'h',
@@ -46,13 +57,15 @@ export const READINGS: readonly Reading[] = [
   }
 ]
 
-const entry = (reading: Reading): VNode => h('div', { class: 'tm-key' }, [
-  h('i', { class: 'tm-key-mark', innerHTML: marks.key(reading.mark) }),
+const entry = (reading: Reading): VNode => keyRow({ ...reading, drawn: marks.key(reading.mark) })
+
+export const keyRow = ({ drawn, letter, name, says }: Row): VNode => h('div', { class: 'tm-key' }, [
+  h('i', { class: 'tm-key-mark', innerHTML: drawn }),
   h('p', { class: 'tm-key-head' }, [
-    reading.letter ? h('em', { class: ['tm-key-letter', tone(reading.letter)] }, reading.letter) : null,
-    h('span', { class: 'tm-caps tm-key-name' }, reading.name)
+    letter ? h('em', { class: ['tm-key-letter', tone(letter)] }, letter) : null,
+    h('span', { class: 'tm-caps tm-key-name' }, name)
   ]),
-  h('p', { class: 'tm-key-says' }, reading.says)
+  h('p', { class: 'tm-key-says' }, says)
 ])
 
 /**

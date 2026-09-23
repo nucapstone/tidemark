@@ -4,7 +4,7 @@ import type { MarkdownRenderer } from 'vitepress'
  * The document markdown-it hands a core rule, read off the renderer's own
  * signature so this module declares no dependency of its own on markdown-it.
  */
-type Core = Parameters<Parameters<MarkdownRenderer['core']['ruler']['after']>[2]>[0]
+export type Core = Parameters<Parameters<MarkdownRenderer['core']['ruler']['after']>[2]>[0]
 
 /**
  * One token of that document, typed off the same signature.

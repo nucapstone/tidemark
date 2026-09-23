@@ -1,6 +1,6 @@
 import DefaultTheme                 from 'vitepress/theme-without-fonts'
 import { describe, expect, it, vi } from 'vitest'
-import { type VNode, isVNode }      from 'vue'
+import { type VNode, h, isVNode }   from 'vue'
 
 import { FIGURE }        from '../../lib/config/placements.ts'
 import { GLOSSARY_TERM } from '../../lib/glossary/entries.ts'
@@ -22,12 +22,14 @@ vi.mock('vitepress', () => ({
 
 const classOf = (node: VNode | null | undefined): unknown => node?.props?.class
 
-function registered(name: string): VNode | null {
-  let held: { setup: (props: { name: string }) => () => VNode | null } | undefined
+type Setup = (props: { name: string }, context: { slots: { default?: () => VNode[] } }) => () => VNode | null
+
+function registered(name: string, words?: () => VNode[]): VNode | null {
+  let held: { setup: Setup } | undefined
   theme.enhanceApp!({
     app: { component: (named: string, given: never) => { if (named === FIGURE) held = given } }
   } as never)
-  return held!.setup({ name })()
+  return held!.setup({ name }, { slots: words ? { default: words } : {} })()
 }
 
 const slots = (): Record<string, () => VNode> =>
@@ -114,5 +116,11 @@ describe('what the theme hands the renderer', () => {
 
   it('draws nothing for a name no drawing answers to, rather than an empty frame', () => {
     expect(registered('a drawing the theme has never had')).toBeNull()
+  })
+
+  it('hands a drawing that wraps its section the section’s own words', () => {
+    const words = [h('p', {}, 'The section’s own words.')]
+    const cards = registered('inputs', () => words)
+    expect((cards!.children as VNode[]).at(-1)).toBe(words[0])
   })
 })

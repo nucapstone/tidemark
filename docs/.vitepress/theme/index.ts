@@ -30,12 +30,12 @@ const brand = (css: string, src: string) => (): VNode => h('img', { alt: 'tidema
 
 const closes = () => {
   const { frontmatter, page } = useData()
-  return opening(frontmatter.value[CLOSING_KEY], page.value.relativePath)
+  return opening(frontmatter.value[CLOSING_KEY], { at: page.value.relativePath })
 }
 
 const figure = defineComponent({
   props : { name: { required: true, type: String } },
-  setup : props => () => opening(props.name)
+  setup : (props, { slots }) => () => opening(props.name, { words: slots.default })
 })
 
 export default {

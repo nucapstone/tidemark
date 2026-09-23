@@ -3,17 +3,30 @@ import { type VueWrapper, mount }   from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick }                 from 'vue'
 
-/**
- * VitePress resolves this against the site's own base only inside a build.
- */
-vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
+const site = vi.hoisted((): Site => ({ frontmatter: {}, sidebar: {} }))
 
-import { SOURCES }     from '../../lib/config/sources.ts'
-import { OPENINGS }    from '../../lib/shared/content-schemas.ts'
-import * as paint      from '../../lib/shared/paint.ts'
-import { opening }     from '../../theme/components/openings.ts'
-import { test }        from '../common/mounting.ts'
-import { declaredFor } from '../common/sheet.ts'
+/**
+ * VitePress resolves this against the site's own base only inside a build, and
+ * hands a component the page's data only inside a running site.
+ */
+vi.mock('vitepress', async original => ({
+  ...await original<object>(),
+  useData  : () => ({
+    frontmatter : { value: site.frontmatter },
+    theme       : { value: { sidebar: site.sidebar } }
+  }),
+  withBase : (path: string) => `/under${path}`
+}))
+
+import { SOURCES }          from '../../lib/config/sources.ts'
+import { OPENINGS }         from '../../lib/shared/content-schemas.ts'
+import * as paint           from '../../lib/shared/paint.ts'
+import { opening }          from '../../theme/components/openings.ts'
+import { type Site, built } from '../common/front.ts'
+import { test }             from '../common/mounting.ts'
+import { declaredFor }      from '../common/sheet.ts'
+
+Object.assign(site, await built())
 
 const drawn = (named: string): VueWrapper => mount({ render: () => opening(named) })
 

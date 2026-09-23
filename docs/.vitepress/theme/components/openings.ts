@@ -3,73 +3,38 @@ import { type VNode, defineAsyncComponent, h } from 'vue'
 
 import { besides }      from '../../lib/config/sources.ts'
 import type { Opening } from '../../lib/shared/content-schemas.ts'
-import { tone }         from '../../lib/shared/paint.ts'
+import { anchors }      from './anchors.ts'
 import { CoastMap }     from './coast-map.ts'
+import { inputs }       from './inputs.ts'
+import { ReadingOrder } from './reading-order.ts'
+import { Team }         from './team.ts'
+import * as ways        from './ways.ts'
 
-type Letter = (typeof TERMS)[number]['letter']
+/**
+ * Where a drawing is drawn, meaning the page it closes and the words of the
+ * section it wraps, each absent where it has none.
+ */
+export interface Placed {
+  at?    : string
+  words? : () => VNode[]
+}
 
 /**
  * The analysis graph, loaded only on the page that draws it, since its layout
  * carries dagre.
  */
 const AnalysisGraph = defineAsyncComponent(async () => (await import('./analysis-graph.ts')).AnalysisGraph)
-const DRAWN: Record<Opening, (at?: string) => VNode> = {
-  coast      : () => h(CoastMap),
-  graph      : () => h(AnalysisGraph),
-  identity   : identity,
-  sources    : sources,
-  'two-ways' : twoWays
-}
-/**
- * The three lengths the comparison rests on, and which instrument supplies each
- * one.
- */
-const TERMS = [
-  { letter: 'z', says: 'The elevation of the sensor',    who: 'nobody measures' },
-  { letter: 'h', says: 'The height of the water',        who: 'the satellite reads' },
-  { letter: 'd', says: 'The distance down to the water', who: 'the gauge reads' }
-] as const
-const WAYS = [
-  {
-    says  : 'A new gauge reads the water from its first hour, yet none of its readings reach a forecast '
-          + 'until a crew surveys the sensor’s elevation with high-precision equipment, one site at a '
-          + 'time.',
-    side  : 'now',
-    title : 'A crew, when one can come',
-    when  : 'Today'
-  },
-  {
-    says  : 'SWOT crosses the same coast on a fixed repeat whether anyone schedules it or not, and '
-          + 'every pass over a gauge reads the same water from orbit, so enough passes may settle the '
-          + 'sensor’s elevation within the five centimeters a survey is designed to hold.',
-    side  : 'asks',
-    title : 'A satellite, every 21 days',
-    when  : 'This project asks'
-  }
-] as const
-
-function identity(): VNode {
-  return h('div', { class: 'tr tm-opening tm-identity' }, [
-    h('p', { 'aria-label': 'z equals h plus d', class: 'tm-sum', role: 'img' }, [
-      term('z'), h('span', { class: 'tm-sum-op' }, '='),
-      term('h'), h('span', { class: 'tm-sum-op' }, '+'),
-      term('d')
-    ]),
-    h('div', { class: 'tm-terms' }, TERMS.map(({ letter, says, who }) => h('div', {}, [
-      h('div', { class: ['tm-terms-letter', tone(letter)] }, letter),
-      h('div', { class: 'tm-terms-says' }, says),
-      h('div', { class: 'tm-caps tm-terms-who' }, who)
-    ]))),
-    h('p', { class: 'tm-sum-said' }, [
-      'Only one of the three has to be surveyed. A gauge reports ',
-      term('d'),
-      ' from the day it is installed and a satellite pass supplies ',
-      term('h'),
-      ', which leaves ',
-      term('z'),
-      ' as the one length this page is about.'
-    ])
-  ])
+const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
+  anchors         : anchors,
+  cadence         : ways.cadence,
+  coast           : () => h(CoastMap),
+  graph           : () => h(AnalysisGraph),
+  identity        : ways.identity,
+  inputs          : ({ words }) => inputs(words),
+  'reading-order' : () => h(ReadingOrder),
+  sources         : ({ at }) => sources(at),
+  team            : ({ words }) => h(Team, null, { default: words }),
+  'two-ways'      : ways.twoWays
 }
 
 /**
@@ -86,27 +51,15 @@ function sources(at?: string): VNode {
     ])))
 }
 
-const term = (letter: Letter): VNode => h('i', { class: ['tm-sum-term', tone(letter)] }, letter)
-
-function twoWays(): VNode {
-  return h('div', { class: 'tm-opening tm-two-ways' }, [
-    h('p', { class: 'tm-ask' }, 'Two ways to establish an elevation.'),
-    h('div', { class: 'tm-ways' }, WAYS.map(way => h('div', { class: `tm-way tm-way-${way.side}` }, [
-      h('span', { class: 'tm-caps tm-way-when' }, way.when),
-      h('span', { class: 'tm-way-title' }, way.title),
-      h('p', {}, way.says)
-    ])))
-  ])
-}
-
 /**
- * The drawing a page opens or closes on.
+ * The drawing a page opens or closes on, or one a section carries.
  *
  * Args:
- *   named : The drawing the page's frontmatter names, which is absent on most
- *     pages.
- *   at    : Which page it is being drawn under, which the rail of sources reads
- *     so it never leads back to the page a reader is already on.
+ *   named  : The drawing the page's frontmatter or the rule placing it names,
+ *     which is absent on most pages.
+ *   placed : Which page it is drawn under, which the rail of sources reads so it
+ *     never leads back to the page a reader is already on, and the words of the
+ *     section it wraps.
  */
-export const opening = (named: unknown, at?: string): VNode | null =>
-  typeof named === 'string' && Object.hasOwn(DRAWN, named) ? DRAWN[named as Opening](at) : null
+export const opening = (named: unknown, placed: Placed = {}): VNode | null =>
+  typeof named === 'string' && Object.hasOwn(DRAWN, named) ? DRAWN[named as Opening](placed) : null

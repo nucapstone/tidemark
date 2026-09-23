@@ -211,3 +211,145 @@
     pointer-events : none;
   }
 }
+
+/* The survey's wait beside the satellite's repeat, two lanes starting together at the day a gauge
+   is installed, each labeled above itself so the words reflow in the page's column. */
+.tm-cadence {
+  display               : grid;
+  grid-template-columns : minmax(0, 1fr);
+  gap                   : 18px;
+}
+
+.vp-doc .tm-cadence-installed {
+  display     : flex;
+  align-items : center;
+  gap         : 8px;
+  margin      : 0;
+  color       : var(--vp-c-text-2);
+}
+
+.tm-cadence-gauge svg {
+  display : block;
+  width   : 22px;
+  height  : 24px;
+}
+
+.vp-doc .tm-cadence-label {
+  display        : flex;
+  flex-direction : column;
+  gap            : 2px;
+  margin         : 0;
+  line-height    : 1.4;
+  color          : var(--vp-c-text-1);
+
+  .tm-caps { color: var(--vp-c-text-3); }
+
+  > :last-child {
+    font  : italic 15px/1.4 var(--vp-font-family-base);
+    color : var(--vp-c-text-2);
+  }
+}
+
+.tm-cadence-lane {
+  position    : relative;
+  display     : flex;
+  align-items : center;
+  min-height  : 40px;
+  border-left : 1px solid var(--tr-deep);
+}
+
+/* The survey's lane trails off with no end drawn, since nobody can say when a crew comes. */
+.tm-cadence-wait {
+  flex       : 1;
+  height     : 0;
+  border-top : 2px dotted var(--tr-faint);
+  mask-image : linear-gradient(90deg, #000 45%, transparent);
+}
+
+.tm-cadence-passes { padding-bottom: 34px; }
+
+.tm-cadence-pass {
+  flex    : none;
+  display : inline-flex;
+
+  svg { display: block; }
+}
+
+.tm-cadence-gap {
+  position   : relative;
+  flex       : 1;
+  align-self : stretch;
+}
+
+/* One repeat measured between the first two passes, a solid dimension line with a head at each end. */
+.tm-cadence-dim {
+  position   : absolute;
+  left       : -15px;
+  right      : -15px;
+  bottom     : -18px;
+  border-top : 1px solid var(--tr-accent);
+
+  &::before,
+  &::after {
+    content       : '';
+    position      : absolute;
+    top           : -4px;
+    border-top    : 3.5px solid transparent;
+    border-bottom : 3.5px solid transparent;
+  }
+
+  &::before {
+    left         : 0;
+    border-right : 8px solid var(--tr-accent);
+  }
+
+  &::after {
+    right       : 0;
+    border-left : 8px solid var(--tr-accent);
+  }
+}
+
+.tm-cadence-said {
+  position    : absolute;
+  left        : 50%;
+  bottom      : -42px;
+  translate   : -50% 0;
+  white-space : nowrap;
+  font        : italic 15px/1 var(--vp-font-family-base);
+  color       : var(--tr-accent);
+}
+
+@media (max-width: 640px) {
+  .tm-cadence-late { display: none; }
+}
+
+/* Two panels of the measurement chain, at an anchor and beside a survey, each over its row of the key. */
+.tm-anchors {
+  display               : grid;
+  grid-template-columns : repeat(2, minmax(0, 1fr));
+  gap                   : 1.6rem 2.2rem;
+}
+
+.vp-doc .tm-anchors .tr-plate { margin: 0; }
+
+.tm-anchors .tm-key { margin-top: 0.6rem; }
+
+/* The page's own paragraph spacing gives way to the key's, so each row reads as the strip's does. */
+.vp-doc .tm-anchors {
+  .tm-key-head { margin: 0; }
+
+  .tm-key-says {
+    margin      : 0.35rem 0 0;
+    line-height : 1.55;
+  }
+}
+
+.tm-key-mark svg.tm-pin {
+  width  : 18px;
+  height : 18px;
+  margin : 4px 6px 0;
+}
+
+@media (max-width: 640px) {
+  .tm-anchors { grid-template-columns: minmax(0, 1fr); }
+}
