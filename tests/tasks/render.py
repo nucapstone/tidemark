@@ -260,6 +260,24 @@ def test_the_checks_table_names_every_check_with_its_hint(
     assert all(cell.strip(" |*") for row in rows for cell in row.split(" | "))
 
 
+def test_the_fields_name_each_documented_record_beside_its_types(render: ModuleType):
+    """
+    Asserts the file the site reads names every record the records region
+    documents, each beside every field it declares and the type that region
+    gives it, so the table and the front page read one declaration.
+    """
+    written = from_json(render.fields())
+    records = render.documented()
+
+    assert list(written) == [model.__name__ for model in records]
+    assert all(
+        written[model.__name__].keys() == model.model_fields.keys() for model in records
+    )
+    assert all(
+        f"| `{name}` | {kind} |" in render.records() for name, kind in written["CoopsStation"].items()
+    )
+
+
 def test_the_graph_region_writes_the_steps_the_package_declares(
     data   : object,
     render : ModuleType
@@ -302,11 +320,13 @@ def test_the_label_table_names_every_label_in_the_order_declared(
     ]
 
 
-def test_the_regions_carry_the_graph_the_site_reads(render: ModuleType):
+def test_the_regions_carry_the_files_the_site_reads(render: ModuleType):
     """
-    Asserts the task writes the graph to the path the site imports it from,
-    so a typo in either one fails the suite rather than the site build.
+    Asserts the task writes the graph and the records' fields to the paths
+    the site imports them from, so a typo in either one fails the suite
+    rather than the site build.
     """
     pages = {region.name: region.page for region in render.regions()}
 
+    assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
     assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")

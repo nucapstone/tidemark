@@ -1,45 +1,69 @@
-import fs   from 'node:fs'
-import path from 'node:path'
-
 import { describe, expect, it } from 'vitest'
 
-import { frontPage, withFrontPage } from '../../lib/config/front-page.ts'
-import { pagesDir }                 from '../../lib/shared/paths.ts'
-import { PAGES, pageFile }          from '../common/pages.ts'
+import { frontPage, withFrontPage }    from '../../lib/config/front-page.ts'
+import { FRONT_KEY, type Front }       from '../../lib/shared/content-schemas.ts'
+import { projectFacts }                from '../../lib/shared/manifest.ts'
+import { sectionPage }                 from '../../lib/shared/routes.ts'
+import { test }                        from '../common/checkout.ts'
+import { PAGES, markdownOf, pageFile } from '../common/pages.ts'
+import { renderer }                    from '../common/renderer.ts'
 
-interface Linked { link: string, linkText?: string }
+interface Linked { link: string }
 
-const { features, hero, layout } = frontPage() as {
-  features : Linked[]
-  hero     : { actions: Linked[] }
-  layout   : string
-}
+const front                          = frontPage(import.meta.url)
+const { hero, layout }               = front as { hero: { actions: Linked[] }, layout: string }
+const { address, authors, commands } = front[FRONT_KEY] as Front
 
-const titled = (link: string): string =>
-  fs.readFileSync(path.join(pagesDir(import.meta.url), `${link}.md`), 'utf8')
-    .split('\n')[0]!
-    .replace(/^#\s*/u, '')
+const added = (relativePath: string, frontmatter: Record<string, unknown> = {}) =>
+  withFrontPage({ frontmatter, relativePath }, import.meta.url)
 
 describe('withFrontPage', () => {
   it('gives the front page the home layout, keeping what the page itself set', () => {
-    const page = withFrontPage({ frontmatter: { title: 'Tidemark' }, relativePath: 'index.md' })
+    const page = added('index.md', { title: 'Tidemark' })
     expect(page?.frontmatter).toMatchObject({ layout: 'home', title: 'Tidemark' })
     expect(layout).toBe('home')
   })
 
   it('leaves every other page as it was written', () => {
-    expect(withFrontPage({ frontmatter: {}, relativePath: 'sources/index.md' })).toBeUndefined()
+    expect(added('sources/index.md')).toBeUndefined()
   })
 })
 
 describe('the front page', () => {
   // The build checks a link written in Markdown and never one the configuration sets.
-  it.each([...hero.actions, ...features])('links $link to a page that exists', ({ link }) => {
+  it.each(hero.actions)('links $link to a page that exists', ({ link }) => {
     expect(PAGES).toContain(pageFile(link))
   })
 
-  // Renaming a page and leaving the card that opens it is how the two drift apart.
-  it.each(features)('names $link by the heading that page opens on', ({ link, linkText }) => {
-    expect(linkText).toBe(titled(link))
+  it('carries no cards of its own, so the strip’s key runs straight into the reading order', () => {
+    expect(front).not.toHaveProperty('features')
+  })
+})
+
+describe('what the front page’s sections read from the repository', () => {
+  const facts = projectFacts(import.meta.url)
+
+  it('names the authors the manifest names, in its order', () => {
+    expect(authors).toStrictEqual(facts.authors)
+  })
+
+  it('stamps the address the site publishes at, without its scheme or its closing slash', () => {
+    expect(address).toBe(new URL(facts.homepage).host)
+    expect(address).not.toMatch(/[:/]/u)
+  })
+
+  it('opens the Reproduce section on the first commands its setup page gives', async () => {
+    const tokens = (await renderer()).parse(markdownOf(sectionPage('reproduce', 'clone')), {})
+    const fenced = tokens.find(token => token.type === 'fence')!
+    expect(commands).toStrictEqual(fenced.content.trimEnd().split('\n'))
+  })
+
+  test('stops where a setup page gives no commands to open on', ({ checkout }) => {
+    const { metaUrl } = checkout({
+      'docs/pages/reproduce/clone.md' : '# From a Fresh Clone\n\nNo commands here.\n',
+      'pyproject.toml'                : '[project]\nauthors = [{ name = "A" }]\ndescription = "d"\n'
+                                      + '[project.urls]\nHomepage = "https://example.org/"\n'
+    })
+    expect(() => frontPage(metaUrl)).toThrow('carries no fenced block')
   })
 })

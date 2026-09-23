@@ -1,39 +1,49 @@
+import fs   from 'node:fs'
+import path from 'node:path'
+
 import type { PageData } from 'vitepress'
 
-import { pageRoute }   from '../shared/routes.ts'
-import { ALL_SOURCES } from './sources.ts'
+import { FRONT_KEY, type Front }  from '../shared/content-schemas.ts'
+import { FRONT_PAGE }             from '../shared/constants.ts'
+import { projectFacts }           from '../shared/manifest.ts'
+import { pagesDir }               from '../shared/paths.ts'
+import { requireString }          from '../shared/require-string.ts'
+import { pageRoute, sectionPage } from '../shared/routes.ts'
 
-const FRONT_PAGE = 'index.md'
+/**
+ * The first fenced block a page carries, which is where a setup page states
+ * its first commands.
+ */
+const FENCED = /^```\w*\n(.*?)^```/msu
 
-export function frontPage(): PageData['frontmatter'] {
+/**
+ * Reads the first commands a page gives, one per line of its first fenced
+ * block.
+ */
+function commandsIn(file: string): string[] {
+  const [, fenced] = FENCED.exec(fs.readFileSync(file, 'utf8')) ?? []
+  return requireString(fenced, `${file} carries no fenced block`).split('\n').filter(Boolean)
+}
+
+/**
+ * The front page's frontmatter, meaning the default theme's home layout and its
+ * hero, and what the page's own sections read from the repository.
+ *
+ * Args:
+ *   metaUrl: Where the configuration sits, from which the manifest and the
+ *     pages are found.
+ */
+export function frontPage(metaUrl: string): PageData['frontmatter'] {
+  const { authors, homepage } = projectFacts(metaUrl)
+  const front: Front          = {
+    address  : new URL(homepage).host,
+    authors  : authors,
+    commands : commandsIn(path.join(pagesDir(metaUrl), sectionPage('reproduce', 'clone')))
+  }
+
   return {
-    layout: 'home',
-
-    features: [
-      {
-        details  : 'A low-cost gauge measures the distance from its sensor down to the water, '
-                 + 'which says nothing about flooding until a crew has surveyed how high that '
-                 + 'sensor sits.',
-        link     : pageRoute('background', 'network'),
-        linkText : 'The Unsurveyed Gauge',
-        title    : 'A Gauge Waits on a Survey'
-      },
-      {
-        details  : 'SWOT measures sea level near the coast from orbit, so each pass over a gauge '
-                 + 'is a second reading of the same water surface.',
-        link     : pageRoute('sources', 'stations'),
-        linkText : 'Inside the Station Catalog',
-        title    : 'A Satellite Passes Overhead'
-      },
-      {
-        details  : 'Tidemark compares the two readings across Maine’s gauge network to find '
-                 + 'out whether enough passes can set a sensor’s elevation as well as a '
-                 + 'survey does.',
-        link     : pageRoute('related-work', ALL_SOURCES),
-        linkText : 'The Four Error Sources',
-        title    : 'Enough Passes Could Replace the Visit'
-      }
-    ],
+    [FRONT_KEY] : front,
+    layout      : 'home',
 
     hero: {
       tagline : 'Satellite altimetry against Maine’s tide gauges.',
@@ -45,10 +55,19 @@ export function frontPage(): PageData['frontmatter'] {
   }
 }
 
+/**
+ * Gives the front page its layout, its hero, and what its sections read, and
+ * leaves every other page as it was written.
+ *
+ * Args:
+ *   page    : The page VitePress is about to render.
+ *   metaUrl : Where the configuration sits.
+ */
 export function withFrontPage(
-  page: Pick<PageData, 'frontmatter' | 'relativePath'>
+  page    : Pick<PageData, 'frontmatter' | 'relativePath'>,
+  metaUrl : string
 ): Partial<PageData> | undefined {
   return page.relativePath === FRONT_PAGE
-    ? { frontmatter: { ...page.frontmatter, ...frontPage() } }
+    ? { frontmatter: { ...page.frontmatter, ...frontPage(metaUrl) } }
     : undefined
 }

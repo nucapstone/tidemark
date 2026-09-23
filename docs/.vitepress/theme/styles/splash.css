@@ -42,17 +42,6 @@
   justify-content: center;
 }
 
-.VPFeature .title { text-wrap: balance; }
-
-.VPFeature .details { text-wrap: pretty; }
-
-/* The default theme lays the link out as a row, which strands the arrow at the far edge
-   once the words wrap, so it runs inline and follows the last word. */
-.VPFeature .link-text-value {
-  display   : block;
-  text-wrap : balance;
-}
-
 /* The strip lays the page's ground over the water behind it, which eases out above the plate
    rather than stopping at its edge. */
 .tm-strip {
@@ -129,4 +118,399 @@
   line-height : 1.55;
   color       : var(--vp-c-text-2);
   text-wrap   : pretty;
+}
+
+/* The reading order stands each section on a tide staff read upward from its datum, beside a plate
+   showing whichever one a reader reaches for. */
+.tm-reading {
+  display               : grid;
+  grid-template-columns : minmax(0, 1fr) minmax(0, 22rem);
+  gap                   : 2rem 3.5rem;
+  align-items           : center;
+  margin-top            : 1.5rem;
+}
+
+.tm-reading-staff {
+  position       : relative;
+  display        : flex;
+  flex-direction : column;
+}
+
+.tm-reading-ladder,
+.tm-reading-water {
+  position       : absolute;
+  left           : 0;
+  overflow       : visible;
+  pointer-events : none;
+}
+
+.tm-reading-ladder {
+  top    : 0;
+  width  : 100%;
+  height : 100%;
+}
+
+.tm-reading-body { fill: color-mix(in srgb, var(--tr-trace) 10%, transparent); }
+
+.tm-reading-line {
+  fill            : none;
+  stroke          : var(--tr-trace);
+  stroke-width    : 2;
+  stroke-linejoin : round;
+}
+
+.tm-reading-under {
+  fill           : none;
+  stroke         : var(--tr-trace);
+  stroke-width   : 1;
+  stroke-opacity : 0.28;
+}
+
+.vp-doc .tm-reading-rungs {
+  display        : flex;
+  flex-direction : column-reverse;
+  margin         : 0;
+  padding        : 0;
+  list-style     : none;
+}
+
+.vp-doc .tm-reading-row {
+  position : relative;
+  margin   : 0;
+  padding  : 10px 12px 12px 58px;
+}
+
+.vp-doc .tm-reading-rung {
+  display         : flex;
+  flex-direction  : column;
+  gap             : 3px;
+  color           : var(--vp-c-text-1);
+  font-weight     : 400;
+  text-decoration : none;
+
+  .tm-caps { color: var(--vp-c-text-2); }
+
+  &:focus-visible {
+    outline        : 2px solid var(--vp-c-brand-1);
+    outline-offset : 4px;
+    border-radius  : 3px;
+  }
+}
+
+.vp-doc .tm-reading-on .tm-caps { color: var(--vp-c-brand-1); }
+
+.tm-reading-asks {
+  font      : italic 400 15px/1.45 var(--vp-font-family-base);
+  text-wrap : pretty;
+}
+
+.tm-reading-opens {
+  font-size   : 14px;
+  font-weight : 500;
+  color       : var(--vp-c-brand-1);
+
+  &::after { content: ' →' / ''; }
+}
+
+.vp-doc .tm-reading-datum {
+  margin  : 0;
+  padding : 12px 0 0 58px;
+}
+
+/* The plate is the container its thumbnail's type is sized against, so a record and a terminal
+   keep their proportions at every width the plate takes. */
+.tm-reading-plate {
+  container-type : inline-size;
+  display        : flex;
+  flex-direction : column;
+  gap            : 14px;
+}
+
+.tm-reading-sketch,
+.tm-reading-record,
+.tm-reading-terminal {
+  box-sizing    : border-box;
+  aspect-ratio  : 3 / 2;
+  border        : var(--tm-hairline);
+  border-radius : 8px;
+  overflow      : hidden;
+  background    : var(--tr-ground);
+}
+
+.tm-reading-sketch {
+  pointer-events: none;
+
+  svg {
+    display : block;
+    width   : 100%;
+    height  : 100%;
+  }
+}
+
+.vp-doc .tm-reading-sketch .tr-plate {
+  margin        : 0;
+  border        : 0;
+  border-radius : 0;
+}
+
+.tm-reading-methods { background: var(--vp-c-bg-soft); }
+
+.tm-reading-record {
+  display         : flex;
+  flex-direction  : column;
+  justify-content : center;
+  gap             : 3.5cqi;
+  padding         : 5cqi 8cqi;
+  font-family     : var(--vp-font-family-mono);
+  background      : var(--vp-c-bg-soft);
+
+  b {
+    font-weight : 500;
+    font-size   : clamp(0.6rem, 4.8cqi, 1.05rem);
+    color       : var(--vp-c-text-1);
+  }
+
+  dl {
+    display               : grid;
+    grid-template-columns : auto minmax(0, 1fr);
+    gap                   : 1.6cqi 6cqi;
+    margin                : 0;
+    padding-top           : 2.5cqi;
+    border-top            : var(--tm-hairline);
+    font-size             : clamp(0.55rem, 4cqi, 0.92rem);
+    line-height           : 1.3;
+  }
+
+  dt { color: var(--vp-c-brand-2); }
+
+  dd {
+    margin : 0;
+    color  : var(--vp-c-text-3);
+  }
+}
+
+/* The terminal sits in the night step of the brand on the light ground and sinks below the dark one. */
+:root {
+  --tm-terminal     : var(--tm-toronto-night);
+  --tm-terminal-dim : var(--tm-toronto-pale);
+}
+
+.dark { --tm-terminal: var(--tm-dark-sink); }
+
+.tm-reading-terminal {
+  display         : flex;
+  flex-direction  : column;
+  justify-content : center;
+  gap             : 1.5cqi;
+  padding         : 6cqi 7cqi;
+  background      : var(--tm-terminal);
+  color           : var(--tm-ground);
+  font            : 400 clamp(0.55rem, 3.6cqi, 0.9rem)/1.5 var(--vp-font-family-mono);
+
+  div {
+    overflow      : hidden;
+    white-space   : nowrap;
+    text-overflow : ellipsis;
+  }
+
+  span { color: var(--tm-terminal-dim); }
+}
+
+.vp-doc .tm-reading-today {
+  display        : flex;
+  flex-direction : column;
+  gap            : 2px;
+  margin         : 0;
+  padding-top    : 8px;
+  border-top     : var(--tm-hairline);
+  font-size      : 0.92rem;
+  line-height    : 1.5;
+  color          : var(--vp-c-text-2);
+  text-wrap      : pretty;
+}
+
+/* A phone sets the plate aside, since the rungs already carry every question and link. */
+@media (max-width: 760px) {
+  .tm-reading { grid-template-columns: minmax(0, 1fr); }
+
+  .tm-reading-plate { display: none; }
+
+  .vp-doc :is(.tm-reading-row, .tm-reading-datum) { padding-left: 44px; }
+}
+
+/* Each input the comparison reads is a card wearing the marks the drawings give it and a stamp for
+   how the project reaches it, with the two readings the sum adds set wider. */
+.vp-doc .tm-inputs-cards {
+  display               : grid;
+  grid-template-columns : repeat(6, minmax(0, 1fr));
+  gap                   : 16px;
+  margin                : 1.5rem 0 0;
+  padding               : 0;
+  list-style            : none;
+}
+
+.vp-doc .tm-input {
+  display        : flex;
+  flex-direction : column;
+  grid-column    : span 2;
+  min-width      : 0;
+  margin         : 0;
+  padding        : 24px;
+  border-radius  : 12px;
+  background     : var(--vp-c-bg-soft);
+}
+
+.vp-doc .tm-input-adds { grid-column: span 3; }
+
+.vp-doc .tm-input-head {
+  display     : flex;
+  align-items : center;
+  gap         : 12px;
+  min-height  : 32px;
+  margin      : 0;
+}
+
+.tm-input-marks {
+  display : flex;
+  flex    : none;
+  gap     : 4px;
+
+  svg.tm-pin {
+    width  : 18px;
+    height : 18px;
+  }
+
+  svg.tm-pin:only-child { margin-inline: 6px; }
+}
+
+.tm-input-title {
+  font  : 400 16px/24px var(--tm-font-display);
+  color : var(--vp-c-text-1);
+}
+
+.vp-doc .tm-input-says {
+  flex-grow   : 1;
+  margin      : 8px 0 16px;
+  font-size   : 14px;
+  font-weight : 500;
+  line-height : 24px;
+  color       : var(--vp-c-text-2);
+}
+
+.vp-doc .tm-input-stamps {
+  display   : flex;
+  flex-wrap : wrap;
+  gap       : 6px;
+  margin    : 0;
+}
+
+.tm-stamp {
+  font           : 500 10.5px/1 var(--vp-font-family-mono);
+  letter-spacing : 0.14em;
+  text-transform : uppercase;
+  color          : var(--tm-said);
+  border         : 1.5px solid currentColor;
+  border-radius  : 3px;
+  padding        : 5px 7px 4px;
+}
+
+@media (max-width: 959px) {
+  .vp-doc .tm-inputs-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .vp-doc :is(.tm-input, .tm-input-adds) { grid-column: auto; }
+
+  .vp-doc .tm-input:last-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 639px) {
+  .vp-doc .tm-inputs-cards { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The team is stamped on a survey benchmark disk in the sand's tones, the authors in the brand's. */
+:root {
+  --tm-disk-face  : var(--tm-cashmere);
+  --tm-disk-inner : color-mix(in srgb, var(--tm-cashmere) 52%, var(--tm-ground-lift));
+  --tm-disk-names : var(--tm-toronto-deep);
+  --tm-disk-stamp : color-mix(in srgb, var(--tm-cashmere-ink) 78%, var(--tm-dark));
+}
+
+.dark {
+  --tm-disk-face  : color-mix(in srgb, var(--tm-cashmere) 34%, var(--tm-dark-lift));
+  --tm-disk-inner : color-mix(in srgb, var(--tm-cashmere) 16%, var(--tm-dark-lift));
+  --tm-disk-names : var(--tm-toronto-pale);
+  --tm-disk-stamp : var(--tm-cashmere);
+}
+
+.tm-team {
+  display               : grid;
+  grid-template-columns : 320px minmax(0, 1fr);
+  gap                   : 24px 56px;
+  align-items           : center;
+  margin-top            : 1.5rem;
+}
+
+.tm-team-disk svg {
+  display   : block;
+  width     : 100%;
+  max-width : 320px;
+  height    : auto;
+}
+
+.tm-team-words { max-width: 46rem; }
+
+.vp-doc .tm-team-words > p { margin: 0; }
+
+.tm-disk-face {
+  fill         : var(--tm-disk-face);
+  stroke       : var(--tm-disk-stamp);
+  stroke-width : 1.5;
+}
+
+.tm-disk-lip {
+  fill           : none;
+  stroke         : var(--tm-disk-stamp);
+  stroke-width   : 0.75;
+  stroke-opacity : 0.6;
+}
+
+.tm-disk-inner {
+  fill         : var(--tm-disk-inner);
+  stroke       : var(--tm-disk-stamp);
+  stroke-width : 1;
+}
+
+.tm-disk-rim {
+  font           : 500 10.5px var(--vp-font-family-mono);
+  letter-spacing : 0.16em;
+  fill           : var(--tm-disk-stamp);
+}
+
+.tm-disk-authors { fill: var(--tm-disk-names); }
+
+.tm-disk-dot { fill: var(--tm-disk-stamp); }
+
+.tm-disk-cross {
+  fill         : none;
+  stroke       : var(--tm-disk-stamp);
+  stroke-width : 1.5;
+}
+
+/* The wordmark's own file names its letters and its monogram, which the disk stamps in its two tones. */
+.tm-disk-mark .w { fill: var(--tm-disk-stamp); }
+
+.tm-disk-mark .m { fill: var(--tm-disk-names); }
+
+.tm-disk-address {
+  font           : 500 8px var(--vp-font-family-mono);
+  letter-spacing : 0.2em;
+  fill           : var(--tm-disk-stamp);
+  text-anchor    : middle;
+}
+
+@media (max-width: 767px) {
+  .tm-team {
+    grid-template-columns : minmax(0, 1fr);
+    justify-items         : center;
+    text-align            : center;
+  }
 }

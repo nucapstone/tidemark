@@ -12,29 +12,12 @@ The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite m
 
 ## Reading Order
 
-Each section answers one kind of question, and the table names the page that opens it.
-
-| **Section** | **What It Answers** | **Start With** |
-|---|---|---|
-| [Background](background/index.md) | *Why a gauge's reading is unusable until its sensor has been surveyed, and what a satellite could change* | [The Unsurveyed Gauge](background/network.md) |
-| [Sources](sources/index.md) | *Which service publishes an input the comparison reads, and what that service leaves unanswered* | [Inside the Station Catalog](sources/stations.md) |
-| [Related Work](related-work/index.md) | *How other teams have measured and worked around each place an error can enter the comparison* | [The Four Error Sources](related-work/errors.md) |
-| [Methods](methods/index.md) | *How the comparison is computed, and why each part of it is built the way it is* | [The Analysis Graph](methods/graph.md) |
-| [Reference](reference/index.md) | *What each service's response carries, field by field* | [The Service Records](reference/records.md) |
-| [Reproduce](reproduce/index.md) | *How to get from an empty directory to a machine ready to fetch the data* | [From a Fresh Clone](reproduce/clone.md) |
+Each section answers one kind of question and opens on the page named with it.
 
 ## The Data
-
-| **Source** | **What It Provides** | **Access** |
-|---|---|---|
-| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | *Water surface heights along each pass over the Gulf of Maine* | Free Earthdata account |
-| [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | *Water level records from Maine's low-cost tide gauges* | Public [ERDDAP](https://data.neracoos.org/erddap/) |
-| The station catalog | *Where each gauge sits, which kind of sensor measures the water there, and which of them have a surveyed elevation* | Shipped in the package |
-| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | *Water levels with established datums at every Maine station NOAA still operates, and at Wells, which it removed in 2022* | Public API |
-| The stakeholder | *Each sensor's surveyed elevation, and any series from before a gauge joined the ERDDAP* | Shared by hand |
 
 [Inside the Station Catalog](sources/stations.md) names the service behind each of its columns, and [Gauges and Gaps](sources/coverage.md) sets out which gauges reach it and what the table still leaves empty.
 
 ## The Team
 
-*Tidemark* is the work of Kaylee Faherty, Emma Morse, and James Parkington, advised by Professor Bogden at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), with a researcher in the Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/) as the stakeholder.
+Advised by Professor Bogden at Northeastern University's [Roux Institute](https://roux.northeastern.edu/). The [Gulf of Maine Research Institute](https://gmri.org/) runs the low-cost gauge network with NERACOOS, and its Coastal Dynamics Lab holds the surveyed sensor elevations and shares them as the project's stakeholder.

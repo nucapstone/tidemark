@@ -13,14 +13,29 @@ export interface Entry {
   source?: { said: string, url: string }
 }
 
+/**
+ * What the front page's own sections read from the repository as the site
+ * builds, meaning the address the site publishes at, the authors, and the
+ * commands the Reproduce section opens on, which the configuration sets on the
+ * page's frontmatter under `FRONT_KEY`.
+ */
+export interface Front {
+  address  : string
+  authors  : readonly string[]
+  commands : readonly string[]
+}
+
 export type Opening = (typeof OPENINGS)[number]
 
 /**
- * Which drawing sits inside a page, at the end of the section headed `after`.
+ * Which drawing sits inside a page, at the end of the section headed `after`,
+ * or around that section's own words where it `wraps` them, so the drawing
+ * lays those words out beside itself.
  */
 export interface Placement {
-  after : string
-  draw  : Opening
+  after  : string
+  draw   : Opening
+  wraps? : boolean
 }
 
 /**
@@ -36,4 +51,7 @@ export interface Source {
   title  : string
 }
 
-export const OPENINGS = ['two-ways', 'identity', 'coast', 'graph', 'sources'] as const
+export const FRONT_KEY = 'front'
+export const OPENINGS  = [
+  'two-ways', 'identity', 'coast', 'graph', 'sources', 'reading-order', 'inputs', 'team', 'cadence', 'anchors'
+] as const

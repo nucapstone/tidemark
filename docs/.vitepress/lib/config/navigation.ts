@@ -5,8 +5,10 @@ import { type DefaultTheme, createMarkdownRenderer, disposeMdItInstance } from '
 import { contentPages }           from '../shared/content-page.ts'
 import { FOCUSES }                from '../shared/paint.ts'
 import { SECTIONS, type Section } from '../shared/registries.ts'
-import { sectionRoute }           from '../shared/routes.ts'
+import { OVERVIEW, sectionRoute } from '../shared/routes.ts'
 import { ALL_SOURCES }            from './sources.ts'
+
+type Named = Pick<Section, 'label' | 'slug'>
 
 /**
  * The pages a section leads with, for a section whose reading order is a fact
@@ -19,9 +21,8 @@ const LEADING: Partial<Record<Section['slug'], readonly string[]>> = {
   'related-work' : [ALL_SOURCES, ...FOCUSES],
   sources        : ['stations', 'coverage']
 }
-const OVERVIEW_LABEL = 'Overview'
 
-export function buildNav(sections: readonly Section[] = SECTIONS): DefaultTheme.NavItem[] {
+export function buildNav(sections: readonly Named[] = SECTIONS): DefaultTheme.NavItem[] {
   return sections.map(({ label, slug }) =>
     ({ activeMatch: `^${sectionRoute(slug)}`, link: sectionRoute(slug), text: label }))
 }
@@ -38,7 +39,7 @@ export function buildNav(sections: readonly Section[] = SECTIONS): DefaultTheme.
  */
 export async function buildSidebar(
   srcDir   : string,
-  sections : readonly Section[] = SECTIONS
+  sections : readonly Named[] = SECTIONS
 ): Promise<DefaultTheme.SidebarMulti> {
   const md = await createMarkdownRenderer(srcDir)
   try {
@@ -47,7 +48,7 @@ export async function buildSidebar(
       items : [{
         text  : label,
         items : [
-          { link: '/', text: OVERVIEW_LABEL },
+          OVERVIEW,
           ...contentPages(path.join(srcDir, slug), md, LEADING[slug])
             .map(page => ({ link: page.slug, text: page.title }))
         ]

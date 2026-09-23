@@ -15,8 +15,9 @@ that no other record extends, the checks `mise doctor project` runs
 from the `[doctor.checks]` tables of `.mise/config.toml`, and the
 label table `.github/CONTRIBUTING.md` carries from the registry at
 `.github/labels.toml`. The files written whole are the palette from
-`Palette.shipped()`, the gauge positions from the catalog, and the analysis
-graph the site draws from `Graph.shape`.
+`Palette.shipped()`, the gauge positions from the catalog, the analysis
+graph the site draws from `Graph.shape`, and the fields of those same
+service records, which the front page sets out as a thumbnail.
 """
 
 from collections.abc import Callable, Iterable, Sequence
@@ -191,6 +192,36 @@ def checks() -> str:
     )
 
 
+def documented() -> list[type[BaseModel]]:
+    """
+    Returns every service record the site documents, which is each record in
+    `tidemark.gauges.schemas` that carries fields and that no other record
+    extends.
+    """
+    return [
+        model
+        for _, model in getmembers(schemas, isclass)
+        if issubclass(model, BaseModel)
+        and model.__module__ == schemas.__name__
+        and model.model_fields
+        and not model.__subclasses__()
+    ]
+
+
+def fields() -> str:
+    """
+    Returns every documented service record as the JSON the site reads,
+    naming each of its fields beside the type it holds.
+    """
+    held = {model.__name__: properties(model) for model in documented()}
+    return as_json(
+        value = {
+            record: {name: kind(schema) for name, schema in declared.items()}
+            for record, declared in held.items()
+        }
+    )
+
+
 def graph() -> str:
     """
     Returns the analysis graph as the JSON the site draws it from, holding
@@ -272,6 +303,14 @@ def positions() -> str:
     )
 
 
+def properties(model: type[BaseModel]) -> dict[str, dict]:
+    """
+    Returns the JSON Schema of each field `model` declares, under the name
+    the package gives it.
+    """
+    return model.model_json_schema(by_alias=False)["properties"]
+
+
 def read(path: Path) -> str:
     """
     Returns the text of the file at `path`.
@@ -285,14 +324,6 @@ def records() -> str:
     its opening sentence taken from the record's docstring, and its table
     naming each field, the type it holds, and what it means.
     """
-    documented = [
-        model
-        for _, model in getmembers(schemas, isclass)
-        if issubclass(model, BaseModel)
-        and model.__module__ == schemas.__name__
-        and model.model_fields
-        and not model.__subclasses__()
-    ]
     return "\n\n".join(
         "\n\n".join(
             [
@@ -302,14 +333,12 @@ def records() -> str:
                     headers = ["Field", "Holds", "Meaning"],
                     rows    = [
                         [f"`{name}`", kind(schema), f"*{cell(schema['description'])}*"]
-                        for name, schema in model.model_json_schema(by_alias=False)[
-                            "properties"
-                        ].items()
+                        for name, schema in properties(model).items()
                     ]
                 )
             ]
         )
-        for model in documented
+        for model in documented()
     )
 
 
@@ -357,6 +386,11 @@ def regions() -> list[Region]:
     and the function that renders it.
     """
     return [
+        Document(
+            name     = "fields",
+            page     = Path("docs/.vitepress/lib/shared/records.json"),
+            rendered = fields
+        ),
         Document(
             name     = "graph",
             page     = Path("docs/.vitepress/lib/shared/graph.json"),

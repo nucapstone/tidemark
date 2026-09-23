@@ -1,0 +1,219 @@
+// @vitest-environment happy-dom
+import { type VueWrapper, mount } from '@vue/test-utils'
+import { describe, expect, vi }   from 'vitest'
+import { nextTick }               from 'vue'
+
+const site = vi.hoisted((): Site => ({ frontmatter: {}, sidebar: {} }))
+
+/**
+ * VitePress resolves this against the site's own base only inside a build, and
+ * hands a component the page's data only inside a running site.
+ */
+vi.mock('vitepress', async original => ({
+  ...await original<object>(),
+  useData  : () => ({
+    frontmatter : { value: site.frontmatter },
+    theme       : { value: { sidebar: site.sidebar } }
+  }),
+  withBase : (path: string) => `/under${path}`
+}))
+
+import { FRONT_KEY, type Front } from '../../lib/shared/content-schemas.ts'
+import { SECTIONS }              from '../../lib/shared/registries.ts'
+import { openerOf }              from '../../lib/shared/routes.ts'
+import { RISE }                  from '../../lib/shared/front-schemas.ts'
+import { ReadingOrder }          from '../../theme/components/reading-order.ts'
+import { type Site, built }      from '../common/front.ts'
+import { asking, test }          from '../common/mounting.ts'
+
+Object.assign(site, await built())
+
+/**
+ * Where the page lays each part of the staff out, since happy-dom lays out
+ * nothing. The rungs stand a hundred apart and read upward, so the first row
+ * sits lowest, and the datum stands under all of them.
+ */
+const FLOOR = 600
+
+/**
+ * The staff mounted on a page that lays it out, with each frame it requests
+ * held back until `tick` runs it at a moment the test names.
+ */
+function staffed(): { staff: VueWrapper, tick: (now: number) => void, top: () => number } {
+  let next: FrameRequestCallback | undefined
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => {
+    next = run
+    return 1
+  })
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function laid(this: HTMLElement) {
+    if (this.classList.contains('tm-reading-datum')) return FLOOR
+    if (!this.classList.contains('tm-reading-row')) return 10
+    return FLOOR - 100 * ([...this.parentElement!.children].indexOf(this) + 1)
+  })
+  const staff = mount(ReadingOrder, { attachTo: document.body })
+  return {
+    staff : staff,
+    tick  : now => { const run = next; next = undefined; run?.(now) },
+    top   : () => Number(staff.get<SVGSVGElement>('.tm-reading-water').element.style.top.replace('px', ''))
+  }
+}
+
+const rowTop = (index: number): number => FLOOR - 100 * (index + 1)
+
+describe('the reading order', () => {
+  test('stands one rung per section in reading order, each linking the page that section opens on', () => {
+    const { staff } = staffed()
+    const rungs     = staff.findAll('.tm-reading-rung')
+    expect(rungs.map(rung => rung.attributes('href')))
+      .toStrictEqual(SECTIONS.map(section => `/under${openerOf(site.sidebar, section.slug).link}`))
+    expect(rungs[0]!.text()).toBe(
+      `01 · Background${SECTIONS[0].asks}${openerOf(site.sidebar, 'background').title}`
+    )
+  })
+
+  test('shows every question and every opening page at rest, without a reader reaching for one', () => {
+    const { staff } = staffed()
+    for (const section of SECTIONS) {
+      expect(staff.text()).toContain(section.asks)
+      expect(staff.text()).toContain(openerOf(site.sidebar, section.slug).title)
+    }
+  })
+
+})
+
+describe('reaching for a rung', () => {
+  test.for(SECTIONS.map((section, index) => ({ index, section })))(
+    'sets the plate for $section.label to what it holds today, never restating its rung',
+    async ({ index, section }) => {
+      const { staff } = staffed()
+      await staff.findAll('.tm-reading-rung')[index]!.trigger('mouseenter')
+      const plate = staff.get('.tm-reading-plate')
+      expect(plate.get('.tm-reading-today').text()).toBe(`Today${section.today}`)
+      expect(plate.text()).not.toContain(section.asks)
+      expect(staff.findAll('.tm-reading-on .tm-caps').map(on => on.text()))
+        .toStrictEqual([`${String(index + 1).padStart(2, '0')} · ${section.label}`])
+    }
+  )
+
+})
+
+describe('the plate beside the staff', () => {
+  test.for([
+    { cut: 'background',   index: 0, mark: '.tr-trace' },
+    { cut: 'sources',      index: 1, mark: '.tm-pin'   },
+    { cut: 'related-work', index: 2, mark: '.tr-pip'   }
+  ])('cuts the drawing $cut opens on into the plate, with ids of its own', async ({ cut, index, mark }) => {
+    const { staff } = staffed()
+    await staff.findAll('.tm-reading-rung')[index]!.trigger('focus')
+    const sketch = staff.get(`.tm-reading-${cut}`)
+    const ids    = [...sketch.html().matchAll(/\bid="([^"]+)"/gu)].map(([, id]) => id!)
+    expect(sketch.findAll(mark).length).toBeGreaterThan(0)
+    expect(sketch.attributes('inert')).toBeDefined()
+    expect(ids.filter(id => !id.endsWith('-reading'))).toStrictEqual([])
+  })
+
+  test('loads the analysis graph for the Methods plate only once a reader reaches it', async () => {
+    const { staff } = staffed()
+    await staff.findAll('.tm-reading-rung')[3]!.trigger('mouseenter')
+    await vi.dynamicImportSettled()
+    await nextTick()
+    expect(staff.get('.tm-reading-methods').html()).toContain('tm-dag-step')
+  })
+
+  test('sets the Reference plate as the record its section opens on, field by field', async () => {
+    const { staff } = staffed()
+    await staff.findAll('.tm-reading-rung')[4]!.trigger('mouseenter')
+    expect(staff.get('.tm-reading-record b').text()).toBe('CoopsStation')
+    expect(staff.findAll('.tm-reading-record dt').map(field => field.text()))
+      .toStrictEqual(['identifier', 'latitude', 'longitude', 'name', 'retired'])
+  })
+
+  test('sets the Reproduce plate as the commands its setup page opens on', async () => {
+    const { staff } = staffed()
+    await staff.findAll('.tm-reading-rung')[5]!.trigger('mouseenter')
+    expect(staff.findAll('.tm-reading-terminal > div').map(line => line.text()))
+      .toStrictEqual((site.frontmatter[FRONT_KEY] as Front).commands.map(command => `$ ${command}`))
+  })
+})
+
+describe('the water behind the rungs', () => {
+  test('stands at the first rung’s top edge once the staff is laid out', () => {
+    const { top } = staffed()
+    expect(top()).toBe(rowTop(0) - RISE.head)
+  })
+
+  test('jumps straight to a rung a reader reaches for while reduced motion is on', async () => {
+    await asking('reduce')
+    const { staff, top } = staffed()
+    await staff.findAll('.tm-reading-rung')[4]!.trigger('focus')
+    expect(top()).toBe(rowTop(4) - RISE.head)
+  })
+
+  test('rises to the rung from rest, runs past it, and settles there', async () => {
+    const { staff, tick, top } = staffed()
+    await staff.findAll('.tm-reading-rung')[4]!.trigger('mouseenter')
+    const heights = Array.from({ length: 120 }, (_, frame) => {
+      tick(frame * 1000 / 60)
+      return top()
+    })
+    const [from, to] = [rowTop(0) - RISE.head, rowTop(4) - RISE.head]
+    expect(heights[1]).toBe(from)
+    expect(Math.min(...heights)).toBeLessThan(to)
+    expect(Math.abs(heights.at(-1)! - to)).toBeLessThan(1)
+  })
+
+})
+
+describe('a staff the page lays out anew', () => {
+  /**
+   * The staff mounted where the page moves every row down `drop` once it lays
+   * the staff out again, with the observer the staff hands its resize to held
+   * so the test can run it.
+   */
+  function relaid(drop: number): { resized: () => void, top: () => number } {
+    let resized: (() => void) | undefined
+    vi.stubGlobal('ResizeObserver', vi.fn(function observer(run: () => void) {
+      resized = run
+      return { disconnect: vi.fn<() => void>(), observe: vi.fn<() => void>() }
+    }))
+    const { top } = staffed()
+    const laid    = vi.mocked(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop')!.get!)
+    const before  = laid.getMockImplementation()!
+    laid.mockImplementation(function moved(this: HTMLElement) { return before.call(this) + drop })
+    return { resized: () => resized!(), top }
+  }
+
+  test('stands the water at its rung again while the water is still', async () => {
+    await asking('reduce')
+    const { resized, top } = relaid(40)
+    resized()
+    expect(top()).toBe(rowTop(0) + 40 - RISE.head)
+  })
+
+  test('leaves the moving water to run on toward the rung where the page now lays it', () => {
+    const { resized, top } = relaid(40)
+    const was              = top()
+    resized()
+    expect(top()).toBe(was)
+  })
+})
+
+describe('the water’s layer and the staff’s ruling', () => {
+  test('draws the fill, the surface, and the faint line beneath it down to the datum', () => {
+    const { staff } = staffed()
+    const water     = staff.get('.tm-reading-water')
+    const drawn     = water.findAll('path').map(path => path.attributes('d')?.startsWith('M'))
+    expect(drawn).toStrictEqual([true, true, true])
+    expect(Number(water.attributes('height'))).toBe(FLOOR - rowTop(0) + RISE.head)
+  })
+
+  test('rules the staff from the datum up, with a rung beside each section’s name', async () => {
+    const { staff } = staffed()
+    await nextTick()
+    const ladder = staff.get('.tm-reading-ladder').html()
+    expect(ladder).toContain('tr-rail')
+    expect(ladder).toContain('tr-datum')
+    expect(staff.get('.tm-reading-ladder .tr-tick-top').attributes('d')?.match(/M/gu)?.length)
+      .toBeGreaterThanOrEqual(SECTIONS.length)
+  })
+})

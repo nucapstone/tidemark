@@ -13,3 +13,29 @@ it('reaches a page under its section, as a link on the site writes it', () => {
 it('names a page’s file the way VitePress gives a page its relative path, with no leading slash', () => {
   expect(routes.sectionPage('sources', 'stations')).toBe('sources/stations.md')
 })
+
+const TITLES: Readonly<Record<string, string>> = {
+  coverage : 'Gauges and Gaps',
+  stations : 'Inside the Station Catalog'
+}
+
+/**
+ * A sidebar keyed as the configuration keys it, holding one section whose
+ * group lists `pages` after its overview.
+ */
+const sidebarOf = (...pages: readonly string[]) => {
+  const items = [routes.OVERVIEW, ...pages.map(page => ({ link: page, text: TITLES[page] }))]
+  return { '/sources/': { base: '/sources/', items: [{ items, text: 'Sources' }] } }
+}
+
+it.each([
+  { listed: ['stations', 'coverage'], opens: 'stations' },
+  { listed: ['coverage'],             opens: 'coverage' }
+])('opens a section on the first page its sidebar lists after the overview', ({ listed, opens }) => {
+  expect(routes.openerOf(sidebarOf(...listed), 'sources'))
+    .toStrictEqual({ link: `/sources/${opens}`, title: TITLES[opens] })
+})
+
+it('stops where a section’s sidebar lists nothing after its overview', () => {
+  expect(() => routes.openerOf(sidebarOf(), 'sources')).toThrow('lists no page after its overview')
+})

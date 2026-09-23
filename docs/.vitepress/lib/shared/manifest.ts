@@ -8,15 +8,26 @@ import { requireString } from './require-string.ts'
 
 interface Manifest {
   project?: {
+    authors?     : unknown
     description? : unknown
     urls?        : Record<string, unknown>
   }
 }
 
 export interface ProjectFacts {
+  authors     : readonly string[]
   base        : string
   description : string
   homepage    : string
+}
+
+/**
+ * The name of every author the manifest lists, which the citation is held to.
+ */
+function requireAuthors(value: unknown, file: string): string[] {
+  const listed = Array.isArray(value) ? value as { name?: unknown }[] : []
+  if (listed.length === 0) throw new Error(`no project.authors in ${file}`)
+  return listed.map(author => requireString(author.name, `an author in ${file} carries no name`))
 }
 
 // The base path and every address joined onto the homepage both depend on the closing slash.
@@ -33,8 +44,9 @@ function requireHomepage(value: unknown, file: string): string {
 export function projectFacts(metaUrl: string): ProjectFacts {
   const file        = path.join(repoRoot(metaUrl), 'pyproject.toml')
   const manifest    = parse(fs.readFileSync(file, 'utf8')) as Manifest
+  const authors     = requireAuthors(manifest.project?.authors, file)
   const description = requireString(manifest.project?.description, `no project.description in ${file}`)
   const homepage    = requireHomepage(manifest.project?.urls?.Homepage, file)
 
-  return { base: new URL(homepage).pathname, description, homepage }
+  return { authors, base: new URL(homepage).pathname, description, homepage }
 }

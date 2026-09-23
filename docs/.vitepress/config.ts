@@ -26,7 +26,7 @@ export default defineConfig({
   srcDir            : PAGES_DIR,
   title             : SITE_TITLE,
   transformHead     : ({ assets }) => fontPreloads(assets),
-  transformPageData : withPageData,
+  transformPageData : page => withPageData(page, import.meta.url),
   vite              : { plugins: [stylesheets()], publicDir: path.join(docs, 'public') },
   themeConfig       : {
     nav       : buildNav(),

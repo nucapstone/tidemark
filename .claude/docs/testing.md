@@ -91,6 +91,7 @@ The TypeScript under `docs/.vitepress/` has a suite of its own, because coverage
 | `tests/common/pages.ts` | The same helpers | Every page the site builds, listed through Node's own `fs.globSync`, with `markdownOf` reading a page's Markdown and `pageFile` naming the file a route is built from |
 | `tests/common/matchers.ts` | The same helpers | The `toBeHouseSentence` matcher, which `vitest.config.ts` registers through `setupFiles` |
 | `tests/common/measure.ts` | The same helpers | `spread`, how far apart the largest and the smallest of a set of values stand |
+| `tests/common/front.ts` | The same helpers | `built`, the front page's frontmatter and the site's sidebar as the configuration's own functions build them, which a test hands a component through a mocked `useData` |
 | The stylesheets plugin | The same configuration | Serves `virtual:tidemark-palette.css` and `virtual:tidemark-recorder.css` to the suite as it does to the build, so a test importing the theme resolves the stylesheets the theme imports |
 
 - The published total the README's badge reads still measures the package and the hooks alone, and pooling the site's coverage into it belongs to the frontend milestone
