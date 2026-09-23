@@ -99,7 +99,6 @@ describe('reaching for a rung', () => {
 
 describe('the plate beside the staff', () => {
   test.for([
-    { cut: 'background',   index: 0, mark: '.tr-trace' },
     { cut: 'sources',      index: 1, mark: '.tm-pin'   },
     { cut: 'related-work', index: 2, mark: '.tr-pip'   }
   ])('cuts the drawing $cut opens on into the plate, with ids of its own', async ({ cut, index, mark }) => {
@@ -110,6 +109,14 @@ describe('the plate beside the staff', () => {
     expect(sketch.findAll(mark).length).toBeGreaterThan(0)
     expect(sketch.attributes('inert')).toBeDefined()
     expect(ids.filter(id => !id.endsWith('-reading'))).toStrictEqual([])
+  })
+
+  test('sets the Background plate as the sum the section is built on, each letter in its own hue', () => {
+    const { staff } = staffed()
+    const formula   = staff.get('.tm-reading-background .tm-sum')
+    expect(formula.attributes('aria-label')).toBe('z equals h plus d')
+    expect(formula.findAll('.tm-sum-term').map(term => [term.text(), term.classes().at(-1)]))
+      .toStrictEqual([['z', 'tr-tone-z'], ['h', 'tr-tone-h'], ['d', 'tr-tone-d']])
   })
 
   test('loads the analysis graph for the Methods plate only once a reader reaches it', async () => {
@@ -128,11 +135,14 @@ describe('the plate beside the staff', () => {
       .toStrictEqual(['identifier', 'latitude', 'longitude', 'name', 'retired'])
   })
 
-  test('sets the Reproduce plate as the commands its setup page opens on', async () => {
-    const { staff } = staffed()
+  test('sets the Reproduce plate as its setup page’s code block, copied as every block is', async () => {
+    const { staff }       = staffed()
+    const { lang, lines } = (site.frontmatter[FRONT_KEY] as Front).setup
     await staff.findAll('.tm-reading-rung')[5]!.trigger('mouseenter')
-    expect(staff.findAll('.tm-reading-terminal > div').map(line => line.text()))
-      .toStrictEqual((site.frontmatter[FRONT_KEY] as Front).commands.map(command => `$ ${command}`))
+    const block = staff.get('.tm-reading-terminal')
+    expect(block.classes()).toContain(`language-${lang}`)
+    expect(block.get('button.copy + .lang').text()).toBe(lang)
+    expect(block.get('.lang + pre').element.textContent).toBe(lines.join('\n'))
   })
 })
 

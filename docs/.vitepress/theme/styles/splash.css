@@ -123,12 +123,17 @@
 /* The reading order stands each section on a tide staff read upward from its datum, beside a plate
    showing whichever one a reader reaches for. */
 .tm-reading {
+  --tm-reading-ink      : var(--tr-sand);
   display               : grid;
   grid-template-columns : minmax(0, 1fr) minmax(0, 22rem);
   gap                   : 2rem 3.5rem;
   align-items           : center;
   margin-top            : 1.5rem;
 }
+
+/* The words on the staff take its sand, a step deeper on the light ground, where the sand's own
+   ink is too pale for words this size. */
+:root:not(.dark) .tm-reading { --tm-reading-ink: color-mix(in oklch, var(--tr-sand) 80%, black); }
 
 .tm-reading-staff {
   position       : relative;
@@ -190,14 +195,21 @@
 
   .tm-caps { color: var(--vp-c-text-2); }
 
+  &:hover { color: var(--vp-c-text-1); }
+
+  &:hover .tm-reading-opens {
+    text-decoration       : underline;
+    text-underline-offset : 3px;
+  }
+
   &:focus-visible {
-    outline        : 2px solid var(--vp-c-brand-1);
+    outline        : 2px solid var(--tm-reading-ink);
     outline-offset : 4px;
     border-radius  : 3px;
   }
 }
 
-.vp-doc .tm-reading-on .tm-caps { color: var(--vp-c-brand-1); }
+.vp-doc .tm-reading-on .tm-caps { color: var(--tm-reading-ink); }
 
 .tm-reading-asks {
   font      : italic 400 15px/1.45 var(--vp-font-family-base);
@@ -207,7 +219,7 @@
 .tm-reading-opens {
   font-size   : 14px;
   font-weight : 500;
-  color       : var(--vp-c-brand-1);
+  color       : var(--tm-reading-ink);
 
   &::after { content: ' →' / ''; }
 }
@@ -245,6 +257,14 @@
     width   : 100%;
     height  : 100%;
   }
+}
+
+.tm-reading-background {
+  display         : flex;
+  align-items     : center;
+  justify-content : center;
+
+  .tm-sum { font-size: 17cqi; }
 }
 
 .vp-doc .tm-reading-sketch .tr-plate {
@@ -289,31 +309,15 @@
   }
 }
 
-/* The terminal sits in the night step of the brand on the light ground and sinks below the dark one. */
-:root {
-  --tm-terminal     : var(--tm-toronto-night);
-  --tm-terminal-dim : var(--tm-toronto-pale);
-}
-
-.dark { --tm-terminal: var(--tm-dark-sink); }
-
-.tm-reading-terminal {
+/* The setup's commands are one of the site's own code blocks, so its copy button, its label, and
+   its ground come from the default theme, and only its frame and its type size are the plate's. */
+.vp-doc div.tm-reading-terminal[class*='language-'] {
   display         : flex;
   flex-direction  : column;
   justify-content : center;
-  gap             : 1.5cqi;
-  padding         : 6cqi 7cqi;
-  background      : var(--tm-terminal);
-  color           : var(--tm-ground);
-  font            : 400 clamp(0.55rem, 3.6cqi, 0.9rem)/1.5 var(--vp-font-family-mono);
+  margin          : 0;
 
-  div {
-    overflow      : hidden;
-    white-space   : nowrap;
-    text-overflow : ellipsis;
-  }
-
-  span { color: var(--tm-terminal-dim); }
+  code { font-size: clamp(0.7rem, 3.4cqi, 0.875rem); }
 }
 
 .vp-doc .tm-reading-today {

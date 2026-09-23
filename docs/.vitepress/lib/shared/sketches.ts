@@ -17,7 +17,6 @@ const SCOPE = 'reading'
  * The drawing each of these sections opens on, cut to the thumbnail's shape.
  */
 const CUT: Readonly<Record<Sketched, () => string>> = {
-  background     : () => cutTo(drawings.measurementChain(), CROPS.background),
   'related-work' : () => cutTo(drawings.coastSection(), CROPS['related-work']),
   sources        : () => coast.coastChart(STATIONS, CHART, CROPS.sources)
 }

@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import type { PageData } from 'vitepress'
 
-import { FRONT_KEY, type Front }  from '../shared/content-schemas.ts'
+import { FRONT_KEY, type Fence, type Front } from '../shared/content-schemas.ts'
 import { FRONT_PAGE }             from '../shared/constants.ts'
 import { projectFacts }           from '../shared/manifest.ts'
 import { pagesDir }               from '../shared/paths.ts'
@@ -14,15 +14,15 @@ import { pageRoute, sectionPage } from '../shared/routes.ts'
  * The first fenced block a page carries, which is where a setup page states
  * its first commands.
  */
-const FENCED = /^```\w*\n(.*?)^```/msu
+const FENCED = /^```(\w*)\n(.*?)^```/msu
 
 /**
- * Reads the first commands a page gives, one per line of its first fenced
- * block.
+ * Reads the first fenced block a page gives, in the language its fence names
+ * and one command per line.
  */
-function commandsIn(file: string): string[] {
-  const [, fenced] = FENCED.exec(fs.readFileSync(file, 'utf8')) ?? []
-  return requireString(fenced, `${file} carries no fenced block`).split('\n').filter(Boolean)
+function fenceIn(file: string): Fence {
+  const [, lang = '', fenced] = FENCED.exec(fs.readFileSync(file, 'utf8')) ?? []
+  return { lang, lines: requireString(fenced, `${file} carries no fenced block`).split('\n').filter(Boolean) }
 }
 
 /**
@@ -38,7 +38,7 @@ export function frontPage(metaUrl: string): PageData['frontmatter'] {
   const front: Front          = {
     address  : new URL(homepage).host,
     authors  : authors,
-    commands : commandsIn(path.join(pagesDir(metaUrl), sectionPage('reproduce', 'clone')))
+    setup    : fenceIn(path.join(pagesDir(metaUrl), sectionPage('reproduce', 'clone')))
   }
 
   return {

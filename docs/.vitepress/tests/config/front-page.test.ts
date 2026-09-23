@@ -12,7 +12,7 @@ interface Linked { link: string }
 
 const front                          = frontPage(import.meta.url)
 const { hero, layout }               = front as { hero: { actions: Linked[] }, layout: string }
-const { address, authors, commands } = front[FRONT_KEY] as Front
+const { address, authors, setup } = front[FRONT_KEY] as Front
 
 const added = (relativePath: string, frontmatter: Record<string, unknown> = {}) =>
   withFrontPage({ frontmatter, relativePath }, import.meta.url)
@@ -52,10 +52,10 @@ describe('what the front page’s sections read from the repository', () => {
     expect(address).not.toMatch(/[:/]/u)
   })
 
-  it('opens the Reproduce section on the first commands its setup page gives', async () => {
+  it('opens the Reproduce section on the first fenced block its setup page gives', async () => {
     const tokens = (await renderer()).parse(markdownOf(sectionPage('reproduce', 'clone')), {})
     const fenced = tokens.find(token => token.type === 'fence')!
-    expect(commands).toStrictEqual(fenced.content.trimEnd().split('\n'))
+    expect(setup).toStrictEqual({ lang: fenced.info.trim(), lines: fenced.content.trimEnd().split('\n') })
   })
 
   test('stops where a setup page gives no commands to open on', ({ checkout }) => {

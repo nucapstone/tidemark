@@ -6,7 +6,7 @@ import type { Box }          from './svg.ts'
  * The window each section's drawing is cut to where it stands as a thumbnail
  * beside the front page's reading order, each three wide to two high.
  */
-export type Crops = Readonly<Record<Extract<SectionSlug, 'background' | 'related-work' | 'sources'>, Box>>
+export type Crops = Readonly<Record<Extract<SectionSlug, 'related-work' | 'sources'>, Box>>
 
 /**
  * The benchmark disk the team is stamped on, drawn on a square `size` across
@@ -81,7 +81,6 @@ interface Swell {
 }
 
 export const CROPS: Crops = {
-  background     : [150, 230, 450, 300],
   'related-work' : [240, 8, 600, 400],
   sources        : [0, 7, 720, 480]
 }

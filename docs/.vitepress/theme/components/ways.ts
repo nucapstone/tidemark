@@ -52,6 +52,15 @@ const lane = (kind: string, name: string, says: string, laid: VNode[]): VNode[] 
 const pass = (late: boolean): VNode =>
   h('span', { class: ['tm-cadence-pass', { 'tm-cadence-late': late }], innerHTML: marks.key('pass') })
 
+/**
+ * The sum in the display face, each letter in the hue its length is drawn in.
+ */
+export const sum = (): VNode => h('p', { 'aria-label': 'z equals h plus d', class: 'tm-sum', role: 'img' }, [
+  term('z'), h('span', { class: 'tm-sum-op' }, '='),
+  term('h'), h('span', { class: 'tm-sum-op' }, '+'),
+  term('d')
+])
+
 const term = (letter: Letter): VNode => h('i', { class: ['tm-sum-term', tone(letter)] }, letter)
 
 /**
@@ -85,11 +94,7 @@ export function cadence(): VNode {
 
 export function identity(): VNode {
   return h('div', { class: 'tr tm-opening tm-identity' }, [
-    h('p', { 'aria-label': 'z equals h plus d', class: 'tm-sum', role: 'img' }, [
-      term('z'), h('span', { class: 'tm-sum-op' }, '='),
-      term('h'), h('span', { class: 'tm-sum-op' }, '+'),
-      term('d')
-    ]),
+    sum(),
     h('div', { class: 'tm-terms' }, TERMS.map(({ letter, says, who }) => h('div', {}, [
       h('div', { class: ['tm-terms-letter', tone(letter)] }, letter),
       h('div', { class: 'tm-terms-says' }, says),
