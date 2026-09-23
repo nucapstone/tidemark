@@ -36,8 +36,8 @@ const PANELS: readonly Panel[] = [
       drawn : coast.keyMark('anchor'),
       name  : 'Where a pass crosses an anchor',
       says  : 'Its vertical reference is already established, so the sensor’s elevation z is known. '
-            + 'The pass’s h and the gauge’s d have to add up to it, and whatever the two miss by is '
-            + 'that pass’s own offset.'
+            + 'The pass’s h and the gauge’s d have to add up to it, and whatever the two miss by shows '
+            + 'how far that pass’s own height is off there.'
     }
   },
   {

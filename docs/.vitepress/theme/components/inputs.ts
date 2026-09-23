@@ -54,7 +54,8 @@ export const INPUTS: readonly Input[] = [
     title  : 'NOAA and USGS reference gauges'
   },
   {
-    says   : 'Each sensor’s surveyed elevation, and any series from before a gauge joined the ERDDAP.',
+    says   : 'The surveyed elevation of each sensor that has one, and any series from before a gauge '
+           + 'joined the ERDDAP.',
     shows  : [marks.key('bench')],
     stamps : ['By hand'],
     title  : 'The stakeholder'

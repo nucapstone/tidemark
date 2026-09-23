@@ -1,6 +1,6 @@
 # The Sensor’s Height
 
-The elevation a sensor was installed at is the error this project exists to recover, since every height the gauge reports rests on that one number.
+The elevation a sensor was installed at is the number this project exists to recover, since every height the gauge reports rests on it.
 
 At Rodrigues in the Indian Ocean, two calibration cables switched during a site visit in October 2013 made a radar gauge report the sea **43 mm** too high, and the cause came to light only after a comparison with satellite altimetry found a step of 32 ± 6 mm in the record[^ray2023].
 

@@ -1,6 +1,6 @@
 # The Gauge’s Reading
 
-A tide gauge brings an error of its own to the comparison before any satellite enters it, in the scatter of each reading and in whatever drift the conditions around its sensor add.
+A tide gauge brings an error of its own to the comparison before any satellite enters it, in the scatter of each reading and in whatever shift the conditions around its sensor add.
 
 Around the Severn Estuary in the United Kingdom, the Level 3 heights that [AVISO](https://www.aviso.altimetry.fr/) builds from SWOT's own differed from a network of water level gauges by a root mean square (*the typical size of the gap between two records*) of **0.137 m** across every gauge compared, and by **0.102 m** once the network's low-cost gauges were left out[^lichtman2025].
 

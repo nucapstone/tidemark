@@ -88,7 +88,7 @@ Each section of the [site](https://tidemark.fyi/) opens on a page summarizing wh
 
 ## 🐚 Attribution
 
-*Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Professor Bogden. Its stakeholder is a researcher in the Coastal Dynamics Lab at the [Gulf of Maine Research Institute](https://gmri.org/).
+*Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Professor Bogden. The [Gulf of Maine Research Institute](https://gmri.org/) runs the low-cost gauge network with NERACOOS, and its Coastal Dynamics Lab holds the surveyed sensor elevations and shares them as the project's stakeholder.
 
 SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network, from the USGS gauges the NERACOOS ERDDAP also serves, and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.
 

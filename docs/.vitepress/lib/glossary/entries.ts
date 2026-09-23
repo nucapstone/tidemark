@@ -18,8 +18,8 @@ export const GLOSSARY: Record<string, Entry> = {
   'CO-OPS': {
     aliases    : ['Center for Operational Oceanographic Products and Services'],
     definition : 'The NOAA office that runs the national network of reference tide gauges and '
-               + 'publishes their water levels. Its Maine stations are the ones whose datums are '
-               + 'already established, which is why they serve here as the standard.',
+               + 'publishes their water levels. Its Maine stations have datums an agency has already '
+               + 'established, which is why they serve here as anchors beside the USGS gauges.',
     href       : pageRoute('sources', 'stations'),
     source     : { said: 'Visit CO-OPS', url: 'https://tidesandcurrents.noaa.gov/' }
   },
@@ -80,9 +80,9 @@ export const GLOSSARY: Record<string, Entry> = {
 
   GNSS: {
     aliases    : ['Global Navigation Satellite System'],
-    definition : 'The satellite positioning a survey crew uses to fix a point on the ground to '
-               + 'within a few centimeters. A sensor elevation established this way is the number '
-               + 'this project is trying to recover from orbit instead.',
+    definition : 'The satellite positioning a survey crew uses to fix a point on the ground. A sensor '
+               + 'elevation established this way, under a protocol designed to hold it within five '
+               + 'centimeters, is the number this project is trying to recover from orbit instead.',
     href       : pageRoute('background', 'network')
   },
 
@@ -125,8 +125,8 @@ export const GLOSSARY: Record<string, Entry> = {
   matchup: {
     aliases    : ['matchups'],
     definition : 'One pairing of a satellite reading with a gauge reading of the same water at the '
-               + 'same moment. The set of matchups over a gauge is what an estimate of its sensor '
-               + 'elevation is fitted to.'
+               + 'same moment. The matchups over a gauge, each pass checked against the anchors it '
+               + 'crosses, are what an estimate of its sensor elevation is fitted to.'
   },
 
   MLLW: {
@@ -167,7 +167,8 @@ export const GLOSSARY: Record<string, Entry> = {
     aliases    : ['National Water Level Observation Network'],
     definition : 'NOAA’s national network of reference tide gauges, built to track sea level '
                + 'to the millimeter and costly for that reason. Maine has five of them, and they '
-               + 'are the standard every other gauge here is judged against.',
+               + 'anchor the comparison beside the USGS gauges, since an agency has already '
+               + 'established their vertical reference.',
     href       : pageRoute('background', 'network'),
     source     : { said: 'NOAA on the network', url: 'https://oceanservice.noaa.gov/facts/nwlon.html' }
   },
@@ -222,7 +223,7 @@ export const GLOSSARY: Record<string, Entry> = {
   },
 
   sensor: {
-    aliases    : ['sensors', 'sensor elevation', 'sensor offset'],
+    aliases    : ['sensors', 'sensor elevation'],
     definition : 'The downward-looking instrument on a gauge that measures the distance to the '
                + 'water. Its own elevation is the number a survey establishes and the one this '
                + 'project is trying to recover.',

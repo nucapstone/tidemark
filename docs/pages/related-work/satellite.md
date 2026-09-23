@@ -2,6 +2,8 @@
 
 The height a satellite pass reports carries errors from the spacecraft itself, which shape every reading across the swath before a gauge comes into view.
 
+A pass reaches the same stretch of coast on a fixed schedule, since SWOT flies a repeat orbit that retraces one path every 21 days, and its swaths overlap enough that most places are measured about every 11 days on average, as the [mission overview](https://swot.jpl.nasa.gov/mission/overview/) sets out.
+
 Over Bass Strait, the correction SWOT's product supplies for its tilt across the **swath** (*the strip of sea the radar maps on either side of the satellite's path*) reached **53 mm per kilometer**, more than 3 m across 60 km. With it applied, the mission's own Level 2 heights, in their reprocessed version, differed from nine GNSS buoys by a mean of −10.3 mm and a standard deviation of **33.3 mm** across single daily passes[^hay2025].
 
 ## The Error Itself

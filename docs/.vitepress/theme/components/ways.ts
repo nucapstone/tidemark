@@ -16,7 +16,7 @@ const REPEAT = '21 days'
  * one.
  */
 const TERMS = [
-  { letter: 'z', says: 'The elevation of the sensor',    who: 'nobody measures' },
+  { letter: 'z', says: 'The elevation of the sensor',    who: 'a survey fixes' },
   { letter: 'h', says: 'The height of the water',        who: 'the satellite reads' },
   { letter: 'd', says: 'The distance down to the water', who: 'the gauge reads' }
 ] as const

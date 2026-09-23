@@ -76,13 +76,10 @@ class StationSchema(DataFrameModel):
     )
     longitude: float = Field(
         coerce      = True,
-        description = (
-            "Where the gauge sits in degrees east and negative west of Greenwich, "
-            "inside Maine's extent"
-        ),
-        ge       = LONGITUDE[0],
-        le       = LONGITUDE[1],
-        metadata = LISTED
+        description = "Where the gauge sits in degrees east, inside Maine's extent",
+        ge          = LONGITUDE[0],
+        le          = LONGITUDE[1],
+        metadata    = LISTED
     )
     name: str = Field(
         coerce      = True,

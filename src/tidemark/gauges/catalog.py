@@ -1,11 +1,11 @@
 """
 Holds every Maine tide gauge this project compares against SWOT in one
-table the package ships as `stations.parquet`, carrying the low-cost
-gauges the NERACOOS ERDDAP publishes beside the NOAA reference stations
-whose datums are already established. `Catalog.shipped` reads that table
-and `Catalog.assembled` builds it again from the services, which is what
-`tidemark catalog` and the `data:catalog` task run. The columns a survey
-supplies stay empty until the stakeholder shares those records.
+table the package ships as `stations.parquet`, carrying the low-cost gauges
+the NERACOOS ERDDAP publishes beside the NOAA reference stations and the
+USGS gauges whose datums are already established. `Catalog.shipped` reads
+that table and `Catalog.assembled` builds it again from the services, which
+is what `tidemark catalog` and the `data:catalog` task run. The columns a
+survey supplies stay empty until the stakeholder shares those records.
 """
 
 from importlib.resources import files

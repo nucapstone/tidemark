@@ -8,7 +8,7 @@
 
 | **Property** | **Holds** |
 |---|---|
-| `low_cost` | *The gauges whose elevation a survey establishes* |
+| `low_cost` | *The low-cost gauges this project estimates without a survey* |
 | `reference` | *The gauges an agency has already placed* |
 | `unsurveyed` | *The gauges carrying no surveyed elevation yet* |
 
@@ -25,7 +25,7 @@ Each gauge the catalog keeps then reports the datum its own water level sits on,
 
 The table holds two kinds of gauge, and the `anchor` column says which is which.
 
-- A **target** is a low-cost gauge whose sensor elevation this project exists to estimate without a survey. Some targets already have a GNSS survey, which an estimate is judged against, and others have none yet, so the survey columns stay empty until the stakeholder shares the figures.
+- A **target** is a low-cost gauge whose sensor elevation this project exists to estimate without a survey. Some targets already have a GNSS survey, which an estimate is judged against, and others have none yet, so the survey columns stay empty both for a target nobody has surveyed and for one whose survey the stakeholder has yet to share.
 - An **anchor** is a gauge whose vertical reference an agency has already established, meaning the NOAA reference stations and the USGS gauges, which the comparison holds rather than estimates.
 
 The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations all sit on the open coast, whereas the USGS gauges sit up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis, so they anchor the estuaries that nothing else does.
@@ -57,7 +57,7 @@ Some gauges carry no sensor type at all.
 
 ## Waiting on the Survey
 
-The one thing no service publishes is the elevation of the sensor itself, which is the number this project exists to estimate without a survey. The stakeholder has it from Global Navigation Satellite System surveys that tie each sensor to NAVD 88, following the protocol [SECOORA](https://secoora.org/) sets for the network, which is designed to hold the total vertical uncertainty under **five centimeters**. That figure is the protocol's design target rather than a measured result, as [The Unsurveyed Gauge](../background/network.md#distance-and-survey) records.
+The one thing no service publishes is the elevation of the sensor itself, which is the number this project exists to estimate without a survey. The stakeholder has it from Global Navigation Satellite System surveys that tie each surveyed sensor to NAVD 88, following the protocol [SECOORA](https://secoora.org/) sets for the network, which is designed to hold the total vertical uncertainty under **five centimeters**. That figure is the protocol's design target rather than a measured result, as [The Unsurveyed Gauge](../background/network.md#distance-and-survey) records.
 
 The survey columns sit empty today rather than absent, so a later stage can distinguish a gauge nobody has surveyed from one whose survey has not yet reached the repository. A rebuild reports a notice when one of them goes missing from the table altogether, since writing the stakeholder's records back as empty would be worse than stopping with an error.
 
