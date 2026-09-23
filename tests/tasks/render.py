@@ -6,11 +6,13 @@ drifted page without writing to it.
 
 from collections.abc import Callable
 from common.hooks    import MISE
+from coverage        import Coverage
 from inspect         import getmembers, isclass
 from json            import loads as from_json
 from pathlib         import Path
 from pydantic        import BaseModel
 from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
+from re              import findall
 from tomllib         import loads as from_toml
 from types           import ModuleType
 
@@ -260,6 +262,21 @@ def test_the_checks_table_names_every_check_with_its_hint(
     assert all(cell.strip(" |*") for row in rows for cell in row.split(" | "))
 
 
+def test_the_coverage_stylesheet_declares_every_color_its_rules_read(
+    render: ModuleType
+):
+    """
+    Asserts every palette color the coverage stylesheet's rules read is one
+    its own block declares, so a color renamed in the palette fails here
+    rather than leaving a report's rule to fall back unseen.
+    """
+    sheet = render.coverage()
+
+    assert set(findall(r"var\(--tm-([a-z-]+)\)", sheet)) <= set(
+        findall(r"--tm-([a-z-]+):", sheet)
+    )
+
+
 def test_the_fields_name_each_documented_record_beside_its_types(render: ModuleType):
     """
     Asserts the file the site reads names every record the records region
@@ -323,10 +340,34 @@ def test_the_label_table_names_every_label_in_the_order_declared(
 def test_the_regions_carry_the_files_the_site_reads(render: ModuleType):
     """
     Asserts the task writes the graph and the records' fields to the paths
-    the site imports them from, so a typo in either one fails the suite
-    rather than the site build.
+    the site imports them from, and the coverage stylesheet to the path
+    coverage.py's report reads it from, so a typo in any of them fails the
+    suite rather than the site build or an unstyled report.
     """
     pages = {region.name: region.page for region in render.regions()}
 
     assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
     assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
+    assert pages["coverage"] == Path(Coverage().get_option("html:extra_css"))
+
+
+@mark.parametrize(
+    "commit, title",
+    [
+        param("0123456", "Python coverage of 0123456", id="a-run"),
+        param(None, "Python coverage of the working tree", id="a-laptop")
+    ]
+)
+def test_the_python_report_names_the_commit_it_measured(
+    commit      : str | None,
+    monkeypatch : MonkeyPatch,
+    title       : str
+):
+    """
+    Asserts the Python suite's HTML report takes the commit `COMMIT` names
+    as its title, and names the working tree where no commit is set.
+    """
+    if commit:
+        monkeypatch.setenv("COMMIT", commit)
+
+    assert Coverage().get_option("html:title") == title

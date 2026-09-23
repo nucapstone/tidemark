@@ -1,5 +1,6 @@
 name        : 🌊 Site
 run-name    : 🌊 Site · ${{ github.head_ref || github.ref_name }}
+env         : { COMMIT: "${{ github.event.pull_request.head.sha || github.sha }}" }
 permissions : { contents: read }
 
 on:
@@ -24,6 +25,7 @@ jobs:
   check:
     name            : ${{ matrix.name }}
     env             : { CACHES: bun, TOOLS: "aqua:lycheeverse/lychee bun node" }
+    outputs         : { site-coverage: "${{ steps.attach.outputs.artifact-url }}" }
     runs-on         : &ubuntu ubuntu-latest
     timeout-minutes : &timeout 15
 
@@ -40,6 +42,7 @@ jobs:
             name    : 🚩 Types
           - command : mise run site:coverage
             name    : 🥽 Vitest
+            report  : site-coverage
           - command : mise run site:cruft
             name    : 🪣 Cruft
           - command : mise run site:links
@@ -58,6 +61,12 @@ jobs:
 
       - name : ${{ matrix.command }}
         run  : ${{ matrix.command }}
+
+      - name : Attach the coverage report
+        id   : attach
+        if   : ${{ !cancelled() && matrix.report }}
+        uses : actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with : { name: "${{ matrix.report }}", path: .cache/coverage/site }
 
   gate:
     name            : ⚓ All Clear

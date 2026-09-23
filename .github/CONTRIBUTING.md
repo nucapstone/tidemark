@@ -156,11 +156,11 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests |
 | `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the task tree, the flags that hold every install to its lockfile, and every table and file `docs:render` writes from the declaration it mirrors, each check named in the audit task's own report |
 | `🪻 Prose` | `mise check` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
-| `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml` |
+| `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml`, with the HTML report attached to the run as `python-coverage` |
 | `🪚 Build` | `mise build` | VitePress renders every page under `docs/`, failing on a link between pages that leads nowhere |
 | `🧽 Lint` | `mise run site:lint` | Oxlint reports no finding in the site's TypeScript |
 | `🚩 Types` | `mise typecheck` | `tsc` reports no type error in the site's TypeScript |
-| `🥽 Vitest` | `mise run site:coverage` | The site's suite passes under coverage, which stays at or above **95%** on statements, branches, functions, and lines |
+| `🥽 Vitest` | `mise run site:coverage` | The site's suite passes under coverage, which stays at or above **95%** on statements, branches, functions, and lines, with the HTML report attached to the run as `site-coverage` |
 | `🪣 Cruft` | `mise cruft` | knip reports no unused file, export, or dependency in the site and no import cycle |
 | `⛓️ Links` | `mise links` | Every link, asset, and heading fragment in the built site names a file or a heading the build wrote |
 | `🪟 Served` | `mise served` | Every mark a page in the built site carries has a rule in the sheet served beside it, that sheet sets the drawings' colors again under the dark class, no query on the reader's color scheme paints a drawing's mark, no page reaches a drawing through an image, and a page carries a drawing inside the prose container the sheet sizes it in |
@@ -238,7 +238,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
 | Socket guard | `--disable-socket` stops every test from opening a network connection, and a test carrying the `network` mark can reach a live service again through pytest-socket's `enable_socket` mark |
 | Hypothesis profiles | The built-in `ci` profile, which Hypothesis loads on a CI runner, runs two hundred examples with a fixed seed and no deadline, and the `default` profile runs twenty-five locally |
-| Coverage | `pytest-cov` measures the suite in the `🤿 Suite` row, and the `🌊 Pages` workflow publishes `main`'s total for the README's badge after each merge |
+| Coverage | `pytest-cov` measures the suite in the `🤿 Suite` row, and the `🌊 Pages` workflow pools its total with the site suite's and publishes it for the README's badge after each merge, its summary linking both HTML reports and the recent totals |
 
 `mise test -- --hypothesis-profile=ci` reproduces on a laptop a Hypothesis failure the runner found, because the `ci` profile draws the same examples on every run. The [Hypothesis pytest plugin](https://hypothesis.readthedocs.io/en/latest/reference/integrations.html) loads that profile after `tests/conftest.py` has raised its example count to two hundred, so the laptop runs as many examples as the runner.
 

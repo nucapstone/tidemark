@@ -1,0 +1,158 @@
+:root {
+  --tm-apricot: #e8876f;
+  --tm-apricot-ink: #bb6c58;
+  --tm-cashmere: #e3c3a3;
+  --tm-cashmere-ink: #7f6c59;
+  --tm-celadon: #8cc5a3;
+  --tm-celadon-ink: #4c6d59;
+  --tm-chambray: #7db3e0;
+  --tm-dark: #1a1a1a;
+  --tm-dark-lift: #232323;
+  --tm-dark-sink: #0e0e0e;
+  --tm-eureka: #e8c840;
+  --tm-grid: #535353;
+  --tm-ground: #f2f1ee;
+  --tm-ground-lift: #f8f8f6;
+  --tm-muted: #999999;
+  --tm-muted-ink: #848484;
+  --tm-seacaller: #4b8488;
+  --tm-seacaller-lift: #78a2a5;
+  --tm-toronto: #5069ad;
+  --tm-toronto-deep: #37497b;
+  --tm-toronto-mid: #7c91c4;
+  --tm-toronto-night: #1f2a4b;
+  --tm-toronto-pale: #9babd3;
+  --tm-ube: #8a80cb;
+  --tm-ube-ink: #5a5387;
+  --tm-ube-lift: #9e97d5;
+}
+
+body {
+  background : var(--tm-ground);
+  color      : var(--tm-dark);
+}
+
+a,
+div.path a:visited {
+  color: var(--tm-toronto);
+}
+
+header {
+  background: var(--tm-ground-lift);
+}
+
+#source p .t {
+  border-left-color: var(--tm-ground);
+}
+
+#source p.run .t,
+#source p.run.run2 .t,
+header button.run.show_run {
+  border-color: var(--tm-celadon);
+}
+
+#source p.par .t,
+#source p.par.par2 .t,
+header button.par.show_par {
+  border-color: var(--tm-eureka);
+}
+
+#source p.mis .t,
+#source p.mis.mis2 .t,
+header button.mis.show_mis {
+  border-color: var(--tm-apricot);
+}
+
+#source p.run.show_run .t,
+#source p.run.run2.show_run .t,
+header button.run,
+header button.run.show_run,
+.high,
+.cline-yes {
+  background: color-mix(in srgb, var(--tm-celadon) 25%, transparent);
+}
+
+#source p.par.show_par .t,
+#source p.par.par2.show_par .t,
+header button.par,
+header button.par.show_par,
+.medium {
+  background: color-mix(in srgb, var(--tm-eureka) 25%, transparent);
+}
+
+#source p.mis.show_mis .t,
+#source p.mis.mis2.show_mis .t,
+header button.mis,
+header button.mis.show_mis,
+.low,
+.cline-no {
+  background: color-mix(in srgb, var(--tm-apricot) 25%, transparent);
+}
+
+.cstat-yes {
+  background: color-mix(in srgb, var(--tm-celadon) 50%, transparent);
+}
+
+.cstat-no,
+.fstat-no {
+  background: color-mix(in srgb, var(--tm-apricot) 50%, transparent);
+}
+
+.cbranch-no {
+  background: var(--tm-eureka) !important;
+}
+
+.highlighted .cstat-no,
+.highlighted .fstat-no,
+.highlighted .cbranch-no {
+  background: var(--tm-apricot-ink) !important;
+}
+
+.status-line.high,
+.high .cover-fill {
+  background: var(--tm-celadon);
+}
+
+.status-line.medium,
+.medium .cover-fill {
+  background: var(--tm-eureka);
+}
+
+.status-line.low,
+.low .cover-fill {
+  background: var(--tm-apricot);
+}
+
+.high .chart {
+  border-color: var(--tm-celadon);
+}
+
+.medium .chart {
+  border-color: var(--tm-eureka);
+}
+
+.low .chart {
+  border-color: var(--tm-apricot);
+}
+
+@media (prefers-color-scheme: dark) {
+  .indexfile,
+  .pyfile {
+    background : var(--tm-dark);
+    color      : var(--tm-ground);
+  }
+
+  .indexfile a,
+  .pyfile a {
+    color: var(--tm-toronto-mid);
+  }
+
+  .indexfile header,
+  .pyfile header {
+    background: var(--tm-dark-lift);
+  }
+
+  #source p .t {
+    border-left-color: var(--tm-dark);
+  }
+}

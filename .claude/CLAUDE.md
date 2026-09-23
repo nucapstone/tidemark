@@ -353,8 +353,8 @@ Each worktree is the repository:
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (catalog · clean · login), docs/ (render), gha/
 │                                 (cut · labels · prune · rulesets · summarize), lock/ (check ·
-│                                 sync), py/ (check · coverage · format · test · total), repo/
-│                                 (audit · ci), site/ (build · coverage · cruft · dev · figures ·
+│                                 sync), py/ (check · coverage · format · test), repo/ (audit ·
+│                                 ci · total), site/ (build · coverage · cruft · dev · figures ·
 │                                 install · links · lint · served · test · typecheck)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
@@ -405,8 +405,9 @@ Each worktree is the repository:
 │   │                             tests/ mirroring all of it, and every tool's own configuration
 │   │                             (tsconfig.json · vitest.config.ts · knip.ts · .oxlintrc.json)
 │   ├── assets/                   logo.svg, title.svg, and badges/ (python · coverage · docs)
-│   └── public/                   favicon.svg and the generated coverage.json, both copied verbatim
-│                                 to the root of the deployment
+│   └── public/                   favicon.svg beside the generated coverage.json and
+│                                 coverage-history.json, each copied verbatim to the root of the
+│                                 deployment
 ├── src/tidemark/                 A namespace package holding nothing at its root, one subpackage
 │                                 per subject (cli, gauges, geodesy, figures, identity, matchup,
 │                                 pipeline, storage, swot), each landing with its first module,
@@ -444,6 +445,7 @@ Every cache sits under `.cache/<tool>/`, which `.gitignore` excludes:
 |---|---|---|
 | pytest | `.cache/pytest` | `[tool.pytest].cache_dir` |
 | Coverage data | `.cache/coverage/data` | `[tool.coverage.run].data_file` |
+| The Python suite's coverage reports | `.cache/coverage/py` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
 | The formatter | `.cache/prose` | `PROSE_CACHE_DIR` in the `[env]` block |
 | Bytecode | `.cache/pycache` | `PYTHONPYCACHEPREFIX` in the `[env]` block |
 | Node's compiled modules | `.cache/node` | `NODE_COMPILE_CACHE` in the `[env]` block |
@@ -464,18 +466,18 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | `mise audit` | `repo:audit` | Pin parity, the label registry, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task invokes, locked against `uv.lock` or read from a script's inline metadata |
 | `mise check` | `py:check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
 | `mise ci` | `repo:ci` | Every check a pull request runs, depending on `lock:check`, `py:check`, `py:coverage`, `repo:audit`, and the site's `site:build`, `site:coverage`, `site:cruft`, `site:links`, `site:lint`, `site:served`, and `site:typecheck` |
-| `mise coverage` | `py:coverage` | The suite under coverage, failing below the 95% `fail_under` target and forwarding any further arguments |
+| `mise coverage` | `py:coverage` | The suite under coverage, failing below the 95% `fail_under` target, writing the HTML report and the JSON summary under `.cache/coverage/py`, and forwarding any further arguments |
 | `mise format` | `py:format` | `prose format` over the paths `py:check` reads, forwarding flags such as `--diff` |
 | `mise lockfile` | `lock:check` | Verifies `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests, and always runs because it declares no `sources` |
 | `mise relock` | `lock:sync` | Re-resolves every lockfile against its manifest, `uv.lock` and each script's lockfile through `uv lock --no-locked`, which lifts the `UV_LOCKED` the `[env]` block sets, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `mise test` | `py:test` | `uv run --exact --locked pytest`, forwarding any further arguments |
-| `mise total` | `py:total` | Prints the last coverage run's project total as the whole number the README badge reads |
+| `mise total` | `repo:total` | Prints the pooled total of both suites' last coverage runs as the whole number the README badge reads, and under `-- --publish-to <directory>` writes it into `coverage.json` there beside `coverage-history.json`, the recent totals read back from the deployed site with this run's added |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
-| | `docs:render` | Rewrites each table a page renders from one of the package's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, and the `mise doctor project` checks, and the label table in `.github/CONTRIBUTING.md` from `.github/labels.toml`, and writing whole the palette, the gauge positions, the analysis graph the site draws, and each service record's fields, and under `-- --check` writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
+| | `docs:render` | Rewrites each table a page renders from one of the package's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, and the `mise doctor project` checks, and the label table in `.github/CONTRIBUTING.md` from `.github/labels.toml`, and writing whole the palette, the stylesheet both coverage reports take from it, the gauge positions, the analysis graph the site draws, and each service record's fields, and under `-- --check` writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which renders `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
-| | `site:coverage` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/` |
+| | `site:coverage` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, and writing the HTML report and the JSON summary under `.cache/coverage/site` whether or not a test failed |
 | `mise cruft` | `site:cruft` | knip over the site, reporting an unused file, export, or dependency and an import cycle, where `docs/.vitepress/knip.ts` names the tools a site task runs from `node_modules/.bin` that no file imports |
 | `mise dev` | `site:dev` | The VitePress dev server over `docs/`, which reloads a page as it is edited |
 | `mise figures` | `site:figures` | Writes each drawing a page embeds to `docs/pages/figures/` from the module that draws it, which the site's suite pins so a hand edit fails |
@@ -507,13 +509,13 @@ Tests live under `tests/` and run through `pytest`, with the strategy, the fixtu
 | `syrupy` | `<package>/fixtures/<module>/` | Snapshots the CLI help text and the `gh` commands each draft path runs as plain files, so a change to the interface or to what a task sends GitHub is reviewed as a diff |
 | `hypothesis` | Property tests | Pins an invariant over generated inputs, its built-in `ci` and `default` profiles tuned ahead of the pipeline graph's pandera strategies |
 | `pytest-randomly` | Every run | Shuffles the order and seeds the generators, so an order-dependent test fails early |
-| Task tests | `tests/tasks/audit.py`, `cut.py`, `prune.py`, `render.py`, `summarize.py`, and `workspace.py` | One case per audit check proving it can still fail, which of the create, refresh, and deny paths the draft cut takes, which cache entries a prune supersedes, each region the render rewrites beside the drift it reports, each gate's verdict, and what the workspace link puts above the worktrees, with `pytest-subprocess` answering every `gh` command the cut and the prune run, since coverage leaves `.mise/tasks/` out and the `🌊 CI` rows run only `lock:check`, `repo:audit`, `py:check`, and `py:coverage` |
+| Task tests | `tests/tasks/audit.py`, `cut.py`, `prune.py`, `render.py`, `summarize.py`, `total.py`, and `workspace.py` | One case per audit check proving it can still fail, which of the create, refresh, and deny paths the draft cut takes, which cache entries a prune supersedes, each region the render rewrites beside the drift it reports, each gate's verdict, the pooled total's rounding and the history it extends, and what the workspace link puts above the worktrees, with `pytest-subprocess` answering every `gh` command the cut and the prune run, since coverage leaves `.mise/tasks/` out and the `🌊 CI` rows run only `lock:check`, `repo:audit`, `py:check`, and `py:coverage` |
 
 A change carries its tests in the same commit as the code, and a test pins behavior a reader can check against the data (*a datum transform round-trips, a pass matched to the right gauge, a fetch that caches under the expected path*) rather than a line count.
 
 ### Coverage Targets
 
-Code coverage is measured by `pytest-cov` and gated by coverage.py's `fail_under` at **95% on the project total**, so the `🤿 Suite` row fails below it, and the `🌊 Pages` workflow publishes `main`'s total to the public Pages site after each merge, where the README's badge reads it. When a PR touches code that is genuinely hard to test (*a network fetch against a live archive, a credential prompt, a plotting backend*), reach for a boundary the test can hold (*a fixture file under `tests/`, an injected client, a saved response*) before contriving a test, and where none exists, say so in the PR body's Implementation Notes so a reviewer reading a coverage failure understands the constraint without asking.
+Code coverage is measured by `pytest-cov` and gated by coverage.py's `fail_under` at **95% on the project total**, so the `🤿 Suite` row fails below it, while the `🥽 Vitest` row holds the site's suite to the same bar on its own. The `🌊 Pages` workflow pools both suites into one total after each merge and publishes it to the public Pages site, where the README's badge reads it, and the `🤿 Suite` and `🥽 Vitest` rows and each `🌊 Pages` run attach their suites' HTML reports to the run. When a PR touches code that is genuinely hard to test (*a network fetch against a live archive, a credential prompt, a plotting backend*), reach for a boundary the test can hold (*a fixture file under `tests/`, an injected client, a saved response*) before contriving a test, and where none exists, say so in the PR body's Implementation Notes so a reviewer reading a coverage failure understands the constraint without asking.
 
 ---
 

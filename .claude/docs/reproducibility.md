@@ -43,7 +43,9 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 | `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, and the runtime dependencies |
 | `[project.scripts]` | `tidemark`, pointing at the cyclopts `App` in `tidemark.cli` |
 | `[project.urls]` | `Documentation`, `Homepage`, and `Repository`, the labels the [well-known project URLs](https://packaging.python.org/en/latest/specifications/well-known-project-urls/) specification normalizes |
-| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the total the `🌊 Pages` workflow publishes, `pyyaml` for the audit and its test, and `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, every one of which a task or a workflow runs through `uv run` |
+| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the pooled total the `🌊 Pages` workflow publishes, `pyyaml` for the audit and its test, and `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, every one of which a task or a workflow runs through `uv run` |
+| `[tool.coverage.html]` | The directory under `.cache/coverage/` the HTML report takes, the stylesheet `docs:render` writes from the palette, and a title naming the commit `COMMIT` carries |
+| `[tool.coverage.json]` | The JSON summary beside the HTML report, which `repo:total` pools with the site's |
 | `[tool.coverage.report]` | `fail_under = 95`, the project gate `py:coverage` enforces, `precision = 2` so the gate compares the total to two decimals, and `show_missing` so a local run names the uncovered lines |
 | `[tool.coverage.run]` | Branch coverage over `.claude/drafts`, `.claude/hooks`, and `src/tidemark`, with the data file under `.cache/coverage/` |
 | `[tool.hatch.build.targets.sdist]` | `only-include` naming the tracked top-level paths, so the archive carries the package, the tests, the hooks the tests import, the tasks, and the workflows without the caches or `data/` from any working tree. Hatchling adds the readme, the license, `pyproject.toml`, and `.gitignore` on its own |
@@ -77,12 +79,12 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 | `lock:check` | `mise lockfile` | Verifies `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies against their manifests, every run, since the task declares no `sources` to skip on |
 | `lock:sync` | `mise relock` | Re-resolves every lockfile, `uv.lock` and each script's lockfile through `uv lock --no-locked`, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `py:check` | `mise check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
-| `py:coverage` | `mise coverage` | The suite under coverage, failing below `fail_under` and forwarding any further arguments to pytest |
+| `py:coverage` | `mise coverage` | The suite under coverage, failing below `fail_under`, writing the HTML report and the JSON summary, and forwarding any further arguments to pytest |
 | `py:format` | `mise format` | `prose format` over the paths `py:check` reads, forwarding flags such as `--diff` |
 | `py:test` | `mise test` | The suite, forwarding any further arguments to pytest |
-| `py:total` | `mise total` | Prints the last coverage run's project total as the whole number the README badge reads |
 | `repo:audit` | `mise audit` | The parity, registry, gate, manifest, and task checks |
 | `repo:ci` | `mise ci` | `lock:check`, `py:check`, `py:coverage`, `repo:audit`, and the site's `site:build`, `site:coverage`, `site:cruft`, `site:links`, `site:lint`, `site:served`, and `site:typecheck` |
+| `repo:total` | `mise total` | Prints the pooled total of both suites' last coverage runs as the whole number the README badge reads |
 | `site:build` | `mise build` | `vitepress build` over `docs/`, which the `🌊 Pages` workflow deploys and which fails on a dead link between pages |
 | `site:coverage` | | The site's Vitest suite under coverage, failing below 95% on statements, branches, functions, or lines |
 | `site:cruft` | `mise cruft` | knip over the site's unused files, exports, and dependencies and its import cycles |
@@ -121,6 +123,7 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | VitePress | `.cache/vitepress/` | `cacheDir` in `docs/.vitepress/config.ts` |
 | Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/vitest.config.ts` |
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
+| The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/vitest.config.ts` |
 
 The settings below hold a machine to the pinned toolchain, where the `[tool.uv]` table in `pyproject.toml` applies with or without mise and the rest apply only under it:

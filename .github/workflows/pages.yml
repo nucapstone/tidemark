@@ -1,5 +1,6 @@
 name        : 🌊 Pages
 run-name    : 🌊 Pages · ${{ github.ref_name }}
+env         : { COMMIT: "${{ github.sha }}" }
 permissions : { contents: read }
 
 on:
@@ -18,6 +19,11 @@ jobs:
     runs-on         : &ubuntu ubuntu-latest
     timeout-minutes : &timeout 15
 
+    outputs:
+      history         : ${{ steps.total.outputs.history }}
+      python-coverage : ${{ steps.python.outputs.artifact-url }}
+      site-coverage   : ${{ steps.site.outputs.artifact-url }}
+
     steps:
       - &checkout
         name : Check out repository
@@ -30,8 +36,25 @@ jobs:
       - name : Run the suite under coverage
         run  : mise run py:coverage
 
-      - name : Write the coverage total into the site source
-        run  : mise run py:total > docs/public/coverage.json
+      - name : Run the site's suite under coverage
+        if   : ${{ !cancelled() }}
+        run  : mise run site:coverage
+
+      - name : Attach the Python coverage report
+        id   : python
+        if   : ${{ !cancelled() }}
+        uses : actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with : { name: python-coverage, path: .cache/coverage/py }
+
+      - name : Attach the site's coverage report
+        id   : site
+        if   : ${{ !cancelled() }}
+        uses : actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with : { name: site-coverage, path: .cache/coverage/site }
+
+      - name : Write the pooled total and its history into the site source
+        id   : total
+        run  : mise run repo:total -- --publish-to docs/public
 
       - name : Build the site
         run  : mise run site:build

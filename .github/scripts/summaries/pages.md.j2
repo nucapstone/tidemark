@@ -7,3 +7,13 @@
 {{ check_mark }} The site did not deploy from {{ commit_link }} on `{{ ref }}`.
 {% endif %}
 {% endblock %}
+{% block details %}
+{% if succeeded %}
+
+| **Commit** | **Pooled Total** | **Change** |
+|---|---|---|
+{% for run in needs.build.outputs.history | from_json %}
+| {{ run.commit | linked }} | {{ "%.2f" | format(run.total) }}% | {{ "%+.2f" | format(run.total - loop.nextitem.total) if loop.nextitem }} |
+{% endfor %}
+{% endif %}
+{% endblock %}

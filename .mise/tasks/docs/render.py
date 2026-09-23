@@ -15,9 +15,10 @@ that no other record extends, the checks `mise doctor project` runs
 from the `[doctor.checks]` tables of `.mise/config.toml`, and the
 label table `.github/CONTRIBUTING.md` carries from the registry at
 `.github/labels.toml`. The files written whole are the palette from
-`Palette.shipped()`, the gauge positions from the catalog, the analysis
-graph the site draws from `Graph.shape`, and the fields of those same
-service records, which the front page sets out as a thumbnail.
+`Palette.shipped()`, the stylesheet both coverage reports take from that
+same palette, the gauge positions from the catalog, the analysis graph the
+site draws from `Graph.shape`, and the fields of those same service records,
+which the front page sets out as a thumbnail.
 """
 
 from collections.abc import Callable, Iterable, Sequence
@@ -189,6 +190,159 @@ def checks() -> str:
             [f"`{name}`", f"*{cell(check['description'])}*", cell(check["hint"])]
             for name, check in config["doctor"]["checks"].items()
         ]
+    )
+
+
+def coverage() -> str:
+    """
+    Returns the stylesheet both coverage reports take, declaring each color
+    of the palette under the custom property the site names it by, then
+    painting the lines and totals a report marks as covered in celadon, as
+    partly covered in eureka, and as missed in apricot.
+
+    The rules name the classes coverage.py and Vitest each give their own
+    report, so one sheet serves the report of either suite. coverage.py also
+    follows the reader's color scheme, which Vitest's report does not, so
+    the dark ground reaches the pages coverage.py writes alone.
+    """
+    return (
+        ":root {\n"
+        + "".join(
+            f"  --tm-{name}: {color};\n"
+            for name, color in sorted(Palette.shipped().colors.items())
+        )
+        + "}\n"
+        + """
+body {
+  background : var(--tm-ground);
+  color      : var(--tm-dark);
+}
+
+a,
+div.path a:visited {
+  color: var(--tm-toronto);
+}
+
+header {
+  background: var(--tm-ground-lift);
+}
+
+#source p .t {
+  border-left-color: var(--tm-ground);
+}
+
+#source p.run .t,
+#source p.run.run2 .t,
+header button.run.show_run {
+  border-color: var(--tm-celadon);
+}
+
+#source p.par .t,
+#source p.par.par2 .t,
+header button.par.show_par {
+  border-color: var(--tm-eureka);
+}
+
+#source p.mis .t,
+#source p.mis.mis2 .t,
+header button.mis.show_mis {
+  border-color: var(--tm-apricot);
+}
+
+#source p.run.show_run .t,
+#source p.run.run2.show_run .t,
+header button.run,
+header button.run.show_run,
+.high,
+.cline-yes {
+  background: color-mix(in srgb, var(--tm-celadon) 25%, transparent);
+}
+
+#source p.par.show_par .t,
+#source p.par.par2.show_par .t,
+header button.par,
+header button.par.show_par,
+.medium {
+  background: color-mix(in srgb, var(--tm-eureka) 25%, transparent);
+}
+
+#source p.mis.show_mis .t,
+#source p.mis.mis2.show_mis .t,
+header button.mis,
+header button.mis.show_mis,
+.low,
+.cline-no {
+  background: color-mix(in srgb, var(--tm-apricot) 25%, transparent);
+}
+
+.cstat-yes {
+  background: color-mix(in srgb, var(--tm-celadon) 50%, transparent);
+}
+
+.cstat-no,
+.fstat-no {
+  background: color-mix(in srgb, var(--tm-apricot) 50%, transparent);
+}
+
+.cbranch-no {
+  background: var(--tm-eureka) !important;
+}
+
+.highlighted .cstat-no,
+.highlighted .fstat-no,
+.highlighted .cbranch-no {
+  background: var(--tm-apricot-ink) !important;
+}
+
+.status-line.high,
+.high .cover-fill {
+  background: var(--tm-celadon);
+}
+
+.status-line.medium,
+.medium .cover-fill {
+  background: var(--tm-eureka);
+}
+
+.status-line.low,
+.low .cover-fill {
+  background: var(--tm-apricot);
+}
+
+.high .chart {
+  border-color: var(--tm-celadon);
+}
+
+.medium .chart {
+  border-color: var(--tm-eureka);
+}
+
+.low .chart {
+  border-color: var(--tm-apricot);
+}
+
+@media (prefers-color-scheme: dark) {
+  .indexfile,
+  .pyfile {
+    background : var(--tm-dark);
+    color      : var(--tm-ground);
+  }
+
+  .indexfile a,
+  .pyfile a {
+    color: var(--tm-toronto-mid);
+  }
+
+  .indexfile header,
+  .pyfile header {
+    background: var(--tm-dark-lift);
+  }
+
+  #source p .t {
+    border-left-color: var(--tm-dark);
+  }
+}
+"""
     )
 
 
@@ -386,6 +540,11 @@ def regions() -> list[Region]:
     and the function that renders it.
     """
     return [
+        Document(
+            name     = "coverage",
+            page     = Path("docs/.vitepress/lib/shared/coverage.css"),
+            rendered = coverage
+        ),
         Document(
             name     = "fields",
             page     = Path("docs/.vitepress/lib/shared/records.json"),
