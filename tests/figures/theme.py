@@ -14,7 +14,7 @@ from matplotlib.font_manager  import FontProperties, findfont, fontManager
 from matplotlib.layout_engine import ConstrainedLayoutEngine
 from pytest import mark
 
-from tidemark.figures.theme    import Theme
+from tidemark.figures.theme    import Chrome, Faces, Theme
 from tidemark.identity.schemas import Palette
 
 
@@ -22,23 +22,23 @@ from tidemark.identity.schemas import Palette
     "side, shown",
     [("left", True), ("bottom", True), ("right", False), ("top", False)]
 )
-def test_a_chart_stands_on_two_rails(chart: Axes, side: str, shown: bool):
+def test_a_chart_stands_on_two_rails(axes: Axes, side: str, shown: bool):
     """
     Asserts a chart keeps its left and bottom axis lines as the rails, one
     point wide in the muted gray, and drops the top and the right.
     """
-    spine = chart.spines[side]
+    spine = axes.spines[side]
     muted = to_rgba(Palette.shipped().neutrals["muted"])
 
     assert spine.get_visible() is shown
     assert (spine.get_linewidth(), spine.get_edgecolor()) == (1, muted)
 
 
-def test_a_chart_carries_a_dotted_grid_in_the_grid_gray(chart: Axes):
+def test_a_chart_carries_a_dotted_grid_in_the_grid_gray(axes: Axes):
     """
     Asserts each axis draws its gridlines dotted in the palette's grid gray.
     """
-    grid = chart.xaxis.get_gridlines()[0]
+    grid = axes.xaxis.get_gridlines()[0]
 
     assert (grid.get_visible(), grid.get_linestyle(), grid.get_color()) == (
         True, ":",
@@ -46,67 +46,67 @@ def test_a_chart_carries_a_dotted_grid_in_the_grid_gray(chart: Axes):
     )
 
 
-def test_a_chart_sets_its_title_over_its_labels_over_its_ticks(chart: Axes):
+def test_a_chart_sets_its_title_over_its_labels_over_its_ticks(axes: Axes):
     """
     Asserts tick values stand at 16 points, axis labels a step larger, and
     the title a step larger again in the one regular weight Young Serif
     carries, so a chart one plate wide reads at the site's column width.
     """
-    chart.set(title="Water Level", xlabel="Hours")
+    axes.set(title="Water Level", xlabel="Hours")
     assert (
-        chart.xaxis.get_major_ticks()[0].label1.get_fontsize(),
-        chart.xaxis.label.get_fontsize(),
-        chart.title.get_fontsize()
+        axes.xaxis.get_major_ticks()[0].label1.get_fontsize(),
+        axes.xaxis.label.get_fontsize(),
+        axes.title.get_fontsize()
     ) == (16, 19.2, 23.04)
-    assert chart.title.get_fontweight() == "normal"
+    assert axes.title.get_fontweight() == "normal"
 
 
-def test_a_figure_is_one_plate_wide_on_the_dark_ground(chart: Axes):
+def test_a_figure_is_one_plate_wide_on_the_dark_ground(axes: Axes):
     """
     Asserts the figure is 960 points wide and 540 tall, the width of
     a drawing's plate, on the dark ground, laid out by matplotlib's
     constrained layout.
     """
-    figure = chart.get_figure()
+    figure = axes.get_figure()
 
     assert list(figure.get_size_inches() * 72) == [960, 540]
     assert figure.get_facecolor() == to_rgba(Palette.shipped().neutrals["dark"])
     assert isinstance(figure.get_layout_engine(), ConstrainedLayoutEngine)
 
 
-def test_a_line_takes_the_trace_and_a_marker_the_open_ring(chart: Axes):
+def test_a_line_takes_the_trace_and_a_marker_the_open_ring(axes: Axes):
     """
     Asserts a line is drawn at the trace's width with round ends, and a
     marker as an unfilled ring at the ring's width.
     """
-    (line,) = chart.plot([0, 1])
-    (ring,) = chart.plot([0, 1], "o")
+    (line,) = axes.plot([0, 1])
+    (ring,) = axes.plot([0, 1], "o")
 
     assert (line.get_linewidth(), line.get_solid_capstyle()) == (2.5, "round")
     assert (ring.get_fillstyle(), ring.get_markeredgewidth()) == ("none", 1.5)
 
 
-def test_a_scatter_draws_its_rings_at_the_trace_width(chart: Axes):
+def test_a_scatter_draws_its_rings_at_the_trace_width(axes: Axes):
     """
     Asserts a scatter's markers are unfilled rings whose edges take the
     trace's width, since matplotlib draws a scatter's edges at the line
     width.
     """
-    rings = chart.scatter([0, 1], [0, 1])
+    rings = axes.scatter([0, 1], [0, 1])
 
     assert len(rings.get_facecolor()) == 0
     assert list(rings.get_linewidths()) == [2.5]
 
 
 @mark.parametrize("axis", ["xaxis", "yaxis"])
-def test_each_axis_carries_the_ladder_of_ticks(chart: Axes, axis: str):
+def test_each_axis_carries_the_ladder_of_ticks(axes: Axes, axis: str):
     """
     Asserts each axis carries a long tick at every labeled value and short
     ones between, each pointing in toward the chart, the ticks in Cashmere
     and the values they label in the muted gray.
     """
     palette = Palette.shipped()
-    ruled   = getattr(chart, axis)
+    ruled   = getattr(axes, axis)
     major   = ruled.get_major_ticks()[0]
     minor   = ruled.get_minor_ticks()[0]
 
@@ -125,6 +125,20 @@ def test_each_axis_carries_the_ladder_of_ticks(chart: Axes, axis: str):
     )
 
 
+def test_chrome_names_each_width_for_the_mark_paint_declares_it_on():
+    """
+    Asserts `marks` names each width as `paint.ts` names the mark it sets,
+    the long tick among them under its hyphenated name.
+    """
+    assert Chrome().marks == {
+        "rail"     : 1,
+        "ring"     : 1.5,
+        "tick"     : 0.75,
+        "tick-top" : 1,
+        "trace"    : 2.5
+    }
+
+
 def test_every_color_the_theme_sets_is_one_the_palette_carries():
     """
     Asserts each color the theme sets, the series among them, is a color the
@@ -137,14 +151,14 @@ def test_every_color_the_theme_sets_is_one_the_palette_carries():
     assert set(colors + series) <= set(Palette.shipped().colors.values())
 
 
-def test_lines_take_the_series_in_the_palette_order(chart: Axes):
+def test_lines_take_the_series_in_the_palette_order(axes: Axes):
     """
     Asserts each line a chart draws takes the next hue the palette's series
     names.
     """
     cycle = Palette.shipped().cycle
 
-    assert [chart.plot([0, 1])[0].get_color() for _ in cycle] == cycle
+    assert [axes.plot([0, 1])[0].get_color() for _ in cycle] == cycle
 
 
 def test_no_default_the_theme_leaves_draws_in_black():
@@ -172,6 +186,17 @@ def test_the_theme_reads_each_color_from_the_palette_it_is_given():
     )
 
     assert Theme(palette=palette).params["axes.facecolor"] == "#000000"
+
+
+def test_the_theme_reads_its_widths_and_faces_from_the_records_it_is_given():
+    """
+    Asserts a theme given another trace width and another text face draws
+    its lines and sets its words in them, so the theme follows its records
+    rather than a copy.
+    """
+    params = Theme(chrome=Chrome(trace=3), faces=Faces(text="Young Serif")).params
+
+    assert (params["lines.linewidth"], params["font.family"]) == (3, ["Young Serif"])
 
 
 def test_the_theme_registers_each_face_the_package_ships():

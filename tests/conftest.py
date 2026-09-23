@@ -72,11 +72,11 @@ def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
 
 
 @fixture
-def chart() -> Iterator[Axes]:
+def axes() -> Iterator[Axes]:
     """
-    Yields an empty chart with the shipped theme in force until the test
-    ends, on a figure built directly rather than through pyplot, so no test
-    reaches a plotting backend.
+    Yields the empty axes of a chart with the shipped theme in force until
+    the test ends, on a figure built directly rather than through pyplot, so
+    no test reaches a plotting backend.
     """
     with rc_context(Theme().params):
         yield Figure().subplots()

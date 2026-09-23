@@ -460,11 +460,11 @@ def parity() -> Iterator[str]:
     naming one address, which the site reads out of the manifest rather
     than restating.
 
-    Each width the chart theme sets is compared with the width `paint.ts`
-    gives the same mark on a drawing, meaning the rail, the trace, the ring,
-    and the long and short ticks, and the figure's width with the width
-    `schemas.ts` gives a drawing's plate, because the theme writes those
-    numbers in Python where the drawings write them in TypeScript.
+    Each width the chart theme's `Chrome` record declares is compared with
+    the width `paint.ts` gives the mark it is named for, and the theme's
+    plate width with the width `schemas.ts` gives a drawing's plate, because
+    the theme writes those numbers in Python where the drawings write them
+    in TypeScript.
     """
     manifest = from_toml(read("pyproject.toml"))
     settings = manifest["tool"]["uv"]
@@ -477,7 +477,7 @@ def parity() -> Iterator[str]:
     cited    = parsed("CITATION.cff")
     notice   = read("LICENSE.md")
     script   = read(".mise/tasks/gha/summarize.py")
-    chart    = Theme().params
+    theme    = Theme()
     paint    = read("docs/.vitepress/lib/shared/paint.ts")
 
     pairs = [
@@ -591,25 +591,19 @@ def parity() -> Iterator[str]:
         ),
         *(
             (
-                f"src/tidemark/figures/theme.py {key} ↔ paint.ts {mark}",
-                f"{chart[key]:g}",
+                f"src/tidemark/figures/theme.py Chrome {mark} ↔ paint.ts {mark}",
+                f"{width:g}",
                 extract(
                     message = f"paint.ts gives the {mark} mark no width",
                     pattern = rf"(?m)^\s*'?{mark}'?\s*: outline\('\w+', ([\d.]+)",
                     text    = paint
                 )
             )
-            for key, mark in (
-                ("axes.linewidth", "rail"),
-                ("lines.linewidth", "trace"),
-                ("lines.markeredgewidth", "ring"),
-                ("xtick.major.width", "tick-top"),
-                ("xtick.minor.width", "tick")
-            )
+            for mark, width in theme.chrome.marks.items()
         ),
         (
-            "src/tidemark/figures/theme.py figure width ↔ schemas.ts PLATE width",
-            f"{chart['figure.figsize'][0] * 72:g}",
+            "src/tidemark/figures/theme.py plate width ↔ schemas.ts PLATE width",
+            f"{theme.plate[0]:g}",
             extract(
                 message = "schemas.ts declares no PLATE width",
                 pattern = r"(?s)PLATE: Plate = \{.*?\n  width\s*: (\d+)",

@@ -359,7 +359,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             "docs/.vitepress/lib/shared/paint.ts",
             r"(trace\s+: outline\('trace', )2\.5",
             r"\g<1>3",
-            "lines.linewidth ↔ paint.ts trace",
+            "Chrome trace ↔ paint.ts trace",
             id = "parity-trace-width"
         ),
         param(
@@ -367,7 +367,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             "docs/.vitepress/lib/shared/schemas.ts",
             r"(\n  width\s+: )960",
             r"\g<1>720",
-            "figure width ↔ schemas.ts PLATE width",
+            "plate width ↔ schemas.ts PLATE width",
             id = "parity-plate-width"
         ),
         param(

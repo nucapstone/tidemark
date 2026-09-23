@@ -15,31 +15,31 @@ A figure carrying a measured result and a schematic explaining an idea sit on th
 
 ## Chart Theme
 
-`Theme().params` in `tidemark.figures.theme` holds the look every chart shares as the rcParams matplotlib reads, built from `Palette.shipped()` so no hex is written a second time. A figure builder draws inside `matplotlib.rc_context(Theme().params)`, which [matplotlib documents](https://matplotlib.org/stable/users/explain/customizing.html) as the way to change the rcParams for one block, so every chart drawn inside it shares one look and nothing it sets reaches code outside it.
+`Theme` in `tidemark.figures.theme` holds the look every chart shares, gathered from the palette, the `Faces` record naming the family each kind of text takes, and the `Chrome` record naming the width of each mark, and its `params` builds the rcParams matplotlib reads from them, so no hex is written a second time. A figure is drawn through `Chart` in `tidemark.figures.charts`, which holds the theme in force through `matplotlib.rc_context`, the way [matplotlib documents](https://matplotlib.org/stable/users/explain/customizing.html) for changing the rcParams in one block, so every chart drawn inside it shares one look and nothing it sets reaches code outside it.
 
 | **Choice** | **Value** | **Reason** |
 |---|---|---|
 | Background | Dark, the palette's near black `dark` | *The site's dark ground, which the saved file keeps because `savefig.facecolor` takes the figure's own color by default* |
-| Titles | Young Serif, through `label`, in the one regular weight it carries | *The site's display face, so a chart's title reads like the page's headings* |
-| Axis labels, legends, and annotations | Literata, the theme's default family | *The site's body face, so the words on a chart read like the page around it* |
-| Tick values | JetBrains Mono, the theme's monospace, through `label` | *The site's code face, whose numerals share one width, so tick values line up down an axis* |
+| Titles | Young Serif, `Faces.title`, through `Chart.label`, in the one regular weight it carries | *The site's display face, so a chart's title reads like the page's headings* |
+| Axis labels, legends, and annotations | Literata, `Faces.text`, the theme's default family | *The site's body face, so the words on a chart read like the page around it* |
+| Tick values | JetBrains Mono, `Faces.numerals`, through `Chart.label` | *The site's code face, whose numerals share one width, so tick values line up down an axis* |
 | Categorical cycle | `Palette.series`, taken in turn through `Palette.cycle` | *A cool hue beside a warm or a violet one, so adjacent series stay distinct* |
 | State colors | Eureka for a warning, Apricot for a failure or a rejected reading | *Kept out of the series so a series is never colored like an alarm* |
-| Size | 960 by 540 points, one drawing plate wide, with tick values at 16 points, axis labels a step larger, and the title a step larger again | *A point on a chart draws as one unit does on a drawing, and the text stays legible at the width of the site's text column* |
-| Chrome | The rails, the ladder of ticks, the trace, and the open ring, at the widths `paint.ts` gives the same marks | *The drawings' own marks, per Sharing the Drawings' Voice* |
+| Size | 960 by 540 points, `Theme.plate`, one drawing plate wide, with tick values at 16 points, axis labels a step larger, and the title a step larger again | *A point on a chart draws as one unit does on a drawing, and the text stays legible at the width of the site's text column* |
+| Chrome | The rails, the ladder of ticks, the trace, and the open ring, at the widths the `Chrome` record declares under the names `paint.ts` gives the same marks, which `repo:audit` holds together | *The drawings' own marks, per Sharing the Drawings' Voice* |
 | Layout | Constrained layout, through `figure.constrained_layout.use` | *Keeps titles, labels, and grid rows apart without a call in each builder* |
 
 ```python
-with rc_context(Theme().params):
-    fig, ax = plt.subplots()
+chart = Chart("portland_residuals.png")
+
+with chart.drawn() as (_, ax):
     sns.histplot(residuals_df, x="residual_m", ax=ax, bins="auto", kde=True)
-    label(ax, title="How the Residuals Spread at Portland", xlabel="Residual (m)")
-    save(fig, "portland_residuals.png")
+    chart.label(ax, title="How the Residuals Spread at Portland", xlabel="Residual (m)")
 ```
 
 seaborn reads the same rcParams, and its `color_palette()` called with no argument returns the current matplotlib cycle, so a seaborn call inside the block takes the series with no `sns.set_palette`.
 
-The three faces ship with the package under `src/tidemark/figures/fonts/`, one directory per family holding its Regular file beside the SIL Open Font License it is published under, taken from the [Young Serif](https://github.com/noirblancrouge/YoungSerif), [Literata](https://github.com/googlefonts/literata), and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) projects. Building the theme registers them with matplotlib, so a chart renders in the same faces on every machine whatever it has installed, and a re-render reproduces the committed figure.
+The three faces ship with the package under `src/tidemark/figures/fonts/`, one directory per family holding its Regular file beside the SIL Open Font License it is published under, taken from the [Young Serif](https://github.com/noirblancrouge/YoungSerif), [Literata](https://github.com/googlefonts/literata), and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) projects. Building the theme registers them with matplotlib through `Faces.register`, so a chart renders in the same faces on every machine whatever it has installed, and a re-render reproduces the committed figure.
 
 ### No `sns.set_style` or `sns.set_theme`
 
@@ -47,28 +47,30 @@ The three faces ship with the package under `src/tidemark/figures/fonts/`, one d
 - A tutorial's `sns.set_style("whitegrid")` before a pairplot is omitted rather than copied through
 - The rule covers every figure-level helper (*`sns.pairplot`, `sns.catplot`, `sns.relplot`, `sns.displot`*) as well as the axes-level calls
 
-## Chart Helpers
+## The Chart
 
-The helpers in `tidemark.figures.charts` finish every chart, because matplotlib has no rcParam naming a font family for a title or for tick values alone.
+`Chart` in `tidemark.figures.charts` is one figure a page embeds, named for the file it is written to under `docs/pages/figures/`, and it finishes every chart, because matplotlib has no rcParam naming a font family for a title or for tick values alone.
 
 | **Every Chart** | **Call** |
 |---|---|
-| Sets its title in Young Serif and its tick values in JetBrains Mono, keeping the axis labels and the legend in Literata | *`label(ax, title=..., xlabel=..., ylabel=...)`, where a label left out keeps the text a plotting call wrote* |
-| Ends by writing it under `docs/pages/figures/` in the format its name's suffix gives, then closing it | *`save(fig, "portland_pass_matchup.png")`* |
+| Draws a figure under the theme and writes it in the format its name's suffix gives once the block ends, where an error inside the block writes nothing | *`with chart.drawn(nrows=..., ncols=...) as (figure, axes):`* |
+| Sets its title in Young Serif and its tick values in JetBrains Mono, keeping the axis labels and the legend in Literata | *`chart.label(ax, title=..., xlabel=..., ylabel=...)`, where a label left out keeps the text a plotting call wrote* |
+| Holds the theme in force for a figure seaborn builds itself, which is written through `save` | *`with chart.themed():`, then `chart.save(grid.figure)`* |
 
-Closing the figure keeps a builder that draws several charts from holding every one open, and constrained layout keeps each axis label inside the saved file.
+Saving closes the figure, which keeps a builder that draws several charts from holding every one open, and constrained layout keeps each axis label inside the saved file.
 
 ### Figure-Level Seaborn Helpers
 
-A figure-level helper (*`sns.pairplot`, `sns.catplot`, `sns.relplot`, `sns.displot`, `sns.jointplot`*) returns a `PairGrid`, `FacetGrid`, or `JointGrid` rather than a single `Axes`, so each of its axes is labeled in turn and the grid is saved through `grid.figure`. Its legend needs nothing, because a legend keeps Literata, the theme's default family:
+A figure-level helper (*`sns.pairplot`, `sns.catplot`, `sns.relplot`, `sns.displot`, `sns.jointplot`*) builds its own figure and returns a `PairGrid`, `FacetGrid`, or `JointGrid` rather than a single `Axes`, so it draws inside `themed` rather than `drawn`, each of its axes is labeled in turn, and the grid is saved through `grid.figure`. Its legend needs nothing, because a legend keeps Literata, the theme's default family:
 
 ```python
-grid = sns.relplot(residuals_df, x="pass_time", y="residual_m", hue="station", kind="line")
+chart = Chart("residuals_by_station.png")
 
-for ax in grid.axes.flat:
-    label(ax)
-
-save(grid.figure, "residuals_by_station.png")
+with chart.themed():
+    grid = sns.relplot(residuals_df, x="pass_time", y="residual_m", hue="station", kind="line")
+    for ax in grid.axes.flat:
+        chart.label(ax)
+    chart.save(grid.figure)
 ```
 
 ## Chart-Type Selection
@@ -95,13 +97,12 @@ A residual histogram per station and a running-estimate line answer the project'
 - Constrained layout keeps a grid's titles and tick labels apart, so no builder pads its rows
 
 ```python
-fig, axes = plt.subplots(2, 2)
+chart = Chart("residual_histograms.png")
 
-for ax, station in zip(axes.flat, stations):
-    sns.histplot(residuals_df.loc[residuals_df["station"] == station, "residual_m"], ax=ax, kde=True)
-    label(ax, title=station)
-
-save(fig, "residual_histograms.png")
+with chart.drawn(nrows=2, ncols=2) as (_, axes):
+    for ax, station in zip(axes.flat, stations):
+        sns.histplot(residuals_df.loc[residuals_df["station"] == station, "residual_m"], ax=ax, kde=True)
+        chart.label(ax, title=station)
 ```
 
 ## Titles, Labels, and Units
@@ -111,7 +112,7 @@ save(fig, "residual_histograms.png")
 | Title | Title case, naming what the chart shows in human terms | *"Water Level at Portland Across the August Passes"* rather than *"plot1"* |
 | Axis label | The variable and its unit | *"Residual (m)"*, *"Distance From Gauge (m)"* |
 | Height axis | The vertical reference in the label, because a reader comparing two figures needs to know both sit on one surface | *"Water Level (m, NAVD88)"* |
-| Font | Young Serif for the title and JetBrains Mono for tick values, both through `label` rather than direct `ax.set_*` calls, and Literata everywhere else, passing only `title` when the seaborn default label is right | |
+| Font | Young Serif for the title and JetBrains Mono for tick values, both through `Chart.label` rather than direct `ax.set_*` calls, and Literata everywhere else, passing only `title` when the seaborn default label is right | |
 
 ## Color and Palette
 
@@ -121,7 +122,7 @@ save(fig, "residual_histograms.png")
 | *An ordered or numeric quantity, such as a height or a distance* | A sequential palette (*`mako`, `viridis`*) |
 | *A value with a meaningful zero, such as a residual or a SWOT-minus-gauge difference* | A diverging palette (*`coolwarm`, `RdBu`*) with `center=0` and symmetric `vmin` and `vmax` |
 
-Every heatmap calls `ax.grid(False)` after `label`, since the theme's `axes.grid` otherwise draws dotted gridlines through the cells.
+Every heatmap calls `ax.grid(False)` after `Chart.label`, since the theme's `axes.grid` otherwise draws dotted gridlines through the cells.
 
 ## Annotations and Reference Lines
 

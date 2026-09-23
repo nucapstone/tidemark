@@ -51,7 +51,7 @@ Each fixture below lives in `tests/conftest.py`, and the autouse `environment` f
 | **Fixture** | **Returns** |
 |---|---|
 | `answering` | A function pointing a record's session at a stand-in returning canned responses without a network call |
-| `chart` | An empty chart with the shipped theme in force until the test ends, on a figure built without pyplot so no test reaches a plotting backend |
+| `axes` | The empty axes of a chart with the shipped theme in force until the test ends, on a figure built without pyplot so no test reaches a plotting backend |
 | `checkout` | The root the hooks resolve a written file against |
 | `data` | A `Store` rooted at a temporary directory, with `Store.repository` pointed there so a command building its own `Store` finds the same root |
 | `load_task` | A loader that imports a task script under the worktree root as a module |
