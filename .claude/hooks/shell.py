@@ -1,6 +1,7 @@
 """
 Parses a Bash tool command with tree-sitter's bash grammar into the simple
-commands it runs and the files it writes, for the rules in `hooks.bash`.
+commands it runs and the files it writes, for the rules in `hooks.bash` and
+for the `repo:audit` task, which reads a task's invocations the same way.
 
 A script handed to `bash -c`, `sh -c`, or `eval` is parsed in turn, as is
 a heredoc body or a here-string fed to a shell reading standard input, and
@@ -8,29 +9,31 @@ Python handed to `python -c` or fed to it on standard input is read with
 `ast` for the paths it opens for writing.
 """
 
-from collections.abc     import Sequence
-from functools           import cache
-from importlib.resources import files
-from itertools           import chain, dropwhile
-from operator            import attrgetter
-from pathlib             import Path
-from pydantic            import BaseModel
-from tree_sitter         import Language, Node, Parser, Query, QueryCursor
-from tree_sitter_bash    import language
-from typing              import Self
+from collections.abc  import Sequence
+from dataclasses      import dataclass
+from functools        import cache
+from itertools        import chain, dropwhile
+from operator         import attrgetter
+from pathlib          import Path
+from tree_sitter      import Language, Node, Parser, Query, QueryCursor
+from tree_sitter_bash import language
+from typing           import Self
 
 from hooks.options import flagged, operands, setting
 from hooks.writes  import edits, python_writes
 
 
-class Script(BaseModel, extra="forbid", frozen=True):
+@dataclass(frozen=True)
+class Script:
     """
     What one command line runs and writes, where `commands` holds each
     simple command as its argument vector with wrappers such as `sudo` and
     `uv run` removed, in source order within each script and the commands
-    of a nested script following every command of the line that runs it, and
-    `writes` holds each file a redirection or a file-writing command targets
-    as written on the command line.
+    of a nested script following every command of the line that runs
+    it. `depths` holds how many subshells enclose each command, a nested
+    script's commands sitting one level deeper than every command before
+    them, and `writes` holds each file a redirection or a file-writing
+    command targets as written on the command line.
     """
 
     commands : tuple[tuple[str, ...], ...]
@@ -46,31 +49,30 @@ class Script(BaseModel, extra="forbid", frozen=True):
         each heredoc body and here-string, both built once per process.
         """
         bash  = Language(language())
-        query = (files("hooks") / "command.scm").read_text(encoding="utf-8")
+        query = Path(__file__).with_name("command.scm").read_text(encoding="utf-8")
 
         return Parser(bash), Query(bash, query)
 
     @classmethod
-    def parsed(cls, command: str, depth: int = 0) -> Self:
+    def parsed(cls, command: str, nesting: int = 0) -> Self:
         """
         Returns the commands `command` runs and the files it writes, parsing
         any script it hands to a shell, to `eval`, or to Python, down to
         three levels of nesting.
         """
-        nodes = captures(command)
-        found = [(
-            args,
-            enclosing(node)
-        ) for node in nodes["command"] if (args := unwrap(
-            args = argv(node)
-        ))]
-        commands = [args for args, _ in found]
-        depths   = [depth for _, depth in found]
+        nodes    = captures(command)
+        commands = []
+        depths   = []
         writes   = list(map(word, nodes["redirect"]))
         bodies   = list(map(word, nodes["body"]))
         scripts  = []
 
-        for args in commands:
+        for node in nodes["command"]:
+            if not (args := unwrap(argv(node))):
+                continue
+
+            commands.append(args)
+            depths.append(enclosing(node))
             writes += edits(args)
             sources = []
 
@@ -83,8 +85,8 @@ class Script(BaseModel, extra="forbid", frozen=True):
 
             writes += chain.from_iterable(map(python_writes, sources))
 
-        for script in scripts if depth < 3 else []:
-            inner     = cls.parsed(script, depth + 1)
+        for script in scripts if nesting < 3 else []:
+            inner     = cls.parsed(script, nesting + 1)
             deepest   = max(depths, default=0) + 1
             commands += inner.commands
             depths   += [deepest + nested for nested in inner.depths]
@@ -155,21 +157,29 @@ def interpreter(program: str) -> str:
     return "python" if release in {"", "3"} or numbered else name
 
 
-def unwrap(args: Sequence[str]) -> Sequence[str]:
+def stripped(args: Sequence[str]) -> tuple[str, ...]:
     """
-    Returns `args` with each leading wrapper removed, meaning `command`,
-    `env`, `exec`, `nice`, `nohup`, `sudo`, `time`, `timeout`, and `xargs`
-    with their settings, `mise exec` through its `--`, and `uv run` with
-    its options.
+    Returns `args` with each leading wrapper such as `env`, `sudo`, or
+    `timeout` removed along with its settings, and `mise exec` through its
+    `--`, where a `uv run` and its options stay in place.
     """
     match args:
         case (head, *rest) if head in {
             "command", "env", "exec", "nice", "nohup",
             "sudo", "time", "timeout", "xargs"
         }:
-            return unwrap(list(dropwhile(setting, rest)))
+            return stripped(tuple(dropwhile(setting, rest)))
         case ("mise", "x" | "exec", *rest) if "--" in rest:
-            return unwrap(rest[rest.index("--") + 1 :])
+            return stripped(tuple(rest[rest.index("--") + 1 :]))
+    return tuple(args)
+
+
+def unwrap(args: Sequence[str]) -> Sequence[str]:
+    """
+    Returns `args` with every wrapper `stripped` removes taken off, and a
+    `uv run` with its options as well.
+    """
+    match stripped(args):
         case ("uv", "run", *rest):
             valued = {
                 "--directory", "--env-file", "--extra", "--group", "--index",
@@ -177,7 +187,7 @@ def unwrap(args: Sequence[str]) -> Sequence[str]:
                 "--with-editable", "--with-requirements", "-p", "-w"
             }
             return unwrap(operands(rest, valued))
-    return args
+        case bare: return bare
 
 
 def word(node: Node) -> str:

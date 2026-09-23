@@ -109,8 +109,9 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "muted"  : "#999999"
             },
             ramps = {
-                "apricot" : {"ink": Step(hex="#bb6c58", share=15, toward="black")},
-                "celadon" : {"ink": Step(hex="#4c6d59", share=35, toward="black")},
+                "apricot"  : {"ink": Step(hex="#bb6c58", share=15, toward="black")},
+                "cashmere" : {"ink": Step(hex="#7f6c59", share=35, toward="black")},
+                "celadon"  : {"ink": Step(hex="#4c6d59", share=35, toward="black")},
 
                 "ube": {
                     "ink"  : Step(hex="#5a5387", share=26, toward="black"),

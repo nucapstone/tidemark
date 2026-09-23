@@ -1,28 +1,12 @@
 """
 Sets the example count on Hypothesis's built-in profiles, two hundred under
 the `ci` profile Hypothesis loads on a CI runner and twenty-five under
-`default`. Defines the fixtures the suite shares, where `answering` points
-a record's session at a stand-in returning canned responses without a
-network call, `checkout` returns the root the hooks resolve a written file
-against, `data` points a `Store` at a directory the test owns, `load_task`
-imports a task script as a module, `scratch` returns a directory outside
-every checkout, `shipped` points `stations.parquet` at a copy the test owns,
-`snapshot` pins an expected output as a plain file under `fixtures/`, and
-`workspace` points the hooks' parent-level rules at a directory the test
-owns.
+`default`, and defines the fixtures the suite shares, each described where
+it is defined.
 
-Isolates each test from the machine running it by clearing the shell
-variables that would otherwise change a result, meaning the ones a console
-reads before it decides whether to print color, the ones holding a NASA
-Earthdata login, the files a GitHub Actions runner collects a step's outputs
-and a run's summary page from, and the ones naming where a tool keeps its
-configuration, data, and state.
-
-`HOME` points at an empty directory the test owns, so nothing reads the
-developer's `~/.netrc`, and `HOOKS_STATE_DIR` points at another so no test
-reads or writes the advisory ledger a real session keeps. A test can open
-a network connection only when it carries the `network` mark, which the
-collection hook turns into pytest-socket's `enable_socket` mark.
+The autouse `environment` fixture isolates every test from the machine
+running it, and the collection hook lets a test open a network connection
+only when it carries the `network` mark.
 """
 
 from collections.abc  import Callable
@@ -40,6 +24,13 @@ from hooks.paths             import Checkout
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.schemas import Fetched
 from tidemark.storage.cache  import Store
+
+CLEARED = (
+    "CLICOLOR", "COLORTERM", "COLUMNS", "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN",
+    "EARTHDATA_USERNAME", "FORCE_COLOR", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY",
+    "LINES", "NETRC", "NO_COLOR", "TTY_COMPATIBLE",
+    "TTY_INTERACTIVE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
+)
 
 settings.register_profile("ci", settings.get_profile("ci"), max_examples=200)
 settings.register_profile("default", settings.get_profile("default"), max_examples=25)
@@ -77,20 +68,6 @@ def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
 
 
 @fixture
-def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
-    """
-    Points every read and write of `stations.parquet` at a copy inside
-    `tmp_path` and returns that copy, so a test rebuilds the table without
-    touching the one the package ships.
-    """
-    copy = tmp_path / "stations.parquet"
-    copy.write_bytes(Catalog.destination().read_bytes())
-    monkeypatch.setattr(Catalog, "destination", classmethod(lambda cls: copy))
-
-    return copy
-
-
-@fixture
 def checkout() -> Checkout:
     """
     Returns the checkout the hooks resolve a written file against, so a
@@ -98,15 +75,6 @@ def checkout() -> Checkout:
     deriving its own.
     """
     return Checkout()
-
-
-@fixture
-def scratch() -> Path:
-    """
-    Returns a directory outside every checkout, so a case can pose a file
-    that no repository rule and no parent-level rule matches.
-    """
-    return SCRATCH
 
 
 @fixture
@@ -124,25 +92,21 @@ def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
 @fixture(autouse=True)
 def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     """
-    Clears a set of shell variables that would let the machine running the
-    suite change a result. A console reads some of them before it decides
-    whether to print color and how wide the terminal is, some hold a NASA
+    Clears every shell variable `CLEARED` names, any of which would let the
+    machine running the suite change a result. Some of them set whether a
+    console prints color and how wide it lays out a line, some hold a NASA
     Earthdata login, `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY` name the
     files a GitHub Actions runner collects a step's outputs and a run's
     summary page from, and the rest name the directories where a tool keeps
     its configuration, data, and state, which the XDG convention defines.
 
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
-    from choosing a color system, then points `HOME` at an empty directory
-    the test owns, so a tool that falls back to `~` finds none of the
-    developer's files there.
+    from choosing a color system, then points `HOME` and `HOOKS_STATE_DIR`
+    at empty directories the test owns, so a tool that falls back to `~`
+    finds none of the developer's files there and no test reads or writes
+    the advisory ledger a real session keeps.
     """
-    for name in (
-        "CLICOLOR", "COLORTERM", "COLUMNS", "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN",
-        "EARTHDATA_USERNAME", "FORCE_COLOR", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY",
-        "LINES", "NETRC", "NO_COLOR", "TTY_COMPATIBLE",
-        "TTY_INTERACTIVE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
-    ):
+    for name in CLEARED:
         monkeypatch.delenv(name, raising=False)
 
     # `mktemp` puts the directory beside `tmp_path`, which stays empty for the test.
@@ -180,6 +144,29 @@ def pytest_collection_modifyitems(items: list[Item]):
     for item in items:
         if item.get_closest_marker("network"):
             item.add_marker(mark.enable_socket)
+
+
+@fixture
+def scratch() -> Path:
+    """
+    Returns a directory outside every checkout, so a case can pose a file
+    that no repository rule and no parent-level rule matches.
+    """
+    return SCRATCH
+
+
+@fixture
+def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Points every read and write of `stations.parquet` at a copy inside
+    `tmp_path` and returns that copy, so a test rebuilds the table without
+    touching the one the package ships.
+    """
+    copy = tmp_path / "stations.parquet"
+    copy.write_bytes(Catalog.destination().read_bytes())
+    monkeypatch.setattr(Catalog, "destination", classmethod(lambda cls: copy))
+
+    return copy
 
 
 @fixture

@@ -1,54 +1,76 @@
+import fs   from 'node:fs'
+import path from 'node:path'
+
 import type { PageData } from 'vitepress'
 
-import { pageRoute } from '../shared/routes.ts'
+import { FRONT_KEY, type Front }  from '../shared/content-schemas.ts'
+import { FRONT_PAGE }             from '../shared/constants.ts'
+import { projectFacts }           from '../shared/manifest.ts'
+import { pageRoute, sectionPage } from '../shared/routes.ts'
+import { rendering }              from './rendering.ts'
 
-const FRONT_PAGE = 'index.md'
 
-export function frontPage(): PageData['frontmatter'] {
+/**
+ * The front page's frontmatter, meaning the default theme's home layout and its
+ * hero, and what the page's own sections read from the repository.
+ *
+ * Args:
+ *   metaUrl : Where the configuration sits, from which the manifest is found.
+ *   setup   : The setup page's first code block, as `setupBlock` renders it.
+ */
+export function frontPage(metaUrl: string, setup: string): PageData['frontmatter'] {
+  const { authors, homepage } = projectFacts(metaUrl)
+  const front: Front          = {
+    address : new URL(homepage).host,
+    authors : authors,
+    setup   : setup
+  }
+
   return {
-    layout: 'home',
+    [FRONT_KEY] : front,
+    layout      : 'home',
 
     hero: {
-      tagline : 'Satellite altimetry against Maine\u2019s tide gauges.',
-
-      actions: [
+      tagline : 'Satellite altimetry against Maine’s tide gauges.',
+      actions : [
         { link: pageRoute('background', 'network'), text: 'Read the Background', theme: 'brand' },
         { link: pageRoute('reproduce', 'clone'),    text: 'Reproduce the Work',  theme: 'alt'   }
       ]
-    },
-
-    features: [
-      {
-        details  : 'A low-cost gauge measures the distance from its sensor down to the water, '
-                 + 'which says nothing about flooding until a crew has surveyed how high that '
-                 + 'sensor sits.',
-        link     : pageRoute('background', 'network'),
-        linkText : 'The Unsurveyed Gauge',
-        title    : 'A Gauge Waits on a Survey'
-      },
-      {
-        details  : 'SWOT measures sea level near the coast from orbit, so each pass over a gauge '
-                 + 'is a second reading of the same water surface.',
-        link     : pageRoute('sources', 'stations'),
-        linkText : 'Inside the Station Catalog',
-        title    : 'A Satellite Passes Overhead'
-      },
-      {
-        details  : 'Tidemark compares the two readings across Maine\u2019s gauge network to find '
-                 + 'out whether enough passes can set a sensor\u2019s elevation as well as a '
-                 + 'survey does.',
-        link     : pageRoute('related-work', 'errors'),
-        linkText : 'The Four Error Sources',
-        title    : 'Enough Passes Could Replace the Visit'
-      }
-    ]
+    }
   }
 }
 
+/**
+ * Gives the front page its layout, its hero, and what its sections read, and
+ * leaves every other page as it was written.
+ *
+ * Args:
+ *   page    : The page VitePress is about to render.
+ *   metaUrl : Where the configuration sits.
+ *   setup   : The setup page's first code block, as `setupBlock` renders it.
+ */
 export function withFrontPage(
-  page: Pick<PageData, 'frontmatter' | 'relativePath'>
+  page    : Pick<PageData, 'frontmatter' | 'relativePath'>,
+  metaUrl : string,
+  setup   : string
 ): Partial<PageData> | undefined {
   return page.relativePath === FRONT_PAGE
-    ? { frontmatter: { ...page.frontmatter, ...frontPage() } }
+    ? { frontmatter: { ...page.frontmatter, ...frontPage(metaUrl, setup) } }
     : undefined
 }
+
+/**
+ * Renders the first fenced block the setup page carries exactly as the site
+ * renders every code block, with its highlighting, its label, and its copy
+ * button, through a renderer `rendering` releases after.
+ *
+ * Args:
+ *   srcDir: The folder the site's pages sit in.
+ */
+export const setupBlock = (srcDir: string): Promise<string> => rendering(srcDir, md => {
+  const file  = path.join(srcDir, sectionPage('reproduce', 'clone'))
+  const text  = fs.readFileSync(file, 'utf8')
+  const fence = md.parse(text, {}).find(token => token.type === 'fence')
+  if (!fence?.map) throw new Error(`${file} carries no fenced block`)
+  return md.renderAsync(text.split('\n').slice(...fence.map).join('\n'))
+})

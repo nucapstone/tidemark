@@ -1,0 +1,121 @@
+import {
+  createSharedComposable,
+  useElementBounding,
+  useEventListener,
+  useTimeoutFn,
+  useWindowSize
+} from '@vueuse/core'
+import {
+  type Ref,
+  Teleport,
+  Transition,
+  type VNode,
+  computed,
+  h,
+  reactive,
+  ref,
+  shallowRef,
+  useId,
+  watch
+} from 'vue'
+
+import { placement } from '../lib/shared/seating.ts'
+
+type Mark = HTMLElement | SVGElement
+
+interface Seated {
+  'data-above' : '' | undefined
+  id           : string
+  ref          : Ref<HTMLElement | undefined>
+  role         : string
+  style        : { left: string, top: string }
+}
+
+/**
+ * The window's size, read once for every card on the page.
+ */
+const useRoom = createSharedComposable(useWindowSize)
+
+/**
+ * A card a reader opens by reaching for a mark, which closes a beat after they
+ * leave, so a pointer crossing the gap onto the card keeps it open. It is
+ * teleported to the body so no ancestor of the mark can clip it, and it stays
+ * seated against the window beside its mark as the page scrolls, the window
+ * resizes, the card takes on words of another length, or the mark finishes
+ * growing under the reader's pointer.
+ *
+ * Args:
+ *   shut: Milliseconds the card stays up after the reader leaves.
+ */
+export class Card<T> {
+  readonly held  = shallowRef<T>()
+  readonly id    = useId()
+  readonly mark  = shallowRef<Mark>()
+  readonly panel = ref<HTMLElement>()
+
+  readonly #measured = reactive(useElementBounding(this.panel))
+  readonly #reached  = reactive(useElementBounding(this.mark))
+  readonly #room     = reactive(useRoom())
+  readonly #shutting : ReturnType<typeof useTimeoutFn>
+
+  /**
+   * Where the card stands in the window, beside its mark and wholly on the
+   * screen.
+   */
+  readonly seat = computed(() => placement(this.#reached, this.#measured, this.#room))
+
+  constructor(shut: number) {
+    this.#shutting = useTimeoutFn(() => {
+      this.held.value = undefined
+      this.mark.value = undefined
+    }, shut, { immediate: false })
+    watch([this.mark, this.panel], () => {
+      this.#reached.update()
+      this.#measured.update()
+    }, { flush: 'post' })
+    useEventListener(this.mark, 'transitionend', () => { this.#reached.update() })
+  }
+
+  /**
+   * What the panel element takes, so the card measures it, seats it, and names
+   * it.
+   */
+  get seated(): Seated {
+    const { above, left, top } = this.seat.value
+    return {
+      'data-above' : above ? '' : undefined,
+      id           : this.id,
+      ref          : this.panel,
+      role         : 'tooltip',
+      style        : { left: `${left}px`, top: `${top}px` }
+    }
+  }
+
+  readonly hold = (): void => { this.#shutting.stop() }
+
+  /**
+   * Opens the card on `what` beside `mark`.
+   *
+   * Args:
+   *   what : What the card states.
+   *   mark : The element the reader reached for.
+   */
+  readonly open = (what: T, mark: Mark | undefined): void => {
+    this.hold()
+    this.held.value = what
+    this.mark.value = mark
+  }
+
+  readonly release = (): void => { this.#shutting.start() }
+
+  /**
+   * The card as the page draws it, easing in while it opens and out once it
+   * closes, through the transition the site's sheet names `tm-card`.
+   *
+   * Args:
+   *   drawn: How the card states what it holds.
+   */
+  readonly shown = (drawn: (what: T) => VNode): VNode => h(Teleport, { to: 'body' }, [
+    h(Transition, { name: 'tm-card' }, () => this.held.value === undefined ? null : drawn(this.held.value))
+  ])
+}

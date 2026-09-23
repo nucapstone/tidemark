@@ -7,11 +7,22 @@ holds a frame this schema validated, and `tidemark catalog` writes one.
 
 from pandera.pandas import DataFrameModel, Field, dataframe_check
 from pandera.typing import DataFrame, Index, Series
+from typing         import Any
 
-# Maine's extent in decimal degrees, which brackets every gauge this catalog
-# covers and which a swapped latitude and longitude pair falls outside.
+# `LATITUDE` and `LONGITUDE` hold Maine's extent in decimal degrees, which
+# brackets every gauge this catalog covers and which a swapped pair falls outside.
 LATITUDE  = (43.0, 47.5)
+LISTED    = {"source": "The ERDDAP and CO-OPS"}
 LONGITUDE = (-71.1, -66.9)
+SUPPLIED  = {"source": "The previous table", "supplied": True}
+
+
+def optional(**given: Any) -> Any:
+    """
+    Returns a column that stays empty until something fills it, coerced to
+    its own type, with `given` naming the rest of what the column declares.
+    """
+    return Field(coerce=True, default=None, nullable=True, **given)
 
 
 class StationSchema(DataFrameModel):
@@ -36,90 +47,69 @@ class StationSchema(DataFrameModel):
         ),
         metadata = {"source": "The operator"}
     )
-    coops_id: str = Field(
-        coerce      = True,
-        default     = None,
+    coops_id: str = optional(
         description =
             "The NOAA station id, which stays empty on a gauge NOAA does not operate",
         metadata    = {"source": "CO-OPS"},
-        nullable    = True,
         str_matches = r"^\d+$"
     )
-    datum: str = Field(
-        coerce      = True,
-        default     = None,
+    datum: str = optional(
         description = (
             "The vertical datum this gauge's water levels are measured from, meaning "
             "the surface that counts as zero height"
         ),
-        metadata = {"source": "The ERDDAP"},
-        nullable = True
+        metadata = {"source": "The ERDDAP"}
     )
-    hohonu: str = Field(
-        coerce      = True,
-        default     = None,
+    hohonu: str = optional(
         description = (
             "The Hohonu dashboard station the sensor type is read from, which stays "
             "empty where a gauge has none"
         ),
-        metadata = {"source": "The previous table", "supplied": True},
-        nullable = True
+        metadata = SUPPLIED
     )
     latitude: float = Field(
         coerce      = True,
         description = "Where the gauge sits in degrees north, inside Maine's extent",
         ge          = LATITUDE[0],
         le          = LATITUDE[1],
-        metadata    = {"source": "The ERDDAP and CO-OPS"}
+        metadata    = LISTED
     )
     longitude: float = Field(
         coerce      = True,
-        description = (
-            "Where the gauge sits in degrees east and negative west of Greenwich, "
-            "inside Maine's extent"
-        ),
-        ge       = LONGITUDE[0],
-        le       = LONGITUDE[1],
-        metadata = {"source": "The ERDDAP and CO-OPS"}
+        description = "Where the gauge sits in degrees east, inside Maine's extent",
+        ge          = LONGITUDE[0],
+        le          = LONGITUDE[1],
+        metadata    = LISTED
     )
     name: str = Field(
         coerce      = True,
         description = "The place the gauge sits",
-        metadata    = {"source": "The ERDDAP and CO-OPS"}
+        metadata    = LISTED
     )
     operator: str = Field(
         coerce      = True,
         description = "Who runs the gauge",
-        metadata    = {"source": "The ERDDAP and CO-OPS"}
+        metadata    = LISTED
     )
-    retired: str = Field(
-        coerce      = True,
-        default     = None,
+    retired: str = optional(
         description =
             "The date NOAA removed the station, which stays empty while it operates",
-        metadata = {"source": "CO-OPS"},
-        nullable = True
+        metadata = {"source": "CO-OPS"}
     )
-    sensor: str = Field(
-        coerce      = True,
-        default     = None,
+    sensor: str = optional(
         description = (
             "How the gauge measures the distance to the water, by ultrasound or by "
             "radar, which stays empty where the Hohonu dashboard names no sensor"
         ),
         isin     = ["radar", "ultrasonic"],
-        metadata = {"source": "The Hohonu dashboard"},
-        nullable = True
+        metadata = {"source": "The Hohonu dashboard"}
     )
-    sensor_navd88_m: float = Field(
-        coerce      = True,
-        default     = None,
+    sensor_navd88_m: float = optional(
         description = (
             "The surveyed elevation of the sensor in meters above NAVD 88, which "
             "stays empty until a survey establishes it"
         ),
-        metadata = {"source": "The previous table", "supplied": True},
-        nullable = True
+        metadata = SUPPLIED
     )
     source: str = Field(
         coerce      = True,
@@ -128,72 +118,54 @@ class StationSchema(DataFrameModel):
             "CO-OPS"
         ),
         isin     = ["coops", "neracoos"],
-        metadata = {"source": "The ERDDAP and CO-OPS"}
+        metadata = LISTED
     )
     station: Index[str] = Field(
         check_name  = True,
         description = "The key every later stage reads a gauge by",
-        metadata    = {"source": "The ERDDAP and CO-OPS"},
+        metadata    = LISTED,
         unique      = True
     )
-    survey_date: str = Field(
-        coerce      = True,
-        default     = None,
+    survey_date: str = optional(
         description =
             "The date the survey ran, which stays empty until one has run",
-        metadata = {"source": "The previous table", "supplied": True},
-        nullable = True
+        metadata = SUPPLIED
     )
-    survey_frame: str = Field(
-        coerce      = True,
-        default     = None,
+    survey_frame: str = optional(
         description = (
             "The reference frame the survey worked in, which stays empty until a "
             "survey has run"
         ),
-        metadata = {"source": "The previous table", "supplied": True},
-        nullable = True
+        metadata = SUPPLIED
     )
-    survey_geoid: str = Field(
-        coerce      = True,
-        default     = None,
+    survey_geoid: str = optional(
         description = (
             "The geoid model the survey read its height above sea level from, which "
             "stays empty until a survey has run"
         ),
-        metadata = {"source": "The previous table", "supplied": True},
-        nullable = True
+        metadata = SUPPLIED
     )
-    survey_method: str = Field(
-        coerce      = True,
-        default     = None,
+    survey_method: str = optional(
         description = (
             "How the survey established the elevation, which stays empty until one "
             "has run"
         ),
-        metadata = {"source": "The previous table", "supplied": True},
-        nullable = True
+        metadata = SUPPLIED
     )
-    survey_uncertainty_m: float = Field(
-        coerce      = True,
-        default     = None,
+    survey_uncertainty_m: float = optional(
         description = (
             "The vertical uncertainty the survey reports in meters, which stays empty "
             "until a survey has run"
         ),
-        metadata = {"source": "The previous table", "supplied": True},
-        nullable = True
+        metadata = SUPPLIED
     )
-    vendor: str = Field(
-        coerce      = True,
-        default     = None,
+    vendor: str = optional(
         description = (
             "The maker of a low-cost gauge or the operator of a gauge from another "
             "network, read from the dataset id's prefix"
         ),
         isin     = ["greenstream", "hohonu", "usgs"],
-        metadata = {"source": "The ERDDAP"},
-        nullable = True
+        metadata = {"source": "The ERDDAP"}
     )
 
     class Config:

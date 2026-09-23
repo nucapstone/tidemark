@@ -6,27 +6,28 @@ of the first pattern its place matches, for the `files` and `bash` hooks.
 It also names the directory each project skill's brief sits under, which the
 `skills` hook reads.
 
-The patterns sit beside the advisory text in `advice.toml`, under `rules`
-for a path inside this checkout or a worktree beside it, and under
-`workspace` for one in the untracked material that sits beside those
-worktrees.
+The patterns sit beside the advisory text in `advice.toml`, under `anywhere`
+for a whole path wherever it sits, under `rules` for a path inside this
+checkout or a worktree beside it, and under `workspace` for one in the
+untracked material that sits beside those worktrees.
 """
 
-from os.path  import expandvars
-from pathlib  import Path
-from pydantic import BaseModel, Field
+from dataclasses import dataclass, field
+from os.path     import expandvars
+from pathlib     import Path
 
 from hooks.protocol import Advice, Verdict
 
 
-class Checkout(BaseModel, extra="forbid", frozen=True):
+@dataclass(frozen=True)
+class Checkout:
     """
     The repository checkout a hook resolves a written file against, whose
     `root` defaults to the checkout holding this module and whose remaining
     values derive from it.
     """
 
-    root: Path = Field(default_factory=lambda: Checkout.repository())
+    root: Path = field(default_factory=lambda: Checkout.repository())
 
     @property
     def entry(self) -> Path | None:

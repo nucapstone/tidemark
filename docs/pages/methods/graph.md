@@ -41,7 +41,7 @@ Every analytic choice the comparison depends on is a field of `PipelineConfig`, 
 
 A minimum distance from the coast leaves out the samples nearest to land, which is where an altimeter cannot measure the water cleanly, as [The Moving Water](../related-work/water.md) sets out, and it defaults to zero so every sample is admitted until a distance is measured from this data rather than carried over from another coast. A quality setting names which of the states the SWOT product publishes a sample has to carry, and it defaults to the good samples alone, which the mission's handbook names as the ones a reader would normally use. Neither setting reaches the granule search, so a sample either one leaves out is still fetched, and widening the choice later needs no second fetch.
 
-The settings reach the steps as a single input, which the cache fingerprints along with everything else, so a step that reads a setting computes again when that setting moves and a step that ignores it does not. Changing one takes two forms:
+The settings reach the steps as a single input, which the cache fingerprints along with everything else, so a step that takes the settings computes again when any of them moves, and a step that takes none of them does not. Changing one takes two forms:
 
 - **For one run**, *pass it to `tidemark run` as a flag, such as `--radius-m 50000` for a distance of 50 km*
 - **For every run**, *set it in a `[tool.tidemark]` table in `pyproject.toml`*

@@ -24,7 +24,7 @@ Every request goes through one session, which names this project in its `User-Ag
 | `datum` | *The vertical datum this gauge's water levels are measured from, meaning the surface that counts as zero height* | The ERDDAP |
 | `hohonu` | *The Hohonu dashboard station the sensor type is read from, which stays empty where a gauge has none* | The previous table |
 | `latitude` | *Where the gauge sits in degrees north, inside Maine's extent* | The ERDDAP and CO-OPS |
-| `longitude` | *Where the gauge sits in degrees east and negative west of Greenwich, inside Maine's extent* | The ERDDAP and CO-OPS |
+| `longitude` | *Where the gauge sits in degrees east, inside Maine's extent* | The ERDDAP and CO-OPS |
 | `name` | *The place the gauge sits* | The ERDDAP and CO-OPS |
 | `operator` | *Who runs the gauge* | The ERDDAP and CO-OPS |
 | `retired` | *The date NOAA removed the station, which stays empty while it operates* | CO-OPS |

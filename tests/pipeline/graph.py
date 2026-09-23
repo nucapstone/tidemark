@@ -18,7 +18,6 @@ from importlib import import_module, reload
 from loguru    import logger
 from pathlib   import Path
 from pytest    import MonkeyPatch, fixture, mark, param, raises
-from types     import SimpleNamespace
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import CachedStep, Graph, summary_of
@@ -274,9 +273,6 @@ def test_a_step_reading_a_setting_beside_a_result_names_only_the_result(
     Asserts that a step whose parameters name the settings and an earlier
     step reads only that step, since the settings arrive as an input rather
     than as a step a reader can ask for.
-
-    Args:
-        config: The settings every step reads.
     """
     named = {step.name: step.reads for step in Graph.over(config, STAGES).shape}
 
@@ -448,7 +444,7 @@ def test_the_report_names_nothing_where_a_rerun_reuses_every_step(
 
 
 @mark.parametrize(
-    ("documentation", "expected"),
+    ("docstring", "expected"),
     [
         param(
             "Returns a frame per pass, i.e. one per granule.",
@@ -469,8 +465,8 @@ def test_the_report_names_nothing_where_a_rerun_reuses_every_step(
     ]
 )
 def test_a_summary_is_cut_at_the_paragraph_rather_than_the_full_stop(
-    documentation : str | None,
-    expected      : str
+    docstring : str | None,
+    expected  : str
 ):
     """
     Asserts the summary is cut at the blank line the formatter leaves rather
@@ -478,10 +474,10 @@ def test_a_summary_is_cut_at_the_paragraph_rather_than_the_full_stop(
     would otherwise cut it at.
 
     Args:
-        documentation : The docstring Hamilton holds for the node.
-        expected      : The line the drawing shows for it.
+        docstring : The docstring Hamilton holds for the node.
+        expected  : The line the drawing shows for it.
     """
-    assert summary_of(SimpleNamespace(documentation=documentation)) == expected
+    assert summary_of(docstring) == expected
 
 
 def test_the_settings_reach_the_graph_as_one_input(config: PipelineConfig):
@@ -503,7 +499,7 @@ def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
     """
     Asserts the steps come back sorted by name rather than in the order
     Hamilton holds its nodes, which a release of Hamilton is free to change
-    and which decides where the site seats the first layer.
+    and which sets where the site seats the first layer.
     """
     shape = Graph.over(config, STAGES).shape
 

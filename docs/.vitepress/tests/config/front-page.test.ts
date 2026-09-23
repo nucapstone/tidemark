@@ -1,44 +1,83 @@
-import fs   from 'node:fs'
-import path from 'node:path'
-
 import { describe, expect, it } from 'vitest'
 
-import { frontPage, withFrontPage } from '../../lib/config/front-page.ts'
-import { pagesDir }                 from '../../lib/shared/paths.ts'
+import { frontPage, setupBlock, withFrontPage } from '../../lib/config/front-page.ts'
+import { FRONT_KEY, type Front }                 from '../../lib/shared/content-schemas.ts'
+import { projectFacts }                          from '../../lib/shared/manifest.ts'
+import { pagesDir }                              from '../../lib/shared/paths.ts'
+import { sectionPage }                           from '../../lib/shared/routes.ts'
+import { test }                                  from '../common/checkout.ts'
+import { setup as block }                        from '../common/front.ts'
+import { PAGES, markdownOf, pageFile }           from '../common/pages.ts'
+import { renderer }                              from '../common/renderer.ts'
 
-interface Linked { link: string, linkText?: string }
+interface Linked { link: string }
 
-const { features, hero, layout } = frontPage() as {
-  features : Linked[]
-  hero     : { actions: Linked[] }
-  layout   : string
-}
+/**
+ * How VitePress opens a code block it renders, meaning the language it names,
+ * the copy button its own click handler finds, and the label beside it.
+ */
+const COPYABLE = /^<div class="language-\w+"><button [^>]*class="copy"><\/button><span class="lang">/u
 
-/** The heading a page opens on, which is the name a card pointing at it carries. */
-const titled = (link: string): string =>
-  fs.readFileSync(path.join(pagesDir(import.meta.url), `${link}.md`), 'utf8')
-    .split('\n')[0]!.replace(/^#\s*/u, '')
+const front                          = frontPage(import.meta.url, block)
+const { hero, layout }               = front as { hero: { actions: Linked[] }, layout: string }
+const { address, authors, setup } = front[FRONT_KEY] as Front
+
+const added = (relativePath: string, frontmatter: Record<string, unknown> = {}) =>
+  withFrontPage({ frontmatter, relativePath }, import.meta.url, block)
 
 describe('withFrontPage', () => {
   it('gives the front page the home layout, keeping what the page itself set', () => {
-    const page = withFrontPage({ frontmatter: { title: 'Tidemark' }, relativePath: 'index.md' })
+    const page = added('index.md', { title: 'Tidemark' })
     expect(page?.frontmatter).toMatchObject({ layout: 'home', title: 'Tidemark' })
     expect(layout).toBe('home')
   })
 
   it('leaves every other page as it was written', () => {
-    expect(withFrontPage({ frontmatter: {}, relativePath: 'sources/index.md' })).toBeUndefined()
+    expect(added('sources/index.md')).toBeUndefined()
   })
 })
 
 describe('the front page', () => {
   // The build checks a link written in Markdown and never one the configuration sets.
-  it.each([...hero.actions, ...features])('links $link to a page that exists', ({ link }) => {
-    expect(fs.existsSync(path.join(pagesDir(import.meta.url), `${link}.md`))).toBe(true)
+  it.each(hero.actions)('links $link to a page that exists', ({ link }) => {
+    expect(PAGES).toContain(pageFile(link))
   })
 
-  // Renaming a page and leaving the card that opens it is how the two drift apart.
-  it.each(features)('names $link by the heading that page opens on', ({ link, linkText }) => {
-    expect(linkText).toBe(titled(link))
+  it('carries no cards of its own, so the strip’s key runs straight into the reading order', () => {
+    expect(front).not.toHaveProperty('features')
+  })
+})
+
+describe('what the front page’s sections read from the repository', () => {
+  const facts = projectFacts(import.meta.url)
+
+  it('names the authors the manifest names, in its order', () => {
+    expect(authors).toStrictEqual(facts.authors)
+  })
+
+  it('stamps the address the site publishes at, without its scheme or its closing slash', () => {
+    expect(address).toBe(new URL(facts.homepage).host)
+    expect(address).not.toMatch(/[:/]/u)
+  })
+
+  it('opens the Reproduce section on the code block it is handed', () => {
+    expect(setup).toBe(block)
+  })
+})
+
+describe('setupBlock', () => {
+  it('renders the setup page’s first fenced block exactly as the site renders that page', async () => {
+    const page = sectionPage('reproduce', 'clone')
+    const html = await (await renderer()).renderAsync(markdownOf(page), { relativePath: page })
+    expect(html).toContain(block)
+    expect(block).toMatch(COPYABLE)
+    expect(block).toContain('--shiki-light')
+  })
+
+  test('stops where a setup page gives no fenced block to open on', async ({ checkout }) => {
+    const { metaUrl } = checkout({
+      'docs/pages/reproduce/clone.md': '# From a Fresh Clone\n\nNo commands here.\n'
+    })
+    await expect(setupBlock(pagesDir(metaUrl))).rejects.toThrow('carries no fenced block')
   })
 })

@@ -79,9 +79,9 @@ def stations(catalog: Catalog) -> StationFrame:
 @checked
 def targets(catalog: Catalog) -> StationFrame:
     """
-    Returns the gauges whose sensor elevation rests on a survey, which
-    is the low-cost network this project exists to place without one.
-    `Catalog.low_cost` defines them.
+    Returns the low-cost gauges whose sensor elevation this project exists
+    to estimate without a survey, some of which already have a GNSS survey
+    to judge an estimate against. `Catalog.low_cost` defines them.
 
     Args:
         catalog: The station catalog the package ships.

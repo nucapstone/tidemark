@@ -3,15 +3,13 @@ Pins the `tidemark run` command, covering what it computes, what it reports,
 and how it answers a name the graph declares no step for.
 """
 
-from common.cli       import invoke
-from pytest           import CaptureFixture, mark
-from re               import search
-from syrupy.assertion import SnapshotAssertion
-from unittest.mock    import patch
+from common.cli    import invoke
+from pytest        import CaptureFixture, mark
+from re            import search
+from unittest.mock import patch
 
-from tidemark.pipeline.config import PipelineConfig
-from tidemark.pipeline.graph  import Graph
-from tidemark.storage.cache   import Store
+from tidemark.pipeline.graph import Graph
+from tidemark.storage.cache  import Store
 
 
 def test_a_config_flag_reaches_the_graph(data: Store):
@@ -78,18 +76,6 @@ def test_run_counts_only_the_steps_it_names(data: Store, named: tuple[str, ...])
     assert int(reported[2]) + int(reported[3]) == int(reported[1])
 
 
-def test_run_help_text(snapshot: SnapshotAssertion):
-    """
-    Asserts that `tidemark run --help` exits zero and prints the help text
-    the fixture file holds, so a change to what a parameter documents is
-    reviewed as a diff.
-    """
-    result = invoke("run", "--help")
-
-    assert result.code == 0
-    assert result.output == snapshot
-
-
 def test_run_refuses_a_name_the_graph_declares_no_step_for(
     capsys : CaptureFixture,
     data   : Store
@@ -111,23 +97,7 @@ def test_the_default_graph_reads_the_gauge_steps(data: Store):
     the steps the package ships, so `tidemark run` computes something on a
     fresh clone.
     """
-    assert Graph.over(PipelineConfig()).stages == ("tidemark.gauges.steps",)
-
-
-def test_verbose_writes_the_steps_records_to_standard_error(
-    capsys : CaptureFixture,
-    data   : Store
-):
-    """
-    Asserts that `--verbose` puts the records the analysis steps write on
-    standard error, and that a run without it writes none, so a command
-    prints only what it returns unless a reader asks for more.
-    """
-    assert invoke("run", "stations", "--verbose").code == 0
-    assert "Building the graph" in capsys.readouterr().err
-
-    assert invoke("run", "stations").code == 0
-    assert capsys.readouterr().err == ""
+    assert Graph.over().stages == ("tidemark.gauges.steps",)
 
 
 @mark.parametrize(

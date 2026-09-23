@@ -1,17 +1,17 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { GLOSSARY } from '../glossary/entries.ts'
-import { phrases }  from '../glossary/phrases.ts'
-import * as tokens  from './tokens.ts'
+import { GLOSSARY, GLOSSARY_TERM } from '../glossary/entries.ts'
+import { phrases }                 from '../glossary/phrases.ts'
+import * as tokens                 from './tokens.ts'
+import { WHOLE_MARK }              from './whole.ts'
 
-/** The class the theme paints on a word the glossary explains. */
-export const TERM_MARK = 'tm-term'
-
-/** The token this rule mints, which its own renderer turns into the component. */
-const TERM = 'tidemark_term'
-
-/** Where the page records which entries it has already explained. */
-const SHOWN = 'tidemarkTermsShown'
+const SHOWN       = 'tidemarkTermsShown'
+export const TERM = 'tidemark_term'
+/**
+ * The most words a marked phrase holds and still keeps to one line, so its
+ * underline never breaks across two, whereas a longer name wraps as prose does.
+ */
+const WHOLE_WORDS = 2
 
 /**
  * Explains each word the glossary carries the first time a page writes it, and
@@ -20,7 +20,7 @@ const SHOWN = 'tidemarkTermsShown'
  * since it is on its way somewhere the reader chose.
  *
  * Args:
- *   md : The renderer VitePress builds for the site.
+ *   md: The renderer VitePress builds for the site.
  */
 export function glossaryMark(md: MarkdownRenderer): void {
   const known   = phrases(GLOSSARY)
@@ -41,6 +41,7 @@ export function glossaryMark(md: MarkdownRenderer): void {
   md.renderer.rules[TERM] = (stream, index) => {
     const token = stream[index]!
     const term  = md.utils.escapeHtml(String(token.meta.term))
-    return `<GlossaryTerm term="${term}">${md.utils.escapeHtml(token.content)}</GlossaryTerm>`
+    const whole = token.content.split(' ').length > WHOLE_WORDS ? '' : ` class="${WHOLE_MARK}"`
+    return `<${GLOSSARY_TERM} term="${term}"${whole}>${md.utils.escapeHtml(token.content)}</${GLOSSARY_TERM}>`
   }
 }

@@ -1,0 +1,187 @@
+.vp-doc :is(h1, h2, h3, h4, h5, h6),
+.NotFound :is(.code, .title) {
+  font-family : var(--tm-font-display);
+  font-weight : 400;
+}
+
+.NotFound .quote { text-wrap: balance; }
+
+/* A card eases in beside its mark and out again rather than appearing whole, rising from the
+   side its mark is on. It moves rather than scales, since its seat is worked out from its size. */
+.tm-card-enter-active,
+.tm-card-leave-active {
+  transition : opacity 180ms var(--tm-glide), translate 180ms var(--tm-glide);
+}
+
+.tm-card-enter-from,
+.tm-card-leave-to {
+  opacity   : 0;
+  translate : 0 -4px;
+
+  &[data-above] { translate: 0 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-card-enter-active,
+  .tm-card-leave-active { transition-duration: 1ms; }
+}
+
+/* The small capitals every caption, label, and key name is set in, which the default
+   theme's code label, its copied notice, and the list of studies take as well. */
+.tm-caps,
+.vp-doc [class*='language-'] > span.lang,
+.vp-doc [class*='language-'] > button.copy.copied::before,
+.vp-doc [class*='language-'] > button.copy:hover.copied::before,
+.vp-doc .footnotes::before {
+  font-family    : var(--vp-font-family-mono);
+  font-size      : 0.7rem;
+  letter-spacing : 0.1em;
+  text-transform : uppercase;
+}
+
+/* The name keeps the project's own blue in both schemes rather than the lifted one a dark
+   ground would take, wherever a page writes it out in its own prose. */
+.tm-name {
+  font-weight : 600;
+  color       : var(--tm-toronto);
+}
+
+/* A run that reads as one word, such as a measurement and its unit, never breaks across lines. */
+.tm-whole { white-space: nowrap; }
+
+/* A citation, which takes the one hue the site keeps for published research, so a reader
+   can tell a study from a link to another page and from a word the glossary explains. */
+:root {
+  --tm-cite      : var(--tm-ube-ink);
+  --tm-cite-deep : var(--tm-toronto-night);
+}
+
+.dark {
+  --tm-cite      : var(--tm-ube-lift);
+  --tm-cite-deep : var(--tm-ground);
+}
+
+.vp-doc {
+  :is(p, li, td) { text-wrap: pretty; }
+
+  /* A table spans the measure rather than shrinking to its longest cell, since the default
+     theme leaves it a block whose columns still size to their content, so two tables on a
+     page line up with each other and with the prose around them. The narrow width puts the
+     default's own block and horizontal scroll back, because a table wider than the screen
+     scrolls inside itself there rather than carrying the whole page sideways. */
+  table {
+    display : table;
+    width   : 100%;
+
+    @media (max-width: 640px) {
+      display    : block;
+      overflow-x : auto;
+
+      :is(th, td) { padding-inline: 0.6rem; }
+    }
+  }
+
+  /* A record's table follows its name and the sentence under it, and every one of them sets its
+     first two columns at one width, so the tables line up with each other down the page. */
+  h3:has(> code) + p + table :is(th, td) {
+    @media (min-width: 641px) {
+      &:nth-child(1) { width: 9rem; }
+      &:nth-child(2) { width: 9.5rem; }
+    }
+  }
+
+  /* The default theme sets the label beneath the copy button it fades out for, so it moves to
+     the far corner, where it reads as a caption. */
+  [class*='language-'] > span.lang {
+    top    : auto;
+    bottom : 0.5rem;
+    right  : 0.75rem;
+  }
+
+  .footnote-ref a {
+    font-family     : var(--vp-font-family-mono);
+    font-size       : 0.68rem;
+    font-weight     : 500;
+    color           : var(--tm-cite);
+    text-decoration : none;
+    transition      : color 140ms var(--tm-glide);
+
+    &:hover,
+    &:focus-visible { color: var(--tm-cite-deep); }
+  }
+
+  /* Two studies a page cites one straight after the other take a hair of room between the marks. */
+  .tm-cite-after { margin-left: 0.18em; }
+
+  .footnotes-sep {
+    width      : 4rem;
+    margin     : 3rem 0 0;
+    border     : 0;
+    border-top : 2px solid color-mix(in srgb, var(--tm-cite) 55%, transparent);
+  }
+
+  .footnotes {
+    font-size : 0.82rem;
+    color     : var(--vp-c-text-2);
+
+    &::before {
+      content : 'Studies cited';
+      display : block;
+      color   : var(--tm-cite);
+      margin  : 0.9rem 0 0.4rem;
+    }
+  }
+
+  .footnotes-list { padding-left: 1.4rem; }
+
+  .footnote-item {
+    margin: 0.45rem 0;
+
+    &::marker {
+      font-family : var(--vp-font-family-mono);
+      font-size   : 0.72rem;
+      color       : var(--tm-cite);
+    }
+
+    p {
+      margin      : 0;
+      line-height : 1.55;
+    }
+
+    :is(cite, em) { font-style: italic; }
+
+    /* A study's address moves whole to the next line rather than breaking at a hyphen of its own. */
+    a:not(.footnote-backref) { display: inline-block; }
+  }
+
+  .footnote-backref {
+    color           : var(--tm-cite);
+    text-decoration : none;
+    margin-left     : 0.25rem;
+  }
+
+  /* The frame is drawn by the page at one width and one radius whatever the crop, so the
+     paper the drawing carries loses its own stroke and its clip loses its corners. */
+  .tr-plate {
+    display       : block;
+    box-sizing    : border-box;
+    margin        : 1.5rem auto;
+    width         : 100%;
+    border        : 1px solid var(--tr-faint);
+    border-radius : 6px;
+    background    : var(--tr-ground);
+    overflow      : hidden;
+
+    > .tr-paper { stroke: none; }
+
+    > clipPath > rect { rx: 0; }
+  }
+
+  /* A number grows about its own center on a phone, where the plate shrinks it past reading. */
+  .tm-pip-face {
+    transform-box    : fill-box;
+    transform-origin : center;
+
+    @media (max-width: 640px) { scale: 1.8; }
+  }
+}

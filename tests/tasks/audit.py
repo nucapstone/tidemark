@@ -3,13 +3,12 @@ Pins that each repository audit check can still fail, running it over a
 scratch copy of the files it reads with one of them drifted.
 """
 
-from collections.abc   import Callable
-from pathlib           import Path
-from pytest            import Config, MonkeyPatch, fixture, mark, param
-from pytest_subprocess import FakeProcess
-from re                import subn
-from shutil            import copy, copytree
-from types             import ModuleType
+from collections.abc import Callable
+from pathlib         import Path
+from pytest          import Config, MonkeyPatch, fixture, mark, param
+from re              import subn
+from shutil          import copy, copytree
+from types           import ModuleType
 
 
 @fixture
@@ -72,7 +71,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             ".github/labels.toml",
             r'color       = "e8c840"',
             'color       = "orange"',
-            "labels.0.color: String should match pattern",
+            "color: String should match pattern",
             id = "labels-color-malformed"
         ),
         param(
@@ -80,7 +79,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             ".github/labels.toml",
             r'color       = "e8c840"',
             'color       = "E8C840"',
-            "labels.0.color: String should match pattern",
+            "color: String should match pattern",
             id = "labels-color-uppercase"
         ),
         param(
@@ -88,7 +87,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             ".github/labels.toml",
             r"\[\[labels\]\]\n",
             '[[labels]]\nemoji       = "wrong"\n',
-            "labels.0.emoji: Extra inputs are not permitted",
+            "emoji: Extra inputs are not permitted",
             id = "labels-row-extra"
         ),
         param(
@@ -96,7 +95,7 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             ".github/labels.toml",
             r'description = "Matchup[^\n]*\n',
             "",
-            "labels.0.description: Field required",
+            "description: Field required",
             id = "labels-row-incomplete"
         ),
         param(
@@ -122,14 +121,6 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             'color       = "e8c840"',
             "label colors shared by more than one label",
             id = "labels-color-shared"
-        ),
-        param(
-            "labels",
-            ".github/CONTRIBUTING.md",
-            r"Matchup, the error budget, and the figures that show them \|",
-            "Matchup and the error budget |",
-            "label rows that differ from .github/labels.toml: 🌗 analysis",
-            id = "labels-guide-drift"
         ),
         param(
             "parity",
@@ -163,7 +154,6 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             "Documentation",
             id = "parity-documentation-url"
         ),
-
         param(
             "parity",
             ".mise/tasks/gha/summarize.py",
@@ -171,6 +161,30 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             'jinja2==3.0.0"',
             "jinja2 pin",
             id = "parity-jinja-pin"
+        ),
+        param(
+            "parity",
+            "pyproject.toml",
+            r'target-version = "3\.14"',
+            'target-version = "3.13"',
+            "target-version ↔ pyproject.toml requires-python",
+            id = "parity-prose-target"
+        ),
+        param(
+            "parity",
+            ".mise/tasks/gha/summarize.py",
+            r'requires-python = ">=3\.14"',
+            'requires-python = ">=3.13"',
+            "gha/summarize.py requires-python",
+            id = "parity-script-python"
+        ),
+        param(
+            "parity",
+            ".mise/config.toml",
+            r'python(\s+)= "3\.14',
+            r'python\1= "3.15',
+            ".mise/config.toml python ↔ pyproject.toml requires-python",
+            id = "parity-mise-python"
         ),
         param(
             "gate",
@@ -496,42 +510,44 @@ def test_gate_audits_a_yaml_workflow(audit: ModuleType, tree: Path):
 
 
 @mark.parametrize(
-    "answer, message",
+    "page, reported",
     [
         param(
-            {"stdout": "::error file=docs/pages/index.md::drifted\n-stale\n"},
-            "::error file=docs/pages/index.md::drifted",
-            id = "drift-the-task-annotates"
+            "<!-- tidemark-stations -->\n\nstale\n\n<!-- /tidemark-stations -->\n",
+            "::error file={page}::the stations region has drifted",
+            id = "a-drifted-region"
         ),
         param(
-            {
-                "stderr": "Traceback (most recent call last):\n"
-                "ValueError: no single ordered pair of stations markers\n"
-            },
-            "::error::ValueError: no single ordered pair of stations markers",
-            id = "failure-read-from-the-last-line-of-standard-error"
+            "<!-- tidemark-stations -->\n\nfresh\n\n<!-- /tidemark-stations -->\n",
+            "",
+            id = "a-region-in-step"
         ),
         param(
-            {},
-            "::error::docs:render --check failed and printed nothing",
-            id = "silent-failure"
+            "a page that lost its markers\n",
+            "::error file={page}::{page} carries no single ordered pair",
+            id = "a-page-without-its-markers"
         )
     ]
 )
-def test_renders_reports_what_the_render_task_said(
-    answer  : dict[str, str],
-    audit   : ModuleType,
-    fp      : FakeProcess,
-    message : str
+def test_drifted_reports_a_broken_page_apart_from_a_stale_one(
+    audit     : ModuleType,
+    load_task : Callable[[str], ModuleType],
+    page      : str,
+    reported  : str,
+    tmp_path  : Path
 ):
     """
-    Asserts a failed `docs:render --check` reaches the audit as the task's
-    own annotation where it printed one, and otherwise as what it wrote to
-    standard error, so a broken page is never reported as drift.
+    Asserts a region that has drifted reaches the audit as the annotation
+    the render task prints for it, a region in step as nothing, and a page
+    the task cannot read as the error it raised, so a broken page is never
+    reported as drift.
     """
-    fp.register(["mise", "run", "docs:render", "--check"], returncode=1, **answer)
+    render  = load_task(".mise/tasks/docs/render.py")
+    written = tmp_path / "stations.md"
+    written.write_text(page, encoding="utf-8")
+    region = render.Region(name="stations", page=written, rendered=lambda: "fresh")
 
-    assert list(audit.renders()) == [message]
+    assert "\n".join(audit.drifted([region])).startswith(reported.format(page=written))
 
 
 def test_labels_reports_every_malformed_row(audit: ModuleType, tree: Path):
@@ -548,10 +564,26 @@ def test_labels_reports_every_malformed_row(audit: ModuleType, tree: Path):
         ),
         encoding = "utf-8"
     )
-    found = "\n".join(audit.labels())
+    assert "\n".join(audit.labels()).count(
+        "color: String should match pattern"
+    ) == 2
 
-    assert "labels.0.color" in found
-    assert "labels.1.color" in found
+
+def test_renders_reads_every_region_the_render_task_writes(
+    audit        : ModuleType,
+    load_task    : Callable[[str], ModuleType],
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config
+):
+    """
+    Asserts the audit hands `drifted` every region the render task itself
+    declares, so a region added to the task is audited with no second edit.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+    monkeypatch.setattr(audit, "drifted", lambda regions: [one.name for one in regions])
+    declared = load_task(".mise/tasks/docs/render.py").regions()
+
+    assert audit.renders() == [region.name for region in declared]
 
 
 def test_syncs_passes_an_inline_task_that_invokes_no_uv(

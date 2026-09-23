@@ -84,7 +84,7 @@ These rules supersede the procedure below wherever the two conflict.
     - The config round
     - The `/style` and writing-style cross-checks
     - The coverage audit
-    - The content review
+    - The claims adjudication through `/adjudicate`
 
     Never collapse, batch, reorder, or skip them, and never jump ahead to a later step on the presumption an earlier one is a no-op. A `Workflow`, an `Explore` fan-out, or any single comprehensive search is a search aid that feeds at most one round, leaving every remaining round to still run on its own afterward. Running one exhaustive sweep and treating the round sequence as satisfied is a hard violation ranking beside applying-before-presenting, and it is the exact improvisation the user has flagged more than once. When unsure whether a round applies, run it and report the actual result rather than reasoning it away.
 
@@ -147,13 +147,13 @@ The list must include, in order:
 13. Run cruft pass 2 to re-hunt the orphans tightening's consolidations have just created (*short name: Cruft pass 2*)
 14. Run the primitive round, aggressively DRYing near-duplicate loaders, transforms, and figure scaffolds that one or two extra parameters would unify, with a higher bar than the earlier rounds (*short name: Primitive round*)
 15. Run the decomposition round as counter-pressure to over-DRY and to the monolithic function, splitting merged shapes back into focused pieces where the merger axes exceeded the gain (*short name: Decomposition round*)
-16. Run the config round, sweeping for scattered literals, hand-built lookup maps, and out-of-band partitions that belong on a `Config` dataclass, inline at their one reader, or derived from the data (*short name: Config round*)
+16. Run the config round, sweeping for scattered literals, hand-built lookup maps, and out-of-band partitions that belong as a field of `PipelineConfig`, inline at their one reader, or derived from the data (*short name: Config round*)
 17. Run the `/style` cross-check to resolve every formatter finding and the judgment calls the formatter leaves (*short name: /style cross-check*)
 18. Run the writing-style cross-check against every `.md` file, docstring, and `#` comment in the file roster, applying `.claude/docs/writing-style.md` (*short name: Writing-style cross-check*)
 19. Audit test coverage by walking each branch and behavioral surface of the new logic against the spec, surface gaps and borderline cases to the user, and apply the approved additions under `tests/` (*short name: Coverage audit*)
 20. Verify with `mise ci`, read the formatter's output verbatim, and prove the six-month rule from a fresh clone (*short name: Verify gate*)
 21. Land the `docs/` and README updates the change needs, meaning the page that describes the method or the figure the change produced, and scan the README for a task, a path, or a claim the change made stale (*short name: Docs + README scan*)
-22. Run the content review when the change adds a page under the repository's `docs/` or analysis prose, reading what it wrote against the precedent the repository already carries, and skip it otherwise (*short name: Content review*)
+22. Run the claims adjudication through `/adjudicate` when the change adds a page under the repository's `docs/` or analysis prose, reading what it wrote against the precedent the repository already carries, and skip it otherwise (*short name: Adjudicate claims*)
 23. Present the completion summary, raise the **Proceed** modal, and on approval invoke `/commit` via the `Skill` tool, passing build-side context (*running departure note, test-count delta, figure roster*) as args so the commit skill drafts and lands the commit (*short name: Proceed → /commit*)
 24. Raise the second **Proceed** modal and, on approval, invoke `/deliver $ARGUMENTS` to prove the clone, produce the PR draft, and walk the publish recipe, marking the task complete with a one-line note when the user chooses **Stop here** (*short name: Proceed → /deliver*)
 
@@ -304,7 +304,7 @@ This round is the counter-pressure to over-DRY and to the monolithic function, s
 
 ## Step 10d: Config Round
 
-Sweep the roster for a value repeated inline across modules (*a seed, a search radius, a station list, a vertical reference*), a hand-built lookup map that the data's own column, the station catalog, or a library registry already carries, and a hand-listed partition that a `select_dtypes` call or an `xarray` coordinate would derive. Fold a run setting into a `Config` dataclass, inline a value read by exactly one function, and derive a partition from the data, treating a bare constant as the last resort. Skip a finding when the consolidation target does not exist yet.
+Sweep the roster for a value repeated inline across modules (*a seed, a search radius, a station list, a vertical reference*), a hand-built lookup map that the data's own column, the station catalog, or a library registry already carries, and a hand-listed partition that a `select_dtypes` call or an `xarray` coordinate would derive. Fold a run setting into a field of `PipelineConfig`, inline a value read by exactly one function, and derive a partition from the data, treating a bare constant as the last resort. Skip a finding when the consolidation target does not exist yet.
 
 ## Step 11: `/style` Cross-Check
 

@@ -27,7 +27,7 @@ Every module, function, and class gets a multi-line docstring, even a trivial he
 2. A blank line, then any extended description
 3. Google-style sections (*`Args`, `Returns`, `Raises`*) when the parameters are worth naming, skipped when the function takes none or the type hints carry the whole story, and never restating a type the signature already has
 4. For a module, a statement of what it produces and, where a task or a `tidemark` subcommand runs it, which one, in one to four sentences, because a reader opens the module before the site's methods page
-5. For a function registered with `@app.command`, a summary and an `Args` block the CLI's help renders, since cyclopts reads the docstring as the help text
+5. For a function registered through `app.command`, a summary and an `Args` block the CLI's help renders, since cyclopts reads the docstring as the help text
 
 ```python
 def interpolate_at(series: pd.Series, instant: pd.Timestamp, window: pd.Timedelta) -> float:

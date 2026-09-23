@@ -93,6 +93,7 @@ A sentence in this voice opens on its subject and the literal verb of the operat
 - A chain of three clauses hung on one subject splits at its second connective, and a chain of four or more splits at its natural seam into two flowing sentences, both halves keeping their evidence
 - Each figurative verb gives way to the literal one, and a title reads as a spoken sentence rather than as a stack of modifiers
 - A sub-eight-word sentence opening a paragraph or a section folds into the next clause with a connective, which governs published prose alone, since a four-word answer to a direct question is the right length in conversation
+- Prose that revises earlier work says *refine*, *expand*, or *set aside* rather than *fix* or *correct*, so nothing implies the earlier work was wrong, which holds for a commit bullet and a pull request body as much as for a page, while the conventional `fix` type still marks a commit that repairs a defect
 
 ---
 
@@ -169,6 +170,12 @@ Italicize quoted phrases in Markdown prose as `*"phrase"*`, the quote marks insi
 | | The class's own figures (*50 words, 75 max*) |
 
 An internal count goes stale every time the project adds, removes, or reorganizes the thing being counted, so structure speaks for itself.
+
+---
+
+## No Process Dates
+
+A sentence states what holds now, so it never pins itself to the day a choice was made, a pick settled, or a figure was measured (*"settled by the user on `<date>`", "measured on `<date>`", "the entry saved on `<date>`"*), since such a date turns a reference into a changelog and goes stale the moment the choice is revisited. A date stays where it belongs to the domain's own history, such as the day NOAA removed a station, the date of a satellite pass, or a study's year, and where a test fixture needs a literal timestamp.
 
 ---
 
@@ -291,7 +298,7 @@ The local documentation (*`CLAUDE.md`, every file under `.claude/docs/`, every s
 
 ## Results Prose
 
-A findings page under the repository's `docs/` and the results section of `.github/README.md` present what the data show, and the stakeholder, the instructor, and a peer read them as the deliverable.
+A findings page under the repository's `docs/` presents what the data show, with the README linking to it, and the stakeholder, the instructor, and a peer read it as the deliverable.
 
 | **Shape** | **Rule** | **Example** |
 |---|---|---|
@@ -364,7 +371,9 @@ Before publishing any Markdown file at the parent level or in the repository, sc
 - [ ] Bold reserved for specific numbers and concept labels on first usage
 - [ ] Backticks used for code-shaped tokens and punctuation tokens referenced as syntactic elements
 - [ ] No hardcoded counts of project-internal cardinalities
-- [ ] Headings in title case, three to five words, no trailing punctuation
+- [ ] No date on when a choice was made or a figure measured, only dates in the domain's own history
+- [ ] Revisions of earlier work read as refine, expand, or set aside rather than fix or correct
+- [ ] Headings in title case, two to five words, no trailing punctuation
 - [ ] Bullets parallel in shape, no hard line wraps in prose
 - [ ] Connective vocabulary varies across paragraphs
 - [ ] Show-don't-tell discipline, no shortcut verbs, no coined codenames or table-geometry shorthand

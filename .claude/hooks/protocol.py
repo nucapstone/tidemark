@@ -4,35 +4,67 @@ the table `advice.toml` holds, the verdict a hook returns for one request,
 and the ledger that drops any advisory the same session and agent already
 received.
 
-`Advice.declared` validates the whole table on the first read, so
-a malformed entry fails there rather than as a missing key inside a
-running hook. The ledger keeps one empty file per advisory key under
-`HOOKS_STATE_DIR`, which the mise config points at `.cache/ledger`.
+Every record is a frozen dataclass, and the two read at a boundary check
+what the hooks rely on, with `Request.parsed` rejecting a payload field a
+hook reads that holds anything other than a string and `Advice.declared`
+validating the whole table on the first read. A malformed payload or entry
+therefore fails on read rather than inside a running hook, where a raise
+reads as a non-blocking error and leaves the call unguarded. The ledger
+keeps one empty file per advisory key under `HOOKS_STATE_DIR`, which the
+mise config points at `.cache/ledger`.
 """
 
-from functools           import cache
-from importlib.resources import files
-from os       import environ
-from pathlib  import Path
-from pydantic import BaseModel, Field, model_validator
-from shutil   import rmtree
-from tomllib  import loads
-from typing   import Self
+from dataclasses import dataclass, field
+from functools   import cache
+from json        import dumps
+from os          import environ
+from pathlib     import Path
+from shutil      import rmtree
+from tomllib     import loads
+from typing      import Self
 
 
-class Arguments(BaseModel, extra="ignore"):
+def text(block: dict, key: str, missing: str = "") -> str:
+    """
+    Returns the string `block` holds under `key`, or `missing` where the key
+    is absent, and raises a `ValueError` for a value of any other type.
+    """
+    value = block.get(key, missing)
+
+    if not isinstance(value, str):
+        raise ValueError(f"the payload's {key} is not a string")
+
+    return value
+
+
+@dataclass(frozen=True)
+class Arguments:
     """
     The `tool_input` block a tool call carries, holding the fields the hooks
     read off one call and nothing else the tool sends.
     """
 
     command  : str = ""
-    notebook : str = Field(alias="notebook_path", default="")
+    notebook : str = ""
     skill    : str = ""
-    written  : str = Field(alias="file_path", default="")
+    written  : str = ""
+
+    @classmethod
+    def parsed(cls, block: dict) -> Self:
+        """
+        Returns `block` read as this record, taking each field from the key
+        Claude Code writes it under and ignoring every other key.
+        """
+        return cls(
+            command  = text(block, "command"),
+            notebook = text(block, "notebook_path"),
+            skill    = text(block, "skill"),
+            written  = text(block, "file_path")
+        )
 
 
-class Route(BaseModel, extra="forbid", frozen=True):
+@dataclass(frozen=True)
+class Route:
     """
     One event and tool pair beside the hook module `hooks.route` runs for
     it, where an empty tool names an event Claude Code sends with no tool
@@ -44,7 +76,8 @@ class Route(BaseModel, extra="forbid", frozen=True):
     tool   : str = ""
 
 
-class Rule(BaseModel, extra="forbid", frozen=True):
+@dataclass(frozen=True)
+class Rule:
     """
     One path rule, the advisory or the denial a matching file takes beside
     the globs it matches against, where `deny` names a `[deny]` key and
@@ -54,6 +87,14 @@ class Rule(BaseModel, extra="forbid", frozen=True):
     patterns : tuple[str, ...]
     advice   : str        = ""
     deny     : str | None = None
+
+    def __post_init__(self):
+        """
+        Rejects a rule naming neither an advisory nor a denial, and one
+        naming both.
+        """
+        if bool(self.advice) == bool(self.deny):
+            raise ValueError("a rule names either an advice key or a deny key")
 
     def matches(self, relative: Path) -> bool:
         """
@@ -67,20 +108,9 @@ class Rule(BaseModel, extra="forbid", frozen=True):
             for pattern in self.patterns
         )
 
-    @model_validator(mode="after")
-    def one_outcome(self) -> Self:
-        """
-        Rejects a rule naming neither an advisory nor a denial, and one
-        naming both, so a rule reaching no `[context]` or `[deny]` entry
-        fails on load rather than as a missing key inside a running hook.
-        """
-        if bool(self.advice) == bool(self.deny):
-            raise ValueError("a rule names either an advice key or a deny key")
 
-        return self
-
-
-class Request(BaseModel, extra="ignore"):
+@dataclass(frozen=True)
+class Request:
     """
     One payload Claude Code writes to standard input, declaring every field
     a hook reads beside the default each takes when Claude Code leaves it
@@ -90,15 +120,15 @@ class Request(BaseModel, extra="ignore"):
     sends that field only for an expansion that is something else.
     """
 
-    agent     : str       = Field(alias="agent_id", default="main")
-    arguments : Arguments = Field(alias="tool_input", default_factory=Arguments)
-    cwd       : Path      = Field(default_factory=Path.cwd)
-    event     : str       = Field(alias="hook_event_name", default="")
-    expansion : str       = Field(alias="expansion_type", default="slash_command")
-    session   : str       = Field(alias="session_id", default="")
-    slash     : str       = Field(alias="command_name", default="")
+    agent     : str       = "main"
+    arguments : Arguments = field(default_factory=Arguments)
+    cwd       : Path      = field(default_factory=Path.cwd)
+    event     : str       = ""
+    expansion : str       = "slash_command"
+    session   : str       = ""
+    slash     : str       = ""
     source    : str       = ""
-    tool      : str       = Field(alias="tool_name", default="")
+    tool      : str       = ""
 
     @property
     def route(self) -> tuple[str, str]:
@@ -107,8 +137,27 @@ class Request(BaseModel, extra="ignore"):
         """
         return self.event, self.tool
 
+    @classmethod
+    def parsed(cls, payload: dict) -> Self:
+        """
+        Returns `payload` read as this record, taking each field from the
+        key Claude Code writes it under and ignoring every other key.
+        """
+        return cls(
+            agent     = text(payload, "agent_id", "main"),
+            arguments = Arguments.parsed(payload.get("tool_input", {})),
+            cwd       = Path(payload["cwd"]) if "cwd" in payload else Path.cwd(),
+            event     = text(payload, "hook_event_name"),
+            expansion = text(payload, "expansion_type", "slash_command"),
+            session   = text(payload, "session_id"),
+            slash     = text(payload, "command_name"),
+            source    = text(payload, "source"),
+            tool      = text(payload, "tool_name")
+        )
 
-class Ledger(BaseModel, extra="forbid", frozen=True):
+
+@dataclass(frozen=True)
+class Ledger:
     """
     The advisories one agent has already received in one session, recorded
     as an empty file per key under the agent's own directory.
@@ -162,7 +211,8 @@ class Ledger(BaseModel, extra="forbid", frozen=True):
         return [key for key in keys if not (self.directory / key).exists()]
 
 
-class Verdict(BaseModel, extra="forbid", frozen=True):
+@dataclass(frozen=True)
+class Verdict:
     """
     What one hook decided about one request, as keys into `advice.toml`.
 
@@ -175,13 +225,12 @@ class Verdict(BaseModel, extra="forbid", frozen=True):
 
     def delivered(self, request: Request) -> dict | None:
         """
-        Returns this verdict's reply and records every advisory it carries
-        as received, so a caller that reaches the user marks the ledger and
-        one that only renders does not.
+        Prints this verdict's reply as the JSON Claude Code reads, then
+        records every advisory it carries as received and returns the reply,
+        so a failure writing the reply leaves the advisory to show again.
         """
-        reply = self.reply(request)
-
-        if reply is not None:
+        if (reply := self.reply(request)) is not None:
+            print(dumps(reply))
             Ledger.of(request).record(self.advice)
 
         return reply
@@ -194,10 +243,10 @@ class Verdict(BaseModel, extra="forbid", frozen=True):
         with a repeat dropped, which is the precedence a hook reading
         several sources applies.
         """
-        if deny := next((found.deny for found in verdicts if found.deny), None):
+        if deny := next((verdict.deny for verdict in verdicts if verdict.deny), None):
             return cls(deny=deny)
 
-        keys = (key for found in verdicts for key in found.advice)
+        keys = (key for verdict in verdicts for key in verdict.advice)
 
         return cls(advice=tuple(dict.fromkeys(keys)))
 
@@ -225,7 +274,8 @@ class Verdict(BaseModel, extra="forbid", frozen=True):
         return {"hookSpecificOutput": {"hookEventName": request.event} | decided}
 
 
-class Advice(BaseModel, extra="forbid", frozen=True):
+@dataclass(frozen=True)
+class Advice:
     """
     Every advisory, denial reason, and ordered path rule `advice.toml`
     declares, validated as a whole so a key no hook could reach fails on
@@ -246,33 +296,10 @@ class Advice(BaseModel, extra="forbid", frozen=True):
     rules     : tuple[Rule, ...]
     workspace : tuple[Rule, ...]
 
-    @classmethod
-    @cache
-    def declared(cls) -> Self:
-        """
-        Returns the table `advice.toml` declares, read and validated on the
-        first call rather than at import.
-        """
-        return cls.model_validate(
-            loads(cls.destination().read_text(encoding="utf-8"))
-        )
-
-    @classmethod
-    def destination(cls) -> Path:
-        """
-        Returns the path of the `advice.toml` the package ships, read
-        through `importlib.resources` so it resolves whether the package is
-        installed or reached through the import path.
-        """
-        return files("hooks") / "advice.toml"
-
-    @model_validator(mode="after")
-    def keys_resolve(self) -> Self:
+    def __post_init__(self):
         """
         Rejects a path rule naming a `[context]` or `[deny]` key the table
-        does not carry, so a misspelled key fails on load rather than
-        raising inside a running hook, where a raise reads as a non-blocking
-        error and leaves the call unguarded.
+        does not carry.
         """
         rules   = (*self.anywhere, *self.rules, *self.workspace)
         missing = [
@@ -287,7 +314,22 @@ class Advice(BaseModel, extra="forbid", frozen=True):
         if missing:
             raise ValueError(f"rule keys naming no entry: {sorted(missing)}")
 
-        return self
+    @classmethod
+    @cache
+    def declared(cls) -> Self:
+        """
+        Returns the table `advice.toml` declares, read and validated once,
+        on the first call.
+        """
+        return cls.parsed(loads(cls.destination().read_text(encoding="utf-8")))
+
+    @classmethod
+    def destination(cls) -> Path:
+        """
+        Returns the path of the `advice.toml` the package ships, which sits
+        beside this module.
+        """
+        return Path(__file__).with_name("advice.toml")
 
     @staticmethod
     def matching(relative: Path, rules: tuple[Rule, ...]) -> Verdict | None:
@@ -306,6 +348,25 @@ class Advice(BaseModel, extra="forbid", frozen=True):
             if matched.deny
             else Verdict(advice=(matched.advice,))
         )
+
+    @classmethod
+    def parsed(cls, table: dict) -> Self:
+        """
+        Returns `table` read as this record, building every rule and route
+        from its inline table, so a key the record does not declare and
+        one it lacks each fail on load, as does a rule or a key reaching
+        no entry.
+        """
+        rules = {
+            name: tuple(
+                Rule(**rule | {"patterns": tuple(rule["patterns"])})
+                for rule in table[name]
+            )
+            for name in ("anywhere", "rules", "workspace")
+        }
+        routes = tuple(Route(**route) for route in table["routes"])
+
+        return cls(**table | rules | {"routes": routes})
 
     def routed(self, request: Request) -> str:
         """

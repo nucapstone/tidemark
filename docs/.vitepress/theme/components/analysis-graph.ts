@@ -1,10 +1,9 @@
 import { type VNode, defineComponent, h, ref } from 'vue'
 
-import * as analysis from '../../lib/shared/analysis.ts'
 import * as plate    from '../../lib/shared/analysis-plate.ts'
+import * as analysis from '../../lib/shared/analysis.ts'
 import { reaching }  from '../reaching.ts'
 
-/** What each mark in the key stands for, named the way the prose around it names them. */
 const SAID: Readonly<Record<analysis.Mark, string>> = {
   entry  : 'an entry',
   from   : 'came from',
@@ -13,12 +12,31 @@ const SAID: Readonly<Record<analysis.Mark, string>> = {
   table  : 'a table'
 }
 
-/** Whether a mark names a direction, which the key draws as a ring rather than a dot. */
-const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tide === mark)
+const flag = (on: boolean): string => on ? '1' : '0'
 
-/** The step a pointer or a focus fell inside, which carries its name. */
-const reached = (from: EventTarget | null): string | null =>
-  reaching(from, 'step')?.dataset.step ?? null
+/**
+ * A dot per mark the drawing uses, holding its name back until a reader reaches
+ * for it, so the key stands beside the lower layers rather than under them and
+ * costs the drawing no height.
+ *
+ * Args:
+ *   marks: The marks the graph actually uses, which the key names.
+ */
+const key = (marks: readonly analysis.Mark[]): VNode => h('div', {
+  'aria-label' : 'What each mark stands for',
+  class        : 'tm-dag-key',
+  role         : 'list'
+}, marks.map(mark => h('div', {
+  class    : 'tm-dag-key-row',
+  role     : 'listitem',
+  style    : { '--tm-dag-ink': analysis.ink(mark) },
+  tabindex : 0
+}, [
+  h('span', { class: 'tm-caps tm-dag-key-name' }, SAID[mark]),
+  h('i', { class: ['tm-dag-key-dot', { 'tm-dag-key-ring': ringed(mark) }] })
+])))
+
+const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tide === mark)
 
 /**
  * Marks every step and run with whether the held step touches it, and raises
@@ -32,45 +50,20 @@ const reached = (from: EventTarget | null): string | null =>
 export function light(drawn: SVGSVGElement, name: string | null, plan: analysis.Laid): void {
   const lit = name ? analysis.kin(name, plan.steps) : null
 
-  drawn.dataset.lit = lit ? '1' : '0'
+  drawn.dataset.lit = flag(lit !== null)
   drawn.querySelectorAll<SVGElement>('[data-step]').forEach(step => {
-    const own = step.dataset.step!
-    step.dataset.near = !lit || lit.has(own) ? '1' : '0'
-    step.dataset.on   = own === name ? '1' : '0'
+    const own         = step.dataset.step!
+    step.dataset.near = flag(!lit || lit.has(own))
+    step.dataset.on   = flag(own === name)
   })
   drawn.querySelectorAll<SVGElement>('[data-from]').forEach(run => {
-    const touches = !lit || (lit.has(run.dataset.from!) && lit.has(run.dataset.to!))
-    run.dataset.near = touches ? '1' : '0'
+    run.dataset.near = flag(!lit || (lit.has(run.dataset.from!) && lit.has(run.dataset.to!)))
   })
 
   const raised = name ? plate.tide(name, plan) : { over: '', under: '' }
   drawn.querySelector(`.${plate.WASH}`)!.innerHTML = raised.under
   drawn.querySelector(`.${plate.OVER}`)!.innerHTML = raised.over
 }
-
-/**
- * A dot per mark the drawing uses, holding its name back until a reader
- * reaches for it, so the key stands beside the lower layers rather than under
- * them and costs the drawing no height.
- *
- * Args:
- *   marks: The marks the graph actually uses, which the key names.
- */
-const key = (marks: readonly analysis.Mark[]): VNode => h('div', {
-  'aria-label' : 'What each mark stands for',
-  class        : 'tm-dag-key',
-  role         : 'list'
-}, marks.map(mark => h('div', {
-  class    : 'tm-dag-key-row',
-  role     : 'listitem',
-  tabindex : 0
-}, [
-  h('span', { class: 'tm-dag-key-name', style: { color: analysis.ink(mark) } }, SAID[mark]),
-  h('i', {
-    class : `tm-dag-key-dot${ringed(mark) ? ' tm-dag-key-ring' : ''}`,
-    style : { '--tm-dag-ink': analysis.ink(mark) }
-  })
-])))
 
 /**
  * The analysis graph, drawn from the steps the package declares and lit a step
@@ -82,23 +75,21 @@ const key = (marks: readonly analysis.Mark[]): VNode => h('div', {
  * from `graph.json` as the `docs:render` task wrote it out of the package.
  */
 export const AnalysisGraph = defineComponent({
-  name : 'AnalysisGraph',
+  name: 'AnalysisGraph',
 
   setup() {
-    const plan  = analysis.laid()
-    const frame = ref<HTMLElement>()
+    const plan              = analysis.laid()
+    const frame             = ref<HTMLElement>()
     let held: string | null = null
 
-    const show = (name: string | null): void => {
+    const hold = (name: string | null): void => {
       const drawn = frame.value?.querySelector('svg')
-      if (drawn) light(drawn, name, plan)
+      if (name === held || !drawn) return
+      held = name
+      light(drawn, name, plan)
     }
-
-    const reach = (event: Event): void => {
-      const name = reached(event.target)
-      if (name !== held) { held = name; show(name) }
-    }
-    const leave = (): void => { held = null; show(null) }
+    const reach = (event: Event): void => { hold(reaching(event.target, 'step')?.dataset.step ?? null) }
+    const leave = (): void => { hold(null) }
 
     return () => h('div', { class: 'tr tm-dag-frame' }, [
       h('div', {

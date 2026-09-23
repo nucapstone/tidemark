@@ -112,7 +112,7 @@ Before the draft is presented, `mise run drafts:lint` scans it and prints `clean
 
 | **Check** | **Catches** |
 |---|---|
-| Local-only path | `~/Documents/`, `~/.claude/`, `/Users/`, `docs/unfiled/`, `docs/class/`, `docs/identity/` |
+| Local-only path | `~/Documents/`, `~/.claude/`, `/Users/`, `docs/unfiled/`, `docs/class/`, `docs/identity/`, `docs/papers/` |
 | Connective | An em-dash, a semicolon joining two clauses |
 | Banned word | `footgun`, `namely` |
 

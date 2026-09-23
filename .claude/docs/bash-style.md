@@ -31,10 +31,11 @@ The `#MISE` block beneath the shebang is TOML that mise parses, so it takes the 
 A line runs to **88 columns**, the formatter's default code budget. A command that fits stays on one line, and one that does not explodes to one flag per continuation line indented two spaces, the command alone on the first line and any positional operand last:
 
 ```bash
-uv run --exact --locked pytest \
-  --cov \
-  --cov-report "markdown-append:$GITHUB_STEP_SUMMARY" \
-  --cov-report term-missing
+docs/node_modules/.bin/oxlint \
+  --config docs/.vitepress/.oxlintrc.json \
+  --format "$format" \
+  "$@" \
+  docs/.vitepress
 ```
 
 - A pipeline keeps its leading `|` on each continuation line, since bash requires the backslash there and offers no bracket to shed it into
@@ -56,7 +57,7 @@ uv run --exact --locked pytest \
 ## Environment Guards
 
 - A task that behaves differently under GitHub Actions reads `GITHUB_ACTIONS` through a guard rather than a second task, the way `py:check` chooses `--output-format github` when the variable is set and `text` otherwise, so one task serves both the runner and a developer's terminal and the two never drift apart
-- A variable a task needs from the workflow (*`SHA`, `REF`, `GH_TOKEN`*) is read with a `${NAME:-}` default where its absence is legitimate locally and bare where the task cannot run without it, so a missing value fails on the line that needs it under `set -u`
+- A variable a task reads from its environment (*`GITHUB_ACTIONS` from the runner, `ONLINE` from a reader checking the external links as well*) is read with a `${NAME:-}` default where its absence is legitimate locally and bare where the task cannot run without it, so a missing value fails on the line that needs it under `set -u`
 
 ## Libraries and Execution
 

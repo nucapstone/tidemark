@@ -1,11 +1,11 @@
 """
-Pins the replies `Verdict.reply` builds and the ledger that shows each
-advisory once per session and agent.
+Pins the replies `Verdict.reply` builds, the ledger that shows each advisory
+once per session and agent, and the checks that reject a malformed payload,
+rule, or table on read.
 """
 
 from common.hooks import Payload
-from pydantic     import ValidationError
-from pytest       import MonkeyPatch, mark, raises
+from pytest       import MonkeyPatch, mark, param, raises
 
 from hooks.protocol import Advice, Rule, Verdict
 
@@ -24,8 +24,8 @@ def test_a_rule_key_the_table_lacks_is_rejected():
         "workspace" : []
     }
 
-    with raises(ValidationError):
-        Advice.model_validate(declared)
+    with raises(ValueError):
+        Advice.parsed(declared)
 
 
 def test_reply_denies_with_the_reason_from_advice():
@@ -62,10 +62,9 @@ def test_reply_records_nothing_until_the_caller_delivers_it():
     that only inspects one does not consume the advisory, and that
     `delivered` is what marks it.
     """
-    rendered = [Payload.from_agent().reply(Verdict(advice=("commit",))) for _ in range(
-        2
-    )]
-    marked = Payload.from_agent().context("commit")
+    verdict  = Verdict(advice=("commit",))
+    rendered = [Payload.from_agent().reply(verdict) for _ in range(2)]
+    marked   = Payload.from_agent().context("commit")
 
     assert (rendered[0] == rendered[1] is not None, marked is not None) == (True, True)
 
@@ -117,8 +116,25 @@ def test_a_rule_names_exactly_one_outcome(outcomes: dict):
     Pins that a rule naming no outcome and one naming both are each rejected
     on load, so neither reaches a running hook as a missing key.
     """
-    with raises(ValidationError):
+    with raises(ValueError):
         Rule(patterns=("x",), **outcomes)
+
+
+@mark.parametrize(
+    "body",
+    [
+        param({"tool_name": 1}, id="a-top-level-field"),
+        param({"tool_input": {"command": ["git", "stash"]}}, id="a-tool-input-field")
+    ]
+)
+def test_a_payload_field_that_is_not_a_string_is_rejected(body: dict):
+    """
+    Pins that a field a hook reads as a string fails on read when the
+    payload carries another type there, so a malformed payload raises before
+    any hook reads it.
+    """
+    with raises(ValueError):
+        Payload(body).request
 
 
 def test_reply_shows_every_advisory_without_a_ledger(monkeypatch: MonkeyPatch):
