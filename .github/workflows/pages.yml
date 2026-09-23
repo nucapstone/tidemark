@@ -44,13 +44,13 @@ jobs:
         id   : python
         if   : ${{ !cancelled() }}
         uses : actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with : { name: python-coverage, path: .cache/coverage/py }
+        with : { name: python-coverage, path: .cache/coverage/py, retention-days: 14 }
 
       - name : Attach the site's coverage report
         id   : site
         if   : ${{ !cancelled() }}
         uses : actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with : { name: site-coverage, path: .cache/coverage/site }
+        with : { name: site-coverage, path: .cache/coverage/site, retention-days: 14 }
 
       - name : Write the pooled total and its history into the site source
         id   : total
