@@ -90,11 +90,10 @@ export function heroStrip(
   spec   : schemas.Plate      = schemas.PLATE,
   layout : stripSchemas.Strip = stripSchemas.STRIP
 ): string {
-  const { deck, tick, zero } = layout
-  const { inset, width }     = spec
-  const first                = resting(sea, spec, layout)
-  const places               = recorder.passesAt(sea)
-  const ticks                = svg.range(inset, width - inset, tick.every)
+  const { deck, zero }   = layout
+  const { inset, width } = spec
+  const first            = resting(sea, spec, layout)
+  const places           = recorder.passesAt(sea)
 
   const dock = marks.gauge({
     deck  : deck,
@@ -117,7 +116,6 @@ export function heroStrip(
         svg.el('clipPath', { id: 'tr-sky' }, [svg.el('path', { class: strip.hook('sky'), d: first.sky })])
       ]),
       dock[0]!,
-      svg.el('path', { class: paint.of('tick'), d: svg.ticks(ticks, zero, tick.reach) }),
       svg.el('path', { class: marked('depth', 'body'), d: first.body }),
       svg.el('g', { class: strip.hook('beam'), 'clip-path': 'url(#tr-sky)', opacity: first.shown }, [
         ...first.wedges.map(d => svg.el('path', { class: marked('swath', 'wedge'), d })),

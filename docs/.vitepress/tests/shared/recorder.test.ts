@@ -107,6 +107,14 @@ describe('the coast', () => {
     expect(numbers(drawings.coastSection())).toStrictEqual(['1', '2', '3', '4'])
   })
 
+  it('sets each number on a face of its own, which the page grows about its center on a phone', () => {
+    expect(drawings.coastSection().marks.join('').match(/class="tm-pip-face"/gu)).toHaveLength(4)
+  })
+
+  it('runs the sea floor out along the datum, so no sliver of land shows above the dashed line', () => {
+    expect(shoreline().at(-1)![1]).toBe(schemas.COAST.datum)
+  })
+
   it('runs the pier in to the lip of the land it is built out from', () => {
     const deck  = carrying(elementsIn(drawings.coastSection().marks.join('')), 'class', 'tr-built').node
     const inner = Number(/H(-?[\d.]+)/u.exec(attributeOf(deck, 'd')!)![1])

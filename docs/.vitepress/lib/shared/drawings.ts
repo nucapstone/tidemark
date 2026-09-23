@@ -95,7 +95,7 @@ const pins = (
   }
   const middle = coast.sensor - coast.standoff / 2
   return {
-    gauge     : led([coast.sensor - schemas.GAUGE.cone.neck, schemas.faceOf(coast.deck)], [-3, -1]),
+    gauge     : led([coast.sensor, coast.deck + (schemas.GAUGE.face + schemas.GAUGE.hang) / 2], [-3, -1]),
     height    : led([coast.sensor + witness, rule], [1, 0]),
     satellite : led([sample, (coast.datum + sea(sample)) / 2], [-1, 0]),
     water     : led([middle, rule], [-1, 1])

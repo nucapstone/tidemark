@@ -5,7 +5,7 @@ import { nextTick }                 from 'vue'
 
 import { heroStrip }         from '../../lib/shared/hero.ts'
 import * as strip            from '../../lib/shared/strip.ts'
-import { fmt, range }        from '../../lib/shared/svg.ts'
+import * as svg              from '../../lib/shared/svg.ts'
 import { marquee, painting } from '../../theme/components/marquee.ts'
 import { test }              from '../common/mounting.ts'
 
@@ -35,7 +35,7 @@ const plate = (): Element => {
  * over between the two, so a test reads which ones the second frame wrote.
  */
 const repainted = (): { after: strip.Frame, before: strip.Frame, face: Element } => {
-  const [before, after] = range(1 / 60, 44 / 60, 1 / 60).map(strip.sweeping()).slice(-2)
+  const [before, after] = svg.range(1 / 60, 44 / 60, 1 / 60).map(strip.sweeping()).slice(-2)
   const face            = plate()
   const paint           = painting(face)
   paint(before!)
@@ -60,7 +60,7 @@ describe('painting the strip', () => {
     const face = painted()
     expect(written(face, 'track', 'd')[0]).toBe(FRAME.track)
     for (const mark of ['beam', 'lit'] as const) {
-      expect(written(face, mark, 'opacity')[0]).toBe(fmt(FRAME.shown))
+      expect(written(face, mark, 'opacity')[0]).toBe(svg.fixed(FRAME.shown, 2))
     }
   })
 
@@ -68,23 +68,23 @@ describe('painting the strip', () => {
   it('carries the cone its length and moves the wash that fades it with it', () => {
     const face = painted()
     expect(written(face, 'cone', 'd')[0]).toBe(FRAME.cone)
-    expect(written(face, 'fade', 'y2')[0]).toBe(fmt(FRAME.coneTo))
+    expect(written(face, 'fade', 'y2')[0]).toBe(svg.fmt(FRAME.coneTo))
   })
 
   it('carries every pass its reading, its band, and the level it is holding', () => {
     const face = painted()
     const legs = FRAME.pins.map(pin => pin.leg)
-    expect(written(face, 'pin', 'cy')).toStrictEqual(FRAME.pins.map(pin => fmt(pin.y)))
+    expect(written(face, 'pin', 'cy')).toStrictEqual(FRAME.pins.map(pin => svg.fmt(pin.y)))
     expect([written(face, 'leg', 'd'), written(face, 'shade', 'd')]).toStrictEqual([legs, legs])
     expect(written(face, 'bead', 'r'))
-      .toStrictEqual(FRAME.pins.flatMap(pin => pin.beads.map(bead => fmt(bead.r))))
+      .toStrictEqual(FRAME.pins.flatMap(pin => pin.beads.map(bead => svg.fmt(bead.r))))
     expect(written(face, 'bead', 'r')).toHaveLength(FRAME.pins.length * strip.BEADS)
   })
 
   it('stands each letter of the callout at the height the chain sets it', () => {
     const face = painted()
     expect([written(face, 'h', 'y')[0], written(face, 'd', 'y')[0]])
-      .toStrictEqual(FRAME.chain.letters.map(fmt))
+      .toStrictEqual(FRAME.chain.letters.map(svg.fmt))
   })
 
   it('lays each glow on the edge it lights, both from the stretch the pass has lit', () => {
@@ -94,18 +94,28 @@ describe('painting the strip', () => {
   })
 })
 
+describe('painting a fade', () => {
+  it('writes an opacity to the hundredth, so a fade runs out without stepping through tenths', () => {
+    const face = painted()
+    expect(written(face, 'halo', 'opacity')).toStrictEqual(FRAME.pins.map(pin => svg.fixed(pin.shown, 2)))
+  })
+})
+
 describe('painting the strip again', () => {
   it('writes an attribute again only once its text has changed', () => {
     const { after, before, face } = repainted()
-    const moved                   = after.pins.filter((pin, at) => fmt(pin.y) !== fmt(before.pins[at]!.y))
-    expect(written(face, 'pin', 'cy').filter(cy => cy !== STAMP)).toStrictEqual(moved.map(pin => fmt(pin.y)))
+    const moved                   = after.pins.filter((pin, at) =>
+      svg.fmt(pin.y) !== svg.fmt(before.pins[at]!.y))
+    expect(written(face, 'pin', 'cy').filter(cy => cy !== STAMP))
+      .toStrictEqual(moved.map(pin => svg.fmt(pin.y)))
   })
 
   it('leaves a bead at no opacity where it stood, and writes it again once it shows', () => {
     const { after, face } = repainted()
-    const shown           = after.pins.flatMap(pin => pin.beads).filter(bead => fmt(bead.shown) !== '0')
+    const shown           = after.pins.flatMap(pin => pin.beads)
+      .filter(bead => svg.fixed(bead.shown, 2) !== '0')
     expect(written(face, 'bead', 'cy').filter(cy => cy !== STAMP))
-      .toStrictEqual(shown.map(bead => fmt(bead.cy)))
+      .toStrictEqual(shown.map(bead => svg.fmt(bead.cy)))
   })
 })
 

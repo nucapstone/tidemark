@@ -32,8 +32,8 @@ export interface Sea {
  * which are shares. Each letter of the sum stands `aside` from the length it
  * names, `nudge` below that length's middle, and the unknown's `below` its
  * foot. The surface is sampled `pad` past either end, so no edge of the water
- * shows, the water's wash opens `wash.above` over its middle, the datum is
- * ticked every `tick.every`, and the track stops `track` above the water.
+ * shows, the water's wash opens `wash.above` over its middle, and the track
+ * stops `track` above the water.
  */
 export interface Strip {
   apex   : number
@@ -51,7 +51,6 @@ export interface Strip {
   spread : number
   steps  : readonly number[]
   swath  : schemas.Swath
-  tick   : { every: number, reach: number }
   track  : number
   wash   : { above: number, stops: readonly (readonly [offset: number, opacity: number])[] }
   zero   : number
@@ -105,7 +104,6 @@ export const STRIP: Strip = {
   spread : 90,
   steps  : [0, 1 / 3, 2 / 3],
   swath  : { nadir: 30, reach: 132 },
-  tick   : { every: 12, reach: 5 },
   track  : 3,
   wash   : { above: 46, stops: [[0, 0.2], [1, 0]] },
   zero   : 260

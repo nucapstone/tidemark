@@ -7,6 +7,11 @@ export type Point = readonly [x: number, y: number]
 type Value = number | string
 
 const ESCAPES: Record<string, string> = { '"': '&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }
+/**
+ * How near two places along a span sit before they count as one, which
+ * absorbs the drift of adding a step many times over.
+ */
+const SAME                            = 1e-9
 export const TAU                      = Math.PI * 2
 const XMLNS                           = 'http://www.w3.org/2000/svg'
 
@@ -58,14 +63,21 @@ export function escape(value: Value): string {
 }
 
 /**
+ * Rounds to `places` decimal places, for a value that needs finer steps than
+ * the tenths a drawing is written in.
+ */
+export function fixed(value: Value, places: number): string {
+  if (typeof value === 'string') return value
+  const scale   = 10 ** places
+  const rounded = Math.round(value * scale) / scale
+  return Object.is(rounded, -0) ? '0' : String(rounded)
+}
+
+/**
  * Rounds to a tenth, so a drawing renders the same byte for byte wherever it is
  * built.
  */
-export function fmt(value: Value): string {
-  if (typeof value === 'string') return value
-  const rounded = Math.round(value * 10) / 10
-  return Object.is(rounded, -0) ? '0' : String(rounded)
-}
+export const fmt = (value: Value): string => fixed(value, 1)
 
 export const level = (y: number, from: number, to: number): string => `M${xy([from, y])} H${fmt(to)}`
 
@@ -74,7 +86,7 @@ export const plumb = (x: number, from: number, to: number): string => `M${xy([x,
 export const polygon = (points: readonly Point[]): string => `${trail(points)} Z`
 
 export function range(from: number, to: number, step: number): number[] {
-  const count = Math.floor((to - from) / step + 1e-9) + 1
+  const count = Math.floor((to - from) / step + SAME) + 1
   return Array.from({ length: Math.max(count, 0) }, (_, index) => from + index * step)
 }
 
@@ -87,10 +99,14 @@ export const root = (box: Box, attributes: Attributes, children: readonly string
 
 /**
  * Samples a curve every `step` from `from` to `to`, at the height `at` gives
- * each place.
+ * each place. A span `step` does not divide takes `to` as a last, shorter
+ * step, so the curve always reaches the end it was drawn to.
  */
-export const sampled = (from: number, to: number, step: number, at: (x: number) => number): Point[] =>
-  range(from, to, step).map(x => [x, at(x)])
+export function sampled(from: number, to: number, step: number, at: (x: number) => number): Point[] {
+  const places = range(from, to, step)
+  const short  = to - places.at(-1)! > SAME ? [to] : []
+  return [...places, ...short].map(x => [x, at(x)])
+}
 
 export function ticks(at: readonly number[], from: number, reach: number, across = true): string {
   return at.map(value => across

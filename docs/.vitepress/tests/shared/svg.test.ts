@@ -76,6 +76,14 @@ describe('the measures a drawing is laid out by', () => {
   it('samples a curve at every step of its span', () => {
     expect(svg.sampled(0, 4, 2, x => x * 10)).toStrictEqual([[0, 0], [2, 20], [4, 40]])
   })
+
+  it('ends a curve on the end of its span even where the step does not divide it', () => {
+    expect(svg.sampled(0, 5, 2, x => x * 10)).toStrictEqual([[0, 0], [2, 20], [4, 40], [5, 50]])
+  })
+
+  it('rounds a value to the places it is given, finer than the tenth a drawing takes', () => {
+    expect([svg.fixed(0.456, 2), svg.fmt(0.456)]).toStrictEqual(['0.46', '0.5'])
+  })
 })
 
 describe('words', () => {

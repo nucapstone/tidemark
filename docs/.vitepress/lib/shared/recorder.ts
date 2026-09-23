@@ -77,8 +77,9 @@ export const railPair = (spec: { height: number, inset: number, width: number })
 
 /**
  * The land in section, from the plate's far edge down to the foot of the shore.
- * Its shelf runs `shelf` inland of the shoreline, and the pier's deck comes in
- * to end on it.
+ * Its shelf runs `shelf` inland of the shoreline, its lip a unit under the
+ * pier's deck, which comes in to rest on it, and the sea floor runs out along
+ * the datum.
  */
 export function shoreline(
   coast : schemas.Coast = schemas.COAST,
@@ -86,8 +87,8 @@ export function shoreline(
 ): svg.Point[] {
   const [edge, toe] = [coast.shoreline + coast.shelf, coast.shoreline]
   const controls    = ([
-    [width, -14], [900, -10], [850, -4], [edge, 3], [790, 8], [776, 28], [toe, 50],
-    [744, 82], [716, 106], [676, 122], [620, 144], [560, 156], [480, 166]
+    [width, -14], [900, -10], [850, -4], [edge, 1], [790, 8], [776, 28], [toe, 50],
+    [744, 82], [716, 106], [676, 122], [620, 144], [560, 156], [480, coast.datum - coast.deck]
   ] as const).map(([x, rise]) => [x, coast.deck + rise] as svg.Point)
 
   return svg.range(0, controls.length - 4, 3).flatMap(start => bend(...controls.slice(start, start + 4)))

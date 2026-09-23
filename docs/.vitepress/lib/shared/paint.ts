@@ -69,6 +69,8 @@ const MARKS = {
   halo            : solid('ground'),
   key             : { overflow: 'visible', verticalAlign: 'middle' },
   known           : outline('deep', 1.5),
+  lead            : outline('ink', 1, { strokeOpacity: 0.85 }),
+  'lead-edge'     : outline('faint', 2, { strokeOpacity: 0.2 }),
   leader          : outline('deep', 0.75, { strokeOpacity: 0.75 }),
   leg             : outline('leg', 2, { strokeLinecap: 'butt' }),
   paper           : outline('faint', 1, { fill: token('ground'), vectorEffect: 'non-scaling-stroke' }),

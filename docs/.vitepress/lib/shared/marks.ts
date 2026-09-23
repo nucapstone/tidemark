@@ -184,16 +184,22 @@ export function key(mark: Swatch): string {
  *   to     : The mark its leader runs to.
  *   share  : How much of the whole plate the drawing shows, which the number
  *     takes as its own scale, so it reads the same size in a detail cut close
- *     as it does in the scene that detail came from.
+ *     as it does in the scene that detail came from. The face inside that
+ *     scale is a group of its own, which the page grows about its center where
+ *     the plate is drawn too small to read the digit.
  */
 export function pip(number: number, at: svg.Point, to: svg.Point, share = 1): string {
   return svg.el('g', { class: 'tr-pip' }, [
-    svg.el('line', { class: paint.of('leader'), x1: at[0], x2: to[0], y1: at[1], y2: to[1] }),
-    svg.circle(to, 1.75 * share, { class: paint.of('leader') }),
+    ...(['lead-edge', 'lead'] as const).flatMap(mark => [
+      svg.el('line', { class: paint.of(mark), x1: at[0], x2: to[0], y1: at[1], y2: to[1] }),
+      svg.circle(to, 1.25 * share, { class: paint.of(mark) })
+    ]),
     svg.el('g', { transform: scaledAbout(at, share) }, [
-      svg.circle(at, 13, { class: paint.of('halo') }),
-      svg.circle(at, 10.5, { class: paint.of('disc') }),
-      svg.words(String(number), { dy: '0.36em', x: at[0], y: at[1] })
+      svg.el('g', { class: 'tm-pip-face' }, [
+        svg.circle(at, 13, { class: paint.of('halo') }),
+        svg.circle(at, 10.5, { class: paint.of('disc') }),
+        svg.words(String(number), { dy: '0.36em', x: at[0], y: at[1] })
+      ])
     ])
   ])
 }

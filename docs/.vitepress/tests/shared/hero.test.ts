@@ -23,7 +23,7 @@ const swingAcross = (from: number, to: number): number =>
   spread(range(from, to, 8).flatMap(x => range(0, 6, 0.5).map(time => recorder.surfaceAt(x, time))))
 
 describe('the strip', () => {
-  it('spaces its passes evenly and lands each one on a tick', () => {
+  it('spaces its passes evenly, each at a round position', () => {
     const at = recorder.passesAt()
     expect(at).toHaveLength(SEA.passes)
     expect(at.every(x => x % 10 === 0)).toBe(true)

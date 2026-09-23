@@ -127,8 +127,8 @@ Every schematic drawing the site carries is in one style, named for the instrume
 
 | **Element** | **What It Means** |
 |---|---|
-| A dashed datum with a row of ticks standing on it | *The zero every height is measured from, and the only scale a strip claims* |
-| The same ladder stood on end as a tide staff | *The one honest axis on a drawing of a coast, since a section has no time in it* |
+| A dashed datum | *The zero every height is measured from, dashed because it is a reference surface rather than anything in the water or the ground* |
+| A ticked ladder stood on end as a tide staff | *The one honest axis on a drawing of a coast, since a section has no time in it* |
 | One heavy continuous trace | *The water's own surface, which is the only thing on a strip that never stops moving* |
 | A pair of pale wedges either side of a dotted track | *One satellite pass, where the wedges are the swaths it reads and the track is the altimeter covering the gap between them* |
 | A pale leg standing on the datum under a filled pin | *A reading a pass left at that place, held at the height it measured, where the pin marks where the pass met the water* |

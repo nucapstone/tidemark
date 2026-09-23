@@ -3,7 +3,7 @@ import { type VNode, defineComponent, h, ref } from 'vue'
 import { driving }                     from '../../lib/shared/frames.ts'
 import { heroStrip }                   from '../../lib/shared/hero.ts'
 import { type Frame, type Hook, hook } from '../../lib/shared/strip.ts'
-import { fmt }                         from '../../lib/shared/svg.ts'
+import { fixed, fmt }                  from '../../lib/shared/svg.ts'
 import { useDriven }                   from '../motion.ts'
 import { StripKey }                    from './strip-key.ts'
 
@@ -22,6 +22,14 @@ const once = (read: (frame: Frame) => number | string) => (frame: Frame): (numbe
 const pins = (read: (pin: Pin) => number | string) => (frame: Frame): (number | string)[] =>
   frame.pins.map(read)
 
+/**
+ * How an attribute is written where the tenth every other value takes is too
+ * coarse, which an opacity is, since a fade written in tenths steps down
+ * through its last few shades rather than running out.
+ */
+const FINER: Readonly<Record<string, (value: number | string) => string>> = {
+  opacity: value => fixed(value, 2)
+}
 /**
  * Every mark a frame moves, by its class, beside the attribute it takes and the
  * values it reads off the frame, one for each mark of that class in the order
@@ -99,7 +107,7 @@ export function painting(face: Element): (frame: Frame) => void {
     WRITTEN.findIndex(([other, named]) => name !== 'opacity' && other === mark && named === 'opacity'))
   const wrote = WRITTEN.map((): string[] => [])
   return (frame: Frame): void => {
-    const texts = WRITTEN.map(([, , of]) => of(frame).map(fmt))
+    const texts = WRITTEN.map(([, name, of]) => of(frame).map(FINER[name] ?? fmt))
     WRITTEN.forEach(([, name], row) => texts[row]!.forEach((text, at) => {
       const last = wrote[row]![at]
       if (text === last || (last !== undefined && texts[shownAt[row]!]?.[at] === '0')) return
