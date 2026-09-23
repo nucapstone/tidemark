@@ -1,5 +1,3 @@
-/* Every gauge the catalog carries, each at its own position, with what the catalog
-   holds about whichever one a reader points at. */
 .tm-coast {
   position      : relative;
   border        : var(--tm-hairline);
@@ -10,10 +8,8 @@
 
 .tm-coast-frame { position : relative; }
 
-/* The key names each mark in the mark's own color and, when a reader reaches for one,
-   fills its panel with that mark's water until the sentence is uncovered. */
 /* The rows stretch to the widest name, so every mark sits on one column and every name
-   opens on another, rather than each row hugging a name of its own length. */
+   opens on another. */
 .tm-chart-key {
   position       : absolute;
   right          : 0.7rem;
@@ -54,14 +50,11 @@
 }
 
 .tm-chart-key-name {
-  font-family    : var(--vp-font-family-mono);
-  font-size      : 0.625rem;
-  letter-spacing : 0.13em;
-  text-transform : uppercase;
-  white-space    : nowrap;
-  color          : var(--tm-stand);
+  white-space : nowrap;
+  color       : var(--tm-stand);
 }
 
+/* Reaching for a mark fills its panel with that mark's water until the sentence is uncovered. */
 .tm-chart-key-panel {
   position       : absolute;
   right          : 0;
@@ -165,6 +158,8 @@
   transform-origin : center;
   transition       : transform 180ms var(--tm-glide);
 
+  &:focus-visible { outline : none; }
+
   &:hover,
   &:focus-visible,
   &[data-open] { transform : scale(1.32); }
@@ -180,14 +175,10 @@
 }
 
 .tm-coast-rest {
-  margin         : 0.3rem 0 0.1rem;
-  text-align     : center;
-  min-height     : 1rem;
-  font-family    : var(--vp-font-family-mono);
-  font-size      : 0.62rem;
-  letter-spacing : 0.1em;
-  text-transform : uppercase;
-  color          : var(--vp-c-text-3);
+  margin     : 0.3rem 0 0.1rem;
+  text-align : center;
+  min-height : 1rem;
+  color      : var(--vp-c-text-3);
 }
 
 .tm-station {
@@ -243,13 +234,7 @@
 
   /* A label sits on the first baseline of the value beside it, since the two are set in
      different faces at different sizes and no other alignment puts them on one line. */
-  dt {
-    font-family    : var(--vp-font-family-mono);
-    font-size      : 0.58rem;
-    letter-spacing : 0.1em;
-    text-transform : uppercase;
-    color          : var(--vp-c-text-3);
-  }
+  dt { color : var(--vp-c-text-3); }
 
   dd {
     margin        : 0;

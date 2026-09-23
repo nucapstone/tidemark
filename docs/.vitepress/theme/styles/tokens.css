@@ -1,8 +1,7 @@
 :root {
   --tm-font-display           : 'Young Serif', var(--tm-font-serif);
-  --tm-font-serif             : Georgia, 'Times New Roman', serif;
   --vp-font-family-base       : 'Literata Variable', var(--tm-font-serif);
-  --vp-font-family-mono       : 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --vp-font-family-mono       : 'JetBrains Mono Variable', var(--tm-font-mono);
 
   --vp-c-bg                   : var(--tm-ground);
   --vp-c-bg-alt               : var(--tm-ground-lift);

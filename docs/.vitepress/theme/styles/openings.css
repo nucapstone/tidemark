@@ -35,13 +35,7 @@
 .dark .tm-way-now { border-top-color : var(--tm-seacaller-lift); }
 .tm-way-asks      { border-top-color : var(--tm-apricot-shown); }
 
-.tm-way-when {
-  font-family    : var(--vp-font-family-mono);
-  font-size      : 0.68rem;
-  letter-spacing : 0.1em;
-  text-transform : uppercase;
-  color          : var(--vp-c-text-3);
-}
+.tm-way-when { color : var(--vp-c-text-3); }
 
 .tm-way-title {
   font-family : var(--tm-font-display);
@@ -85,11 +79,6 @@
   font-size : 0.66em;
 }
 
-/* One tone per source, the same three the strip's key and every drawing carry. */
-.tm-sum-gauge     { color : var(--vp-c-brand-1); }
-.tm-sum-satellite { color : var(--tm-apricot-shown); }
-.tm-sum-unknown   { color : var(--tm-celadon-shown); }
-
 .tm-terms {
   display               : grid;
   grid-template-columns : repeat(3, minmax(0, 1fr));
@@ -111,12 +100,8 @@
 }
 
 .tm-terms-who {
-  margin-top     : auto;
-  font-family    : var(--vp-font-family-mono);
-  font-size      : 0.62rem;
-  letter-spacing : 0.1em;
-  text-transform : uppercase;
-  color          : var(--vp-c-text-3);
+  margin-top : auto;
+  color      : var(--vp-c-text-3);
 }
 
 .tm-sum-said {
@@ -133,7 +118,10 @@
   .tm-terms { grid-template-columns : minmax(0, 1fr); gap : 0.9rem; }
 }
 
+/* The words and the strip stand over the water fixed behind the splash. */
 .tm-opening-strip {
+  position       : relative;
+  z-index        : 1;
   display        : flex;
   flex-direction : column;
   gap            : 2.5rem;
@@ -168,12 +156,7 @@
   }
 }
 
-.tm-source-number {
-  font-family    : var(--vp-font-family-mono);
-  font-size      : 0.6rem;
-  letter-spacing : 0.1em;
-  color          : var(--vp-c-text-3);
-}
+.tm-source-number { color : var(--vp-c-text-3); }
 
 .tm-source-title {
   font-family : var(--tm-font-display);

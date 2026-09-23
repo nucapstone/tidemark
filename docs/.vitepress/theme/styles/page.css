@@ -4,6 +4,17 @@
   font-weight : 400;
 }
 
+/* The small capitals every caption, label, and key name is set in, which the default
+   theme's code label and the list of studies take as well. */
+.tm-caps,
+.vp-doc [class*='language-'] > span.lang,
+.vp-doc .footnotes::before {
+  font-family    : var(--vp-font-family-mono);
+  font-size      : 0.7rem;
+  letter-spacing : 0.1em;
+  text-transform : uppercase;
+}
+
 /* The name keeps the project's own blue in both schemes rather than the lifted one a dark
    ground would take, wherever a page writes it out in its own prose. */
 .tm-name {
@@ -39,16 +50,12 @@
     }
   }
 
-  /* The default theme leaves the label in the body face, which is a serif here, and sets it
-     beneath the copy button it fades out for. It reads as a caption at the far corner instead. */
+  /* The default theme sets the label beneath the copy button it fades out for, so it moves to
+     the far corner, where it reads as a caption. */
   [class*='language-'] > span.lang {
-    top            : auto;
-    bottom         : 0.5rem;
-    right          : 0.75rem;
-    font-family    : var(--vp-font-family-mono);
-    font-size      : 0.68rem;
-    letter-spacing : 0.12em;
-    text-transform : uppercase;
+    top    : auto;
+    bottom : 0.5rem;
+    right  : 0.75rem;
   }
 
   .footnote-ref a {
@@ -78,14 +85,10 @@
     color     : var(--vp-c-text-2);
 
     &::before {
-      content        : "Studies cited";
-      display        : block;
-      font-family    : var(--vp-font-family-mono);
-      font-size      : 0.6rem;
-      letter-spacing : 0.14em;
-      text-transform : uppercase;
-      color          : var(--tm-cite);
-      margin         : 0.9rem 0 0.4rem;
+      content : "Studies cited";
+      display : block;
+      color   : var(--tm-cite);
+      margin  : 0.9rem 0 0.4rem;
     }
   }
 

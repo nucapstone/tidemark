@@ -80,8 +80,6 @@
   &:focus-visible .tm-dag-box { stroke : var(--vp-c-brand-1); }
 }
 
-/* The tide a held step raises, warm behind what it came from and cool behind what it
-   ends up in. The two tints name a direction rather than a kind. */
 .tm-dag-tint { stroke : none; }
 
 .tm-dag-waterline {
@@ -92,8 +90,6 @@
   opacity          : 0.6;
 }
 
-/* A dot per mark, standing beside the lower layers rather than under them, holding its
-   name back until a reader reaches for it so the drawing keeps the room. */
 .tm-dag-key {
   position       : absolute;
   right          : 0.8rem;
@@ -140,10 +136,6 @@
   border-radius              : 5px;
   background                 : var(--vp-c-bg);
   padding                    : 0.16rem 0.4rem;
-  font-family                : var(--vp-font-family-mono);
-  font-size                  : 0.6rem;
-  letter-spacing             : 0.14em;
-  text-transform             : uppercase;
   white-space                : nowrap;
   opacity                    : 0;
   transform                  : translateX(5px);

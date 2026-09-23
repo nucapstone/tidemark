@@ -1,5 +1,3 @@
-/* The water sits at the foot of the screen and stays there, rolling on its own clock while
-   a reader scrolling carries the whole surface across. */
 .tm-depths {
   position       : fixed;
   inset          : auto 0 0;
