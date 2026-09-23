@@ -5,9 +5,10 @@
 # requires-python = ">=3.14"
 # ///
 """
-Renders a Tidemark step summary and gates the workflow's exit code, reading
-the Jinja template `.github/scripts/summaries/` holds under the running
-workflow file's own name, or `base.md.j2` where it holds none.
+Renders a Tidemark step summary and gates the workflow's exit code, as
+the `gha:summarize` task every workflow's gate job runs, reading the Jinja
+template `.github/scripts/summaries/` holds under the running workflow
+file's own name, or `base.md.j2` where it holds none.
 
 The script renders that template against `NEEDS`, the workflow's `needs`
 context read as JSON, so a summary can name any output a job it waited on
@@ -15,8 +16,7 @@ declares, and reads the workflow's name, its ref, and the commit it ran on
 from the variables the runner sets. The script exits nonzero when any of
 those jobs ended in anything other than success, since each workflow's own
 `paths` filter decides whether it runs at all rather than skipping a job
-once it has. Each summary renders into `$GITHUB_STEP_SUMMARY` when it is set
-and to stdout otherwise.
+once it has.
 """
 
 from contextlib import nullcontext

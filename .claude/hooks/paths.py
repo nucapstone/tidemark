@@ -6,10 +6,10 @@ of the first pattern its place matches, for the `files` and `bash` hooks.
 It also names the directory each project skill's brief sits under, which the
 `skills` hook reads.
 
-The patterns sit beside the advisory text in `advice.toml`, under `rules`
-for a path inside this checkout or a worktree beside it, and under
-`workspace` for one in the untracked material that sits beside those
-worktrees.
+The patterns sit beside the advisory text in `advice.toml`, under `anywhere`
+for a whole path wherever it sits, under `rules` for a path inside this
+checkout or a worktree beside it, and under `workspace` for one in the
+untracked material that sits beside those worktrees.
 """
 
 from dataclasses import dataclass, field

@@ -4,12 +4,14 @@ the table `advice.toml` holds, the verdict a hook returns for one request,
 and the ledger that drops any advisory the same session and agent already
 received.
 
-Every record is a frozen dataclass, where `Request.parsed` rejects a
-payload field a hook reads that holds anything other than a string.
-`Advice.declared` validates the whole table on the first read, so
-a malformed entry fails there rather than as a missing key inside a
-running hook. The ledger keeps one empty file per advisory key under
-`HOOKS_STATE_DIR`, which the mise config points at `.cache/ledger`.
+Every record is a frozen dataclass, and the two read at a boundary check
+what the hooks rely on, with `Request.parsed` rejecting a payload field a
+hook reads that holds anything other than a string and `Advice.declared`
+validating the whole table on the first read. A malformed payload or entry
+therefore fails on read rather than inside a running hook, where a raise
+reads as a non-blocking error and leaves the call unguarded. The ledger
+keeps one empty file per advisory key under `HOOKS_STATE_DIR`, which the
+mise config points at `.cache/ledger`.
 """
 
 from dataclasses import dataclass, field
@@ -22,11 +24,10 @@ from tomllib     import loads
 from typing      import Self
 
 
-def text(block: dict, key: str, missing: str) -> str:
+def text(block: dict, key: str, missing: str = "") -> str:
     """
     Returns the string `block` holds under `key`, or `missing` where the key
-    is absent, and raises a `ValueError` for a value of any other type, so a
-    malformed payload fails on read rather than inside a running hook.
+    is absent, and raises a `ValueError` for a value of any other type.
     """
     value = block.get(key, missing)
 
@@ -51,14 +52,14 @@ class Arguments:
     @classmethod
     def parsed(cls, block: dict) -> Self:
         """
-        Returns the fields the hooks read off `block`, under the names
-        Claude Code writes them with, ignoring every other field.
+        Returns `block` read as this record, taking each field from the key
+        Claude Code writes it under and ignoring every other key.
         """
         return cls(
-            command  = text(block, "command", ""),
-            notebook = text(block, "notebook_path", ""),
-            skill    = text(block, "skill", ""),
-            written  = text(block, "file_path", "")
+            command  = text(block, "command"),
+            notebook = text(block, "notebook_path"),
+            skill    = text(block, "skill"),
+            written  = text(block, "file_path")
         )
 
 
@@ -90,8 +91,7 @@ class Rule:
     def __post_init__(self):
         """
         Rejects a rule naming neither an advisory nor a denial, and one
-        naming both, so a rule reaching no `[context]` or `[deny]` entry
-        fails on load rather than as a missing key inside a running hook.
+        naming both.
         """
         if bool(self.advice) == bool(self.deny):
             raise ValueError("a rule names either an advice key or a deny key")
@@ -140,19 +140,19 @@ class Request:
     @classmethod
     def parsed(cls, payload: dict) -> Self:
         """
-        Returns the fields the hooks read off `payload`, under the names
-        Claude Code writes them with, ignoring every other field.
+        Returns `payload` read as this record, taking each field from the
+        key Claude Code writes it under and ignoring every other key.
         """
         return cls(
             agent     = text(payload, "agent_id", "main"),
             arguments = Arguments.parsed(payload.get("tool_input", {})),
             cwd       = Path(payload["cwd"]) if "cwd" in payload else Path.cwd(),
-            event     = text(payload, "hook_event_name", ""),
+            event     = text(payload, "hook_event_name"),
             expansion = text(payload, "expansion_type", "slash_command"),
-            session   = text(payload, "session_id", ""),
-            slash     = text(payload, "command_name", ""),
-            source    = text(payload, "source", ""),
-            tool      = text(payload, "tool_name", "")
+            session   = text(payload, "session_id"),
+            slash     = text(payload, "command_name"),
+            source    = text(payload, "source"),
+            tool      = text(payload, "tool_name")
         )
 
 
@@ -225,11 +225,9 @@ class Verdict:
 
     def delivered(self, request: Request) -> dict | None:
         """
-        Prints this verdict's reply as the JSON Claude Code reads and then
-        records every advisory it carries as received, returning the reply.
-        The ledger is marked after the print, so a failure writing the reply
-        leaves the advisory to show again, and a caller that only renders
-        through `reply` marks nothing.
+        Prints this verdict's reply as the JSON Claude Code reads, then
+        records every advisory it carries as received and returns the reply,
+        so a failure writing the reply leaves the advisory to show again.
         """
         if (reply := self.reply(request)) is not None:
             print(dumps(reply))
@@ -245,10 +243,10 @@ class Verdict:
         with a repeat dropped, which is the precedence a hook reading
         several sources applies.
         """
-        if deny := next((found.deny for found in verdicts if found.deny), None):
+        if deny := next((verdict.deny for verdict in verdicts if verdict.deny), None):
             return cls(deny=deny)
 
-        keys = (key for found in verdicts for key in found.advice)
+        keys = (key for verdict in verdicts for key in verdict.advice)
 
         return cls(advice=tuple(dict.fromkeys(keys)))
 
@@ -301,9 +299,7 @@ class Advice:
     def __post_init__(self):
         """
         Rejects a path rule naming a `[context]` or `[deny]` key the table
-        does not carry, so a misspelled key fails on load rather than
-        raising inside a running hook, where a raise reads as a non-blocking
-        error and leaves the call unguarded.
+        does not carry.
         """
         rules   = (*self.anywhere, *self.rules, *self.workspace)
         missing = [
@@ -322,8 +318,8 @@ class Advice:
     @cache
     def declared(cls) -> Self:
         """
-        Returns the table `advice.toml` declares, read and validated on the
-        first call rather than at import.
+        Returns the table `advice.toml` declares, read and validated once,
+        on the first call.
         """
         return cls.parsed(loads(cls.destination().read_text(encoding="utf-8")))
 

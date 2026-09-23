@@ -1,7 +1,7 @@
 """
-Pins that the render task writes each table from the package's declarations,
-replaces only the region a page marks for it, and reports a drifted page
-without writing to it.
+Pins that the render task writes each table from the repository's
+declarations, replaces only the region a page marks for it, and reports a
+drifted page without writing to it.
 """
 
 from collections.abc import Callable
@@ -270,9 +270,8 @@ def test_the_graph_region_writes_the_steps_the_package_declares(
     follows a step being added or removed without anything else changing.
 
     Args:
-        data   : Points the cache and the manifest at this test's own
-                 directory.
-        render : The render task script.
+        data: Points the cache and the manifest at this test's own
+              directory.
     """
     written  = from_json(render.graph())
     declared = [step.name for step in Graph.over().shape]
@@ -307,9 +306,6 @@ def test_the_regions_carry_the_graph_the_site_reads(render: ModuleType):
     """
     Asserts the task writes the graph to the path the site imports it from,
     so a typo in either one fails the suite rather than the site build.
-
-    Args:
-        render: The render task script.
     """
     pages = {region.name: region.page for region in render.regions()}
 

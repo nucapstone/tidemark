@@ -43,9 +43,9 @@ def pages(build: str, deploy: str) -> dict:
 
 def running(monkeypatch: MonkeyPatch, workflow: str):
     """
-    Sets the variables the runner names the running workflow by to those
-    of the workflow file `workflow` names, its display name read from the
-    file itself.
+    Sets `GITHUB_WORKFLOW` and `GITHUB_WORKFLOW_REF` the way the runner sets
+    them for the workflow file `workflow` names, reading its display name
+    from the file itself.
     """
     path = Path(".github/workflows") / f"{workflow}.yml"
     name = safe_load(path.read_text(encoding="utf-8"))["name"]

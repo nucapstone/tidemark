@@ -1,7 +1,7 @@
 """
-Pins what the `tidemark` command itself defines, meaning the help text
-its docstrings render, the version its metadata carries, and the consoles
-it carries.
+Pins what the `tidemark` command itself defines, meaning the help text its
+docstrings render, the version its metadata carries, and the consoles it
+writes through.
 """
 
 from common.cli         import invoke
@@ -27,7 +27,7 @@ from tidemark.cli import app
 def test_help_text(argv: tuple[str, ...], snapshot: SnapshotAssertion):
     """
     Asserts that a bare invocation and each subcommand's `--help` exit zero
-    and print the help text the fixture file holds, so a change to what a
+    and print the help text its fixture file holds, so a change to what a
     command or a parameter documents is reviewed as a diff.
     """
     result = invoke(*argv)

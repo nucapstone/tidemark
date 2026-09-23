@@ -763,9 +763,9 @@ def test_the_check_hides_a_token_and_puts_the_environment_back(
 
 def test_the_library_reads_back_the_entry_the_command_wrote(authenticate: MagicMock):
     """
-    Asserts that `earthaccess` parses the `urs.earthdata.nasa.gov` entry the
-    command wrote and logs in from it, which is the guarantee the spec asks
-    the read-back to show, against a real `Auth` rather than a stand-in.
+    Asserts that `earthaccess` parses the `urs.earthdata.nasa.gov` entry
+    the command wrote and logs in from it, against a real `Auth` rather than
+    a stand-in.
 
     Answers the token request alone, so the netrc parse, the field lookup,
     and the login all run as the library wrote them.

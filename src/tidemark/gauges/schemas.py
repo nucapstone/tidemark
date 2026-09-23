@@ -1,10 +1,12 @@
 """
-Holds one typed record per response the station catalog reads, covering the
-dataset listing the NERACOOS ERDDAP publishes about its own holdings, the
-station listing and the single-station response the NOAA CO-OPS metadata API
-returns, and the page the Hohonu dashboard renders for a gauge. Each record
-carries the request that returns it and reads the values the catalog stores
-out of its own fields through a property.
+Holds one typed record per response the station catalog reads, covering
+the dataset listing the NERACOOS ERDDAP publishes about its own holdings,
+the station listing and the single-station response the NOAA CO-OPS
+metadata API returns, and the page the Hohonu dashboard renders for a
+gauge. Each record carries the request that returns it and reads the values
+the catalog stores out of its own fields through a property. `tidemark
+catalog` and the `data:catalog` task make those requests when they rebuild
+`stations.parquet`.
 """
 
 from datetime           import date
@@ -505,13 +507,13 @@ class HohonuStation(Fetched, Positioned):
             ValueError: When the page carries no such element, naming the
                         address rather than failing later on an empty body.
         """
-        data = response.text.partition('__NEXT_DATA__" type="application/json">')[2]
+        embedded = response.text.partition('__NEXT_DATA__" type="application/json">')[2]
 
-        if not data:
+        if not embedded:
             raise ValueError(f"{response.url} carries no __NEXT_DATA__ element")
 
         return from_json(
-            data.partition("</script>")[0]
+            embedded.partition("</script>")[0]
         )["props"]["pageProps"]["station"]
 
 

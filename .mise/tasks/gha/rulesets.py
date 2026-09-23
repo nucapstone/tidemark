@@ -3,21 +3,16 @@
 # MISE description = "Apply the rulesets and the repository settings they leave out"
 """
 Creates or updates every ruleset `.github/rulesets/*.json` declares on the
-repository `gh` resolves, from `GH_REPO` when it is set and from the working
-tree otherwise, and sets the merge, homepage, Actions, and Pages settings
-the rulesets leave to the repository itself.
+repository `gh` resolves, as the `gha:rulesets` task, reading the repository
+from `GH_REPO` when it is set and from the working tree otherwise. A ruleset
+is matched to a live one by name, updated in place when it exists and
+created otherwise.
 
-A ruleset is matched to a live one by name, updated in place through `PUT`
-when it exists and created through `POST` otherwise. The merge settings
-allow the squash merge alone, delete the head branch on merge, and title the
-squash commit from the pull request.
-
-The homepage field takes the `Homepage` address `pyproject.toml` declares
-under `[project.urls]`. The Actions settings require every action to be
-pinned to a commit and give a workflow token read access alone, and the
-Pages setting publishes the site from a GitHub Actions workflow, updating
-the live site through `PUT` and creating one through `POST` when the
-repository has none.
+The task then sets the merge, homepage, Actions, and Pages settings the
+rulesets leave to the repository itself, taking the homepage from the
+`Homepage` address `pyproject.toml` declares under `[project.urls]`. The
+Pages site is updated where the repository has one and created where it
+has none.
 """
 
 from json       import dumps, loads as from_json
@@ -51,7 +46,7 @@ if __name__ == "__main__":
     manifest = from_toml(Path("pyproject.toml").read_text(encoding="utf-8"))
     live     = {
         ruleset["name"]: ruleset["id"]
-        for ruleset in from_json(gh("api", "repos/{owner}/{repo}/rulesets"))
+        for ruleset in from_json(api("GET", "/rulesets"))
     }
 
     for path in sorted(Path(".github/rulesets").glob("*.json")):

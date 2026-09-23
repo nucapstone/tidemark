@@ -1,9 +1,9 @@
 """
 Pins how `.claude/settings.json` hands every hook event to the one routing
-script, runs that script end to end through `/bin/sh` for each route, the
-way Claude Code does, pins which checkout the script starts the interpreter
-in for a payload and the environment it starts it under, and pins that the
-mise config points the advisory ledger at the repository's cache.
+script and runs that script end to end through `/bin/sh` for each route,
+the way Claude Code does. It also pins which checkout the script starts the
+interpreter in for a payload, the environment it starts it under, and the
+mise config pointing the advisory ledger at the repository's cache.
 """
 
 from common.hooks import MISE, PACKAGE, Payload, ROOT, SCRATCH
@@ -23,7 +23,7 @@ COMMAND = '"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh"'
 ROUTES  = Advice.declared().routes
 SAMPLES = {
     ("PreToolUse", "Bash")          : Payload.bash("git push --force", ROOT),
-    ("PreToolUse", "Edit")          : Payload.edit(ROOT / ".claude/CLAUDE.md", "Edit"),
+    ("PreToolUse", "Edit")          : Payload.edit(ROOT / ".claude/CLAUDE.md"),
     ("PreToolUse", "EnterWorktree") : Payload.tool_call("EnterWorktree", {}),
     ("PreToolUse", "NotebookEdit")  : Payload.edit(ROOT / "nb.ipynb", "NotebookEdit"),
     ("PreToolUse", "Skill")         : Payload.skill("tighten", args="src/tidemark"),
@@ -151,9 +151,9 @@ def spawned(argv: list[str], payload: Payload, /, **env: str) -> CompletedProces
     finished process.
 
     That environment is the one captured before the autouse isolation
-    fixture replaces `HOME`, since mise resolves the pinned interpreter and
-    uv under the developer's own home and Claude Code runs a hook command in
-    that same environment.
+    fixture replaces `HOME`, since a tool the script reaches through a mise
+    shim, such as `jq`, resolves under the developer's own home, and Claude
+    Code runs a hook command in that same environment.
     """
     return spawn(
         argv,
@@ -248,8 +248,8 @@ def test_the_hook_task_never_fails_on_repository_state():
     """
     Pins that the hook task neither checks the lockfile nor syncs the
     environment, since a lockfile lagging its manifest would otherwise fail
-    the hook, which `.claude/settings.json` turns into a non-blocking error
-    and so leaves every denial off until the relock lands.
+    the hook, which `hook.sh` turns into a non-blocking error and so leaves
+    every denial off until the relock lands.
     """
     command = MISE["tasks"]["hooks:hook"]["run"]
     assert ("--no-sync" in command, "--locked" in command) == (True, False)

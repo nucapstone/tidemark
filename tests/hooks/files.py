@@ -137,9 +137,9 @@ def test_files_matches_a_sibling_worktree_against_the_repository_rules(
     takes the advisory its place inside that worktree earns, under every
     rule the repository declares rather than one of them.
     """
-    assert Payload.edit(workspace / "worktrees" / "28-other" / relative).verdict() == Verdict(
-        advice = advice
-    )
+    written = workspace / "worktrees" / "28-other" / relative
+
+    assert Payload.edit(written).verdict() == Verdict(advice=advice)
 
 
 @TOOLS

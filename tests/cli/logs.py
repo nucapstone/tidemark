@@ -1,7 +1,6 @@
 """
-Pins what the `--verbose` flag leaves behind, which is the one place the
-records the analysis steps write reach, and that each command declaring the
-flag hands it on.
+Pins the `--verbose` flag, covering where the records the analysis steps
+write reach with it and without it, and each command that declares the flag.
 """
 
 from common.cli import invoke

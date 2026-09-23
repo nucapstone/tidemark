@@ -258,9 +258,6 @@ def test_a_step_reading_a_setting_beside_a_result_names_only_the_result(
     Asserts that a step whose parameters name the settings and an earlier
     step reads only that step, since the settings arrive as an input rather
     than as a step a reader can ask for.
-
-    Args:
-        config: The settings every step reads.
     """
     named = {step.name: step.reads for step in Graph.over(config, STAGES).shape}
 

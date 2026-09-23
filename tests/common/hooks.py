@@ -60,12 +60,9 @@ class Payload:
 
     def context(self, *keys: str) -> str | None:
         """
-        Returns the context this payload's reply adds for the advisories
-        `keys`, or `None` when it adds nothing, recording them as delivered
-        the way `hooks.route` does.
-
-        Args:
-            keys: The `[context]` keys the verdict carries.
+        Returns the context this payload's reply adds for the `[context]`
+        entries `keys` names, or `None` when it adds nothing, recording them
+        as delivered the way `hooks.route` does.
         """
         reply = Verdict(advice=keys).delivered(self.request)
 
@@ -149,8 +146,7 @@ class Payload:
 
     def verdict(self) -> Verdict:
         """
-        Returns the verdict the routed hook module returns for this payload,
-        recording every advisory it shows in the ledger, so a case reads
-        it once.
+        Returns the verdict the hook module this payload routes to returns
+        for it, recording nothing in the ledger.
         """
         return import_module(f"hooks.{self.route}").run(self.request)

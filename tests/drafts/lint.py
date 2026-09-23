@@ -202,7 +202,7 @@ def test_outside_links_keeps_the_words_around_a_link():
     assert outside_links("See https://example.com/x for more") == "See for more"
 
 
-def test_prose_numbers_every_line_it_blanks(tmp_path: Path):
+def test_prose_numbers_every_line_it_blanks():
     """
     Pins that a blanked line keeps its number, so a finding on a later line
     still reports the right one.
@@ -229,10 +229,9 @@ def test_the_rules_report_a_mark_before_a_word():
 
 def written(text: str, tmp_path: Path) -> str:
     """
-    Returns the path of a draft under `tmp_path` carrying `text`, since
-    every case poses a draft and reads its findings back by path.
+    Returns the path of a draft under `tmp_path` carrying `text`.
     """
     draft = tmp_path / "draft.md"
-    draft.write_text(text)
+    draft.write_text(text, encoding="utf-8")
 
     return str(draft)

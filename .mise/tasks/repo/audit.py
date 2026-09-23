@@ -2,8 +2,8 @@
 # MISE alias       = "audit"
 # MISE description = "Audit the pins, the registries, the gates, and the task tree"
 """
-Audits repository invariants no other gate covers, exiting nonzero if any of
-them fails.
+Audits repository invariants no other gate covers, as the `repo:audit` task
+the `🦈 Audit` row runs, exiting nonzero if any of them fails.
 
     parity     Every cross-config pin and shared declaration agrees across
                its homes, the citation file and `LICENSE.md` included, and
@@ -69,8 +69,7 @@ from yaml               import AnchorToken, safe_dump, safe_load, scan
 
 from hooks.shell import argv, captures, stripped
 
-LOCKED  = {"--frozen-lockfile", "--lockfile-only"}
-SHEBANG = "#!/usr/bin/env -S "
+LOCKED = {"--frozen-lockfile", "--lockfile-only"}
 
 
 def action_pins() -> list[tuple[str, str, str]]:
@@ -186,7 +185,7 @@ def invoked(line: str) -> list[tuple[str, ...]]:
     interpreter are read as a command of their own.
     """
     return [stripped(argv(node)) for node in captures(
-        line.strip().removeprefix(SHEBANG)
+        line.strip().removeprefix("#!/usr/bin/env -S ")
     )["command"]]
 
 
@@ -347,10 +346,6 @@ def parity() -> Iterator[str]:
     The title of `LICENSE.md` is compared with the manifest's license
     followed by `License`, which is SPDX's full name for the MIT license the
     manifest declares.
-
-    The `required-version` uv reads from the manifest is compared with the
-    `uv` mise pins, so a machine running any other release stops at uv's
-    own error.
 
     The manifest's `requires-python` is compared with the Python version
     Prose targets, which Prose reads from its own table alone, with the

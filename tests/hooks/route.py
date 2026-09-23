@@ -1,11 +1,11 @@
 """
 Pins what `hooks.route` prints for one payload on standard input, covering a
-routed call that adds context, a routed call with nothing to add, and a tool
+routed call its module denies, a routed call with nothing to add, and a tool
 no module handles.
 
 The command `.claude/settings.json` runs is exercised end to end in
-`settings.py` through a subprocess, which measures nothing, so these cases
-run `main` in process over payloads of the same shape.
+`settings.py` through a subprocess, which coverage does not measure, so
+these cases run `main` in process over payloads of the same shape.
 """
 
 from common.hooks import Payload, ROOT

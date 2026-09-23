@@ -22,9 +22,8 @@ class Git:
     One `git` invocation split around its subcommand, where `subcommand`
     is the verb such as `push` or an empty string, `args` is everything
     after it, and `directory` is the path the `-C` options name where any is
-    given. Each rule the project keeps about a `git` call reads this record
-    alone, where `hooks.bash` matches on `subcommand` and reads one property
-    for the rest.
+    given. `hooks.bash` matches on `subcommand` and reads one property for
+    the rest.
     """
 
     args       : tuple[str, ...]

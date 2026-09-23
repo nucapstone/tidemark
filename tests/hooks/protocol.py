@@ -1,6 +1,7 @@
 """
-Pins the replies `Verdict.reply` builds and the ledger that shows each
-advisory once per session and agent.
+Pins the replies `Verdict.reply` builds, the ledger that shows each advisory
+once per session and agent, and the checks that reject a malformed payload,
+rule, or table on read.
 """
 
 from common.hooks import Payload
@@ -61,10 +62,9 @@ def test_reply_records_nothing_until_the_caller_delivers_it():
     that only inspects one does not consume the advisory, and that
     `delivered` is what marks it.
     """
-    rendered = [Payload.from_agent().reply(Verdict(advice=("commit",))) for _ in range(
-        2
-    )]
-    marked = Payload.from_agent().context("commit")
+    verdict  = Verdict(advice=("commit",))
+    rendered = [Payload.from_agent().reply(verdict) for _ in range(2)]
+    marked   = Payload.from_agent().context("commit")
 
     assert (rendered[0] == rendered[1] is not None, marked is not None) == (True, True)
 

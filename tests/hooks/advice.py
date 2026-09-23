@@ -1,7 +1,7 @@
 """
-Pins that every advisory in `advice.toml` carries no em-dash and no
-semicolon and names every path and flag in backticks, the writing rules a
-pattern can decide without reading context, and that each one is reachable,
+Pins that every advisory in `advice.toml` carries no mark or word
+`writing-style.md` rules out, names every path and flag in backticks, and
+cites only `.claude/docs/` files that exist, and that each one is reachable,
 meaning some payload produces it.
 
 The reachability cases catch a rule that has stopped firing while every

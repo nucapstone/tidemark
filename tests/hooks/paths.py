@@ -77,7 +77,7 @@ def test_entry_resolves_only_beside_a_bare_clone(
 
 
 @mark.parametrize(
-    ("relative", "names"),
+    ("relative", "worktree"),
     [
         param("worktrees/28-other/pyproject.toml", "28-other", id="a-sibling-worktree"),
         param("worktrees/24-slug/pyproject.toml", "24-slug", id="this-checkout"),
@@ -87,9 +87,9 @@ def test_entry_resolves_only_beside_a_bare_clone(
     ]
 )
 def test_sibling_names_the_worktree_holding_the_path(
-    names    : str | None,
     relative : str,
-    tmp_path : Path
+    tmp_path : Path,
+    worktree : str | None
 ):
     """
     Pins which worktree a written file is matched against, so a file written
@@ -97,7 +97,7 @@ def test_sibling_names_the_worktree_holding_the_path(
     """
     checkout = Checkout(root=tmp_path / "worktrees" / "24-slug")
     assert checkout.sibling(tmp_path / relative) == (
-        tmp_path / "worktrees" / names if names else None
+        tmp_path / "worktrees" / worktree if worktree else None
     )
 
 
