@@ -1,6 +1,7 @@
-import { of }                                                  from './paint.ts'
-import { COAST, type Coast, PLATE, type Plate, SEA, type Sea } from './schemas.ts'
-import * as svg                                                from './svg.ts'
+import { of }            from './paint.ts'
+import * as schemas      from './schemas.ts'
+import { SEA, type Sea } from './strip-schemas.ts'
+import * as svg          from './svg.ts'
 
 const bend = (...controls: readonly svg.Point[]): svg.Point[] =>
   svg.range(0, 1, 0.1).map(t => {
@@ -17,8 +18,8 @@ const bend = (...controls: readonly svg.Point[]): svg.Point[] =>
  */
 function rungs(
   values : readonly number[],
-  ladder : Plate['ladder'],
-  draw   : (step: Plate['ladder'][number], picked: number[]) => string
+  ladder : schemas.Plate['ladder'],
+  draw   : (step: schemas.Plate['ladder'][number], picked: number[]) => string
 ): string[] {
   const rung = (value: number) => ladder.findLast(step => value % step.every === 0) ?? ladder[0]!
   return ladder.map(step => svg.el('path', {
@@ -49,24 +50,23 @@ export const passesAt = (sea: Sea = SEA): number[] => svg.range(sea.offset, sea.
  * Args:
  *   label    : What the drawing shows, which a reader hears in place of it.
  *   children : The marks laid on the plate.
- *   spec     : How wide and how tall the plate is.
  *   mark     : A further class the plate carries, for a drawing with styling
  *     of its own.
+ *   role     : What a screen reader takes the plate for, which is a group
+ *     where the marks inside it take the focus themselves.
+ *   spec     : How wide and how tall the plate is.
  */
 export function plate(
-  label    : string,
-  children : readonly string[],
-  spec     : { height: number, width: number } = PLATE,
-  mark     = '',
-  window   : svg.Box = [0, 0, spec.width, spec.height]
+  label                                             : string,
+  children                                          : readonly string[],
+  { mark = '', role = 'img', spec = schemas.PLATE } : {
+    mark? : string
+    role? : 'group' | 'img'
+    spec? : { height: number, width: number }
+  } = {}
 ): string {
-  return svg.el('svg', {
-    'aria-label' : label,
-    class        : mark ? `tr ${mark}` : 'tr',
-    role         : 'img',
-    viewBox      : window.map(svg.fmt).join(' '),
-    xmlns        : 'http://www.w3.org/2000/svg'
-  }, [`\n${children.filter(Boolean).join('\n')}\n`])
+  const named = { 'aria-label': label, class: mark ? `tr ${mark}` : 'tr', role }
+  return svg.root([0, 0, spec.width, spec.height], named, [`\n${children.filter(Boolean).join('\n')}\n`])
 }
 
 export const railPair = (spec: { height: number, inset: number, width: number }): string =>
@@ -75,10 +75,18 @@ export const railPair = (spec: { height: number, inset: number, width: number })
     d     : [spec.inset, spec.height - spec.inset].map(y => svg.level(y, 0, spec.width)).join(' ')
   })
 
-export function shoreline(coast: Coast = COAST): svg.Point[] {
-  const [edge, toe] = [coast.shoreline + 44, coast.shoreline]
+/**
+ * The land in section, from the plate's far edge down to the foot of the
+ * shore. Its shelf runs `shelf` inland of the shoreline, and the pier's deck
+ * comes in to end on it.
+ */
+export function shoreline(
+  coast : schemas.Coast = schemas.COAST,
+  width : number = schemas.SECTION.width
+): svg.Point[] {
+  const [edge, toe] = [coast.shoreline + coast.shelf, coast.shoreline]
   const controls    = ([
-    [960, -14], [900, -10], [850, -4], [edge, 3], [790, 8], [776, 28], [toe, 50],
+    [width, -14], [900, -10], [850, -4], [edge, 3], [790, 8], [776, 28], [toe, 50],
     [744, 82], [716, 106], [676, 122], [620, 144], [560, 156], [480, 166]
   ] as const).map(([x, rise]) => [x, coast.deck + rise] as svg.Point)
 
@@ -92,9 +100,10 @@ export function shoreline(coast: Coast = COAST): svg.Point[] {
  */
 export const spacing = (sea: Sea = SEA): number => (sea.sensor - sea.offset) / (sea.passes - 1)
 
-export function staff(zero: number, { ladder, staff: { top, x } }: Plate = PLATE): string[] {
+export function staff(zero: number, spec: schemas.Plate = schemas.PLATE): string[] {
+  const { ladder, staff: { foot, top, x } } = spec
   return [
-    svg.el('path', { class: of('rail'), d: svg.plumb(x, top, zero + 26) }),
+    svg.el('path', { class: of('rail'), d: svg.plumb(x, top, zero + foot) }),
     ...rungs(svg.range(0, zero - top, ladder[0]!.every), ladder, (step, picked) =>
       svg.ticks(picked.map(rise => zero - rise), x, step.reach, false))
   ]
@@ -112,8 +121,11 @@ export function surfaceAt(x: number, time: number, sea: Sea = SEA): number {
     * Math.sin(reached(x, run.length, sea) - rateOf(run.length, sea) * time + run.turn), 0)
 }
 
-export const swell = (x: number, { datum, swell: sea }: Coast = COAST): number =>
-  datum - sea.level
-  + sea.waves.reduce((sum, wave) => sum + wave.height * Math.sin(svg.TAU * x / wave.length + wave.lag), 0)
+export const swell = (x: number, { datum, swell: sea }: schemas.Coast = schemas.COAST): number =>
+  datum - sea.level + sea.waves.reduce((sum, one) => sum + wave(x, one), 0)
 
 export const sweptTo = (time: number, sea: Sea = SEA): number => time / sea.sweep % 1 * sea.span
+
+/** Where one run of a still drawing's water stands at a place, above or below its level. */
+export const wave = (x: number, { height, lag, length }: schemas.Wave): number =>
+  height * Math.sin(svg.TAU * x / length + lag)

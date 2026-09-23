@@ -10,21 +10,22 @@ export interface Arrow {
 }
 
 /**
- * The plate the map is drawn on, which takes the shape the gauges themselves
- * cover, so they fill it rather than crowding a band across its middle. Pins
- * nearer than `crowded` fan out `fanned` from their place, and `pin` sizes the
- * mark, the seat behind it, the area a reader may reach for, the dot a leader
- * ends on, and the square the key draws a mark in.
+ * Where the section's callouts stand, meaning the height of the rule over the
+ * pier's known length, where the satellite's height is taken, how far
+ * outboard of the sensor its own height is dimensioned, and the one leader
+ * length every numbered pin keeps.
  */
-export interface Chart {
-  crowded : number
-  fanned  : number
-  height  : number
-  inset   : number
-  margin  : number
-  pin     : { dot: number, key: number, mark: number, reach: number, seat: number }
-  tick    : number
-  width   : number
+interface Callout {
+  lead    : number
+  rule    : number
+  sample  : number
+  witness : number
+}
+
+/** How long each card stays up once a reader leaves it, in milliseconds. */
+export interface Cards {
+  glossary : number
+  station  : number
 }
 
 /**
@@ -41,23 +42,31 @@ export interface Chain extends Plate {
   orbit  : readonly [x: number, y: number]
   sensor : number
   shore  : number
-  swell  : { height: number, length: number }
+  swell  : Wave
   water  : number
 }
 
 /**
- * Where the section's callouts stand, meaning the height of the rule over the
- * pier's known length, where the satellite's height is taken, how far
- * outboard of the sensor its own height is dimensioned, and the one leader
- * length every numbered pin keeps.
+ * The plate the map is drawn on, which takes the shape the gauges themselves
+ * cover, so they fill it rather than crowding a band across its middle. Pins
+ * nearer than the width of their mark fan out `fanned` from their place, and
+ * `pin` sizes the mark, the seat behind it, the area a reader may reach for,
+ * the dot a leader ends on, and the square the key draws a mark in.
  */
-interface Callout {
-  lead    : number
-  rule    : number
-  sample  : number
-  witness : number
+export interface Chart {
+  fanned : number
+  height : number
+  inset  : number
+  margin : number
+  pin    : { dot: number, key: number, mark: number, reach: number, seat: number }
+  tick   : number
+  width  : number
 }
 
+/**
+ * The coast in section, where the land's shelf runs `shelf` inland of the
+ * foot of the shore at `shoreline`, and the pier's deck comes in onto it.
+ */
 export interface Coast extends Swath {
   apex      : number
   callout   : Callout
@@ -66,14 +75,19 @@ export interface Coast extends Swath {
   offshore  : number
   orbit     : number
   sensor    : number
+  shelf     : number
   shoreline : number
   standoff  : number
-  swell     : { level: number, waves: readonly { height: number, lag: number, length: number }[] }
+  swell     : { level: number, waves: readonly Wave[] }
 }
 
 /**
  * The contours behind every page, where a pair is the shallowest line's value
- * beside what each deeper line adds to it.
+ * beside what each deeper line adds to it. The middle line rests `base` of the
+ * way down, the water makes one turn every `period` milliseconds, the lines
+ * open over the first `run` windows a reader scrolls, and each window scrolled
+ * carries a line through `carry` turns. No two `ripples` share a rate, and one
+ * runs against the others, so the surface never repeats inside a turn.
  */
 export interface Depths {
   apart   : number
@@ -94,11 +108,6 @@ export interface Depths {
   stretch : Along
   swell   : Along
   sway    : { height: number, lean: number }
-}
-
-interface Ink {
-  opacity : number
-  width   : number
 }
 
 /**
@@ -124,41 +133,23 @@ export interface Gauge {
   hang     : number
   overhang : number
   post     : { at: number, to: number }
-  reach    : number
 }
 
+export interface Ink {
+  opacity : number
+  width   : number
+}
+
+/**
+ * A plate's size and its rulings, where the staff stands at `staff.x` from
+ * `staff.top` down to `staff.foot` past the datum.
+ */
 export interface Plate {
   height : number
   inset  : number
   ladder : readonly { every: number, mark: Mark, reach: number }[]
-  staff  : { top: number, x: number }
+  staff  : { foot: number, top: number, x: number }
   width  : number
-}
-
-interface Run {
-  length : number
-  reach  : number
-  turn   : number
-}
-
-/**
- * The sea the strip draws. Every run travels the way the pulse does, at the
- * speed its length earns it, since deep water carries a long wave faster than a
- * short one by the square root of its length. The ground shallows toward the
- * near end, which shortens each run and slows it without changing how often it
- * arrives, so the waves bunch closer together and stand taller as they go.
- */
-export interface Sea {
-  grow     : number
-  mid      : number
-  offset   : number
-  passes   : number
-  quickest : number
-  runs     : readonly Run[]
-  sensor   : number
-  shorten  : number
-  span     : number
-  sweep    : number
 }
 
 /** How far a card stands from the window's edge, and from the mark that opened it. */
@@ -172,21 +163,28 @@ export interface Swath {
   reach : number
 }
 
-export const ARROW: Arrow = { half: 2.6, length: 9, overrun: 7 }
-
-export const BEAM: Swath = { nadir: 35, reach: 85 }
-
-export const CHART: Chart = {
-  crowded : 8,
-  fanned  : 10,
-  height  : 494,
-  inset   : 14,
-  margin  : 26,
-  pin     : { dot: 1, key: 18, mark: 4, reach: 13, seat: 7.5 },
-  tick    : 7,
-  width   : 720
+/**
+ * One run of a still drawing's water, standing `height` either side of its
+ * level, `length` from crest to crest, and `lag` radians along its cycle.
+ */
+export interface Wave {
+  height : number
+  lag    : number
+  length : number
 }
 
+export const ARROW: Arrow = { half: 2.6, length: 9, overrun: 7 }
+export const BEAM: Swath = { nadir: 35, reach: 85 }
+export const CARDS: Cards = { glossary: 250, station: 200 }
+export const CHART: Chart = {
+  fanned : 10,
+  height : 494,
+  inset  : 14,
+  margin : 26,
+  pin    : { dot: 1, key: 18, mark: 4, reach: 13, seat: 7.5 },
+  tick   : 7,
+  width  : 720
+}
 export const COAST: Coast = {
   apex      : 330,
   callout   : { lead: 40, rule: 290, sample: 470, witness: 96 },
@@ -197,6 +195,7 @@ export const COAST: Coast = {
   orbit     : 56,
   reach     : 180,
   sensor    : 650,
+  shelf     : 44,
   shoreline : 760,
   standoff  : 90,
   swell     : {
@@ -204,7 +203,6 @@ export const COAST: Coast = {
     waves : [{ height: 5, lag: 0, length: 140 }, { height: 1.5, lag: 0.8, length: 47 }]
   }
 }
-
 export const DEPTHS: Depths = {
   apart   : 30,
   base    : 0.6,
@@ -229,18 +227,14 @@ export const DEPTHS: Depths = {
   swell   : [30, -1.3],
   sway    : { height: 6, lean: 0.4 }
 }
-
 export const FRAMING: Framing = { closest: 2.4, margin: 26, shape: 16 / 9 }
-
 export const GAUGE: Gauge = {
   cone     : { flare: 12, neck: 5, past: 10 },
   face     : 21,
   hang     : 5,
   overhang : 12,
-  post     : { at: 62, to: 96 },
-  reach    : 150
+  post     : { at: 62, to: 96 }
 }
-
 export const PLATE: Plate = {
   height : 300,
   inset  : 14,
@@ -249,10 +243,10 @@ export const PLATE: Plate = {
     { every: 50,  mark: 'tick-mid', reach: 7  },
     { every: 100, mark: 'tick-top', reach: 11 }
   ],
-  staff  : { top: 40, x: 36 },
+  staff  : { foot: 26, top: 40, x: 36 },
   width  : 960
 }
-
+// Stands after PLATE, which it spreads.
 export const CHAIN: Chain = {
   ...PLATE,
   apart  : 44,
@@ -264,30 +258,16 @@ export const CHAIN: Chain = {
   orbit  : [250, 60],
   sensor : 390,
   shore  : 50,
-  staff  : { top: 40, x: 28 },
-  swell  : { height: 4, length: 110 },
+  staff  : { ...PLATE.staff, x: 28 },
+  swell  : { height: 4, lag: 0, length: 110 },
   water  : 380,
   width  : 600
 }
-
-export const SEA: Sea = {
-  grow     : 0.5,
-  mid      : 165,
-  offset   : 40,
-  passes   : 9,
-  quickest : 150,
-  runs     : [
-    { length: 640, reach: 14,  turn: 0 },
-    { length: 274, reach: 6,   turn: 1.1 },
-    { length: 171, reach: 3.5, turn: 2.3 },
-    { length: 96,  reach: 2,   turn: 0.4 }
-  ],
-  sensor   : 760,
-  shorten  : 0.45,
-  span     : 960,
-  sweep    : 5
-}
-
 export const SEATING: Seating = { edge: 12, gap: 8 }
-
 export const SECTION: Plate = { ...PLATE, height: 410 }
+
+/** Where the sensor's face sits under a deck standing at `deck`. */
+export const faceOf = (deck: number, { face } = GAUGE): number => deck + face
+
+/** Where the cone a sensor reads down through ends, a little past the water at `water`. */
+export const footOf = (water: number, { cone } = GAUGE): number => water + cone.past

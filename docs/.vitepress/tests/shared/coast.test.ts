@@ -1,41 +1,32 @@
 import { geoContains, geoDistance } from 'd3-geo'
 import { describe, expect, it }     from 'vitest'
 
-import { COASTLINE, coastChart, keyMark, mapping }                 from '../../lib/shared/coast.ts'
-import { CHART }                                                   from '../../lib/shared/schemas.ts'
-import { KEY, type Mark, STATIONS, type Station, sites }           from '../../lib/shared/stations.ts'
-import { distance }                                                from '../../lib/shared/svg.ts'
-import { type Held, attributeOf, carrying, classesOf, elementsIn } from '../common/markup.ts'
+import * as coast               from '../../lib/shared/coast.ts'
+import { of }                   from '../../lib/shared/paint.ts'
+import { CHART }                from '../../lib/shared/schemas.ts'
+import * as gauges              from '../../lib/shared/stations.ts'
+import { type Point, distance } from '../../lib/shared/svg.ts'
+import * as markup              from '../common/markup.ts'
+import { spread }               from '../common/measure.ts'
 
-const { place, trace } = mapping()
-const drawing          = coastChart()
-const DRAWN            = elementsIn(drawing)
+const { place, trace } = coast.mapping()
+const drawing          = coast.coastChart()
+const DRAWN            = markup.elementsIn(drawing)
 const EARTH            = 6371
+const PINS             = DRAWN.filter(one => markup.attributeOf(one.node, 'data-station'))
 
-const at = (station: Pick<Station, 'latitude' | 'longitude'>): [number, number] =>
-  place(station) as [number, number]
+const apart = (one: gauges.Station, other: gauges.Station): number =>
+  EARTH * geoDistance(coast.lonLat(one), coast.lonLat(other))
 
-const spot = (station: Pick<Station, 'latitude' | 'longitude'>): [number, number] =>
-  [station.longitude, station.latitude]
-
-const apart = (one: Station, other: Station): number =>
-  EARTH * geoDistance(spot(one), spot(other))
-
-const far = (one: Station, other: Station): number =>
-  distance(at(one), at(other))
-
-const within = (station: Pick<Station, 'latitude' | 'longitude'>): boolean =>
-  geoContains({
-    coordinates : COASTLINE.map(ring => [ring]) as [number, number][][][],
-    type        : 'MultiPolygon'
-  }, spot(station))
+const far = (one: gauges.Station, other: gauges.Station): number =>
+  distance(place(one), place(other))
 
 describe('the catalog the map reads', () => {
   it('carries every gauge the package ships', () => {
-    expect(STATIONS.length).toBeGreaterThan(20)
+    expect(gauges.STATIONS.length).toBeGreaterThan(20)
   })
 
-  it.each(STATIONS.slice(0, 4))('$name is placed on the Maine coast', station => {
+  it.each(gauges.STATIONS.slice(0, 4))('$name is placed on the Maine coast', station => {
     expect(station.latitude).toBeGreaterThan(42)
     expect(station.latitude).toBeLessThan(46)
     expect(station.longitude).toBeGreaterThan(-72)
@@ -43,64 +34,58 @@ describe('the catalog the map reads', () => {
   })
 
   it('names an operator and a position for every gauge', () => {
-    const unnamed = STATIONS.filter(one => [one.operator, one.name].some(said => !said))
+    const unnamed = gauges.STATIONS.filter(one => [one.operator, one.name].some(said => !said))
     expect(unnamed).toStrictEqual([])
   })
 
   it('holds some gauges as anchors and leaves the rest to be placed', () => {
-    const anchors = STATIONS.filter(one => one.anchor)
+    const anchors = gauges.STATIONS.filter(one => one.anchor)
     expect(anchors.length).toBeGreaterThan(0)
-    expect(anchors.length).toBeLessThan(STATIONS.length)
+    expect(anchors.length).toBeLessThan(gauges.STATIONS.length)
   })
 })
 
 describe('projecting the coast', () => {
   it('keeps every gauge inside the plate it is drawn on', () => {
-    const strays = STATIONS.filter(station => {
-      const [x, y] = at(station)
+    const strays = gauges.STATIONS.filter(station => {
+      const [x, y] = place(station)
       return [x >= 0, x <= CHART.width, y >= 0, y <= CHART.height].includes(false)
     })
     expect(strays.map(one => one.name)).toStrictEqual([])
   })
 
   it('puts a gauge further north higher up the plate', () => {
-    const ordered = STATIONS.toSorted((one, other) => other.latitude - one.latitude)
-    expect(at(ordered[0]!)[1]).toBeLessThan(at(ordered.at(-1)!)[1])
+    const ordered = gauges.STATIONS.toSorted((one, other) => other.latitude - one.latitude)
+    expect(place(ordered[0]!)[1]).toBeLessThan(place(ordered.at(-1)!)[1])
   })
 
   it('puts a gauge further east further to the right', () => {
-    const ordered = STATIONS.toSorted((one, other) => one.longitude - other.longitude)
-    expect(at(ordered[0]!)[0]).toBeLessThan(at(ordered.at(-1)!)[0])
+    const ordered = gauges.STATIONS.toSorted((one, other) => one.longitude - other.longitude)
+    expect(place(ordered[0]!)[0]).toBeLessThan(place(ordered.at(-1)!)[0])
   })
 
-  // No flat map of a curved surface holds scale exactly, so the bound is what this coast
-  // costs rather than zero. A map that ignored the convergence of the meridians would
-  // stretch the coast east to west and be out by far more than this.
   it('holds one scale to within a few parts in a hundred, wherever on the coast it is read', () => {
-    const pairs = STATIONS.flatMap((one, index) =>
-      STATIONS.slice(index + 1).map(other => ({ ground: apart(one, other), plate: far(one, other) })))
+    const pairs = gauges.STATIONS.flatMap((one, index) =>
+      gauges.STATIONS.slice(index + 1).map(other => ({ ground: apart(one, other), plate: far(one, other) })))
     const scales = pairs.filter(pair => pair.ground > 5).map(pair => pair.plate / pair.ground)
-    const spread = (Math.max(...scales) - Math.min(...scales)) / Math.min(...scales)
-    expect(spread).toBeLessThan(0.03)
+    expect(spread(scales) / Math.min(...scales)).toBeLessThan(0.03)
   })
 
-  // A conformal map keeps every angle, which is what makes the shape of the coast true.
   it('keeps the bearing between two gauges as it is on the ground', () => {
-    const [one, other] = [STATIONS[0]!, STATIONS.at(-1)!]
+    const [one, other] = [gauges.STATIONS[0]!, gauges.STATIONS.at(-1)!]
     const ground = Math.atan2(
       (other.longitude - one.longitude) * Math.cos((one.latitude + other.latitude) * Math.PI / 360),
       other.latitude - one.latitude
     )
-    const plate = Math.atan2(at(other)[0] - at(one)[0], at(one)[1] - at(other)[1])
+    const plate = Math.atan2(place(other)[0] - place(one)[0], place(one)[1] - place(other)[1])
     expect(Math.abs(ground - plate)).toBeLessThan(0.01)
   })
 })
 
 describe('the map', () => {
-
   it('draws one pin for every place a gauge stands rather than one for every gauge', () => {
-    expect([...drawing.matchAll(/data-station="/gu)]).toHaveLength(sites().length)
-    expect(sites().length).toBeLessThan(STATIONS.length)
+    expect(PINS).toHaveLength(gauges.sites().length)
+    expect(gauges.sites().length).toBeLessThan(gauges.STATIONS.length)
   })
 
   it('draws no hole in itself', () => {
@@ -108,21 +93,19 @@ describe('the map', () => {
   })
 
   it('sets an anchor apart from a gauge still to be placed', () => {
-    expect(drawing).toContain('tr-anchor')
-    expect(drawing).toContain('tr-target')
+    expect(drawing).toContain(of('anchor'))
+    expect(drawing).toContain(of('target'))
   })
 
   it('says how many gauges it holds, for a reader who cannot see it', () => {
-    expect(drawing).toContain(`${STATIONS.length} of them`)
+    expect(drawing).toContain(`${gauges.STATIONS.length} of them`)
   })
-
 })
 
 describe('the shore behind the gauges', () => {
-
   it('tones the water and leaves the land as paper, the way a chart does', () => {
     expect(drawing.indexOf('tm-coast-sea')).toBeLessThan(drawing.indexOf('tm-coast-land'))
-    expect(drawing).toContain('tr-ground')
+    expect(drawing).toContain(of('ground'))
   })
 
   it('holds the shore inside the plate, so the state never spills past the paper', () => {
@@ -130,7 +113,7 @@ describe('the shore behind the gauges', () => {
   })
 
   it('traces the shore through the same projection that places the gauges', () => {
-    const [first, second] = [COASTLINE[0]![0]!, COASTLINE[0]![1]!]
+    const [first, second] = [coast.COASTLINE[0]![0]!, coast.COASTLINE[0]![1]!]
     const [x, y]          = place({ latitude: first[1]!, longitude: first[0]! })
     const line            = trace({ coordinates: [[...first], [...second]], type: 'LineString' })
     const [, left, top]   = /^M(-?[\d.]+),(-?[\d.]+)/u.exec(line)!
@@ -138,66 +121,74 @@ describe('the shore behind the gauges', () => {
   })
 
   it('carries the islands beside the mainland, since the gauges sit among them', () => {
-    expect(COASTLINE.length).toBeGreaterThan(50)
-    expect(COASTLINE[0]!.length).toBeGreaterThan(1000)
+    expect(coast.COASTLINE.length).toBeGreaterThan(50)
+    expect(coast.COASTLINE[0]!.length).toBeGreaterThan(1000)
   })
 
   it('takes the shore from a boundary clipped to it, which puts the water off the land', () => {
-    const outside = STATIONS.filter(station => !within(station))
-    expect(outside.length).toBeGreaterThan(0)
+    const offshore = gauges.STATIONS.filter(station => !geoContains(coast.SHORE, coast.lonLat(station)))
+    expect(offshore.length).toBeGreaterThan(0)
   })
 
   it('takes the shape the gauges cover, so they fill the plate rather than a band across it', () => {
-    const spots  = STATIONS.map(station => place(station))
-    const across = Math.max(...spots.map(([x]) => x)) - Math.min(...spots.map(([x]) => x))
-    const down   = Math.max(...spots.map(([, y]) => y)) - Math.min(...spots.map(([, y]) => y))
+    const spots  = gauges.STATIONS.map(station => place(station))
+    const across = spread(spots.map(([x]) => x))
+    const down   = spread(spots.map(([, y]) => y))
     expect(across / (CHART.width - 2 * CHART.margin)).toBeGreaterThan(0.9)
     expect(down / (CHART.height - 2 * CHART.margin)).toBeGreaterThan(0.9)
   })
 })
 
-const shape = (mark: Mark): string => elementsIn(keyMark(mark))
+const shape = (mark: gauges.Mark): string => markup.elementsIn(coast.keyMark(mark))
   .map(one => ['d', 'r', 'transform']
-    .map(named => attributeOf(one.node, named))
+    .map(named => markup.attributeOf(one.node, named))
     .join(''))
   .join(' ')
 
-const pin = (id: string): Held => carrying(DRAWN, 'data-station', id)
+const pin = (id: string): markup.Held => markup.carrying(DRAWN, 'data-station', id)
 
-const marks = (id: string): string => attributeOf(pin(id).node, 'class')!
+const marks = (id: string): string => markup.attributeOf(pin(id).node, 'class')!
 
-const seat = (id: string): [number, number] => {
-  const group = pin(id).node
-  const found = DRAWN.find(one =>
-    one.above.includes(group) && classesOf(one.node).includes('tm-pin-seat'))!
+const within = (held: markup.Held, tag: string): markup.Held[] =>
+  DRAWN.filter(one => one.above.includes(held.node) && one.node.tag === tag)
 
-  return ['cx', 'cy'].map(named => Number(attributeOf(found.node, named))) as [number, number]
+const seat = (id: string): Point => {
+  const found = within(pin(id), 'circle').find(one => markup.classesOf(one.node).includes('tm-pin-seat'))!
+  return [Number(markup.attributeOf(found.node, 'cx')), Number(markup.attributeOf(found.node, 'cy'))]
 }
 
 describe('the pins the map draws', () => {
   it('draws two gauges that would cover one another far enough apart to reach each', () => {
-    const [ax, ay] = seat('Hohonu_tide_GMRI_Pier_Portland_ME')
-    const [bx, by] = seat('NWLON_8418150')
-    expect(distance([ax, ay], [bx, by])).toBeGreaterThan(15)
+    expect(distance(seat('Hohonu_tide_GMRI_Pier_Portland_ME'), seat('NWLON_8418150'))).toBeGreaterThan(15)
   })
 
+  it.each(gauges.sites().map(([first]) => first!))(
+    'lets a keyboard reach the pin for $name, which it names',
+    station => {
+      const held = pin(station.station)
+      expect(markup.attributeOf(held.node, 'tabindex')).toBe('0')
+      expect(markup.attributeOf(held.node, 'role')).toBe('button')
+      expect(markup.attributeOf(held.node, 'aria-label')).toBe(station.name)
+    }
+  )
+
   it('breaks the seat of a gauge the catalog records a removal date for', () => {
-    const gone = STATIONS.find(station => station.retired)!
-    const held = STATIONS.find(station => !station.retired)!
+    const gone = gauges.STATIONS.find(station => station.retired)!
+    const held = gauges.STATIONS.find(station => !station.retired)!
     expect(marks(gone.station)).toContain('tm-pin-retired')
     expect(marks(held.station)).not.toContain('tm-pin-retired')
   })
 
   it('draws the key its removed mark the same way the map draws the gauge', () => {
-    expect(keyMark('retired')).toContain('tm-pin-retired')
-    expect(keyMark('anchor')).not.toContain('tm-pin-retired')
+    expect(coast.keyMark('retired')).toContain('tm-pin-retired')
+    expect(coast.keyMark('anchor')).not.toContain('tm-pin-retired')
   })
 
   it('gives every mark the key names a shape of its own, so the three read apart', () => {
-    expect(new Set(KEY.map(one => shape(one.mark))).size).toBe(KEY.length)
+    expect(new Set(gauges.KEY.map(one => shape(one.mark))).size).toBe(gauges.KEY.length)
   })
 
   it('runs a leader back from a pin it moved to the place that pin stands for', () => {
-    expect(drawing).toContain(`class="${'tr-leader'}"`)
+    expect(drawing).toContain(`class="${of('leader')}"`)
   })
 })
