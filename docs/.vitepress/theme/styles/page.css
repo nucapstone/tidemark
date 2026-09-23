@@ -1,8 +1,11 @@
 .vp-doc :is(h1, h2, h3, h4, h5, h6),
-.VPFeature .title {
+.VPFeature .title,
+.NotFound :is(.code, .title) {
   font-family : var(--tm-font-display);
   font-weight : 400;
 }
+
+.NotFound .quote { text-wrap: balance; }
 
 /* The small capitals every caption, label, and key name is set in, which the default
    theme's code label and the list of studies take as well. */
@@ -22,6 +25,9 @@
   color       : var(--tm-toronto);
 }
 
+/* A run that reads as one word, such as a measurement and its unit, never breaks across lines. */
+.tm-whole { white-space: nowrap; }
+
 /* A citation, which takes the one hue the site keeps for published research, so a reader
    can tell a study from a link to another page and from a word the glossary explains. */
 :root {
@@ -35,6 +41,8 @@
 }
 
 .vp-doc {
+  :is(p, li, td) { text-wrap: pretty; }
+
   /* A table spans the measure rather than shrinking to its longest cell, since the default
      theme leaves it a block whose columns still size to their content, so two tables on a
      page line up with each other and with the prose around them. The narrow width puts the
@@ -47,6 +55,17 @@
     @media (max-width: 640px) {
       display    : block;
       overflow-x : auto;
+
+      :is(th, td) { padding-inline: 0.6rem; }
+    }
+  }
+
+  /* A record's table follows its name and the sentence under it, and every one of them sets its
+     first two columns at one width, so the tables line up with each other down the page. */
+  h3:has(> code) + p + table :is(th, td) {
+    @media (min-width: 641px) {
+      &:nth-child(1) { width: 9rem; }
+      &:nth-child(2) { width: 9.5rem; }
     }
   }
 
@@ -70,8 +89,8 @@
     &:focus-visible { color: var(--tm-cite-deep); }
   }
 
-  /* Two studies cited together read as one number without a gap between the marks. */
-  .footnote-ref + .footnote-ref { margin-left: 0.18em; }
+  /* Two studies a page cites one straight after the other take a hair of room between the marks. */
+  .tm-cite-after { margin-left: 0.18em; }
 
   .footnotes-sep {
     width      : 4rem;
@@ -109,6 +128,9 @@
     }
 
     :is(cite, em) { font-style: italic; }
+
+    /* A study's address moves whole to the next line rather than breaking at a hyphen of its own. */
+    a:not(.footnote-backref) { display: inline-block; }
   }
 
   .footnote-backref {
@@ -117,9 +139,28 @@
     margin-left     : 0.25rem;
   }
 
+  /* The frame is drawn by the page at one width and one radius whatever the crop, so the
+     paper the drawing carries loses its own stroke and its clip loses its corners. */
   .tr-plate {
-    display : block;
-    margin  : 1.5rem auto;
-    width   : 100%;
+    display       : block;
+    box-sizing    : border-box;
+    margin        : 1.5rem auto;
+    width         : 100%;
+    border        : 1px solid var(--tr-faint);
+    border-radius : 6px;
+    background    : var(--tr-ground);
+    overflow      : hidden;
+
+    > .tr-paper { stroke: none; }
+
+    > clipPath > rect { rx: 0; }
+  }
+
+  /* A number grows about its own center on a phone, where the plate shrinks it past reading. */
+  .tm-pip-face {
+    transform-box    : fill-box;
+    transform-origin : center;
+
+    @media (max-width: 640px) { scale: 1.8; }
   }
 }

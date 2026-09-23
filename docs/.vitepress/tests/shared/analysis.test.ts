@@ -101,6 +101,16 @@ describe('the plate the steps are laid on', () => {
   })
 })
 
+describe('where each box stands on the plate', () => {
+  it('leaves as much room on either side of the site’s boxes, since every box centers on a whole unit', () => {
+    const plan  = analysis.laid()
+    const seats = [...plan.at.values()]
+    expect(seats.map(seat => [seat.x % 1, seat.w % 2])).toStrictEqual(seats.map(() => [0, 0]))
+    expect(Math.min(...seats.map(seat => seat.left)))
+      .toBe(plan.width - Math.max(...seats.map(seat => seat.right)))
+  })
+})
+
 describe('the runs a graph declares', () => {
   it('draws one run per dependency naming a step the graph holds', () => {
     expect(analysis.edges(graphs.CHAIN)).toHaveLength(graphs.CHAIN.flatMap(step => step.reads).length)

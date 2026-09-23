@@ -38,6 +38,10 @@
   color      : var(--tm-term);
 }
 
+/* The word on the light ground takes its hue a step deeper, as a gauge's name on its card does,
+   since the hue's own ink is too pale for words this size on its tint. */
+:root:not(.dark) .tm-term-word { color: color-mix(in oklch, var(--tm-term) 80%, black); }
+
 .tm-term-says {
   padding    : 0.7rem 0.9rem 0.75rem;
   background : var(--vp-c-bg-elv);

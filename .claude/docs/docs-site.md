@@ -35,6 +35,7 @@ Every rule `markdownRules` registers in `lib/markdown/rules.ts` runs over a page
 |---|---|---|
 | `nameMark` | Marks *every* time a page writes the project's name in its own prose, in the brand color | *A heading, a code span, and the name inside a longer or hyphenated word* |
 | `glossaryMark` | Marks *the first* time a page writes a word the glossary carries, once per page per entry | *All of the above, plus a word already inside a link* |
+| `wholeMark` | Keeps a run that reads as one word on one line, meaning a measurement beside its unit, a name beside its number, and a hyphenated compound holding a number or joining two capitalized names, and runs after the others so a word the glossary explains is already a token of its own | *A heading and a code span* |
 | `placeFigures` | Puts a page's drawing at the end of the section `lib/config/placements.ts` names it for | *A page naming no drawing, whereas a page naming a section it no longer has fails the build* |
 | `embedDrawings` | Replaces each image a page embeds with the drawing that image names, so the site's own theme paints it | *An image that names no drawing, which stays the image the page wrote* |
 

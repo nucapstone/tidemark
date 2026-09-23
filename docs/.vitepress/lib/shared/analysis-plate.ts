@@ -25,10 +25,12 @@ function drawRuns(drawn: readonly runs.Run[], mark: (name: string) => analysis.M
 /**
  * Every step drawn, as its box, its name, its own sentence, and the area a
  * reader may reach for. The box takes the focus, so a reader holding a step
- * with the keyboard lights it the way a pointer does.
+ * with the keyboard lights it the way a pointer does, and the steps are drawn
+ * layer by layer and left to right within each, which is the order the
+ * keyboard reaches them in.
  */
 const drawSteps = (plan: analysis.Laid): string[] =>
-  plan.steps.map(step => {
+  plan.bands.flat().map(step => {
     const seat    = plan.at.get(step.name)!
     const { box } = plan.graph
     return svg.el('g', {
@@ -156,7 +158,9 @@ export function tide(name: string, plan: analysis.Laid): { over: string, under: 
   const over = svg.el('path', {
     class : 'tm-dag-waterline',
     d     : ([[edge - past, left], [right, plan.width - edge + past]] as const)
-      .map(([from, to]) => svg.level(y, from, to)).join(' ')
+      .filter(([from, to]) => to - from > margin)
+      .map(([from, to]) => svg.level(y, from, to))
+      .join(' ')
   })
 
   return { over, under }

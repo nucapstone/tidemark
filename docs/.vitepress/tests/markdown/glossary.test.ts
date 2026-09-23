@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { GLOSSARY_TERM }      from '../../lib/glossary/entries.ts'
 import { TERM, glossaryMark } from '../../lib/markdown/glossary.ts'
+import { WHOLE_MARK }         from '../../lib/markdown/whole.ts'
 import { renderer }           from '../common/renderer.ts'
 
 const md    = await renderer(glossaryMark)
@@ -59,13 +60,22 @@ describe('leaving a word as written', () => {
 })
 
 describe('rendering a marked word', () => {
-  it('hands the word to the component that explains it', () => {
-    expect(md.render('a datum')).toBe(`<p>a <${GLOSSARY_TERM} term="datum">datum</${GLOSSARY_TERM}></p>\n`)
+  it('hands the word to the component that explains it, kept to one line', () => {
+    expect(md.render('a datum'))
+      .toBe(`<p>a <${GLOSSARY_TERM} term="datum" class="${WHOLE_MARK}">datum</${GLOSSARY_TERM}></p>\n`)
+  })
+
+  it.each(['a tide gauge', 'the CO-OPS record'])('keeps the short phrase in %s to one line', source => {
+    expect(md.render(source)).toContain(`class="${WHOLE_MARK}"`)
+  })
+
+  it('lets a phrase of three words or more wrap as the prose around it does', () => {
+    expect(md.render('the water surface elevation rises')).not.toContain(WHOLE_MARK)
   })
 
   it('escapes the word and the entry it names, so neither writes markup into the page', () => {
     const hostile = Object.assign(new Token(TERM, '', 0), { content: '<b>&', meta: { term: '"<i>' } })
     expect(md.renderer.render([hostile], md.options, {}))
-      .toBe(`<${GLOSSARY_TERM} term="&quot;&lt;i&gt;">&lt;b&gt;&amp;</${GLOSSARY_TERM}>`)
+      .toBe(`<${GLOSSARY_TERM} term="&quot;&lt;i&gt;" class="${WHOLE_MARK}">&lt;b&gt;&amp;</${GLOSSARY_TERM}>`)
   })
 })

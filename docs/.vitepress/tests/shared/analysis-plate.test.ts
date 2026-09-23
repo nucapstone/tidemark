@@ -78,6 +78,14 @@ describe('the color a run is drawn in', () => {
   })
 })
 
+describe('the order a keyboard reaches the steps in', () => {
+  it('reaches them a layer at a time, left to right within each', () => {
+    const plan = analysis.laid()
+    expect(read(marked(plate.analysisGraph(plan), 'tm-dag-step'), 'data-step'))
+      .toStrictEqual(plan.bands.flat().map(step => step.name))
+  })
+})
+
 describe('the tide a held step raises', () => {
   it('washes what it came from apart from what it ends up in', () => {
     const { plan }  = graphs.seats()
@@ -100,6 +108,12 @@ describe('the tide a held step raises', () => {
     const { over } = plate.tide('joined', plan)
     expect(marked(over, 'tm-dag-waterline')).toHaveLength(1)
     expect(over).not.toContain(`H${plan.at.get('joined')!.x}`)
+  })
+
+  it('draws no stub of waterline beside a row that fills the plate, where no margin is left to mark', () => {
+    const plan = analysis.laid()
+    const wide = plan.bands.find(band => band.length > 1)!
+    expect(plate.tide(wide[0]!.name, plan).over).toContain('d=""')
   })
 
   it.each(graphs.GRAPHS)('keeps every wash inside the plate, on %s', (_, steps) => {

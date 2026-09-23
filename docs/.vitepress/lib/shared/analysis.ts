@@ -167,7 +167,8 @@ export const label = (plan: Laid): string =>
  * Gives every step a seat and every run spanning more than one layer a column,
  * on a plate sized to hold them.
  *
- * Every box is as wide as the longest name the graph declares, and the plate
+ * Every box is as wide as the longest name the graph declares, rounded up to
+ * an even width so every box's middle lands on a whole unit, and the plate
  * holds every box and every column with `rows.edge` and half a gutter to spare,
  * so a graph declaring no step lays a plate one box wide.
  *
@@ -179,7 +180,7 @@ export const label = (plan: Laid): string =>
 export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH): Laid {
   const { box, rows } = graph
   const longest       = Math.max(1, ...steps.map(step => step.name.length))
-  const w             = Math.ceil(longest * box.text * box.advance) + box.pad * 2
+  const w             = 2 * Math.ceil(longest * box.text * box.advance / 2) + box.pad * 2
   const runs          = edges(steps)
   const plot          = plotted(steps, runs, w, graph)
   const bands         = [...Map.groupBy(steps, step => plot.center(step.name)[1])]

@@ -3,9 +3,15 @@ import type { MarkdownRenderer } from 'vitepress'
 import { GLOSSARY, GLOSSARY_TERM } from '../glossary/entries.ts'
 import { phrases }                 from '../glossary/phrases.ts'
 import * as tokens                 from './tokens.ts'
+import { WHOLE_MARK }              from './whole.ts'
 
 const SHOWN       = 'tidemarkTermsShown'
 export const TERM = 'tidemark_term'
+/**
+ * The most words a marked phrase holds and still keeps to one line, so its
+ * underline never breaks across two, whereas a longer name wraps as prose does.
+ */
+const WHOLE_WORDS = 2
 
 /**
  * Explains each word the glossary carries the first time a page writes it, and
@@ -35,6 +41,7 @@ export function glossaryMark(md: MarkdownRenderer): void {
   md.renderer.rules[TERM] = (stream, index) => {
     const token = stream[index]!
     const term  = md.utils.escapeHtml(String(token.meta.term))
-    return `<${GLOSSARY_TERM} term="${term}">${md.utils.escapeHtml(token.content)}</${GLOSSARY_TERM}>`
+    const whole = token.content.split(' ').length > WHOLE_WORDS ? '' : ` class="${WHOLE_MARK}"`
+    return `<${GLOSSARY_TERM} term="${term}"${whole}>${md.utils.escapeHtml(token.content)}</${GLOSSARY_TERM}>`
   }
 }

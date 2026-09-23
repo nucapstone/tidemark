@@ -26,12 +26,14 @@ const key = (marks: readonly analysis.Mark[]): VNode => h('div', {
   'aria-label' : 'What each mark stands for',
   class        : 'tm-dag-key',
   role         : 'list'
-}, marks.map(mark => h('div', { class: 'tm-dag-key-row', role: 'listitem', tabindex: 0 }, [
-  h('span', { class: 'tm-caps tm-dag-key-name', style: { color: analysis.ink(mark) } }, SAID[mark]),
-  h('i', {
-    class : ['tm-dag-key-dot', { 'tm-dag-key-ring': ringed(mark) }],
-    style : { '--tm-dag-ink': analysis.ink(mark) }
-  })
+}, marks.map(mark => h('div', {
+  class    : 'tm-dag-key-row',
+  role     : 'listitem',
+  style    : { '--tm-dag-ink': analysis.ink(mark) },
+  tabindex : 0
+}, [
+  h('span', { class: 'tm-caps tm-dag-key-name' }, SAID[mark]),
+  h('i', { class: ['tm-dag-key-dot', { 'tm-dag-key-ring': ringed(mark) }] })
 ])))
 
 const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tide === mark)

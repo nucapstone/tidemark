@@ -97,7 +97,7 @@
   z-index        : 2;
   display        : flex;
   flex-direction : column;
-  align-items    : flex-end;
+  align-items    : center;
   gap            : 0.3rem;
 }
 
@@ -108,7 +108,7 @@
   padding       : 0.1rem;
   border-radius : 9px;
 
-  &:focus-visible { outline: 2px solid var(--tm-dag-ink, var(--vp-c-text-2)); }
+  &:focus-visible { outline: 2px solid var(--tm-dag-ink); }
 }
 
 .tm-dag-key-dot {
@@ -126,7 +126,8 @@
   background : var(--vp-c-bg);
 }
 
-/* The name reaches over the drawing, so it carries its own ground to stay legible. */
+/* The name reaches over the drawing, so it carries its own ground to stay legible, and a
+   pointer passes through it to the step beneath, since the row's own dot opens it. */
 .tm-dag-key-name {
   position                   : absolute;
   right                      : calc(100% + 0.4rem);
@@ -137,11 +138,13 @@
   background                 : var(--vp-c-bg);
   padding                    : 0.16rem 0.4rem;
   white-space                : nowrap;
+  color                      : var(--tm-dag-ink);
   opacity                    : 0;
   transform                  : translateX(5px);
   transition-duration        : 180ms;
   transition-property        : opacity, transform;
   transition-timing-function : var(--tm-glide);
+  pointer-events             : none;
 }
 
 .tm-dag-key-row:is(:hover, :focus-visible) .tm-dag-key-name {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { citeMark } from '../../lib/markdown/citing.ts'
-import { renderer } from '../common/renderer.ts'
+import { CITED_AFTER, citeMark } from '../../lib/markdown/citing.ts'
+import { renderer }              from '../common/renderer.ts'
 
 const md = await renderer(citeMark)
 
@@ -26,5 +26,22 @@ describe('how a citation is numbered', () => {
   it('keeps two studies apart, so a citation still says which one it points at', () => {
     expect(cited('One[^a], two[^b], three[^c].\n\n[^a]: A.\n[^b]: B.\n[^c]: C.\n'))
       .toStrictEqual(['[1]', '[2]', '[3]'])
+  })
+})
+
+describe('setting two citations side by side', () => {
+  it('gaps a mark the page writes straight after another', () => {
+    const html = md.render('Both[^a][^b].\n\n[^a]: A.\n[^b]: B.\n')
+    expect(html.match(new RegExp(CITED_AFTER, 'gu'))).toHaveLength(1)
+  })
+
+  it('leaves a mark alone where text or a space stands between it and the last one', () => {
+    expect(md.render('One[^a], two[^b], and [^a] [^b].\n\n[^a]: A.\n[^b]: B.\n')).not.toContain(CITED_AFTER)
+  })
+
+  it('joins every back link after a study’s first to the one before it, so the arrows wrap together', () => {
+    const html = md.render('One[^a], again[^a], and again[^a].\n\n[^a]: A.\n')
+    expect(html.match(/\u00A0<a href="#footnote-ref1:\d"/gu)).toHaveLength(2)
+    expect(html).toContain(' <a href="#footnote-ref1" class="footnote-backref">')
   })
 })
