@@ -93,6 +93,7 @@ A sentence in this voice opens on its subject and the literal verb of the operat
 - A chain of three clauses hung on one subject splits at its second connective, and a chain of four or more splits at its natural seam into two flowing sentences, both halves keeping their evidence
 - Each figurative verb gives way to the literal one, and a title reads as a spoken sentence rather than as a stack of modifiers
 - A sub-eight-word sentence opening a paragraph or a section folds into the next clause with a connective, which governs published prose alone, since a four-word answer to a direct question is the right length in conversation
+- Prose that revises earlier work says *refine*, *expand*, or *set aside* rather than *fix* or *correct*, so nothing implies the earlier work was wrong, which holds for a commit bullet and a pull request body as much as for a page, while the conventional `fix` type still marks a commit that repairs a defect
 
 ---
 
@@ -172,6 +173,12 @@ An internal count goes stale every time the project adds, removes, or reorganize
 
 ---
 
+## No Process Dates
+
+A sentence states what holds now, so it never pins itself to the day a choice was made, a pick settled, or a figure was measured (*"settled by the user on `<date>`", "measured on `<date>`", "the entry saved on `<date>`"*), since such a date turns a reference into a changelog and goes stale the moment the choice is revisited. A date stays where it belongs to the domain's own history, such as the day NOAA removed a station, the date of a satellite pass, or a study's year, and where a test fixture needs a literal timestamp.
+
+---
+
 ## Backtick Punctuation Tokens
 
 When prose names a punctuation token as a thing-the-code-uses rather than a thing-the-sentence-uses, render it in backticks so the mono face signals the syntactic role, so *"Align `:`, `=`, and `as` vertically across grouped items"* rather than the bare marks. The same applies to operator tokens (*`` `:=` ``, `` `->` ``*) and to short syntactic phrases referenced as code shapes (*`` `from … import …` ``*).
@@ -215,7 +222,7 @@ A genuinely mathematical expression renders as inline math (*`$...$`*) rather th
 - The title is `#`, used once per document, then `##`, `###`, and `####` in order
 - Every heading uses title case, capitalizing each significant word, the first and last word, and every word of four or more letters whatever its part of speech (*With, From, Past, Into, Over, After, Between*), and lowercasing only the articles (*a, an, the*), the coordinating conjunctions (*and, but, or, nor*), and prepositions of three letters or fewer (*of, to, in, on, by, for, per*)
 - An inline code identifier keeps its source casing
-- Two or three clear words in the common case and never more than four, since a longer heading is a sign the framing belongs in the opening paragraph
+- Two or three clear words in the common case and never more than five, since a longer heading is a sign the framing belongs in the opening paragraph
 - A heading names its subject rather than asking about it, so none opens on *Why*, *Where*, *What*, *Which*, *How*, *When*, or *Whether*, and a question the section answers belongs in its opening sentence (*"Where the Data Comes From" becomes "Inside the Station Catalog"*)
 - No trailing punctuation, where a mid-heading colon for a numbered step (*`## Step 1: Read Context`*) stays acceptable
 - A README section opens on a project mark (*🌊, 🗺️, 🔭, 🪢*) or a domain emoji, whereas a page under the repository's `docs/`, a file under `.claude/docs/`, and a skill file all take plain headings, because the deployed site relies on its prose rather than on a glyph to make a section legible
@@ -291,7 +298,7 @@ The local documentation (*`CLAUDE.md`, every file under `.claude/docs/`, every s
 
 ## Results Prose
 
-A findings page under the repository's `docs/` and the results section of `.github/README.md` present what the data show, and the stakeholder, the instructor, and a peer read them as the deliverable.
+A findings page under the repository's `docs/` presents what the data show, with the README linking to it, and the stakeholder, the instructor, and a peer read it as the deliverable.
 
 | **Shape** | **Rule** | **Example** |
 |---|---|---|
@@ -364,7 +371,9 @@ Before publishing any Markdown file at the parent level or in the repository, sc
 - [ ] Bold reserved for specific numbers and concept labels on first usage
 - [ ] Backticks used for code-shaped tokens and punctuation tokens referenced as syntactic elements
 - [ ] No hardcoded counts of project-internal cardinalities
-- [ ] Headings in title case, three to five words, no trailing punctuation
+- [ ] No date on when a choice was made or a figure measured, only dates in the domain's own history
+- [ ] Revisions of earlier work read as refine, expand, or set aside rather than fix or correct
+- [ ] Headings in title case, two to five words, no trailing punctuation
 - [ ] Bullets parallel in shape, no hard line wraps in prose
 - [ ] Connective vocabulary varies across paragraphs
 - [ ] Show-don't-tell discipline, no shortcut verbs, no coined codenames or table-geometry shorthand

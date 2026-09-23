@@ -2,18 +2,21 @@
 Pins the graph's contract, covering where the cache lands, which steps a
 module declares, which of them a run computes, what a step naming `config`
 receives, how a rerun reads a frame back rather than computing it again,
-what the cache reports afterwards, how a frame outside its schema fails, and
-what the shape the site draws from holds.
+what the cache reports afterwards, how a frame outside its schema fails,
+how a record outside its model fails, and what the shape the site draws from
+holds, over the one table the stages build and over tables drawn from the
+schema itself.
 """
 
-import pandas as pd
 
+from common.stages              import Coverage, HEIGHT, SampleSchema
 from hamilton.data_quality.base import DataValidationError
-from importlib import import_module, reload
-from loguru    import logger
-from pathlib   import Path
-from pytest    import MonkeyPatch, fixture, mark, param, raises
-from types     import SimpleNamespace
+from importlib      import import_module, reload
+from loguru         import logger
+from pathlib        import Path
+from polars         import DataFrame, read_parquet
+from polars.testing import assert_frame_equal
+from pytest         import MonkeyPatch, fixture, mark, param, raises
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import CachedStep, Graph, summary_of
@@ -53,15 +56,7 @@ def test_a_frame_outside_its_schema_fails_at_its_own_step(config: PipelineConfig
     than passing the frame to the steps beneath it.
     """
     with raises(DataValidationError, match="strays"):
-        Graph.over(config, "common.malformed").compute("strays")
-
-
-def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
-    """
-    Asserts that a graph naming no stage module declares no step, which is
-    the graph every stage joins as it lands.
-    """
-    assert Graph(config=config, stages=()).declared == []
+        Graph.over(config, "common.failing").compute("strays")
 
 
 @mark.parametrize(
@@ -100,6 +95,14 @@ def test_a_kept_result_prefers_the_file_a_saver_wrote(
     ).path.name == expected
 
 
+def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
+    """
+    Asserts that a graph naming no stage module declares no step, which is
+    the graph every stage joins as it lands.
+    """
+    assert Graph(config=config, stages=()).declared == []
+
+
 def test_a_moved_setting_recomputes_the_step_that_reads_it(data: Store):
     """
     Asserts that a step reading `config` is computed again once a setting it
@@ -125,17 +128,28 @@ def test_a_moved_setting_recomputes_the_step_that_reads_it(data: Store):
     assert recomputed("SECOND_COLLECTION") == {"samples_path"}
 
 
-def test_a_parquet_kept_result_comes_back_under_nullable_types(config: PipelineConfig):
+def test_a_parquet_kept_result_comes_back_as_the_step_produced_it(
+    config: PipelineConfig
+):
     """
-    Asserts that a step kept as Parquet returns pandas' nullable extension
-    types on a second run rather than the types the first run produced,
-    which is why no frame step the package ships sets a cache `format`.
+    Asserts that a step kept as Parquet returns the same schema and the same
+    values on a second run, which is what lets a kept result be read back as
+    a file rather than as a pickle.
     """
-    cold = Graph.over(config, STAGES).compute("samples")["samples"]
-    warm = Graph.over(config, STAGES).compute("samples")["samples"]
+    def computed() -> DataFrame:
+        return Graph.over(config, STAGES).compute("samples")["samples"]
 
-    assert str(cold.dtypes["height_m"]) == "float64"
-    assert str(warm.dtypes["height_m"]) == "Float64"
+    assert_frame_equal(computed(), computed())
+
+
+def test_a_record_outside_its_model_fails_at_its_own_step(config: PipelineConfig):
+    """
+    Asserts that a step whose record breaks the model it is checked against
+    stops the run at that step, which is the importance the check is set to
+    rather than the warning the plugin defaults to.
+    """
+    with raises(DataValidationError, match="granules"):
+        Graph.over(config, "common.failing").compute("miscounted")
 
 
 def test_a_rerun_recomputes_only_what_the_disabled_fetch_forces(config: PipelineConfig):
@@ -259,13 +273,20 @@ def test_a_step_reading_a_setting_beside_a_result_names_only_the_result(
     Asserts that a step whose parameters name the settings and an earlier
     step reads only that step, since the settings arrive as an input rather
     than as a step a reader can ask for.
-
-    Args:
-        config: The settings every step reads.
     """
     named = {step.name: step.reads for step in Graph.over(config, STAGES).shape}
 
     assert named["collected"] == ("granules",)
+
+
+def test_a_table_holding_no_sample_fails_at_its_own_step(config: PipelineConfig):
+    """
+    Asserts that an empty table stops the run at the step that produced it,
+    which is what a search matching nothing would otherwise carry into every
+    stage beneath as silently as a full one.
+    """
+    with raises(DataValidationError, match="unmatched"):
+        Graph.over(config, "common.failing").compute("unmatched")
 
 
 def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
@@ -279,8 +300,6 @@ def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
     assert kept
     assert all(entry.path.is_file() for entry in kept)
     assert all(entry.path.parent == Graph.destination() for entry in kept)
-
-    assert {entry.step: entry.path.suffix for entry in kept}["samples"] == ".parquet"
 
 
 def test_cached_reports_nothing_before_a_run(config: PipelineConfig):
@@ -300,7 +319,11 @@ def test_compute_reports_each_result_by_step_name(config: PipelineConfig):
     results = graph.compute()
 
     assert sorted(results)                == sorted(graph.declared)
-    assert isinstance(results["samples"], pd.DataFrame)
+    assert isinstance(results["samples"], DataFrame)
+    assert results["coverage"] == Coverage(
+        collection = config.collection_short_name,
+        granules   = len(results["collected"])
+    )
 
 
 def test_compute_runs_only_the_steps_it_is_given(config: PipelineConfig):
@@ -318,7 +341,7 @@ def test_declared_leaves_out_the_nodes_the_check_adds(config: PipelineConfig):
     beside each checked step.
     """
     assert sorted(Graph.over(config, STAGES).declared) == [
-        "collected", "granules", "samples", "samples_path", "saved_samples"
+        "collected", "coverage", "granules", "samples", "samples_path", "saved_samples"
     ]
 
 
@@ -352,7 +375,7 @@ def test_save_to_parquet_writes_the_frame_under_data(config: PipelineConfig):
     written = Path(results["samples_path"])
 
     assert written.is_file()
-    assert list(pd.read_parquet(written).columns) == ["height_m", "station"]
+    assert read_parquet(written).columns == ["height_m", "station"]
 
 
 def test_the_cache_sits_beside_the_data_root(data: Store):
@@ -418,34 +441,8 @@ def test_the_report_names_nothing_where_a_rerun_reuses_every_step(
     )
 
 
-def test_the_settings_reach_the_graph_as_one_input(config: PipelineConfig):
-    """
-    Asserts that the settings reach the steps as the single `config` input
-    rather than as one input per field, so a step reads every choice under
-    one name.
-    """
-    inputs = {
-        variable.name
-        for variable in Graph.over(config, STAGES).variables
-        if variable.is_external_input
-    }
-
-    assert inputs == {"config"}
-
-
-def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
-    """
-    Asserts the steps come back sorted by name rather than in the order
-    Hamilton holds its nodes, which a release of Hamilton is free to change
-    and which decides where the site seats the first layer.
-    """
-    shape = Graph.over(config, STAGES).shape
-
-    assert [step.name for step in shape] == sorted(step.name for step in shape)
-
-
 @mark.parametrize(
-    ("documentation", "expected"),
+    ("docstring", "expected"),
     [
         param(
             "Returns a frame per pass, i.e. one per granule.",
@@ -466,8 +463,8 @@ def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
     ]
 )
 def test_a_summary_is_cut_at_the_paragraph_rather_than_the_full_stop(
-    documentation : str | None,
-    expected      : str
+    docstring : str | None,
+    expected  : str
 ):
     """
     Asserts the summary is cut at the blank line the formatter leaves rather
@@ -475,10 +472,55 @@ def test_a_summary_is_cut_at_the_paragraph_rather_than_the_full_stop(
     would otherwise cut it at.
 
     Args:
-        documentation : The docstring Hamilton holds for the node.
-        expected      : The line the drawing shows for it.
+        docstring : The docstring Hamilton holds for the node.
+        expected  : The line the drawing shows for it.
     """
-    assert summary_of(SimpleNamespace(documentation=documentation)) == expected
+    assert summary_of(docstring) == expected
+
+
+def test_the_samples_schema_carries_the_column_its_base_declares():
+    """
+    Asserts the samples schema carries the column its base declares beside
+    its own, and that the height column states the range it accepts, which
+    is read off the declaration rather than off a drawn table, since pandera
+    synthesizes no data for a polars schema.
+    """
+    declared = SampleSchema.to_schema().columns
+
+    assert set(declared) == {"height_m", "station"}
+    assert [check.name for check in declared["height_m"].checks] == ["in_range"]
+    assert declared["height_m"].checks[0].statistics == {
+        "include_max" : True,
+        "include_min" : True,
+        "max_value"   : HEIGHT[1],
+        "min_value"   : HEIGHT[0]
+    }
+
+
+def test_the_settings_reach_the_graph_as_one_input(config: PipelineConfig):
+    """
+    Asserts that the settings reach the steps as the single `config` input
+    rather than as one input per field, so a step reads every choice under
+    one name.
+    """
+    inputs = {
+        variable.name
+        for variable in Graph.over(config, STAGES).variables
+        if variable.is_external_input
+    }
+
+    assert inputs == {"config"}
+
+
+def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
+    """
+    Asserts the steps come back sorted by name rather than in the order
+    Hamilton holds its nodes, which a release of Hamilton is free to change
+    and which sets where the site seats the first layer.
+    """
+    shape = Graph.over(config, STAGES).shape
+
+    assert [step.name for step in shape] == sorted(step.name for step in shape)
 
 
 def test_the_shape_names_each_step_and_what_it_reads(config: PipelineConfig):

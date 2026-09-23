@@ -16,7 +16,8 @@ dependencies    = [
     "loguru",
     "packaging",
     "pandas[parquet]",
-    "pandera",
+    "pandera[polars]",
+    "polars",
     "pydantic",
     "pydantic-settings",
     "pyjwt",
@@ -43,7 +44,7 @@ Repository    = "https://github.com/nucapstone/tidemark"
 dev = [
     "coverage",
     "hypothesis",
-    "jinja2",
+    "minijinja",
     "more-itertools",
     "prose-formatter",
     "pytest",
@@ -101,7 +102,9 @@ addopts        = [
 cache_dir      = ".cache/pytest"
 filterwarnings = [
     "error",
-    "ignore:datetime.datetime.utcnow:DeprecationWarning:hamilton.io.utils"
+    "ignore:`rechunk` parameter on read_parquet:DeprecationWarning:hamilton.plugins.polars_post_1_0_0_extensions",
+    "ignore:datetime.datetime.utcnow:DeprecationWarning:hamilton.io.utils",
+    "ignore:the argument `row_count_offset`:DeprecationWarning:hamilton.plugins.polars_post_1_0_0_extensions"
 ]
 markers        = [
     "network: reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API, so the default run deselects it and a selected run lets it open a connection",

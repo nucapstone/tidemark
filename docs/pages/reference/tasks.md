@@ -75,7 +75,7 @@ Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`
 
 - **Usage:** `docs:render`
 
-Render the tables each page reads from the package's declarations
+Render each page's tables from the repository's declarations
 
 ## `gha:cut`
 
@@ -165,7 +165,7 @@ Audit the pins, the registries, the gates, and the task tree
 
 ## `repo:ci`
 
-- Depends: lock:check, py:check, py:coverage, repo:audit, site:build, site:coverage, site:cruft, site:links, site:lint, site:typecheck
+- Depends: lock:check, py:check, py:coverage, repo:audit, site:build, site:coverage, site:cruft, site:links, site:lint, site:served, site:typecheck
 
 - **Usage:** `repo:ci`
 - **Aliases:** `ci`
@@ -238,6 +238,15 @@ Check every link and fragment in the built site and in the README against what e
 - **Usage:** `site:lint`
 
 Lint the site's TypeScript and Vue with oxlint, as annotations under GitHub Actions
+
+## `site:served`
+
+- Depends: site:build
+
+- **Usage:** `site:served`
+- **Aliases:** `served`
+
+Check every drawing in the built site against the sheet the build serves beside it
 
 ## `site:test`
 

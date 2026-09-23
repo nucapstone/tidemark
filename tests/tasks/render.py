@@ -1,10 +1,11 @@
 """
-Pins that the render task writes each table from the package's declarations,
-replaces only the region a page marks for it, and reports a drifted page
-without writing to it.
+Pins that the render task writes each table from the repository's
+declarations, replaces only the region a page marks for it, and reports a
+drifted page without writing to it.
 """
 
 from collections.abc import Callable
+from common.hooks    import MISE
 from inspect         import getmembers, isclass
 from json            import loads as from_json
 from pathlib         import Path
@@ -43,10 +44,11 @@ def tabulated(*, headers: str, keys: list[str], rendered: str):
 
 
 @fixture
-def stale(render: ModuleType, tmp_path: Path) -> object:
+def stale(monkeypatch: MonkeyPatch, render: ModuleType, tmp_path: Path) -> object:
     """
     Returns the stations region pointed at a scratch page whose table is out
-    of date, with prose on either side of the markers.
+    of date, with prose on either side of the markers, as the one region the
+    task renders.
     """
     page = tmp_path / "stations.md"
     page.write_text(
@@ -54,7 +56,9 @@ def stale(render: ModuleType, tmp_path: Path) -> object:
         "<!-- /tidemark-stations -->\n\nafter\n",
         encoding = "utf-8"
     )
-    return render.Region(name="stations", page=page, rendered=render.stations)
+    region = render.Region(name="stations", page=page, rendered=render.stations)
+    monkeypatch.setattr(render, "regions", lambda: [region])
+    return region
 
 
 def test_a_document_is_written_whole_and_then_found_in_step(
@@ -88,13 +92,10 @@ def test_a_hidden_task_reaches_neither_the_list_nor_the_page(pytestconfig: Confi
     the page's own prose promises, so a task existing for a workflow or a
     hook never reads to a visitor as one to run.
     """
-    config = from_toml(
-        (pytestconfig.rootpath / ".mise/config.toml").read_text(encoding="utf-8")
-    )
     written = (
         pytestconfig.rootpath / "docs/pages/reference/tasks.md"
     ).read_text(encoding="utf-8")
-    hidden = [name for name, task in config["tasks"].items() if task.get("hide")]
+    hidden = [name for name, task in MISE["tasks"].items() if task.get("hide")]
 
     assert hidden
     assert [name for name in hidden if f"`{name}`" in written] == []
@@ -163,10 +164,10 @@ def test_a_run_writes_the_page_once_and_then_finds_it_in_step(
     Asserts a plain run rewrites a drifted page, that the check then passes,
     and that a second run has nothing left to write.
     """
-    assert render.main([stale], []) == 0
+    assert render.main() == 0
     assert "Rendered" in capsys.readouterr().out
-    assert render.main([stale], ["--check"]) == 0
-    assert render.main([stale], []) == 0
+    assert render.main(check=True) == 0
+    assert render.main() == 0
     assert capsys.readouterr().out == ""
 
 
@@ -209,46 +210,10 @@ def test_an_unknown_flag_is_refused(render: ModuleType, stale: object):
     to the path that writes.
     """
     with raises(SystemExit) as stopped:
-        render.main([stale], ["--chekc"])
+        render.app(["--chekc"])
 
-    assert stopped.value.code == 2
+    assert stopped.value.code == 1
     assert "stale" in stale.page.read_text(encoding="utf-8")
-
-
-@mark.parametrize(
-    "page, links",
-    [
-        param(
-            ".github/README.md",
-            ["reference/commands.md", "reference/tasks.md"],
-            id = "readme"
-        ),
-        param(".github/CONTRIBUTING.md", ["reference/commands.md"], id="contributing"),
-        param(
-            "docs/pages/index.md",
-            ["reference/commands.md", "reference/tasks.md"],
-            id = "index"
-        ),
-        param(
-            "docs/pages/sources/stations.md",
-            ["reference/commands.md"],
-            id = "stations"
-        )
-    ]
-)
-def test_every_general_page_links_down_to_the_reference(
-    links        : list[str],
-    page         : str,
-    pytestconfig : Config
-):
-    """
-    Asserts each page naming a subcommand or a task links down to the
-    page owning the full reference, so a reader meets the whole list from
-    wherever they start rather than only what that page mentions.
-    """
-    text = (pytestconfig.rootpath / page).read_text(encoding="utf-8")
-
-    assert [link for link in links if link not in text] == []
 
 
 def test_check_reports_the_drift_and_leaves_the_page_alone(
@@ -262,7 +227,7 @@ def test_check_reports_the_drift_and_leaves_the_page_alone(
     """
     committed = stale.page.read_text(encoding="utf-8")
 
-    assert render.main([stale], ["--check"]) == 1
+    assert render.main(check=True) == 1
     reported = capsys.readouterr().out
     assert reported.startswith(
         f"::error file={stale.page}::the stations region has drifted"
@@ -271,17 +236,8 @@ def test_check_reports_the_drift_and_leaves_the_page_alone(
     assert stale.page.read_text(encoding="utf-8") == committed
 
 
-@mark.parametrize(
-    "model",
-    [
-        param(model, id=model.__name__)
-        for _, model in getmembers(schemas, isclass)
-        if issubclass(model, BaseModel) and model.__module__ == schemas.__name__
-    ]
-)
 def test_every_record_no_other_extends_reaches_the_page_with_its_fields(
-    model  : type[BaseModel],
-    render : ModuleType
+    render: ModuleType
 ):
     """
     Asserts each record the catalog reads a response through has a section
@@ -289,12 +245,18 @@ def test_every_record_no_other_extends_reaches_the_page_with_its_fields(
     never meets on its own, has none.
     """
     rendered = render.records()
-    section  = rendered.partition(f"`{model.__name__}`\n")[2].partition("\n\n###")[0]
+    records  = [
+        model
+        for _, model in getmembers(schemas, isclass)
+        if issubclass(model, BaseModel) and model.__module__ == schemas.__name__
+    ]
 
-    if model.__subclasses__() or not model.model_fields:
-        assert section == ""
-    else:
-        assert all(f"| `{name}` |" in section for name in model.model_fields)
+    for model in records:
+        section = rendered.partition(f"`{model.__name__}`\n")[2].partition("\n\n###")[0]
+        if model.__subclasses__() or not model.model_fields:
+            assert section == ""
+        else:
+            assert all(f"| `{name}` |" in section for name in model.model_fields)
 
 
 def test_only_the_marked_region_is_replaced(render: ModuleType, stale: object):
@@ -320,12 +282,9 @@ def test_the_checks_table_names_every_check_with_its_hint(
     added without a hint never reaches the page as a blank.
     """
     monkeypatch.chdir(pytestconfig.rootpath)
-    config   = pytestconfig.rootpath / ".mise/config.toml"
-    declared = from_toml(config.read_text(encoding="utf-8"))
-
     tabulated(
         headers  = "| **Check** | **What It Confirms** | **When It Fails** |",
-        keys     = list(declared["doctor"]["checks"]),
+        keys     = list(MISE["doctor"]["checks"]),
         rendered = render.checks()
     )
 
@@ -344,6 +303,24 @@ def test_the_commands_page_works_an_example_for_every_subcommand(pytestconfig: C
     assert [name for name in registered if f"`tidemark {name}`" not in examples] == []
 
 
+def test_the_fields_name_each_documented_record_beside_its_types(render: ModuleType):
+    """
+    Asserts the file the site reads names every record the records region
+    documents, each beside every field it declares and the type that region
+    gives it, so the table and the front page read one declaration.
+    """
+    written = from_json(render.fields())
+    records = render.documented()
+
+    assert list(written) == [model.__name__ for model in records]
+    assert all(
+        written[model.__name__].keys() == model.model_fields.keys() for model in records
+    )
+    assert all(
+        f"| `{name}` | {kind} |" in render.records() for name, kind in written["CoopsStation"].items()
+    )
+
+
 def test_the_graph_region_writes_the_steps_the_package_declares(
     data   : object,
     render : ModuleType
@@ -354,9 +331,8 @@ def test_the_graph_region_writes_the_steps_the_package_declares(
     follows a step being added or removed without anything else changing.
 
     Args:
-        data   : Points the cache and the manifest at this test's own
-                 directory.
-        render : The render task script.
+        data: Points the cache and the manifest at this test's own
+              directory.
     """
     written  = from_json(render.graph())
     declared = [step.name for step in Graph.over().shape]
@@ -364,6 +340,59 @@ def test_the_graph_region_writes_the_steps_the_package_declares(
     assert [step["name"] for step in written] == declared
     assert all(step.keys() == set(DeclaredStep.model_fields) for step in written)
     assert all(read in declared for step in written for read in step["reads"])
+
+
+def test_the_label_table_names_every_label_in_the_order_declared(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    render       : ModuleType
+):
+    """
+    Asserts the label table carries one row per label the registry at
+    `.github/labels.toml` declares, in the order declared, so a label added
+    there reaches `.github/CONTRIBUTING.md` without a second edit.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+    registry             = pytestconfig.rootpath / ".github/labels.toml"
+    declared             = from_toml(registry.read_text(encoding="utf-8"))["labels"]
+    header, ruled, *rows = render.labels().splitlines()
+
+    assert (header, ruled) == ("| **Label** | **Covers** |", "|---|---|")
+    assert rows == [
+        f"| `{label['name']}` | {label['description']} |" for label in declared
+    ]
+
+
+@mark.parametrize(
+    "page, links",
+    [
+        param(
+            ".github/README.md",
+            ["reference/commands", "reference/tasks"],
+            id = "readme"
+        ),
+        param(".github/CONTRIBUTING.md", ["reference/commands"], id="contributing"),
+        param(
+            "docs/pages/index.md",
+            ["reference/commands", "reference/tasks"],
+            id = "index"
+        ),
+        param("docs/pages/sources/stations.md", ["reference/commands"], id="stations")
+    ]
+)
+def test_every_general_page_links_down_to_the_reference(
+    links        : list[str],
+    page         : str,
+    pytestconfig : Config
+):
+    """
+    Asserts each page naming a subcommand or a task links down to the
+    page owning the full reference, so a reader meets the whole list from
+    wherever they start rather than only what that page mentions.
+    """
+    text = (pytestconfig.rootpath / page).read_text(encoding="utf-8")
+
+    assert [link for link in links if link not in text] == []
 
 
 def test_the_palette_file_carries_every_color_the_record_declares(render: ModuleType):
@@ -382,30 +411,27 @@ def test_the_palette_file_carries_every_color_the_record_declares(render: Module
     }
 
 
-def test_the_regions_carry_the_graph_the_site_reads(render: ModuleType):
+def test_the_regions_carry_the_files_the_site_reads(render: ModuleType):
     """
-    Asserts the task writes the graph to the path the site imports it from,
-    so a typo in either one fails the suite rather than the site build.
-
-    Args:
-        render: The render task script.
+    Asserts the task writes the graph and the records' fields to the paths
+    the site imports them from, so a typo in either one fails the suite
+    rather than the site build.
     """
     pages = {region.name: region.page for region in render.regions()}
 
+    assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
     assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
 
 
 def test_the_station_table_names_every_column_with_its_prose(render: ModuleType):
     """
     Asserts the table carries one row per declared column beneath its two
-    header rows, the index leading, and that no cell is empty, since an
-    empty cell reads to a visitor as an omission.
+    header rows, in the order the table writes them, and that no cell is
+    empty, since an empty cell reads to a visitor as an omission.
     """
-    declared = StationSchema.to_schema()
-
     tabulated(
         headers  = "| **Column** | **Holds** | **Filled From** |",
-        keys     = [declared.index.name, *declared.columns],
+        keys     = StationSchema.columns(),
         rendered = render.stations()
     )
 

@@ -6,7 +6,7 @@ connection, and the mark that lets a `network` test open one.
 """
 
 from collections.abc import Iterator
-from conftest        import pytest_collection_modifyitems
+from conftest        import CLEARED, pytest_collection_modifyitems
 from os              import environ
 from pathlib         import Path
 from pytest          import FixtureRequest, fixture, mark, raises, warns
@@ -30,8 +30,8 @@ def test_a_network_test_gets_the_mark_that_opens_the_socket(request: FixtureRequ
 def test_a_socket_stays_closed_outside_the_network_mark():
     """
     Asserts that a test without the `network` mark cannot open a connection,
-    pytest-socket issuing a warning and then raising `SocketBlockedError`
-    when it tries.
+    pytest-socket issuing a warning and then raising `SocketBlockedError` on
+    the attempt.
 
     `create_connection` looks `getaddrinfo` up on the socket module each
     time it runs rather than binding it once at import, and that name is the
@@ -49,15 +49,7 @@ def test_home_is_an_empty_directory():
     assert list(Path.home().iterdir()) == []
 
 
-@fixture(
-    params = [
-        "CLICOLOR", "COLORTERM", "COLUMNS", "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN",
-        "EARTHDATA_USERNAME", "FORCE_COLOR", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY",
-        "LINES", "NETRC", "NO_COLOR", "TTY_COMPATIBLE",
-        "TTY_INTERACTIVE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
-    ],
-    scope = "module"
-)
+@fixture(params=CLEARED, scope="module")
 def name(request: FixtureRequest) -> Iterator[str]:
     """
     Sets the variable `request.param` names and yields that name.
@@ -73,11 +65,10 @@ def name(request: FixtureRequest) -> Iterator[str]:
 def test_the_shell_carries_no_variable_that_changes_a_result(name: str):
     """
     Asserts that none of these variables reaches a test, covering the ones
-    a console reads before it decides whether to print color and how wide
-    the terminal is, the ones that hold a NASA Earthdata login, the files a
-    GitHub Actions runner collects a step's outputs and a run's summary page
-    from, and the ones naming where a tool keeps its configuration, data,
-    and state.
+    that set whether a console prints color and how wide it lays out a line,
+    the ones that hold a NASA Earthdata login, the files a GitHub Actions
+    runner collects a step's outputs and a run's summary page from, and the
+    ones naming where a tool keeps its configuration, data, and state.
     """
     assert name not in environ
 

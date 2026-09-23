@@ -1,137 +1,140 @@
-import { isVNode }              from 'vue'
+// @vitest-environment happy-dom
+import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
+import { h }                    from 'vue'
 
+import { CARDS }        from '../../lib/shared/schemas.ts'
 import { GlossaryTerm } from '../../theme/components/glossary-term.ts'
-import { mounted as drive, test, through, type Rendered } from '../common/mounting.ts'
+import { after, test }  from '../common/mounting.ts'
 
-/** VitePress resolves this against the site's own base only inside a build. */
+const LEAVING = ['pointerleave', 'blur']
+const SHUT    = CARDS.glossary
+
+/**
+ * VitePress resolves this against the site's own base only inside a build.
+ */
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 
-const slots = { default: () => 'the words' }
+const opened = async (name: string) => {
+  const one = term(name)
+  await one.trigger('focus')
+  return one
+}
 
-/** How long a card holds open, which is the time a pointer has to reach it. */
-const SHUT = 300
+const panel = (): HTMLElement | null => document.querySelector('.tm-term-card')
 
-/** Drives the component the way Vue would, with the term a page marked. */
-const mounted = (term: string) => drive(GlossaryTerm, { term }, { slots })
-
-const panelOf = (drawn: Rendered): Rendered | undefined =>
-  through(drawn).find(node => node.props?.class === 'tm-term-card')
+const term = (name: string) =>
+  mount(GlossaryTerm, { props: { term: name }, slots: { default: () => 'the words' } })
 
 describe('a word the glossary explains', () => {
   test('stands as a span a reader can point at or tab onto', () => {
-    const { draw } = mounted('datum')
-    expect(draw().props).toMatchObject({ class: 'tm-term', tabindex: 0 })
+    const { element } = term('datum')
+    expect([element.tagName, element.tabIndex]).toStrictEqual(['SPAN', 0])
   })
 
   test('carries the page’s own words rather than the entry’s name', () => {
-    expect(mounted('datum').draw().children).toContain('the words')
+    expect(term('datum').text()).toBe('the words')
   })
 
   test('says nothing beyond the words where the glossary carries no such entry', () => {
-    const { draw } = mounted('a word nothing explains')
-    expect(isVNode(draw())).toBe(false)
+    const word = term('a word nothing explains')
+    expect(word.find('.tm-term').exists()).toBe(false)
+    expect(word.text()).toBe('the words')
   })
 
   test('opens no panel until a reader reaches for it', () => {
-    const { draw } = mounted('datum')
-    expect(panelOf(draw())).toBeUndefined()
-    expect(draw().props['aria-describedby']).toBeUndefined()
+    const word = term('datum')
+    expect(panel()).toBeNull()
+    expect(word.attributes('aria-describedby')).toBeUndefined()
   })
 })
 
 describe('reaching for the entry', () => {
-  test.each(['onPointerenter', 'onFocus'])('opens the panel on %s', name => {
-    const { draw, fire } = mounted('datum')
-    fire(name)
-    expect(panelOf(draw())?.props.role).toBe('tooltip')
+  test.each(['pointerenter', 'focus'])('opens the panel on %s', async sent => {
+    await term('datum').trigger(sent)
+    expect(panel()?.getAttribute('role')).toBe('tooltip')
   })
 
-  test.each(['onPointerleave', 'onBlur'])('closes the card on %s, once the beat to reach it has passed', name => {
-    const { draw, fire } = mounted('datum')
-    fire('onFocus')
-    fire(name)
-    expect(panelOf(draw())).toBeDefined()
-    vi.advanceTimersByTime(SHUT)
-    expect(panelOf(draw())).toBeUndefined()
+  test.each(LEAVING)('closes the card on %s, once the beat to reach it has passed', async sent => {
+    const word = await opened('datum')
+    await word.trigger(sent)
+    expect(panel()).not.toBeNull()
+    await after(SHUT)
+    expect(panel()).toBeNull()
   })
 
-  test('holds the card open when a reader reaches it before that beat is out', () => {
-    const { draw, fire } = mounted('datum')
-    fire('onFocus')
-    fire('onPointerleave')
-    fire('onPointerenter')
-    vi.advanceTimersByTime(SHUT)
-    expect(panelOf(draw())).toBeDefined()
+  test('holds the card open when a reader reaches it before that beat is out', async () => {
+    const word = await opened('datum')
+    await word.trigger('pointerleave')
+    await word.trigger('pointerenter')
+    await after(SHUT)
+    expect(panel()).not.toBeNull()
   })
 
-  test('closes the panel on the escape key and leaves every other key alone', () => {
-    const { draw, fire } = mounted('datum')
-    fire('onFocus')
-    fire('onKeydown', { key: 'a' })
-    expect(panelOf(draw())).toBeDefined()
-    fire('onKeydown', { key: 'Escape' })
-    vi.advanceTimersByTime(SHUT)
-    expect(panelOf(draw())).toBeUndefined()
+  test('closes the panel on the escape key and leaves every other key alone', async () => {
+    const word = await opened('datum')
+    await word.trigger('keydown', { key: 'a' })
+    await after(SHUT)
+    expect(panel()).not.toBeNull()
+    await word.trigger('keydown', { key: 'Escape' })
+    await after(SHUT)
+    expect(panel()).toBeNull()
   })
 
-  test('points a screen reader at the panel it opened', () => {
-    const { draw, fire } = mounted('datum')
-    fire('onFocus')
-    expect(draw().props['aria-describedby']).toBe(panelOf(draw())?.props.id)
+  test('points a screen reader at the panel it opened', async () => {
+    const word = await opened('datum')
+    expect(word.attributes('aria-describedby')).toBe(panel()!.id)
   })
-
 })
 
 describe('what the panel says', () => {
-  test('names the word and states what it means', () => {
-    const { draw, fire } = mounted('datum')
-    fire('onFocus')
-    const said = JSON.stringify(through(panelOf(draw())!.children).map(node => node.children))
-    expect(said).toContain('datum')
-    expect(said).toContain('The surface a height is measured from')
-  })
-
-  test('offers the page that treats the word at length where the entry names one', () => {
-    const { draw, fire } = mounted('survey')
-    fire('onFocus')
-    expect(through(panelOf(draw())!.children).some(node => node.props?.class === 'tm-term-more')).toBe(true)
+  test('names the word and states what it means', async () => {
+    await opened('datum')
+    expect(panel()!.textContent).toContain('datum')
+    expect(panel()!.textContent).toContain('The surface a height is measured from')
   })
 
   // A page a component links to takes the base, which the renderer adds for Markdown alone.
-  test('carries the site\u2019s own base on the page it offers', () => {
-    const { draw, fire } = mounted('survey')
-    fire('onFocus')
-    const links = through(panelOf(draw())!.children)
-      .map(node => node.props as { class?: string, href?: string } | null)
-      .filter(props => props?.class === 'tm-term-more')
-    expect(links.map(props => props?.href)).toStrictEqual(['/under/background/network'])
+  test('offers the page that treats the word at length, under the site’s own base', async () => {
+    await opened('survey')
+    expect([...panel()!.querySelectorAll<HTMLAnchorElement>('.tm-term-more:not(.tm-term-source)')]
+      .map(link => link.getAttribute('href'))).toStrictEqual(['/under/background/network'])
   })
 
-  test('offers no such link where no page treats the word at length', () => {
-    const { draw, fire } = mounted('granule')
-    fire('onFocus')
-    expect(through(panelOf(draw())!.children).some(node => node.props?.class === 'tm-term-more')).toBe(false)
+  test('offers no such link where no page treats the word at length', async () => {
+    await opened('granule')
+    expect(panel()!.querySelector('.tm-term-more:not(.tm-term-source)')).toBeNull()
   })
 
-  test('gives every panel on a page an address of its own', () => {
-    const [one, other] = [mounted('datum'), mounted('survey')]
-    one.fire('onFocus')
-    other.fire('onFocus')
-    expect(panelOf(one.draw())?.props.id).not.toBe(panelOf(other.draw())?.props.id)
+  test('offers the outside source the entry cites, in a tab of its own', async () => {
+    await opened('CO-OPS')
+    const source = panel()!.querySelector<HTMLAnchorElement>('.tm-term-source')!
+    expect([source.getAttribute('href'), source.target, source.rel])
+      .toStrictEqual(['https://tidesandcurrents.noaa.gov/', '_blank', 'noreferrer'])
+  })
+
+  test('gives every panel on a page an address of its own', async () => {
+    const page = mount({
+      render: () => ['datum', 'survey'].map(name => h(GlossaryTerm, { term: name }, () => name))
+    })
+    await Promise.all(page.findAll('.tm-term').map(one => one.trigger('focus')))
+    const ids = [...document.querySelectorAll('.tm-term-card')].map(card => card.id)
+    expect(ids).toHaveLength(2)
+    expect(new Set(ids).size).toBe(2)
   })
 })
 
 describe('seating the panel', () => {
-  test('measures where it fits once the browser has drawn it', () => {
-    mounted('datum').fire('onFocus')
-    expect(globalThis.requestAnimationFrame).toHaveBeenCalledOnce()
+  test('measures the word once, when the panel opens beside it', async () => {
+    const word     = term('datum')
+    const measured = vi.spyOn(word.element, 'getBoundingClientRect')
+    await word.trigger('focus')
+    expect(measured).toHaveBeenCalledOnce()
   })
 
-  test('leaves the panel where it was when the word has not been drawn yet', () => {
-    vi.stubGlobal('requestAnimationFrame', (run: () => void) => { run() })
-    const { draw, fire } = mounted('datum')
-    fire('onFocus')
-    expect(panelOf(draw())?.props.style).toStrictEqual({ left: '0px', top: '0px' })
+  test('seats the panel in the window rather than inside the paragraph it opened from', async () => {
+    await opened('datum')
+    expect(panel()!.style.left.endsWith('px')).toBe(true)
+    expect(panel()!.style.top.endsWith('px')).toBe(true)
   })
 })

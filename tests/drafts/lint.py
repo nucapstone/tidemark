@@ -7,12 +7,23 @@ A case names a draft rather than a scan, because `check` is what `/deliver`
 runs and a finding it drops is a sentence that reaches GitHub unread.
 """
 
+from io      import StringIO
 from pathlib import Path
 from pytest  import CaptureFixture, MonkeyPatch, mark, param
 
 from drafts.lint  import check, main, prose
 from drafts.rules import banned, outside_code, outside_links
 
+CLEARED = [
+    param("The site page at docs/pages/index.md", id="tracked-docs-page"),
+    param("A word like mydocs/unfiled/x", id="prefix-mid-token"),
+    param("See https://example.com/docs/unfiled/x", id="link-carrying-a-prefix"),
+    param("See https://example.com/a?b=1;c=2", id="link-carrying-a-semicolon"),
+    param("The call `a; b` runs", id="semicolon-in-a-code-span"),
+    param("Align ``;`` and ``->`` tokens", id="semicolon-in-a-double-backtick-span"),
+    param("The word footguns is not it", id="longer-word-holding-a-banned-one"),
+    param("A plain sentence with nothing in it", id="clean-line")
+]
 FINDINGS = [
     param("A note at /Users/me/x.md", "local-only path", "/Users/", id="home-absolute"),
     param(
@@ -51,16 +62,6 @@ FINDINGS = [
     param("It is a footgun", "banned word", "footgun", id="banned-word"),
     param("It is, namely, this", "banned word", "namely", id="banned-word-in-commas"),
     param("It is a FOOTGUN", "banned word", "footgun", id="banned-word-upper")
-]
-CLEARED = [
-    param("The site page at docs/pages/index.md", id="tracked-docs-page"),
-    param("A word like mydocs/unfiled/x", id="prefix-mid-token"),
-    param("See https://example.com/docs/unfiled/x", id="link-carrying-a-prefix"),
-    param("See https://example.com/a?b=1;c=2", id="link-carrying-a-semicolon"),
-    param("The call `a; b` runs", id="semicolon-in-a-code-span"),
-    param("Align ``;`` and ``->`` tokens", id="semicolon-in-a-double-backtick-span"),
-    param("The word footguns is not it", id="longer-word-holding-a-banned-one"),
-    param("A plain sentence with nothing in it", id="clean-line")
 ]
 
 
@@ -171,10 +172,7 @@ def test_main_reads_a_draft_from_standard_input(
     """
     Pins that `-` reads the draft from standard input and labels it `stdin`.
     """
-    monkeypatch.setattr(
-        "drafts.lint.stdin",
-        type("Read", (), {"read": lambda self: "A footgun.\n"})()
-    )
+    monkeypatch.setattr("drafts.lint.stdin", StringIO("A footgun.\n"))
     assert (main(["-"]), capfd.readouterr().out.strip()) == (
         1, "stdin:1: banned word ('footgun') -> A footgun."
     )
@@ -204,7 +202,7 @@ def test_outside_links_keeps_the_words_around_a_link():
     assert outside_links("See https://example.com/x for more") == "See for more"
 
 
-def test_prose_numbers_every_line_it_blanks(tmp_path: Path):
+def test_prose_numbers_every_line_it_blanks():
     """
     Pins that a blanked line keeps its number, so a finding on a later line
     still reports the right one.
@@ -231,10 +229,9 @@ def test_the_rules_report_a_mark_before_a_word():
 
 def written(text: str, tmp_path: Path) -> str:
     """
-    Returns the path of a draft under `tmp_path` carrying `text`, since
-    every case poses a draft and reads its findings back by path.
+    Returns the path of a draft under `tmp_path` carrying `text`.
     """
     draft = tmp_path / "draft.md"
-    draft.write_text(text)
+    draft.write_text(text, encoding="utf-8")
 
     return str(draft)

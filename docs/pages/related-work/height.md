@@ -1,8 +1,6 @@
 # The Sensor’s Height
 
-The third of the four, and the one this project exists to recover, meaning the elevation a sensor was installed at.
-
-[The Four Error Sources](errors.md) sets the four sources side by side. This page takes one of them in full.
+The elevation a sensor was installed at is the number this project exists to recover, since every height the gauge reports rests on it.
 
 At Rodrigues in the Indian Ocean, two calibration cables switched during a site visit in October 2013 made a radar gauge report the sea **43 mm** too high, and the cause came to light only after a comparison with satellite altimetry found a step of 32 ± 6 mm in the record[^ray2023].
 
@@ -12,7 +10,9 @@ Every height a gauge yields rests on [one surveyed number](../background/network
 
 Other constant errors look the same, as 12 NOAA gauges along the US East Coast show. Once moved onto SWOT's reference with [VDatum](https://vdatum.noaa.gov/) and its companion tools, each kept a mean difference of its own (*gauge minus SWOT*), from −0.371 m at Mayport to +0.252 m at Lake Worth Pier, which the authors put down to land in the radar's view, to the datum conversion, and to pixels as far as 50 km from the gauge[^fan2026].
 
-![A detail cut from the coast on the previous page, showing the dashed height the sensor was installed at at full strength with the rest faded.](../figures/error_height.svg)
+The drawing below cuts the dashed height the sensor was installed at out of the coast on [The Four Error Sources](errors.md), and `mise figures` writes it from the module that draws it.
+
+![The dashed height the sensor was installed at, at full strength, with the rest of the coast faded.](../figures/error_height.svg)
 
 ## Its Measured Size
 

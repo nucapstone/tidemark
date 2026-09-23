@@ -2,10 +2,6 @@ name        : 🌊 Site
 run-name    : 🌊 Site · ${{ github.head_ref || github.ref_name }}
 permissions : { contents: read }
 
-env:
-  REF : ${{ github.head_ref || github.ref_name }}
-  SHA : ${{ github.event.pull_request.head.sha || github.sha }}
-
 on:
   pull_request:
     paths:
@@ -48,6 +44,8 @@ jobs:
             name    : 🪣 Cruft
           - command : mise run site:links
             name    : ⛓️ Links
+          - command : mise run site:served
+            name    : 🪟 Served
 
     steps:
       - &checkout
@@ -77,4 +75,4 @@ jobs:
 
       - name : Summarize and gate
         env  : { NEEDS: "${{ toJSON(needs) }}" }
-        run  : mise run gha:summarize site
+        run  : mise run gha:summarize

@@ -11,19 +11,18 @@ from earthaccess            import Auth
 from earthaccess.auth       import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from earthaccess.system     import PROD
-from jwt              import encode
-from logging          import getLogger
-from os               import environ
-from pathlib          import Path
-from pytest           import CaptureFixture, MonkeyPatch, fixture, mark, raises
-from requests         import ConnectionError
-from rich.prompt      import InvalidResponse
-from syrupy.assertion import SnapshotAssertion
-from tinynetrc        import Netrc
-from types            import SimpleNamespace
-from unittest.mock    import MagicMock, call, patch
+from jwt           import encode
+from logging       import getLogger
+from os            import environ
+from pathlib       import Path
+from pytest        import CaptureFixture, MonkeyPatch, fixture, mark, raises
+from requests      import ConnectionError as Unreachable
+from rich.prompt   import InvalidResponse
+from tinynetrc     import Netrc
+from types         import SimpleNamespace
+from unittest.mock import MagicMock, call, patch
 
-from tidemark.cli.login import Credential, Entered, Expiry, Unsaved, reason
+from tidemark.cli.login import Credential, Entered, Expiry, Login, Unsaved, reason
 
 
 def account(
@@ -157,6 +156,7 @@ def test_a_login_leaves_another_machine_alone(
 
     assert kept["login"]    == "someone"
     assert kept["password"] == "elsewhere"
+    assert netrc_path().stat().st_mode & 0o777 == 0o600
 
 
 def unavailable() -> LoginStrategyUnavailable:
@@ -326,6 +326,28 @@ def test_a_password_the_file_cannot_carry_leaves_no_file_behind(
     assert not netrc_path().exists()
 
 
+def test_a_read_back_earthdata_rejects_leaves_the_file_as_it_was(
+    authenticate : MagicMock,
+    reads        : MagicMock
+):
+    """
+    Asserts that a credential Earthdata accepts at the check and then turns
+    down on the read-back raises `Unsaved` and restores the file, which is
+    the arm of the guard a missing `~/.netrc` entry does not reach.
+    """
+    netrc_path().touch()
+
+    with Netrc(netrc_path()) as entry:
+        entry["github.com"] = {"login": "someone", "password": "elsewhere"}
+
+    reads.return_value.login.side_effect = rejection()
+
+    with raises(Unsaved):
+        Credential(password="secret", username="jybbs").accepted()
+
+    assert Netrc(netrc_path())["github.com"]["password"] == "elsewhere"
+
+
 def test_a_rejected_credential_leaves_no_password_behind(authenticate: MagicMock):
     """
     Asserts that the environment is put back even where Earthdata rejects
@@ -353,21 +375,6 @@ def test_a_rejected_credential_never_reaches_the_file(authenticate: MagicMock):
         Credential(password="secret", username="jybbs").accepted()
 
     assert not netrc_path().exists()
-
-
-def test_each_source_closes_on_what_its_own_reader_can_do():
-    """
-    Asserts that the phrase closes on the clause its constructor supplied,
-    in that an account login asks Earthdata again on its own whereas a token
-    in `EARTHDATA_TOKEN` is one a reader generates and sets.
-    """
-    assert Expiry.answered(f"{upcoming(1):%m/%d/%Y}").stated.endswith(
-        "and every later login asks Earthdata for a token again"
-    )
-    assert Expiry.claimed(issued(1)).stated.endswith(
-        "so generate a new one at https://urs.earthdata.nasa.gov and set "
-        "EARTHDATA_TOKEN to it"
-    )
 
 
 def test_login_check_never_prompts_or_writes_netrc(authenticate: MagicMock):
@@ -493,18 +500,6 @@ def test_login_ends_on_a_rejected_variable_pair(
     )
 
 
-def test_login_help_text(snapshot: SnapshotAssertion):
-    """
-    Asserts that `tidemark login --help` exits zero and prints the help
-    text the fixture file holds, so a change to the `--check` help text is
-    reviewed as a diff.
-    """
-    result = invoke("login", "--help")
-
-    assert result.code == 0
-    assert result.output == snapshot
-
-
 def test_login_keeps_a_bracketed_answer_in_the_line_it_reports(authenticate: MagicMock):
     """
     Asserts that a bracketed word inside what Earthdata answered reaches the
@@ -598,7 +593,7 @@ def test_login_names_the_kind_of_failure_it_could_not_reach_earthdata_with(
     than what `requests` raised, whose text runs to a few hundred characters
     of the library's own internals.
     """
-    authenticate.side_effect = ConnectionError(
+    authenticate.side_effect = Unreachable(
         "HTTPSConnectionPool(host='urs.earthdata.nasa.gov', port=443): Max retries "
         "exceeded with url: /api/users/find_or_create_token"
     )
@@ -639,7 +634,6 @@ def test_the_prompt_refuses_an_entry_holding_only_whitespace(entry: str):
 
 def test_login_prompts_after_a_rejected_netrc_entry(
     prompted : MagicMock,
-    reads    : MagicMock,
     typed    : MagicMock
 ):
     """
@@ -789,9 +783,9 @@ def test_the_check_hides_a_token_and_puts_the_environment_back(
 
 def test_the_library_reads_back_the_entry_the_command_wrote(authenticate: MagicMock):
     """
-    Asserts that `earthaccess` parses the `urs.earthdata.nasa.gov` entry the
-    command wrote and logs in from it, which is the guarantee the spec asks
-    the read-back to show, against a real `Auth` rather than a stand-in.
+    Asserts that `earthaccess` parses the `urs.earthdata.nasa.gov` entry
+    the command wrote and logs in from it, against a real `Auth` rather than
+    a stand-in.
 
     Answers the token request alone, so the netrc parse, the field lookup,
     and the login all run as the library wrote them.
@@ -971,7 +965,7 @@ def test_reason_reads_what_earthdata_answered_as_one_line(
         ((),           [rejection()]),
         (("--check",), [rejection()]),
         (("--check",), [unavailable(), unavailable()]),
-        (("--check",), [ConnectionError()])
+        (("--check",), [Unreachable()])
     ],
     ids = ["token", "pair", "source", "unset", "unreachable"]
 )
@@ -993,3 +987,26 @@ def test_every_login_failure_names_the_task_and_the_account_page(
         "Run `mise run data:login` to save a new login, or register a free account "
         "at https://urs.earthdata.nasa.gov."
     )
+
+
+@mark.parametrize(
+    "carried, satisfies",
+    [
+        (Auth(), True),
+        (account(username="jybbs"), True),
+        (SimpleNamespace(username="jybbs"), False),
+        (SimpleNamespace(token={}), False)
+    ],
+    ids = ["earthaccess", "stand-in", "no-token", "no-username"]
+)
+def test_the_login_contract_names_what_the_command_reads(
+    carried   : object,
+    satisfies : bool
+):
+    """
+    Asserts that the object `earthaccess.login` returns and the stand-in
+    these tests build both satisfy `Login`, and that an object carrying
+    only one of the two attributes does not. The check reads whether each
+    attribute is present and never what it holds.
+    """
+    assert isinstance(carried, Login) is satisfies

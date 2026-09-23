@@ -4,7 +4,7 @@ login. The `data:login` task runs this command.
 
 Each failure prints one line naming what went wrong and then exits 1, and
 every one of those lines closes on the task that saves a login beside the
-page a free account is registered on, which the command's own help lists.
+page a free account is registered on, which the command's own help names.
 
 `earthaccess` attaches no handler of its own and reports a rejected login
 through `logger.exception` where no exception is being handled, so Python's
@@ -13,25 +13,27 @@ handler of last resort writes that record to standard error with a bare
 records and discards them.
 """
 
+from collections.abc        import Mapping
 from datetime               import UTC, date, datetime, timedelta
 from earthaccess            import Auth, login as authenticate
 from earthaccess.auth       import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from earthaccess.system     import PROD
-from enum        import StrEnum, auto
-from jwt         import InvalidTokenError, decode
-from logging     import NullHandler, getLogger
-from netrc       import NetrcParseError
-from os          import environ
-from pathlib     import Path
-from pydantic    import BaseModel, Field, SecretStr
-from requests    import RequestException
-from rich.prompt import InvalidResponse, Prompt
-from tinynetrc   import Netrc
-from typing      import ClassVar, Self, TYPE_CHECKING
+from enum          import StrEnum, auto
+from jwt           import InvalidTokenError, decode
+from logging       import NullHandler, getLogger
+from netrc         import NetrcParseError
+from os            import environ
+from pathlib       import Path
+from pydantic      import BaseModel, Field, SecretStr
+from requests      import RequestException
+from rich.prompt   import InvalidResponse, Prompt
+from tinynetrc     import Netrc
+from typing        import ClassVar, Protocol, Self, TYPE_CHECKING, runtime_checkable
+from unittest.mock import patch
 
 if TYPE_CHECKING:
-    from rich.console import Console
+    from cyclopts import App
 
 getLogger("earthaccess").addHandler(NullHandler())
 
@@ -65,7 +67,7 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
             "EARTHDATA_USERNAME" : self.username
         }
 
-    def accepted(self) -> Auth:
+    def accepted(self) -> Login:
         """
         Returns the login read back out of the entry this credential wrote,
         once Earthdata has accepted it.
@@ -105,7 +107,12 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
         pair that is the only supported way to hand `earthaccess` a username
         and password, since no public call takes one.
 
-        `EARTHDATA_TOKEN` is cleared alongside the pair, because
+        The one `Auth` `earthaccess.login` holds for the process is
+        unauthenticated wherever this runs, because `log_in` reaches the
+        prompt only once every source has declined, so the early return that
+        makes `accepted` build an `Auth` of its own cannot fire here.
+
+        `EARTHDATA_TOKEN` is cleared while the pair is set, because
         `Auth._get_credentials` reads a token ahead of a username and
         password and would otherwise check that token rather than this
         credential, and all three are put back afterwards so no process the
@@ -114,19 +121,9 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
         Raises:
             LoginAttemptFailure: When Earthdata rejects the credential.
         """
-        pair = self.environment
-        held = {name: environ.pop(name, None) for name in (*pair, "EARTHDATA_TOKEN")}
-
-        environ.update(pair)
-
-        try:
+        with patch.dict(environ, self.environment):
+            environ.pop("EARTHDATA_TOKEN", None)
             authenticate(strategy=Strategy.ENVIRONMENT)
-        finally:
-            for name, value in held.items():
-                if value is None:
-                    environ.pop(name, None)
-                else:
-                    environ[name] = value
 
     @classmethod
     def entered(cls) -> Self:
@@ -140,19 +137,19 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
         returns any other default on an empty entry before the check for
         one runs.
         """
-        asking = prompting()
+        console = cli().console
 
-        asking.print(
+        console.print(
             "Log in to NASA Earthdata, registering a free account at "
             "https://urs.earthdata.nasa.gov first if you do not have one."
         )
 
         username = Entered.ask(
             "Username",
-            console = asking,
+            console = console,
             default = cls.remembered() or ...
         )
-        password = Entered.ask("Password", console=asking, password=True)
+        password = Entered.ask("Password", console=console, password=True)
 
         return cls(password=password, username=username)
 
@@ -178,7 +175,7 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
         path = netrc_path()
 
         path.touch(mode=0o600)
-        path.chmod(0o600)  # touch sets the mode on creation alone.
+        path.chmod(0o600)  # `touch` sets the mode on creation alone.
 
         with Netrc(path) as entry:
             entry[PROD.edl_hostname] = {
@@ -306,7 +303,7 @@ class Expiry(BaseModel, extra="forbid", use_attribute_docstrings=True):
         Returns the expiry the `exp` claim in `token` carries.
 
         Skips the signature check, which Earthdata runs when a request
-        carries the token, and sets `verify_exp` back on, since pyjwt turns
+        carries the token, and sets `verify_exp` back on, since PyJWT turns
         the expiry check off along with the signature, whereas `require`
         holds either way and refuses a token carrying no `exp`.
 
@@ -325,7 +322,7 @@ class Expiry(BaseModel, extra="forbid", use_attribute_docstrings=True):
                 }
             )
             day = datetime.fromtimestamp(claims["exp"], UTC).date()
-        # pyjwt catches only `ValueError` around `int(exp)`, so other types escape raw.
+        # PyJWT catches only `ValueError` around `int(exp)`, so other types escape raw.
         except (OSError, OverflowError, TypeError, ValueError) as error:
             raise InvalidTokenError(
                 "the exp claim carries no time a date can be read from"
@@ -340,7 +337,7 @@ class Expiry(BaseModel, extra="forbid", use_attribute_docstrings=True):
         )
 
     @classmethod
-    def sourced(cls, auth: Auth) -> Self:
+    def sourced(cls, auth: Login) -> Self:
         """
         Returns the expiry for `auth`, read from the answer Earthdata
         returned beside a token it issued where the login names an account,
@@ -352,13 +349,31 @@ class Expiry(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
         Raises:
             InvalidTokenError: When a token from `EARTHDATA_TOKEN` has
-                               expired, carries no expiry, or does not
-                               decode.
+                               expired, carries no expiry, does not decode,
+                               or carries an expiry no date can be read
+                               from.
         """
         if auth.username:
             return cls.answered(auth.token["expiration_date"])
 
         return cls.claimed(auth.token["access_token"])
+
+
+@runtime_checkable
+class Login(Protocol):
+    """
+    The account and the token `tidemark login` reads off the object
+    `earthaccess.login` returns.
+
+    A protocol declares those two attributes beside the code that reads
+    them, and any object carrying both satisfies it by its shape rather
+    than by what it inherits. The `Auth` class in `earthaccess` carries
+    both, with its token holding `None` until a login supplies one, and the
+    stand-in the tests build carries the same pair.
+    """
+
+    token    : Mapping[str, str] | None
+    username : str | None
 
 
 class Strategy(StrEnum):
@@ -414,17 +429,14 @@ class Unsaved(Exception):
     """
 
 
-def console() -> Console:
+def cli() -> App:
     """
-    Returns the console the app writes errors through, importing the app
-    here because the app imports this module to register the command.
-
-    Returns:
-        The console every message this module prints goes through.
+    Returns the app this command is registered on, imported here because the
+    app imports this module to register the command.
     """
     from tidemark.cli import app
 
-    return app.error_console
+    return app
 
 
 def log_in() -> int | str:
@@ -447,7 +459,8 @@ def log_in() -> int | str:
 
     Raises:
         InvalidTokenError   : When the token has expired, carries no expiry,
-                              or does not decode.
+                              does not decode, or carries an expiry no date
+                              can be read from.
         LoginAttemptFailure : When Earthdata rejects the typed credential at
                               the check, before anything is written.
         Unsaved             : When the entry written for the typed
@@ -455,7 +468,7 @@ def log_in() -> int | str:
     """
     for strategy in Strategy:
         try:
-            auth = authenticate(strategy=strategy)
+            auth: Login = authenticate(strategy=strategy)
         except LoginStrategyUnavailable:
             continue
         except LoginAttemptFailure as error:
@@ -465,7 +478,7 @@ def log_in() -> int | str:
                     f"those variables before ~/.netrc{strategy.remedy}."
                 )
 
-            console().print(
+            cli().error_console.print(
                 f"{strategy.rejected(error)}, so the login typed below replaces it."
             )
             continue
@@ -560,16 +573,6 @@ def login(*, check: bool = False) -> int | str:
         )
 
 
-def prompting() -> Console:
-    """
-    Returns the console the prompt reads and writes through, imported here
-    because the app imports this module to register the command.
-    """
-    from tidemark.cli import app
-
-    return app.console
-
-
 def reason(error: LoginAttemptFailure) -> str:
     """
     Returns what Earthdata answered when it rejected a login, read out of
@@ -596,7 +599,7 @@ def refuse(problem: str) -> int:
     Args:
         problem: One sentence naming what went wrong, ending in a period.
     """
-    console().print(
+    cli().error_console.print(
         f"{problem} Run `mise run data:login` to save a new login, or register a "
         "free account at https://urs.earthdata.nasa.gov."
     )
@@ -617,11 +620,12 @@ def report_source() -> int | str:
 
     Raises:
         InvalidTokenError: When the token in `EARTHDATA_TOKEN` has expired,
-                           carries no expiry, or does not decode.
+                           carries no expiry, does not decode, or carries an
+                           expiry no date can be read from.
     """
     for strategy in Strategy:
         try:
-            auth = authenticate(strategy=strategy)
+            auth: Login = authenticate(strategy=strategy)
         except LoginStrategyUnavailable:
             continue
         except LoginAttemptFailure as error:

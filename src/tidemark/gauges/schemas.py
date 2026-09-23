@@ -1,22 +1,25 @@
 """
-Holds one typed record per response the station catalog reads, covering the
-dataset listing the NERACOOS ERDDAP publishes about its own holdings, the
-station listing and the single-station response the NOAA CO-OPS metadata API
-returns, and the page the Hohonu dashboard renders for a gauge. Each record
-carries the request that returns it and reads the values the catalog stores
-out of its own fields through a property.
+Holds one typed record per response the station catalog reads, covering
+the dataset listing the NERACOOS ERDDAP publishes about its own holdings,
+the station listing and the single-station response the NOAA CO-OPS
+metadata API returns, and the page the Hohonu dashboard renders for a
+gauge. Each record carries the request that returns it and reads the values
+the catalog stores out of its own fields through a property. `tidemark
+catalog` and the `data:catalog` task make those requests when they rebuild
+`stations.parquet`.
 """
 
-from datetime          import date
-from erddapy           import ERDDAP
-from functools         import cache
-from io                import StringIO
-from json              import loads as from_json
-from pandas            import DataFrame, read_csv
-from pydantic          import AliasPath, BaseModel, BeforeValidator, Field
-from requests          import Response, Session
-from requests.adapters import HTTPAdapter, Retry
-from typing            import Annotated, ClassVar, Self
+from datetime           import date
+from erddapy            import ERDDAP
+from functools          import cache
+from importlib.metadata import metadata
+from io                 import StringIO
+from json               import loads as from_json
+from polars             import DataFrame, col, read_csv
+from pydantic           import AliasPath, BaseModel, BeforeValidator, Field
+from requests           import Response, Session
+from requests.adapters  import HTTPAdapter, Retry
+from typing             import Annotated, ClassVar, Self
 
 from tidemark.gauges.frames import COOPS, NERACOOS
 
@@ -58,8 +61,7 @@ class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
     read.
     """
 
-    agent   : ClassVar[str] = "tidemark (+https://github.com/nucapstone/tidemark)"
-    service : ClassVar[str]
+    service: ClassVar[str]
 
     @classmethod
     def answered(cls, url: str, **params: str) -> Response:
@@ -90,9 +92,10 @@ class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
         Opens the one session every record's requests go through, held open
         so a whole rebuild shares one connection to each service.
 
-        Every request through it names this project in its `User-Agent`,
-        which the Hohonu dashboard needs, since it refuses the one a bare
-        Python client sends.
+        Every request through it names this project in its `User-Agent` by
+        the `Repository` address the installed package's metadata carries
+        from `[project.urls]`, which the Hohonu dashboard needs, since it
+        refuses the one a bare Python client sends.
 
         The session retries a request the service never answered and one it
         answered with a server error, waiting longer between attempts each
@@ -103,7 +106,9 @@ class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
             That session, built once and shared by every record.
         """
         session = Session()
-        session.headers["User-Agent"] = Fetched.agent
+        session.headers["User-Agent"] = "tidemark (+{Repository})".format_map(
+            dict(url.split(", ") for url in metadata("tidemark").get_all("Project-URL"))
+        )
 
         for protocol in ("http://", "https://"):
             session.mount(
@@ -159,9 +164,10 @@ class Positioned(BaseModel, extra="ignore", use_attribute_docstrings=True):
     """
     A record naming where its gauge sits.
 
-    Each service spells the latitude and longitude pair differently, so a
-    subclass redeclares both fields with its own aliases. What it inherits
-    is the order every pair in this package takes, which is longitude first.
+    A subclass whose service spells the latitude and longitude pair
+    differently redeclares both fields with its own aliases. What every
+    subclass inherits is the order each pair in this package takes, which is
+    longitude first.
     """
 
     latitude: float
@@ -171,7 +177,7 @@ class Positioned(BaseModel, extra="ignore", use_attribute_docstrings=True):
 
     longitude: float
     """
-    Where the gauge sits in degrees east and negative west of Greenwich.
+    Where the gauge sits in degrees east.
     """
 
     @property
@@ -368,28 +374,7 @@ class HohonuStation(Fetched, Positioned):
 
     service: ClassVar[str] = "https://dashboard.hohonu.io/station"
 
-    latitude: float = Field(
-        validation_alias = AliasPath("props", "pageProps", "station", "latitude")
-    )
-    """
-    Where the gauge sits in degrees north, read from the embedded page data.
-    """
-
-    longitude: float = Field(
-        validation_alias = AliasPath("props", "pageProps", "station", "longitude")
-    )
-    """
-    Where the gauge sits in degrees east, read from the embedded page data.
-    """
-
-    sensors: list[HohonuSensor] = Field(
-        validation_alias = AliasPath(
-            "props",
-            "pageProps",
-            "station",
-            "installation_sensors"
-        )
-    )
+    sensors: list[HohonuSensor] = Field(validation_alias="installation_sensors")
     """
     Every sensor installed at the gauge, which the page data spells
     `installation_sensors`.
@@ -420,25 +405,26 @@ class HohonuStation(Fetched, Positioned):
     @classmethod
     def payload(cls, response: Response) -> dict[str, object]:
         """
-        Reads the page's `__NEXT_DATA__` element, which is where Next.js
-        writes the data behind every page it renders.
+        Reads the `station` block under `props.pageProps` in the page's
+        `__NEXT_DATA__` element, which is where Next.js writes the data
+        behind every page it renders.
 
         Returns:
-            The values that element carries, in place of the JSON body
-            every other service answers with.
+            The values that block carries, in place of the JSON body every
+            other service answers with.
 
         Raises:
             ValueError: When the page carries no such element, naming the
                         address rather than failing later on an empty body.
         """
-        embedded = response.text.partition(
-            '__NEXT_DATA__" type="application/json">'
-        )[2]
+        embedded = response.text.partition('__NEXT_DATA__" type="application/json">')[2]
 
         if not embedded:
             raise ValueError(f"{response.url} carries no __NEXT_DATA__ element")
 
-        return from_json(embedded.partition("</script>")[0])
+        return from_json(
+            embedded.partition("</script>")[0]
+        )["props"]["pageProps"]["station"]
 
 
 class CoopsRoster(CoopsRecord):
@@ -594,8 +580,8 @@ class ErddapCatalog(ErddapRecord):
 
         Args:
             url     : The address `erddapy` built for this query.
-            options : Further arguments for `read_csv`, such as the header
-                      rows to skip.
+            options : Further arguments for `read_csv`, such as the rows to
+                      skip beneath the header.
 
         Returns:
             That table as a frame.
@@ -631,12 +617,15 @@ class ErddapCatalog(ErddapRecord):
             for name, field in ErddapDataset.model_fields.items()
         ]
         # Line 2 of the `csv` response carries each column's units.
-        listing = cls.frame(server.get_download_url(response="csv"), skiprows=[1])
+        listing = cls.frame(
+            server.get_download_url(response="csv"),
+            skip_rows_after_header = 1
+        )
 
         return cls(
-            datasets = listing[
-                listing.datasetID.isin(heights["Dataset ID"])
-            ].to_dict("records")
+            datasets = listing.filter(
+                col("datasetID").is_in(heights["Dataset ID"])
+            ).to_dicts()
         )
 
 
@@ -674,12 +663,11 @@ class ErddapVariables(ErddapRecord):
             carries a `datum` attribute, which is what the datasets
             mirroring a NOAA station do.
         """
-        table = DataFrame(self.rows, columns=self.columns)
-        named = table[
-            (table["Row Type"] == "attribute") & (table["Attribute Name"] == "datum")
-        ]
+        named = DataFrame(self.rows, orient="row", schema=self.columns).filter(
+            (col("Row Type") == "attribute") & (col("Attribute Name") == "datum")
+        )
 
-        return named["Value"].iloc[0] if not named.empty else None
+        return named["Value"].item(0) if named.height else None
 
     @classmethod
     def from_dataset(cls, identifier: str) -> Self:

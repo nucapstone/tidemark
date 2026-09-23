@@ -37,11 +37,13 @@ Nothing empties `.cache/hamilton/`, since `mise run data:clean` reaches `data/` 
 
 ## Every Setting Declared Once
 
-Every analytic choice the comparison depends on is a field of `PipelineConfig`, each with a default and a note on where that default comes from, so a threshold is a named field a reader can look up rather than a number sitting in the middle of a function. The settings include the box around the Maine coast that the SWOT search covers and the distance from a gauge within which a SWOT measurement is compared against that gauge.
+Every analytic choice the comparison depends on is a field of `PipelineConfig`, each with a default, a note on where that default comes from, and the bound or the closed set of values it accepts, so a threshold is a named field a reader can look up instead of a number sitting in the middle of a function, and a value outside what a setting accepts is reported against that setting rather than failing somewhere later. The settings include the box around the Maine coast that the SWOT search covers and the distance from a gauge within which a SWOT measurement is compared against that gauge, beside the settings that narrow which measurements inside that distance count.
 
-The settings reach the steps as a single input, which the cache fingerprints along with everything else, so a step that reads a setting computes again when that setting moves and a step that ignores it does not. Changing one takes two forms:
+A minimum distance from the coast leaves out the samples nearest to land, which is where an altimeter cannot measure the water cleanly, as [The Moving Water](../related-work/water.md) sets out, and it defaults to zero so every sample is admitted until a distance is measured from this data rather than carried over from another coast. A quality setting names which of the states the SWOT product publishes a sample has to carry, and it defaults to the good samples alone, which the mission's [*Science Data Products User Handbook*](https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/web-misc/swot_mission_docs/D-109532_SWOT_UserHandbook_RevA_20250311_sig-final.pdf) names as the ones a reader would normally use. Neither setting reaches the granule search, so a sample either one leaves out is still fetched, and widening the choice later needs no second fetch.
 
-- **For one run**, *pass it to `tidemark run` as a flag, such as `--config.radius-m 50000` for a distance of 50 km*
+The settings reach the steps as a single input, which the cache fingerprints along with everything else, so a step that takes the settings computes again when any of them moves, and a step that takes none of them does not. Changing one takes two forms:
+
+- **For one run**, *pass it to `tidemark run` as a flag, such as `--radius-m 50000` for a distance of 50 km*
 - **For every run**, *set it in a `[tool.tidemark]` table in `pyproject.toml`*
 
 The 50 km in that example sits inside the range other teams found the smallest differences at, as [The Moving Water](../related-work/water.md) reports, whereas the distance this project settles on is the one its own sweep across a range of distances picks out, so the default stands as a placeholder until then.

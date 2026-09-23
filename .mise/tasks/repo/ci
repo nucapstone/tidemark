@@ -10,6 +10,7 @@
 #MISE   "site:cruft",
 #MISE   "site:links",
 #MISE   "site:lint",
+#MISE   "site:served",
 #MISE   "site:typecheck"
 #MISE ]
 #MISE description = "Run the full local CI sweep"

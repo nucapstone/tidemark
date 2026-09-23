@@ -54,7 +54,7 @@ Everything before the `### Requirements` header is the lead, and it stays compac
 
 The sentence assigning such a task comes out of the spec entirely rather than being reworded to drop the path. A spec whose own focus is that convention names it freely.
 
-Before drafting a new spec, confirm that no other open issue already plans the same work, and read the milestone's open issues before filing into it, since a teammate may have filed the same slice from her side.
+Before drafting a new spec, confirm that no other open issue already plans the same work, and read the milestone's open issues before filing into it, since a teammate may have filed the same slice from their side.
 
 ## Bug Specs Run Terse
 

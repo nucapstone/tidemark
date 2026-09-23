@@ -17,12 +17,13 @@ single call into `Catalog`. Without it, an edit to the property a step reads
 would leave that step serving the result it kept before the edit.
 """
 
-from hamilton.function_modifiers import cache, check_output
+from hamilton.function_modifiers import cache
 
-from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import StationFrame, StationSchema
+from tidemark.gauges.catalog  import Catalog
+from tidemark.gauges.frames   import StationFrame, StationSchema
+from tidemark.pipeline.checks import checking
 
-checked = check_output(importance="fail", schema=StationSchema)
+checked = checking(StationSchema)
 
 
 @cache(behavior="recompute")
@@ -79,9 +80,9 @@ def stations(catalog: Catalog) -> StationFrame:
 @checked
 def targets(catalog: Catalog) -> StationFrame:
     """
-    Returns the gauges whose sensor elevation rests on a survey, which
-    is the low-cost network this project exists to place without one.
-    `Catalog.low_cost` defines them.
+    Returns the low-cost gauges whose sensor elevation this project exists
+    to estimate without a survey, some of which already have a GNSS survey
+    to judge an estimate against. `Catalog.low_cost` defines them.
 
     Args:
         catalog: The station catalog the package ships.
