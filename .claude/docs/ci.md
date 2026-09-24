@@ -59,7 +59,7 @@ The CI rows, each a `mise run` of one task:
 - A `uv run` a task invokes does not open its arguments on `--exact --locked`, which a script declaring its own dependencies follows with `--script` and satisfies from the lockfile beside it
 - The `required-version` in the manifest's `[tool.uv]` table differs from the `uv` mise pins, or a build constraint in that table is not an exact pin
 - A `bun install` a task invokes carries neither `--frozen-lockfile` nor `--lockfile-only`, or a task runs `bunx`, which can run a copy of a tool from outside `docs/node_modules`
-- A tool `.mise/config.toml` pins has no entry in `.mise/mise.lock` at that version, or the entry lacks a `url` or a `checksum` for a platform `lockfile_platforms` names, which `mise lock --dry-run` does not report
+- A tool `.mise/config.toml` pins has no entry in `.mise/mise.lock` at that version, or the entry lacks a `url` or a `checksum` for a platform the lockfile records for any other tool, which `mise lock --dry-run` does not report
 - A workflow passes the provisioning action an input its manifest does not declare, which GitHub only warns about before running the action on its defaults, or the `🌊 Warm` push filter omits a file a cache key hashes
 - The tool subsets the workflows install differ from the subsets a `🌊 Warm` job saves
 - A table or a file `docs:render` writes has drifted from the declaration it mirrors, as `docs:render --check` reports, which covers the label table in `.github/CONTRIBUTING.md` beside the pages' own tables

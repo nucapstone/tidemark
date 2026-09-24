@@ -352,18 +352,26 @@ def listed() -> dict[str, dict]:
 def locked() -> Iterator[str]:
     """
     Yields an annotation for every tool `.mise/config.toml` pins that
-    `.mise/mise.lock` does not lock in full, meaning an entry at the
-    pinned version carrying a `url` and a `checksum` for each platform the
-    `lockfile_platforms` setting names.
+    `.mise/mise.lock` does not lock in full, meaning an entry at the pinned
+    version carrying a `url` and a `checksum` for each platform the lockfile
+    records for any tool.
 
     `mise lock --dry-run`, which `lock:check` runs, compares versions alone
     and prints an empty list for a lockfile missing a platform, so this
     check covers the block a merge dropped or a hand edit removed.
     """
-    config = from_toml(read(".mise/config.toml"))
-    locks  = from_toml(read(".mise/mise.lock"))["tools"]
+    locks     = from_toml(read(".mise/mise.lock"))["tools"]
+    platforms = sorted(
+        {
+            key.removeprefix("platforms.")
+            for entries in locks.values()
+            for entry in entries
+            for key in entry
+            if key.startswith("platforms.")
+        }
+    )
 
-    for tool, pin in sorted(config["tools"].items()):
+    for tool, pin in sorted(from_toml(read(".mise/config.toml"))["tools"].items()):
         entry = next(
             (lock for lock in locks.get(tool, []) if lock["version"] == pin),
             None
@@ -372,7 +380,7 @@ def locked() -> Iterator[str]:
             yield annotation(f".mise/mise.lock locks no {tool} at {pin}")
             continue
 
-        for platform in config["settings"]["lockfile_platforms"]:
+        for platform in platforms:
             block = entry.get(f"platforms.{platform}", {})
             if absent := sorted({"checksum", "url"} - block.keys()):
                 lacks = f"no {serial(absent)} for {tool} on {platform}"

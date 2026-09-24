@@ -577,6 +577,14 @@ def test_drifted_reports_a_broken_page_apart_from_a_stale_one(
     assert "\n".join(audit.drifted([region])).startswith(reported.format(page=written))
 
 
+def test_locked_passes_the_repository_lockfile(audit: ModuleType, tree: Path):
+    """
+    Asserts that the lockfile check passes the repository's own lockfile,
+    which locks every tool on each platform any tool records.
+    """
+    assert list(audit.locked()) == []
+
+
 def test_manifests_reads_an_action_under_either_suffix(audit: ModuleType, tree: Path):
     """
     Asserts that the anchor check reads a composite action named with the

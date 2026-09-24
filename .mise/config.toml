@@ -70,8 +70,7 @@ PYTHONPYCACHEPREFIX          = "{{config_root}}/.cache/pycache"
 UV_LOCKED                    = "1"
 
 [settings]
-auto_install       = false
-lockfile_platforms = ["linux-x64", "macos-arm64", "macos-x64"]
+auto_install = false
 
 [tasks."drafts:lint"]
 description = "Lint a public-bound draft for local paths, banned marks, and banned words"
