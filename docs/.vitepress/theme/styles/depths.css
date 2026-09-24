@@ -1,0 +1,24 @@
+:root { --tm-depths-rise: min(24rem, 40vh); }
+
+.tm-depths {
+  position       : fixed;
+  inset          : auto 0 0;
+  height         : var(--tm-depths-rise);
+  z-index        : 0;
+  overflow       : hidden;
+  pointer-events : none;
+}
+
+.tm-depths svg { display: block; width: 100%; height: 100%; }
+
+.VPHome { position: relative; z-index: 1; }
+
+/* The page ends as far past its last words as the water rises, so a reader who reaches the
+   foot has scrolled every line clear of it. */
+.VPContent.is-home .VPHome { margin-bottom: var(--tm-depths-rise); }
+
+.VPHero .container {
+  flex-direction : column;
+  align-items    : center;
+  text-align     : center;
+}

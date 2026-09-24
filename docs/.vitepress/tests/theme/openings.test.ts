@@ -1,32 +1,42 @@
-import { type VNode, isVNode }      from 'vue'
+// @vitest-environment happy-dom
+import { type VueWrapper, mount }   from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
+import { nextTick }                 from 'vue'
 
-/** VitePress resolves this against the site's own base only inside a build. */
-vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
+const site = vi.hoisted((): Site => ({ frontmatter: {}, sidebar: {} }))
 
-import { OPENINGS } from '../../lib/config/openings.ts'
-import { SOURCES }  from '../../lib/config/sources.ts'
-import { opening }  from '../../theme/components/openings.ts'
-import { through }  from '../common/mounting.ts'
+/**
+ * VitePress resolves this against the site's own base only inside a build, and
+ * hands a component the page's data only inside a running site.
+ */
+vi.mock('vitepress', async original => ({
+  ...await original<object>(),
+  useData  : () => ({
+    frontmatter : { value: site.frontmatter },
+    theme       : { value: { sidebar: site.sidebar } }
+  }),
+  withBase : (path: string) => `/under${path}`
+}))
 
-const classes = (drawn: VNode): string[] =>
-  through(drawn).map(node => String((node.props as { class?: string } | null)?.class ?? ''))
+import { SOURCES }          from '../../lib/config/sources.ts'
+import { OPENINGS }         from '../../lib/shared/content-schemas.ts'
+import * as paint           from '../../lib/shared/paint.ts'
+import { opening }          from '../../theme/components/openings.ts'
+import { type Site, built } from '../common/front.ts'
+import { test }             from '../common/mounting.ts'
+import { declaredFor }      from '../common/sheet.ts'
 
-/** Every plain run of words the drawing carries, wherever it sits among the nodes. */
-function words(drawn: VNode): string {
-  const said: string[] = []
-  const read = (node: unknown): void => {
-    if (typeof node === 'string') said.push(node)
-    else if (Array.isArray(node)) for (const child of node) read(child)
-    else if (isVNode(node)) read(node.children)
-  }
-  read(drawn)
-  return said.join(' ')
-}
+Object.assign(site, await built())
+
+const drawn = (named: string): VueWrapper => mount({ render: () => opening(named) })
 
 describe('a page that opens on a drawing', () => {
-  it.each(OPENINGS)('draws %s', named => {
-    expect(isVNode(opening(named))).toBe(true)
+  // The graph loads its own chunk, so the page it opens is drawn once that import settles.
+  test.each(OPENINGS)('draws %s', async named => {
+    const opened = drawn(named)
+    await vi.dynamicImportSettled()
+    await nextTick()
+    expect(opened.element.childElementCount).toBeGreaterThan(0)
   })
 
   it.each([undefined, '', 'a drawing nothing defines', 7])('draws nothing for %s', named => {
@@ -35,68 +45,69 @@ describe('a page that opens on a drawing', () => {
 })
 
 describe('the two ways', () => {
-  const drawn = opening('two-ways')!
+  const ways = drawn('two-ways')
 
   it('leads on the line the splash turns on, stated rather than asked', () => {
-    expect(words(drawn)).toContain('Two ways to establish an elevation.')
-    expect(words(drawn)).not.toContain('?')
+    expect(ways.text()).toContain('Two ways to establish an elevation.')
+    expect(ways.text()).not.toContain('?')
   })
 
   it('sets the two answers apart, one for today and one for what the project asks', () => {
-    expect(classes(drawn)).toContain('tm-way tm-way-now')
-    expect(classes(drawn)).toContain('tm-way tm-way-asks')
+    expect(ways.find('.tm-way.tm-way-now').exists()).toBe(true)
+    expect(ways.find('.tm-way.tm-way-asks').exists()).toBe(true)
   })
 
   it('names who does the measuring on each side', () => {
-    expect(words(drawn)).toContain('A crew, on site')
-    expect(words(drawn)).toContain('A satellite, overhead')
+    expect(ways.text()).toContain('A crew, when one can come')
+    expect(ways.text()).toContain('A satellite, every 21 days')
   })
 })
 
 describe('the source rail', () => {
-  const drawn = opening('sources')!
+  const rail = drawn('sources')
 
   it('leads to every page that takes one source in full', () => {
-    const led = through(drawn)
-      .map(node => (node.props as { href?: string } | null)?.href)
-      .filter(Boolean)
-    expect(led).toStrictEqual(SOURCES.map(source => `/under${source.page}`))
+    expect(rail.findAll('a').map(link => link.attributes('href')))
+      .toStrictEqual(SOURCES.map(source => `/under${source.page}`))
   })
 
   it('numbers them as the drawing numbers its own pips', () => {
-    expect(words(drawn).split(' ').filter(said => /^0\d$/u.test(said)))
+    expect(rail.findAll('.tm-source-number').map(number => number.text()))
       .toStrictEqual(['01', '02', '03', '04'])
   })
 })
 
 describe('the identity', () => {
-  const drawn = opening('identity')!
+  const sum = drawn('identity')
 
   it.each(['z', 'h', 'd'])('carries the %s term', letter => {
-    expect(words(drawn).split(' ')).toContain(letter)
+    expect(sum.findAll('.tm-sum-term').map(term => term.text())).toContain(letter)
   })
 
   it('reads as one sum for anyone who cannot see it', () => {
-    const said = through(drawn)
-      .map(node => node.props as { 'aria-label'?: string, role?: string } | null)
-      .find(props => props?.role === 'img')
-    expect(said?.['aria-label']).toBe('z equals h plus d')
+    expect(sum.get('[role="img"]').attributes('aria-label')).toBe('z equals h plus d')
   })
 
-  it('gives each term the tone of whatever supplies it', () => {
-    const painted = classes(drawn)
-    expect(painted).toContain('tm-sum-term tm-sum-unknown')
-    expect(painted).toContain('tm-sum-term tm-sum-satellite')
-    expect(painted).toContain('tm-sum-term tm-sum-gauge')
+  it.each(Object.entries(paint.LENGTHS))('paints %s in the %s the drawings paint it in, wherever it stands',
+    (letter, slot) => {
+      const tone  = paint.tone(letter as paint.Length)
+      const toned = sum.findAll(`.${tone}`).map(one => one.text())
+      expect(toned.length).toBeGreaterThan(1)
+      expect(new Set(toned)).toStrictEqual(new Set([letter]))
+      expect(declaredFor(paint.themedCss(), tone).color?.reads).toStrictEqual([`--tr-${slot}`])
+    })
+
+  it('stands inside the drawings’ own slots, so every tone reads the one each drawing paints', () => {
+    expect(sum.classes()).toContain('tr')
   })
 
   it('names what each term is, beneath the sum they make', () => {
-    expect(words(drawn)).toContain('The elevation of the sensor')
-    expect(words(drawn)).toContain('The height of the water')
-    expect(words(drawn)).toContain('The distance down to the water')
+    expect(sum.text()).toContain('The elevation of the sensor')
+    expect(sum.text()).toContain('The height of the water')
+    expect(sum.text()).toContain('The distance down to the water')
   })
 
   it('says which of the three a survey is needed for', () => {
-    expect(words(drawn)).toContain('Only one of the three has to be surveyed.')
+    expect(sum.text()).toContain('Only one of the three has to be surveyed.')
   })
 })

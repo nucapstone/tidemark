@@ -22,7 +22,10 @@ runs:
       id    : mise
       shell : bash
       run   : |
-        version=$(sed -n 's/^min_version *= *"\([^"]*\)".*/\1/p' .mise/config.toml)
+        version=$(python3 -c '
+        import tomllib
+        print(tomllib.load(open(".mise/config.toml", "rb")).get("min_version", ""))
+        ')
         [[ -n "$version" ]] || { echo "::error::.mise/config.toml sets no min_version"; exit 1; }
         echo "version=$version" >> "$GITHUB_OUTPUT"
 

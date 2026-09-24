@@ -1,9 +1,10 @@
 """
-Holds what the hook test modules share, meaning the repository root the
-hooks resolve, the hook package's folder, a scratch directory outside the
-checkout, and the `Payload` record that builds one Claude Code payload per
-hook event, reads it as the record every hook reads, and reports what the
-hooks make of it.
+Holds what the hook and task test modules share, meaning the repository root
+the hooks resolve, the `.mise/config.toml` under it read once, the `Command`
+record that runs a task or a check it declares the way mise runs it, the
+hook package's folder, a scratch directory outside the checkout, and the
+`Payload` record that builds one Claude Code payload per hook event, reads
+it as the record every hook reads, and reports what the hooks make of it.
 
 A case names a payload rather than a hook, because `Payload.verdict` routes
 through the same table `hooks.route` reads, so a payload wired to the wrong
@@ -13,15 +14,81 @@ module fails here rather than passing against a hook called directly.
 from dataclasses import dataclass
 from functools   import cached_property
 from importlib   import import_module
+from os          import environ
 from pathlib     import Path
+from shlex       import split
+from subprocess  import CompletedProcess, run as spawn
+from tomllib     import loads as from_toml
 from typing      import Self
 
 from hooks.paths    import Checkout
 from hooks.protocol import Advice, Request, Verdict
 
 ROOT    = Checkout.repository()
+MISE    = from_toml((ROOT / ".mise" / "config.toml").read_text(encoding="utf-8"))
 PACKAGE = ROOT / ".claude" / "hooks"
 SCRATCH = Path("/tmp/tidemark-scratch.abc123")
+
+
+@dataclass(frozen=True)
+class Command:
+    """
+    The body of one task or doctor check in `.mise/config.toml`, which runs
+    through the interpreter a shebang on its first line names, and otherwise
+    through `sh -o errexit -c`, the shell mise runs a check through.
+    """
+
+    run: str
+
+    @property
+    def interpreter(self) -> list[str]:
+        """
+        Reads the words that start the body off its shebang, followed by
+        `-c`, and falls back on `sh -o errexit -c` where it opens on none.
+        """
+        if self.shebang is None:
+            return ["sh", "-o", "errexit", "-c"]
+        return [*split(self.shebang), "-c"]
+
+    @property
+    def shebang(self) -> str | None:
+        """
+        Reads the interpreter line the body opens on without its `#!`, or
+        nothing where the body opens on no shebang.
+        """
+        first = self.run.partition("\n")[0]
+        return first.removeprefix("#!") if first.startswith("#!") else None
+
+    @classmethod
+    def checks(cls) -> dict[str, Self]:
+        """
+        Reads every doctor check `.mise/config.toml` declares, keyed by
+        its name.
+        """
+        return {name: cls(
+            check["run"]
+        ) for name, check in MISE["doctor"]["checks"].items()}
+
+    def ran(self, cwd: Path) -> CompletedProcess:
+        """
+        Runs the body from `cwd`, with `MISE_PROJECT_ROOT` naming that
+        directory the way mise names it.
+        """
+        return spawn(
+            [*self.interpreter, self.run],
+            capture_output = True,
+            cwd            = cwd,
+            env            = environ | {"MISE_PROJECT_ROOT": str(cwd)},
+            text           = True
+        )
+
+    @classmethod
+    def tasks(cls) -> dict[str, Self]:
+        """
+        Reads every inline task `.mise/config.toml` declares, keyed by its
+        name.
+        """
+        return {name: cls(task["run"]) for name, task in MISE["tasks"].items()}
 
 
 @dataclass(frozen=True)
@@ -39,7 +106,7 @@ class Payload:
         Returns this payload read as the record every hook reads, so a case
         exercises the same validation `hooks.route` runs.
         """
-        return Request.model_validate(self.body)
+        return Request.parsed(self.body)
 
     @property
     def route(self) -> str:
@@ -58,22 +125,20 @@ class Payload:
 
     def context(self, *keys: str) -> str | None:
         """
-        Returns the context this payload's reply adds for the advisories
-        `keys`, or `None` when it adds nothing, recording them as delivered
-        the way `hooks.route` does.
-
-        Args:
-            keys: The `[context]` keys the verdict carries.
+        Returns the context this payload's reply adds for the `[context]`
+        entries `keys` names, or `None` when it adds nothing, recording them
+        as delivered the way `hooks.route` does.
         """
         reply = Verdict(advice=keys).delivered(self.request)
 
         return reply and reply["hookSpecificOutput"]["additionalContext"]
 
     @classmethod
-    def edit(cls, path: Path, tool: str) -> Self:
+    def edit(cls, path: Path, tool: str = "Edit") -> Self:
         """
-        Returns an `Edit`, `Write`, or `NotebookEdit` payload for `path`,
-        under the input field the named tool writes its path to.
+        Returns an `Edit` payload for `path`, or the `Write` or
+        `NotebookEdit` one `tool` names, under the input field that tool
+        writes its path to.
         """
         written = "notebook_path" if tool == "NotebookEdit" else "file_path"
 
@@ -146,8 +211,7 @@ class Payload:
 
     def verdict(self) -> Verdict:
         """
-        Returns the verdict the routed hook module returns for this payload,
-        recording every advisory it shows in the ledger, so a case reads
-        it once.
+        Returns the verdict the hook module this payload routes to returns
+        for it, recording nothing in the ledger.
         """
         return import_module(f"hooks.{self.route}").run(self.request)

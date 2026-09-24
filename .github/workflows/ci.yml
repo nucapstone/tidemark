@@ -2,10 +2,6 @@ name        : 🌊 CI
 run-name    : 🌊 CI · ${{ github.head_ref || github.ref_name }}
 permissions : { contents: read }
 
-env:
-  REF : ${{ github.head_ref || github.ref_name }}
-  SHA : ${{ github.event.pull_request.head.sha || github.sha }}
-
 on:
   pull_request:
     paths:
@@ -25,7 +21,7 @@ jobs:
   check:
     name            : ${{ matrix.name }}
     env             : { CACHES: "${{ matrix.caches }}", TOOLS: "${{ matrix.tools }}" }
-    runs-on         : &ubuntu ubuntu-latest
+    runs-on         : &ubuntu ubuntu-26.04
     timeout-minutes : &timeout 15
 
     strategy:
@@ -74,4 +70,4 @@ jobs:
 
       - name : Summarize and gate
         env  : { NEEDS: "${{ toJSON(needs) }}" }
-        run  : mise run gha:summarize ci
+        run  : mise run gha:summarize

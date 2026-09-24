@@ -13,12 +13,13 @@ The rules differ by audience rather than by topic.
 | Published prose | *The README, a page under the repository's `docs/`, an issue spec, a PR body, a release note, a commit message, a docstring, a skill file, a hook advisory string* | The full conventions in this file, because a teammate, the instructor, and the stakeholder read them |
 | Conversation with the user | *A findings list, a pass report, a status summary, the answer to a direct question* | The narrower set under Talking to the User, without the ornamental conventions (*italicized parentheticals, bolded metrics, the ban on the sub-eight-word opener, the preference for flowing prose over bullets*) |
 
-Four rules bind both audiences, because each is about precision rather than register:
+These rules bind both audiences, because each is about precision rather than register:
 
 1. The anthropomorphism ban
 2. The made-up-verb and compressed-shorthand ban
 3. The *"footgun"* ban
-4. The engineer-speech test gating all three
+4. American spelling
+5. The engineer-speech test gating the first three
 
 Never trade one audience's rules for the other's, in that shortening a README because a conversation runs short is the error that produced this split.
 
@@ -92,6 +93,7 @@ A sentence in this voice opens on its subject and the literal verb of the operat
 - A chain of three clauses hung on one subject splits at its second connective, and a chain of four or more splits at its natural seam into two flowing sentences, both halves keeping their evidence
 - Each figurative verb gives way to the literal one, and a title reads as a spoken sentence rather than as a stack of modifiers
 - A sub-eight-word sentence opening a paragraph or a section folds into the next clause with a connective, which governs published prose alone, since a four-word answer to a direct question is the right length in conversation
+- Prose that revises earlier work says *refine*, *expand*, or *set aside* rather than *fix* or *correct*, so nothing implies the earlier work was wrong, which holds for a commit bullet and a pull request body as much as for a page, while the conventional `fix` type still marks a commit that repairs a defect
 
 ---
 
@@ -103,6 +105,26 @@ The comma discipline leans heavy, one notch back from maximal, so the bullets be
 - Take the optional comma at a genuine pause, including after a short transitional opener (*"So, the fetch runs first"*), before a coordinating conjunction joining two independent clauses, around a mild parenthetical, and after a transitional adverb
 - Skip the mid-sentence comma-pair interruption, so *"the answer, to me, is..."* becomes *"the answer to me is..."* or *"I think the answer is..."*
 - A comma plus a connective word replaces the em-dash or semicolon, never a bare comma joining two independent clauses
+
+---
+
+## American Spelling
+
+Every artifact the project carries spells in American English, covering published prose and conversation alike. The gauges sit on the Maine coast, the stakeholder is at the Gulf of Maine Research Institute, the class is at Northeastern, and every product and datum the analysis rests on is published by NASA, NOAA, or the National Geodetic Survey, so American spelling is what the sources already use and what a reader here meets everywhere else. The rule reaches an identifier and a file name as well as a sentence, so a local holding a station catalog is `catalog` rather than `catalogue`.
+
+| **Instead Of** | **Write** |
+|---|---|
+| colour, behaviour, favour, labour, neighbour | color, behavior, favor, labor, neighbor |
+| centre, metre, fibre, calibre | center, meter, fiber, caliber |
+| organise, normalise, prioritise, analyse | organize, normalize, prioritize, analyze |
+| modelling, labelled, travelling, signalling | modeling, labeled, traveling, signaling |
+| defence, licence as a noun, practise as a verb | defense, license, practice |
+| grey, catalogue, programme, artefact, judgement | gray, catalog, program, artifact, judgment |
+| whilst, amongst | while, among |
+
+- A proper noun keeps whatever spelling its owner uses (*the National Oceanography Centre*), and so does a quotation, since changing either misnames the thing being named
+- The SI unit is written meter and liter, matching NOAA's and NASA's own publications, whereas the symbols `m` and `L` are unaffected
+- A library keeps the spelling of its own interface, so a call passes whatever the API declares while the prose around it stays American (*matplotlib accepts `grey`, and the project writes `gray`*)
 
 ---
 
@@ -151,6 +173,12 @@ An internal count goes stale every time the project adds, removes, or reorganize
 
 ---
 
+## No Process Dates
+
+A sentence states what holds now, so it never pins itself to the day a choice was made, a pick settled, or a figure was measured (*"settled by the user on `<date>`", "measured on `<date>`", "the entry saved on `<date>`"*), since such a date turns a reference into a changelog and goes stale the moment the choice is revisited. A date stays where it belongs to the domain's own history, such as the day NOAA removed a station, the date of a satellite pass, or a study's year, and where a test fixture needs a literal timestamp.
+
+---
+
 ## Backtick Punctuation Tokens
 
 When prose names a punctuation token as a thing-the-code-uses rather than a thing-the-sentence-uses, render it in backticks so the mono face signals the syntactic role, so *"Align `:`, `=`, and `as` vertically across grouped items"* rather than the bare marks. The same applies to operator tokens (*`` `:=` ``, `` `->` ``*) and to short syntactic phrases referenced as code shapes (*`` `from … import …` ``*).
@@ -194,7 +222,7 @@ A genuinely mathematical expression renders as inline math (*`$...$`*) rather th
 - The title is `#`, used once per document, then `##`, `###`, and `####` in order
 - Every heading uses title case, capitalizing each significant word, the first and last word, and every word of four or more letters whatever its part of speech (*With, From, Past, Into, Over, After, Between*), and lowercasing only the articles (*a, an, the*), the coordinating conjunctions (*and, but, or, nor*), and prepositions of three letters or fewer (*of, to, in, on, by, for, per*)
 - An inline code identifier keeps its source casing
-- Two or three clear words in the common case and never more than four, since a longer heading is a sign the framing belongs in the opening paragraph
+- Two or three clear words in the common case and never more than five, since a longer heading is a sign the framing belongs in the opening paragraph
 - A heading names its subject rather than asking about it, so none opens on *Why*, *Where*, *What*, *Which*, *How*, *When*, or *Whether*, and a question the section answers belongs in its opening sentence (*"Where the Data Comes From" becomes "Inside the Station Catalog"*)
 - No trailing punctuation, where a mid-heading colon for a numbered step (*`## Step 1: Read Context`*) stays acceptable
 - A README section opens on a project mark (*🌊, 🗺️, 🔭, 🪢*) or a domain emoji, whereas a page under the repository's `docs/`, a file under `.claude/docs/`, and a skill file all take plain headings, because the deployed site relies on its prose rather than on a glyph to make a section legible
@@ -218,6 +246,8 @@ A genuinely mathematical expression renders as inline math (*`$...$`*) rather th
 - Align the columns in the source when feasible so the raw Markdown reads in a plain editor, and fall back to compact pipes when one cell is dramatically wider than its siblings
 - Every column header is bolded and in title case, so the header row reads apart from the rows beneath it wherever the table renders
 - Where two or more columns carry long prose, set one of them off differently, usually the descriptive column in italics beside the identifying column left plain, so a reader's eye separates the two without counting pipes, unless every prose column already carries an aside or a quoted phrase, since italics do not nest
+- A two-row pairing reads as two bullets rather than as a table, the identifying phrase bolded and the descriptive half italicized, since a header row earns its place only once three or more rows read as a lookup
+- A table on a page under the repository's `docs/` spans the column it sits in, per `docs-site.md` → The Rules a Page Keeps, so no column is sized to its own content and two tables on one page line up with each other
 
 ---
 
@@ -268,7 +298,7 @@ The local documentation (*`CLAUDE.md`, every file under `.claude/docs/`, every s
 
 ## Results Prose
 
-A findings page under the repository's `docs/` and the results section of `.github/README.md` present what the data show, and the stakeholder, the instructor, and a peer read them as the deliverable.
+A findings page under the repository's `docs/` presents what the data show, with the README linking to it, and the stakeholder, the instructor, and a peer read it as the deliverable.
 
 | **Shape** | **Rule** | **Example** |
 |---|---|---|
@@ -334,13 +364,16 @@ Before publishing any Markdown file at the parent level or in the repository, sc
 - [ ] No semicolons or colons used as clause connectives (*lists, labels, and headers are still fine*)
 - [ ] No pseudo-headers (*`**Why:**`, `**Result:**`, `**Note:**`*)
 - [ ] No *"footgun"*, no *"namely"* as a connective
+- [ ] American spellings throughout, with a proper noun keeping its owner's
 - [ ] No anthropomorphized code, tool, or finding, and no made-up verb an engineer would not say aloud
 - [ ] No decision-deferral framing in messages to the user
 - [ ] Parenthetical asides use `(*italic*)` form and quoted phrases use `*"italic"*` form in Markdown prose
 - [ ] Bold reserved for specific numbers and concept labels on first usage
 - [ ] Backticks used for code-shaped tokens and punctuation tokens referenced as syntactic elements
 - [ ] No hardcoded counts of project-internal cardinalities
-- [ ] Headings in title case, three to five words, no trailing punctuation
+- [ ] No date on when a choice was made or a figure measured, only dates in the domain's own history
+- [ ] Revisions of earlier work read as refine, expand, or set aside rather than fix or correct
+- [ ] Headings in title case, two to five words, no trailing punctuation
 - [ ] Bullets parallel in shape, no hard line wraps in prose
 - [ ] Connective vocabulary varies across paragraphs
 - [ ] Show-don't-tell discipline, no shortcut verbs, no coined codenames or table-geometry shorthand
@@ -354,6 +387,7 @@ grep -rn --exclude-dir=.cache '—' .claude/ .github/README.md .github/CONTRIBUT
 grep -rnE --exclude-dir=.cache '[a-z]; [a-z]' .claude/ .github/README.md .github/CONTRIBUTING.md docs/
 grep -rnE --exclude-dir=.cache '\*\*[A-Z][a-zA-Z ]+:\*\*[[:space:]]' .claude/ .github/README.md .github/CONTRIBUTING.md docs/
 grep -rniE --exclude-dir=.cache 'footgun|\bnamely\b' .claude/ .github/README.md .github/CONTRIBUTING.md docs/
+grep -rniE --exclude-dir=.cache '\b(colour|behaviour|centre|metre|organise|analyse|modelling|labelled|defence|licence|grey|catalogue|programme|whilst|amongst|artefact|judgement)\b' .claude/ .github/README.md .github/CONTRIBUTING.md docs/
 grep -rniE --exclude-dir=.cache '(take your time|no rush|whenever you|when you are ready)' .claude/ .github/README.md .github/CONTRIBUTING.md docs/
 grep -rnE --exclude-dir=.cache '\b(wants|asks for|cares about|knows about|rides|riding|paints from|open-coded|works in|knob)\b' .claude/ .github/README.md .github/CONTRIBUTING.md docs/
 grep -rnE --exclude-dir=.cache '[a-z,] \([a-z]' .claude/ .github/README.md .github/CONTRIBUTING.md docs/

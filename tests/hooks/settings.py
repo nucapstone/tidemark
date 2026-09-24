@@ -1,26 +1,41 @@
 """
 Pins how `.claude/settings.json` hands every hook event to the one routing
-script, runs that script end to end through `/bin/sh` for each route, the
-way Claude Code does, pins which checkout the script names for a payload,
-and pins that the mise config points the advisory ledger at the repository's
-cache.
+script and runs that script end to end through `/bin/sh` for each route,
+the way Claude Code does. It also pins which checkout the script starts the
+interpreter in for a payload, the environment it starts it under, and the
+mise config pointing the advisory ledger at the repository's cache.
 """
 
-from common.hooks import PACKAGE, Payload, ROOT, SCRATCH
+from common.hooks import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH
 from importlib    import import_module
 from json         import dumps, loads
 from os           import environ
 from pathlib      import Path
-from pytest       import mark, param
+from pytest       import fixture, mark, param
+from shutil       import copy2
 from subprocess   import CompletedProcess, run as spawn
 from tomllib      import loads as from_toml
 
 from hooks.protocol import Advice, Verdict
 
 AMBIENT = dict(environ)
-ROUTES  = Advice.declared().routes
 COMMAND = '"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh"'
+ROUTES  = Advice.declared().routes
+SAMPLES = {
+    ("PreToolUse", "Bash")          : Payload.bash("git push --force", ROOT),
+    ("PreToolUse", "Edit")          : Payload.edit(ROOT / ".claude/CLAUDE.md"),
+    ("PreToolUse", "EnterWorktree") : Payload.tool_call("EnterWorktree", {}),
+    ("PreToolUse", "NotebookEdit")  : Payload.edit(ROOT / "nb.ipynb", "NotebookEdit"),
+    ("PreToolUse", "Skill")         : Payload.skill("tighten", args="src/tidemark"),
+    ("PreToolUse", "Write")         : Payload.edit(
+        ROOT / ".claude/docs/ci.md",
+        "Write"
+    ),
+    ("SessionStart", "")            : Payload.session("startup"),
+    ("UserPromptExpansion", "")     : Payload.slash("deliver", args="12")
+}
 SCRIPT  = PACKAGE / "hook.sh"
+STUB    = "#!/bin/sh\npwd\nenv\n"
 WORKING = "<the directory the session works in>"
 SHAPES  = [
     param(
@@ -40,19 +55,20 @@ SHAPES  = [
         id = "a-cwd-quoted-inside-a-string"
     )
 ]
-SAMPLES = {
-    ("PreToolUse", "Bash")          : Payload.bash("git push --force", ROOT),
-    ("PreToolUse", "Edit")          : Payload.edit(ROOT / ".claude/CLAUDE.md", "Edit"),
-    ("PreToolUse", "EnterWorktree") : Payload.tool_call("EnterWorktree", {}),
-    ("PreToolUse", "NotebookEdit")  : Payload.edit(ROOT / "nb.ipynb", "NotebookEdit"),
-    ("PreToolUse", "Skill")         : Payload.skill("tighten", args="src/tidemark"),
-    ("PreToolUse", "Write")         : Payload.edit(
-        ROOT / ".claude/docs/ci.md",
-        "Write"
-    ),
-    ("SessionStart", "")            : Payload.session("startup"),
-    ("UserPromptExpansion", "")     : Payload.slash("deliver", args="12")
-}
+
+
+@fixture
+def stand_in(tmp_path: Path) -> Path:
+    """
+    Returns a checkout inside `tmp_path` that `provisioned` fills, with a
+    package directory inside it, so a case reads which checkout the script
+    names and what it hands over without starting the hooks.
+    """
+    holder = provisioned(tmp_path / "checkout")
+    (holder / "src" / "tidemark").mkdir(parents=True)
+    spawn(["git", "init", "--quiet", str(holder)], check=True)
+
+    return holder
 
 
 def groups() -> list[tuple[str, dict]]:
@@ -82,21 +98,50 @@ def hook(payload: Payload, *, launch: Path = ROOT) -> tuple[int, dict | None]:
     return result.returncode, loads(result.stdout) if result.stdout.strip() else None
 
 
-def resolved(payload: Payload, stubs: Path) -> str:
+def launched(payload: Payload, holder: Path, /, **env: str) -> list[str]:
     """
-    Returns the checkout the routing script hands to mise for `payload`, run
-    against a stand-in on `PATH` that prints the directory it was given, so
-    the case reads the routing decision without the toolchain behind it.
+    Returns what the stand-in interpreter printed when the routing script
+    copied into `holder` started it for `payload`, meaning the directory it
+    started in and then one line per variable in its environment.
 
     Args:
         payload : The payload the script reads from standard input.
-        stubs   : A directory the stand-in is written into and run from.
+        holder  : A checkout from `stand_in`, holding a copy of the script.
+        env     : Variables laid over the environment the script inherits.
     """
-    stub = stubs / "mise"
-    stub.write_text('#!/bin/sh\nprintf %s "$2"\n')
-    stub.chmod(0o755)
+    script = holder / ".claude" / "hooks" / "hook.sh"
 
-    return spawned([str(SCRIPT)], payload, PATH=f"{stubs}:{AMBIENT['PATH']}").stdout
+    return spawned([str(script)], payload, **env).stdout.splitlines()
+
+
+def provisioned(checkout: Path) -> Path:
+    """
+    Returns `checkout` after giving it a copy of the routing script, a link
+    to the repository's `.mise` config, and a stand-in for its interpreter
+    at `.venv/bin/python`, which prints the directory it starts in and then
+    its environment, so a case reads what the script hands over without the
+    hooks behind it.
+    """
+    hooks       = checkout / ".claude" / "hooks"
+    interpreter = checkout / ".venv" / "bin" / "python"
+
+    for folder in (hooks, interpreter.parent):
+        folder.mkdir(parents=True)
+
+    copy2(SCRIPT, hooks)
+    (checkout / ".mise").symlink_to(ROOT / ".mise")
+    interpreter.write_text(STUB)
+    interpreter.chmod(0o755)
+
+    return checkout
+
+
+def resolved(payload: Payload, holder: Path, /) -> str:
+    """
+    Returns the directory the routing script copied into `holder` starts the
+    interpreter in for `payload`, which is the checkout it names.
+    """
+    return launched(payload, holder)[0]
 
 
 def spawned(argv: list[str], payload: Payload, /, **env: str) -> CompletedProcess:
@@ -106,9 +151,9 @@ def spawned(argv: list[str], payload: Payload, /, **env: str) -> CompletedProces
     finished process.
 
     That environment is the one captured before the autouse isolation
-    fixture replaces `HOME`, since mise resolves the pinned interpreter and
-    uv under the developer's own home and Claude Code runs a hook command in
-    that same environment.
+    fixture replaces `HOME`, since a tool the script reaches through a mise
+    shim, such as `jq`, resolves under the developer's own home, and Claude
+    Code runs a hook command in that same environment.
     """
     return spawn(
         argv,
@@ -189,45 +234,25 @@ def test_settings_runs_one_command_for_every_routed_event():
 )
 def test_the_routing_script_names_the_checkout_holding_the_payload(
     inside   : str,
-    tmp_path : Path
+    stand_in : Path
 ):
     """
     Pins that a payload worked on anywhere inside a checkout routes to that
     checkout's root, so a plain clone and a worktree each need no case of
     their own.
     """
-    assert resolved(Payload.bash("ls", ROOT / inside), tmp_path) == str(ROOT)
+    assert resolved(Payload.bash("ls", stand_in / inside), stand_in) == str(stand_in)
 
 
 def test_the_hook_task_never_fails_on_repository_state():
     """
     Pins that the hook task neither checks the lockfile nor syncs the
     environment, since a lockfile lagging its manifest would otherwise fail
-    the hook, which `.claude/settings.json` turns into a non-blocking error
-    and so leaves every denial off until the relock lands.
+    the hook, which `hook.sh` turns into a non-blocking error and so leaves
+    every denial off until the relock lands.
     """
-    config  = from_toml((ROOT / ".mise" / "config.toml").read_text())
-    command = config["tasks"]["hooks:hook"]["run"]
+    command = Command.tasks()["hooks:hook"].run
     assert ("--no-sync" in command, "--locked" in command) == (True, False)
-
-
-@mark.parametrize(
-    "payload",
-    [
-        param(Payload.bash("ls", SCRATCH), id="a-cwd-outside-every-checkout"),
-        param(Payload.tool_call("Bash", {"command": "ls"}), id="a-payload-with-no-cwd")
-    ]
-)
-def test_the_routing_script_falls_back_to_the_checkout_it_sits_in(
-    payload  : Payload,
-    tmp_path : Path
-):
-    """
-    Pins that a payload naming no checkout routes to the one the script
-    itself sits in, reached through the link that put the script where it
-    was called from, since the workspace root is outside every checkout.
-    """
-    assert resolved(payload, tmp_path) == str(ROOT)
 
 
 def test_the_mise_config_declares_the_ledger_directory():
@@ -236,8 +261,7 @@ def test_the_mise_config_declares_the_ledger_directory():
     cache, since the hooks read that variable from the environment and
     repeat every advisory on every call when nothing sets it.
     """
-    config = from_toml((ROOT / ".mise" / "config.toml").read_text())
-    assert config["env"]["HOOKS_STATE_DIR"] == "{{config_root}}/.cache/ledger"
+    assert MISE["env"]["HOOKS_STATE_DIR"] == "{{config_root}}/.cache/ledger"
 
 
 def test_the_project_gates_reach_the_tracked_hooks():
@@ -256,8 +280,106 @@ def test_the_project_gates_reach_the_tracked_hooks():
     ) == (True, True, True)
 
 
+@mark.parametrize(
+    "payload",
+    [
+        param(Payload.bash("ls", SCRATCH), id="a-cwd-outside-every-checkout"),
+        param(Payload.tool_call("Bash", {"command": "ls"}), id="a-payload-with-no-cwd")
+    ]
+)
+def test_the_routing_script_falls_back_to_the_checkout_it_sits_in(
+    payload  : Payload,
+    stand_in : Path
+):
+    """
+    Pins that a payload naming no checkout routes to the one the script
+    itself sits in, since the workspace root is outside every checkout.
+    """
+    assert resolved(payload, stand_in) == str(stand_in)
+
+
+def test_the_routing_script_hands_a_differing_checkout_to_its_hook_task(
+    stand_in : Path,
+    tmp_path : Path
+):
+    """
+    Pins that a payload whose checkout carries a routing script other than
+    this one reaches that checkout's hook task through mise on standard
+    input, so a worktree at an older commit starts its hooks the way its own
+    task does, and that a failure there still exits 1, since only an exit
+    status of 2 blocks the call.
+    """
+    other = tmp_path / "older"
+    stubs = tmp_path / "stubs"
+    (other / ".claude" / "hooks").mkdir(parents=True)
+    (other / ".claude" / "hooks" / "hook.sh").write_text("#!/bin/sh\n")
+    (other / ".git").mkdir()
+    stubs.mkdir()
+    (stubs / "mise").write_text('#!/bin/sh\necho "$@"\ncat\nexit 2\n')
+    (stubs / "mise").chmod(0o755)
+
+    payload = Payload.bash("ls", other)
+    handed  = spawned(
+        [str(stand_in / ".claude" / "hooks" / "hook.sh")],
+        payload,
+        PATH = f"{stubs}:{AMBIENT['PATH']}"
+    )
+
+    assert (handed.returncode, handed.stdout.splitlines()) == (
+        1,
+        [f"-C {other} run --skip-tools hooks:hook", dumps(payload.body)]
+    )
+
+
+def test_the_routing_script_names_a_checkout_whose_git_entry_is_a_file(
+    stand_in : Path,
+    tmp_path : Path
+):
+    """
+    Pins that a checkout holding a `.git` file rather than a directory is
+    the one the script names, since every worktree of a bare clone takes
+    that form.
+    """
+    worktree = provisioned(tmp_path / "worktree")
+    (worktree / ".git").write_text(f"gitdir: {stand_in / '.git'}\n")
+    (worktree / "src").mkdir()
+
+    assert resolved(Payload.bash("ls", worktree / "src"), stand_in) == str(worktree)
+
+
+def test_the_routing_script_reads_a_cwd_carrying_a_comma_or_a_brace(
+    stand_in : Path,
+    tmp_path : Path
+):
+    """
+    Pins that a checkout whose path carries a comma or a brace is the one
+    the script names, since the script reads the payload as JSON and those
+    marks separate nothing inside a string.
+    """
+    working = provisioned(tmp_path / "gauges,{maine}")
+    spawn(["git", "init", "--quiet", str(working)], check=True)
+
+    assert resolved(Payload.bash("ls", working), stand_in) == str(working)
+
+
+def test_the_routing_script_runs_as_a_posix_shell_script():
+    """
+    Pins the shebang and the executable bit the settings command depends on,
+    since Claude Code runs the script by path and the script runs before the
+    checkout that provisions an interpreter is known.
+    """
+    assert (
+        SCRIPT.read_text().splitlines()[0],
+        SCRIPT.stat().st_mode & 0o111
+    ) == ("#!/bin/sh", 0o111)
+
+
 @mark.parametrize("shape", SHAPES)
-def test_the_routing_script_reads_the_payloads_own_cwd(shape: dict, tmp_path: Path):
+def test_the_routing_script_reads_the_payloads_own_cwd(
+    shape    : dict,
+    stand_in : Path,
+    tmp_path : Path
+):
     """
     Pins that the script finds the session's own `cwd` whatever place it
     takes in the payload, and that a second one inside the tool input or
@@ -268,23 +390,50 @@ def test_the_routing_script_reads_the_payloads_own_cwd(shape: dict, tmp_path: Pa
     the case fails, where a case naming this checkout would pass on that
     fallback alone.
     """
-    working = tmp_path / "elsewhere"
-    working.mkdir()
+    working = provisioned(tmp_path / "elsewhere")
     spawn(["git", "init", "--quiet", str(working)], check=True)
 
-    assert resolved(Payload(shape | {"cwd": str(working)}), tmp_path) == str(working)
+    assert resolved(Payload(shape | {"cwd": str(working)}), stand_in) == str(working)
 
 
-def test_the_routing_script_runs_as_a_posix_shell_script():
+def test_the_routing_script_sets_the_environment_the_mise_config_declares(
+    stand_in: Path
+):
     """
-    Pins the shebang and the executable bit the settings command depends on,
-    since Claude Code runs the script by path and the script runs before it
-    knows which checkout provisions an interpreter.
+    Pins that the interpreter starts under every variable the mise config's
+    `[env]` block declares, with `{{config_root}}` read as the checkout and
+    each value replacing one the session already set, which is what `mise
+    run` hands a task.
     """
-    assert (
-        SCRIPT.read_text().splitlines()[0],
-        SCRIPT.stat().st_mode & 0o111
-    ) == ("#!/bin/sh", 0o111)
+    lines = launched(
+        Payload.bash("ls", stand_in),
+        stand_in,
+        HOOKS_STATE_DIR = str(SCRATCH),
+        PYTHONPATH      = str(SCRATCH)
+    )
+    started = {
+        name: value
+        for name, _, value in (line.partition("=") for line in lines[1:])
+        if name in MISE["env"]
+    }
+    assert started == {
+        name: value.replace("{{config_root}}", str(stand_in))
+        for name, value in MISE["env"].items()
+    }
+
+
+def test_the_routing_script_starts_the_interpreter_without_uv():
+    """
+    Pins that the line starting `hooks.route` runs the checkout's own
+    interpreter rather than reaching it through mise or uv, for the reason
+    the hook task skips the lockfile check.
+    """
+    launch = next(
+        line for line in SCRIPT.read_text().splitlines() if "hooks.route" in line
+    )
+    words = set(launch.split())
+
+    assert ({"mise", "uv"} & words, ".venv/bin/python" in words) == (set(), True)
 
 
 def test_the_settings_command_runs_from_a_linked_workspace(tmp_path: Path):

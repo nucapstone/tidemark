@@ -2,10 +2,6 @@ name        : 🌊 Draft
 run-name    : 🌊 Draft · ${{ github.ref_name }}
 permissions : { contents: read }
 
-env:
-  REF : ${{ github.ref_name }}
-  SHA : ${{ github.sha }}
-
 on:
   push:
     branches : [main]
@@ -20,7 +16,7 @@ jobs:
   cut:
     name            : 🌊 Draft
     permissions     : { contents: write }
-    runs-on         : &ubuntu ubuntu-latest
+    runs-on         : &ubuntu ubuntu-26.04
     timeout-minutes : &timeout 15
 
     outputs:
@@ -55,4 +51,4 @@ jobs:
 
       - name : Summarize and gate
         env  : { NEEDS: "${{ toJSON(needs) }}" }
-        run  : mise run gha:summarize draft
+        run  : mise run gha:summarize

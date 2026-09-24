@@ -19,12 +19,14 @@ from tomllib    import loads as from_toml
 
 def live_labels() -> set[str]:
     """
-    Returns the names of every label the repository currently carries,
-    reading every page of the listing.
+    Reads every page of the repository's label listing.
+
+    Returns:
+        The name of every label the repository currently carries.
     """
     listing = check_output(
         ["gh", "api", "--paginate", "repos/{owner}/{repo}/labels", "--jq", ".[].name"],
-        text = True
+        encoding = "utf-8"
     )
     return set(listing.splitlines())
 

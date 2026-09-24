@@ -1,5 +1,4 @@
 {% extends "base.md.j2" %}
-{% block workflow %}Pages{% endblock %}
 {% block body %}
 {% set deploy = needs.deploy.outputs %}
 {% if succeeded -%}

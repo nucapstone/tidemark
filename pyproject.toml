@@ -9,17 +9,26 @@ authors         = [
     { name = "James Parkington" }
 ]
 dependencies    = [
+    "apache-hamilton",
     "cyclopts",
     "earthaccess",
     "erddapy",
-    "pandas",
-    "pandera",
+    "loguru",
+    "matplotlib",
+    "packaging",
+    "pandera[polars]",
+    "polars",
+    "pyarrow",
     "pydantic",
+    "pydantic-settings",
     "pyjwt",
-    "requests"
+    "requests",
+    "rich",
+    "tinynetrc"
 ]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
-license         = "MIT"
+license         = "MIT AND OFL-1.1"
+license-files   = ["LICENSE.md", "src/tidemark/figures/fonts/*/OFL.txt"]
 name            = "tidemark"
 readme          = ".github/README.md"
 requires-python = ">=3.14"
@@ -35,11 +44,11 @@ Repository    = "https://github.com/nucapstone/tidemark"
 
 [dependency-groups]
 dev = [
+    "apache-hamilton[experiments]",
     "coverage",
     "hypothesis",
-    "jinja2",
+    "minijinja",
     "more-itertools",
-    "packaging",
     "prose-formatter",
     "pytest",
     "pytest-cov",
@@ -47,7 +56,6 @@ dev = [
     "pytest-socket",
     "pytest-subprocess",
     "pyyaml",
-    "rich",
     "syrupy",
     "tree-sitter",
     "tree-sitter-bash"
@@ -86,7 +94,7 @@ target-version = "3.14"
 first-party = ["drafts", "hooks", "tidemark"]
 
 [tool.pytest]
-addopts        = [
+addopts                  = [
     "--disable-socket",
     "--import-mode=importlib",
     "-m",
@@ -94,17 +102,23 @@ addopts        = [
     "-ra",
     "--snapshot-dirname=fixtures"
 ]
-cache_dir      = ".cache/pytest"
-filterwarnings = ["error"]
-markers        = [
+cache_dir                = ".cache/pytest"
+empty_parameter_set_mark = "fail_at_collect"
+filterwarnings           = [
+    "error",
+    "ignore:`rechunk` parameter on read_parquet:DeprecationWarning:hamilton.plugins.polars_post_1_0_0_extensions",
+    "ignore:datetime.datetime.utcnow:DeprecationWarning:hamilton.io.utils",
+    "ignore:the argument `row_count_offset`:DeprecationWarning:hamilton.plugins.polars_post_1_0_0_extensions"
+]
+markers                  = [
     "network: reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API, so the default run deselects it and a selected run lets it open a connection",
     "slow: runs longer than a few seconds, so a fast local run deselects it"
 ]
-norecursedirs  = ["common", "fixtures"]
-python_files   = ["*.py"]
-pythonpath     = [".claude", "tests"]
-strict         = true
-testpaths      = ["tests"]
+norecursedirs            = ["common", "fixtures"]
+python_files             = ["*.py"]
+pythonpath               = [".claude", "tests"]
+strict                   = true
+testpaths                = ["tests"]
 
 [tool.uv]
 build-constraint-dependencies = [

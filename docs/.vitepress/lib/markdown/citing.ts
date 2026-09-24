@@ -1,10 +1,10 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-/** What markdown-it-footnote records about one reference, of which only the study matters here. */
-interface Cite {
-  id    : number
-  subId : number
-}
+/**
+ * The class a citation takes when it follows another directly, which is the
+ * one place two marks sit side by side and need a gap between them.
+ */
+export const CITED_AFTER = 'tm-cite-after'
 
 /**
  * Numbers every reference to one study the same. markdown-it-footnote writes a
@@ -14,10 +14,26 @@ interface Cite {
  * counts the references, and each reference keeps the anchor of its own that
  * the back link at the foot of the page returns to.
  *
+ * Two studies cited together take a gap between their marks only where the
+ * page writes one straight after the other, and every back link after a
+ * study's first is joined to the one before it, so the arrows wrap together.
+ *
  * Args:
- *   md : The renderer VitePress builds for the site.
+ *   md: The renderer VitePress builds for the site.
  */
 export function citeMark(md: MarkdownRenderer): void {
-  md.renderer.rules.footnote_caption = (tokens, index): string =>
-    `[${(tokens[index]!.meta as Cite).id + 1}]`
+  const { footnote_anchor: returned, footnote_ref: cited } = md.renderer.rules
+
+  md.renderer.rules.footnote_caption = (tokens, index): string => `[${Number(tokens[index]!.meta.id) + 1}]`
+
+  md.renderer.rules.footnote_ref = (tokens, index, ...rest): string => {
+    const html  = cited!(tokens, index, ...rest)
+    const after = tokens[index - 1]?.type === 'footnote_ref'
+    return after ? html.replace('footnote-ref', `footnote-ref ${CITED_AFTER}`) : html
+  }
+
+  md.renderer.rules.footnote_anchor = (tokens, index, ...rest): string => {
+    const html = returned!(tokens, index, ...rest)
+    return Number(tokens[index]!.meta.subId) > 0 ? ` ${html.trimStart()}` : html
+  }
 }

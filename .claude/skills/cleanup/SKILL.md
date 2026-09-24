@@ -1,6 +1,6 @@
 ---
 name: cleanup
-description: Remove a merged issue's worktree and delete its local branch, after the PR has landed on main. Resolves the target from an issue number or release version, verifies the PR is merged and the worktree is clean, runs `git worktree remove` + `git branch -D`. Invoke when the user says "cleanup", "clean up the worktree", or reports a PR merged and wants its worktree gone.
+description: Remove a merged issue's worktree and delete its local branch, after the PR has landed on main. Resolves the target from an issue number or release version, verifies the PR is merged and the worktree is clean, runs `git worktree remove` + `git branch -D`, and clears the issue's scratch under /tmp. Invoke when the user says "cleanup", "clean up the worktree", or reports a PR merged and wants its worktree gone.
 argument-hint: <an issue number such as 12, a release version such as 0.2.0, or nothing to resolve from the current worktree>
 ---
 
@@ -90,7 +90,23 @@ git -C ~/Documents/Projects/tidemark/.bare branch -D <NN>/<slug>
 
 The `rm -rf` names the exact de-registered directory and nothing above it.
 
-## Step 5: Confirm and Report
+## Step 5: Clear the Issue's Scratch
+
+The sessions that worked the issue named their scratch `/tmp/tidemark-<NN>-<purpose>.XXXXXX`, per `.claude/docs/git-workflow.md` → Clearing Scratch, so the issue number finds what they left. Run the sweep from the parent directory, so the parent-level `docs/unfiled/` is at hand. It skips a directory written in the last 90 minutes, since a session may still be writing there, and one an unfiled spec cites as evidence:
+
+```bash
+cd ~/Documents/Projects/tidemark
+find /private/tmp -maxdepth 1 -name 'tidemark-<NN>-*' | while IFS= read -r d; do
+  if find "$d" -mmin -90 -print -quit | grep -q .; then echo "busy   $d"
+  elif grep -rqF "$(basename "$d")" docs/unfiled; then echo "cited  $d"
+  else rm -rf -- "$d" && echo "clear  $d"
+  fi
+done
+```
+
+Release targets carry `release-<version>` in place of the number. The sweep proceeds without a fresh approval prompt for the same reason Step 4 does, and a directory it reports as busy or cited stays for the user to decide.
+
+## Step 6: Confirm and Report
 
 Show the resulting pool so the user sees the target is gone:
 
@@ -98,7 +114,7 @@ Show the resulting pool so the user sees the target is gone:
 git -C ~/Documents/Projects/tidemark/.bare worktree list
 ```
 
-Report which worktree and branch were removed in one line. If a remote branch lingered past the squash-merge, mention it and offer the explicit-approval recipe rather than running it:
+Report which worktree and branch were removed in one line, and which scratch directories were cleared or left in another. If a remote branch lingered past the squash-merge, mention it and offer the explicit-approval recipe rather than running it:
 
 ```bash
 git -C ~/Documents/Projects/tidemark/.bare push origin --delete <NN>/<slug>

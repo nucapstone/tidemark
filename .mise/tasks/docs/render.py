@@ -1,37 +1,56 @@
 #!/usr/bin/env -S uv run --exact --locked
-# MISE description = "Render the tables each page reads from the package's declarations"
+# MISE alias       = "render"
+# MISE description = "Render each page's tables from the repository's declarations"
 """
-Rewrites each region of a page under `docs/` that a declaration in the
-package already describes, so a column renamed in a schema or a field added
-to a record reaches the page documenting it. A region sits between a pair
-of HTML comments named for it, which neither GitHub nor the site shows
-a reader. Run with `--check` it writes nothing, prints the lines of each
-page that have drifted, and exits nonzero, which is what the `🦈 Audit`
-row calls.
+Rewrites each region of a page that a declaration in the repository already
+describes, as the `docs:render` task, so a column renamed in a schema or
+a field added to a record reaches the page documenting it. A region sits
+between a pair of HTML comments named for it, which neither GitHub nor the
+site shows a reader. Run with `--check` it writes nothing, prints the lines
+of each page that have drifted, and exits nonzero, and the `🦈 Audit` row
+reads the same regions in its own process.
 
-The regions rendered today are the station table's columns
-from `StationSchema`, the service records from every record in
-`tidemark.gauges.schemas` that no other record extends, and the
-checks `mise doctor project` runs from the `[doctor.checks]` tables of
-`.mise/config.toml`. One file is written whole, the palette the site reads,
-from `Palette.shipped()`.
+The regions are the station table's columns from `StationSchema`,
+the service records from every record in `tidemark.gauges.schemas`
+that no other record extends, the checks `mise doctor project`
+runs from the `[doctor.checks]` tables of `.mise/config.toml`, the
+label table `.github/CONTRIBUTING.md` carries from the registry at
+`.github/labels.toml`, every `tidemark` subcommand from the docstring each
+one carries, and every `mise` task from the frontmatter each one declares.
+The files written whole are the palette from `Palette.shipped()`, the
+gauge positions from the catalog, the analysis graph the site draws from
+`Graph.shape`, and the fields of those same service records, which the front
+page sets out as a thumbnail.
 """
 
-from argparse        import ArgumentParser
 from collections.abc import Callable, Iterable, Sequence
+from cyclopts        import App, Parameter
+from cyclopts.docs   import generate_markdown_docs
 from dataclasses     import dataclass
 from difflib         import unified_diff
-from inspect         import cleandoc, getmembers, isclass
-from json            import dumps as to_json
-from pandas          import isna
+from functools       import partial
+from inspect         import getmembers, isclass
+from json            import dumps as to_json, loads as from_json
+from operator        import itemgetter
 from pathlib         import Path
+from polars          import col, when
 from pydantic        import BaseModel
+from re              import MULTILINE, sub
+from subprocess      import check_output
 from tomllib         import loads as from_toml
 
+from tidemark.cli              import app as command_line
 from tidemark.gauges           import schemas
 from tidemark.gauges.catalog   import Catalog
 from tidemark.gauges.frames    import StationSchema
 from tidemark.identity.schemas import Palette
+from tidemark.pipeline.graph   import Graph, summary_of
+
+app = App(
+    default_parameter = Parameter(negative=()),
+    name              = "docs:render",
+    version_flags     = ()
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -46,12 +65,23 @@ class Region:
     rendered : Callable[[], str]
 
     @property
+    def annotation(self) -> str:
+        """
+        Returns the annotation naming this region as drifted from the
+        declaration it is rendered from.
+        """
+        return (
+            f"::error file={self.page}::the {self.name} region has drifted from "
+            "the declaration it is rendered from, so run `mise run docs:render`"
+        )
+
+    @property
     def closes(self) -> str:
         """
         Returns the comment that ends the region, which carries a leading
         slash the way a closing HTML tag does.
         """
-        return f"<!-- /tidemark-{self.name} -->"
+        return self.marker(self.name, closing=True)
 
     @property
     def committed(self) -> str:
@@ -84,7 +114,47 @@ class Region:
         """
         Returns the comment that begins the region.
         """
-        return f"<!-- tidemark-{self.name} -->"
+        return self.marker(self.name)
+
+    @staticmethod
+    def marker(name: str, closing: bool = False) -> str:
+        """
+        Returns the comment bracketing a region named `name`, which is the
+        one place a marker's shape is written.
+
+        Args:
+            name    : The region the marker brackets.
+            closing : Whether to return the marker that ends the region,
+                      which carries a leading slash the way a closing HTML
+                      tag does.
+
+        Returns:
+            That comment.
+        """
+        return f"<!-- {'/' if closing else ''}tidemark-{name} -->"
+
+    @classmethod
+    def named(cls, page: Path, prefix: str) -> list[str]:
+        """
+        Reads off `page` the name of every region whose own name opens with
+        `prefix`, taking each one from the marker the page carries rather
+        than from a second listing of the groups elsewhere.
+
+        Args:
+            page   : The page whose markers are read.
+            prefix : What each name this returns opens with.
+
+        Returns:
+            Those names in alphabetical order.
+        """
+        opening, closing = cls.marker(prefix).split(prefix)
+        return sorted(
+            {
+                f"{prefix}{rest.partition(closing)[0]}"
+                for rest in read(page).split(f"{opening}{prefix}")[1:]
+                if rest.partition(closing)[0].isalnum()
+            }
+        )
 
     def spliced(self, text: str) -> str:
         """
@@ -138,6 +208,15 @@ class Document(Region):
         return self.rendered()
 
 
+def as_json(value: object) -> str:
+    """
+    Returns `value` as the JSON a `Document` holds, indented, sorted by
+    key, and closed with a newline, so the file reads the same however the
+    declaration it came from is ordered.
+    """
+    return to_json(value, indent=2, sort_keys=True) + "\n"
+
+
 def cell(text: str) -> str:
     """
     Returns a description as one table cell holds it, on a single line and
@@ -162,6 +241,155 @@ def checks() -> str:
     )
 
 
+def commands() -> str:
+    """
+    Returns the reference cyclopts renders for the package's own app and
+    each subcommand beneath it, one heading level below the heading the
+    region sits under, without the table of contents that heading stands in
+    for, and with each heading's invocation in backticks the way the task
+    reference writes a task's own name.
+
+    cyclopts decides whether to render an app's own usage block from how
+    deep `app_stack` is, so a render asked for while a subcommand runs
+    describes that app as a subcommand and drops the block, whereas reading
+    from the root frame alone renders one text either way.
+    """
+    running = command_line.app_stack.stack
+    command_line.app_stack.stack = running[:1]
+    try:
+        rendered = generate_markdown_docs(
+            command_line,
+            generate_toc  = False,
+            heading_level = 3
+        ).strip()
+    finally:
+        command_line.app_stack.stack = running
+
+    return sub(r"^(#+) (.+)$", r"\1 `\2`", rendered, flags=MULTILINE)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Tasks:
+    """
+    The task reference, read as the listing mise keeps rather than as the
+    reference mise renders, so this task decides the shape the page takes.
+    """
+
+    page: Path
+
+    @property
+    def declared(self) -> list[dict]:
+        """
+        Reads every task mise carries.
+
+        Returns:
+            One entry per task in name order, each naming the task, the
+            aliases it answers to, and what it does, with a hidden task left
+            out because it exists for a workflow or a hook rather than for a
+            reader.
+        """
+        listed = from_json(check_output(["mise", "tasks", "--json"], encoding="utf-8"))
+        return sorted(
+            (task for task in listed if not task["hide"]),
+            key = itemgetter("name")
+        )
+
+    @property
+    def documented(self) -> list[str]:
+        """
+        Reads off the page the groups it carries markers for.
+
+        Returns:
+            Each group's own prefix, in the order the page opens a section
+            on it.
+        """
+        return [
+            name.removeprefix("tasks-") for name in Region.named(self.page, "tasks-")
+        ]
+
+    def regions(self) -> list[Region]:
+        """
+        Builds one region per group the page documents, so a group's tasks
+        sit under the prose describing that group.
+
+        Returns:
+            Those regions, each rendering its own group's table.
+        """
+        return [
+            Region(
+                name     = f"tasks-{group}",
+                page     = self.page,
+                rendered = partial(self.tabled, group)
+            )
+            for group in self.documented
+        ]
+
+    def tabled(self, group: str) -> str:
+        """
+        Renders one group's table, each row leading with the shortest form a
+        reader types.
+
+        Args:
+            group: The prefix every task in the group is named under.
+
+        Returns:
+            That table.
+        """
+        return table(
+            headers = ["Run", "Task", "What It Does"],
+            rows    = [
+                [
+                    f"`mise {task['aliases'][0]}`"
+                    if task["aliases"]
+                    else f"`mise run {task['name']}`",
+                    f"`{task['name']}`",
+                    f"*{cell(task['description'])}*"
+                ]
+                for task in self.declared
+                if task["name"].startswith(f"{group}:")
+            ]
+        )
+
+
+def documented() -> list[type[BaseModel]]:
+    """
+    Returns every service record the site documents, which is each record in
+    `tidemark.gauges.schemas` that carries fields and that no other record
+    extends.
+    """
+    return [
+        model
+        for _, model in getmembers(schemas, isclass)
+        if issubclass(model, BaseModel)
+        and model.__module__ == schemas.__name__
+        and model.model_fields
+        and not model.__subclasses__()
+    ]
+
+
+def fields() -> str:
+    """
+    Returns every documented service record as the JSON the site reads,
+    naming each of its fields beside the type it holds.
+    """
+    held = {model.__name__: properties(model) for model in documented()}
+    return as_json(
+        value = {
+            record: {name: kind(schema) for name, schema in declared.items()}
+            for record, declared in held.items()
+        }
+    )
+
+
+def graph() -> str:
+    """
+    Returns the analysis graph as the JSON the site draws it from, holding
+    each step a reader can ask for, the steps it reads, what it returns, and
+    the sentence its docstring opens on.
+    """
+    return as_json([step.model_dump() for step in Graph.over().shape])
+
+
 def kind(schema: dict) -> str:
     """
     Returns a plain name for the type a JSON Schema property declares, which
@@ -184,44 +412,54 @@ def kind(schema: dict) -> str:
     return schema.get("format") or named[schema["type"]]
 
 
+def labels() -> str:
+    """
+    Returns the label table `.github/CONTRIBUTING.md` carries, one row per
+    label the registry at `.github/labels.toml` declares, in its order.
+    """
+    registry = from_toml(read(Path(".github/labels.toml")))["labels"]
+    return table(
+        headers = ["Label", "Covers"],
+        rows    = [[f"`{label['name']}`", label["description"]] for label in registry]
+    )
+
+
 def palette() -> str:
     """
-    Returns the palette as the JSON the site imports, its keys sorted so the
-    file reads the same however the declaration is ordered.
+    Returns the palette as the JSON the site imports.
     """
-    return to_json(Palette.shipped().model_dump(), indent=2, sort_keys=True) + "\n"
+    return as_json(Palette.shipped().model_dump())
 
 
 def positions() -> str:
     """
     Returns every gauge the catalog carries as the JSON the site's map
     reads, holding what each one is, where it sits, who runs it, and whether
-    its vertical reference is already established. Nothing is rounded,
-    since the map projects the positions itself and a card states them as
-    published.
+    its vertical reference is already established, with every position
+    written unrounded.
     """
-    # The frame is indexed by each gauge's own id rather than carrying one as a column.
-    return to_json(
-        [
-            {
-                "anchor"    : bool(row.anchor),
-                "datum"     : said(row.datum),
-                "latitude"  : float(row.latitude),
-                "longitude" : float(row.longitude),
-                "name"      : row.name,
-                "operator"  : row.operator,
-                "retired"   : said(row.retired),
-                "station"   : row.Index,
-                "vendor"    : said(row.vendor)
-            }
-            for row in (
-                Catalog.shipped()
-                       .stations.sort_values("name")
-                       .itertuples()
+    return as_json(
+        value = Catalog.shipped().stations.sort("name").select(
+            "anchor",
+            "latitude",
+            "longitude",
+            "name",
+            "operator",
+            "station",
+            *(
+                when(col(name).str.strip_chars() != "").then(col(name)).alias(name)
+                for name in ["datum", "retired", "sensor", "vendor"]
             )
-        ],
-        indent = 2
-    ) + "\n"
+        ).to_dicts()
+    )
+
+
+def properties(model: type[BaseModel]) -> dict[str, dict]:
+    """
+    Returns the JSON Schema of each field `model` declares, under the name
+    the package gives it.
+    """
+    return model.model_json_schema(by_alias=False)["properties"]
 
 
 def read(path: Path) -> str:
@@ -237,47 +475,29 @@ def records() -> str:
     its opening sentence taken from the record's docstring, and its table
     naming each field, the type it holds, and what it means.
     """
-    documented = [
-        model
-        for _, model in getmembers(schemas, isclass)
-        if issubclass(model, BaseModel)
-        and model.__module__ == schemas.__name__
-        and model.model_fields
-        and not model.__subclasses__()
-    ]
     return "\n\n".join(
         "\n\n".join(
             [
                 f"{'#' * 3} `{model.__name__}`",
-                cell(cleandoc(model.__doc__).partition("\n\n")[0]) + ".",
+                summary_of(model.__doc__) + ".",
                 table(
                     headers = ["Field", "Holds", "Meaning"],
                     rows    = [
                         [f"`{name}`", kind(schema), f"*{cell(schema['description'])}*"]
-                        for name, schema in model.model_json_schema(by_alias=False)[
-                            "properties"
-                        ].items()
+                        for name, schema in properties(model).items()
                     ]
                 )
             ]
         )
-        for model in documented
+        for model in documented()
     )
-
-
-def said(value: object) -> str | None:
-    """
-    Returns a cell as the site reads it, which is the text it holds or
-    nothing at all where the services left it empty.
-    """
-    return None if isna(value) or not str(value).strip() else str(value)
 
 
 def stations() -> str:
     """
     Returns the table naming each column of the station table, what it
-    holds, and the service that fills it, the index leading the columns
-    it keys.
+    holds, and the service that fills it, in the order the schema declares
+    them.
     """
     schema = StationSchema.to_schema()
     return table(
@@ -288,7 +508,7 @@ def stations() -> str:
                 f"*{cell(column.description)}*",
                 column.metadata["source"]
             ]
-            for column in (schema.index, *schema.columns.values())
+            for column in (schema.columns[name] for name in StationSchema.columns())
         ]
     )
 
@@ -303,39 +523,29 @@ def table(headers: Sequence[str], rows: Iterable[Sequence[str]]) -> str:
     return "\n".join([ruled[0], "|" + "---|" * len(headers), *ruled[1:]])
 
 
-def main(regions: Sequence[Region], tokens: Sequence[str] | None = None) -> int:
-    """
-    Writes every drifted page, or under `--check` prints each page's drift
-    beneath an annotation naming it, and returns the exit status.
-    """
-    parser = ArgumentParser(description=cleandoc(__doc__).partition("\n\n")[0])
-    parser.add_argument(
-        "--check",
-        action = "store_true",
-        help   = "report drift, write nothing"
-    )
-    if not parser.parse_args(tokens).check:
-        for region in regions:
-            if region.write():
-                print(f"🖋️ Rendered {region.page}.")
-        return 0
-
-    drifted = [(region, drift) for region in regions if (drift := region.drift)]
-    for region, drift in drifted:
-        print(
-            f"::error file={region.page}::the {region.name} region has drifted from "
-            "the declaration it is rendered from, so run `mise run docs:render`"
-        )
-        print("\n".join(drift))
-    return 1 if drifted else 0
-
-
 def regions() -> list[Region]:
     """
     Returns every region the task renders, each naming the page it sits on
     and the function that renders it.
+
+    The task reference carries one region per group rather than one list, so
+    a group's tasks sit under the prose describing that group. Which groups
+    those are is read off the markers the page already carries, which keeps
+    this list free of a second naming of them and free of the task listing
+    itself, whereas `main` holds the run to covering every group a task
+    belongs to.
     """
     return [
+        Document(
+            name     = "fields",
+            page     = Path("docs/.vitepress/lib/shared/records.json"),
+            rendered = fields
+        ),
+        Document(
+            name     = "graph",
+            page     = Path("docs/.vitepress/lib/shared/graph.json"),
+            rendered = graph
+        ),
         Document(
             name     = "palette",
             page     = Path("docs/.vitepress/lib/shared/palette.json"),
@@ -352,6 +562,16 @@ def regions() -> list[Region]:
             rendered = checks
         ),
         Region(
+            name     = "commands",
+            page     = Path("docs/pages/reference/commands.md"),
+            rendered = commands
+        ),
+        Region(
+            name     = "labels",
+            page     = Path(".github/CONTRIBUTING.md"),
+            rendered = labels
+        ),
+        Region(
             name     = "records",
             page     = Path("docs/pages/reference/records.md"),
             rendered = records
@@ -360,10 +580,34 @@ def regions() -> list[Region]:
             name     = "stations",
             page     = Path("docs/pages/sources/stations.md"),
             rendered = stations
-        )
+        ),
+        *Tasks(page=Path("docs/pages/reference/tasks.md")).regions()
     ]
+
+
+@app.default
+def main(*, check: bool = False) -> int:
+    """
+    Rewrites each region whose page has drifted from the declaration it is
+    rendered from, and returns the exit status.
+
+    Args:
+        check: Write nothing, and print each drifted page's lines beneath an
+               annotation naming it, exiting nonzero where one drifted.
+    """
+    if not check:
+        for region in regions():
+            if region.write():
+                print(f"🖋️ Rendered {region.page}.")
+        return 0
+
+    drifted = [(region, drift) for region in regions() if (drift := region.drift)]
+    for region, drift in drifted:
+        print(region.annotation)
+        print("\n".join(drift))
+    return 1 if drifted else 0
 
 
 if __name__ == "__main__":
 
-    raise SystemExit(main(regions()))
+    app()

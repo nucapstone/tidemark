@@ -1,21 +1,21 @@
 """
 Holds every Maine tide gauge this project compares against SWOT in one
-table the package ships as `stations.csv`, carrying the low-cost gauges
-the NERACOOS ERDDAP publishes beside the NOAA reference stations whose
-datums are already established. `Catalog.shipped` reads that table and
-`Catalog.assembled` builds it again from the services, which is what
-`tidemark catalog` and the `data:catalog` task run. The columns a survey
-supplies stay empty until the stakeholder shares those records.
+table the package ships as `stations.parquet`, carrying the low-cost gauges
+the NERACOOS ERDDAP publishes beside the NOAA reference stations and the
+USGS gauges whose datums are already established. `Catalog.shipped` reads
+that table and `Catalog.assembled` builds it again from the services, which
+is what `tidemark catalog` and the `data:catalog` task run. The columns a
+survey supplies stay empty until the stakeholder shares those records.
 """
 
 from importlib.resources import files
 from itertools           import chain
-from pandas              import DataFrame, isna, read_csv
 from pathlib             import Path
+from polars              import col, from_dicts, read_parquet, struct
 from pydantic            import BaseModel
 from typing              import Self
 
-from tidemark.gauges.frames import StationFrame, StationSchema
+from tidemark.gauges.frames import KEY, StationFrame, StationSchema
 from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
@@ -24,6 +24,8 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuStation
 )
+
+LIVE = "_live"
 
 
 class Catalog(BaseModel, extra="forbid"):
@@ -47,42 +49,54 @@ class Catalog(BaseModel, extra="forbid"):
     @property
     def low_cost(self) -> StationFrame:
         """
-        Returns the gauges whose sensor elevation a survey establishes,
-        which is the network this project exists to place without one.
+        Narrows the table to the low-cost gauges whose sensor elevation this
+        project exists to estimate without a survey.
+
+        Returns:
+            Those gauges, some already carrying a GNSS survey to judge an
+            estimate against and others none yet.
         """
-        return self.stations[~self.stations.anchor]
+        return self.stations.filter(~StationSchema.anchored())
 
     @property
     def reference(self) -> StationFrame:
         """
-        Returns the gauges whose vertical reference an agency has already
-        established, which the comparison holds as anchors rather than
-        estimating.
+        Narrows the table to the gauges whose vertical reference an agency
+        has already established.
+
+        Returns:
+            The gauges whose vertical reference an agency established,
+            which the comparison holds as anchors rather than estimating.
         """
-        return self.stations[self.stations.anchor]
+        return self.stations.filter(StationSchema.anchored())
 
     @property
     def unsurveyed(self) -> StationFrame:
         """
-        Returns the gauges carrying no surveyed sensor elevation, which is
-        every gauge until the stakeholder shares those records.
+        Narrows the table to the gauges no survey has reached.
+
+        Returns:
+            The gauges carrying no surveyed sensor elevation, which is
+            every gauge until the stakeholder shares those records.
         """
-        return self.stations[self.stations.sensor_navd88_m.isna()]
+        return self.stations.filter(~StationSchema.surveyed())
 
     @property
     def written(self) -> StationFrame:
         """
-        Returns the table with its columns in the order the schema declares
-        them, which is the order `stations.csv` carries and the order a
-        comparison against another catalog reads.
+        Orders the table's columns the way the schema declares them.
+
+        Returns:
+            The table in the order `stations.parquet` carries, which is
+            also the order a comparison against another catalog reads.
         """
-        return self.stations[StationSchema.columns()]
+        return self.stations.select(StationSchema.columns())
 
     @classmethod
     def assembled(cls, shipped: Self | None = None) -> Self:
         """
-        Reads every service the catalog draws on and returns the table it
-        would ship, beside the notices it gathered along the way.
+        Reads every service the catalog draws on and assembles the table
+        they describe between them.
 
         A notice names one of:
 
@@ -99,6 +113,10 @@ class Catalog(BaseModel, extra="forbid"):
 
         Wells is requested by name, because the CO-OPS listing reports only
         the stations NOAA still operates.
+
+        Returns:
+            The table a rebuild would ship, beside the notices it
+            gathered along the way.
         """
         carried  = cls.shipped() if shipped is None else shipped
         gathered = [
@@ -112,63 +130,43 @@ class Catalog(BaseModel, extra="forbid"):
                 *carried.notices,
                 *chain.from_iterable(unread for _, unread in gathered)
             ],
-            stations = DataFrame.from_records(
-                chain(
-                    (row for row, _ in gathered),
-                    (CoopsStation.from_identifier(each).record for each in wanted)
+            stations = from_dicts(
+                list(
+                    chain(
+                        (row for row, _ in gathered),
+                        (CoopsStation.from_identifier(each).record for each in wanted)
+                    )
                 ),
-                index = "station"
-            ).sort_index()
+                infer_schema_length = None
+            ).sort("station")
         )
 
     @classmethod
     def destination(cls) -> Path:
         """
-        Returns the path of the `stations.csv` the package ships, resolved
-        through the installed package so it reads the same from any working
-        directory.
+        Locates the `stations.parquet` the package ships, resolving it
+        through the installed package.
+
+        Returns:
+            The path of that table, which reads the same from any working
+            directory.
         """
-        return files("tidemark.gauges") / "stations.csv"
+        return files("tidemark.gauges") / "stations.parquet"
 
     def drift(self, live: Self) -> list[str]:
         """
-        Returns one line for each station `live` adds, drops, or changes
-        against this catalog, and an empty list where the two agree. This
-        catalog is the committed side of every line.
+        Compares this catalog against `live` one station at a time, with
+        this catalog as the committed side of every line.
 
-        Both tables are first put in the schema's column order, because
-        `compare` reads two frames only when they carry the same labels, so
-        the comparison narrows to the stations they share. It returns one
-        row per station that differs, widened to every column that differs
-        on any station, so a pair of cells empty on both sides means that
-        column matched on that station.
+        Returns:
+            One line for each station `live` adds, drops, or changes, and
+            an empty list where the two tables agree.
         """
-        mine, theirs = self.written, live.written
-        shared       = mine.index.intersection(theirs.index)
-        cells        = mine.reindex(index=shared).compare(
-            theirs.reindex(index=shared),
-            result_names = ("committed", "live")
-        ).stack(level=0).dropna(how="all")
-
-        return [
-            *(
-                f"{station} is on the services and absent from the table"
-                for station in theirs.index.difference(mine.index)
-            ),
-            *(
-                f"{station} is in the table and absent from the services"
-                for station in mine.index.difference(theirs.index)
-            ),
-            *(
-                f"{station} carries {column} as {committed!r} and reads {read!r}"
-                for (station, column), committed, read in cells.itertuples(name=None)
-            )
-        ]
+        return Drift(committed=self.written, live=live.written).lines
 
     def read_gauge(self, dataset: ErddapDataset) -> tuple[dict[str, object], list[str]]:
         """
-        Returns the row `dataset` contributes to the catalog, beside the
-        notices naming what the services left unread about that gauge.
+        Builds the row `dataset` contributes to the catalog.
 
         The row carries forward every column no service publishes, read out
         of this catalog's own table under the gauge's dataset id, takes its
@@ -178,31 +176,40 @@ class Catalog(BaseModel, extra="forbid"):
 
         Args:
             dataset: One tide dataset the NERACOOS ERDDAP publishes.
+
+        Returns:
+            That row, beside the notices naming what the services left
+            unread about the gauge.
         """
-        row = dataset.record | {
-            column: self.stations[column].get(dataset.identifier)
-            for column in StationSchema.supplied()
-        }
-        datum = ErddapVariables.from_dataset(dataset.identifier).datum
+        supplied = StationSchema.supplied()
+        held     = self.stations.filter(col(KEY) == dataset.identifier)
+        row      = dataset.record | next(
+            iter(held.select(supplied).to_dicts()),
+            dict.fromkeys(supplied)
+        )
+        variables = ErddapVariables.from_dataset(dataset.identifier)
+        datum     = variables.datum
 
         row["datum"] = datum
         mapped       = row["hohonu"]
-        notices      = [] if datum == "NAVD88" else [
+        notices      = [] if variables.on_navd88 else [
             f"{dataset.identifier} names {repr(datum) if datum else 'no datum'} "
-            "for its water level rather than NAVD88"
+            "for its water level rather than NAVD 88"
         ]
 
-        if isna(mapped):
+        if mapped is None:
             return row, [
                 *notices,
                 f"{dataset.identifier} maps to no Hohonu station, so its sensor "
                 "stays unread"
             ]
 
-        reading       = HohonuStation.from_station(mapped)
-        row["sensor"] = reading.sensed
+        reading = HohonuStation.from_station(mapped)
+        sensed  = reading.sensed
 
-        if reading.sensed is None:
+        row["sensor"] = sensed
+
+        if sensed is None:
             notices.append(f"{dataset.identifier} reads no sensor type from {mapped}")
         # A thousandth of a degree is about 111 meters north to south here.
         if dataset.apart_from(reading) > 0.001:
@@ -219,24 +226,17 @@ class Catalog(BaseModel, extra="forbid"):
         """
         Reads the table the package ships, indexed by `station`, which holds
         each gauge's NERACOOS ERDDAP dataset id, or its NOAA CO-OPS station
-        id where the ERDDAP carries no dataset for it. Every identifier
-        reads as text, because the leading digits of a CO-OPS id are part of
-        the id.
+        id where the ERDDAP carries no dataset for it. Parquet records the
+        type of every column beside its values, so each identifier reads
+        back as the text it was written as and the leading digits of a
+        CO-OPS id survive the round trip.
 
         A notice names each column no service publishes that the file no
         longer carries, read before the schema fills it in, so a rebuild
         reports the loss rather than writing the stakeholder's surveyed
         elevations back as empty.
         """
-        table = read_csv(
-            cls.destination(),
-            dtype = {
-                "coops_id" : str,
-                "hohonu"   : str,
-                "retired"  : str,
-                "station"  : str
-            }
-        ).set_index("station")
+        table = read_parquet(cls.destination())
 
         return cls(
             notices = [
@@ -250,8 +250,87 @@ class Catalog(BaseModel, extra="forbid"):
 
     def write(self):
         """
-        Writes the table to the `stations.csv` the package ships, so a
-        rebuild that changes nothing leaves the file byte for byte as it
-        was.
+        Writes the table to the `stations.parquet` the package ships,
+        carrying the column order the schema declares, so a rebuild that
+        changes nothing writes the same table back.
         """
-        self.written.to_csv(self.destination())
+        self.written.write_parquet(self.destination())
+
+
+class Drift(BaseModel, extra="forbid"):
+    """
+    What one station table reads differently from another, station by
+    station, with the committed side named first in every line.
+
+    A station the two tables share is compared column by column, whereas a
+    station only one of them carries is reported as added or dropped rather
+    than as a row of differing cells.
+    """
+
+    committed : StationFrame
+    live      : StationFrame
+
+    @property
+    def added(self) -> list[str]:
+        """
+        Names each station the live answer carries that the table does not.
+        """
+        return self.live.join(self.committed, how="anti", on=KEY)[KEY].sort().to_list()
+
+    @property
+    def changed(self) -> list[tuple[str, str, object, object]]:
+        """
+        Compares the stations both tables carry, one column at a time.
+
+        Returns:
+            The station, the column, the committed value, and the live one,
+            for every cell the two tables read differently, where a column
+            empty on both sides counts as matching.
+        """
+        columns = [name for name in StationSchema.columns() if name != KEY]
+        paired  = self.committed.join(self.live, on=KEY, suffix=LIVE).sort(KEY).select(
+            KEY,
+            *(
+                struct(
+                    mine    = col(name),
+                    theirs  = col(name + LIVE),
+                    differs = col(name).ne_missing(col(name + LIVE))
+                ).alias(name)
+                for name in columns
+            )
+        )
+
+        return [
+            (row[KEY], name, row[name]["mine"], row[name]["theirs"])
+            for row in paired.iter_rows(named=True)
+            for name in columns
+            if row[name]["differs"]
+        ]
+
+    @property
+    def dropped(self) -> list[str]:
+        """
+        Names each station the table carries that the live answer does not.
+        """
+        return self.committed.join(self.live, how="anti", on=KEY)[KEY].sort().to_list()
+
+    @property
+    def lines(self) -> list[str]:
+        """
+        Renders every difference as one line a reader of `tidemark catalog`
+        sees, the added stations first, then the dropped, then each cell.
+        """
+        return [
+            *(
+                f"{station} is on the services and absent from the table"
+                for station in self.added
+            ),
+            *(
+                f"{station} is in the table and absent from the services"
+                for station in self.dropped
+            ),
+            *(
+                f"{station} carries {column} as {mine!r} and reads {theirs!r}"
+                for station, column, mine, theirs in self.changed
+            )
+        ]

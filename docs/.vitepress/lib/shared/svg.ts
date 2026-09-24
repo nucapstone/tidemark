@@ -1,15 +1,65 @@
+export type Attributes = Readonly<Record<string, Value>>
+
+export type Box = readonly [left: number, top: number, across: number, down: number]
+
 export type Point = readonly [x: number, y: number]
 
 type Value = number | string
 
 const ESCAPES: Record<string, string> = { '"': '&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }
+/**
+ * An id a drawing declares, or a reference to one, split into what leads it
+ * and the id itself.
+ */
+const REFERENCED = /(\bid="|url\(#|href="#)([^")]+)/gu
+/**
+ * How near two places along a span sit before they count as one, which
+ * absorbs the drift of adding a step many times over.
+ */
+const SAME                            = 1e-9
+export const TAU                      = Math.PI * 2
+const XMLNS                           = 'http://www.w3.org/2000/svg'
 
-export function el(
-  name       : string,
-  attributes : Readonly<Record<string, Value>> = {},
-  children   : readonly string[] = []
-): string {
-  const pairs = Object.entries(attributes).map(([key, value]) => ` ${key}="${escape(value)}"`).join('')
+export const circle = ([cx, cy]: Point, r: number, attributes: Attributes = {}): string =>
+  el('circle', { ...attributes, cx, cy, r })
+
+export function clamp(value: number, low = 0, high = 1): number {
+  return Math.min(Math.max(value, low), high)
+}
+
+export const distance = ([ax, ay]: Point, [bx, by]: Point): number => Math.hypot(ax - bx, ay - by)
+
+/**
+ * Turns the corners of a path with a small arc, so an angle reads as one taken
+ * deliberately. A corner with no room for an arc on either leg stays sharp.
+ *
+ * Args:
+ *   points : The corners the path turns, in order.
+ *   radius : How wide an arc a corner takes where both its legs allow one.
+ */
+export function eased(points: readonly Point[], radius: number): string {
+  const corners = points.slice(1, -1).map((turn, index) => {
+    const from  = points[index]!
+    const onto  = points[index + 2]!
+    const into  = distance(turn, from)
+    const away  = distance(onto, turn)
+    const reach = Math.min(radius, into / 2, away / 2)
+
+    if (reach < 1.5) return `L${xy(turn)}`
+
+    const back = [(turn[0] - from[0]) / into * reach, (turn[1] - from[1]) / into * reach] as const
+    const on   = [(onto[0] - turn[0]) / away * reach, (onto[1] - turn[1]) / away * reach] as const
+    return `L${xy([turn[0] - back[0], turn[1] - back[1]])}`
+         + `Q${xy(turn)} ${xy([turn[0] + on[0], turn[1] + on[1]])}`
+  })
+
+  return [`M${xy(points[0]!)}`, ...corners, `L${xy(points.at(-1)!)}`].join('')
+}
+
+export function el(name: string, attributes: Attributes = {}, children: readonly string[] = []): string {
+  const pairs = Object.entries(attributes)
+    .map(([key, value]) => ` ${key}="${escape(value)}"`)
+    .join('')
   return children.length > 0 ? `<${name}${pairs}>${children.join('')}</${name}>` : `<${name}${pairs}/>`
 }
 
@@ -17,29 +67,73 @@ export function escape(value: Value): string {
   return fmt(value).replaceAll(/["&<>]/gu, character => ESCAPES[character]!)
 }
 
-/** Rounds to a tenth, so a drawing renders the same byte for byte wherever it is built. */
-export function fmt(value: Value): string {
+/**
+ * Rounds to `places` decimal places, for a value that needs finer steps than
+ * the tenths a drawing is written in.
+ */
+export function fixed(value: Value, places: number): string {
   if (typeof value === 'string') return value
-  const rounded = Math.round(value * 10) / 10
+  const scale   = 10 ** places
+  const rounded = Math.round(value * scale) / scale
   return Object.is(rounded, -0) ? '0' : String(rounded)
 }
 
+/**
+ * Rounds to a tenth, so a drawing renders the same byte for byte wherever it is
+ * built.
+ */
+export const fmt = (value: Value): string => fixed(value, 1)
+
+export const level = (y: number, from: number, to: number): string => `M${xy([from, y])} H${fmt(to)}`
+
+export const plumb = (x: number, from: number, to: number): string => `M${xy([x, from])} V${fmt(to)}`
+
+export const polygon = (points: readonly Point[]): string => `${trail(points)} Z`
+
 export function range(from: number, to: number, step: number): number[] {
-  const count = Math.floor((to - from) / step + 1e-9) + 1
+  const count = Math.floor((to - from) / step + SAME) + 1
   return Array.from({ length: Math.max(count, 0) }, (_, index) => from + index * step)
 }
 
-/** A run of ticks as one path, since a line apiece is most of a drawing's weight. */
+/**
+ * Builds a document's root, writing `box` as its viewBox beside the SVG
+ * namespace.
+ */
+export const root = (box: Box, attributes: Attributes, children: readonly string[]): string =>
+  el('svg', { ...attributes, viewBox: box.map(fmt).join(' '), xmlns: XMLNS }, children)
+
+/**
+ * Samples a curve every `step` from `from` to `to`, at the height `at` gives
+ * each place. A span `step` does not divide takes `to` as a last, shorter
+ * step, so the curve always reaches the end it was drawn to.
+ */
+export function sampled(from: number, to: number, step: number, at: (x: number) => number): Point[] {
+  const places = range(from, to, step)
+  const short  = to - places.at(-1)! > SAME ? [to] : []
+  return [...places, ...short].map(x => [x, at(x)])
+}
+
+/**
+ * Gives every id a drawing declares, and every reference to one, the suffix
+ * `scope`, so two drawings on one page each fill from their own gradient and
+ * trim to their own paper, since a reference resolves to the first element in
+ * the page that carries its id.
+ */
+export const scoped = (markup: string, scope: string): string =>
+  markup.replaceAll(REFERENCED, (_, lead: string, id: string) => `${lead}${id}-${scope}`)
+
 export function ticks(at: readonly number[], from: number, reach: number, across = true): string {
   return at.map(value => across
-    ? `M${fmt(value)} ${fmt(from)} v${fmt(reach)}`
-    : `M${fmt(from)} ${fmt(value)} h${fmt(reach)}`).join(' ')
+    ? `M${xy([value, from])} v${fmt(reach)}`
+    : `M${xy([from, value])} h${fmt(reach)}`).join(' ')
 }
 
-export function trail(points: readonly Point[]): string {
-  return points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${fmt(x)} ${fmt(y)}`).join(' ')
+export function trail(points: readonly Point[], lead: 'L' | 'M' = 'M'): string {
+  return points.map((point, index) => `${index === 0 ? lead : 'L'}${xy(point)}`).join(' ')
 }
 
-export function words(content: string, attributes: Readonly<Record<string, Value>> = {}): string {
+export function words(content: string, attributes: Attributes = {}): string {
   return el('text', attributes, [escape(content)])
 }
+
+export const xy = ([x, y]: Point): string => `${fmt(x)} ${fmt(y)}`

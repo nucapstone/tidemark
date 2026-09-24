@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { el, escape, fmt, range, ticks, trail, words } from '../../lib/shared/svg.ts'
+import * as svg from '../../lib/shared/svg.ts'
 
 describe('fmt', () => {
   it.each([
@@ -11,34 +11,84 @@ describe('fmt', () => {
     { expected: '-1.2', value: -1.25   },
     { expected: 'keep', value: 'keep'  }
   ])('renders $value as $expected', ({ expected, value }) => {
-    expect(fmt(value)).toBe(expected)
+    expect(svg.fmt(value)).toBe(expected)
   })
 })
 
 describe('escape', () => {
   it('turns every character that would end an attribute into its entity', () => {
-    expect(escape('a"b&c<d>e')).toBe('a&quot;b&amp;c&lt;d&gt;e')
+    expect(svg.escape('a"b&c<d>e')).toBe('a&quot;b&amp;c&lt;d&gt;e')
   })
 })
 
 describe('el', () => {
   it('closes an element on itself where it carries no children', () => {
-    expect(el('path', { d: 'M0 0' })).toBe('<path d="M0 0"/>')
+    expect(svg.el('path', { d: 'M0 0' })).toBe('<path d="M0 0"/>')
   })
 
   it('rounds a numeric attribute and wraps any children it is given', () => {
-    expect(el('g', { x: 1.239 }, ['<path/>'])).toBe('<g x="1.2"><path/></g>')
+    expect(svg.el('g', { x: 1.239 }, ['<path/>'])).toBe('<g x="1.2"><path/></g>')
   })
 
   it('escapes a value that would otherwise end the attribute early', () => {
-    expect(el('circle', { 'aria-label': 'a "quoted" <name>' }))
+    expect(svg.el('circle', { 'aria-label': 'a "quoted" <name>' }))
       .toBe('<circle aria-label="a &quot;quoted&quot; &lt;name&gt;"/>')
+  })
+})
+
+describe('the shapes a drawing is built from', () => {
+  it.each([
+    { built: svg.circle([1, 2], 3, { class: 'dot' }), expected: '<circle class="dot" cx="1" cy="2" r="3"/>' },
+    { built: svg.level(5, 1, 2),                       expected: 'M1 5 H2'                                  },
+    { built: svg.plumb(5, 1, 2),                       expected: 'M5 1 V2'                                  },
+    { built: svg.polygon([[0, 0], [4, 0], [4, 3]]),    expected: 'M0 0 L4 0 L4 3 Z'                         },
+    { built: svg.trail([[0, 1], [2.25, 3]]),           expected: 'M0 1 L2.3 3'                              },
+    { built: svg.trail([[0, 1], [2, 3]], 'L'),         expected: 'L0 1 L2 3'                                },
+    { built: svg.xy([-0.04, 1.25]),                    expected: '0 1.3'                                    }
+  ])('writes $expected', ({ built, expected }) => {
+    expect(built).toBe(expected)
+  })
+
+  it('roots a document over its box, in the SVG namespace', () => {
+    expect(svg.root([0, -1.25, 30, 32], { role: 'img' }, ['<g/>']))
+      .toBe('<svg role="img" viewBox="0 -1.2 30 32" xmlns="http://www.w3.org/2000/svg"><g/></svg>')
+  })
+
+  it('turns a corner with room for an arc and leaves a cramped one sharp', () => {
+    expect(svg.eased([[0, 0], [10, 0], [10, 10]], 4)).toBe('M0 0L6 0Q10 0 10 4L10 10')
+    expect(svg.eased([[0, 0], [2, 0], [2, 2]], 4)).toBe('M0 0L2 0L2 2')
+  })
+})
+
+describe('the measures a drawing is laid out by', () => {
+  it.each([
+    { expected: 0,   value: -1  },
+    { expected: 0.5, value: 0.5 },
+    { expected: 1,   value: 2   }
+  ])('holds $value inside the unit span as $expected', ({ expected, value }) => {
+    expect(svg.clamp(value)).toBe(expected)
+  })
+
+  it('measures the straight distance between two points', () => {
+    expect(svg.distance([0, 0], [3, 4])).toBe(5)
+  })
+
+  it('samples a curve at every step of its span', () => {
+    expect(svg.sampled(0, 4, 2, x => x * 10)).toStrictEqual([[0, 0], [2, 20], [4, 40]])
+  })
+
+  it('ends a curve on the end of its span even where the step does not divide it', () => {
+    expect(svg.sampled(0, 5, 2, x => x * 10)).toStrictEqual([[0, 0], [2, 20], [4, 40], [5, 50]])
+  })
+
+  it('rounds a value to the places it is given, finer than the tenth a drawing takes', () => {
+    expect([svg.fixed(0.456, 2), svg.fmt(0.456)]).toStrictEqual(['0.46', '0.5'])
   })
 })
 
 describe('words', () => {
   it('escapes its content, so a drawing built from prose stays well formed', () => {
-    expect(words('a & b', { x: 0 })).toBe('<text x="0">a &amp; b</text>')
+    expect(svg.words('a & b', { x: 0 })).toBe('<text x="0">a &amp; b</text>')
   })
 })
 
@@ -48,23 +98,28 @@ describe('range', () => {
     { expected: [0],        from: 0, step: 1, to: 0  },
     { expected: [],         from: 5, step: 1, to: 0  }
   ])('walks $from to $to by $step', ({ expected, from, step, to }) => {
-    expect(range(from, to, step)).toStrictEqual(expected)
+    expect(svg.range(from, to, step)).toStrictEqual(expected)
   })
 
   it('reaches its end where the step divides the span, whatever the floating point', () => {
-    expect(range(0, 1, 0.1)).toHaveLength(11)
-  })
-})
-
-describe('trail', () => {
-  it('opens on a move and continues on lines', () => {
-    expect(trail([[0, 1], [2.25, 3]])).toBe('M0 1 L2.3 3')
+    expect(svg.range(0, 1, 0.1)).toHaveLength(11)
   })
 })
 
 describe('ticks', () => {
   it('draws one subpath per value, across or along', () => {
-    expect(ticks([10, 20], 5, 4)).toBe('M10 5 v4 M20 5 v4')
-    expect(ticks([10], 5, 4, false)).toBe('M5 10 h4')
+    expect(svg.ticks([10, 20], 5, 4)).toBe('M10 5 v4 M20 5 v4')
+    expect(svg.ticks([10], 5, 4, false)).toBe('M5 10 h4')
+  })
+})
+
+describe('scoped', () => {
+  it('gives every id and every reference to one the same suffix, and nothing else', () => {
+    const drawn = '<clipPath id="tr-paper"/><g clip-path="url(#tr-paper)"><textPath href="#tr-path"/>'
+                + '<path class="tr-id" fill="url(#tr-cone)"/></g>'
+    expect(svg.scoped(drawn, 'here')).toBe(
+        '<clipPath id="tr-paper-here"/><g clip-path="url(#tr-paper-here)"><textPath href="#tr-path-here"/>'
+      + '<path class="tr-id" fill="url(#tr-cone-here)"/></g>'
+    )
   })
 })

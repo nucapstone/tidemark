@@ -1,146 +1,66 @@
-import { readFileSync }         from 'node:fs'
-import { isVNode }              from 'vue'
-import { describe, expect, vi } from 'vitest'
+// @vitest-environment happy-dom
+import { type VueWrapper, mount } from '@vue/test-utils'
+import { describe, expect }       from 'vitest'
 
-import type { Source }               from '../../lib/shared/paint.ts'
-import { READINGS, StripKey }        from '../../theme/components/strip-key.ts'
-import { test, type Rendered } from '../common/mounting.ts'
+import * as marks             from '../../lib/shared/marks.ts'
+import { tone }               from '../../lib/shared/paint.ts'
+import { CoastMap }           from '../../theme/components/coast-map.ts'
+import { READINGS, StripKey } from '../../theme/components/strip-key.ts'
+import { marksIn }            from '../common/markup.ts'
+import { test }               from '../common/mounting.ts'
 
-/** How long the key waits before it opens, before it swaps, and before it closes. */
-const DWELL = 150
-const GRACE = 240
+/**
+ * Every class the drawn key carries that names a key, which is how two keys
+ * could meet.
+ */
+const keyClasses = (drawn: VueWrapper): Set<string> =>
+  new Set([drawn, ...drawn.findAll('[class]')].flatMap(one => one.classes())
+    .filter(name => name.startsWith('tm-') && name.includes('key')))
 
-/** Drives the key the way Vue would, recording which source it lights as it goes. */
-function mounted(): { draw: () => Rendered, fire: (index: number, name: string) => void, lit: Source[] } {
-  const lit: Source[] = []
-  const setup = StripKey.setup as unknown as
-    (props: { lit: (name: Source | null) => void }, context: unknown) => () => Rendered
-  const render   = setup({ lit: name => lit.push(name as Source) }, {})
-  const controls = (): Rendered[] => (render().children[0] as Rendered).children as Rendered[]
-  return {
-    draw : render,
-    fire : (index, name) => { (controls()[index]!.props[name] as () => void)() },
-    lit
-  }
-}
-
-const said = (drawn: Rendered): Rendered[] => (drawn.children[1] as Rendered).children as Rendered[]
-
-const open = (drawn: Rendered): Rendered[] =>
-  said(drawn).filter(node => isVNode(node) && node.props?.['data-open'] === 'true')
+const rack = (): VueWrapper => mount({ render: StripKey })
 
 describe('the key', () => {
-  test('names one control per mark the strip carries', () => {
-    expect(READINGS).toHaveLength(3)
-    expect((mounted().draw().children[0] as Rendered).children).toHaveLength(READINGS.length)
+  test('names one entry per mark the drawing carries', () => {
+    expect(rack().findAll('.tm-key')).toHaveLength(READINGS.length)
   })
 
   test.each(READINGS)('says what the $name records in a full sentence', reading => {
-    expect(reading.says.trim().endsWith('.')).toBe(true)
-    expect(reading.says).not.toMatch(/—|[a-z]; [a-z]/u)
+    expect(reading.says).toBeHouseSentence()
   })
 
-  test('writes nothing until a reader reaches for a mark', () => {
-    expect(open(mounted().draw())).toHaveLength(0)
+  // A swatch is its own document, where a gradient reference resolves against nothing.
+  test.each(READINGS)('draws the $name swatch from the marks the recorder declares', reading => {
+    const drawn = marks.key(reading.mark)
+    expect(drawn.startsWith('<svg ')).toBe(true)
+    expect([...marksIn(drawn)].some(mark => mark.startsWith('tr-'))).toBe(true)
+    expect(drawn).not.toContain('url(#')
   })
 
-  test('waits a beat before it opens, so a pointer crossing the row opens nothing', () => {
-    const { draw, fire } = mounted()
-    fire(0, 'onPointerenter')
-    expect(open(draw())).toHaveLength(0)
-    vi.advanceTimersByTime(DWELL)
-    expect(open(draw())).toHaveLength(1)
+  test('states every entry at rest, without a control to open one', () => {
+    const key = rack()
+    expect(key.findAll('button, [tabindex]')).toHaveLength(0)
+    for (const reading of READINGS) expect(key.text()).toContain(reading.name)
   })
 
-  test('opens at once for a reader who tabs onto it', () => {
-    const { draw, fire } = mounted()
-    fire(1, 'onFocus')
-    vi.advanceTimersByTime(1)
-    expect(open(draw())).toHaveLength(1)
+  test('sets the letter beside the three lengths and leaves the other two without one', () => {
+    expect(READINGS.filter(reading => reading.letter).map(reading => reading.letter))
+      .toStrictEqual(['h', 'd', 'z'])
   })
 
-  test('writes one sentence at a time, so two never share the line', () => {
-    const { draw, fire } = mounted()
-    fire(0, 'onFocus')
-    vi.advanceTimersByTime(1)
-    fire(2, 'onPointerenter')
-    vi.advanceTimersByTime(DWELL)
-    expect(open(draw())).toHaveLength(1)
-    expect(open(draw())[0]!.children).toBe(READINGS[2]!.says)
-  })
-
-  test('lights the mark it is writing about, and sets the drawing back when it closes', () => {
-    const { fire, lit } = mounted()
-    fire(1, 'onPointerenter')
-    vi.advanceTimersByTime(DWELL)
-    fire(1, 'onPointerleave')
-    vi.advanceTimersByTime(GRACE)
-    expect(lit).toStrictEqual(['satellite', null])
-  })
-
-})
-
-describe('lighting a source', () => {
-  // Lighting the source already lit would rewrite the sentence a reader is partway through.
-  test('does nothing when a reader reaches again for the source it already shows', () => {
-    const { fire, lit } = mounted()
-    fire(0, 'onClick')
-    fire(0, 'onClick')
-    expect(lit).toStrictEqual([READINGS[0]!.name])
+  test('paints each letter in its length’s hue, under the drawings’ own slots', () => {
+    const key = rack()
+    expect(key.classes()).toContain('tr')
+    expect(key.findAll('.tm-key-letter').map(letter => letter.classes()))
+      .toStrictEqual((['h', 'd', 'z'] as const).map(letter => ['tm-key-letter', tone(letter)]))
   })
 })
-
-describe('the sentence it writes', () => {
-  test('closes on a blur, since a reader tabbing away has left the row', () => {
-    const { draw, fire } = mounted()
-    fire(0, 'onFocus')
-    vi.advanceTimersByTime(1)
-    fire(0, 'onBlur')
-    vi.advanceTimersByTime(GRACE)
-    expect(open(draw())).toHaveLength(0)
-  })
-
-  test('opens at once for a reader who clicks, rather than making them wait', () => {
-    const { draw, fire } = mounted()
-    fire(2, 'onClick')
-    expect(open(draw())).toHaveLength(1)
-  })
-
-  test('marks only the control whose sentence is being written', () => {
-    const { draw, fire } = mounted()
-    fire(1, 'onClick')
-    const marked = ((draw().children[0] as Rendered).children as Rendered[])
-      .map(node => node.props['data-open'])
-    expect(marked).toStrictEqual(['false', 'true', 'false'])
-  })
-
-  test('blinks the nib while the pen is writing and stops once it has finished', () => {
-    const { draw, fire } = mounted()
-    fire(0, 'onClick')
-    expect((draw().children[1] as Rendered).props['data-writing']).toBe('true')
-    vi.advanceTimersByTime(READINGS[0]!.says.length * 20 + 500)
-    expect((draw().children[1] as Rendered).props['data-writing']).toBe('false')
-  })
-
-  test('paces each sentence by its own length, so the pen writes at one speed', () => {
-    const paced = said(mounted().draw())
-      .slice(0, READINGS.length)
-      .map(node => String((node.props?.style as Record<string, string> | undefined)?.['--tm-write']))
-    expect(paced).toStrictEqual(READINGS.map(reading => `${reading.says.length * 17}ms`))
-  })
-})
-
-/** Every key class one component names, which two components must never share. */
-const keyClasses = (from: string): Set<string> =>
-  new Set([...readFileSync(new URL(from, import.meta.url), 'utf8').matchAll(/tm-[a-z-]*key[a-z-]*/gu)]
-    .map(([found]) => found))
 
 describe('the classes the two keys carry', () => {
-  // A class both keys named would style each other's rows, which reads on the page as one
-  // key's sentences stacked on top of one another.
-  test('keeps the chart\u2019s key off every class the strip\u2019s key already owns', () => {
-    const strip = keyClasses('../../theme/components/strip-key.ts')
-    const chart = keyClasses('../../theme/components/coast-map.ts')
+  // A class both keys named would style each other's rows, stacking one key's words on the other's.
+  test('keeps the chart’s key off every class the strip’s key already owns', () => {
+    const strip = keyClasses(rack())
+    const chart = keyClasses(mount(CoastMap))
+    expect([strip.has('tm-key-name'), chart.has('tm-chart-key-name')]).toStrictEqual([true, true])
     expect([...chart].filter(one => strip.has(one))).toStrictEqual([])
   })
 })

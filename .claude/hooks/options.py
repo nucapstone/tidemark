@@ -1,13 +1,15 @@
 """
-Reads a POSIX argument vector, telling an option from an operand and a
-short cluster from a long flag, for the git rules in `hooks.git`, the write
-detection in `hooks.writes`, and the parser in `hooks.shell`.
+Reads a POSIX argument vector, telling the program a command runs from
+the path naming it, an option from an operand, and a short cluster from
+a long flag, for the git rules in `hooks.git`, the write detection in
+`hooks.writes`, and the parser in `hooks.shell`.
 
 Nothing here depends on git, on tree-sitter, or on this project, so each
 function reads an arbitrary command line and nothing more.
 """
 
 from collections.abc import Collection, Sequence
+from pathlib         import PurePosixPath
 
 
 def flagged(args: Sequence[str], letter: str) -> int | None:
@@ -32,6 +34,15 @@ def operands(args: Sequence[str], valued: Collection[str] = ()) -> Sequence[str]
             return args[index + 1 :]
         index += 2 if args[index] in valued else 1
     return args[index:]
+
+
+def program(word: str) -> str:
+    """
+    Names the program `word` runs as a command by its last path component,
+    dropping the `.exe` suffix WSL requires on a Windows program, so
+    `/usr/bin/git` and `git.exe` both name `git`.
+    """
+    return PurePosixPath(word).name.removesuffix(".exe")
 
 
 def setting(arg: str) -> bool:

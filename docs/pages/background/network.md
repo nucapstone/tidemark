@@ -23,7 +23,7 @@ NOAA's [National Water Level Observation Network](https://oceanservice.noaa.gov/
 | An NWLON station | *Long-term sea level trends and tidal datums* | $75,000 to more than $1,000,000 | $25,000 to $50,000 |
 | A low-cost gauge | *Flood monitoring, forecasting, and local flood thresholds* | A sensor costing hundreds of dollars, beside the siting, the survey, and the staff time around it | For a Hohonu gauge, a subscription under which the maker replaces or upgrades a failing sensor |
 
-The saving has a price the network's own team states plainly, in that a low-cost record cannot measure long-term sea level change and may not be reliable enough for a high-consequence operational use. Every reading the network publishes also goes through the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests, which flag a value that falls out of range, spikes, changes too fast, or sits flat, and the network publishes those flags beside the reading rather than dropping what they catch. [Inside the Station Catalog](../sources/stations.md) describes how the project reads those gauges.
+The saving has a price the network's own team states plainly, in that a low-cost record cannot measure long-term sea level change and may not be reliable enough for a high-consequence operational use. The network runs the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests, which flag a value that falls out of range, spikes, changes too fast, or sits flat, and every gauge but the one at Scarborough publishes those flags beside the reading on the NERACOOS ERDDAP rather than dropping what they catch. [Inside the Station Catalog](../sources/stations.md) describes how the project reads those gauges.
 
 ## Distance and Survey
 
@@ -45,12 +45,12 @@ The two sources do not always agree. At Bath, which sits on a tidal river, the o
 
 ## The Height From Orbit
 
-The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite measures the height of the water surface from orbit, against a reference of its own that has to be brought onto NAVD 88 before anything is compared. Where one of its passes crosses a gauge, the satellite's height for that patch of water and the gauge's distance down to it describe one surface at one moment, so the two added together point at the sensor's elevation.
+The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite measures the height of the water surface from orbit, against a reference of its own that has to be brought onto NAVD 88 before anything is compared. Where one of its passes crosses a gauge, the satellite's height for that patch of water and the gauge's distance down to it describe one surface at one moment once the two are matched in time and place, so the two added together point at the sensor's elevation.
 
-![A satellite above a stretch of water and a sensor on a post, with the water’s height and the sensor’s reading stacked beside the dashed height the two of them add up to.](../figures/measurement_sum.svg)
+![A satellite above a stretch of water and a sensor on a dock, with the water’s height and the sensor’s reading stacked beside the dashed height the two of them add up to.](../figures/measurement_sum.svg)
 
 The drawing above stacks those two lengths against the height they add up to, marking the water’s height above the datum `h`, the gauge’s distance down to the surface `d`, and the sensor’s elevation `z`, so that `h` and `d` together give `z`. `mise figures` writes the drawing from the module that draws it.
 
-A single pass is noisy. Whether enough passes settle on an answer inside the survey's five centimeters is the question this project exists to test, and nothing on this site claims an answer yet. The [front page](../index.md) sets out the question in brief, and the [Sources](../sources/index.md) section follows each input back to the service that publishes it.
+A single pass is noisy, and a pass that also crosses an [anchor](../sources/coverage.md#anchors-and-targets), a NOAA reference station or a USGS gauge whose elevation an agency has already established, shows how far that pass's own height is off. Whether enough passes, each checked against the anchors it crosses, settle on an answer inside the survey's five centimeters is the question this project exists to test, and nothing on this site claims an answer yet. The [front page](../index.md) sets out the question in brief, and the [Sources](../sources/index.md) section follows each input back to the service that publishes it.
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>

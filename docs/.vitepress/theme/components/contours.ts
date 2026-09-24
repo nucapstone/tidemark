@@ -1,15 +1,34 @@
-import { type VNode, defineComponent, h, onMounted, onUnmounted, ref } from 'vue'
+import { type VNode, defineComponent, h, ref } from 'vue'
 
 import * as contours from '../../lib/shared/contours.ts'
+import * as schemas  from '../../lib/shared/schemas.ts'
+import { useDriven } from '../motion.ts'
 
-/** One contour as the backdrop draws it, in the tone its own depth carries. */
+/**
+ * What writes the water onto the lines already on the drawing each time it
+ * moves.
+ *
+ * Args:
+ *   face: The drawing the lines were rendered into.
+ */
+const drawing = (face: Element): ((travel: number, roll: number) => void) => {
+  const lines = [...face.children]
+  return (travel, roll) =>
+    contours.contoursAt(travel, roll).forEach((d, index) => lines[index]?.setAttribute('d', d))
+}
+
+/**
+ * One contour's path. The shallowest takes the scheme's brand blue, which the
+ * dark ground lifts a step, so it stands out from the paler lines beneath it in
+ * both schemes.
+ */
 const line = (d: string, index: number): VNode => {
   const ink = contours.inkAt(index)
   return h('path', {
-    d,
+    d                : d,
     fill             : 'none',
     opacity          : ink.opacity.toFixed(3),
-    stroke           : index === 0 ? 'var(--tm-toronto)' : 'var(--tm-toronto-pale)',
+    stroke           : index === 0 ? 'var(--vp-c-brand-1)' : 'var(--tm-toronto-pale)',
     'stroke-linecap' : 'round',
     'stroke-width'   : ink.width
   })
@@ -21,27 +40,18 @@ const line = (d: string, index: number): VNode => {
  * resting state, so the drawing is there before anything moves.
  */
 export const Contours = defineComponent({
-  name : 'Contours',
+  name: 'Contours',
 
   setup() {
-    const travel = ref(0)
-    const roll   = ref(0)
-
-    onMounted(() => {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-      const drive = contours.driving(window, (next, turn) => {
-        travel.value = next
-        roll.value = turn
-      })
-      drive.start()
-      onUnmounted(drive.stop)
-    })
+    const face = ref<Element>()
+    useDriven(() => face.value && contours.driving(window, drawing(face.value)))
 
     return (): VNode => h('div', { 'aria-hidden': 'true', class: 'tm-depths' }, [
       h('svg', {
         preserveAspectRatio : 'none',
-        viewBox             : `0 0 ${contours.DEPTHS.span} ${contours.DEPTHS.height}`
-      }, contours.contoursAt(travel.value, roll.value).map(line))
+        ref                 : face,
+        viewBox             : `0 0 ${schemas.DEPTHS.span} ${schemas.DEPTHS.height}`
+      }, contours.contoursAt(0, 0).map(line))
     ])
   }
 })

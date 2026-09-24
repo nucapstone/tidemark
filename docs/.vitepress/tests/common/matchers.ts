@@ -1,0 +1,22 @@
+import { expect } from 'vitest'
+
+const SPLICED = /—|[a-z]; [a-z]/u
+
+declare module 'vitest' {
+  interface Matchers<R extends void | Promise<void> = void | Promise<void>, T = unknown> {
+    /**
+     * Holds a string to one sentence of published prose, closing on a period
+     * and joining its clauses with a word rather than a dash or a semicolon.
+     */
+    toBeHouseSentence: () => R
+  }
+}
+
+expect.extend({
+  toBeHouseSentence(received: string) {
+    return {
+      message : () => `expected ${received} ${this.isNot ? 'not ' : ''}to be one sentence of house prose`,
+      pass    : received.trim().endsWith('.') && !SPLICED.test(received)
+    }
+  }
+})
