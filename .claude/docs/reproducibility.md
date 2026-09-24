@@ -28,8 +28,8 @@ tidemark/
 ├── data/               Fetched and stakeholder-provided inputs and the record of each
 │                       run, gitignored past its .gitkeep
 ├── docs/               The site, meaning the pages under pages/ with the committed
-│                       drawings under pages/figures/, the badge and logo assets, and the
-│                       site's own tooling
+│                       drawings under pages/figures/, the annotated bibliography, the
+│                       badge and logo assets, and the site's own tooling
 ├── src/tidemark/       The namespace package, one subpackage per pipeline stage as each lands
 └── tests/              The suite, its conftest and common/ helpers, and its fixtures/
 ```

@@ -13,7 +13,7 @@ The repository's `docs/` folder is the public-facing site, and the class guidanc
 | `docs/pages/reference/records.md` | What each service's response carries, one table per record, written by `docs:render` from the record's own attribute docstrings |
 | `docs/pages/reproduce/clone.md` | The path from a clone to a machine ready to fetch, covering the install, the login, where each fetch writes, and the table of `mise doctor project` checks, which `docs:render` writes from the `[doctor.checks]` tables of `.mise/config.toml` |
 | `docs/pages/reproduce/gates.md` | What a change passes before it reaches `main`, meaning the one gate every row reports through, the declarations the audit reads against each other, and the totals each run publishes rather than claims |
-| `docs/references.bib` | One BibTeX entry per study read in full that can guide the method, its `annote` explaining what the study did, how similar it is to this project, and how much it can guide the method, and its `priority` marking how strongly it should shape the method, from JabRef's `prio1` for high to `prio3` for low |
+| `docs/references.bib` | One BibTeX entry per study read in full that can guide the method, carrying the `annote` and the `priority` that `.github/CONTRIBUTING.md` → Citing a Study sets out |
 | `docs/.vitepress/` | `config.ts`, the pure modules under `lib/` that the configuration and the theme read, the theme under `theme/`, the suite under `tests/`, and the configuration each of the site's tools reads, so `docs/` itself holds the pages' folder, the assets, and the three files Bun reads from the directory it runs in (*`package.json`, `bun.lock`, `bunfig.toml`*) |
 | `docs/assets/` | The logo, the wordmark, and the badge glyphs the README embeds, each reached from a page by a relative path that climbs out of `docs/pages/` (*`../assets/title.svg` from the front page*) |
 | `docs/public/` | `favicon.svg` beside the generated `coverage.json`, which VitePress copies to the root of the deployment under their original names, and which the configuration names through `vite.publicDir`, since VitePress otherwise looks for the folder inside `srcDir` |
@@ -135,12 +135,7 @@ No formatter reads the sheets under `theme/styles/` either, so their form is kep
 
 ## Citing a Study
 
-A claim resting on published research cites the study with a Markdown footnote, which GitHub renders in a file view, an issue, and a pull request. VitePress renders one with no plugin of its own, so a citation needs no framework. `.github/CONTRIBUTING.md` → Citing a Study owns the form and the steps for adding a study.
-
-- The footnote is named for the study's BibTeX key in `docs/references.bib`, so an issue, a pull request, and a page cite one study under one key, and the key never shows on the rendered page, since GitHub and VitePress both number footnotes from each one's first reference
-- A study enters `docs/references.bib` only once it has been read in full and can guide the method, and a study that was set aside or never read is documented nowhere in the repository
-- The DOI in a footnote definition sits inside angle brackets (*`<https://doi.org/…>`*), which GitHub and VitePress both turn into a link, as each does for a bare URL, leaving the angle form the one spelling that reads as a deliberate address rather than as stray text
-- A paper's PDF stays in the parent-level `docs/papers/` under its key and never enters the repository
+A claim resting on published research cites the study with a Markdown footnote, which GitHub renders in a file view, an issue, and a pull request. VitePress renders one with no plugin of its own, so a citation needs no framework. `.github/CONTRIBUTING.md` → Citing a Study owns the form and the steps for adding a study. A study read and set aside, or never read, is documented nowhere here, and a paper's PDF stays in the parent-level `docs/papers/` under its key rather than in the repository.
 
 ## Structure Before Labels
 

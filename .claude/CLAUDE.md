@@ -135,7 +135,7 @@ The rules that bind both audiences are the anthropomorphism ban, the made-up-ver
 
 ### Citing a Study
 
-Every claim resting on published research cites the study with a Markdown footnote named for its key in the repository's `docs/references.bib`, the definition rendering the full citation and its DOI. The rule covers the pages under the repository's `docs/`, the README, issue specs, PR bodies, and comments. `docs/references.bib` holds only the studies read in full that can guide the method, each with an `annote` explaining what it did, how similar it is to this project, and how much it can guide the method, and a `priority` from JabRef's `prio1` for high to `prio3` for low. `.github/CONTRIBUTING.md` → Citing a Study sets out the form, and `.claude/docs/docs-site.md` → Citing a Study holds the rules an agent adds.
+Every claim resting on published research cites the study with a Markdown footnote named for its key in the repository's `docs/references.bib`, the definition rendering the full citation and its DOI. The rule covers the pages under the repository's `docs/`, the README, issue specs, PR bodies, and comments. That file holds only the studies read in full that can guide the method, and `.github/CONTRIBUTING.md` → Citing a Study sets out the citation's form and the fields an entry carries, whereas `.claude/docs/docs-site.md` → Citing a Study holds the rules an agent adds.
 
 ---
 
@@ -398,6 +398,7 @@ Each worktree is the repository:
 │   │   │                         clone to a machine ready to fetch
 │   │   └── figures/              The committed drawings the pages embed, each written by mise
 │   │                             figures and pinned by a snapshot
+│   ├── references.bib            The studies the method draws on, each annotated and prioritized
 │   ├── package.json              The site's dependencies, each pinned to an exact version
 │   ├── bun.lock                  Locked resolution of the site's dependencies
 │   ├── bunfig.toml               Pins bun to exact installs that run no install script, and routes
