@@ -76,8 +76,7 @@ from hooks.shell import argv, captures, stripped
 LOCKED = {"--frozen-lockfile", "--lockfile-only"}
 
 
-type Hex = Annotated[str, Field(pattern=r"^[0-9a-f]{6}$")]
-
+type Hex    = Annotated[str, Field(pattern=r"^[0-9a-f]{6}$")]
 type Needed = Annotated[list[str], BeforeValidator(always_iterable)]
 
 

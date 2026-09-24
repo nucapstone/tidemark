@@ -22,8 +22,14 @@ class Request(BaseModel, extra="forbid", frozen=True, strict=True):
     declaring a subclass that names its own fields.
 
     The record is strict, so a field typed as a list or a tuple refuses a
-    `set` rather than converting it into a list in the set's own order, and
-    a list of names is typed `list[str]` and filled with `sorted(...)`.
+    `set` rather than converting it into a list in the set's own order. Two
+    shapes still reach that order, and each has a form that closes it:
+
+    - A list made from a set, which a field typed as `Names` from
+      `tidemark.pipeline.config` refuses, accepting only the sorted list
+      `sorted(...)` returns
+    - A set inside a plain `BaseModel` nested in the request, which a
+      nested record avoids by subclassing `Request` too
     """
 
 
