@@ -16,7 +16,7 @@ jobs:
   cut:
     name            : 🌊 Draft
     permissions     : { contents: write }
-    runs-on         : &ubuntu ubuntu-latest
+    runs-on         : &ubuntu ubuntu-26.04
     timeout-minutes : &timeout 15
 
     outputs:

@@ -12,6 +12,8 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 | `🌊 Pages` (*`pages.yml`*) | A push to `main`, and `workflow_dispatch` | *A `🌊 Build` job that runs the suite under coverage, writes the total into `docs/public/`, and renders the site with VitePress, a `🌊 Pages` job that deploys the result, then the `⚓ All Clear` gate* |
 | `🌊 Warm` (*`warm.yml`*) | A push to `main` touching the composite action, the workflow itself, the mise pins and their lockfile, or `docs/bun.lock`, which are the files a cache key is built from, and `workflow_dispatch` | *A `🦪 Sweep` job that installs every tool and the site's packages so the full tool archive and Bun's cache are saved, a `🎒 Package Kit` and a `🎒 Site Kit` job that each install one tool subset and save its archive, a `🧹 Prune` job that holds `actions: write` and deletes the replaced entries, then the `⚓ All Clear` gate that renders the step summary* |
 
+Every job names its runner image by release, `ubuntu-26.04`, rather than by the `ubuntu-latest` label, which GitHub moves onto a newer image on its own schedule. `ubuntu-26.04` is also the release whose own `python3` is the 3.14 the project pins, which `cut.py` and `prune.py` run on.
+
 The CI rows, each a `mise run` of one task:
 
 | **Row** | **Task** | **Local Alias** | **Fails When** |
@@ -46,6 +48,7 @@ The CI rows, each a `mise run` of one task:
 - The hatchling build requirement is not an exact pin
 - The Jinja version the summary task declares diverges from the one `uv.lock` resolves
 - An action is pinned to two different commits in two homes
+- Two jobs name different runner images
 - The label registry and `release.yml` disagree in either direction, or a registry label sits in more than one category
 - The registry carries a key beside its rows, a row leaves out its name, description, or color, a row carries a further key, or a color is not six lowercase hex digits
 - Two labels share a name or a color

@@ -90,7 +90,7 @@ target-version = "3.14"
 first-party = ["drafts", "hooks", "tidemark"]
 
 [tool.pytest]
-addopts        = [
+addopts                  = [
     "--disable-socket",
     "--import-mode=importlib",
     "-m",
@@ -98,20 +98,21 @@ addopts        = [
     "-ra",
     "--snapshot-dirname=fixtures"
 ]
-cache_dir      = ".cache/pytest"
-filterwarnings = [
+cache_dir                = ".cache/pytest"
+empty_parameter_set_mark = "fail_at_collect"
+filterwarnings           = [
     "error",
     "ignore:datetime.datetime.utcnow:DeprecationWarning:hamilton.io.utils"
 ]
-markers        = [
+markers                  = [
     "network: reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API, so the default run deselects it and a selected run lets it open a connection",
     "slow: runs longer than a few seconds, so a fast local run deselects it"
 ]
-norecursedirs  = ["common", "fixtures"]
-python_files   = ["*.py"]
-pythonpath     = [".claude", "tests"]
-strict         = true
-testpaths      = ["tests"]
+norecursedirs            = ["common", "fixtures"]
+python_files             = ["*.py"]
+pythonpath               = [".claude", "tests"]
+strict                   = true
+testpaths                = ["tests"]
 
 [tool.uv]
 build-constraint-dependencies = [

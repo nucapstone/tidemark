@@ -458,6 +458,9 @@ def parity() -> Iterator[str]:
     The `Documentation` address is compared with `Homepage` as well, both
     naming one address, which the site reads out of the manifest rather
     than restating.
+
+    The runner image each job names is compared with the first job's across
+    every workflow.
     """
     manifest = from_toml(read("pyproject.toml"))
     settings = manifest["tool"]["uv"]
@@ -580,7 +583,8 @@ def parity() -> Iterator[str]:
             settings["required-version"],
             f"=={tools['uv']}"
         ),
-        *action_pins()
+        *action_pins(),
+        *runners()
     ]
 
     yield from pinned(manifest, settings, site)
@@ -718,6 +722,19 @@ def rows() -> Iterator[str]:
             (swept - ran, "repo:ci depends on tasks no row runs")
         ]
     )
+
+
+def runners() -> list[tuple[str, str, str]]:
+    """
+    Returns one parity pair per job after the first across every workflow,
+    comparing the runner image each job names with the first job's.
+    """
+    (first, image), *rest = [
+        (f"{path} {name}", job["runs-on"])
+        for path, jobs in workflows().items()
+        for name, job in jobs.items()
+    ]
+    return [(f"runs-on in {first} ↔ {home}", image, repeat) for home, repeat in rest]
 
 
 def saves(job: dict) -> bool:

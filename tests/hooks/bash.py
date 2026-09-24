@@ -253,6 +253,31 @@ DENIALS = [
         id = "push-force-after-attr-source"
     ),
     param('"git" push --force', ROOT, "push", id="push-force-quoted-git"),
+    param("git.exe push --force", ROOT, "push", id="push-force-through-git-exe"),
+    param(
+        "/usr/bin/env git push --force",
+        ROOT,
+        "push",
+        id = "push-force-under-env-by-path"
+    ),
+    param(
+        "/opt/homebrew/bin/mise x -- git push origin main",
+        ROOT,
+        "push",
+        id = "push-main-through-mise-by-path"
+    ),
+    param(
+        "/usr/local/bin/uv run git push --force",
+        ROOT,
+        "push",
+        id = "push-force-through-uv-by-path"
+    ),
+    param(
+        "/bin/bash -c 'git stash pop'",
+        ROOT,
+        "stash",
+        id = "stash-pop-in-bash-by-path"
+    ),
     param("git push --force", SCRATCH, "push", id="push-force-in-scratch-clone"),
     param(
         "git push origin HEAD:refs/heads/main",
@@ -371,6 +396,12 @@ DENIALS = [
         ROOT,
         "notebook",
         id = "notebook-copied-to-dot"
+    ),
+    param(
+        f"/bin/cp {SCRATCH}/draft.ipynb .",
+        ROOT,
+        "notebook",
+        id = "notebook-copied-by-path"
     ),
     param(
         "python3 <<< \"open('x.ipynb', 'w')\"",

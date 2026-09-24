@@ -352,6 +352,14 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             id = "parity-action-pin"
         ),
         param(
+            "parity",
+            ".github/workflows/site.yml",
+            r"ubuntu-26\.04",
+            "ubuntu-24.04",
+            "runs-on in .github/workflows/ci.yml",
+            id = "parity-runner-image"
+        ),
+        param(
             "provisions",
             ".github/workflows/pages.yml",
             r"with : \{ caches: bun \}",

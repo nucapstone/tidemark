@@ -330,7 +330,8 @@ Each worktree is the repository:
 │                                 the manifest's
 ├── LICENSE.md                    The MIT License text, which the manifest and the citation name as
 │                                 MIT
-├── .gitattributes                Marks each lockfile generated so a diff collapses it
+├── .gitattributes                Checks every text file out with LF line endings on every platform,
+│                                 and marks each lockfile generated so a diff collapses it
 ├── .gitignore                    Every cache, .venv, data/ past .gitkeep, and a !.claude/ negation
 ├── .claude/
 │   ├── CLAUDE.md                 You are here, loaded into every session as the project
@@ -501,13 +502,13 @@ Tests live under `tests/` and run through `pytest`, with the strategy, the fixtu
 
 | **Piece** | **Where** | **What It Does** |
 |---|---|---|
-| `[tool.pytest]` | `pyproject.toml` | `strict`, which pytest 9 expands to `strict_config`, `strict_markers`, `strict_xfail`, and `strict_parametrization_ids`, then `-ra`, warnings promoted to errors, the socket closed through `--disable-socket`, the registered `network` and `slow` marks with `network` deselected by default, syrupy's snapshot directory set to `fixtures`, `pythonpath` naming `.claude` so `hooks` imports without being installed, and the cache under `.cache/pytest` |
+| `[tool.pytest]` | `pyproject.toml` | `strict`, which pytest 9 expands to `strict_config`, `strict_markers`, `strict_xfail`, and `strict_parametrization_ids`, an empty parametrization failing collection, then `-ra`, warnings promoted to errors, the socket closed through `--disable-socket`, the registered `network` and `slow` marks with `network` deselected by default, syrupy's snapshot directory set to `fixtures`, `pythonpath` naming `.claude` so `hooks` imports without being installed, and the cache under `.cache/pytest` |
 | `conftest.py` | `tests/` | The Hypothesis profiles, the `data` and autouse `environment` fixtures, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, `load_task`, and the `snapshot` extension, each detailed at `.claude/docs/testing.md` |
 | `parametrize` | Every test module | Replaces a `for x in [...]` loop so a failure names the input that broke |
 | `syrupy` | `<package>/fixtures/<module>/` | Snapshots the CLI help text and the `gh` commands each draft path runs as plain files, so a change to the interface or to what a task sends GitHub is reviewed as a diff |
 | `hypothesis` | Property tests | Pins an invariant over generated inputs, its built-in `ci` and `default` profiles tuned ahead of the pipeline graph's pandera strategies |
 | `pytest-randomly` | Every run | Shuffles the order and seeds the generators, so an order-dependent test fails early |
-| Task tests | `tests/tasks/audit.py`, `cut.py`, `prune.py`, `render.py`, `summarize.py`, and `workspace.py` | One case per audit check proving it can still fail, which of the create, refresh, and deny paths the draft cut takes, which cache entries a prune supersedes, each region the render rewrites beside the drift it reports, each gate's verdict, and what the workspace link puts above the worktrees, with `pytest-subprocess` answering every `gh` command the cut and the prune run, since coverage leaves `.mise/tasks/` out and the `🌊 CI` rows run only `lock:check`, `repo:audit`, `py:check`, and `py:coverage` |
+| Task tests | `tests/tasks/audit.py`, `cut.py`, `doctor.py`, `prune.py`, `render.py`, `shells.py`, `summarize.py`, and `workspace.py` | One case per audit check proving it can still fail, which of the create, refresh, and deny paths the draft cut takes, that each doctor check running `uv run` fails a clone without a `.venv` and leaves none behind, which cache entries a prune supersedes, each region the render rewrites beside the drift it reports, that an inline task spanning more than one line opens on a shebang, each gate's verdict, and what the workspace link puts above the worktrees, with `pytest-subprocess` answering every `gh` command the cut and the prune run, since coverage leaves `.mise/tasks/` out and the `🌊 CI` rows run only `lock:check`, `repo:audit`, `py:check`, and `py:coverage` |
 
 A change carries its tests in the same commit as the code, and a test pins behavior a reader can check against the data (*a datum transform round-trips, a pass matched to the right gauge, a fetch that caches under the expected path*) rather than a line count.
 

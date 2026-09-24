@@ -15,7 +15,8 @@ tidemark/
 │   │                   pull request templates a teammate filing in the browser starts from
 │   ├── README.md       About, aims, quickstart, development, the site's sections, attribution
 │   └── CONTRIBUTING.md The path a change takes from issue to weekly release
-├── .gitattributes      Marks each lockfile generated so a diff collapses it
+├── .gitattributes      Checks every text file out with LF line endings, and marks
+│                       each lockfile generated so a diff collapses it
 ├── .mise/              Tool pins, the cache environment, the doctor checks, and the hook
 │                       routing task and the workspace linking task in config.toml, the
 │                       lockfile, and the task tree under tasks/
