@@ -110,13 +110,25 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     at empty directories the test owns, so a tool that falls back to `~`
     finds none of the developer's files there and no test reads or writes
     the advisory ledger a real session keeps.
+
+    mise reads a configuration file out of every directory above the one it
+    runs in, as well as the file at `HOME`. Moving `HOME` therefore leaves
+    the developer's own configuration sitting above the checkout as an
+    ordinary ancestor rather than as the global file, and mise stops on it
+    as one it has never been told to trust. The two `MISE_` variables name
+    that file as one to skip and this checkout as one to trust, so a test
+    can read the task listing.
     """
     for name in CLEARED:
         monkeypatch.delenv(name, raising=False)
 
+    settled = Path.home() / ".config" / "mise" / "config.toml"
+
     # `mktemp` puts the directory beside `tmp_path`, which stays empty for the test.
     monkeypatch.setenv("HOOKS_STATE_DIR", str(tmp_path_factory.mktemp("ledger")))
     monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
+    monkeypatch.setenv("MISE_IGNORED_CONFIG_PATHS", str(settled))
+    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(Path(__file__).parent.parent))
     monkeypatch.setenv("TERM", "dumb")
 
 

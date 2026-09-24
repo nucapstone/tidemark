@@ -10,7 +10,7 @@ Every subcommand runs through `uv run`, which builds the environment from `uv.lo
 uv run tidemark catalog
 ```
 
-The subcommands that reach a service or clear what a fetch wrote also have a [mise](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them, whereas `tidemark cache` and `tidemark run` take no task and run through `uv run` as above.
+The subcommands that reach a service or clear what a fetch wrote also have a [`mise`](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them, whereas `tidemark cache` and `tidemark run` take no task and run through `uv run` as above.
 
 `--help` and `--version` describe the interface without running any of it.
 
@@ -22,11 +22,11 @@ The subcommands that reach a service or clear what a fetch wrote also have a [mi
 
 ## Every Subcommand
 
-The block below is rendered from the summary and the parameter descriptions in each subcommand's docstring by [cyclopts](https://cyclopts.readthedocs.io/), the library the command is built on, so a reworded parameter reaches this page through `mise run docs:render`.
+The block below is rendered from the summary and the parameter descriptions in each subcommand's docstring by [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, so a reworded parameter reaches this page through `mise run docs:render`.
 
 <!-- tidemark-commands -->
 
-### tidemark
+### `tidemark`
 
 ```console
 tidemark COMMAND
@@ -42,7 +42,7 @@ Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surfac
 * [`login`](#tidemark-login): Logs in to NASA Earthdata, or names the source that already supplies a login.
 * [`run`](#tidemark-run): Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again.
 
-#### tidemark cache
+#### `tidemark cache`
 
 ```console
 tidemark cache [OPTIONS]
@@ -54,7 +54,7 @@ Lists the file under `.cache/hamilton/` holding each step's kept result, and the
 
 * `--verbose`: Print the records the analysis steps write to standard error. *[default: False]*
 
-#### tidemark catalog
+#### `tidemark catalog`
 
 ```console
 tidemark catalog [OPTIONS]
@@ -72,7 +72,7 @@ from the services, such as a gauge's sensor type.
     every station the live answer adds, drops, or changes, and
     exits 1 where anything differs. *[default: False]*
 
-#### tidemark clean
+#### `tidemark clean`
 
 ```console
 tidemark clean
@@ -80,7 +80,7 @@ tidemark clean
 
 Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, and `.gitkeep`, which keeps the directory in git.
 
-#### tidemark login
+#### `tidemark login`
 
 ```console
 tidemark login [OPTIONS]
@@ -120,7 +120,7 @@ how many days remain, and exits 1 when:
     Earthdata cannot be reached at all. The `earthdata` check in
     `mise doctor project` runs this mode. *[default: False]*
 
-#### tidemark run
+#### `tidemark run`
 
 ```console
 tidemark run [OPTIONS] [ARGS...]

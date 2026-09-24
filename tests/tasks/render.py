@@ -436,36 +436,26 @@ def test_the_station_table_names_every_column_with_its_prose(render: ModuleType)
     )
 
 
-def test_the_tasks_page_introduces_every_group_it_lists(
+def test_the_tasks_page_opens_a_section_on_every_group_it_tables(
     pytestconfig : Config,
     render       : ModuleType
 ):
     """
-    Asserts the hand-written half of the tasks page opens a section on every
-    group the rendered half lists, so a group added later reaches the page's
-    prose rather than only its table.
-
-    The groups are read off the region the task last wrote rather than off a
-    fresh rendering, since mise stops on the developer's configuration once
-    the suite points `HOME` at an empty directory, and the `renders` check
-    holds that region to what the task renders. A task declared inline in
-    `.mise/config.toml` reaches the region without a directory of its own.
+    Asserts every group a task belongs to is one the page tables, and that
+    each of those sits under a heading of its own, so a group reaches the
+    page's prose rather than only its table and no group is left off it.
     """
-    marked = render.Region(
-        name     = "tasks",
-        page     = pytestconfig.rootpath / "docs/pages/reference/tasks.md",
-        rendered = render.tasks
-    )
-    written  = marked.committed
-    lead_ins = written.partition("## The Groups")[2].partition("## Every Task")[0]
-    region   = written.partition(marked.opens)[2].partition(marked.closes)[0]
-    listed   = sorted(
-        {
-            line.removeprefix("## `").partition(":")[0]
-            for line in region.splitlines()
-            if line.startswith("## `")
-        }
-    )
+    page    = pytestconfig.rootpath / "docs/pages/reference/tasks.md"
+    written = page.read_text(encoding="utf-8")
+    reading = render.Tasks(page=page)
+    tabled  = reading.documented
 
-    assert listed
-    assert [group for group in listed if f"`{group}:` group" not in lead_ins] == []
+    assert tabled
+    assert {task["name"].partition(":")[0] for task in reading.declared} <= set(tabled)
+
+    for group in tabled:
+        opened   = written.partition(render.Region.marker(f"tasks-{group}"))[0]
+        headings = [line for line in opened.splitlines() if line.startswith("### ")]
+
+        assert headings, f"{group} carries no section of its own"
+        assert f"`{group}:` group" in opened.rpartition(headings[-1])[2]

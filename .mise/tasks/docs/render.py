@@ -1,4 +1,5 @@
 #!/usr/bin/env -S uv run --exact --locked
+# MISE alias       = "render"
 # MISE description = "Render each page's tables from the repository's declarations"
 """
 Rewrites each region of a page that a declaration in the repository already
@@ -27,11 +28,14 @@ from cyclopts        import App, Parameter
 from cyclopts.docs   import generate_markdown_docs
 from dataclasses     import dataclass
 from difflib         import unified_diff
+from functools       import partial
 from inspect         import getmembers, isclass
-from json            import dumps as to_json
+from json            import dumps as to_json, loads as from_json
+from operator        import itemgetter
 from pathlib         import Path
 from polars          import col, when
 from pydantic        import BaseModel
+from re              import MULTILINE, sub
 from subprocess      import check_output
 from tomllib         import loads as from_toml
 
@@ -77,7 +81,7 @@ class Region:
         Returns the comment that ends the region, which carries a leading
         slash the way a closing HTML tag does.
         """
-        return f"<!-- /tidemark-{self.name} -->"
+        return self.marker(self.name, closing=True)
 
     @property
     def committed(self) -> str:
@@ -110,7 +114,47 @@ class Region:
         """
         Returns the comment that begins the region.
         """
-        return f"<!-- tidemark-{self.name} -->"
+        return self.marker(self.name)
+
+    @staticmethod
+    def marker(name: str, closing: bool = False) -> str:
+        """
+        Returns the comment bracketing a region named `name`, which is the
+        one place a marker's shape is written.
+
+        Args:
+            name    : The region the marker brackets.
+            closing : Whether to return the marker that ends the region,
+                      which carries a leading slash the way a closing HTML
+                      tag does.
+
+        Returns:
+            That comment.
+        """
+        return f"<!-- {'/' if closing else ''}tidemark-{name} -->"
+
+    @classmethod
+    def named(cls, page: Path, prefix: str) -> list[str]:
+        """
+        Reads off `page` the name of every region whose own name opens with
+        `prefix`, taking each one from the marker the page carries rather
+        than from a second listing of the groups elsewhere.
+
+        Args:
+            page   : The page whose markers are read.
+            prefix : What each name this returns opens with.
+
+        Returns:
+            Those names in alphabetical order.
+        """
+        opening, closing = cls.marker(prefix).split(prefix)
+        return sorted(
+            {
+                f"{prefix}{rest.partition(closing)[0]}"
+                for rest in read(page).split(f"{opening}{prefix}")[1:]
+                if rest.partition(closing)[0].isalnum()
+            }
+        )
 
     def spliced(self, text: str) -> str:
         """
@@ -201,8 +245,9 @@ def commands() -> str:
     """
     Returns the reference cyclopts renders for the package's own app and
     each subcommand beneath it, one heading level below the heading the
-    region sits under and without the table of contents that heading stands
-    in for.
+    region sits under, without the table of contents that heading stands in
+    for, and with each heading's invocation in backticks the way the task
+    reference writes a task's own name.
 
     cyclopts decides whether to render an app's own usage block from how
     deep `app_stack` is, so a render asked for while a subcommand runs
@@ -212,13 +257,98 @@ def commands() -> str:
     running = command_line.app_stack.stack
     command_line.app_stack.stack = running[:1]
     try:
-        return generate_markdown_docs(
+        rendered = generate_markdown_docs(
             command_line,
             generate_toc  = False,
             heading_level = 3
         ).strip()
     finally:
         command_line.app_stack.stack = running
+
+    return sub(r"^(#+) (.+)$", r"\1 `\2`", rendered, flags=MULTILINE)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Tasks:
+    """
+    The task reference, read as the listing mise keeps rather than as the
+    reference mise renders, so this task decides the shape the page takes.
+    """
+
+    page: Path
+
+    @property
+    def declared(self) -> list[dict]:
+        """
+        Reads every task mise carries.
+
+        Returns:
+            One entry per task in name order, each naming the task, the
+            aliases it answers to, and what it does, with a hidden task left
+            out because it exists for a workflow or a hook rather than for a
+            reader.
+        """
+        listed = from_json(check_output(["mise", "tasks", "--json"], encoding="utf-8"))
+        return sorted(
+            (task for task in listed if not task["hide"]),
+            key = itemgetter("name")
+        )
+
+    @property
+    def documented(self) -> list[str]:
+        """
+        Reads off the page the groups it carries markers for.
+
+        Returns:
+            Each group's own prefix, in the order the page opens a section
+            on it.
+        """
+        return [
+            name.removeprefix("tasks-") for name in Region.named(self.page, "tasks-")
+        ]
+
+    def regions(self) -> list[Region]:
+        """
+        Builds one region per group the page documents, so a group's tasks
+        sit under the prose describing that group.
+
+        Returns:
+            Those regions, each rendering its own group's table.
+        """
+        return [
+            Region(
+                name     = f"tasks-{group}",
+                page     = self.page,
+                rendered = partial(self.tabled, group)
+            )
+            for group in self.documented
+        ]
+
+    def tabled(self, group: str) -> str:
+        """
+        Renders one group's table, each row leading with the shortest form a
+        reader types.
+
+        Args:
+            group: The prefix every task in the group is named under.
+
+        Returns:
+            That table.
+        """
+        return table(
+            headers = ["Run", "Task", "What It Does"],
+            rows    = [
+                [
+                    f"`mise {task['aliases'][0]}`"
+                    if task["aliases"]
+                    else f"`mise run {task['name']}`",
+                    f"`{task['name']}`",
+                    f"*{cell(task['description'])}*"
+                ]
+                for task in self.declared
+                if task["name"].startswith(f"{group}:")
+            ]
+        )
 
 
 def documented() -> list[type[BaseModel]]:
@@ -393,20 +523,17 @@ def table(headers: Sequence[str], rows: Iterable[Sequence[str]]) -> str:
     return "\n".join([ruled[0], "|" + "---|" * len(headers), *ruled[1:]])
 
 
-def tasks() -> str:
-    """
-    Returns the list mise renders from the frontmatter each task declares,
-    naming every task's usage, its alias where it declares one, the tasks
-    it waits on, and its description. A task declaring `hide = true` reaches
-    neither the list nor the page.
-    """
-    return check_output(["mise", "generate", "task-docs"], encoding="utf-8").strip()
-
-
 def regions() -> list[Region]:
     """
     Returns every region the task renders, each naming the page it sits on
     and the function that renders it.
+
+    The task reference carries one region per group rather than one list, so
+    a group's tasks sit under the prose describing that group. Which groups
+    those are is read off the markers the page already carries, which keeps
+    this list free of a second naming of them and free of the task listing
+    itself, whereas `main` holds the run to covering every group a task
+    belongs to.
     """
     return [
         Document(
@@ -454,11 +581,7 @@ def regions() -> list[Region]:
             page     = Path("docs/pages/sources/stations.md"),
             rendered = stations
         ),
-        Region(
-            name     = "tasks",
-            page     = Path("docs/pages/reference/tasks.md"),
-            rendered = tasks
-        )
+        *Tasks(page=Path("docs/pages/reference/tasks.md")).regions()
     ]
 
 
