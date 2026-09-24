@@ -12,7 +12,7 @@ from json            import loads as from_json
 from pathlib         import Path
 from pydantic        import BaseModel
 from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
-from re              import findall, fullmatch
+from re              import findall, fullmatch, search
 from tomllib         import loads as from_toml
 from types           import ModuleType
 
@@ -240,6 +240,21 @@ def test_check_reports_the_drift_and_leaves_the_page_alone(
     assert stale.page.read_text(encoding="utf-8") == committed
 
 
+def test_code_inside_a_coverage_mark_takes_the_marks_ink(render: ModuleType):
+    """
+    Asserts every token inside a statement, function, or branch the site's
+    report marks takes the mark's own ink rather than its syntax color.
+    """
+    rule = search(
+        r":is\(([^)]+)\) \* \{\s*color\s*: inherit !important;\s*\}",
+        render.coverage()
+    )
+
+    assert rule and set(rule.group(1).split(", ")) == {
+        ".cbranch-no", ".cstat-no", ".cstat-yes", ".fstat-no"
+    }
+
+
 def test_every_record_no_other_extends_reaches_the_page_with_its_fields(
     render: ModuleType
 ):
@@ -372,20 +387,6 @@ def test_the_label_table_names_every_label_in_the_order_declared(
     ]
 
 
-def test_the_regions_carry_the_files_the_site_reads(render: ModuleType):
-    """
-    Asserts the task writes the graph and the records' fields to the paths
-    the site imports them from, and the coverage stylesheet to the path
-    coverage.py's report reads it from, so a typo in any of them fails the
-    suite rather than the site build or an unstyled report.
-    """
-    pages = {region.name: region.page for region in render.regions()}
-
-    assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
-    assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
-    assert pages["coverage"] == Path(Coverage().get_option("html:extra_css"))
-
-
 @mark.parametrize(
     "commit, title",
     [
@@ -446,3 +447,17 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
     }
 
     assert {pair: ratio for pair, ratio in readings.items() if ratio < 4.5} == {}
+
+
+def test_the_regions_carry_the_files_the_site_reads(render: ModuleType):
+    """
+    Asserts the task writes the graph and the records' fields to the paths
+    the site imports them from, and the coverage stylesheet to the path
+    coverage.py's report reads it from, so a typo in any of them fails the
+    suite rather than the site build or an unstyled report.
+    """
+    pages = {region.name: region.page for region in render.regions()}
+
+    assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
+    assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
+    assert pages["coverage"] == Path(Coverage().get_option("html:extra_css"))
