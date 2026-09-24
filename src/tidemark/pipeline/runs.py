@@ -11,12 +11,12 @@ call and the libraries they run on. The request behind each fetched file is
 recorded by the `manifest.json` in its directory rather than by the run.
 """
 
-from functools import partial
-from hamilton.plugins.h_experiments import ExperimentTracker
-from hashlib    import sha256
-from pydantic   import BaseModel, StringConstraints
-from subprocess import check_output
-from typing     import Annotated, Self
+from functools        import partial
+from hamilton.plugins import h_experiments
+from hashlib          import sha256
+from pydantic         import BaseModel, StringConstraints
+from subprocess       import check_output
+from typing           import Annotated, Self
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.storage.cache   import Store
@@ -81,7 +81,7 @@ class Run(BaseModel, extra="forbid", frozen=True):
         return cls(revision=Revision.checked_out(), settings=settings)
 
 
-class Recorder(ExperimentTracker):
+class Recorder(h_experiments.ExperimentTracker):
     """
     The experiment tracker Hamilton ships, recording one `Run` as that run's
     configuration in the experiment named `tidemark` under `data/runs/`.
