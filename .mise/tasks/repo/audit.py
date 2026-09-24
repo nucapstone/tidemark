@@ -568,13 +568,13 @@ def parity() -> Iterator[str]:
             serial([author["name"] for author in project["authors"]])
         ),
         (
-            "gha/summarize.py jinja2 pin ↔ installed jinja2 version",
+            "gha/summarize.py minijinja pin ↔ installed minijinja version",
             extract(
-                message = "the summarize task pins no jinja2 version",
-                pattern = r'jinja2==(\S+?)"',
+                message = "the summarize task pins no minijinja version",
+                pattern = r'minijinja==(\S+?)"',
                 text    = script
             ),
-            version("jinja2")
+            version("minijinja")
         ),
         (
             "docs/package.json @vitest/coverage-v8 ↔ vitest",
@@ -734,10 +734,9 @@ def rows() -> Iterator[str]:
 
 def runners() -> list[tuple[str, str, str]]:
     """
-    Returns one parity pair per job after the first across every workflow,
-    comparing the runner image each job names with the first job's, where
-    a job calling a reusable workflow names no image of its own and is left
-    out.
+    Pairs the runner image each job names across every workflow with the
+    first job's, leaving out a job calling a reusable workflow, which names
+    no image of its own.
     """
     (first, image), *rest = [
         (f"{path} {name}", job["runs-on"])

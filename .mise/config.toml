@@ -50,7 +50,7 @@ timeout     = "15s"
 
 [doctor.checks.venv]
 description = "`.venv` was built on the interpreter `.mise/config.toml` pins"
-hint        = "Run `mise x -- uv sync`, which builds `.venv` on the interpreter mise pins."
+hint        = "Run `mise x -- uv sync`, which builds `.venv` on the interpreter `mise` pins."
 run         = '''test -d .venv && test "$(uv run --no-sync python -c "import sys; print(sys.base_prefix)")" = "$(python -c "import sys; print(sys.prefix)")"'''
 timeout     = "10s"
 

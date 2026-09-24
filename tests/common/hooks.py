@@ -43,25 +43,36 @@ class Command:
     @property
     def interpreter(self) -> list[str]:
         """
-        Returns the words that start the body, meaning its shebang's own
-        words followed by `-c`, or `sh -o errexit -c` where it opens on
-        none.
+        Reads the words that start the body off its shebang, followed by
+        `-c`, and falls back on `sh -o errexit -c` where it opens on none.
         """
-        if self.run.startswith("#!"):
-            return [*split(self.run.partition("\n")[0].removeprefix("#!")), "-c"]
-        return ["sh", "-o", "errexit", "-c"]
+        if self.shebang is None:
+            return ["sh", "-o", "errexit", "-c"]
+        return [*split(self.shebang), "-c"]
+
+    @property
+    def shebang(self) -> str | None:
+        """
+        Reads the interpreter line the body opens on without its `#!`, or
+        nothing where the body opens on no shebang.
+        """
+        first = self.run.partition("\n")[0]
+        return first.removeprefix("#!") if first.startswith("#!") else None
 
     @classmethod
-    def check(cls, name: str) -> Self:
+    def checks(cls) -> dict[str, Self]:
         """
-        Returns the doctor check `name` that `.mise/config.toml` declares.
+        Reads every doctor check `.mise/config.toml` declares, keyed by
+        its name.
         """
-        return cls(MISE["doctor"]["checks"][name]["run"])
+        return {name: cls(
+            check["run"]
+        ) for name, check in MISE["doctor"]["checks"].items()}
 
     def ran(self, cwd: Path) -> CompletedProcess:
         """
         Runs the body from `cwd`, with `MISE_PROJECT_ROOT` naming that
-        directory the way mise names it, and returns the finished process.
+        directory the way mise names it.
         """
         return spawn(
             [*self.interpreter, self.run],
@@ -72,11 +83,12 @@ class Command:
         )
 
     @classmethod
-    def task(cls, name: str) -> Self:
+    def tasks(cls) -> dict[str, Self]:
         """
-        Returns the inline task `name` that `.mise/config.toml` declares.
+        Reads every inline task `.mise/config.toml` declares, keyed by its
+        name.
         """
-        return cls(MISE["tasks"][name]["run"])
+        return {name: cls(task["run"]) for name, task in MISE["tasks"].items()}
 
 
 @dataclass(frozen=True)

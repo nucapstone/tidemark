@@ -30,23 +30,23 @@ class Layout:
     @property
     def entry(self) -> Path:
         """
-        Returns the `.claude` directory at the root, where the task puts
-        its links.
+        Names the `.claude` directory at the root, where the task puts its
+        links.
         """
         return self.root / ".claude"
 
     @property
     def links(self) -> list[tuple[str, Path]]:
         """
-        Returns the name of each link in the entry beside the path that link
-        resolves to, in name order.
+        Lists each link in the entry by name beside the path it resolves to,
+        in name order.
         """
         return [(path.name, path.resolve()) for path in sorted(self.entry.iterdir())]
 
     def checkout(self, parent: str = "worktrees", slug: str = "24-slug") -> Path:
         """
-        Returns a checkout laid out beneath `parent`, carrying the `.claude`
-        pieces the task links beside the `CLAUDE.md` it leaves out.
+        Lays a checkout out beneath `parent`, carrying the `.claude` pieces
+        the task links beside the `CLAUDE.md` it leaves out.
 
         Args:
             parent : The name of the directory the checkout sits in.
@@ -65,15 +65,15 @@ class Layout:
 @fixture
 def check() -> Command:
     """
-    Returns the `workspace` check in `mise doctor project`.
+    Reads the `workspace` check in `mise doctor project`.
     """
-    return Command.check("workspace")
+    return Command.checks()["workspace"]
 
 
 @fixture
 def layout(tmp_path: Path) -> Layout:
     """
-    Returns an empty layout in the case's own directory.
+    Lays an empty layout out in the case's own directory.
     """
     return Layout(tmp_path)
 
@@ -81,9 +81,9 @@ def layout(tmp_path: Path) -> Layout:
 @fixture
 def link() -> Command:
     """
-    Returns the `workspace:link` task.
+    Reads the `workspace:link` task.
     """
-    return Command.task("workspace:link")
+    return Command.tasks()["workspace:link"]
 
 
 def test_the_doctor_check_fails_an_entry_whose_worktree_is_gone(

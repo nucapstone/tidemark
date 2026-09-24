@@ -4,7 +4,7 @@ line it prints, the tokens it refuses, the source `--check` names, and how
 much of a token's life each line reports.
 """
 
-from collections.abc        import Iterator
+from collections.abc        import Callable, Iterator
 from common.cli             import invoke
 from datetime               import UTC, date, datetime, timedelta
 from earthaccess            import Auth
@@ -31,9 +31,12 @@ def account(
     username : str | None  = None
 ) -> SimpleNamespace:
     """
-    Returns a stand-in for the login `earthaccess.login` returns, carrying
-    the account `username`, the access token `token`, and `expires` written
-    the way Earthdata's token response writes it.
+    Poses the login `earthaccess.login` returns.
+
+    Returns:
+        A stand-in carrying the account `username`, the access token
+        `token`, and `expires` written the way Earthdata's token response
+        writes it.
     """
     return SimpleNamespace(
         token = {
@@ -74,6 +77,20 @@ def authenticate() -> Iterator[MagicMock]:
     """
     with patch("tidemark.cli.login.authenticate", autospec=True) as mock:
         yield mock
+
+
+@fixture
+def machine() -> Callable[[], dict[str, str]]:
+    """
+    Writes an entry for another service into `~/.netrc` and returns a reader
+    for it, so a test asserts that Earthdata's own login left it alone.
+    """
+    netrc_path().touch()
+
+    with Netrc(netrc_path()) as entry:
+        entry["github.com"] = {"login": "someone", "password": "elsewhere"}
+
+    return lambda: Netrc(netrc_path())["github.com"]
 
 
 @fixture
@@ -124,20 +141,18 @@ def typed() -> Iterator[MagicMock]:
         yield ask
 
 
-def test_a_login_leaves_another_machine_alone(prompted: MagicMock):
+def test_a_login_leaves_another_machine_alone(
+    machine  : Callable[[], dict[str, str]],
+    prompted : MagicMock
+):
     """
     Asserts that writing the `urs.earthdata.nasa.gov` entry keeps the login
     and password another machine holds in the same file, since `~/.netrc` is
     a file a reader shares with every other service they log in to.
     """
-    netrc_path().touch()
-
-    with Netrc(netrc_path()) as entry:
-        entry["github.com"] = {"login": "someone", "password": "elsewhere"}
-
     assert invoke("login").code == 0
 
-    kept = Netrc(netrc_path())["github.com"]
+    kept = machine()
 
     assert kept["login"]    == "someone"
     assert kept["password"] == "elsewhere"
@@ -240,7 +255,7 @@ def test_a_malformed_netrc_ends_the_login_before_the_prompt(
     result = invoke("login")
 
     assert result.code == 1
-    assert typed.call_count == 0
+    typed.assert_not_called()
     assert "does not parse at line 2, so correct or remove that file." in (
         result.reported
     )
@@ -279,21 +294,19 @@ def test_login_check_reports_a_rejected_login(
     assert result.reported.startswith(line)
 
 
-def test_a_password_the_file_cannot_carry_leaves_it_as_it_was(authenticate: MagicMock):
+def test_a_password_the_file_cannot_carry_leaves_it_as_it_was(
+    authenticate : MagicMock,
+    machine      : Callable[[], dict[str, str]]
+):
     """
     Asserts that a password no `~/.netrc` line can carry leaves the file
     holding exactly what it held before, since the entry written for it
     stops every machine in that file from being read, not just Earthdata's.
     """
-    netrc_path().touch()
-
-    with Netrc(netrc_path()) as entry:
-        entry["github.com"] = {"login": "someone", "password": "elsewhere"}
-
     with raises(Unsaved):
         Credential(password="two words", username="jybbs").accepted()
 
-    kept = Netrc(netrc_path())["github.com"]
+    kept = machine()
 
     assert kept["login"]    == "someone"
     assert kept["password"] == "elsewhere"
@@ -479,7 +492,7 @@ def test_login_ends_on_a_rejected_variable_pair(
     result = invoke("login")
 
     assert result.code == 1
-    assert typed.call_count == 0
+    typed.assert_not_called()
     assert result.reported.startswith(
         "NASA Earthdata rejected the login the EARTHDATA_USERNAME and "
         "EARTHDATA_PASSWORD pair supplies (rejected), and every fetch reads those "
@@ -815,8 +828,7 @@ def test_the_prompt_offers_the_username_the_entry_already_holds(
         netrc_path().touch()
 
         with Netrc(netrc_path()) as entry:
-            for machine, fields in held.items():
-                entry[machine] = fields
+            entry.update(held)
 
     assert Credential.remembered() == offered
 

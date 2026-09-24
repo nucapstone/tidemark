@@ -7,18 +7,19 @@ Each case runs its check out of `.mise/config.toml` as a `Command`, so a
 case cannot drift from the declaration it is about.
 """
 
-from common.hooks import Command, MISE, ROOT
+from common.hooks import Command, ROOT
 from pathlib      import Path
-from pytest       import mark
-
-CHECKS = MISE["doctor"]["checks"]
+from pytest       import mark, param
 
 
 @mark.parametrize(
     "check",
-    [name for name, declared in CHECKS.items() if "uv run" in declared["run"]]
+    [param(check, id=name) for name, check in Command.checks().items() if "uv run" in check.run]
 )
-def test_a_check_running_uv_fails_a_clone_without_a_venv(check: str, tmp_path: Path):
+def test_a_check_running_uv_fails_a_clone_without_a_venv(
+    check    : Command,
+    tmp_path : Path
+):
     """
     Pins that the check fails a clone carrying the manifest but no `.venv`,
     and leaves no `.venv` behind, since `uv run` creates a missing project
@@ -27,6 +28,4 @@ def test_a_check_running_uv_fails_a_clone_without_a_venv(check: str, tmp_path: P
     """
     (ROOT / "pyproject.toml").copy_into(tmp_path)
 
-    finished = Command.check(check).ran(tmp_path)
-
-    assert (finished.returncode, (tmp_path / ".venv").exists()) == (1, False)
+    assert (check.ran(tmp_path).returncode, (tmp_path / ".venv").exists()) == (1, False)

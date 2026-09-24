@@ -38,9 +38,9 @@ def operands(args: Sequence[str], valued: Collection[str] = ()) -> Sequence[str]
 
 def program(word: str) -> str:
     """
-    Returns the name of the program `word` runs as a command, meaning its
-    last path component without the `.exe` suffix WSL requires on a Windows
-    program, so `/usr/bin/git` and `git.exe` both name `git`.
+    Names the program `word` runs as a command by its last path component,
+    dropping the `.exe` suffix WSL requires on a Windows program, so
+    `/usr/bin/git` and `git.exe` both name `git`.
     """
     return PurePosixPath(word).name.removesuffix(".exe")
 

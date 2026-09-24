@@ -3,7 +3,7 @@ Pins how each inline task in `.mise/config.toml` names the interpreter its
 script runs under.
 """
 
-from common.hooks import MISE
+from common.hooks import Command
 
 
 def test_every_script_an_inline_task_runs_opens_on_a_shebang():
@@ -16,6 +16,6 @@ def test_every_script_an_inline_task_runs_opens_on_a_shebang():
     """
     assert [
         name
-        for name, task in MISE["tasks"].items()
-        if "\n" in task["run"].strip() and not task["run"].startswith("#!")
+        for name, task in Command.tasks().items()
+        if "\n" in task.run.strip() and task.shebang is None
     ] == []

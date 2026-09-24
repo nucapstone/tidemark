@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --exact --locked --script
 # MISE description = "Render a workflow step summary and exit with its gate verdict"
 # /// script
-# dependencies    = ["jinja2==3.1.6"]
+# dependencies    = ["minijinja==2.24.0"]
 # requires-python = ">=3.14"
 # ///
 """
@@ -20,17 +20,19 @@ once it has.
 """
 
 from contextlib import nullcontext
-from jinja2     import Environment, FileSystemLoader
 from json       import loads as from_json
+from minijinja  import Environment, load_from_path
 from os         import environ
 from pathlib    import Path
 
 
 def commit_link() -> str:
     """
-    Returns the Markdown link to the commit the run inspected, which is the
-    head of the branch a pull request carries and otherwise the commit the
-    run was started on.
+    Builds the Markdown link to the commit the run inspected.
+
+    Returns:
+        That link, which points at the head of the branch a pull request
+        carries and otherwise at the commit the run was started on.
     """
     event = from_json(Path(environ["GITHUB_EVENT_PATH"]).read_bytes())
     sha   = (
@@ -55,13 +57,17 @@ def gate() -> int:
     """
     needs     = from_json(environ["NEEDS"])
     succeeded = all(job["result"] == "success" for job in needs.values())
-    stem      = Path(environ["GITHUB_WORKFLOW_REF"].partition("@")[0]).stem
-    summary   = Environment(
+    summaries = Path(".github/scripts/summaries")
+    named     = Path(environ["GITHUB_WORKFLOW_REF"].partition("@")[0]).with_suffix(
+        ".md.j2"
+    ).name
+    summary = Environment(
         keep_trailing_newline = True,
-        loader                = FileSystemLoader(".github/scripts/summaries"),
+        loader                = load_from_path(summaries),
         lstrip_blocks         = True,
         trim_blocks           = True
-    ).select_template([f"{stem}.md.j2", "base.md.j2"]).render(
+    ).render_template(
+        named if (summaries / named).is_file() else "base.md.j2",
         check_mark  = "✅" if succeeded else "❌",
         commit_link = commit_link(),
         needs       = needs,
