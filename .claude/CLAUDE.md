@@ -24,7 +24,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 |---|---|---|
 | Research code, tests, figures, the site, the infrastructure | The repository | *As issues land* |
 | Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
-| The monogram source, the Young Serif file, and the script that renders the marks | The parent-level `docs/identity/` | *Never as themselves, only as the SVG files they render under the repository's `docs/assets/`* |
+| The monogram source, the Young Serif file, and the script that renders the marks | The parent-level `docs/identity/` | *Never as themselves, only as the SVG files they render under the repository's `docs/assets/`, whereas the faces a chart is drawn in ship with the package under `src/tidemark/figures/fonts/` beside their licenses* |
 | The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
 
 The README, the site under the repository's `docs/`, and every issue and PR body read as a research project's rather than as a class submission.
@@ -328,8 +328,9 @@ Each worktree is the repository:
 ├── uv.lock                       Locked resolution of every dependency
 ├── CITATION.cff                  The citation, its version, authors, and license audited against
 │                                 the manifest's
-├── LICENSE.md                    The MIT License text, which the manifest and the citation name as
-│                                 MIT
+├── LICENSE.md                    The MIT License text, which the citation names as MIT and the
+│                                 manifest's license expression names ahead of the OFL-1.1 the
+│                                 shipped faces carry
 ├── .gitattributes                Checks every text file out with LF line endings on every platform,
 │                                 and marks each lockfile generated so a diff collapses it
 ├── .gitignore                    Every cache, .venv, data/ past .gitkeep, and a !.claude/ negation
@@ -352,11 +353,12 @@ Each worktree is the repository:
 │   │                             from another checkout calls and the workspace:link task that
 │   │                             puts a .claude above the worktrees
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
-│   └── tasks/                    data/ (catalog · clean · login), docs/ (render), gha/
-│                                 (cut · labels · prune · rulesets · summarize), lock/ (check ·
-│                                 sync), py/ (check · coverage · format · test · total), repo/
-│                                 (audit · ci), site/ (build · coverage · cruft · dev · figures ·
-│                                 install · links · lint · served · test · typecheck)
+│   └── tasks/                    data/ (browse · catalog · clean · login), docs/ (render),
+│                                 gha/ (cut · labels · prune · rulesets · summarize), lock/
+│                                 (check · sync), py/ (check · coverage · format · test ·
+│                                 total), repo/ (audit · ci), site/ (build · coverage · cruft ·
+│                                 dev · figures · install · links · lint · served · test ·
+│                                 typecheck)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -374,7 +376,8 @@ Each worktree is the repository:
 │   ├── labels.toml               The label registry
 │   ├── release.yml               The release-notes categories
 │   └── rulesets/                 main.json and tags.json
-├── data/                         Fetched and stakeholder-provided inputs, gitignored past .gitkeep
+├── data/                         Fetched and stakeholder-provided inputs and the record of each
+│                                 run, gitignored past .gitkeep
 ├── docs/                         The public-facing site, plain Markdown VitePress renders for
 │                                 GitHub Pages
 │   ├── pages/                    Every page, which the configuration names as VitePress's srcDir so
@@ -414,8 +417,9 @@ Each worktree is the repository:
 │                                 per subject (cli, gauges, geodesy, figures, identity, matchup,
 │                                 pipeline, storage, swot), each landing with its first module,
 │                                 where identity/ holds the palette, the one declaration of every
-│                                 color, which docs:render writes out for the site, and splitting by
-│                                 role inside, so schemas.py holds that subject's typed records and
+│                                 color, which docs:render writes out for the site, figures/ the
+│                                 chart theme beside the fonts/ it ships, and splitting by role
+│                                 inside, so schemas.py holds that subject's typed records and
 │                                 frames.py the pandera schema for each table it writes
 ├── tests/                        A mirror of src/tidemark/, so cli/, gauges/, and storage/ each
 │                                 hold one module per module under test, with conftest.py, the
@@ -473,8 +477,9 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | `mise relock` | `lock:sync` | Re-resolves every lockfile against its manifest, `uv.lock` and each script's lockfile through `uv lock --no-locked`, which lifts the `UV_LOCKED` the `[env]` block sets, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `mise test` | `py:test` | `uv run --exact --locked pytest`, forwarding any further arguments |
 | `mise total` | `py:total` | Prints the last coverage run's project total as the whole number the README badge reads |
+| | `data:browse` | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, with the settings and the revision of the code that computed each run, forwarding flags such as `--port` and stopping with a message when no run is recorded yet |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
-| | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
+| | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | `mise render` | `docs:render` | Rewrites each block a page renders from one of the repository's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, every `tidemark` subcommand, and every `mise` task, beside the files it writes whole because their format carries no comment to hold a pair, and under `-- --check` writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which renders `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |

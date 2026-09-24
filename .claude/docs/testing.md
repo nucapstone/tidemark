@@ -22,7 +22,7 @@ A research repository leans on the property-based, snapshot, and regression kind
 | **Path** | **Holds** |
 |---|---|
 | `tests/conftest.py` | The Hypothesis profiles, the autouse `environment` fixture, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, and the shared fixtures listed under The Shared Fixtures below |
-| `tests/<subpackage>/<module>.py` | One module per module under test, mirroring `src/tidemark/` and named with no `test_` prefix, so `tests/cli/app.py`, `tests/gauges/schemas.py`, `tests/identity/schemas.py`, and `tests/storage/cache.py` today and `tests/geodesy/datums.py` when that stage lands |
+| `tests/<subpackage>/<module>.py` | One module per module under test, mirroring `src/tidemark/` and named with no `test_` prefix, so `tests/cli/app.py`, `tests/gauges/schemas.py`, `tests/geodesy/datums.py`, `tests/identity/schemas.py`, and `tests/storage/cache.py` |
 | `tests/common/` | The helpers a test module imports, on the import path through `[tool.pytest].pythonpath`, meaning `common/hooks.py` holding the repository root the hooks resolve, `.mise/config.toml` parsed once as `MISE`, the `Command` record that runs a task or a check it declares through the interpreter the body's shebang names or else the `sh -o errexit -c` mise runs a check through, and the `Payload` record that builds one payload per hook event and routes it to its hook, `common/cli.py` holding `CliRun` and `invoke`, `common/services.py` holding the responses each station-catalog service answers with, so a test exercises the real request path offline and poses a malformed answer as easily as a well-formed one, `common/stages.py` beside `common/failing.py` holding the stand-in analysis steps the pipeline's tests run in place of the real ones, the second holding the steps whose result breaks the check it is under, and `common/strategies.py` building a pandera schema's own strategy, which a property test draws its tables from |
 | `tests/hooks/<module>.py` | One module per module under `.claude/hooks/`, pinning the verdict each payload must produce, with `paths.py` covering how the path model resolves its own root, the workspace, the entry, and the worktree beside it that holds a written file, `advice.py` proving every advisory and denial the table declares is reachable, and `settings.py` running the routing script end to end through `/bin/sh` |
 | `tests/<subpackage>/fixtures/<module>/` | The syrupy snapshots, one plain `.txt` file per test named after it, committed and reviewed as diffs |
@@ -51,7 +51,9 @@ Each fixture below lives in `tests/conftest.py`, and the autouse `environment` f
 | **Fixture** | **Returns** |
 |---|---|
 | `answering` | A function pointing a record's session at a stand-in returning canned responses without a network call |
+| `axes` | The empty axes of a chart with the shipped theme in force until the test ends, on a figure built without pyplot so no test reaches a plotting backend |
 | `checkout` | The root the hooks resolve a written file against |
+| `clone` | The `data` store with the directory above it made a git clone, holding one commit of a `uv.lock` beside the repository's own `.gitignore`, so a recorded run reads its revision from a clone of its own |
 | `data` | A `Store` rooted at a temporary directory, with `Store.repository` pointed there so a command building its own `Store` finds the same root |
 | `load_task` | A loader that imports a task script under the worktree root as a module |
 | `scratch` | A directory outside every checkout, for a file no rule matches |

@@ -20,6 +20,7 @@ from pytest         import MonkeyPatch, fixture, mark, param, raises
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import CachedStep, Graph, summary_of
+from tidemark.pipeline.runs   import Recorder
 from tidemark.storage.cache   import Store
 
 STAGES = "common.stages"
@@ -279,6 +280,32 @@ def test_a_step_reading_a_setting_beside_a_result_names_only_the_result(
     assert named["collected"] == ("granules",)
 
 
+def test_a_summary_names_no_record_where_the_graph_keeps_none(config: PipelineConfig):
+    """
+    Asserts that a graph leaving `recorded` unset tallies a run without
+    naming a record, since it keeps none.
+    """
+    graph = Graph.over(config, STAGES)
+
+    assert "recorded" not in graph.summary(graph.compute("granules"))
+
+
+def test_a_summary_names_the_run_a_recorded_graph_recorded(
+    clone  : Store,
+    config : PipelineConfig
+):
+    """
+    Asserts that the line a recorded graph tallies a run with ends on that
+    run's own directory, named for the identifier Hamilton's tracker gave
+    the run.
+    """
+    graph   = Graph.over(config, recorded=True)
+    summary = graph.summary(graph.compute("stations"))
+
+    assert summary.startswith("Returned 1 of the graph's steps")
+    assert summary.endswith(f"recorded under {graph.recorder.run_directory}")
+
+
 def test_a_table_holding_no_sample_fails_at_its_own_step(config: PipelineConfig):
     """
     Asserts that an empty table stops the run at the step that produced it,
@@ -363,6 +390,23 @@ def test_describing_the_graph_opens_no_cache(monkeypatch: MonkeyPatch, tmp_path:
     Graph.over(None, STAGES).shape
 
     assert list(tmp_path.rglob("*")) == []
+
+
+def test_only_a_recorded_graph_attaches_a_recorder(
+    clone  : Store,
+    config : PipelineConfig
+):
+    """
+    Asserts that a graph leaving `recorded` unset holds no recorder and
+    runs no hook beside its steps, whereas a recorded graph runs its one
+    `Recorder`.
+    """
+    recorded = Graph.over(config, recorded=True)
+
+    assert Graph.over(config).recorder is None
+    assert Graph.over(config).adapters == []
+    assert recorded.adapters == [recorded.recorder]
+    assert isinstance(recorded.recorder, Recorder)
 
 
 def test_save_to_parquet_writes_the_frame_under_data(config: PipelineConfig):

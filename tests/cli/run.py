@@ -1,18 +1,36 @@
 """
 Pins the `tidemark run` command, covering what it computes, what it reports,
-and how it answers a name the graph declares no step for.
+what it records under `data/runs/`, and how it answers a name the graph
+declares no step for.
 """
 
-from common.cli    import invoke
+from common.cli import invoke
+from hamilton.plugins.h_experiments.cache      import JsonCache
+from hamilton.plugins.h_experiments.data_model import RunMetadata
 from pytest        import CaptureFixture, mark
 from re            import search
 from unittest.mock import patch
 
 from tidemark.pipeline.graph import Graph
+from tidemark.pipeline.runs  import Recorder, Revision, Run
 from tidemark.storage.cache  import Store
 
 
-def test_a_config_flag_reaches_the_graph(data: Store):
+def records(store: Store) -> list[RunMetadata]:
+    """
+    Reads back every run recorded under `data/runs/` through the reader
+    Hamilton's viewer uses.
+
+    Returns:
+        Hamilton's own record of each run, in the order the store keeps
+        them.
+    """
+    cache = JsonCache(str(store.runs))
+
+    return [RunMetadata.model_validate_json(cache.read(key)) for key in cache.keys()]
+
+
+def test_a_config_flag_reaches_the_graph(clone: Store):
     """
     Asserts that `--radius-m`, which cyclopts renders flat from the
     `radius_m` field, sets the value on the settings `tidemark run` builds
@@ -37,7 +55,21 @@ def test_a_config_flag_reaches_the_graph(data: Store):
     assert received[0].radius_m == 99
 
 
-def test_run_computes_every_step_by_default(data: Store):
+def test_each_run_keeps_a_record_of_its_own(clone: Store):
+    """
+    Asserts that a second run adds a record beside the first rather than
+    replacing it, each holding the settings its own run read, so two runs
+    compare without either being repeated.
+    """
+    for radius in ["99", "100"]:
+        assert invoke("run", "--radius-m", radius).code == 0
+
+    assert {record.config["settings"]["radius_m"] for record in records(clone)} == {
+        100, 99
+    }
+
+
+def test_run_computes_every_step_by_default(clone: Store):
     """
     Asserts that naming no step computes the whole graph, which is the
     station catalog and the two kinds of gauge it separates.
@@ -48,19 +80,8 @@ def test_run_computes_every_step_by_default(data: Store):
     assert result.output.strip().startswith("Returned 4 of the graph's steps")
 
 
-def test_run_computes_the_steps_it_is_given(data: Store):
-    """
-    Asserts that `tidemark run` computes the steps named on the command line
-    and reports where their results were written.
-    """
-    result = invoke("run", "stations")
-
-    assert result.code == 0
-    assert result.output.strip().startswith("Returned 1 of the graph's steps")
-
-
 @mark.parametrize("named", [(), ("stations",)])
-def test_run_counts_only_the_steps_it_names(data: Store, named: tuple[str, ...]):
+def test_run_counts_only_the_steps_it_names(clone: Store, named: tuple[str, ...]):
     """
     Asserts that the steps computed and the steps read back together account
     for every step returned, whether a reader names one or names none, so
@@ -76,28 +97,52 @@ def test_run_counts_only_the_steps_it_names(data: Store, named: tuple[str, ...])
     assert int(reported[2]) + int(reported[3]) == int(reported[1])
 
 
+def test_run_computes_the_steps_it_is_given(clone: Store):
+    """
+    Asserts that `tidemark run` computes the steps named on the command line
+    and reports where their results were written.
+    """
+    result = invoke("run", "stations")
+
+    assert result.code == 0
+    assert result.output.strip().startswith("Returned 1 of the graph's steps")
+
+
+def test_run_records_its_settings_and_revision(clone: Store):
+    """
+    Asserts that `tidemark run` records the settings it was given and
+    the revision its clone has checked out, read back through the reader
+    Hamilton's viewer uses, and that the clone stays clean afterwards, since
+    the repository's `.gitignore` covers `data/` and `.cache/`, which are
+    all a run writes.
+    """
+    assert invoke("run", "--radius-m", "99").code == 0
+
+    [record] = records(clone)
+    recorded = Run.model_validate(record.config)
+
+    assert record.experiment == Recorder.experiment
+    assert record.success
+    assert recorded.settings.radius_m == 99
+    assert recorded.revision == Revision.checked_out()
+    assert not recorded.revision.dirty
+
+
 def test_run_refuses_a_name_the_graph_declares_no_step_for(
     capsys : CaptureFixture,
     data   : Store
 ):
     """
-    Asserts that a mistyped name is reported beside the steps the graph does
-    declare, and that the run exits 1 without computing anything.
+    Asserts that a mistyped name is reported beside the steps the graph
+    does declare, and that the run exits 1 without computing or recording
+    anything.
     """
     assert invoke("run", "stationz").code == 1
     printed = capsys.readouterr().out
 
     assert "stationz is not a step this graph declares" in printed
     assert "anchors" in printed
-
-
-def test_the_default_graph_reads_the_gauge_steps(data: Store):
-    """
-    Asserts that the graph a command builds without naming a module reads
-    the steps the package ships, so `tidemark run` computes something on a
-    fresh clone.
-    """
-    assert Graph.over().stages == ("tidemark.gauges.steps",)
+    assert not data.runs.exists()
 
 
 @mark.parametrize(

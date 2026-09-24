@@ -49,7 +49,7 @@ mise doctor project
 
 Each source's files go into a directory of their own under `data/`, which git ignores, so neither what a fetch writes nor a file shared by hand enters the repository. [From a Fresh Clone](https://tidemark.fyi/reproduce/clone) lists every check, how to save the login, and where each source's files go.
 
-`tidemark run` computes the steps of the analysis built so far, reusing any result an earlier run already saved, and a flag changes a setting the analysis depends on for that one run. [The Analysis Graph](https://tidemark.fyi/methods/graph) sets out how a step is declared, what a rerun repeats, and where each setting is written down.
+`tidemark run` computes the steps of the analysis built so far, reusing any result an earlier run already saved, and a flag changes a setting the analysis depends on for that one run. Each run records its settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens. [The Analysis Graph](https://tidemark.fyi/methods/graph) sets out how a step is declared, what a rerun repeats, where each setting is written down, and what each run records.
 
 ---
 
@@ -91,7 +91,7 @@ Each section of the [site](https://tidemark.fyi/) opens on a page summarizing wh
 
 *Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Professor Bogden. The [Gulf of Maine Research Institute](https://gmri.org/) runs the low-cost gauge network with NERACOOS, and its Coastal Dynamics Lab holds the surveyed sensor elevations and shares them as the project's stakeholder.
 
-SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network, from the USGS gauges the NERACOOS ERDDAP also serves, and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, and `CITATION.cff` carries the citation.
+SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network, from the USGS gauges the NERACOOS ERDDAP also serves, and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, the faces the figures are drawn in ship under the SIL Open Font License each one carries beside it in `src/tidemark/figures/fonts/`, and `CITATION.cff` carries the citation.
 
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
