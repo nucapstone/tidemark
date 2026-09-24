@@ -517,6 +517,25 @@ def test_gate_audits_a_yaml_workflow(audit: ModuleType, tree: Path):
     assert "ends on no gate job" in "\n".join(audit.gate())
 
 
+def test_labels_reports_every_malformed_row(audit: ModuleType, tree: Path):
+    """
+    Asserts that one run of the label check names every row that fails the
+    parse, so a second malformed color is not hidden behind the first.
+    """
+    catalog = tree / ".github/labels.toml"
+    catalog.write_text(
+        (
+            catalog.read_text(encoding="utf-8")
+                   .replace('"e8c840"', '"orange"')
+                   .replace('"e8876f"', '"E8876F"')
+        ),
+        encoding = "utf-8"
+    )
+    assert "\n".join(audit.labels()).count(
+        "color: String should match pattern"
+    ) == 2
+
+
 @mark.parametrize(
     "page, reported",
     [
@@ -558,25 +577,6 @@ def test_drifted_reports_a_broken_page_apart_from_a_stale_one(
     assert "\n".join(audit.drifted([region])).startswith(reported.format(page=written))
 
 
-def test_labels_reports_every_malformed_row(audit: ModuleType, tree: Path):
-    """
-    Asserts that one run of the label check names every row that fails the
-    parse, so a second malformed color is not hidden behind the first.
-    """
-    catalog = tree / ".github/labels.toml"
-    catalog.write_text(
-        (
-            catalog.read_text(encoding="utf-8")
-                   .replace('"e8c840"', '"orange"')
-                   .replace('"e8876f"', '"E8876F"')
-        ),
-        encoding = "utf-8"
-    )
-    assert "\n".join(audit.labels()).count(
-        "color: String should match pattern"
-    ) == 2
-
-
 def test_manifests_reads_an_action_under_either_suffix(audit: ModuleType, tree: Path):
     """
     Asserts that the anchor check reads a composite action named with the
@@ -593,6 +593,26 @@ def test_manifests_reads_an_action_under_either_suffix(audit: ModuleType, tree: 
     manifest.with_suffix(".yaml").write_text(anchored, encoding="utf-8")
 
     assert "rejects a YAML anchor" in "\n".join(audit.manifests())
+
+
+def test_parity_leaves_out_a_job_calling_a_reusable_workflow(
+    audit : ModuleType,
+    tree  : Path
+):
+    """
+    Asserts that the runner comparison leaves out a job calling a reusable
+    workflow, which names no runner image of its own.
+    """
+    source = tree / ".github/workflows/pages.yml"
+    source.write_text(
+        source.read_text(encoding="utf-8").replace(
+            "\n  gate:\n",
+            "\n  reused:\n    uses: ./.github/workflows/site.yml\n\n  gate:\n"
+        ),
+        encoding = "utf-8"
+    )
+
+    assert "runs-on" not in "\n".join(audit.parity())
 
 
 def test_renders_reads_every_region_the_render_task_writes(

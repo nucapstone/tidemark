@@ -727,12 +727,15 @@ def rows() -> Iterator[str]:
 def runners() -> list[tuple[str, str, str]]:
     """
     Returns one parity pair per job after the first across every workflow,
-    comparing the runner image each job names with the first job's.
+    comparing the runner image each job names with the first job's, where
+    a job calling a reusable workflow names no image of its own and is left
+    out.
     """
     (first, image), *rest = [
         (f"{path} {name}", job["runs-on"])
         for path, jobs in workflows().items()
         for name, job in jobs.items()
+        if "uses" not in job
     ]
     return [(f"runs-on in {first} ↔ {home}", image, repeat) for home, repeat in rest]
 

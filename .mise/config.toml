@@ -71,7 +71,7 @@ UV_LOCKED                    = "1"
 
 [settings]
 auto_install       = false
-lockfile_platforms = ["linux-x64", "macos-arm64", "macos-x64"]
+lockfile_platforms = ["linux-arm64", "linux-x64", "macos-arm64", "macos-x64"]
 
 [tasks."drafts:lint"]
 description = "Lint a public-bound draft for local paths, banned marks, and banned words"
