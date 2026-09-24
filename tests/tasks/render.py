@@ -29,18 +29,29 @@ def render(load_task: Callable[[str], ModuleType]) -> ModuleType:
     return load_task(".mise/tasks/docs/render.py")
 
 
-def tabulated(*, headers: str, keys: list[str], rendered: str):
+def named(*, name: str, render: ModuleType) -> object:
     """
-    Asserts `rendered` opens on `headers`, carries one row per key in `keys`
-    in that order, and holds no empty cell, since an empty cell reads to a
-    visitor as an omission.
-    """
-    header, ruled, *rows = rendered.splitlines()
+    Returns the region the render task declares under `name`, so a test
+    reaches a page through that declaration rather than by naming the path a
+    second time.
 
-    assert header == headers
-    assert ruled == "|---|---|---|"
-    assert [row.split(" | ")[0] for row in rows] == [f"| `{key}`" for key in keys]
-    assert all(cell.strip(" |*") for row in rows for cell in row.split(" | "))
+    Args:
+        name   : The region to return.
+        render : The render task, loaded as a module.
+    """
+    return next(region for region in render.regions() if region.name == name)
+
+
+def tabling(render: ModuleType) -> list[object]:
+    """
+    Returns the task reference's own regions, one per group, so a test
+    reaches that page through what the render task declares rather than by
+    naming the path a second time.
+
+    Args:
+        render: The render task, loaded as a module.
+    """
+    return [region for region in render.regions() if region.name.startswith("tasks-")]
 
 
 @fixture
@@ -59,6 +70,20 @@ def stale(monkeypatch: MonkeyPatch, render: ModuleType, tmp_path: Path) -> objec
     region = render.Region(name="stations", page=page, rendered=render.stations)
     monkeypatch.setattr(render, "regions", lambda: [region])
     return region
+
+
+def tabulated(*, headers: str, keys: list[str], rendered: str):
+    """
+    Asserts `rendered` opens on `headers`, carries one row per key in `keys`
+    in that order, and holds no empty cell, since an empty cell reads to a
+    visitor as an omission.
+    """
+    header, ruled, *rows = rendered.splitlines()
+
+    assert header == headers
+    assert ruled == "|---|---|---|"
+    assert [row.split(" | ")[0] for row in rows] == [f"| `{key}`" for key in keys]
+    assert all(cell.strip(" |*") for row in rows for cell in row.split(" | "))
 
 
 def test_a_document_is_written_whole_and_then_found_in_step(
@@ -86,16 +111,20 @@ def test_a_document_is_written_whole_and_then_found_in_step(
     assert document.page.read_text(encoding="utf-8") == render.palette()
 
 
-def test_a_hidden_task_reaches_neither_the_list_nor_the_page(pytestconfig: Config):
+def test_a_hidden_task_reaches_neither_the_list_nor_the_page(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    render       : ModuleType
+):
     """
     Asserts a task declaring `hide = true` stays off the page, which is what
     the page's own prose promises, so a task existing for a workflow or a
     hook never reads to a visitor as one to run.
     """
-    written = (
-        pytestconfig.rootpath / "docs/pages/reference/tasks.md"
-    ).read_text(encoding="utf-8")
-    hidden = [name for name, task in MISE["tasks"].items() if task.get("hide")]
+    monkeypatch.chdir(pytestconfig.rootpath)
+
+    written = tabling(render)[0].committed
+    hidden  = [name for name, task in MISE["tasks"].items() if task.get("hide")]
 
     assert hidden
     assert [name for name in hidden if f"`{name}`" in written] == []
@@ -289,14 +318,21 @@ def test_the_checks_table_names_every_check_with_its_hint(
     )
 
 
-def test_the_commands_page_works_an_example_for_every_subcommand(pytestconfig: Config):
+def test_the_commands_page_works_an_example_for_every_subcommand(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    render       : ModuleType
+):
     """
     Asserts the hand-written half of the command page works an example for
     every subcommand the app registers, so a subcommand added later reaches
     the page's prose rather than only the block the task renders.
     """
-    page       = pytestconfig.rootpath / "docs/pages/reference/commands.md"
-    examples   = page.read_text(encoding="utf-8").partition("## Worked Examples")[2]
+    monkeypatch.chdir(pytestconfig.rootpath)
+
+    examples = named(name="commands", render=render).committed.partition(
+        "## Worked Examples"
+    )[2]
     registered = [name for name in app if not name.startswith("-")]
 
     assert registered
@@ -437,6 +473,7 @@ def test_the_station_table_names_every_column_with_its_prose(render: ModuleType)
 
 
 def test_the_tasks_page_opens_a_section_on_every_group_it_tables(
+    monkeypatch  : MonkeyPatch,
     pytestconfig : Config,
     render       : ModuleType
 ):
@@ -445,10 +482,12 @@ def test_the_tasks_page_opens_a_section_on_every_group_it_tables(
     each of those sits under a heading of its own, so a group reaches the
     page's prose rather than only its table and no group is left off it.
     """
-    page    = pytestconfig.rootpath / "docs/pages/reference/tasks.md"
-    written = page.read_text(encoding="utf-8")
-    reading = render.Tasks(page=page)
-    tabled  = reading.documented
+    monkeypatch.chdir(pytestconfig.rootpath)
+
+    regions = tabling(render)
+    written = regions[0].committed
+    reading = render.Tasks(page=regions[0].page)
+    tabled  = [region.name.removeprefix("tasks-") for region in regions]
 
     assert tabled
     assert {task["name"].partition(":")[0] for task in reading.declared} <= set(tabled)
