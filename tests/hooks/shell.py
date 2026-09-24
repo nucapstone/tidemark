@@ -80,6 +80,15 @@ def test_parse_strips_each_wrapper(wrapper: str):
     assert Script.parsed(f"{wrapper} git stash").commands == (("git", "stash"),)
 
 
+@mark.parametrize("command", ["env", "/usr/bin/env FOO=1", "sudo"])
+def test_parse_records_nothing_for_a_wrapper_running_no_command(command: str):
+    """
+    Pins that a wrapper running no command, named bare or by its path,
+    records no command.
+    """
+    assert Script.parsed(command).commands == ()
+
+
 @mark.parametrize(
     ("command", "writes"),
     [

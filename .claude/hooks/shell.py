@@ -19,7 +19,7 @@ from tree_sitter      import Language, Node, Parser, Query, QueryCursor
 from tree_sitter_bash import language
 from typing           import Self
 
-from hooks.options import flagged, operands, setting
+from hooks.options import flagged, operands, program, setting
 from hooks.writes  import edits, python_writes
 
 
@@ -140,12 +140,12 @@ def enclosing(node: Node) -> int:
     return depth
 
 
-def interpreter(program: str) -> str:
+def interpreter(head: str) -> str:
     """
     Returns `shell` for a POSIX shell, `python` for a Python interpreter,
     and otherwise the program's own name.
     """
-    name = Path(program).name
+    name = program(head)
     if name in {"bash", "dash", "sh", "zsh"}:
         return "shell"
     if not name.startswith("python"):
@@ -161,15 +161,16 @@ def stripped(args: Sequence[str]) -> tuple[str, ...]:
     """
     Returns `args` with each leading wrapper such as `env`, `sudo`, or
     `timeout` removed along with its settings, and `mise exec` through its
-    `--`, where a `uv run` and its options stay in place.
+    `--`, where a `uv run` and its options stay in place. A wrapper counts
+    whether its word names it bare or by its path, such as `/usr/bin/env`.
     """
     match args:
-        case (head, *rest) if head in {
+        case (head, *rest) if program(head) in {
             "command", "env", "exec", "nice", "nohup",
             "sudo", "time", "timeout", "xargs"
         }:
             return stripped(tuple(dropwhile(setting, rest)))
-        case ("mise", "x" | "exec", *rest) if "--" in rest:
+        case (head, "x" | "exec", *rest) if program(head) == "mise" and "--" in rest:
             return stripped(tuple(rest[rest.index("--") + 1 :]))
     return tuple(args)
 
@@ -180,7 +181,7 @@ def unwrap(args: Sequence[str]) -> Sequence[str]:
     `uv run` with its options as well.
     """
     match stripped(args):
-        case ("uv", "run", *rest):
+        case (head, "run", *rest) if program(head) == "uv":
             valued = {
                 "--directory", "--env-file", "--extra", "--group", "--index",
                 "--package", "--project", "--python", "--with",

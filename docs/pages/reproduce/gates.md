@@ -21,6 +21,7 @@ Most of what a repository states about itself sits in more than one file, and a 
 - The title and the copyright line of `LICENSE.md` are held against the license and the authors declared there
 - Each pinned tool is held against the lockfile entry recording where it came from
 - An action pinned in one workflow is held against the commit another workflow names for it
+- The runner image one job names is held against every other job's
 - The label registry is held against the release-notes categories in both directions, so a label that files a pull request under a section of the notes cannot go missing from the registry that creates it
 - A table on this site written from one of the package's own declarations is held against that declaration, so a page cannot describe a field the code no longer reads
 

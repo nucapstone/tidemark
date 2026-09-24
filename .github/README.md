@@ -34,7 +34,7 @@ The survey protocol the network follows is designed to hold a sensor's vertical 
 
 ## 🚤 Quickstart
 
-[mise](https://mise.jdx.dev) reads `.mise/config.toml` and installs the Python interpreter, `uv`, and the Bun and Node.js the site under `docs/` builds with, each at the version that file pins, so one `mise install` sets up every tool. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html):
+[mise](https://mise.jdx.dev) reads `.mise/config.toml` and installs the Python interpreter, `uv`, and the Bun and Node.js the site under `docs/` builds with, each at the version that file pins, so one `mise install` sets up every tool. *Tidemark* runs on macOS and Linux, including the Linux that WSL 2 runs on Windows, which [From a Fresh Clone](https://tidemark.fyi/reproduce/clone#on-windows) walks through setting up. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html):
 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
@@ -45,7 +45,7 @@ uv run tidemark
 mise doctor project
 ```
 
-`mise trust` marks the clone's own `.mise/config.toml` as a file mise may read, and `uv run` builds `.venv` from `uv.lock` before running the command, so the package needs no install step of its own. `mise doctor project` then prints a pass or a failure for each thing a clone needs beyond the tools, naming the command that supplies whatever is missing or the status page to read when a service is down. On a fresh clone, the one check still failing is `earthdata`, which passes once `mise run data:login` saves a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login.
+`mise trust` marks the clone's own `.mise/config.toml` as a file mise may read, and `uv run` builds `.venv` from `uv.lock` before running the command, so the package needs no install step of its own. `mise doctor project` then prints a pass or a failure for each thing a clone needs beyond the tools, naming the command that supplies whatever is missing or the status page to read when a service is down. On a machine that has not saved a login yet, the one check still failing is `earthdata`, which passes once `mise run data:login` saves a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login.
 
 Each source's files go into a directory of their own under `data/`, which git ignores, so neither what a fetch writes nor a file shared by hand enters the repository. [From a Fresh Clone](https://tidemark.fyi/reproduce/clone) lists every check, how to save the login, and where each source's files go.
 

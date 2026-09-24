@@ -20,6 +20,16 @@ uv run tidemark
 
 `uv` is held to the same standard as `mise`, in that it never downloads an interpreter of its own, and it refuses a `uv.lock` that lags `pyproject.toml` rather than rewriting it. A clone therefore runs on the versions the lockfiles name or stops with an error that says which file is behind.
 
+### On Windows
+
+*Tidemark* runs on macOS and Linux, and on Windows it runs in the Linux that [WSL 2](https://learn.microsoft.com/windows/wsl/install) provides, so a Windows machine first sets that Linux up:
+
+1. Open PowerShell as an administrator, run `wsl --install`, and restart, which installs WSL 2 with Ubuntu
+2. Open Ubuntu from the Start menu and choose the Linux username and password it asks for on its first launch
+3. Inside Ubuntu, install `mise` and activate it in bash through the same instructions linked above
+
+Every command on this page then runs from Ubuntu, with the clone in the Linux home directory rather than under `/mnt/c`, since Microsoft [advises keeping files in the WSL file system](https://learn.microsoft.com/windows/wsl/filesystems) when working from a Linux command line. An editor installed on Windows opens the clone through its WSL support, such as VS Code's [WSL extension](https://code.visualstudio.com/docs/remote/wsl), which `code .` starts from inside the clone.
+
 ## Check the Machine
 
 `mise doctor project` runs one check for each thing a clone needs beyond the tools, and prints a pass or a failure for each. The checks only look at the machine and never install or change anything, so on a fresh clone the `venv` check fails until `uv run` has built `.venv`, and the `earthdata` check fails until the login below is saved. When a check fails, `mise` prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.

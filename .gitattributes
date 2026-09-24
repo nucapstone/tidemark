@@ -1,3 +1,4 @@
+*                                 text=auto eol=lf
 uv.lock                           linguist-generated=true
 .mise/mise.lock                   linguist-generated=true
 .mise/tasks/gha/summarize.py.lock linguist-generated=true

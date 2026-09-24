@@ -13,7 +13,7 @@ from itertools   import pairwise
 from pathlib     import Path
 from typing      import Self
 
-from hooks.options import operands, short, spread
+from hooks.options import operands, program, short, spread
 
 
 @dataclass(frozen=True)
@@ -107,7 +107,7 @@ class Git:
         and stepping over the other global options, or returns `None` when
         `args` does not run `git`.
         """
-        if Path(args[0]).name != "git":
+        if program(args[0]) != "git":
             return None
 
         valued = {
