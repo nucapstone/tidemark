@@ -5,15 +5,69 @@ empties a fetched directory, which request values it refuses, and what
 `clean` leaves in place.
 """
 
-from datetime              import date
+from datetime              import date, datetime
 from hypothesis            import example, given
 from hypothesis.strategies import dictionaries, text
-from json    import loads as from_json
-from pandas  import Timestamp
-from pathlib import Path
-from pytest  import Config, TempPathFactory, mark, param, raises
+from json     import loads as from_json
+from pandas   import Timestamp
+from pathlib  import Path
+from pydantic import ValidationError
+from pytest   import Config, TempPathFactory, mark, param, raises
 
-from tidemark.storage.cache import Source, Store
+from tidemark.storage.cache import Request, Source, Store
+
+
+class Gauge(Request):
+    """
+    A request naming one station, the shape a gauge fetch sends.
+    """
+
+    station: str
+
+
+class Loose(Request):
+    """
+    A request whose one field takes any value, so a value JSON has no type
+    for reaches `prepare`.
+    """
+
+    variables: object
+
+
+class Named(Request):
+    """
+    A request carrying a list of variable names.
+    """
+
+    variables: list[str]
+
+
+class Swath(Request):
+    """
+    A request carrying a box and the dates it spans, the shape a SWOT fetch
+    sends.
+    """
+
+    box   : tuple[float, float, float, float]
+    start : date
+    stop  : datetime
+
+
+class Window(Request):
+    """
+    A request naming a station and the span it covers as a mapping.
+    """
+
+    station  : str
+    temporal : dict[str, str]
+
+
+class Nested(Request):
+    """
+    A request carrying another request as one of its fields.
+    """
+
+    subset: Loose
 
 
 @mark.parametrize("source", list(Source))
@@ -27,6 +81,16 @@ def test_directories_resolve_under_the_repository_data_root(
     for itself.
     """
     assert Store().directory(source) == pytestconfig.rootpath / "data" / source
+
+
+def test_a_request_refuses_a_set_for_a_list_of_names():
+    """
+    Asserts that a request refuses a `set` for a field typed as a list,
+    naming the field, rather than converting it into a list in the set's
+    own order.
+    """
+    with raises(ValidationError, match="variables"):
+        Named(variables={"ssh_karin", "ssha_karin"})
 
 
 def test_clean_leaves_only_the_provided_files(data: Store):
@@ -67,23 +131,23 @@ def test_prepare_empties_a_directory_without_a_manifest(data: Store, tmp_path: P
     describes before writing its own.
     """
     (tmp_path / "stray.nc").touch()
-    data.prepare(tmp_path, {"station": "8418150"})
+    data.prepare(tmp_path, Gauge(station="8418150"))
 
     assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
 
 
 def test_prepare_keeps_files_for_a_reordered_request(data: Store, tmp_path: Path):
     """
-    Asserts that `prepare` treats a request with its keys in another order,
-    at every depth, as the same request, keeping the files an earlier run
+    Asserts that `prepare` treats a request whose mapping holds its keys
+    in another order as the same request, keeping the files an earlier run
     wrote.
     """
     temporal = {"start": "2024-01-01", "stop": "2024-02-01"}
-    data.prepare(tmp_path, {"station": "8418150", "temporal": temporal})
+    data.prepare(tmp_path, Window(station="8418150", temporal=temporal))
     (tmp_path / "pass.nc").touch()
     data.prepare(
         tmp_path,
-        {"temporal": dict(reversed(temporal.items())), "station": "8418150"}
+        Window(station="8418150", temporal=dict(reversed(temporal.items())))
     )
 
     assert (tmp_path / "pass.nc").exists()
@@ -107,27 +171,27 @@ def test_prepare_refuses_a_value_json_has_no_type_for(
     value JSON has no type for, leaving the files an earlier request wrote
     in place.
     """
-    data.prepare(tmp_path, {"station": "8418150"})
+    data.prepare(tmp_path, Gauge(station="8418150"))
     (tmp_path / "pass.nc").touch()
 
     with raises(TypeError, match="dict item 'variables'"):
-        data.prepare(tmp_path, {"station": "8418150", "variables": value})
+        data.prepare(tmp_path, Loose(variables=value))
 
     assert (tmp_path / "pass.nc").exists()
 
 
 def test_prepare_refuses_a_set_nested_in_the_request(data: Store, tmp_path: Path):
     """
-    Asserts that `prepare` refuses a `set` nested inside the request,
-    naming the top-level field that holds it, and creates no directory for a
-    request it refuses.
+    Asserts that `prepare` refuses a `set` inside a request nested in
+    another, naming the top-level field that holds it, and creates no
+    directory for a request it refuses.
     """
     directory = tmp_path / "swot"
 
     with raises(TypeError, match="dict item 'subset'"):
         data.prepare(
             directory,
-            {"subset": {"variables": ["ssh_karin", {"ssha_karin"}]}}
+            Nested(subset=Loose(variables=["ssh_karin", {"ssha_karin"}]))
         )
 
     assert not directory.exists()
@@ -135,18 +199,18 @@ def test_prepare_refuses_a_set_nested_in_the_request(data: Store, tmp_path: Path
 
 def test_prepare_writes_the_request_as_the_manifest(data: Store, tmp_path: Path):
     """
-    Asserts that `prepare` creates the directory with its parents and writes
-    the request as JSON, a tuple as a list and a date or a timestamp as
-    its `str`.
+    Asserts that `prepare` creates the directory with its parents and
+    writes the request's fields as JSON, a tuple as a list and a date or a
+    timestamp as its `str`.
     """
     directory = tmp_path / "swot" / "SWOT_L2_LR_SSH_EXPERT_D"
     data.prepare(
         directory,
-        {
-            "box"   : (-71.2, 43.0, -66.8, 45.2),
-            "start" : date(2024, 1, 1),
-            "stop"  : Timestamp("2024-02-01", tz="UTC")
-        }
+        Swath(
+            box   = (-71.2, 43.0, -66.8, 45.2),
+            start = date(2024, 1, 1),
+            stop  = Timestamp("2024-02-01", tz="UTC")
+        )
     )
 
     assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
@@ -164,8 +228,8 @@ def test_the_provided_directory_is_the_one_clean_keeps(data: Store):
     assert data.provided == data.root / "provided"
 
 
-@example(first={"station": "8418150"}, second={"station": "8418150"})
-@example(first={"station": "8418150"}, second={"station": "8413320"})
+@example(first={"start": "2024-01-01"}, second={"start": "2024-01-01"})
+@example(first={"start": "2024-01-01"}, second={"start": "2024-02-01"})
 @given(first=dictionaries(text(), text()), second=dictionaries(text(), text()))
 def test_a_fetched_file_survives_only_a_repeated_request(
     first            : dict[str, str],
@@ -178,8 +242,8 @@ def test_a_fetched_file_survives_only_a_repeated_request(
     """
     directory = tmp_path_factory.mktemp("cache")
     store     = Store(root=directory)
-    store.prepare(directory, first)
+    store.prepare(directory, Window(station="8418150", temporal=first))
     (directory / "pass.nc").touch()
-    store.prepare(directory, second)
+    store.prepare(directory, Window(station="8418150", temporal=second))
 
     assert (directory / "pass.nc").exists() == (first == second)

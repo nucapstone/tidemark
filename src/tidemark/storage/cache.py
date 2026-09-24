@@ -1,6 +1,6 @@
 """
 Resolves each source's directory under the repository's `data/` from any
-working directory, and records in each fetched directory the request that
+working directory, and records in each fetched directory the `Request` that
 filled it. A fetch whose request differs from the recorded one empties the
 directory first. `tidemark clean`, which the `data:clean` task runs, removes
 everything under `data/` except the stakeholder's files.
@@ -13,6 +13,18 @@ from json               import dumps as to_json
 from pathlib            import Path
 from pydantic           import BaseModel, Field
 from shutil             import rmtree
+
+
+class Request(BaseModel, extra="forbid", frozen=True, strict=True):
+    """
+    The parameters a fetch sends, which `Store.prepare` records as the
+    `manifest.json` of the directory the fetch fills, with each fetch
+    declaring a subclass that names its own fields.
+
+    The record is strict, so a field typed as a list or a tuple refuses a
+    `set` rather than converting it into a list in the set's own order, and
+    a list of names is typed `list[str]` and filled with `sorted(...)`.
+    """
 
 
 class Source(StrEnum):
@@ -70,25 +82,27 @@ class Store(BaseModel, extra="forbid"):
         """
         return self.root / source
 
-    def prepare(self, directory: Path, request: dict[str, object]):
+    def prepare(self, directory: Path, request: Request):
         """
         Readies `directory` for the fetch `request` describes, removing the
         directory first when its `manifest.json` is missing or records a
         different request.
 
-        It then writes `request` there as JSON with sorted keys, so a
-        request repeated with the same values of the same types writes the
-        same text. Every file in the directory therefore comes from one
-        request, and a fetch that calls this before writing finds every
-        file an earlier run of the same request wrote, including one an
-        interrupted run left partial.
+        It then writes the fields of `request` there as JSON with sorted
+        keys, so the same request writes the same text on every run. A fetch
+        that calls this before writing therefore finds the files an earlier
+        run of the same request left, including a partial one.
+
+        A value JSON has no type for passes through `to_text`, which refuses
+        a set, whereas `model_dump_json` would write the set in its own
+        order.
 
         Args:
             directory : A fetched directory under `data/`, such as a
                         collection's directory beneath the SWOT directory.
-            request   : The parameters the fetch sends, each value a JSON
-                        type or a date, which `to_text` writes as its `str`,
-                        and a set passed as `sorted(...)`.
+            request   : The record of what the fetch sends, each value a
+                        JSON type or a date, which `to_text` writes as its
+                        `str`.
 
         Raises:
             TypeError: When `request` holds a `set` or another value that
@@ -96,7 +110,12 @@ class Store(BaseModel, extra="forbid"):
                        `directory` is removed.
         """
         manifest = directory / "manifest.json"
-        record   = to_json(request, default=to_text, indent=2, sort_keys=True)
+        record   = to_json(
+            request.model_dump(),
+            default   = to_text,
+            indent    = 2,
+            sort_keys = True
+        )
 
         if manifest.is_file() and manifest.read_text(encoding="utf-8") == record:
             return
