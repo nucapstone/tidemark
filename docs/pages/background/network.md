@@ -23,7 +23,7 @@ NOAA's [National Water Level Observation Network](https://oceanservice.noaa.gov/
 | An NWLON station | *Long-term sea level trends and tidal datums* | $75,000 to more than $1,000,000 | $25,000 to $50,000 |
 | A low-cost gauge | *Flood monitoring, forecasting, and local flood thresholds* | A sensor costing hundreds of dollars, beside the siting, the survey, and the staff time around it | For a Hohonu gauge, a subscription under which the maker replaces or upgrades a failing sensor |
 
-The saving has a price the network's own team states plainly, in that a low-cost record cannot measure long-term sea level change and may not be reliable enough for a high-consequence operational use. Every reading the network publishes also goes through the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests, which flag a value that falls out of range, spikes, changes too fast, or sits flat, and every gauge but the one at Scarborough publishes those flags beside the reading on the NERACOOS ERDDAP rather than dropping what they catch. [Inside the Station Catalog](../sources/stations.md) describes how the project reads those gauges.
+The saving has a price the network's own team states plainly, in that a low-cost record cannot measure long-term sea level change and may not be reliable enough for a high-consequence operational use. The network runs the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests, which flag a value that falls out of range, spikes, changes too fast, or sits flat, and every gauge but the one at Scarborough publishes those flags beside the reading on the NERACOOS ERDDAP rather than dropping what they catch. [Inside the Station Catalog](../sources/stations.md) describes how the project reads those gauges.
 
 ## Distance and Survey
 
