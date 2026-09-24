@@ -15,8 +15,11 @@ from yaml            import safe_load
 
 def cut(state: str, result: str = "success") -> dict:
     """
-    Returns a `needs` context whose `cut` job reported `state` for version
+    Poses a `needs` context whose `cut` job reported `state` for version
     0.2.0 and finished with `result`.
+
+    Returns:
+        That context, in the shape a workflow hands the summary.
     """
     release = "https://github.com/nucapstone/tidemark/releases/tag/0.2.0"
     outputs = {"state": state, "url": release, "version": "0.2.0"}
@@ -25,17 +28,22 @@ def cut(state: str, result: str = "success") -> dict:
 
 def jobs(**results: str) -> dict:
     """
-    Returns a `needs` context holding one job per keyword, each finished
-    with the result its value names and declaring no outputs.
+    Poses a `needs` context holding one job per keyword.
+
+    Returns:
+        That context, each job finished with the result its value names
+        and declaring no outputs.
     """
     return {job: {"result": result, "outputs": {}} for job, result in results.items()}
 
 
 def pages(build: str, deploy: str) -> dict:
     """
-    Returns a `needs` context whose `build` job finished with `build`
-    and whose `deploy` job, naming the published address, finished with
-    `deploy`.
+    Poses a `needs` context for the pages workflow.
+
+    Returns:
+        That context, its `build` job finished with `build` and its
+        `deploy` job, naming the published address, with `deploy`.
     """
     address = {"url": "https://tidemark.fyi/"}
     return jobs(build=build) | {"deploy": {"outputs": address, "result": deploy}}

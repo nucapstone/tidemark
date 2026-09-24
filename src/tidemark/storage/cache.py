@@ -51,8 +51,12 @@ class Store(BaseModel, extra="forbid"):
     @property
     def provided(self) -> Path:
         """
-        Returns the directory holding the files the stakeholder shares by
-        hand, which `clean` leaves in place.
+        Locates the directory holding the files the stakeholder shares by
+        hand.
+
+        Returns:
+            `data/provided/`, which `clean` leaves in place while it
+            removes everything beside it.
         """
         return self.directory(Source.PROVIDED)
 
@@ -77,8 +81,15 @@ class Store(BaseModel, extra="forbid"):
 
     def directory(self, source: Source) -> Path:
         """
-        Returns `source`'s directory under `data/`, named for the member
+        Places `source` under `data/` in a directory named for the member
         in lowercase.
+
+        Args:
+            source: The service, or the stakeholder, whose files land there.
+
+        Returns:
+            That source's directory, whether or not a fetch has created it
+            yet.
         """
         return self.root / source
 
@@ -127,26 +138,30 @@ class Store(BaseModel, extra="forbid"):
     @classmethod
     def repository(cls) -> Path:
         """
-        Returns the clone that `uv sync` installed the package from, read
-        from the install record that PEP 610 defines, which is what makes
-        every directory below resolve the same from any working directory.
+        Finds the clone that `uv sync` installed the package from, reading
+        the install record that PEP 610 defines.
+
+        Returns:
+            The repository root, which is what makes every directory below
+            it resolve the same from any working directory.
         """
         return Path.from_uri(distribution("tidemark").origin.url)
 
 
 def to_text(value: object) -> str:
     """
-    Returns the text a manifest records for `value`, a `date` or one of its
-    subclasses `datetime` and `pd.Timestamp`, and raises `TypeError` for any
-    other value JSON has no type for.
+    Converts a `date` or a `datetime` for the manifest, and raises
+    `TypeError` for any other value JSON has no type for.
 
     A `set` is one such value, because Python salts the hash of a string
     with a random value in each process, so a set of strings prints its
-    items in a different order from one run to the next. A list made
-    from a set keeps that order, which is why a set enters a request as
-    `sorted(...)`. `json.dumps` calls this for every value it cannot write
-    itself, and since Python 3.14 it adds a note to the error naming the
-    field that holds the value.
+    items in a different order from one run to the next. `json.dumps` calls
+    this for every value it cannot write itself, and since Python 3.14 it
+    adds a note to the error naming the field that holds the value.
+
+    Returns:
+        The value's `str`, such as `2024-01-01` for a date or
+        `2024-02-01 00:00:00+00:00` for a UTC `datetime`.
     """
     if isinstance(value, date):
         return str(value)

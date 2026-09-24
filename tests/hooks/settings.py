@@ -6,7 +6,7 @@ interpreter in for a payload, the environment it starts it under, and the
 mise config pointing the advisory ledger at the repository's cache.
 """
 
-from common.hooks import MISE, PACKAGE, Payload, ROOT, SCRATCH
+from common.hooks import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH
 from importlib    import import_module
 from json         import dumps, loads
 from os           import environ
@@ -251,7 +251,7 @@ def test_the_hook_task_never_fails_on_repository_state():
     the hook, which `hook.sh` turns into a non-blocking error and so leaves
     every denial off until the relock lands.
     """
-    command = MISE["tasks"]["hooks:hook"]["run"]
+    command = Command.tasks()["hooks:hook"].run
     assert ("--no-sync" in command, "--locked" in command) == (True, False)
 
 

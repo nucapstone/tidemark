@@ -2,25 +2,88 @@
 Defines a small set of analysis steps the pipeline's tests run in place of
 the real ones. The set covers the kinds of step the gauge module does not
 carry yet, meaning a step standing for a fetch with its caching turned off,
-a step supplying the path a table is saved to, and a step returning a table
-that is checked against a pandera schema, kept as a Parquet file, and saved
-to that path.
+a step supplying the path a table is saved to, a step returning a table that
+is checked against a pandera schema, kept as a Parquet file, and saved to
+that path, and a step returning a record checked against a Pydantic model.
 """
 
-import pandas         as pd
-import pandera.pandas as pa
-
-from hamilton.function_modifiers import cache, check_output, save_to, source
+from hamilton.function_modifiers import cache, save_to, source
+from hamilton.plugins            import h_pydantic
+from pandera.polars              import DataFrameModel, Field, dataframe_check
+from pandera.typing.polars       import DataFrame
+from polars   import DataFrame as Frame, len as len_
+from pydantic import BaseModel, NonNegativeInt
 
 from tidemark.pipeline.config import PipelineConfig
+from tidemark.pipeline.graph  import checking
 from tidemark.storage.cache   import Source, Store
 
-schema = pa.DataFrameSchema(
-    {
-        "height_m" : pa.Column(float, pa.Check.in_range(-10.0, 10.0)),
-        "station"  : pa.Column(str)
-    }
-)
+# The height a sample may carry in meters, wide enough to hold every tide the
+# Gulf of Maine runs and narrow enough that a datum error falls outside it.
+HEIGHT = (-10.0, 10.0)
+
+
+class Coverage(BaseModel, extra="forbid", use_attribute_docstrings=True):
+    """
+    What one run covered, standing in for the record a real stage returns
+    beside the table it wrote.
+    """
+
+    collection: str
+    """
+    The Earthdata collection every granule was taken from.
+    """
+
+    granules: NonNegativeInt
+    """
+    How many granules the run read, which no run can end below zero.
+    """
+
+
+class StageSchema(DataFrameModel):
+    """
+    The columns every frame these steps derive carries, which the per-stage
+    schemas below subclass so a column shared by two stages is declared
+    once.
+    """
+
+    station: str = Field(
+        description = "The gauge the row belongs to, by the key every stage reads"
+    )
+
+    class Config:
+        """
+        Sets the options each schema applies to the frame as a whole,
+        reading a column as the type its field declares and refusing a
+        column no schema declared.
+        """
+
+        coerce = True
+        strict = True
+
+
+class SampleSchema(StageSchema):
+    """
+    The samples table, one row per SWOT sample inside the search box, which
+    stands in for the table each later analysis step filters.
+    """
+
+    height_m: float = Field(
+        description = (
+            "The water surface height in meters above the WGS 84 ellipsoid, which "
+            "is the surface the SWOT product reports its own heights against"
+        ),
+        in_range = HEIGHT
+    )
+
+    @dataframe_check
+    def the_table_holds_at_least_one_sample(cls, samples: DataFrame) -> bool:
+        """
+        Checks that the table holds a row, since a search matching nothing
+        produces an empty frame that every later stage would carry as
+        silently as a full one.
+        """
+        return samples.lazyframe.select(len_() > 0)
 
 
 @cache(behavior="disable")
@@ -40,6 +103,17 @@ def collected(config: PipelineConfig, granules: list[str]) -> list[str]:
     return [f"{config.collection_short_name}/{granule}" for granule in granules]
 
 
+# The installed decorator takes an importance and a target alone, whatever its
+# docstring says about a model argument, so the model is the return annotation.
+@h_pydantic.check_output(importance="fail")
+def coverage(collected: list[str], config: PipelineConfig) -> Coverage:
+    """
+    Returns what the run covered, standing in for a step whose result is a
+    record rather than a table.
+    """
+    return Coverage(collection=config.collection_short_name, granules=len(collected))
+
+
 def samples_path(config: PipelineConfig) -> str:
     """
     Returns the path the samples table is saved to, creating its
@@ -53,14 +127,18 @@ def samples_path(config: PipelineConfig) -> str:
 
 
 @cache(format="parquet", target_="samples")
-@save_to.parquet(path=source("samples_path"), output_name_="saved_samples")
-@check_output(importance="fail", schema=schema)
-def samples(granules: list[str]) -> pd.DataFrame:
+@save_to.parquet(file=source("samples_path"), output_name_="saved_samples")
+# `h_pandera.check_output` would read the schema off the return annotation, as
+# the record check above reads its model, but it tests against
+# `pandera.DataFrameModel`, which resolves to the deprecated class rather than
+# the `pandera.polars` one this schema is built on, so the schema is named here.
+@checking(SampleSchema)
+def samples(granules: list[str]) -> DataFrame:
     """
     Returns one row per granule, standing in for the table of SWOT samples
     inside the search box that each later analysis step filters.
     """
-    return pd.DataFrame(
+    return Frame(
         {
             "height_m" : [float(index) for index in range(len(granules))],
             "station"  : granules

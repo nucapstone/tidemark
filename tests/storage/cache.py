@@ -5,16 +5,16 @@ empties a fetched directory, which request values it refuses, and what
 `clean` leaves in place.
 """
 
-from datetime              import date, datetime
+from datetime              import UTC, date, datetime
 from hypothesis            import example, given
 from hypothesis.strategies import dictionaries, text
 from json     import loads as from_json
-from pandas   import Timestamp
 from pathlib  import Path
 from pydantic import ValidationError
 from pytest   import Config, TempPathFactory, mark, param, raises
 
-from tidemark.storage.cache import Request, Source, Store
+from tidemark.pipeline.config import Box
+from tidemark.storage.cache   import Request, Source, Store
 
 
 class Gauge(Request):
@@ -48,7 +48,7 @@ class Swath(Request):
     sends.
     """
 
-    box   : tuple[float, float, float, float]
+    box   : Box
     start : date
     stop  : datetime
 
@@ -199,17 +199,17 @@ def test_prepare_refuses_a_set_nested_in_the_request(data: Store, tmp_path: Path
 
 def test_prepare_writes_the_request_as_the_manifest(data: Store, tmp_path: Path):
     """
-    Asserts that `prepare` creates the directory with its parents and
-    writes the request's fields as JSON, a tuple as a list and a date or a
-    timestamp as its `str`.
+    Asserts that `prepare` creates the directory with its parents and writes
+    the request's fields as JSON, a tuple as a list and a date or a datetime
+    as its `str`.
     """
     directory = tmp_path / "swot" / "SWOT_L2_LR_SSH_EXPERT_D"
     data.prepare(
         directory,
         Swath(
-            box   = (-71.2, 43.0, -66.8, 45.2),
+            box   = Box(-71.2, 43.0, -66.8, 45.2),
             start = date(2024, 1, 1),
-            stop  = Timestamp("2024-02-01", tz="UTC")
+            stop  = datetime(2024, 2, 1, tzinfo=UTC)
         )
     )
 

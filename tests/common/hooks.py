@@ -1,7 +1,8 @@
 """
-Holds what the hook test modules share, meaning the repository root
-the hooks resolve, the `.mise/config.toml` under it read once, the hook
-package's folder, a scratch directory outside the checkout, and the
+Holds what the hook and task test modules share, meaning the repository root
+the hooks resolve, the `.mise/config.toml` under it read once, the `Command`
+record that runs a task or a check it declares the way mise runs it, the
+hook package's folder, a scratch directory outside the checkout, and the
 `Payload` record that builds one Claude Code payload per hook event, reads
 it as the record every hook reads, and reports what the hooks make of it.
 
@@ -13,7 +14,10 @@ module fails here rather than passing against a hook called directly.
 from dataclasses import dataclass
 from functools   import cached_property
 from importlib   import import_module
+from os          import environ
 from pathlib     import Path
+from shlex       import split
+from subprocess  import CompletedProcess, run as spawn
 from tomllib     import loads as from_toml
 from typing      import Self
 
@@ -24,6 +28,67 @@ ROOT    = Checkout.repository()
 MISE    = from_toml((ROOT / ".mise" / "config.toml").read_text(encoding="utf-8"))
 PACKAGE = ROOT / ".claude" / "hooks"
 SCRATCH = Path("/tmp/tidemark-scratch.abc123")
+
+
+@dataclass(frozen=True)
+class Command:
+    """
+    The body of one task or doctor check in `.mise/config.toml`, which runs
+    through the interpreter a shebang on its first line names, and otherwise
+    through `sh -o errexit -c`, the shell mise runs a check through.
+    """
+
+    run: str
+
+    @property
+    def interpreter(self) -> list[str]:
+        """
+        Reads the words that start the body off its shebang, followed by
+        `-c`, and falls back on `sh -o errexit -c` where it opens on none.
+        """
+        if self.shebang is None:
+            return ["sh", "-o", "errexit", "-c"]
+        return [*split(self.shebang), "-c"]
+
+    @property
+    def shebang(self) -> str | None:
+        """
+        Reads the interpreter line the body opens on without its `#!`, or
+        nothing where the body opens on no shebang.
+        """
+        first = self.run.partition("\n")[0]
+        return first.removeprefix("#!") if first.startswith("#!") else None
+
+    @classmethod
+    def checks(cls) -> dict[str, Self]:
+        """
+        Reads every doctor check `.mise/config.toml` declares, keyed by
+        its name.
+        """
+        return {name: cls(
+            check["run"]
+        ) for name, check in MISE["doctor"]["checks"].items()}
+
+    def ran(self, cwd: Path) -> CompletedProcess:
+        """
+        Runs the body from `cwd`, with `MISE_PROJECT_ROOT` naming that
+        directory the way mise names it.
+        """
+        return spawn(
+            [*self.interpreter, self.run],
+            capture_output = True,
+            cwd            = cwd,
+            env            = environ | {"MISE_PROJECT_ROOT": str(cwd)},
+            text           = True
+        )
+
+    @classmethod
+    def tasks(cls) -> dict[str, Self]:
+        """
+        Reads every inline task `.mise/config.toml` declares, keyed by its
+        name.
+        """
+        return {name: cls(task["run"]) for name, task in MISE["tasks"].items()}
 
 
 @dataclass(frozen=True)

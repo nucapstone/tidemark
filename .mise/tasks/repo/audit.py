@@ -10,7 +10,10 @@ the `🦈 Audit` row runs, exiting nonzero if any of them fails.
                the hatchling build requirement is an exact pin.
     labels     Every label the release-notes categories name exists in the
                registry, every registry label sits in exactly one category,
-               and every hex is six lowercase hex digits no other label uses.
+               the file declares nothing but its rows, a row carries a
+               name, a description, and a color of six lowercase hex
+               digits and no other key, and no two labels share a name or
+               a color.
     gate       Every workflow ends on a gate job that waits for every other
                job in it, and each gate job's name is the status check the
                main-branch ruleset requires.
@@ -52,24 +55,69 @@ Findings surface as `::error::` annotations naming the divergence or file.
 """
 
 from collections        import defaultdict
-from collections.abc    import Iterable, Iterator, Sequence
+from collections.abc    import Collection, Iterable, Iterator, Sequence
 from functools          import cache
 from importlib.metadata import version
-from itertools          import filterfalse
 from json               import loads as from_json
-from more_itertools     import always_iterable, duplicates_everseen
+from more_itertools     import always_iterable, duplicates_everseen, partition
 from packaging          import requirements
 from pathlib            import Path
+from pydantic           import BaseModel, BeforeValidator, Field, ValidationError
 from re                 import findall, fullmatch, search
 from runpy              import run_path
 from subprocess         import run
 from tomllib            import loads as from_toml
+from typing             import Annotated
 from urllib.parse       import urljoin
-from yaml               import AnchorToken, safe_dump, safe_load, scan
+from yaml               import AnchorToken, safe_load, scan
 
 from hooks.shell import argv, captures, stripped
 
 LOCKED = {"--frozen-lockfile", "--lockfile-only"}
+
+
+type Hex = Annotated[str, Field(pattern=r"^[0-9a-f]{6}$")]
+
+type Needed = Annotated[list[str], BeforeValidator(always_iterable)]
+
+
+class Job(BaseModel, extra="allow"):
+    """
+    One job of a workflow, holding the name GitHub displays and the ids of
+    the jobs it waits for, either of which a job may leave unset.
+
+    GitHub writes `needs` as one id or as a list of them and this model
+    normalizes both to a list, which the gate check compares against the
+    names the main-branch ruleset requires. Every other key a job carries
+    survives the parse, because a gate job declares a runner and its steps
+    besides, and only that check reads a job through this model rather than
+    as the mapping `workflows` returns.
+    """
+
+    name  : str | None = None
+    needs : Needed     = []
+
+
+class Label(BaseModel, extra="forbid"):
+    """
+    One row of the label registry, carrying the name, the one-line
+    description, and the six lowercase hex digits of the color that `mise
+    run gha:labels` syncs to the repository.
+    """
+
+    color       : Hex
+    description : str
+    name        : str
+
+
+class Registry(BaseModel, extra="forbid"):
+    """
+    The label registry as `.github/labels.toml` holds it, which is an array
+    of label rows and nothing besides, so a key at the file's top level
+    fails the parse.
+    """
+
+    labels: list[Label]
 
 
 def action_pins() -> list[tuple[str, str, str]]:
@@ -125,22 +173,23 @@ def exact(pin: requirements.Requirement) -> bool:
 
 def extract(message: str, pattern: str, text: str) -> str:
     """
-    Returns the first capture of `pattern` in `text`, or prints an
-    annotation naming `message` and returns an empty string when nothing
-    matches.
+    Returns the first capture of `pattern` in `text`, or `message` where
+    nothing matches, so the pair this feeds reports the miss by value rather
+    than comparing two empty strings and finding them equal.
     """
-    if match := search(pattern, text):
-        return match[1]
-    print(annotation(message))
-    return ""
+    return match[1] if (match := search(pattern, text)) else message
 
 
 def gate() -> Iterator[str]:
     """
-    Yields an annotation for a workflow that ends on no gate job, a gate job
-    that does not wait for every other job in its workflow, and any drift
-    in either direction between the status checks the main-branch ruleset
-    requires and the names of the gate jobs.
+    Yields an annotation for a workflow that ends on no gate job, a gate
+    job that sets no name or does not wait for every other job in its
+    workflow, and any drift in either direction between the status checks
+    the main-branch ruleset requires and the names of the gate jobs.
+
+    Reads each gate job through `Job`, which normalizes the one name GitHub
+    accepts in place of a list, whereas every other check reads the mapping
+    `workflows` returns.
     """
     required = {
         check["context"]
@@ -148,19 +197,31 @@ def gate() -> Iterator[str]:
         if rule["type"] == "required_status_checks"
         for check in rule["parameters"]["required_status_checks"]
     }
-    flows = workflows()
-    gates = {jobs["gate"]["name"] for jobs in flows.values() if "gate" in jobs}
+    flows    = workflows()
+    closings = {
+        path: Job.model_validate(jobs["gate"])
+        for path, jobs in flows.items()
+        if "gate" in jobs
+    }
+    gates = {closing.name for closing in closings.values() if closing.name}
 
-    for path, jobs in flows.items():
-        if "gate" not in jobs:
-            yield annotation("the workflow ends on no gate job", file=path)
-            continue
+    # Sorted because `Path` hashing is seeded per run, so a bare set difference
+    # would order the audit's findings differently between runs.
+    for path in sorted(flows.keys() - closings.keys()):
+        yield annotation("the workflow ends on no gate job", file=path)
 
-        waits = set(always_iterable(jobs["gate"].get("needs")))
-        if unwatched := jobs.keys() - waits - {"gate"}:
+    for path, closing in closings.items():
+        if not closing.name:
             yield annotation(
-                message = f"the gate job does not wait for {sorted(unwatched)}",
-                file    = path
+                file    = path,
+                message = "the gate job sets no name, so the status check it "
+                "publishes cannot be matched against the ruleset"
+            )
+
+        if unwatched := flows[path].keys() - closing.needs - {"gate"}:
+            yield annotation(
+                file    = path,
+                message = f"the gate job does not wait for {serial(sorted(unwatched))}"
             )
 
     yield from report(
@@ -198,9 +259,8 @@ def kits() -> Iterator[str]:
     a subset no job saves is downloaded afresh on every run, and a saved
     subset no job installs is never read.
     """
-    jobs      = [job for flow in workflows().values() for job in flow.values()]
-    installed = subsets(filterfalse(saves, jobs))
-    saved     = subsets(filter(saves, jobs))
+    jobs             = [job for flow in workflows().values() for job in flow.values()]
+    installed, saved = map(subsets, partition(saves, jobs))
 
     yield from report(
         findings = [
@@ -213,37 +273,63 @@ def kits() -> Iterator[str]:
 def labels() -> Iterator[str]:
     """
     Yields an annotation for every drift between the label registry at
-    `.github/labels.toml` and the release-notes categories, covering a
-    category label the registry does not declare, a registry label in no
-    category or in more than one, and a hex that is malformed or shared.
+    `.github/labels.toml` and the release-notes categories.
+
+    A finding names one of:
+
+    - A label a release-notes category names that the registry does not
+      declare
+    - A registry label that sits in no category, or in more than one
+    - A key at the top level of the file other than its rows
+    - A key on a row beside the name, the description, and the color
+    - A row that leaves out its name, its description, or its color
+    - A color that is not six lowercase hex digits
+    - A name or a color that two labels share
+
+    A file or a row that fails the parse ends the check there, because every
+    comparison below reads the registry that failed to build. The label
+    table in `.github/CONTRIBUTING.md` is held to the registry by `renders`,
+    which rewrites that table rather than comparing it.
     """
-    registry = from_toml(read(".github/labels.toml"))["labels"]
-    declared = {label["name"] for label in registry}
+    catalog = ".github/labels.toml"
+
+    try:
+        registry = Registry.model_validate(from_toml(read(catalog))).labels
+    except ValidationError as invalid:
+        for detail in invalid.errors(include_url=False):
+            yield annotation(
+                file    = catalog,
+                message = f"{'.'.join(map(str, detail['loc']))}: {detail['msg']}"
+            )
+        return
+
+    declared = {label.name for label in registry}
     named    = [
         label
-        for category in safe_load(
-            read(".github/release.yml")
-        )["changelog"]["categories"]
+        for category in parsed(".github/release.yml")["changelog"]["categories"]
         for label in category["labels"]
         if label != "*"
     ]
     categorized = set(named)
-    hexes       = [label["color"] for label in registry]
-    findings    = [
-        (categorized - declared, "release.yml names labels the registry lacks"),
-        (declared - categorized, "registry labels in no release.yml category"),
-        (
-            set(duplicates_everseen(named)),
-            "labels in more than one release.yml category"
-        ),
-        (
-            [color for color in hexes if not fullmatch(r"[0-9a-f]{6}", color)],
-            "label colors that are not six lowercase hex digits"
-        ),
-        (set(duplicates_everseen(hexes)), "label colors shared by more than one label")
-    ]
 
-    yield from report(findings)
+    yield from report(
+        findings = [
+            (categorized - declared, "release.yml names labels the registry lacks"),
+            (declared - categorized, "registry labels in no release.yml category"),
+            (
+                set(duplicates_everseen(named)),
+                "labels in more than one release.yml category"
+            ),
+            (
+                set(duplicates_everseen(label.name for label in registry)),
+                "labels the registry declares more than once"
+            ),
+            (
+                set(duplicates_everseen(label.color for label in registry)),
+                "label colors shared by more than one label"
+            )
+        ]
+    )
 
 
 @cache
@@ -266,18 +352,26 @@ def listed() -> dict[str, dict]:
 def locked() -> Iterator[str]:
     """
     Yields an annotation for every tool `.mise/config.toml` pins that
-    `.mise/mise.lock` does not lock in full, meaning an entry at the
-    pinned version carrying a `url` and a `checksum` for each platform the
-    `lockfile_platforms` setting names.
+    `.mise/mise.lock` does not lock in full, meaning an entry at the pinned
+    version carrying a `url` and a `checksum` for each platform the lockfile
+    records for any tool.
 
     `mise lock --dry-run`, which `lock:check` runs, compares versions alone
     and prints an empty list for a lockfile missing a platform, so this
     check covers the block a merge dropped or a hand edit removed.
     """
-    config = from_toml(read(".mise/config.toml"))
-    locks  = from_toml(read(".mise/mise.lock"))["tools"]
+    locks     = from_toml(read(".mise/mise.lock"))["tools"]
+    platforms = sorted(
+        {
+            key.removeprefix("platforms.")
+            for entries in locks.values()
+            for entry in entries
+            for key in entry
+            if key.startswith("platforms.")
+        }
+    )
 
-    for tool, pin in sorted(config["tools"].items()):
+    for tool, pin in sorted(from_toml(read(".mise/config.toml"))["tools"].items()):
         entry = next(
             (lock for lock in locks.get(tool, []) if lock["version"] == pin),
             None
@@ -286,7 +380,7 @@ def locked() -> Iterator[str]:
             yield annotation(f".mise/mise.lock locks no {tool} at {pin}")
             continue
 
-        for platform in config["settings"]["lockfile_platforms"]:
+        for platform in platforms:
             block = entry.get(f"platforms.{platform}", {})
             if absent := sorted({"checksum", "url"} - block.keys()):
                 lacks = f"no {serial(absent)} for {tool} on {platform}"
@@ -319,9 +413,15 @@ def manifests() -> Iterator[str]:
 
 def manifests_at() -> list[Path]:
     """
-    Returns every composite action manifest under `.github/actions/`.
+    Returns every composite action manifest under `.github/actions/`, under
+    either spelling of the suffix, since the runner accepts both and the
+    anchor it rejects has to be caught in each.
     """
-    return sorted(Path(".github/actions").glob("*/action.yml"))
+    return sorted(
+        path
+        for path in Path(".github/actions").rglob("action.*")
+        if path.suffix in {".yaml", ".yml"}
+    )
 
 
 def matrix(job: dict) -> list[dict]:
@@ -366,6 +466,9 @@ def parity() -> Iterator[str]:
     The `Documentation` address is compared with `Homepage` as well, both
     naming one address, which the site reads out of the manifest rather
     than restating.
+
+    The runner image each job names is compared with the first job's across
+    every workflow.
     """
     manifest = from_toml(read("pyproject.toml"))
     settings = manifest["tool"]["uv"]
@@ -375,7 +478,7 @@ def parity() -> Iterator[str]:
     readme   = project["readme"]
     landing  = read(readme)
     homepage = project["urls"]["Homepage"]
-    cited    = safe_load(read("CITATION.cff"))
+    cited    = parsed("CITATION.cff")
     notice   = read("LICENSE.md")
     script   = read(".mise/tasks/gha/summarize.py")
 
@@ -465,13 +568,13 @@ def parity() -> Iterator[str]:
             serial([author["name"] for author in project["authors"]])
         ),
         (
-            "gha/summarize.py jinja2 pin ↔ installed jinja2 version",
+            "gha/summarize.py minijinja pin ↔ installed minijinja version",
             extract(
-                message = "the summarize task pins no jinja2 version",
-                pattern = r'jinja2==(\S+?)"',
+                message = "the summarize task pins no minijinja version",
+                pattern = r'minijinja==(\S+?)"',
                 text    = script
             ),
-            version("jinja2")
+            version("minijinja")
         ),
         (
             "docs/package.json @vitest/coverage-v8 ↔ vitest",
@@ -488,7 +591,8 @@ def parity() -> Iterator[str]:
             settings["required-version"],
             f"=={tools['uv']}"
         ),
-        *action_pins()
+        *action_pins(),
+        *runners()
     ]
 
     yield from pinned(manifest, settings, site)
@@ -541,20 +645,17 @@ def provisions() -> Iterator[str]:
     the two mise files, which the mise action hashes into its own key.
     """
     action   = Path(".github/actions/provision/action.yml")
-    manifest = read(action)
-    declared = safe_load(manifest)["inputs"].keys()
+    declared = parsed(action)["inputs"].keys()
 
-    for workflow, jobs in workflows().items():
-        passed = {
-            key
-            for job in jobs.values()
-            for step in job["steps"]
-            if step.get("uses") == f"./{action.parent}"
-            for key in step.get("with", {})
-        }
-        if unknown := sorted(passed - declared):
+    passed = defaultdict(set)
+    for path, step in steps():
+        if step.get("uses") == f"./{action.parent}":
+            passed[path].update(step.get("with", {}))
+
+    for path, keys in passed.items():
+        if unknown := sorted(keys - declared):
             yield annotation(
-                file    = workflow,
+                file    = path,
                 message = f"passes the provisioning action undeclared inputs: {unknown}"
             )
 
@@ -562,7 +663,7 @@ def provisions() -> Iterator[str]:
     keyed = {
         ".mise/config.toml",
         ".mise/mise.lock",
-        *findall(r"hashFiles\('([^']+)'\)", manifest)
+        *findall(r"hashFiles\('([^']+)'\)", read(action))
     }
     if unwatched := sorted(keyed - set(triggers(warm)["push"]["paths"])):
         yield annotation(
@@ -571,9 +672,20 @@ def provisions() -> Iterator[str]:
         )
 
 
+@cache
+def parsed(path: str | Path) -> dict:
+    """
+    Returns the YAML document at `path`, held so a file two checks read is
+    parsed once.
+    """
+    return safe_load(read(path))
+
+
+@cache
 def read(path: str | Path) -> str:
     """
-    Returns the text of the file at `path`.
+    Returns the text of the file at `path`, held so a file two checks read
+    is opened once.
     """
     return Path(path).read_text(encoding="utf-8")
 
@@ -586,14 +698,14 @@ def renders() -> Iterator[str]:
     return drifted(run_path(".mise/tasks/docs/render.py")["regions"]())
 
 
-def report(findings: list[tuple]) -> Iterator[str]:
+def report(findings: Iterable[tuple[Collection[str], str]]) -> Iterator[str]:
     """
     Yields an annotation for each finding whose values are not empty, giving
     the finding's message followed by those values.
     """
     for found, message in findings:
         if found:
-            yield annotation(f"{message}: {sorted(found)}")
+            yield annotation(f"{message}: {serial(sorted(found))}")
 
 
 def rows() -> Iterator[str]:
@@ -618,6 +730,21 @@ def rows() -> Iterator[str]:
             (swept - ran, "repo:ci depends on tasks no row runs")
         ]
     )
+
+
+def runners() -> list[tuple[str, str, str]]:
+    """
+    Pairs the runner image each job names across every workflow with the
+    first job's, leaving out a job calling a reusable workflow, which names
+    no image of its own.
+    """
+    (first, image), *rest = [
+        (f"{path} {name}", job["runs-on"])
+        for path, jobs in workflows().items()
+        for name, job in jobs.items()
+        if "uses" not in job
+    ]
+    return [(f"runs-on in {first} ↔ {home}", image, repeat) for home, repeat in rest]
 
 
 def saves(job: dict) -> bool:
@@ -670,7 +797,7 @@ def steps() -> list[tuple[Path, dict]]:
     ] + [
         (path, step)
         for path in manifests_at()
-        for step in safe_load(read(path))["runs"]["steps"]
+        for step in parsed(path)["runs"]["steps"]
     ]
 
 
@@ -702,17 +829,17 @@ def summaries() -> Iterator[str]:
     composite action, that writes to the step summary. The runner adds
     whatever such a step writes to the run's summary page, beside the
     verdict the gate renders.
+
+    A step reaches that page either by naming the variable itself or by
+    running the task that reads it, so both spellings are matched.
     """
+    writes  = r"GITHUB_STEP_SUMMARY|gha:summarize"
     writers = [
         (path, f"the {job} job")
         for path, jobs in workflows().items()
         for job, spec in jobs.items()
-        if job != "gate" and "GITHUB_STEP_SUMMARY" in safe_dump(spec)
-    ] + [
-        (path, "the action")
-        for path in manifests_at()
-        if "GITHUB_STEP_SUMMARY" in read(path)
-    ]
+        if job != "gate" and search(writes, str(spec))
+    ] + [(path, "the action") for path in manifests_at() if search(writes, read(path))]
 
     for path, subject in writers:
         yield annotation(
@@ -779,7 +906,7 @@ def triggers(path: Path) -> dict:
     Returns the events the workflow at `path` runs on, which PyYAML files
     under the boolean `True`, since YAML 1.1 reads the bare key `on` as one.
     """
-    return safe_load(read(path))[True]
+    return parsed(path)[True]
 
 
 def unsynced(line: str) -> str | None:
@@ -825,7 +952,7 @@ def workflows() -> dict[Path, dict]:
     held rather than repeated for each of them.
     """
     return {
-        path: safe_load(read(path))["jobs"]
+        path: parsed(path)["jobs"]
         for path in sorted(Path(".github/workflows").iterdir())
         if path.suffix in {".yaml", ".yml"}
     }
