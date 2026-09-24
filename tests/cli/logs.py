@@ -34,7 +34,7 @@ def test_records_reach_standard_error_only_when_verbose_is_passed(
 def test_verbose_reaches_each_command_that_declares_it(
     argv   : tuple[str, ...],
     capsys : CaptureFixture,
-    data   : Store
+    clone  : Store
 ):
     """
     Asserts that `--verbose` puts the records the analysis steps write on

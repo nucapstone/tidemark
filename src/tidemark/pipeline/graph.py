@@ -1,10 +1,11 @@
 """
-Runs the analysis steps that follow the fetch through Apache Hamilton.
-Each step is a Python function whose arguments name the earlier results it
-needs, and Hamilton reads those names to work out the order the steps run
-in. Hamilton calls each step a node, the steps together a graph, and the
-object that runs the graph a driver. `tidemark run` computes the steps, and
-`tidemark cache` reports the results they have kept.
+Runs the analysis steps that follow the fetch through Apache Hamilton. Each
+step is a Python function whose arguments name the earlier results it needs,
+and Hamilton reads those names to work out the order the steps run in.
+Hamilton calls each step a node, the steps together a graph, and the object
+that runs the graph a driver. `tidemark run` computes the steps and records
+the run under `data/runs/`, and `tidemark cache` reports the results they
+have kept.
 
 Hamilton keeps each result under `.cache/hamilton/`, filed under a
 fingerprint of the code and inputs that produced it, so a rerun repeats
@@ -47,6 +48,7 @@ from pydantic       import BaseModel, Field
 from typing         import Any, Literal, Self, get_args, get_origin
 
 from tidemark.pipeline.config import PipelineConfig
+from tidemark.pipeline.runs   import Recorder, Run
 from tidemark.storage.cache   import Store
 
 StepKind = Literal["object", "table"]
@@ -107,17 +109,36 @@ class Graph(BaseModel, extra="forbid"):
 
     `over` builds one from a `PipelineConfig` or from the default each
     setting declares, `declared` names every step it can compute, `compute`
-    runs them, `cached` reports what the cache holds, `kept` narrows that to
-    the declared steps, and `shape` describes the steps and the order among
-    them for the site to draw.
+    runs them, `summary` tallies what a run returned, `cached` reports what
+    the cache holds, `kept` narrows that to the declared steps, and `shape`
+    describes the steps and the order among them for the site to draw.
 
     A stage is held as the dotted name of the module declaring its steps
     rather than as the module itself, so every field is a value this model
     checks and the modules are imported once the driver is built.
+
+    A graph whose `recorded` is set records its run under `data/runs/`
+    through Hamilton's experiment tracker, which `tidemark run` alone sets.
+    The tracker moves the working directory into the run's own directory
+    around every step that saves a file, and a step supplies an absolute
+    path under `data/`, so the table still lands there. The stand-in
+    steps the tests compute over save a file, so no graph over them sets
+    `recorded`.
     """
 
-    config : PipelineConfig
-    stages : tuple[str, ...] = ("tidemark.gauges.steps",)
+    config   : PipelineConfig
+    recorded : bool            = False
+    stages   : tuple[str, ...] = ("tidemark.gauges.steps",)
+
+    @property
+    def adapters(self) -> list[Recorder]:
+        """
+        Lists the hooks the driver runs beside its steps.
+
+        Returns:
+            The `recorder` where the graph has one, and nothing otherwise.
+        """
+        return [self.recorder] if self.recorder else []
 
     @property
     def builder(self) -> Builder:
@@ -195,7 +216,8 @@ class Graph(BaseModel, extra="forbid"):
     def driver(self) -> Driver:
         """
         Returns the Hamilton driver over the steps the `stages` modules
-        define, with its cache under `.cache/hamilton/`.
+        define, with its cache under `.cache/hamilton/` and the hooks
+        `adapters` names.
 
         The settings reach the steps as the `config` input rather than
         through Hamilton's own configuration, so a step reads the whole
@@ -209,7 +231,12 @@ class Graph(BaseModel, extra="forbid"):
             ", ".join(self.stages) or "no stage module",
             self.destination()
         )
-        return self.builder.with_cache(path=self.destination()).build()
+        return (
+            self.builder
+            .with_cache(path=self.destination())
+            .with_adapters(*self.adapters)
+            .build()
+        )
 
     @property
     def executed(self) -> list[str]:
@@ -251,6 +278,17 @@ class Graph(BaseModel, extra="forbid"):
         declared = set(self.declared) & rereadable
 
         return [entry for entry in self.cached if entry.step in declared]
+
+    @cached_property
+    def recorder(self) -> Recorder | None:
+        """
+        Opens the record of this graph's run where `recorded` is set.
+
+        Returns:
+            A `Recorder` holding these settings and the revision checked
+            out, or `None` for a graph that records nothing.
+        """
+        return Recorder(Run.from_settings(self.config)) if self.recorded else None
 
     @property
     def report(self) -> list[str]:
@@ -352,20 +390,58 @@ class Graph(BaseModel, extra="forbid"):
         return Store.repository() / ".cache" / "hamilton"
 
     @classmethod
-    def over(cls, config: PipelineConfig | None = None, *stages: str) -> Self:
+    def over(
+        cls,
+        config   : PipelineConfig | None = None,
+        *stages  : str,
+        recorded : bool = False
+    ) -> Self:
         """
-        Returns the graph over the steps `stages` names, or over the steps
-        the package ships when no module is named.
+        Builds a graph from the settings and the stage modules given.
 
         Args:
-            config : The settings every step reads, or nothing to take the
-                     default each setting declares.
-            stages : The dotted name of each module whose functions define
-                     the steps.
+            config   : The settings every step reads, or nothing to take the
+                       default each setting declares.
+            stages   : The dotted name of each module whose functions define
+                       the steps.
+            recorded : Whether the driver records the run under
+                       `data/runs/`.
+
+        Returns:
+            The graph over `stages`, or over the steps the package ships
+            when none is named.
         """
         settings = config or PipelineConfig()
 
-        return cls(config=settings, stages=stages) if stages else cls(config=settings)
+        return (
+            cls(config=settings, recorded=recorded, stages=stages)
+            if stages else cls(config=settings, recorded=recorded)
+        )
+
+    def summary(self, results: Mapping[str, object]) -> str:
+        """
+        Tallies what a run returned, computed, and read back from the cache.
+
+        Args:
+            results: What `compute` returned, under each step's name.
+
+        Returns:
+            The line `tidemark run` prints, naming how many of the graph's
+            steps the run returned, how many of those it computed rather
+            than read back, where every result sits, and the run's own
+            directory where the graph records one.
+        """
+        computed = len(set(self.executed) & set(results))
+        line     = (
+            f"Returned {len(results)} of the graph's steps, computing {computed} and "
+            f"reading {len(results) - computed} back, with every result under "
+            f"{self.destination()}"
+        )
+
+        return (
+            f"{line} and the run recorded under {self.recorder.run_directory}"
+            if self.recorder else line
+        )
 
     def unknown(self, *wanted: str) -> list[str]:
         """

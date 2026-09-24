@@ -12,10 +12,12 @@ only when it carries the `network` mark.
 from collections.abc  import Callable
 from common.hooks     import SCRATCH
 from common.services  import Answered, Recorded
+from functools        import partial
 from hypothesis       import settings
 from importlib.util   import module_from_spec, spec_from_file_location
 from pathlib          import Path
 from pytest           import Config, Item, MonkeyPatch, TempPathFactory, fixture, mark
+from subprocess       import run
 from syrupy.assertion import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from types import ModuleType
@@ -78,6 +80,35 @@ def checkout() -> Checkout:
     deriving its own.
     """
     return Checkout()
+
+
+@fixture
+def clone(data: Store, pytestconfig: Config) -> Store:
+    """
+    Makes the directory above `data` a git clone holding one commit of a
+    `uv.lock` beside the repository's own `.gitignore`, so a recorded run
+    reads its revision from a clone of its own, whose `.gitignore` covers
+    what the run writes exactly as the repository's does.
+
+    Returns:
+        `data`, whose repository is now that clone.
+    """
+    root = data.root.parent
+    git  = partial(run, capture_output=True, check=True, cwd=root)
+
+    (root / "uv.lock").write_text("version = 1\n", encoding="utf-8")
+    (pytestconfig.rootpath / ".gitignore").copy(root / ".gitignore")
+
+    git(["git", "init"])
+    git(["git", "add", ".gitignore", "uv.lock"])
+    git(
+        [
+            "git", "-c", "commit.gpgsign=false", "-c", "user.email=tests@tidemark.fyi",
+            "-c", "user.name=Tidemark", "commit", "--message", "Clone a revision"
+        ]
+    )
+
+    return data
 
 
 @fixture
@@ -182,8 +213,7 @@ def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     `tmp_path` and returns that copy, so a test rebuilds the table without
     touching the one the package ships.
     """
-    copy = tmp_path / "stations.parquet"
-    copy.write_bytes(Catalog.destination().read_bytes())
+    copy = Catalog.destination().copy(tmp_path / "stations.parquet")
     monkeypatch.setattr(Catalog, "destination", classmethod(lambda cls: copy))
 
     return copy

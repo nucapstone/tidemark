@@ -25,7 +25,8 @@ tidemark/
 ├── LICENSE.md          The MIT License text
 ├── pyproject.toml      The manifest, the dev group, and the tool tables
 ├── uv.lock             The locked resolution a reader's uv sync installs
-├── data/               Fetched and stakeholder-provided inputs, gitignored past its .gitkeep
+├── data/               Fetched and stakeholder-provided inputs and the record of each
+│                       run, gitignored past its .gitkeep
 ├── docs/               The site, meaning the pages under pages/ with the committed
 │                       drawings under pages/figures/, the badge and logo assets, and the
 │                       site's own tooling
@@ -44,7 +45,7 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 | `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, and the runtime dependencies |
 | `[project.scripts]` | `tidemark`, pointing at the cyclopts `App` in `tidemark.cli` |
 | `[project.urls]` | `Documentation`, `Homepage`, and `Repository`, the labels the [well-known project URLs](https://packaging.python.org/en/latest/specifications/well-known-project-urls/) specification normalizes |
-| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the total the `🌊 Pages` workflow publishes, `pyyaml` for the audit and its test, and `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, every one of which a task or a workflow runs through `uv run` |
+| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the total the `🌊 Pages` workflow publishes, `pyyaml` for the audit and its test, `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, and `apache-hamilton[experiments]` for the viewer `data:browse` opens, every one of which a task or a workflow runs through `uv run` |
 | `[tool.coverage.report]` | `fail_under = 95`, the project gate `py:coverage` enforces, `precision = 2` so the gate compares the total to two decimals, and `show_missing` so a local run names the uncovered lines |
 | `[tool.coverage.run]` | Branch coverage over `.claude/drafts`, `.claude/hooks`, and `src/tidemark`, with the data file under `.cache/coverage/` |
 | `[tool.hatch.build.targets.sdist]` | `only-include` naming the tracked top-level paths, so the archive carries the package, the tests, the hooks the tests import, the tasks, and the workflows without the caches or `data/` from any working tree. Hatchling adds the readme, the license, `pyproject.toml`, and `.gitignore` on its own |
@@ -67,8 +68,9 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 
 | **Task** | **Alias** | **Runs** |
 |---|---|---|
+| `data:browse` | | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, which stops with a message when no run is recorded yet |
 | `data:catalog` | | `tidemark catalog`, which rebuilds the shipped station catalog, and reports its drift from the services under `--check` |
-| `data:clean` | | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
+| `data:clean` | | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | `data:login` | | `tidemark login`, which reads the Earthdata login from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc`, and saves the username and password typed at its prompt to `~/.netrc` |
 | `docs:render` | | Rewrites each block a page renders from one of the package's declarations, and under `--check` writes no page, prints the lines that have drifted, and exits nonzero |
 | `drafts:lint` | | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
@@ -180,7 +182,7 @@ A README instruction is a command a reader pastes, so it is exact. A link from t
 | **Never Committed** | **Why** | **Mechanism** |
 |---|---|---|
 | A notebook | The class rules `.ipynb` files out for projects | *Prototyping happens in a scratch file under a `mktemp -d` directory, and the answer lands as a function* |
-| Data | GitHub warns at 50 MB and blocks a file over 100 MB, and a stakeholder's record must never sit in history | *`data/` is gitignored past its `.gitkeep` and filled by tasks* |
+| Data | GitHub warns at 50 MB and blocks a file over 100 MB, and a stakeholder's record must never sit in history | *`data/` is gitignored past its `.gitkeep` and filled by tasks and by the record `tidemark run` keeps* |
 | A credential | The Earthdata login belongs to the reader | *The file `earthaccess.auth.netrc_path()` names, or an environment variable the site's From a Fresh Clone page names, with `.dodsrc` and `.urs_cookies` gitignored because `earthaccess` writes both under the home directory and copies the first into the working directory on Windows* |
 | Build output and caches | A rerun regenerates them | *`.venv/` and `.cache/` are gitignored from the first commit* |
 | A paper's PDF | The DOI its entry in `docs/references.bib` carries resolves to the publisher's page, and a paywalled paper's license bars redistributing it | *The parent-level `docs/papers/`, outside every clone, so no ignore rule is needed* |

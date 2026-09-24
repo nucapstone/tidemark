@@ -3,7 +3,8 @@ Resolves each source's directory under the repository's `data/` from any
 working directory, and records in each fetched directory the `Request` that
 filled it. A fetch whose request differs from the recorded one empties the
 directory first. `tidemark clean`, which the `data:clean` task runs, removes
-everything under `data/` except the stakeholder's files.
+everything under `data/` except the stakeholder's files and the record of
+each run.
 """
 
 from datetime           import date
@@ -49,7 +50,8 @@ class Source(StrEnum):
 class Store(BaseModel, extra="forbid"):
     """
     The repository's `data/` directory, under which each source keeps its
-    own directory and each fetch its own manifest.
+    own directory, each fetch its own manifest, and each run its record
+    under `runs/`.
     """
 
     root: Path = Field(default_factory=lambda: Store.repository() / "data")
@@ -66,16 +68,28 @@ class Store(BaseModel, extra="forbid"):
         """
         return self.directory(Source.PROVIDED)
 
+    @property
+    def runs(self) -> Path:
+        """
+        Locates the directory holding the record of each run `tidemark run`
+        computed.
+
+        Returns:
+            `data/runs/`, which `clean` leaves in place beside
+            `data/provided/`.
+        """
+        return self.root / "runs"
+
     def clean(self):
         """
         Removes every entry under `data/` except `data/provided/`, which
-        holds the stakeholder's files, and `.gitkeep`, which keeps the
-        directory in git.
+        holds the stakeholder's files, `data/runs/`, which holds the record
+        of each run, and `.gitkeep`, which keeps the directory in git.
 
         A symlinked entry is removed as a link, leaving what it points to
         in place.
         """
-        keep = {self.provided, self.root / ".gitkeep"}
+        keep = {self.provided, self.root / ".gitkeep", self.runs}
 
         for path in self.root.iterdir():
             if path in keep:

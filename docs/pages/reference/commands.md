@@ -38,9 +38,9 @@ Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surfac
 
 * [`cache`](#tidemark-cache): Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.
 * [`catalog`](#tidemark-catalog): Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
-* [`clean`](#tidemark-clean): Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, and `.gitkeep`, which keeps the directory in git.
+* [`clean`](#tidemark-clean): Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
 * [`login`](#tidemark-login): Logs in to NASA Earthdata, or names the source that already supplies a login.
-* [`run`](#tidemark-run): Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again.
+* [`run`](#tidemark-run): Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again, and records the settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens.
 
 #### `tidemark cache`
 
@@ -78,7 +78,7 @@ from the services, such as a gauge's sensor type.
 tidemark clean
 ```
 
-Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, and `.gitkeep`, which keeps the directory in git.
+Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
 
 #### `tidemark login`
 
@@ -126,12 +126,12 @@ how many days remain, and exits 1 when:
 tidemark run [OPTIONS] [ARGS...]
 ```
 
-Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again.
+Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again, and records the settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens.
 
-Prints one line for each name the graph declares no step for, beside
-a line naming the steps it does declare, and exits 1 without computing
-anything, so a mistyped name is reported rather than raising partway
-through a run.
+Prints one line for each name the graph declares no step for, beside a
+line naming the steps it does declare, and exits 1 without computing or
+recording anything, so a mistyped name is reported rather than raising
+partway through a run.
 
 **Arguments**:
 

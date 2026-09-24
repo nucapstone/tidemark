@@ -34,7 +34,7 @@ export const SECTIONS = [
     label : 'Methods',
     slug  : 'methods',
     today : 'The Analysis Graph covers declaring a step, the cache between runs, every setting declared '
-          + 'once, and checking each table.'
+          + 'once, the record of each run, and checking each table.'
   },
   {
     asks  : 'What each service’s response carries, field by field',

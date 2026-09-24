@@ -1,0 +1,9 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Open Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`"
+
+if [[ ! -d data/runs ]]; then
+  echo "No run is recorded under data/runs/ yet, and uv run tidemark run records one" >&2
+  exit 1
+fi
+
+uv run --exact --locked h_experiments "$@" data/runs

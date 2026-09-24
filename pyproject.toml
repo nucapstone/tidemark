@@ -42,6 +42,7 @@ Repository    = "https://github.com/nucapstone/tidemark"
 
 [dependency-groups]
 dev = [
+    "apache-hamilton[experiments]",
     "coverage",
     "hypothesis",
     "minijinja",

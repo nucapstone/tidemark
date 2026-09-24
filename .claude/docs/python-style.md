@@ -83,7 +83,7 @@ src/tidemark/
 ├── geodesy/        Vertical datums and the transforms between them
 ├── identity/       The palette, declared once for the figures and the site alike
 ├── matchup/        Pass-to-gauge pairing, comparison statistics, the error budget
-├── pipeline/       The typed config and the Hamilton driver
+├── pipeline/       The typed config, the Hamilton driver, and the record of each run
 ├── storage/        The data/ directory per source and the manifest each fetch writes
 └── swot/           SWOT product search, download, pass geometry, pixel selection
 ```
