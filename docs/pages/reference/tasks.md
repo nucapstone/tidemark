@@ -17,7 +17,7 @@ A task is named by its group and its own name, and mise takes whatever follows t
 
 ### Data
 
-The `data:` group reaches the services the project reads and manages what lands under `data/`, which is gitignored, so nothing a fetch writes enters the repository. [Gauges and Gaps](../sources/coverage.md) describes what the catalog rebuild reads and what it writes.
+The `data:` group reaches the services the project reads and clears what a fetch left behind. A fetch writes under `data/`, which is gitignored, so nothing it downloads enters the repository, whereas the catalog rebuild writes the station table the package ships, which [Inside the Station Catalog](../sources/stations.md) describes in full.
 
 ### Docs
 
@@ -33,7 +33,7 @@ The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the l
 
 ### Python
 
-The `py:` group is the inner loop, covering the test suite, the suite under coverage, and the formatter in both its rewriting and its reporting modes. Every task here carries a one-word alias.
+The `py:` group is the inner loop, covering the test suite, the suite under coverage, the coverage total the README badge reads, and the formatter in both its rewriting and its reporting modes. Every task here carries a one-word alias.
 
 ### Repository
 
@@ -41,7 +41,7 @@ The `repo:` group holds the gates. `repo:audit` checks the invariants no other g
 
 ### Site
 
-The `site:` group builds, serves, and checks the VitePress site under `docs/`, covering the production build the `🌊 Pages` workflow deploys, the dev server, the site's own suite, and the link, lint, type, and unused-code checks `mise ci` runs beside the package's.
+The `site:` group builds, serves, and checks the VitePress site under `docs/`, covering the production build the `🌊 Pages` workflow deploys, the dev server, and the site's own suite. The checks `mise ci` runs beside the package's are the link, lint, type, and unused-code sweeps, and a read of the built pages confirming every drawing takes its colors from the site's own stylesheet in both color schemes.
 
 ### Workspace
 

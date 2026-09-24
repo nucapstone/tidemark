@@ -182,7 +182,7 @@ cyclopts renders no examples, so each one below is written by hand.
 
 ### Rebuilding the Station Catalog
 
-`tidemark catalog` reads the services that publish gauge metadata and writes the table the package ships. Run it through its task, which [Gauges and Gaps](../sources/coverage.md) describes in full:
+`tidemark catalog` reads the services that publish gauge metadata and writes the table the package ships. Run it through its task, which [Inside the Station Catalog](../sources/stations.md) describes in full:
 
 ```bash
 mise run data:catalog
@@ -219,7 +219,7 @@ uv run tidemark run
 Naming a step computes that step and whatever it reads, and a flag changes one setting for a single run. [The Analysis Graph](../methods/graph.md) sets out what a rerun repeats and where each setting is written down:
 
 ```bash
-uv run tidemark run targets --config.radius-m 50000
+uv run tidemark run targets --radius-m 50000
 ```
 
 ### Reading the Kept Results
