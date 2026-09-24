@@ -15,7 +15,6 @@ from typing   import Annotated
 from tidemark.cli.logs        import Verbose, listen
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import Graph
-from tidemark.storage.cache   import Store
 
 
 def run(
@@ -45,12 +44,4 @@ def run(
         print("\n".join(unknown))
         return 1
 
-    results = graph.compute(*steps)
-
-    computed = len(set(graph.executed) & set(results))
-
-    return (
-        f"Returned {len(results)} of the graph's steps, computing {computed} and "
-        f"reading {len(results) - computed} back, with every result under "
-        f"{Graph.destination()} and the run recorded under {Store().runs}"
-    )
+    return graph.summary(graph.compute(*steps))

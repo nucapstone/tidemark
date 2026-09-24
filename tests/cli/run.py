@@ -12,7 +12,7 @@ from re            import search
 from unittest.mock import patch
 
 from tidemark.pipeline.graph import Graph
-from tidemark.pipeline.runs  import Revision, Run
+from tidemark.pipeline.runs  import Recorder, Revision, Run
 from tidemark.storage.cache  import Store
 
 
@@ -121,7 +121,7 @@ def test_run_records_its_settings_and_revision(clone: Store):
     [record] = records(clone)
     recorded = Run.model_validate(record.config)
 
-    assert record.experiment == "tidemark"
+    assert record.experiment == Recorder.experiment
     assert record.success
     assert recorded.settings.radius_m == 99
     assert recorded.revision == Revision.checked_out()

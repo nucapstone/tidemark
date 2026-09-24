@@ -109,9 +109,9 @@ class Graph(BaseModel, extra="forbid"):
 
     `over` builds one from a `PipelineConfig` or from the default each
     setting declares, `declared` names every step it can compute, `compute`
-    runs them, `cached` reports what the cache holds, `kept` narrows that to
-    the declared steps, and `shape` describes the steps and the order among
-    them for the site to draw.
+    runs them, `summary` tallies what a run returned, `cached` reports what
+    the cache holds, `kept` narrows that to the declared steps, and `shape`
+    describes the steps and the order among them for the site to draw.
 
     A stage is held as the dotted name of the module declaring its steps
     rather than as the module itself, so every field is a value this model
@@ -130,16 +130,15 @@ class Graph(BaseModel, extra="forbid"):
     recorded : bool            = False
     stages   : tuple[str, ...] = ("tidemark.gauges.steps",)
 
-    @cached_property
+    @property
     def adapters(self) -> list[Recorder]:
         """
         Lists the hooks the driver runs beside its steps.
 
         Returns:
-            A `Recorder` holding these settings and the revision checked out
-            where `recorded` is set, and nothing otherwise.
+            The `recorder` where the graph has one, and nothing otherwise.
         """
-        return [Recorder(Run.from_settings(self.config))] if self.recorded else []
+        return [self.recorder] if self.recorder else []
 
     @property
     def builder(self) -> Builder:
@@ -280,6 +279,17 @@ class Graph(BaseModel, extra="forbid"):
 
         return [entry for entry in self.cached if entry.step in declared]
 
+    @cached_property
+    def recorder(self) -> Recorder | None:
+        """
+        Opens the record of this graph's run where `recorded` is set.
+
+        Returns:
+            A `Recorder` holding these settings and the revision checked
+            out, or `None` for a graph that records nothing.
+        """
+        return Recorder(Run.from_settings(self.config)) if self.recorded else None
+
     @property
     def report(self) -> list[str]:
         """
@@ -406,6 +416,31 @@ class Graph(BaseModel, extra="forbid"):
         return (
             cls(config=settings, recorded=recorded, stages=stages)
             if stages else cls(config=settings, recorded=recorded)
+        )
+
+    def summary(self, results: Mapping[str, object]) -> str:
+        """
+        Tallies what a run returned, computed, and read back from the cache.
+
+        Args:
+            results: What `compute` returned, under each step's name.
+
+        Returns:
+            The line `tidemark run` prints, naming how many of the graph's
+            steps the run returned, how many of those it computed rather
+            than read back, where every result sits, and the run's own
+            directory where the graph records one.
+        """
+        computed = len(set(self.executed) & set(results))
+        line     = (
+            f"Returned {len(results)} of the graph's steps, computing {computed} and "
+            f"reading {len(results) - computed} back, with every result under "
+            f"{self.destination()}"
+        )
+
+        return (
+            f"{line} and the run recorded under {self.recorder.run_directory}"
+            if self.recorder else line
         )
 
     def unknown(self, *wanted: str) -> list[str]:

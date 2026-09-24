@@ -120,5 +120,5 @@ def test_the_recorder_files_each_run_in_the_tidemark_experiment(clone: Store):
     """
     recorder = Recorder(Run.from_settings(PipelineConfig()))
 
-    assert recorder.run_directory.parent == clone.runs / "tidemark"
+    assert recorder.run_directory.parent == clone.runs / Recorder.experiment
     assert recorder.run_directory.is_dir()

@@ -16,7 +16,7 @@ from hamilton.plugins import h_experiments
 from hashlib          import sha256
 from pydantic         import BaseModel, StringConstraints
 from subprocess       import check_output
-from typing           import Annotated, Self
+from typing           import Annotated, ClassVar, Self
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.storage.cache   import Store
@@ -91,12 +91,14 @@ class Run(BaseModel, extra="forbid", frozen=True):
 class Recorder(h_experiments.ExperimentTracker):
     """
     The experiment tracker Hamilton ships, recording one `Run` as that run's
-    configuration in the experiment named `tidemark` under `data/runs/`.
+    configuration under `data/runs/`, in the experiment `experiment` names.
 
     Hamilton's tracker records the configuration the driver was built with,
     and the graph is built with none, so the hook that would store it stores
     the run's record in its place.
     """
+
+    experiment: ClassVar[str] = "tidemark"
 
     def __init__(self, run: Run):
         """
@@ -106,7 +108,7 @@ class Recorder(h_experiments.ExperimentTracker):
         Args:
             run: The settings and the revision this run is recorded with.
         """
-        super().__init__("tidemark", str(Store().runs))
+        super().__init__(self.experiment, str(Store().runs))
         self.run = run
 
     def run_after_graph_construction(self, **_):
