@@ -6,9 +6,9 @@ Python code opens for writing, for the parser in `hooks.shell`.
 
 from ast       import Call, Constant, parse as parse_python, walk
 from itertools import pairwise, takewhile
-from pathlib   import Path
+from pathlib   import PurePosixPath
 
-from hooks.options import operands, short
+from hooks.options import operands, program, short
 
 TIMES = frozenset({"-A", "-d", "-r", "-t"})
 
@@ -24,7 +24,10 @@ def destinations(names: list[str], values: dict[str, str]) -> list[str]:
     sources = [name for name in names if name != folder] if folder else names[:-1]
     target  = folder or (names[-1] if names else "")
     if folder or target.rpartition("/")[2] in {"", ".", ".."} or len(sources) > 1:
-        return [str(Path(target, Path(source).name)) for source in sources]
+        return [
+            str(PurePosixPath(target, PurePosixPath(source).name))
+            for source in sources
+        ]
     return [target]
 
 
@@ -35,7 +38,7 @@ def edits(args: tuple[str, ...]) -> list[str]:
     `mv`, `install`, and `ln` write, and the files `sed -i` and `perl -i`
     rewrite in place.
     """
-    name, rest = Path(args[0]).name, args[1:]
+    name, rest = program(args[0]), args[1:]
     named      = [arg for arg in rest if arg and not arg.startswith("-")]
     values     = dict(pairwise(rest))
     match name:

@@ -19,11 +19,14 @@ from tidemark.storage.cache  import Store
 @fixture
 def figures(data: Store) -> Path:
     """
-    Returns the figures directory inside `tmp_path`, which the `data`
-    fixture makes the repository, so a test saves a chart without touching
-    the committed drawings.
+    Makes the figures directory inside `tmp_path`, which the `data` fixture
+    makes the repository, so a test saves a chart without touching the
+    committed drawings.
+
+    Returns:
+        That directory.
     """
-    directory = Store.repository() / "docs" / "pages" / "figures"
+    directory = Chart.directory()
     directory.mkdir(parents=True)
 
     return directory

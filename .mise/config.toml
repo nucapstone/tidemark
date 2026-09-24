@@ -1,4 +1,4 @@
-min_version = "2026.9.6"
+min_version = "2026.9.12"
 
 [doctor.checks.clone]
 description = "The clone carries its full history rather than a shallow copy of it"
@@ -15,7 +15,7 @@ timeout     = "15s"
 [doctor.checks.earthdata]
 description = "A NASA Earthdata login is available and has not expired"
 hint        = "Once the `urs` and `venv` checks pass, run `mise run data:login` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well."
-run         = ".venv/bin/tidemark login --check"
+run         = "test -d .venv && uv run --no-sync tidemark login --check"
 timeout     = "30s"
 
 [doctor.checks.erddap]
@@ -50,8 +50,8 @@ timeout     = "15s"
 
 [doctor.checks.venv]
 description = "`.venv` was built on the interpreter `.mise/config.toml` pins"
-hint        = "Run `mise x -- uv sync`, which builds `.venv` on the interpreter mise pins."
-run         = '''test "$(.venv/bin/python -c "import sys; print(sys.base_prefix)")" = "$(python -c "import sys; print(sys.prefix)")"'''
+hint        = "Run `mise x -- uv sync`, which builds `.venv` on the interpreter `mise` pins."
+run         = '''test -d .venv && test "$(uv run --no-sync python -c "import sys; print(sys.base_prefix)")" = "$(python -c "import sys; print(sys.prefix)")"'''
 timeout     = "10s"
 
 [doctor.checks.workspace]
@@ -70,8 +70,7 @@ PYTHONPYCACHEPREFIX          = "{{config_root}}/.cache/pycache"
 UV_LOCKED                    = "1"
 
 [settings]
-auto_install       = false
-lockfile_platforms = ["linux-x64", "macos-arm64", "macos-x64"]
+auto_install = false
 
 [tasks."drafts:lint"]
 description = "Lint a public-bound draft for local paths, banned marks, and banned words"
@@ -88,6 +87,7 @@ run         = "uv run --no-sync --quiet python -m hooks.route"
 [tasks."workspace:link"]
 description = "Link this checkout's settings, hooks, and skills into the directory holding every worktree"
 run         = '''
+#!/usr/bin/env -S bash -euo pipefail
 trees=$(dirname "$MISE_PROJECT_ROOT")
 entry=$(dirname "$trees")/.claude
 

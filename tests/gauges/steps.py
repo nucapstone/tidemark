@@ -6,39 +6,17 @@ the schema itself generates.
 
 from common.strategies           import drawn
 from hamilton.function_modifiers import cache
-from hypothesis import given, settings
-from pandas     import DataFrame, read_parquet
-from pathlib    import Path
-from pytest     import mark
+from hypothesis     import given, settings
+from pathlib        import Path
+from polars         import DataFrame, read_parquet
+from polars.testing import assert_frame_equal
+from pytest         import mark
 
 from tidemark.gauges         import steps
 from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import StationSchema
+from tidemark.gauges.frames  import KEY, StationSchema
 from tidemark.pipeline.graph import Graph
 from tidemark.storage.cache  import Store
-
-
-def consistent(stations: DataFrame) -> DataFrame:
-    """
-    Returns `stations` with the two rules about a NOAA station applied,
-    meaning that a row the CO-OPS metadata API supplied is an anchor
-    carrying a station id of digits, and that no other row carries one at
-    all.
-
-    Both rules read more than one column, so the schema states the first
-    as a check over the whole frame and the second only in the `coops_id`
-    description. Pandera draws each column on its own, so a drawn table
-    satisfies neither until they are applied here.
-
-    Args:
-        stations: A table drawn from the schema's own strategy.
-    """
-    noaa = stations.source == "coops"
-    stations.loc[noaa, "anchor"]    = True
-    stations.loc[noaa, "coops_id"]  = "8418150"
-    stations.loc[~noaa, "coops_id"] = None
-
-    return stations
 
 
 def test_a_kept_result_comes_back_as_the_table_it_was(data: Store):
@@ -47,12 +25,11 @@ def test_a_kept_result_comes_back_as_the_table_it_was(data: Store):
     run produced, so the schema accepts a kept result as readily as a
     computed one.
     """
-    cold = Graph.over().compute("stations")["stations"]
-    warm = Graph.over().compute("stations")["stations"]
+    def computed() -> DataFrame:
+        return Graph.over().compute("stations")["stations"]
 
-    assert cold.dtypes.equals(warm.dtypes)
-    assert cold.index.dtype == warm.index.dtype
-    assert StationSchema.validate(warm, lazy=True) is not None
+    assert computed().schema == computed().schema
+    assert StationSchema.validate(computed(), lazy=True) is not None
 
 
 def test_a_rerun_computes_every_gauge_step_again(data: Store):
@@ -77,9 +54,9 @@ def test_each_subset_returns_what_its_name_promises():
     """
     catalog = Catalog.shipped()
 
-    assert steps.stations(catalog).equals(catalog.stations)
-    assert steps.anchors(catalog).equals(catalog.reference)
-    assert steps.targets(catalog).equals(catalog.low_cost)
+    assert_frame_equal(steps.stations(catalog), catalog.stations)
+    assert_frame_equal(steps.anchors(catalog), catalog.reference)
+    assert_frame_equal(steps.targets(catalog), catalog.low_cost)
     assert len(steps.anchors(catalog)) + len(steps.targets(catalog)) == len(
         catalog.stations
     )
@@ -124,8 +101,8 @@ def test_the_catalog_step_never_serves_a_stale_table(data: Store, shipped: Path)
     the results.
     """
     Graph.over().compute("stations")
-    edited = read_parquet(shipped).iloc[1:]
-    edited.to_parquet(shipped)
+    edited = read_parquet(shipped).slice(1)
+    edited.write_parquet(shipped)
 
     assert len(Graph.over().compute("stations")["stations"]) == len(edited)
 
@@ -135,10 +112,10 @@ def test_the_catalog_step_reads_the_shipped_table():
     Asserts that the first step returns the catalog the package ships, which
     is what every subset below is drawn from.
     """
-    assert steps.catalog().stations.equals(Catalog.shipped().stations)
+    assert_frame_equal(steps.catalog().stations, Catalog.shipped().stations)
 
 
-@given(stations=drawn(StationSchema))
+@given(stations=drawn())
 @settings(deadline=None)
 def test_the_two_kinds_of_gauge_partition_any_table(stations: DataFrame):
     """
@@ -146,7 +123,7 @@ def test_the_two_kinds_of_gauge_partition_any_table(stations: DataFrame):
     over tables Hypothesis draws from the schema itself rather than over the
     one table the package ships.
     """
-    catalog = Catalog(stations=consistent(stations))
+    catalog = Catalog(stations=stations)
 
     assert len(catalog.reference) + len(catalog.low_cost) == len(stations)
-    assert set(catalog.reference.index) & set(catalog.low_cost.index) == set()
+    assert catalog.reference.join(catalog.low_cost, how="semi", on=KEY).is_empty()

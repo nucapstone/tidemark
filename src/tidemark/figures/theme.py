@@ -16,6 +16,7 @@ from functools               import cache
 from importlib.resources     import files
 from matplotlib              import RcParams, cycler
 from matplotlib.font_manager import fontManager
+from pathlib                 import Path
 
 from tidemark.identity.schemas import Palette
 
@@ -39,9 +40,12 @@ class Chrome:
     @property
     def marks(self) -> dict[str, float]:
         """
-        Returns each width under the name `paint.ts` gives its mark, an
-        underscore in a field's name written as a hyphen, as in `tick-top`,
-        which is how `repo:audit` holds the two together.
+        Renames each field for the mark `paint.ts` declares its width on, an
+        underscore written as a hyphen, which is how `repo:audit` holds the
+        two together.
+
+        Returns:
+            Each width under its mark's name, as in `tick-top`.
         """
         return {name.replace("_", "-"): width for name, width in asdict(self).items()}
 
@@ -59,6 +63,17 @@ class Faces:
     title    : str = "Young Serif"
 
     @staticmethod
+    def fonts() -> list[Path]:
+        """
+        Lists each face the package ships under `fonts/`, one directory per
+        family beside that family's license.
+
+        Returns:
+            The file of each face, sorted by path.
+        """
+        return sorted((files("tidemark.figures") / "fonts").glob("*/*.ttf"))
+
+    @staticmethod
     @cache
     def register():
         """
@@ -68,10 +83,8 @@ class Faces:
         a family equally well. A chart therefore draws in the shipped face
         even where the machine carries another copy of the same family.
         """
-        shipped = {str(path) for path in (files("tidemark.figures") / "fonts").glob(
-            "*/*.ttf"
-        )}
-        for path in sorted(shipped):
+        shipped = [str(path) for path in Faces.fonts()]
+        for path in shipped:
             fontManager.addfont(path)
         fontManager.ttflist.sort(key=lambda entry: entry.fname not in shipped)
 
@@ -92,10 +105,10 @@ class Theme:
     @property
     def params(self) -> RcParams:
         """
-        Returns the theme as the rcParams matplotlib reads, which `RcParams`
-        checks key by key as it is built, once the faces the package ships
-        are registered. A chart takes the site's dark ground and the chrome
-        the site's drawings set, meaning:
+        Registers the faces the package ships, then gathers the theme into
+        the rcParams matplotlib reads, which `RcParams` checks key by key as
+        it is built. A chart takes the site's dark ground and the chrome the
+        site's drawings set, meaning:
 
         - The rails, each axis line on the left and the bottom in the muted
           gray
@@ -112,6 +125,9 @@ class Theme:
 
         Every text takes the text face unless `Chart.label` sets it
         otherwise, which is how the axis labels and the legend read.
+
+        Returns:
+            The settings a chart is drawn under, as `rc_context` takes them.
         """
         self.faces.register()
         colors = self.palette.colors

@@ -14,8 +14,11 @@ from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, 
 from tomllib         import loads as from_toml
 from types           import ModuleType
 
-from tidemark.gauges         import schemas
-from tidemark.pipeline.graph import DeclaredStep, Graph
+from tidemark.cli              import app
+from tidemark.gauges           import schemas
+from tidemark.gauges.frames    import StationSchema
+from tidemark.identity.schemas import Palette
+from tidemark.pipeline.graph   import DeclaredStep, Graph
 
 
 @fixture
@@ -24,6 +27,31 @@ def render(load_task: Callable[[str], ModuleType]) -> ModuleType:
     Loads the render task script.
     """
     return load_task(".mise/tasks/docs/render.py")
+
+
+def named(*, name: str, render: ModuleType) -> object:
+    """
+    Returns the region the render task declares under `name`, so a test
+    reaches a page through that declaration rather than by naming the path a
+    second time.
+
+    Args:
+        name   : The region to return.
+        render : The render task, loaded as a module.
+    """
+    return next(region for region in render.regions() if region.name == name)
+
+
+def tabling(render: ModuleType) -> list[object]:
+    """
+    Returns the task reference's own regions, one per group, so a test
+    reaches that page through what the render task declares rather than by
+    naming the path a second time.
+
+    Args:
+        render: The render task, loaded as a module.
+    """
+    return [region for region in render.regions() if region.name.startswith("tasks-")]
 
 
 @fixture
@@ -42,6 +70,20 @@ def stale(monkeypatch: MonkeyPatch, render: ModuleType, tmp_path: Path) -> objec
     region = render.Region(name="stations", page=page, rendered=render.stations)
     monkeypatch.setattr(render, "regions", lambda: [region])
     return region
+
+
+def tabulated(*, headers: str, keys: list[str], rendered: str):
+    """
+    Asserts `rendered` opens on `headers`, carries one row per key in `keys`
+    in that order, and holds no empty cell, since an empty cell reads to a
+    visitor as an omission.
+    """
+    header, ruled, *rows = rendered.splitlines()
+
+    assert header == headers
+    assert ruled == "|---|---|---|"
+    assert [row.split(" | ")[0] for row in rows] == [f"| `{key}`" for key in keys]
+    assert all(cell.strip(" |*") for row in rows for cell in row.split(" | "))
 
 
 def test_a_document_is_written_whole_and_then_found_in_step(
@@ -69,20 +111,23 @@ def test_a_document_is_written_whole_and_then_found_in_step(
     assert document.page.read_text(encoding="utf-8") == render.palette()
 
 
-def test_a_run_writes_the_page_once_and_then_finds_it_in_step(
-    capsys : CaptureFixture[str],
-    render : ModuleType,
-    stale  : object
+def test_a_hidden_task_reaches_neither_the_list_nor_the_page(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    render       : ModuleType
 ):
     """
-    Asserts a plain run rewrites a drifted page, that the check then passes,
-    and that a second run has nothing left to write.
+    Asserts a task declaring `hide = true` stays off the page, which is what
+    the page's own prose promises, so a task existing for a workflow or a
+    hook never reads to a visitor as one to run.
     """
-    assert render.main() == 0
-    assert "Rendered" in capsys.readouterr().out
-    assert render.main(check=True) == 0
-    assert render.main() == 0
-    assert capsys.readouterr().out == ""
+    monkeypatch.chdir(pytestconfig.rootpath)
+
+    written = tabling(render)[0].committed
+    hidden  = [name for name, task in MISE["tasks"].items() if task.get("hide")]
+
+    assert hidden
+    assert [name for name in hidden if f"`{name}`" in written] == []
 
 
 @mark.parametrize(
@@ -139,16 +184,20 @@ def test_a_json_schema_type_reads_in_plain_words(
     assert render.kind(schema) == expected
 
 
-def test_an_unknown_flag_is_refused(render: ModuleType, stale: object):
+def test_a_run_writes_the_page_once_and_then_finds_it_in_step(
+    capsys : CaptureFixture[str],
+    render : ModuleType,
+    stale  : object
+):
     """
-    Asserts a mistyped `--check` stops the run rather than falling through
-    to the path that writes.
+    Asserts a plain run rewrites a drifted page, that the check then passes,
+    and that a second run has nothing left to write.
     """
-    with raises(SystemExit) as stopped:
-        render.app(["--chekc"])
-
-    assert stopped.value.code == 1
-    assert "stale" in stale.page.read_text(encoding="utf-8")
+    assert render.main() == 0
+    assert "Rendered" in capsys.readouterr().out
+    assert render.main(check=True) == 0
+    assert render.main() == 0
+    assert capsys.readouterr().out == ""
 
 
 @mark.parametrize(
@@ -182,6 +231,18 @@ def test_a_page_without_one_ordered_pair_of_markers_raises(page: str, stale: obj
     """
     with raises(ValueError, match="no single ordered pair of stations markers"):
         stale.spliced(page)
+
+
+def test_an_unknown_flag_is_refused(render: ModuleType, stale: object):
+    """
+    Asserts a mistyped `--check` stops the run rather than falling through
+    to the path that writes.
+    """
+    with raises(SystemExit) as stopped:
+        render.app(["--chekc"])
+
+    assert stopped.value.code == 1
+    assert "stale" in stale.page.read_text(encoding="utf-8")
 
 
 def test_check_reports_the_drift_and_leaves_the_page_alone(
@@ -250,14 +311,32 @@ def test_the_checks_table_names_every_check_with_its_hint(
     added without a hint never reaches the page as a blank.
     """
     monkeypatch.chdir(pytestconfig.rootpath)
-    header, ruled, *rows = render.checks().splitlines()
+    tabulated(
+        headers  = "| **Check** | **What It Confirms** | **When It Fails** |",
+        keys     = list(MISE["doctor"]["checks"]),
+        rendered = render.checks()
+    )
 
-    assert header == "| **Check** | **What It Confirms** | **When It Fails** |"
-    assert ruled == "|---|---|---|"
-    assert [row.split(" | ")[0] for row in rows] == [
-        f"| `{name}`" for name in MISE["doctor"]["checks"]
-    ]
-    assert all(cell.strip(" |*") for row in rows for cell in row.split(" | "))
+
+def test_the_commands_page_works_an_example_for_every_subcommand(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    render       : ModuleType
+):
+    """
+    Asserts the hand-written half of the command page works an example for
+    every subcommand the app registers, so a subcommand added later reaches
+    the page's prose rather than only the block the task renders.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+
+    examples = named(name="commands", render=render).committed.partition(
+        "## Worked Examples"
+    )[2]
+    registered = [name for name in app if not name.startswith("-")]
+
+    assert registered
+    assert [name for name in registered if f"`tidemark {name}`" not in examples] == []
 
 
 def test_the_fields_name_each_documented_record_beside_its_types(render: ModuleType):
@@ -320,6 +399,54 @@ def test_the_label_table_names_every_label_in_the_order_declared(
     ]
 
 
+@mark.parametrize(
+    "page, links",
+    [
+        param(
+            ".github/README.md",
+            ["reference/commands", "reference/tasks"],
+            id = "readme"
+        ),
+        param(".github/CONTRIBUTING.md", ["reference/commands"], id="contributing"),
+        param(
+            "docs/pages/index.md",
+            ["reference/commands", "reference/tasks"],
+            id = "index"
+        ),
+        param("docs/pages/sources/stations.md", ["reference/commands"], id="stations")
+    ]
+)
+def test_every_general_page_links_down_to_the_reference(
+    links        : list[str],
+    page         : str,
+    pytestconfig : Config
+):
+    """
+    Asserts each page naming a subcommand or a task links down to the
+    page owning the full reference, so a reader meets the whole list from
+    wherever they start rather than only what that page mentions.
+    """
+    text = (pytestconfig.rootpath / page).read_text(encoding="utf-8")
+
+    assert [link for link in links if link not in text] == []
+
+
+def test_the_palette_file_carries_every_color_the_record_declares(render: ModuleType):
+    """
+    Asserts the file the site imports holds the declared palette in full,
+    each ramp step with its color beside its mix, so the site reads a color
+    and never computes one.
+    """
+    written = from_json(render.palette())
+
+    assert written == Palette.shipped().model_dump()
+    assert written["ramps"]["toronto"]["deep"] == {
+        "hex"    : "#37497b",
+        "share"  : 22,
+        "toward" : "black"
+    }
+
+
 def test_the_regions_carry_the_files_the_site_reads(render: ModuleType):
     """
     Asserts the task writes the graph and the records' fields to the paths
@@ -330,3 +457,44 @@ def test_the_regions_carry_the_files_the_site_reads(render: ModuleType):
 
     assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
     assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
+
+
+def test_the_station_table_names_every_column_with_its_prose(render: ModuleType):
+    """
+    Asserts the table carries one row per declared column beneath its two
+    header rows, in the order the table writes them, and that no cell is
+    empty, since an empty cell reads to a visitor as an omission.
+    """
+    tabulated(
+        headers  = "| **Column** | **Holds** | **Filled From** |",
+        keys     = StationSchema.columns(),
+        rendered = render.stations()
+    )
+
+
+def test_the_tasks_page_opens_a_section_on_every_group_it_tables(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    render       : ModuleType
+):
+    """
+    Asserts every group a task belongs to is one the page tables, and that
+    each of those sits under a heading of its own, so a group reaches the
+    page's prose rather than only its table and no group is left off it.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+
+    regions = tabling(render)
+    written = regions[0].committed
+    reading = render.Tasks(page=regions[0].page)
+    tabled  = [region.name.removeprefix("tasks-") for region in regions]
+
+    assert tabled
+    assert {task["name"].partition(":")[0] for task in reading.declared} <= set(tabled)
+
+    for group in tabled:
+        opened   = written.partition(render.Region.marker(f"tasks-{group}"))[0]
+        headings = [line for line in opened.splitlines() if line.startswith("### ")]
+
+        assert headings, f"{group} carries no section of its own"
+        assert f"`{group}:` group" in opened.rpartition(headings[-1])[2]

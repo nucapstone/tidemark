@@ -101,7 +101,7 @@ chart = Chart("residual_histograms.png")
 
 with chart.drawn(nrows=2, ncols=2) as (_, axes):
     for ax, station in zip(axes.flat, stations):
-        sns.histplot(residuals_df.loc[residuals_df["station"] == station, "residual_m"], ax=ax, kde=True)
+        sns.histplot(residuals_df.filter(pl.col("station") == station), x="residual_m", ax=ax, kde=True)
         chart.label(ax, title=station)
 ```
 

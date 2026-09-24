@@ -12,6 +12,8 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 | `🌊 Pages` (*`pages.yml`*) | A push to `main`, and `workflow_dispatch` | *A `🌊 Build` job that runs the suite under coverage, writes the total into `docs/public/`, and renders the site with VitePress, a `🌊 Pages` job that deploys the result, then the `⚓ All Clear` gate* |
 | `🌊 Warm` (*`warm.yml`*) | A push to `main` touching the composite action, the workflow itself, the mise pins and their lockfile, or `docs/bun.lock`, which are the files a cache key is built from, and `workflow_dispatch` | *A `🦪 Sweep` job that installs every tool and the site's packages so the full tool archive and Bun's cache are saved, a `🎒 Package Kit` and a `🎒 Site Kit` job that each install one tool subset and save its archive, a `🧹 Prune` job that holds `actions: write` and deletes the replaced entries, then the `⚓ All Clear` gate that renders the step summary* |
 
+Every job names its runner image by release, `ubuntu-26.04`, rather than by the `ubuntu-latest` label, which GitHub moves onto a newer image on its own schedule. `ubuntu-26.04` is also the release whose own `python3` is the 3.14 the project pins, which `cut.py` and `prune.py` run on.
+
 The CI rows, each a `mise run` of one task:
 
 | **Row** | **Task** | **Local Alias** | **Fails When** |
@@ -46,6 +48,7 @@ The CI rows, each a `mise run` of one task:
 - The hatchling build requirement is not an exact pin
 - The Jinja version the summary task declares diverges from the one `uv.lock` resolves
 - An action is pinned to two different commits in two homes
+- Two jobs name different runner images
 - The label registry and `release.yml` disagree in either direction, or a registry label sits in more than one category
 - The registry carries a key beside its rows, a row leaves out its name, description, or color, a row carries a further key, or a color is not six lowercase hex digits
 - Two labels share a name or a color
@@ -56,10 +59,10 @@ The CI rows, each a `mise run` of one task:
 - A `uv run` a task invokes does not open its arguments on `--exact --locked`, which a script declaring its own dependencies follows with `--script` and satisfies from the lockfile beside it
 - The `required-version` in the manifest's `[tool.uv]` table differs from the `uv` mise pins, or a build constraint in that table is not an exact pin
 - A `bun install` a task invokes carries neither `--frozen-lockfile` nor `--lockfile-only`, or a task runs `bunx`, which can run a copy of a tool from outside `docs/node_modules`
-- A tool `.mise/config.toml` pins has no entry in `.mise/mise.lock` at that version, or the entry lacks a `url` or a `checksum` for a platform `lockfile_platforms` names, which `mise lock --dry-run` does not report
+- A tool `.mise/config.toml` pins has no entry in `.mise/mise.lock` at that version, or the entry lacks a `url` or a `checksum` for a platform the lockfile records for any other tool, which `mise lock --dry-run` does not report
 - A workflow passes the provisioning action an input its manifest does not declare, which GitHub only warns about before running the action on its defaults, or the `🌊 Warm` push filter omits a file a cache key hashes
 - The tool subsets the workflows install differ from the subsets a `🌊 Warm` job saves
-- A table or a file `docs:render` writes has drifted from the declaration it mirrors, as `docs:render --check` reports, which covers the label table in `.github/CONTRIBUTING.md` beside the pages' own tables
+- A block a page renders from one of the repository's declarations has drifted from it, which `docs:render --check` reports, covering the label table in `.github/CONTRIBUTING.md` beside the blocks the pages carry
 - A task a pull-request row runs is no dependency of `repo:ci`, or the reverse
 - The site's coverage provider and `vitest` differ in version, or the major of `@types/node` differs from the major of the `node` mise pins
 

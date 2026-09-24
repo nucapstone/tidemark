@@ -3,16 +3,16 @@ Pins `PipelineConfig`'s contract, covering the `pyproject.toml` table it
 reads, the precedence a typed value takes over that table, the keys and the
 values it refuses, the defaults it falls back to, the bound each distance
 carries, the edges a search box has to run between, the settings the search
-arguments are derived from, and the kebab-case spelling each field takes in
-the file.
+arguments are derived from, the order a list of names has to hold, and the
+kebab-case spelling each field takes in the file.
 """
 
 from contextlib import chdir
 from pathlib    import Path
-from pydantic   import ValidationError
-from pytest     import mark, raises
+from pydantic   import TypeAdapter, ValidationError
+from pytest     import mark, param, raises
 
-from tidemark.pipeline.config import PipelineConfig, Reference, to_kebab
+from tidemark.pipeline.config import Names, PipelineConfig, Reference, to_kebab
 from tidemark.storage.cache   import Store
 
 
@@ -51,6 +51,31 @@ def test_a_name_outside_the_shape_earthdata_registers_is_refused(data: Store):
         PipelineConfig(collection_short_name="SWOT L2 LR SSH")
 
 
+@mark.parametrize(
+    "names",
+    [
+        param(["ssha_karin", "ssh_karin"], id="unsorted"),
+        param(["ssh_karin", "ssh_karin"], id="repeated")
+    ]
+)
+def test_a_list_of_names_out_of_sorted_order_is_refused(names: list[str]):
+    """
+    Asserts that `Names` refuses a list unless it holds each name once and
+    in sorted order, which a list made from a set usually does not.
+    """
+    with raises(ValidationError, match="each name once, in sorted order"):
+        TypeAdapter(Names).validate_python(names)
+
+
+def test_a_quality_the_product_never_publishes_is_refused(data: Store):
+    """
+    Asserts that a flag outside the four the SWOT handbook names is reported
+    against the setting.
+    """
+    with raises(ValidationError, match="'bad', 'degraded', 'good' or 'suspect'"):
+        PipelineConfig(quality_flag="excellent")
+
+
 @mark.parametrize("field", ["min_coast_distance_m", "radius_m"])
 def test_a_distance_below_zero_is_refused(data: Store, field: str):
     """
@@ -83,13 +108,13 @@ def test_field_names_carry_their_kebab_key(field: str, key: str):
     assert PipelineConfig.model_fields[field].alias == key
 
 
-def test_a_quality_the_product_never_publishes_is_refused(data: Store):
+def test_a_setting_cannot_move_once_it_is_read(data: Store):
     """
-    Asserts that a flag outside the four the SWOT handbook names is reported
-    against the setting.
+    Asserts that the settings are frozen, so no step reading them can move a
+    value another step has already read.
     """
-    with raises(ValidationError, match="'bad', 'degraded', 'good' or 'suspect'"):
-        PipelineConfig(quality_flag="excellent")
+    with raises(ValidationError, match="frozen"):
+        PipelineConfig().radius_m = 10
 
 
 @mark.parametrize("named", ["bad", "degraded", "good", "suspect"])
@@ -99,15 +124,6 @@ def test_each_quality_the_handbook_names_is_accepted(data: Store, named: str):
     the setting.
     """
     assert PipelineConfig(quality_flag=named).quality_flag == named
-
-
-def test_a_setting_cannot_move_once_it_is_read(data: Store):
-    """
-    Asserts that the settings are frozen, so no step reading them can move a
-    value another step has already read.
-    """
-    with raises(ValidationError, match="frozen"):
-        PipelineConfig().radius_m = 10
 
 
 def test_a_typed_value_outranks_the_file(data: Store):
@@ -134,6 +150,19 @@ def test_falls_back_to_the_defaults_without_a_file(data: Store):
     assert config.reference             is Reference.NAVD88
 
 
+def test_reads_the_table(data: Store):
+    """
+    Asserts that a field the `[tool.tidemark]` table sets reaches the model
+    and that a field the table leaves out keeps its default.
+    """
+    settings('radius-m = 250\nreference = "ellipsoid"')
+    config = PipelineConfig()
+
+    assert config.radius_m             == 250
+    assert config.reference            is Reference.ELLIPSOID
+    assert config.min_coast_distance_m == 0
+
+
 @mark.parametrize(
     "edges, complaint",
     [
@@ -158,19 +187,6 @@ def test_a_box_that_covers_no_ground_is_refused(
     """
     with raises(ValidationError, match=complaint):
         PipelineConfig(bounding_box=edges)
-
-
-def test_reads_the_table(data: Store):
-    """
-    Asserts that a field the `[tool.tidemark]` table sets reaches the model
-    and that a field the table leaves out keeps its default.
-    """
-    settings('radius-m = 250\nreference = "ellipsoid"')
-    config = PipelineConfig()
-
-    assert config.radius_m             == 250
-    assert config.reference            is Reference.ELLIPSOID
-    assert config.min_coast_distance_m == 0
 
 
 def test_refuses_a_key_the_model_does_not_declare(data: Store):
@@ -212,6 +228,16 @@ def test_the_file_is_read_from_the_install_record(data: Store, tmp_path: Path):
 
     with chdir(elsewhere):
         assert PipelineConfig().radius_m == 375
+
+
+def test_the_names_sorted_returns_are_accepted():
+    """
+    Asserts that `Names` accepts, unchanged, the list `sorted(...)` returns
+    for a set of names.
+    """
+    names = sorted({"ssh_karin", "ssha_karin", "time"})
+
+    assert TypeAdapter(Names).validate_python(names) == names
 
 
 def test_the_search_arguments_travel_with_the_dump(data: Store):

@@ -15,7 +15,8 @@ tidemark/
 │   │                   pull request templates a teammate filing in the browser starts from
 │   ├── README.md       About, aims, quickstart, development, the site's sections, attribution
 │   └── CONTRIBUTING.md The path a change takes from issue to weekly release
-├── .gitattributes      Marks each lockfile generated so a diff collapses it
+├── .gitattributes      Checks every text file out with LF line endings, and marks
+│                       each lockfile generated so a diff collapses it
 ├── .mise/              Tool pins, the cache environment, the doctor checks, and the hook
 │                       routing task and the workspace linking task in config.toml, the
 │                       lockfile, and the task tree under tasks/
@@ -24,7 +25,8 @@ tidemark/
 ├── LICENSE.md          The MIT License text
 ├── pyproject.toml      The manifest, the dev group, and the tool tables
 ├── uv.lock             The locked resolution a reader's uv sync installs
-├── data/               Fetched and stakeholder-provided inputs, gitignored past its .gitkeep
+├── data/               Fetched and stakeholder-provided inputs and the record of each
+│                       run, gitignored past its .gitkeep
 ├── docs/               The site, meaning the pages under pages/ with the committed
 │                       drawings under pages/figures/, the badge and logo assets, and the
 │                       site's own tooling
@@ -43,7 +45,7 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 | `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, and the runtime dependencies |
 | `[project.scripts]` | `tidemark`, pointing at the cyclopts `App` in `tidemark.cli` |
 | `[project.urls]` | `Documentation`, `Homepage`, and `Repository`, the labels the [well-known project URLs](https://packaging.python.org/en/latest/specifications/well-known-project-urls/) specification normalizes |
-| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the total the `🌊 Pages` workflow publishes, `pyyaml` for the audit and its test, and `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, every one of which a task or a workflow runs through `uv run` |
+| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the total the `🌊 Pages` workflow publishes, `pyyaml` for the audit and its test, `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, and `apache-hamilton[experiments]` for the viewer `data:browse` opens, every one of which a task or a workflow runs through `uv run` |
 | `[tool.coverage.report]` | `fail_under = 95`, the project gate `py:coverage` enforces, `precision = 2` so the gate compares the total to two decimals, and `show_missing` so a local run names the uncovered lines |
 | `[tool.coverage.run]` | Branch coverage over `.claude/drafts`, `.claude/hooks`, and `src/tidemark`, with the data file under `.cache/coverage/` |
 | `[tool.hatch.build.targets.sdist]` | `only-include` naming the tracked top-level paths, so the archive carries the package, the tests, the hooks the tests import, the tasks, and the workflows without the caches or `data/` from any working tree. Hatchling adds the readme, the license, `pyproject.toml`, and `.gitignore` on its own |
@@ -66,10 +68,11 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 
 | **Task** | **Alias** | **Runs** |
 |---|---|---|
+| `data:browse` | | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, which stops with a message when no run is recorded yet |
 | `data:catalog` | | `tidemark catalog`, which rebuilds the shipped station catalog, and reports its drift from the services under `--check` |
-| `data:clean` | | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
+| `data:clean` | | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | `data:login` | | `tidemark login`, which reads the Earthdata login from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc`, and saves the username and password typed at its prompt to `~/.netrc` |
-| `docs:render` | | Rewrites each table a page renders from one of the package's declarations, and under `--check` writes no page, prints the lines that have drifted, and exits nonzero |
+| `docs:render` | | Rewrites each block a page renders from one of the package's declarations, and under `--check` writes no page, prints the lines that have drifted, and exits nonzero |
 | `drafts:lint` | | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
 | `gha:cut`, `gha:prune`, `gha:summarize` | | The draft cut and the superseded cache entries, which the workflows run on the runner's own `python3`, and the step summary, which they render through `uv run --exact --locked --script` |
 | `gha:labels`, `gha:rulesets` | | The label and ruleset registries applied to the repository, each a GitHub mutation that waits for approval |
@@ -99,7 +102,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 - An operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks built first are the ones that shorten the local loop and the ones a workflow or a remote run calls, since a CI row and a laptop then run the same command
 - A data fetch is a task under `.mise/tasks/data/` rather than a function's side effect, and from then on a function reads a file that task already produced
 - The site's tools install only from `docs/bun.lock`, in that `site:install` passes `--frozen-lockfile` and then runs `bun prune`, which removes a package the lockfile no longer names the way `--exact` does for a `uv run`, and every site task runs its tool from `docs/node_modules/.bin`, so a tool the lockfile lacks stops the task. No task runs `bunx`, because `bunx` downloads the newest release of a missing tool, and `bunx --no-install`, measured on bun 1.4.2, still runs the copy an earlier download left in bun's temporary directory. `repo:audit` fails a task that runs `bunx` or installs without the flag. `docs/bunfig.toml` sets `ignoreScripts`, so no install runs a package's install script, a `bun add` typed by hand included, where the `--ignore-scripts` flag on `site:install` covers that task alone
-- A fetch task declares its `sources` and `outputs`, so mise skips it while the files it wrote are newer than its inputs, and `mise run --force` refetches. The subcommand the task runs calls `Store.prepare` in `tidemark.storage.cache` on the directory it fills before writing, so a changed request empties that directory rather than mixing two requests' files in it
+- A fetch task declares its `sources` and `outputs`, so mise skips it while the files it wrote are newer than its inputs, and `mise run --force` refetches. The subcommand the task runs calls `Store.prepare` in `tidemark.storage.cache` on the directory it fills before writing, so a changed request empties that directory rather than mixing two requests' files in it. The request it passes is a subclass of `Request` in the same module, whose docstring sets out what a field may hold, and `prepare` raises `TypeError` on a value that is neither a JSON type nor a date before it removes anything
 - A fetch task names the product, the bounding box, the date range, and the path it writes in its own body, and the page carrying the figure it feeds names the task, per `docs-site.md` → The Rules a Page Keeps
 - A bash task is config with zero comments beyond its `#MISE` frontmatter, shaped per `bash-style.md`. A Python task script carries a `.py` suffix that mise strips from the task name, so the formatter formats and lints it, and it opens on its `# MISE` frontmatter beneath the shebang and then a module docstring like any other module
 
@@ -131,13 +134,13 @@ The settings below hold a machine to the pinned toolchain, where the `[tool.uv]`
 | `required-version` | `[tool.uv]` | *A uv other than the release mise pins stops at uv's own error, and `repo:audit` compares the two pins* |
 | `build-constraint-dependencies` | `[tool.uv]` | *Pins the packages hatchling itself depends on, which are resolved at build time outside `uv.lock`, each an exact version `repo:audit` checks and `uv.lock` records under `build-constraints`* |
 | `UV_LOCKED = "1"` | `[env]` | *Every `uv run` and `uv sync` refuses a `uv.lock` that lags the manifest rather than rewriting it, which `lock:sync` lifts with `--no-locked`, and the hooks never read the lockfile at all, since `hook.sh` starts `.venv/bin/python` itself and the `hooks:hook` task runs `uv run --no-sync`* |
-| `locked = true` | `[tool_config]` in `.mise/config.toml` | *`mise install` takes each tool from the address and checksum `.mise/mise.lock` records for the platform and stops where the lockfile has none, rather than resolving the tool through an API, so a machine on a platform outside `lockfile_platforms` waits on that platform being added and relocked* |
+| `locked = true` | `[tool_config]` in `.mise/config.toml` | *`mise install` takes each tool from the address and checksum `.mise/mise.lock` records for the platform and stops where the lockfile has none, rather than resolving the tool through an API, so a machine on a platform the lockfile does not record waits on that platform being added with `mise lock --platform <name>`, and a deleted lockfile is rebuilt with `mise lock` before `mise relock`, since the relock runs tools that `locked = true` will not resolve without an entry* |
 
 There is no `.python-version`, because the pin lives in `.mise/config.toml` and `requires-python` in the manifest.
 
 ## The Pipeline DAG
 
-Every stage after the fetch is an [Apache Hamilton](https://hamilton.apache.org/) node, meaning a function whose parameters name its inputs, declared in the subpackage of what it produces and driven from `tidemark.pipeline`. The run order therefore comes out of the functions rather than out of a written order, and the content-addressed cache under `.cache/hamilton/` reruns only a node whose code or inputs changed. A node that returns a frame keeps its result in the format Hamilton pickles rather than as Parquet, because the Parquet reader defaults to pandas' nullable extension types and a kept result would come back as a table its own schema rejects, and the frames a reader opens by name are written to their `data/` paths through `@save_to.parquet`, so the derived layer is the cache's own output rather than a second write. The seam sits at the fetch, in that a fetched file's cache is `data/` itself, skipped by the task's `sources` and `outputs`, so the graph begins at the first node that reads a cached file. A node that reads a file the graph did not write, or that delegates its work to a helper, sets its caching to `RECOMPUTE`, because Hamilton takes a node's fingerprint from that node's own source alone, so it runs on every run and makes each node reading its result run again whenever that result moves. Every analytic choice is a field of `PipelineConfig` in `tidemark.pipeline.config`, a [Pydantic](https://docs.pydantic.dev/) model with `extra="forbid"` that nodes take as `config`, so a threshold is one named field with a docstring rather than a literal.
+Every stage after the fetch is an [Apache Hamilton](https://hamilton.apache.org/) node, meaning a function whose parameters name its inputs, declared in the subpackage of what it produces and driven from `tidemark.pipeline`. The run order therefore comes out of the functions rather than out of a written order, and the content-addressed cache under `.cache/hamilton/` reruns only a node whose code or inputs changed. A node that returns a frame may keep its result as Parquet, since a polars table reads back out of one carrying the columns and the types the node produced, and the frames a reader opens by name are written to their `data/` paths through `@save_to.parquet`, so the derived layer is the cache's own output rather than a second write. The seam sits at the fetch, in that a fetched file's cache is `data/` itself, skipped by the task's `sources` and `outputs`, so the graph begins at the first node that reads a cached file. A node that reads a file the graph did not write, or that delegates its work to a helper, sets its caching to `RECOMPUTE`, because Hamilton takes a node's fingerprint from that node's own source alone, so it runs on every run and makes each node reading its result run again whenever that result moves. Every analytic choice is a field of `PipelineConfig` in `tidemark.pipeline.config`, a [Pydantic](https://docs.pydantic.dev/) model with `extra="forbid"` that nodes take as `config`, so a threshold is one named field with a docstring rather than a literal.
 
 | **Layer** | **Form** | **Why** |
 |---|---|---|
@@ -179,7 +182,7 @@ A README instruction is a command a reader pastes, so it is exact. A link from t
 | **Never Committed** | **Why** | **Mechanism** |
 |---|---|---|
 | A notebook | The class rules `.ipynb` files out for projects | *Prototyping happens in a scratch file under a `mktemp -d` directory, and the answer lands as a function* |
-| Data | GitHub warns at 50 MB and blocks a file over 100 MB, and a stakeholder's record must never sit in history | *`data/` is gitignored past its `.gitkeep` and filled by tasks* |
+| Data | GitHub warns at 50 MB and blocks a file over 100 MB, and a stakeholder's record must never sit in history | *`data/` is gitignored past its `.gitkeep` and filled by tasks and by the record `tidemark run` keeps* |
 | A credential | The Earthdata login belongs to the reader | *The file `earthaccess.auth.netrc_path()` names, or an environment variable the site's From a Fresh Clone page names, with `.dodsrc` and `.urs_cookies` gitignored because `earthaccess` writes both under the home directory and copies the first into the working directory on Windows* |
 | Build output and caches | A rerun regenerates them | *`.venv/` and `.cache/` are gitignored from the first commit* |
 | A paper's PDF | The DOI its entry in `docs/references.bib` carries resolves to the publisher's page, and a paywalled paper's license bars redistributing it | *The parent-level `docs/papers/`, outside every clone, so no ignore rule is needed* |

@@ -66,8 +66,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def cycle(self) -> list[str]:
         """
-        Returns the series' colors in the order a chart takes them, each the
-        hex of the hue the series names.
+        Looks up the hex of each hue the series names.
+
+        Returns:
+            The series' colors in the order a chart takes them.
         """
         return [self.hues[name] for name in self.series]
 

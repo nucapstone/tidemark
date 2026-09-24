@@ -1,10 +1,11 @@
 """
-Runs the analysis steps that follow the fetch through Apache Hamilton.
-Each step is a Python function whose arguments name the earlier results it
-needs, and Hamilton reads those names to work out the order the steps run
-in. Hamilton calls each step a node, the steps together a graph, and the
-object that runs the graph a driver. `tidemark run` computes the steps, and
-`tidemark cache` reports the results they have kept.
+Runs the analysis steps that follow the fetch through Apache Hamilton. Each
+step is a Python function whose arguments name the earlier results it needs,
+and Hamilton reads those names to work out the order the steps run in.
+Hamilton calls each step a node, the steps together a graph, and the object
+that runs the graph a driver. `tidemark run` computes the steps and records
+the run under `data/runs/`, and `tidemark cache` reports the results they
+have kept.
 
 Hamilton keeps each result under `.cache/hamilton/`, filed under a
 fingerprint of the code and inputs that produced it, so a rerun repeats
@@ -16,32 +17,38 @@ run again whenever that result moves. A step that supplies the path a table
 is saved to returns that path as a `str`, because Hamilton cannot take a
 fingerprint of a `Path`.
 
-No frame-returning step sets a cache `format`, so Hamilton keeps each result
-in the format it pickles rather than as Parquet. Its Parquet reader defaults
-to pandas' nullable extension types, which turns a `bool` column into
-`boolean` and a `float64` column into `Float64`, and a step reading a kept
-result would then return a frame its own schema rejects while the check that
-would catch it is itself read back rather than run. Pickling returns each
-column as the type the step produced.
+A frame-returning step can set its cache `format` to Parquet, since a
+table kept that way reads back carrying the columns and the types the step
+produced, which leaves the kept result a file a reader can open rather than
+a pickle.
+
+A step names the pandera schema its table must satisfy through `checking`,
+which hands Hamilton a stand-in for that schema so the `inplace` flag
+Hamilton passes never reaches pandera's polars backend. Hamilton reads only
+whether the check passed and discards the table the check hands back, so
+the frame a later step reads is the one its own step built and no column is
+coerced on the way through.
 """
 
-from collections.abc          import Collection, Iterator, Mapping
+from collections.abc          import Callable, Collection, Iterator, Mapping
+from dataclasses              import dataclass
 from functools                import cached_property
 from hamilton.caching.adapter import CachingEventType
 from hamilton.driver          import Builder, Driver, Variable
-from hamilton.function_modifiers            import cache
-from hamilton.function_modifiers.validation import IS_DATA_VALIDATOR_TAG
-from hamilton.htypes import is_parallelizable_type
-from importlib       import import_module
-from inspect         import cleandoc
-from itertools       import chain
-from loguru          import logger
-from pandas          import DataFrame
-from pathlib         import Path
-from pydantic        import BaseModel, Field
-from typing          import Literal, Self, get_args, get_origin
+from hamilton.function_modifiers import IS_DATA_VALIDATOR_TAG, cache, check_output
+from hamilton.htypes             import is_parallelizable_type
+from importlib      import import_module
+from inspect        import cleandoc
+from itertools      import chain
+from loguru         import logger
+from pandera.polars import DataFrameModel, DataFrameSchema
+from pathlib        import Path
+from polars         import DataFrame
+from pydantic       import BaseModel, Field
+from typing         import Any, Literal, Self, get_args, get_origin
 
 from tidemark.pipeline.config import PipelineConfig
+from tidemark.pipeline.runs   import Recorder, Run
 from tidemark.storage.cache   import Store
 
 StepKind = Literal["object", "table"]
@@ -102,17 +109,36 @@ class Graph(BaseModel, extra="forbid"):
 
     `over` builds one from a `PipelineConfig` or from the default each
     setting declares, `declared` names every step it can compute, `compute`
-    runs them, `cached` reports what the cache holds, `kept` narrows that to
-    the declared steps, and `shape` describes the steps and the order among
-    them for the site to draw.
+    runs them, `summary` tallies what a run returned, `cached` reports what
+    the cache holds, `kept` narrows that to the declared steps, and `shape`
+    describes the steps and the order among them for the site to draw.
 
     A stage is held as the dotted name of the module declaring its steps
     rather than as the module itself, so every field is a value this model
     checks and the modules are imported once the driver is built.
+
+    A graph whose `recorded` is set records its run under `data/runs/`
+    through Hamilton's experiment tracker, which `tidemark run` alone sets.
+    The tracker moves the working directory into the run's own directory
+    around every step that saves a file, and a step supplies an absolute
+    path under `data/`, so the table still lands there. The stand-in
+    steps the tests compute over save a file, so no graph over them sets
+    `recorded`.
     """
 
-    config : PipelineConfig
-    stages : tuple[str, ...] = ("tidemark.gauges.steps",)
+    config   : PipelineConfig
+    recorded : bool            = False
+    stages   : tuple[str, ...] = ("tidemark.gauges.steps",)
+
+    @property
+    def adapters(self) -> list[Recorder]:
+        """
+        Lists the hooks the driver runs beside its steps.
+
+        Returns:
+            The `recorder` where the graph has one, and nothing otherwise.
+        """
+        return [self.recorder] if self.recorder else []
 
     @property
     def builder(self) -> Builder:
@@ -190,7 +216,8 @@ class Graph(BaseModel, extra="forbid"):
     def driver(self) -> Driver:
         """
         Returns the Hamilton driver over the steps the `stages` modules
-        define, with its cache under `.cache/hamilton/`.
+        define, with its cache under `.cache/hamilton/` and the hooks
+        `adapters` names.
 
         The settings reach the steps as the `config` input rather than
         through Hamilton's own configuration, so a step reads the whole
@@ -204,7 +231,12 @@ class Graph(BaseModel, extra="forbid"):
             ", ".join(self.stages) or "no stage module",
             self.destination()
         )
-        return self.builder.with_cache(path=self.destination()).build()
+        return (
+            self.builder
+            .with_cache(path=self.destination())
+            .with_adapters(*self.adapters)
+            .build()
+        )
 
     @property
     def executed(self) -> list[str]:
@@ -246,6 +278,17 @@ class Graph(BaseModel, extra="forbid"):
         declared = set(self.declared) & rereadable
 
         return [entry for entry in self.cached if entry.step in declared]
+
+    @cached_property
+    def recorder(self) -> Recorder | None:
+        """
+        Opens the record of this graph's run where `recorded` is set.
+
+        Returns:
+            A `Recorder` holding these settings and the revision checked
+            out, or `None` for a graph that records nothing.
+        """
+        return Recorder(Run.from_settings(self.config)) if self.recorded else None
 
     @property
     def report(self) -> list[str]:
@@ -347,20 +390,58 @@ class Graph(BaseModel, extra="forbid"):
         return Store.repository() / ".cache" / "hamilton"
 
     @classmethod
-    def over(cls, config: PipelineConfig | None = None, *stages: str) -> Self:
+    def over(
+        cls,
+        config   : PipelineConfig | None = None,
+        *stages  : str,
+        recorded : bool = False
+    ) -> Self:
         """
-        Returns the graph over the steps `stages` names, or over the steps
-        the package ships when no module is named.
+        Builds a graph from the settings and the stage modules given.
 
         Args:
-            config : The settings every step reads, or nothing to take the
-                     default each setting declares.
-            stages : The dotted name of each module whose functions define
-                     the steps.
+            config   : The settings every step reads, or nothing to take the
+                       default each setting declares.
+            stages   : The dotted name of each module whose functions define
+                       the steps.
+            recorded : Whether the driver records the run under
+                       `data/runs/`.
+
+        Returns:
+            The graph over `stages`, or over the steps the package ships
+            when none is named.
         """
         settings = config or PipelineConfig()
 
-        return cls(config=settings, stages=stages) if stages else cls(config=settings)
+        return (
+            cls(config=settings, recorded=recorded, stages=stages)
+            if stages else cls(config=settings, recorded=recorded)
+        )
+
+    def summary(self, results: Mapping[str, object]) -> str:
+        """
+        Tallies what a run returned, computed, and read back from the cache.
+
+        Args:
+            results: What `compute` returned, under each step's name.
+
+        Returns:
+            The line `tidemark run` prints, naming how many of the graph's
+            steps the run returned, how many of those it computed rather
+            than read back, where every result sits, and the run's own
+            directory where the graph records one.
+        """
+        computed = len(set(self.executed) & set(results))
+        line     = (
+            f"Returned {len(results)} of the graph's steps, computing {computed} and "
+            f"reading {len(results) - computed} back, with every result under "
+            f"{self.destination()}"
+        )
+
+        return (
+            f"{line} and the run recorded under {self.recorder.run_directory}"
+            if self.recorder else line
+        )
 
     def unknown(self, *wanted: str) -> list[str]:
         """
@@ -385,6 +466,17 @@ class Graph(BaseModel, extra="forbid"):
             *missing,
             f"The graph declares {', '.join(declared)}"
         ] if missing else []
+
+
+def checking(model: type[DataFrameModel]) -> Callable:
+    """
+    Builds the decorator that checks a step's table against `model`.
+
+    Returns:
+        The Hamilton decorator a step carries, holding the schema `model`
+        declares.
+    """
+    return check_output(importance="fail", schema=Unflagged(model.to_schema()))
 
 
 def kind_of(variable: Variable) -> StepKind:
@@ -432,6 +524,48 @@ def reads_of(
             yield dependency
         elif dependency in nodes:
             yield from reads_of(dependency, nodes, wanted)
+
+
+@dataclass(frozen=True)
+class Unflagged:
+    """
+    Stands in for a pandera schema, passing every validation argument
+    through except the `inplace` flag.
+
+    Hamilton checks a step's table by calling `validate` with
+    `inplace=True`, which pandera's polars backend warns has no effect, so
+    the flag stops here rather than reaching that backend.
+    """
+
+    schema: DataFrameSchema
+
+    def __str__(self) -> str:
+        """
+        Returns the schema's own text, which Hamilton reads for the message
+        a passing check carries.
+        """
+        return str(self.schema)
+
+    def validate(
+        self,
+        data    : DataFrame,
+        *args   : Any,
+        inplace : bool = False,
+        **rest  : Any
+    ) -> DataFrame:
+        """
+        Validates `data` against the schema this stands in for.
+
+        Args:
+            data    : The table the step returned.
+            args    : The positional arguments pandera takes.
+            inplace : The flag pandera's polars backend ignores.
+            rest    : The remaining keyword arguments pandera takes.
+
+        Returns:
+            The table, once the schema accepts it.
+        """
+        return self.schema.validate(data, *args, **rest)
 
 
 def summary_of(docstring: str | None) -> str:

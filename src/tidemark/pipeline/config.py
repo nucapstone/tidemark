@@ -12,20 +12,38 @@ where that table sets it, and keeps its own default otherwise.
 """
 
 from enum              import StrEnum, auto
-from pydantic          import Field, StringConstraints, computed_field, field_validator, model_validator
+from pydantic          import AfterValidator, Field, StringConstraints, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
 from typing import Annotated, NamedTuple, Self
 
 from tidemark.storage.cache import Store
 
-type Latitude = Annotated[float, Field(ge=-90, le=90)]
-
-type Longitude = Annotated[float, Field(ge=-180, le=180)]
-
-type Meters = Annotated[int, Field(ge=0)]
-
 type Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.]+$")]
+type Latitude   = Annotated[float, Field(ge=-90, le=90)]
+type Longitude  = Annotated[float, Field(ge=-180, le=180)]
+type Meters     = Annotated[int, Field(ge=0)]
+type Names      = Annotated[list[Identifier], AfterValidator(ordered)]
+
+
+class Quality(StrEnum):
+    """
+    The quality a SWOT sample carries, which is the name the product's own
+    quality flag gives it rather than the number stored beneath that name.
+
+    JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, states
+    in Good, Suspect, Degraded, and Bad Quality that the quality flags
+    on a KaRIn low rate product indicate good, suspect, degraded, and bad
+    measurements, and that a good value is the one a reader would normally
+    use. The Level 2 low rate sea surface height product this analysis reads
+    is a KaRIn low rate product, so these four are the whole set a sample's
+    flag names.
+    """
+
+    BAD      = auto()
+    DEGRADED = auto()
+    GOOD     = auto()
+    SUSPECT  = auto()
 
 
 def to_kebab(field: str) -> str:
@@ -54,26 +72,6 @@ otherwise count positions.
 """
 
 
-class Quality(StrEnum):
-    """
-    The quality a SWOT sample carries, which is the name the product's own
-    quality flag gives it rather than the number stored beneath that name.
-
-    JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, states
-    in Good, Suspect, Degraded, and Bad Quality that the quality flags
-    on a KaRIn low rate product indicate good, suspect, degraded, and bad
-    measurements, and that a good value is the one a reader would normally
-    use. The Level 2 low rate sea surface height product this analysis reads
-    is a KaRIn low rate product, so these four are the whole set a sample's
-    flag names.
-    """
-
-    BAD      = auto()
-    DEGRADED = auto()
-    GOOD     = auto()
-    SUSPECT  = auto()
-
-
 class Reference(StrEnum):
     """
     Names the height reference a SWOT height and a gauge reading are both
@@ -96,6 +94,23 @@ class Reference(StrEnum):
 
     ELLIPSOID = auto()
     NAVD88    = auto()
+
+
+def ordered(names: list[str]) -> list[str]:
+    """
+    Checks that `names` holds each name once and in sorted order, which is
+    how `sorted(...)` hands back the names of a set.
+
+    Returns:
+        `names`, unchanged.
+
+    Raises:
+        ValueError: When a name repeats or the names are out of order, as a
+                    list made from a set usually is.
+    """
+    if names != sorted(set(names)):
+        raise ValueError("a list of names holds each name once, in sorted order")
+    return names
 
 
 class PipelineConfig(

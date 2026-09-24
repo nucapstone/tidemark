@@ -138,9 +138,8 @@ def test_a_shipped_face_wins_over_a_copy_the_machine_has_installed(
     matplotlib's list of fonts so the one every other test reads is left
     alone.
     """
-    fonts     = files("tidemark.figures") / "fonts"
-    installed = tmp_path / "Literata-Regular.ttf"
-    installed.write_bytes((fonts / "literata" / "Literata-Regular.ttf").read_bytes())
+    shipped         = files("tidemark.figures") / "fonts/literata/Literata-Regular.ttf"
+    installed       = shipped.copy(tmp_path / shipped.name)
     manager         = copy(fontManager)
     manager.ttflist = [ttfFontProperty(FT2Font(str(installed))), *fontManager.ttflist]
     monkeypatch.setattr("tidemark.figures.theme.fontManager", manager)
@@ -152,7 +151,7 @@ def test_a_shipped_face_wins_over_a_copy_the_machine_has_installed(
     found = Path(
         manager.findfont(FontProperties(family="Literata"), fallback_to_default=False)
     )
-    assert found == fonts / "literata" / "Literata-Regular.ttf"
+    assert found == shipped
 
 
 def test_chrome_names_each_width_for_the_mark_paint_declares_it_on():
@@ -235,7 +234,7 @@ def test_the_theme_registers_each_face_the_package_ships():
     list of fonts, so every one of them resolves by its own name on a
     machine that has none of them installed.
     """
-    shipped = sorted((files("tidemark.figures") / "fonts").glob("*/*.ttf"))
+    shipped = Faces.fonts()
     names   = [FontProperties(fname=path).get_name() for path in shipped]
 
     with rc_context(Theme().params):

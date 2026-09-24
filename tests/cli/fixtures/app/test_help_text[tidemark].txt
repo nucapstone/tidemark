@@ -9,13 +9,16 @@ surface heights against Maine's tide gauge records.
 │ catalog      Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA │
 │              CO-OPS metadata API, and the Hohonu dashboard.                  │
 │ clean        Removes every entry under data/ except data/provided/, which    │
-│              holds the stakeholder's files, and .gitkeep, which keeps the    │
-│              directory in git.                                               │
+│              holds the stakeholder's files, data/runs/, which holds the      │
+│              record of each run, and .gitkeep, which keeps the directory in  │
+│              git.                                                            │
 │ login        Logs in to NASA Earthdata, or names the source that already     │
 │              supplies a login.                                               │
 │ run          Computes every analysis step, or only the steps named on the    │
 │              command line, reusing each result Hamilton has already kept     │
-│              rather than computing it again.                                 │
+│              rather than computing it again, and records the settings and    │
+│              the revision of the code that computed it under data/runs/,     │
+│              which mise run data:browse opens.                               │
 │ --help (-h)  Display this message and exit.                                  │
 │ --version    Display application version.                                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯

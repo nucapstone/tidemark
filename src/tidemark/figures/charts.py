@@ -32,10 +32,22 @@ class Chart:
     @property
     def path(self) -> Path:
         """
-        Returns the file the chart is written to, `name` under
-        `docs/pages/figures/`, in the format its suffix names.
+        Joins `name` to the directory a page embeds its figures from.
+
+        Returns:
+            The file the chart is written to, in the format its suffix names.
         """
-        return Store.repository() / "docs" / "pages" / "figures" / self.name
+        return self.directory() / self.name
+
+    @classmethod
+    def directory(cls) -> Path:
+        """
+        Locates `docs/pages/figures/` under the repository root.
+
+        Returns:
+            The directory a page embeds its figures from.
+        """
+        return Store.repository() / "docs" / "pages" / "figures"
 
     @contextmanager
     def drawn(self, **grid: object) -> Iterator[tuple[Figure, Any]]:
@@ -80,8 +92,11 @@ class Chart:
 
     def themed(self) -> AbstractContextManager[None]:
         """
-        Returns a context holding the theme in force, for a figure seaborn
-        builds itself, such as a `FacetGrid`, whose `figure` is passed to
-        `save` before the block ends.
+        Holds the theme in force for a figure seaborn builds itself, such as
+        a `FacetGrid`, whose `figure` is passed to `save` before the block
+        ends.
+
+        Returns:
+            A context that puts the theme in force until it closes.
         """
         return rc_context(self.theme.params)
