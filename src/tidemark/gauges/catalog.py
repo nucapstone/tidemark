@@ -187,13 +187,14 @@ class Catalog(BaseModel, extra="forbid"):
             iter(held.select(supplied).to_dicts()),
             dict.fromkeys(supplied)
         )
-        datum = ErddapVariables.from_dataset(dataset.identifier).datum
+        variables = ErddapVariables.from_dataset(dataset.identifier)
+        datum     = variables.datum
 
         row["datum"] = datum
         mapped       = row["hohonu"]
-        notices      = [] if datum == "NAVD88" else [
+        notices      = [] if variables.on_navd88 else [
             f"{dataset.identifier} names {repr(datum) if datum else 'no datum'} "
-            "for its water level rather than NAVD88"
+            "for its water level rather than NAVD 88"
         ]
 
         if mapped is None:
