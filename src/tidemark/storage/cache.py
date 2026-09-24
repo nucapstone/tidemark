@@ -1,17 +1,36 @@
 """
 Resolves each source's directory under the repository's `data/` from any
-working directory, and records in each fetched directory the request that
+working directory, and records in each fetched directory the `Request` that
 filled it. A fetch whose request differs from the recorded one empties the
 directory first. `tidemark clean`, which the `data:clean` task runs, removes
 everything under `data/` except the stakeholder's files.
 """
 
+from datetime           import date
 from enum               import StrEnum, auto
 from importlib.metadata import distribution
 from json               import dumps as to_json
 from pathlib            import Path
 from pydantic           import BaseModel, Field
 from shutil             import rmtree
+
+
+class Request(BaseModel, extra="forbid", frozen=True, strict=True):
+    """
+    The parameters a fetch sends, which `Store.prepare` records as the
+    `manifest.json` of the directory the fetch fills, with each fetch
+    declaring a subclass that names its own fields.
+
+    The record is strict, so a field typed as a list or a tuple refuses a
+    `set` rather than converting it into a list in the set's own order. Two
+    shapes still reach that order, and each has a form that closes it:
+
+    - A list made from a set, which a field typed as `Names` from
+      `tidemark.pipeline.config` refuses, accepting only the sorted list
+      `sorted(...)` returns
+    - A set inside a plain `BaseModel` nested in the request, which a
+      nested record avoids by subclassing `Request` too
+    """
 
 
 class Source(StrEnum):
@@ -80,30 +99,40 @@ class Store(BaseModel, extra="forbid"):
         """
         return self.root / source
 
-    def prepare(self, directory: Path, request: dict[str, object]):
+    def prepare(self, directory: Path, request: Request):
         """
         Readies `directory` for the fetch `request` describes, removing the
         directory first when its `manifest.json` is missing or records a
         different request.
 
-        It then writes `request` there as JSON with sorted keys, so a
-        request repeated with the same values of the same types writes the
-        same text. Every file in the directory therefore comes from one
-        request, and a fetch that calls this before writing finds every
-        file an earlier run of the same request wrote, including one an
-        interrupted run left partial.
+        It then writes the fields of `request` there as JSON with sorted
+        keys, so the same request writes the same text on every run. A fetch
+        that calls this before writing therefore finds the files an earlier
+        run of the same request left, including a partial one.
+
+        A value JSON has no type for passes through `to_text`, which refuses
+        a set, whereas `model_dump_json` would write the set in its own
+        order.
 
         Args:
             directory : A fetched directory under `data/`, such as a
                         collection's directory beneath the SWOT directory.
-            request   : The parameters the fetch sends, each value a JSON
-                        type or a value written as its `str`, such as a
-                        `pd.Timestamp`, and never a `set`, whose `str`
-                        orders its items differently from one run to the
-                        next.
+            request   : The record of what the fetch sends, each value a
+                        JSON type or a date, which `to_text` writes as its
+                        `str`.
+
+        Raises:
+            TypeError: When `request` holds a `set` or another value that
+                       is neither a JSON type nor a date, before anything in
+                       `directory` is removed.
         """
         manifest = directory / "manifest.json"
-        record   = to_json(request, default=str, indent=2, sort_keys=True)
+        record   = to_json(
+            request.model_dump(),
+            default   = to_text,
+            indent    = 2,
+            sort_keys = True
+        )
 
         if manifest.is_file() and manifest.read_text(encoding="utf-8") == record:
             return
@@ -123,3 +152,27 @@ class Store(BaseModel, extra="forbid"):
             it resolve the same from any working directory.
         """
         return Path.from_uri(distribution("tidemark").origin.url)
+
+
+def to_text(value: object) -> str:
+    """
+    Converts a `date` or a `datetime` for the manifest, and raises
+    `TypeError` for any other value JSON has no type for.
+
+    A `set` is one such value, because Python salts the hash of a string
+    with a random value in each process, so a set of strings prints its
+    items in a different order from one run to the next. `json.dumps` calls
+    this for every value it cannot write itself, and since Python 3.14 it
+    adds a note to the error naming the field that holds the value.
+
+    Returns:
+        The value's `str`, such as `2024-01-01` for a date or
+        `2024-02-01 00:00:00+00:00` for a UTC `datetime`.
+    """
+    if isinstance(value, date):
+        return str(value)
+    raise TypeError(
+        f"a manifest records JSON values and dates alone, not a value of "
+        f"type {type(value).__module__}.{type(value).__qualname__}, and a set "
+        f"enters a request as sorted(...)"
+    )
