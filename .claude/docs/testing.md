@@ -51,6 +51,7 @@ Each fixture below lives in `tests/conftest.py`, and the autouse `environment` f
 | **Fixture** | **Returns** |
 |---|---|
 | `answering` | A function pointing a record's session at a stand-in returning canned responses without a network call |
+| `axes` | The empty axes of a chart with the shipped theme in force until the test ends, on a figure built without pyplot so no test reaches a plotting backend |
 | `checkout` | The root the hooks resolve a written file against |
 | `clone` | The `data` store with the directory above it made a git clone, holding one commit of a `uv.lock` beside the repository's own `.gitignore`, so a recorded run reads its revision from a clone of its own |
 | `data` | A `Store` rooted at a temporary directory, with `Store.repository` pointed there so a command building its own `Store` finds the same root |

@@ -71,7 +71,8 @@ from typing             import Annotated
 from urllib.parse       import urljoin
 from yaml               import AnchorToken, safe_load, scan
 
-from hooks.shell import argv, captures, stripped
+from hooks.shell            import argv, captures, stripped
+from tidemark.figures.theme import Theme
 
 LOCKED = {"--frozen-lockfile", "--lockfile-only"}
 
@@ -442,9 +443,11 @@ def parity() -> Iterator[str]:
     that has drifted from its pair, beside every finding `pinned` reports
     about the shape of a version specifier.
 
-    The title of `LICENSE.md` is compared with the manifest's license
-    followed by `License`, which is SPDX's full name for the MIT license the
-    manifest declares.
+    The manifest's license is an expression naming the MIT license the code
+    is under ahead of the SIL Open Font License the shipped faces are under,
+    so the citation file's license is compared with that first term, and the
+    title of `LICENSE.md` with the same term followed by `License`, which is
+    SPDX's full name for the MIT license.
 
     The manifest's `requires-python` is compared with the Python version
     Prose targets, which Prose reads from its own table alone, with the
@@ -466,6 +469,12 @@ def parity() -> Iterator[str]:
     naming one address, which the site reads out of the manifest rather
     than restating.
 
+    Each width the chart theme's `Chrome` record declares is compared with
+    the width `paint.ts` gives the mark it is named for, and the theme's
+    plate width with the width `schemas.ts` gives a drawing's plate, because
+    the theme writes those numbers in Python where the drawings write them
+    in TypeScript.
+
     The runner image each job names is compared with the first job's across
     every workflow.
     """
@@ -479,6 +488,7 @@ def parity() -> Iterator[str]:
     homepage = project["urls"]["Homepage"]
     cited    = parsed("CITATION.cff")
     notice   = read("LICENSE.md")
+    code     = project["license"].partition(" AND ")[0]
     script   = read(".mise/tasks/gha/summarize.py")
 
     pairs = [
@@ -535,9 +545,15 @@ def parity() -> Iterator[str]:
             project["urls"]["Documentation"],
             homepage
         ),
-        *(
-            (f"CITATION.cff {key} ↔ pyproject.toml {key}", cited[key], project[key])
-            for key in ("license", "version")
+        (
+            "CITATION.cff license ↔ pyproject.toml license, its first term",
+            cited["license"],
+            code
+        ),
+        (
+            "CITATION.cff version ↔ pyproject.toml version",
+            cited["version"],
+            project["version"]
         ),
         (
             "CITATION.cff repository-code ↔ pyproject.toml Repository",
@@ -553,9 +569,9 @@ def parity() -> Iterator[str]:
             [author["name"] for author in project["authors"]]
         ),
         (
-            "LICENSE.md title ↔ pyproject.toml license",
+            "LICENSE.md title ↔ pyproject.toml license, its first term",
             notice.partition("\n")[0],
-            f"{project['license']} License"
+            f"{code} License"
         ),
         (
             "LICENSE.md copyright holders ↔ pyproject.toml authors",
@@ -591,7 +607,8 @@ def parity() -> Iterator[str]:
             f"=={tools['uv']}"
         ),
         *action_pins(),
-        *runners()
+        *runners(),
+        *widths()
     ]
 
     yield from pinned(manifest, settings, site)
@@ -940,6 +957,40 @@ def unsynced(line: str) -> str | None:
             return "runs a tool through bunx rather than from node_modules/.bin"
 
     return None
+
+
+def widths() -> list[tuple[str, str, str]]:
+    """
+    Pairs each width the chart theme's `Chrome` record declares with the
+    width `paint.ts` gives the mark it is named for, and the theme's plate
+    width with the width `schemas.ts` gives a drawing's plate.
+    """
+    theme = Theme()
+    paint = read("docs/.vitepress/lib/shared/paint.ts")
+
+    return [
+        *(
+            (
+                f"src/tidemark/figures/theme.py Chrome {mark} ↔ paint.ts {mark}",
+                f"{width:g}",
+                extract(
+                    message = f"paint.ts gives the {mark} mark no width",
+                    pattern = rf"(?m)^\s*'?{mark}'?\s*: outline\('\w+', ([\d.]+)",
+                    text    = paint
+                )
+            )
+            for mark, width in theme.chrome.marks.items()
+        ),
+        (
+            "src/tidemark/figures/theme.py plate width ↔ schemas.ts PLATE width",
+            f"{theme.plate[0]:g}",
+            extract(
+                message = "schemas.ts declares no PLATE width",
+                pattern = r"(?s)PLATE: Plate = \{.*?\n  width\s*: (\d+)",
+                text    = read("docs/.vitepress/lib/shared/schemas.ts")
+            )
+        )
+    ]
 
 
 @cache

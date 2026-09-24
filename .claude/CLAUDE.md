@@ -24,7 +24,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 |---|---|---|
 | Research code, tests, figures, the site, the infrastructure | The repository | *As issues land* |
 | Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
-| The monogram source, the Young Serif file, and the script that renders the marks | The parent-level `docs/identity/` | *Never as themselves, only as the SVG files they render under the repository's `docs/assets/`* |
+| The monogram source, the Young Serif file, and the script that renders the marks | The parent-level `docs/identity/` | *Never as themselves, only as the SVG files they render under the repository's `docs/assets/`, whereas the faces a chart is drawn in ship with the package under `src/tidemark/figures/fonts/` beside their licenses* |
 | The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
 
 The README, the site under the repository's `docs/`, and every issue and PR body read as a research project's rather than as a class submission.
@@ -328,8 +328,9 @@ Each worktree is the repository:
 ├── uv.lock                       Locked resolution of every dependency
 ├── CITATION.cff                  The citation, its version, authors, and license audited against
 │                                 the manifest's
-├── LICENSE.md                    The MIT License text, which the manifest and the citation name as
-│                                 MIT
+├── LICENSE.md                    The MIT License text, which the citation names as MIT and the
+│                                 manifest's license expression names ahead of the OFL-1.1 the
+│                                 shipped faces carry
 ├── .gitattributes                Checks every text file out with LF line endings on every platform,
 │                                 and marks each lockfile generated so a diff collapses it
 ├── .gitignore                    Every cache, .venv, data/ past .gitkeep, and a !.claude/ negation
@@ -415,8 +416,9 @@ Each worktree is the repository:
 │                                 per subject (cli, gauges, geodesy, figures, identity, matchup,
 │                                 pipeline, storage, swot), each landing with its first module,
 │                                 where identity/ holds the palette, the one declaration of every
-│                                 color, which docs:render writes out for the site, and splitting by
-│                                 role inside, so schemas.py holds that subject's typed records and
+│                                 color, which docs:render writes out for the site, figures/ the
+│                                 chart theme beside the fonts/ it ships, and splitting by role
+│                                 inside, so schemas.py holds that subject's typed records and
 │                                 frames.py the pandera schema for each table it writes
 ├── tests/                        A mirror of src/tidemark/, so cli/, gauges/, and storage/ each
 │                                 hold one module per module under test, with conftest.py, the
