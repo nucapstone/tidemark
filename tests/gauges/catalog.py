@@ -131,7 +131,7 @@ def test_assembled_notices_a_gauge_not_on_navd88(
     publishing(erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"))
 
     assert Catalog.assembled().notices == [
-        f"Hohonu_tide_Bath_ME names {named} for its water level rather than NAVD88"
+        f"Hohonu_tide_Bath_ME names {named} for its water level rather than NAVD 88"
     ]
 
 

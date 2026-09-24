@@ -150,21 +150,37 @@ def coops_station(
     )
 
 
-def erddap_info(datum: str | None = "NAVD88") -> Answered:
+def erddap_info(datum: str | None = "NAVD88", flagged: bool = False) -> Answered:
     """
     Builds the information table an ERDDAP keeps for one dataset.
 
     Returns:
         That table, naming `datum` as the datum its water level sits on,
-        and naming none at all where `datum` is `None`.
+        and naming none at all where `datum` is `None`. Where `flagged` is
+        true, it also carries the aggregate QARTOD column the low-cost
+        gauges publish, with the flag attributes written as the NERACOOS
+        ERDDAP prints them.
     """
     rows = [
+        [
+            "attribute", "NC_GLOBAL", "institution",
+            "String", "Gulf of Maine Research Institute"
+        ],
         ["variable", "navd88_meters", "", "float", ""],
         ["attribute", "navd88_meters", "units", "String", "m"]
     ]
 
     if datum is not None:
         rows.append(["attribute", "navd88_meters", "datum", "String", datum])
+    if flagged:
+        rows += [
+            ["variable", "qartod_qc_rollup", "", "int", ""],
+            [
+                "attribute", "qartod_qc_rollup", "flag_meanings",
+                "String", "GOOD UNKNOWN SUSPECT FAIL MISSING"
+            ],
+            ["attribute", "qartod_qc_rollup", "flag_values", "long", "1, 2, 3, 4, 9"]
+        ]
 
     return Answered(
         body = {
