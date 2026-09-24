@@ -46,12 +46,16 @@ class Revision(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def checked_out(cls) -> Self:
         """
-        Returns the revision of the clone `Store.repository` resolves.
+        Reads the revision of the clone `Store.repository` resolves.
 
         `git status --porcelain` prints one line for each changed or
         untracked file and nothing for a clean tree, in a format git's
         documentation states will remain stable across Git versions and
         regardless of user configuration.
+
+        Returns:
+            The commit checked out, whether the working tree differs from
+            it, and the digest of `uv.lock`.
         """
         repository = Store.repository()
         git        = partial(check_output, cwd=repository, text=True)
@@ -75,8 +79,11 @@ class Run(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def from_settings(cls, settings: PipelineConfig) -> Self:
         """
-        Returns the record of a run reading `settings`, beside the revision
-        of the clone checked out when it is called.
+        Pairs `settings` with the revision of the clone checked out when it
+        is called.
+
+        Returns:
+            The record of a run reading `settings`.
         """
         return cls(revision=Revision.checked_out(), settings=settings)
 

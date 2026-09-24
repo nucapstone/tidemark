@@ -16,6 +16,20 @@ from tidemark.pipeline.runs  import Revision, Run
 from tidemark.storage.cache  import Store
 
 
+def records(store: Store) -> list[RunMetadata]:
+    """
+    Reads back every run recorded under `data/runs/` through the reader
+    Hamilton's viewer uses.
+
+    Returns:
+        Hamilton's own record of each run, in the order the store keeps
+        them.
+    """
+    cache = JsonCache(str(store.runs))
+
+    return [RunMetadata.model_validate_json(cache.read(key)) for key in cache.keys()]
+
+
 def test_a_config_flag_reaches_the_graph(clone: Store):
     """
     Asserts that `--radius-m`, which cyclopts renders flat from the
@@ -50,12 +64,9 @@ def test_each_run_keeps_a_record_of_its_own(clone: Store):
     for radius in ["99", "100"]:
         assert invoke("run", "--radius-m", radius).code == 0
 
-    store = JsonCache(str(clone.runs))
-
-    assert {
-        RunMetadata.model_validate_json(store.read(key)).config["settings"]["radius_m"]
-        for key in store.keys()
-    } == {100, 99}
+    assert {record.config["settings"]["radius_m"] for record in records(clone)} == {
+        100, 99
+    }
 
 
 def test_run_computes_every_step_by_default(clone: Store):
@@ -107,9 +118,7 @@ def test_run_records_its_settings_and_revision(clone: Store):
     """
     assert invoke("run", "--radius-m", "99").code == 0
 
-    store    = JsonCache(str(clone.runs))
-    [key]    = store.keys()
-    record   = RunMetadata.model_validate_json(store.read(key))
+    [record] = records(clone)
     recorded = Run.model_validate(record.config)
 
     assert record.experiment == "tidemark"

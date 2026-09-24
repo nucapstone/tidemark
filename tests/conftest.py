@@ -53,9 +53,12 @@ class PlainFile(SingleFileSnapshotExtension):
 @fixture
 def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
     """
-    Returns a function pointing a record's session at a stand-in returning
-    each response given and recording every call, undone when the test ends
-    so no patch reaches the next one.
+    Answers a record's requests without any of them reaching a service,
+    undone when the test ends so no patch reaches the next one.
+
+    Returns:
+        A function pointing a record's session at a stand-in that returns
+        each response given and records every call.
     """
     def point(record: type[Fetched], *answers: Answered) -> Recorded:
         """
@@ -82,11 +85,13 @@ def checkout() -> Checkout:
 @fixture
 def clone(data: Store, pytestconfig: Config) -> Store:
     """
-    Returns `data` with the directory above it made a git clone, holding
-    one commit of a `uv.lock` beside the repository's own `.gitignore`,
-    so a recorded run reads its revision from a clone of its own, whose
-    `.gitignore` covers what the run writes exactly as the repository's
-    does.
+    Makes the directory above `data` a git clone holding one commit of a
+    `uv.lock` beside the repository's own `.gitignore`, so a recorded run
+    reads its revision from a clone of its own, whose `.gitignore` covers
+    what the run writes exactly as the repository's does.
+
+    Returns:
+        `data`, whose repository is now that clone.
     """
     root = data.root.parent
     git  = partial(run, capture_output=True, check=True, cwd=root)
@@ -109,8 +114,10 @@ def clone(data: Store, pytestconfig: Config) -> Store:
 @fixture
 def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
     """
-    Returns a `Store` rooted at `tmp_path`, so a test fills a data root of
-    its own.
+    Roots a `Store` at `tmp_path`, so a test fills a data root of its own.
+
+    Returns:
+        That store, with `Store.repository` pointed at the same place.
     """
     (tmp_path / "data").mkdir()
     monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
@@ -134,21 +141,36 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     at empty directories the test owns, so a tool that falls back to `~`
     finds none of the developer's files there and no test reads or writes
     the advisory ledger a real session keeps.
+
+    mise reads a configuration file out of every directory above the one it
+    runs in, as well as the file at `HOME`. Moving `HOME` therefore leaves
+    the developer's own configuration sitting above the checkout as an
+    ordinary ancestor rather than as the global file, and mise stops on it
+    as one it has never been told to trust. The two `MISE_` variables name
+    that file as one to skip and this checkout as one to trust, so a test
+    can read the task listing.
     """
     for name in CLEARED:
         monkeypatch.delenv(name, raising=False)
 
+    settled = Path.home() / ".config" / "mise" / "config.toml"
+
     # `mktemp` puts the directory beside `tmp_path`, which stays empty for the test.
     monkeypatch.setenv("HOOKS_STATE_DIR", str(tmp_path_factory.mktemp("ledger")))
     monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
+    monkeypatch.setenv("MISE_IGNORED_CONFIG_PATHS", str(settled))
+    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(Path(__file__).parent.parent))
     monkeypatch.setenv("TERM", "dumb")
 
 
 @fixture
 def load_task(pytestconfig: Config) -> Callable[[str], ModuleType]:
     """
-    Returns a loader that imports the task script at a path under the
-    worktree root as a module, so a test calls its checks directly.
+    Imports a task script as a module, so a test calls that script's checks
+    directly.
+
+    Returns:
+        A loader taking a path under the worktree root.
     """
     def load(path: str) -> ModuleType:
         """

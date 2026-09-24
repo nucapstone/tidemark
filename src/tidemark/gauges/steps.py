@@ -17,12 +17,13 @@ single call into `Catalog`. Without it, an edit to the property a step reads
 would leave that step serving the result it kept before the edit.
 """
 
-from hamilton.function_modifiers import cache, check_output
+from hamilton.function_modifiers import cache
 
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import StationFrame, StationSchema
+from tidemark.pipeline.graph import checking
 
-checked = check_output(importance="fail", schema=StationSchema)
+checked = checking(StationSchema)
 
 
 @cache(behavior="recompute")

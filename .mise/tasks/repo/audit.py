@@ -76,8 +76,7 @@ from hooks.shell import argv, captures, stripped
 LOCKED = {"--frozen-lockfile", "--lockfile-only"}
 
 
-type Hex = Annotated[str, Field(pattern=r"^[0-9a-f]{6}$")]
-
+type Hex    = Annotated[str, Field(pattern=r"^[0-9a-f]{6}$")]
 type Needed = Annotated[list[str], BeforeValidator(always_iterable)]
 
 
@@ -352,18 +351,26 @@ def listed() -> dict[str, dict]:
 def locked() -> Iterator[str]:
     """
     Yields an annotation for every tool `.mise/config.toml` pins that
-    `.mise/mise.lock` does not lock in full, meaning an entry at the
-    pinned version carrying a `url` and a `checksum` for each platform the
-    `lockfile_platforms` setting names.
+    `.mise/mise.lock` does not lock in full, meaning an entry at the pinned
+    version carrying a `url` and a `checksum` for each platform the lockfile
+    records for any tool.
 
     `mise lock --dry-run`, which `lock:check` runs, compares versions alone
     and prints an empty list for a lockfile missing a platform, so this
     check covers the block a merge dropped or a hand edit removed.
     """
-    config = from_toml(read(".mise/config.toml"))
-    locks  = from_toml(read(".mise/mise.lock"))["tools"]
+    locks     = from_toml(read(".mise/mise.lock"))["tools"]
+    platforms = sorted(
+        {
+            key.removeprefix("platforms.")
+            for entries in locks.values()
+            for entry in entries
+            for key in entry
+            if key.startswith("platforms.")
+        }
+    )
 
-    for tool, pin in sorted(config["tools"].items()):
+    for tool, pin in sorted(from_toml(read(".mise/config.toml"))["tools"].items()):
         entry = next(
             (lock for lock in locks.get(tool, []) if lock["version"] == pin),
             None
@@ -372,7 +379,7 @@ def locked() -> Iterator[str]:
             yield annotation(f".mise/mise.lock locks no {tool} at {pin}")
             continue
 
-        for platform in config["settings"]["lockfile_platforms"]:
+        for platform in platforms:
             block = entry.get(f"platforms.{platform}", {})
             if absent := sorted({"checksum", "url"} - block.keys()):
                 lacks = f"no {serial(absent)} for {tool} on {platform}"
@@ -458,6 +465,9 @@ def parity() -> Iterator[str]:
     The `Documentation` address is compared with `Homepage` as well, both
     naming one address, which the site reads out of the manifest rather
     than restating.
+
+    The runner image each job names is compared with the first job's across
+    every workflow.
     """
     manifest = from_toml(read("pyproject.toml"))
     settings = manifest["tool"]["uv"]
@@ -557,13 +567,13 @@ def parity() -> Iterator[str]:
             serial([author["name"] for author in project["authors"]])
         ),
         (
-            "gha/summarize.py jinja2 pin ↔ installed jinja2 version",
+            "gha/summarize.py minijinja pin ↔ installed minijinja version",
             extract(
-                message = "the summarize task pins no jinja2 version",
-                pattern = r'jinja2==(\S+?)"',
+                message = "the summarize task pins no minijinja version",
+                pattern = r'minijinja==(\S+?)"',
                 text    = script
             ),
-            version("jinja2")
+            version("minijinja")
         ),
         (
             "docs/package.json @vitest/coverage-v8 ↔ vitest",
@@ -580,7 +590,8 @@ def parity() -> Iterator[str]:
             settings["required-version"],
             f"=={tools['uv']}"
         ),
-        *action_pins()
+        *action_pins(),
+        *runners()
     ]
 
     yield from pinned(manifest, settings, site)
@@ -718,6 +729,21 @@ def rows() -> Iterator[str]:
             (swept - ran, "repo:ci depends on tasks no row runs")
         ]
     )
+
+
+def runners() -> list[tuple[str, str, str]]:
+    """
+    Pairs the runner image each job names across every workflow with the
+    first job's, leaving out a job calling a reusable workflow, which names
+    no image of its own.
+    """
+    (first, image), *rest = [
+        (f"{path} {name}", job["runs-on"])
+        for path, jobs in workflows().items()
+        for name, job in jobs.items()
+        if "uses" not in job
+    ]
+    return [(f"runs-on in {first} ↔ {home}", image, repeat) for home, repeat in rest]
 
 
 def saves(job: dict) -> bool:

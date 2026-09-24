@@ -17,30 +17,35 @@ run again whenever that result moves. A step that supplies the path a table
 is saved to returns that path as a `str`, because Hamilton cannot take a
 fingerprint of a `Path`.
 
-No frame-returning step sets a cache `format`, so Hamilton keeps each result
-in the format it pickles rather than as Parquet. Its Parquet reader defaults
-to pandas' nullable extension types, which turns a `bool` column into
-`boolean` and a `float64` column into `Float64`, and a step reading a kept
-result would then return a frame its own schema rejects while the check that
-would catch it is itself read back rather than run. Pickling returns each
-column as the type the step produced.
+A frame-returning step can set its cache `format` to Parquet, since a
+table kept that way reads back carrying the columns and the types the step
+produced, which leaves the kept result a file a reader can open rather than
+a pickle.
+
+A step names the pandera schema its table must satisfy through `checking`,
+which hands Hamilton a stand-in for that schema so the `inplace` flag
+Hamilton passes never reaches pandera's polars backend. Hamilton reads only
+whether the check passed and discards the table the check hands back, so
+the frame a later step reads is the one its own step built and no column is
+coerced on the way through.
 """
 
-from collections.abc          import Collection, Iterator, Mapping
+from collections.abc          import Callable, Collection, Iterator, Mapping
+from dataclasses              import dataclass
 from functools                import cached_property
 from hamilton.caching.adapter import CachingEventType
 from hamilton.driver          import Builder, Driver, Variable
-from hamilton.function_modifiers            import cache
-from hamilton.function_modifiers.validation import IS_DATA_VALIDATOR_TAG
-from hamilton.htypes import is_parallelizable_type
-from importlib       import import_module
-from inspect         import cleandoc
-from itertools       import chain
-from loguru          import logger
-from pandas          import DataFrame
-from pathlib         import Path
-from pydantic        import BaseModel, Field
-from typing          import Literal, Self, get_args, get_origin
+from hamilton.function_modifiers import IS_DATA_VALIDATOR_TAG, cache, check_output
+from hamilton.htypes             import is_parallelizable_type
+from importlib      import import_module
+from inspect        import cleandoc
+from itertools      import chain
+from loguru         import logger
+from pandera.polars import DataFrameModel, DataFrameSchema
+from pathlib        import Path
+from polars         import DataFrame
+from pydantic       import BaseModel, Field
+from typing         import Any, Literal, Self, get_args, get_origin
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.runs   import Recorder, Run
@@ -128,9 +133,11 @@ class Graph(BaseModel, extra="forbid"):
     @cached_property
     def adapters(self) -> list[Recorder]:
         """
-        Returns the hooks the driver runs beside its steps, meaning a
-        `Recorder` holding these settings and the revision checked out where
-        `recorded` is set, and nothing otherwise.
+        Lists the hooks the driver runs beside its steps.
+
+        Returns:
+            A `Recorder` holding these settings and the revision checked out
+            where `recorded` is set, and nothing otherwise.
         """
         return [Recorder(Run.from_settings(self.config))] if self.recorded else []
 
@@ -380,8 +387,7 @@ class Graph(BaseModel, extra="forbid"):
         recorded : bool = False
     ) -> Self:
         """
-        Returns the graph over the steps `stages` names, or over the steps
-        the package ships when no module is named.
+        Builds a graph from the settings and the stage modules given.
 
         Args:
             config   : The settings every step reads, or nothing to take the
@@ -390,6 +396,10 @@ class Graph(BaseModel, extra="forbid"):
                        the steps.
             recorded : Whether the driver records the run under
                        `data/runs/`.
+
+        Returns:
+            The graph over `stages`, or over the steps the package ships
+            when none is named.
         """
         settings = config or PipelineConfig()
 
@@ -421,6 +431,17 @@ class Graph(BaseModel, extra="forbid"):
             *missing,
             f"The graph declares {', '.join(declared)}"
         ] if missing else []
+
+
+def checking(model: type[DataFrameModel]) -> Callable:
+    """
+    Builds the decorator that checks a step's table against `model`.
+
+    Returns:
+        The Hamilton decorator a step carries, holding the schema `model`
+        declares.
+    """
+    return check_output(importance="fail", schema=Unflagged(model.to_schema()))
 
 
 def kind_of(variable: Variable) -> StepKind:
@@ -468,6 +489,48 @@ def reads_of(
             yield dependency
         elif dependency in nodes:
             yield from reads_of(dependency, nodes, wanted)
+
+
+@dataclass(frozen=True)
+class Unflagged:
+    """
+    Stands in for a pandera schema, passing every validation argument
+    through except the `inplace` flag.
+
+    Hamilton checks a step's table by calling `validate` with
+    `inplace=True`, which pandera's polars backend warns has no effect, so
+    the flag stops here rather than reaching that backend.
+    """
+
+    schema: DataFrameSchema
+
+    def __str__(self) -> str:
+        """
+        Returns the schema's own text, which Hamilton reads for the message
+        a passing check carries.
+        """
+        return str(self.schema)
+
+    def validate(
+        self,
+        data    : DataFrame,
+        *args   : Any,
+        inplace : bool = False,
+        **rest  : Any
+    ) -> DataFrame:
+        """
+        Validates `data` against the schema this stands in for.
+
+        Args:
+            data    : The table the step returned.
+            args    : The positional arguments pandera takes.
+            inplace : The flag pandera's polars backend ignores.
+            rest    : The remaining keyword arguments pandera takes.
+
+        Returns:
+            The table, once the schema accepts it.
+        """
+        return self.schema.validate(data, *args, **rest)
 
 
 def summary_of(docstring: str | None) -> str:
