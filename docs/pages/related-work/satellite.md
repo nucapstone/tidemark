@@ -1,8 +1,8 @@
 # The Satellite’s Reading
 
-The second of the four, meaning what the satellite’s own height carries before it reaches a gauge at all.
+The height a satellite pass reports carries errors from the spacecraft itself, which shape every reading across the swath before a gauge comes into view.
 
-[The Four Error Sources](errors.md) sets the four sources side by side. This page takes one of them in full.
+A pass reaches the same stretch of coast on a fixed schedule, since SWOT flies a repeat orbit that retraces one path every 21 days, and its swaths overlap enough that most places are measured about every 11 days on average, as the [mission overview](https://swot.jpl.nasa.gov/mission/overview/) sets out.
 
 Over Bass Strait, the correction SWOT's product supplies for its tilt across the **swath** (*the strip of sea the radar maps on either side of the satellite's path*) reached **53 mm per kilometer**, more than 3 m across 60 km. With it applied, the mission's own Level 2 heights, in their reprocessed version, differed from nine GNSS buoys by a mean of −10.3 mm and a standard deviation of **33.3 mm** across single daily passes[^hay2025].
 
@@ -10,7 +10,9 @@ Over Bass Strait, the correction SWOT's product supplies for its tilt across the
 
 The errors in question come from the spacecraft rather than from the water. Imperfect knowledge of the satellite's roll to one side, of the radar's phase and timing, or of its mast's length becomes a height error with a known shape, meaning an offset for each half of the swath, a tilt, and a shallow curve[^dibarboure2022]. In flight, the tilt dominated, at about **60 cm** in its slow changes over the 120-day cycle of the Sun's angle to the orbit and about 15 cm at the period of one orbit, and the errors mattered only for patterns longer than about 1,000 km along the track[^ubelmann2024]. We read that as the gauges on one pass sharing most of whatever error is left.
 
-![A detail cut from the coast on the previous page, showing the satellite and the swaths it images the sea in at full strength with the rest faded.](../figures/error_satellite.svg)
+The drawing below cuts the satellite and the swaths it images the sea in out of the coast on [The Four Error Sources](errors.md), and `mise figures` writes it from the module that draws it.
+
+![The satellite and the swaths it images the sea in at full strength, with the rest of the coast faded.](../figures/error_satellite.svg)
 
 ## Its Measured Size
 
@@ -21,7 +23,7 @@ The in-flight figures come from comparing SWOT's heights across the swath with e
 The correction is fitted at **crossovers**, the regions where a northbound and a southbound pass overlap, where the difference between the two cancels the slow part of the ocean and leaves the tilt and the curve to be estimated:
 
 - In simulations before launch, that fit left 1.5 to 2.2 cm over the ocean, with the hard part being to tell the error from a real slope of the sea surface[^dibarboure2022].
-- The Level 2 product from [PO.DAAC](https://podaac.jpl.nasa.gov/) carries the correction as a separate field, which two of the teams added to the heights themselves[^hay2025] [^gomezenri2026].
+- The Level 2 product from [PO.DAAC](https://podaac.jpl.nasa.gov/) carries the correction as a separate field, which two of the teams added to the heights themselves[^hay2025][^gomezenri2026].
 - AVISO's Level 3 product instead applies a research correction, which left less variability than the Level 2 one in flight[^ubelmann2024].
 - Near the coast, a weather model's correction for the **wet troposphere** (*water vapor in the lower atmosphere, which delays the radar pulse*) matched the onboard radiometer's accuracy and kept many more valid cells, because land in the radiometer's view contaminates its reading[^gomezenri2026].
 

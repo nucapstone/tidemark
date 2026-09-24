@@ -3,11 +3,10 @@ Pins the station table's schema, covering the values each column accepts,
 the ones it refuses, and the columns it fills or leaves as text.
 """
 
-from collections.abc  import Callable
-from pandas.api.types import is_string_dtype
-from pandera.errors   import SchemaErrors
-from pydantic         import ValidationError
-from pytest           import mark, raises
+from collections.abc import Callable
+from polars          import String, col, lit
+from pydantic        import ValidationError
+from pytest          import mark, raises
 
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import StationSchema
@@ -35,7 +34,9 @@ def test_the_schema_refuses_a_value_its_column_does_not_accept(
     than writing the new value into the table unread.
     """
     with raises(ValidationError):
-        Catalog(stations=Catalog.shipped().stations.assign(**{column: value}))
+        Catalog(
+            stations = Catalog.shipped().stations.with_columns(lit(value).alias(column))
+        )
 
 
 def test_every_column_the_schema_declares_carries_a_description():
@@ -43,10 +44,9 @@ def test_every_column_the_schema_declares_carries_a_description():
     Asserts that each column says what it holds, so the schema is the one
     place a reader learns the table without opening the site's data page.
     """
-    schema = StationSchema.to_schema()
-
-    assert all(column.description for column in schema.columns.values())
-    assert schema.index.description
+    assert all(
+        column.description for column in StationSchema.to_schema().columns.values()
+    )
 
 
 def test_the_schema_fills_a_supplied_column_the_table_lost():
@@ -55,9 +55,9 @@ def test_the_schema_fills_a_supplied_column_the_table_lost():
     absent when the file no longer carries it, so every later stage reads
     the same columns whatever the file holds.
     """
-    stations = Catalog.shipped().stations.drop(columns=["survey_geoid"])
+    stations = Catalog.shipped().stations.drop("survey_geoid")
 
-    assert Catalog(stations=stations).stations.survey_geoid.isna().all()
+    assert Catalog(stations=stations).stations["survey_geoid"].null_count() == 30
 
 
 def test_the_schema_holds_an_empty_survey_column_as_text():
@@ -68,15 +68,15 @@ def test_the_schema_holds_an_empty_survey_column_as_text():
     """
     stations = Catalog.shipped().stations
 
-    assert is_string_dtype(stations.survey_date)
-    assert is_string_dtype(stations.survey_method)
+    assert stations["survey_date"].dtype == String
+    assert stations["survey_method"].dtype == String
 
 
 @mark.parametrize(
     "stray",
     [
-        lambda stations: stations.assign(sensor_navd88=1.0),
-        lambda stations: stations.assign(latitude="not a number")
+        lambda stations: stations.with_columns(lit(1.0).alias("sensor_navd88")),
+        lambda stations: stations.with_columns(lit("nope").alias("latitude"))
     ],
     ids = ["unnamed-column", "uncoercible-value"]
 )
@@ -87,12 +87,10 @@ def test_the_schema_raises_what_it_cannot_coerce_or_name(stray: Callable):
     that starts reporting text where a number belongs each raise rather than
     being dropped or read unnoticed.
 
-    Both reach a caller as pandera's own `SchemaErrors`, whereas a missing
-    column, a repeated station, and a value outside a declared range or set
-    each arrive as the `ValidationError` every other failure carries, so a
-    caller catching one catches only part.
+    Both reach a caller as the `ValidationError` every other failure
+    carries, so one `except` covers the whole schema.
     """
-    with raises(SchemaErrors):
+    with raises(ValidationError):
         Catalog(stations=stray(Catalog.shipped().stations))
 
 
@@ -103,7 +101,11 @@ def test_the_schema_refuses_a_noaa_row_missing_its_station_id():
     fetched again.
     """
     with raises(ValidationError):
-        Catalog(stations=Catalog.shipped().stations.assign(coops_id=None))
+        Catalog(
+            stations = Catalog.shipped().stations.with_columns(
+                lit(None, dtype=String).alias("coops_id")
+            )
+        )
 
 
 def test_the_schema_refuses_a_station_that_appears_twice():
@@ -114,11 +116,7 @@ def test_the_schema_refuses_a_station_that_appears_twice():
     stations = Catalog.shipped().stations
 
     with raises(ValidationError):
-        Catalog(
-            stations = stations.rename(
-                index = {stations.index[1]: stations.index[0]}
-            )
-        )
+        Catalog(stations=stations.head(1).vstack(stations))
 
 
 def test_the_schema_refuses_a_transposed_position():
@@ -130,4 +128,4 @@ def test_the_schema_refuses_a_transposed_position():
     stations = Catalog.shipped().stations
 
     with raises(ValidationError):
-        Catalog(stations=stations.assign(latitude=stations.longitude))
+        Catalog(stations=stations.with_columns(col("longitude").alias("latitude")))

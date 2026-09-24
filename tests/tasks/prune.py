@@ -22,8 +22,11 @@ def entry(
     size_bytes : int = 1
 ) -> dict:
     """
-    Returns one cache entry in the shape `gh cache list --json` lists it,
-    saved on `main` at the start of 2026-09-01 unless a test says otherwise.
+    Poses one cache entry in the shape `gh cache list --json` lists it.
+
+    Returns:
+        That entry, saved on `main` at the start of 2026-09-01 unless a
+        test says otherwise.
     """
     return {
         "createdAt"   : created,
@@ -136,7 +139,7 @@ def test_replaced_returns_all_but_the_newest_entry_of_each_generation(
     """
     entries = [entry(key, created=created) for key, created in records]
 
-    assert [entry["key"] for entry in prune.replaced(entries)] == replaced_keys
+    assert [replaced["key"] for replaced in prune.replaced(entries)] == replaced_keys
 
 
 @mark.parametrize(

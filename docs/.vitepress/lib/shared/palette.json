@@ -3,6 +3,7 @@
     "apricot": "#e8876f",
     "apricot-ink": "#bb6c58",
     "cashmere": "#e3c3a3",
+    "cashmere-ink": "#7f6c59",
     "celadon": "#8cc5a3",
     "celadon-ink": "#4c6d59",
     "chambray": "#7db3e0",
@@ -47,6 +48,13 @@
       "ink": {
         "hex": "#bb6c58",
         "share": 15,
+        "toward": "black"
+      }
+    },
+    "cashmere": {
+      "ink": {
+        "hex": "#7f6c59",
+        "share": 35,
         "toward": "black"
       }
     },

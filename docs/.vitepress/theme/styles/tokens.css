@@ -1,42 +1,55 @@
 :root {
-  --tm-font-display           : 'Young Serif', Georgia, 'Times New Roman', serif;
-  --vp-font-family-base       : 'Literata Variable', Georgia, 'Times New Roman', serif;
-  --vp-font-family-mono       : 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --tm-font-display     : 'Young Serif', var(--tm-font-serif);
+  --vp-font-family-base : 'Literata Variable', var(--tm-font-serif);
+  --vp-font-family-mono : 'JetBrains Mono Variable', var(--tm-font-mono);
 
-  --vp-c-bg                   : var(--tm-ground);
-  --vp-c-bg-alt               : var(--tm-ground-lift);
-  --vp-c-bg-elv               : var(--tm-ground);
-  --vp-c-bg-soft              : var(--tm-ground-lift);
+  --vp-c-bg      : var(--tm-ground);
+  --vp-c-bg-alt  : var(--tm-ground-lift);
+  --vp-c-bg-elv  : var(--tm-ground);
+  --vp-c-bg-soft : var(--tm-ground-lift);
 
-  --vp-c-brand-1              : var(--tm-toronto);
-  --vp-c-brand-2              : var(--tm-toronto-deep);
-  --vp-c-brand-3              : var(--tm-toronto);
-  --vp-c-brand-soft           : color-mix(in srgb, var(--tm-toronto) 14%, transparent);
+  --vp-c-brand-1    : var(--tm-toronto);
+  --vp-c-brand-2    : var(--tm-toronto-deep);
+  --vp-c-brand-3    : var(--tm-toronto);
+  --vp-c-brand-soft : color-mix(in srgb, var(--tm-toronto) 14%, transparent);
 
-  --vp-c-tip-1                : var(--tm-toronto-deep);
-  --vp-code-color             : var(--tm-toronto-deep);
+  --vp-c-tip-1    : var(--tm-toronto-deep);
+  --vp-code-color : var(--tm-toronto-deep);
 
   --vp-button-brand-active-bg : var(--tm-toronto-night);
   --vp-button-brand-bg        : var(--tm-toronto);
   --vp-button-brand-hover-bg  : var(--tm-toronto-deep);
 
-  --vp-nav-logo-height        : 1.75rem;
+  --vp-nav-logo-height: 1.75rem;
 
-  --tm-glide                  : cubic-bezier(0.32, 0.72, 0, 1);
+  --tm-glide: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* The step of each hue that reads on the scheme's own ground, so a component names the hue
+     once rather than pairing its ink with its lift under the dark class. */
+  --tm-apricot-shown : var(--tm-apricot-ink);
+  --tm-celadon-shown : var(--tm-celadon-ink);
+
+  /* The edge a frame or a card draws, the lift a card floats on, and the well its foot sinks into. */
+  --tm-card-shadow : 0 0 0 1px var(--vp-c-divider), 0 18px 38px -22px rgb(0 0 0 / 0.55);
+  --tm-hairline    : 1px solid var(--vp-c-divider);
+  --tm-well-shadow : inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 1px 0 0 var(--vp-c-divider);
 }
 
 .dark {
-  --vp-c-bg         : var(--tm-dark);
-  --vp-c-bg-alt     : var(--tm-dark-sink);
-  --vp-c-bg-elv     : var(--tm-dark-lift);
-  --vp-c-bg-soft    : var(--tm-dark-lift);
+  --vp-c-bg      : var(--tm-dark);
+  --vp-c-bg-alt  : var(--tm-dark-sink);
+  --vp-c-bg-elv  : var(--tm-dark-lift);
+  --vp-c-bg-soft : var(--tm-dark-lift);
 
   --vp-c-brand-1    : var(--tm-toronto-mid);
   --vp-c-brand-2    : var(--tm-toronto-pale);
   --vp-c-brand-soft : color-mix(in srgb, var(--tm-toronto-mid) 16%, transparent);
 
-  --vp-c-text-1     : var(--tm-ground);
+  --vp-c-text-1: var(--tm-ground);
 
-  --vp-c-tip-1      : var(--vp-c-brand-1);
-  --vp-code-color   : var(--vp-c-brand-1);
+  --vp-c-tip-1    : var(--vp-c-brand-1);
+  --vp-code-color : var(--vp-c-brand-1);
+
+  --tm-apricot-shown : var(--tm-apricot);
+  --tm-celadon-shown : var(--tm-celadon);
 }

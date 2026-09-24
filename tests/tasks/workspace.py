@@ -4,172 +4,198 @@ worktree, what it leaves out of it, what stops it short of linking anything,
 and what the `workspace` check in `mise doctor project` reports before and
 after it runs.
 
-Each case reads the shell body out of `.mise/config.toml` and runs it
-through `/bin/sh`, so a case cannot drift from the declaration it is about.
+Each case runs the task or the check out of `.mise/config.toml` as a
+`Command` inside a `Layout` of checkouts, so a case cannot drift from the
+declaration it is about.
 """
 
-from common.hooks import ROOT
-from os           import environ
+from common.hooks import Command
+from dataclasses  import dataclass
 from pathlib      import Path
-from pytest       import mark, param
+from pytest       import fixture, mark, param
 from shutil       import rmtree
-from subprocess   import CompletedProcess, run as spawn
-from tomllib      import loads as from_toml
 
-CONFIG = from_toml((ROOT / ".mise" / "config.toml").read_text(encoding="utf-8"))
-CHECK  = CONFIG["doctor"]["checks"]["workspace"]["run"]
-LINK   = CONFIG["tasks"]["workspace:link"]["run"]
 PIECES = ["hooks", "settings.json", "skills"]
 
 
-def checkout(parent: str, under: Path, *, slug: str = "24-slug") -> Path:
+@dataclass(frozen=True)
+class Layout:
     """
-    Returns a checkout laid out beneath `parent`, carrying the `.claude`
-    pieces the task links beside the `CLAUDE.md` it leaves out.
-
-    Args:
-        parent : The name of the directory the checkout sits in.
-        under  : The directory the layout is built inside.
-        slug   : The name of the checkout's own directory.
+    The directory a case lays its checkouts out in, whose `.claude` entry at
+    the root is where the task puts its links.
     """
-    claude = under / parent / slug / ".claude"
-    (claude / "hooks").mkdir(exist_ok=True, parents=True)
-    (claude / "skills").mkdir(exist_ok=True)
 
-    for name in ("CLAUDE.md", "settings.json"):
-        (claude / name).write_text("", encoding="utf-8")
+    root: Path
 
-    return claude.parent
+    @property
+    def entry(self) -> Path:
+        """
+        Names the `.claude` directory at the root, where the task puts its
+        links.
+        """
+        return self.root / ".claude"
+
+    @property
+    def links(self) -> list[tuple[str, Path]]:
+        """
+        Lists each link in the entry by name beside the path it resolves to,
+        in name order.
+        """
+        return [(path.name, path.resolve()) for path in sorted(self.entry.iterdir())]
+
+    def checkout(self, parent: str = "worktrees", slug: str = "24-slug") -> Path:
+        """
+        Lays a checkout out beneath `parent`, carrying the `.claude` pieces
+        the task links beside the `CLAUDE.md` it leaves out.
+
+        Args:
+            parent : The name of the directory the checkout sits in.
+            slug   : The name of the checkout's own directory.
+        """
+        claude = self.root / parent / slug / ".claude"
+        (claude / "hooks").mkdir(exist_ok=True, parents=True)
+        (claude / "skills").mkdir(exist_ok=True)
+
+        for name in ("CLAUDE.md", "settings.json"):
+            (claude / name).touch()
+
+        return claude.parent
 
 
-def links(under: Path) -> list[tuple[str, Path]]:
+@fixture
+def check() -> Command:
     """
-    Returns the name of each link in the entry at the workspace root beside
-    the path that link resolves to, in name order.
-
-    Args:
-        under: The workspace the entry sits at the root of.
+    Reads the `workspace` check in `mise doctor project`.
     """
-    return [
-        (path.name, path.resolve())
-        for path in sorted((under / ".claude").iterdir())
-    ]
+    return Command.checks()["workspace"]
 
 
-def shell(body: str, cwd: Path) -> CompletedProcess:
+@fixture
+def layout(tmp_path: Path) -> Layout:
     """
-    Runs `body` through `/bin/sh` from `cwd`, with `MISE_PROJECT_ROOT`
-    naming that directory the way mise names it, and returns the finished
-    process.
+    Lays an empty layout out in the case's own directory.
     """
-    return spawn(
-        ["/bin/sh", "-c", body],
-        capture_output = True,
-        cwd            = str(cwd),
-        env            = dict(environ) | {"MISE_PROJECT_ROOT": str(cwd)},
-        text           = True
-    )
+    return Layout(tmp_path)
 
 
-def test_the_doctor_check_fails_an_entry_whose_worktree_is_gone(tmp_path: Path):
+@fixture
+def link() -> Command:
+    """
+    Reads the `workspace:link` task.
+    """
+    return Command.tasks()["workspace:link"]
+
+
+def test_the_doctor_check_fails_an_entry_whose_worktree_is_gone(
+    check  : Command,
+    layout : Layout,
+    link   : Command
+):
     """
     Pins that the check fails once the worktree the entry links into is
     removed, since the `.claude` left at the workspace root still stands
     while every link inside it reaches a checkout that is no longer there.
     """
-    shell(LINK, checkout("worktrees", tmp_path))
-    rmtree(tmp_path / "worktrees" / "24-slug")
+    first = layout.checkout()
+    link.ran(first)
+    rmtree(first)
 
-    assert shell(
-        body = CHECK,
-        cwd  = checkout("worktrees", tmp_path, slug="28-other")
-    ).returncode == 1
+    assert check.ran(layout.checkout(slug="28-other")).returncode == 1
 
 
-def test_the_task_leaves_material_already_in_the_entry_alone(tmp_path: Path):
+def test_the_task_leaves_material_already_in_the_entry_alone(
+    layout : Layout,
+    link   : Command
+):
     """
     Pins that a file already sitting in the entry stays where it is, since
     the workspace root is a directory a developer keeps their own material
     in rather than one the task owns.
     """
-    (tmp_path / ".claude").mkdir()
-    (tmp_path / ".claude" / "notes.md").write_text("kept", encoding="utf-8")
+    layout.entry.mkdir()
+    (layout.entry / "notes.md").write_text("kept", encoding="utf-8")
 
-    assert shell(LINK, checkout("worktrees", tmp_path)).returncode == 0
-    assert (tmp_path / ".claude" / "notes.md").read_text(encoding="utf-8") == "kept"
+    assert link.ran(layout.checkout()).returncode == 0
+    assert (layout.entry / "notes.md").read_text(encoding="utf-8") == "kept"
 
 
-def test_the_task_links_no_instructions(tmp_path: Path):
+def test_the_task_links_no_instructions(layout: Layout, link: Command):
     """
     Pins that the entry carries no `CLAUDE.md`, since Claude Code loads an
     ancestor one into every session below it.
     """
-    shell(LINK, checkout("worktrees", tmp_path))
+    link.ran(layout.checkout())
 
-    assert not (tmp_path / ".claude" / "CLAUDE.md").exists()
+    assert not (layout.entry / "CLAUDE.md").exists()
 
 
-def test_the_task_links_the_pieces_a_session_above_the_worktrees_reads(tmp_path: Path):
+def test_the_task_links_the_pieces_a_session_above_the_worktrees_reads(
+    layout : Layout,
+    link   : Command
+):
     """
     Pins that the task puts each piece at the workspace root as a link into
     the checkout it ran in, so a session started there reads that checkout's
     own copies.
     """
-    worktree = checkout("worktrees", tmp_path)
+    worktree = layout.checkout()
 
-    assert shell(LINK, worktree).returncode == 0
+    assert link.ran(worktree).returncode == 0
 
-    assert links(tmp_path) == [
-        (piece, worktree / ".claude" / piece) for piece in PIECES
-    ]
+    assert layout.links == [(piece, worktree / ".claude" / piece) for piece in PIECES]
 
 
-def test_the_task_repoints_an_entry_another_worktree_made(tmp_path: Path):
+def test_the_task_repoints_an_entry_another_worktree_made(
+    layout : Layout,
+    link   : Command
+):
     """
-    Pins that a second run moves each link onto the checkout it ran in
-    rather than writing inside the link already there, so the task points
-    each link at the checkout it ran in.
+    Pins that a run from a second worktree moves each link onto that
+    worktree rather than writing inside the link the first run left there.
     """
-    second = checkout("worktrees", tmp_path, slug="28-other")
+    second = layout.checkout(slug="28-other")
 
     assert (
-        shell(LINK, checkout("worktrees", tmp_path)).returncode,
-        shell(LINK, second).returncode
+        link.ran(layout.checkout()).returncode,
+        link.ran(second).returncode
     ) == (0, 0)
-    assert links(tmp_path) == [(piece, second / ".claude" / piece) for piece in PIECES]
+    assert layout.links == [(piece, second / ".claude" / piece) for piece in PIECES]
 
 
-def test_the_task_stops_in_a_plain_clone(tmp_path: Path):
+def test_the_task_stops_in_a_plain_clone(layout: Layout, link: Command):
     """
     Pins that a checkout sitting in no `worktrees` directory stops and says
     why rather than writing an entry two levels above itself, since nothing
     sits above a plain clone to link into.
     """
-    stopped = shell(LINK, checkout("checkouts", tmp_path))
+    stopped = link.ran(layout.checkout("checkouts"))
 
     assert (
         stopped.returncode,
         "not a worktree of a bare clone" in stopped.stderr
     ) == (1, True)
-    assert not (tmp_path / ".claude").exists()
+    assert not layout.entry.exists()
 
 
-def test_the_task_stops_on_a_directory_where_a_link_belongs(tmp_path: Path):
+def test_the_task_stops_on_a_directory_where_a_link_belongs(
+    layout : Layout,
+    link   : Command
+):
     """
     Pins that a real directory sitting where a link belongs stops the
     task and names the piece to move aside, since `ln` would otherwise put
     the link inside it and exit zero, leaving a session started above the
     worktrees reading nothing.
     """
-    (tmp_path / ".claude" / "skills").mkdir(parents=True)
+    (layout.entry / "skills").mkdir(parents=True)
 
-    stopped = shell(LINK, checkout("worktrees", tmp_path))
+    stopped = link.ran(layout.checkout())
 
     assert (
         stopped.returncode,
         "A skills directory already sits in" in stopped.stderr
     ) == (1, True)
-    assert not (tmp_path / ".claude" / "skills" / "skills").exists()
+    assert not (layout.entry / "skills" / "skills").exists()
 
 
 @mark.parametrize(
@@ -181,19 +207,21 @@ def test_the_task_stops_on_a_directory_where_a_link_belongs(tmp_path: Path):
     ]
 )
 def test_the_doctor_check_passes_only_where_an_entry_is_wanted(
-    linked   : bool,
-    parent   : str,
-    status   : int,
-    tmp_path : Path
+    check  : Command,
+    layout : Layout,
+    link   : Command,
+    linked : bool,
+    parent : str,
+    status : int
 ):
     """
     Pins that the check fails a worktree whose workspace carries no entry
     and passes a plain clone, so a single checkout never fails for something
     it has no place to put.
     """
-    root = checkout(parent, tmp_path)
+    root = layout.checkout(parent)
 
     if linked:
-        shell(LINK, root)
+        link.ran(root)
 
-    assert shell(CHECK, root).returncode == status
+    assert check.ran(root).returncode == status

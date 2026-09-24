@@ -72,7 +72,7 @@ Beyond the per-line transforms, look across the modules in scope:
 
 - **Two modules loading the same product or station** with their own read call collapse to one function in `src/tidemark/swot` or `src/tidemark/gauges`
 - **The same figure scaffold in several builders** (*a map with the coastline and the gauge markers, a residual panel with the reference line*) collapses to a helper in `src/tidemark/figures`
-- **A value repeated inline across modules** (*a seed, a search radius, a station list, a vertical reference*) moves to one definition, with a `Config` dataclass ahead of a bare constant, per `.claude/docs/python-style.md` → Naming Conventions
+- **A value repeated inline across modules** (*a seed, a search radius, a station list, a vertical reference*) moves to one definition, with a field of `PipelineConfig` ahead of a bare constant, per `.claude/docs/python-style.md` → Naming Conventions
 - **A task that duplicates another's fetch** collapses to one task both depend on through `depends` in its frontmatter
 
 ### Test Coverage

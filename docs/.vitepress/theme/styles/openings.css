@@ -1,0 +1,355 @@
+/* The hero restates the front page's opening, so the site hides what precedes the first section. */
+.VPHomeContent :has(> h1) > :not(h2, h2 ~ *) {
+  display: none;
+}
+
+.tm-opening { margin-bottom: 2.5rem; }
+
+.tm-opening + * { margin-top: 0; }
+
+.tm-ask {
+  font-family : var(--tm-font-display);
+  font-size   : clamp(1.7rem, 4vw, 2.6rem);
+  line-height : 1.1;
+  text-align  : center;
+  text-wrap   : balance;
+  max-width   : 40ch;
+  margin      : 0 auto 1.8rem;
+}
+
+.tm-ways {
+  display               : grid;
+  grid-template-columns : repeat(2, minmax(0, 1fr));
+  gap                   : 1.4rem;
+}
+
+.tm-way {
+  display        : flex;
+  flex-direction : column;
+  gap            : 0.3rem;
+  border-top     : 2px solid var(--vp-c-divider);
+  padding-top    : 0.8rem;
+}
+
+.tm-way-now       { border-top-color: var(--tm-seacaller); }
+.dark .tm-way-now { border-top-color: var(--tm-seacaller-lift); }
+.tm-way-asks      { border-top-color: var(--tm-apricot-shown); }
+
+.tm-way-when { color: var(--vp-c-text-2); }
+
+.tm-way-title {
+  font-family : var(--tm-font-display);
+  font-size   : 1.2rem;
+}
+
+.tm-way p,
+.tm-terms-says {
+  font-size : 0.92rem;
+  color     : var(--vp-c-text-2);
+}
+
+.tm-way p {
+  margin    : 0;
+  text-wrap : pretty;
+}
+
+.tm-terms-says { text-wrap: balance; }
+
+@media (max-width: 640px) {
+  .tm-ways { grid-template-columns: minmax(0, 1fr); }
+}
+
+.tm-identity {
+  display        : flex;
+  flex-direction : column;
+  align-items    : center;
+  gap            : 1.4rem;
+}
+
+.tm-sum {
+  display         : flex;
+  align-items     : baseline;
+  justify-content : center;
+  gap             : 0.32em;
+  font-family     : var(--tm-font-display);
+  font-size       : clamp(2.4rem, 7vw, 4rem);
+  line-height     : 1;
+  margin          : 0;
+}
+
+.tm-sum-term { font-style: italic; }
+
+/* An operator set on the letters' baseline sits low beside them, so it lifts to their middle. */
+.tm-sum-op {
+  position  : relative;
+  top       : -0.1em;
+  color     : var(--vp-c-text-3);
+  font-size : 0.66em;
+}
+
+.tm-terms {
+  display               : grid;
+  grid-template-columns : repeat(3, minmax(0, 1fr));
+  gap                   : 0.3rem 1.6rem;
+  text-align            : center;
+  width                 : 100%;
+}
+
+.tm-terms-letter {
+  font-family : var(--tm-font-display);
+  font-style  : italic;
+  font-size   : 1.2rem;
+}
+
+.tm-terms > div {
+  display        : flex;
+  flex-direction : column;
+  gap            : 0.2rem;
+}
+
+.tm-terms-who {
+  margin-top : auto;
+  color      : var(--vp-c-text-2);
+}
+
+.tm-sum-said {
+  text-align : center;
+  text-wrap  : pretty;
+  max-width  : 46rem;
+  color      : var(--vp-c-text-2);
+  margin     : 0;
+}
+
+.tm-sum-said .tm-sum-term {
+  font-size   : 1.1em;
+  line-height : 1;
+}
+
+@media (max-width: 640px) {
+  .tm-terms { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
+}
+
+/* The words and the strip stand over the water fixed behind the splash. */
+.tm-opening-strip {
+  position       : relative;
+  z-index        : 1;
+  display        : flex;
+  flex-direction : column;
+  gap            : 2.5rem;
+  width          : 100%;
+}
+
+.tm-sources {
+  display               : grid;
+  grid-template-columns : repeat(auto-fit, minmax(11rem, 1fr));
+  gap                   : 0.8rem;
+}
+
+.tm-source {
+  display                    : flex;
+  flex-direction             : column;
+  gap                        : 0.3rem;
+  padding                    : 0.7rem 0.85rem 0.8rem;
+  border                     : var(--tm-hairline);
+  border-top                 : 2px solid var(--vp-c-brand-1);
+  border-radius              : 0 0 5px 5px;
+  background                 : var(--vp-c-bg-alt);
+  text-decoration            : none;
+  color                      : inherit;
+  transition-duration        : 200ms;
+  transition-property        : border-top-color, background;
+  transition-timing-function : var(--tm-glide);
+
+  &:hover,
+  &:focus-visible {
+    border-top-color : var(--tm-apricot-shown);
+    background       : var(--vp-c-bg-elv);
+  }
+}
+
+.tm-source-number { color: var(--vp-c-text-2); }
+
+.tm-source-title {
+  font-family : var(--tm-font-display);
+  font-size   : 0.98rem;
+  line-height : 1.25;
+}
+
+.tm-source p {
+  margin    : 0;
+  font-size : 0.8rem;
+  color     : var(--vp-c-text-2);
+}
+
+.tm-sources:not(.tm-opening .tm-sources) { margin-top: 2.5rem; }
+
+/* The words above the strip and the key beneath it share one column, which takes the default
+   theme's wider home gutter once the window has room for it. */
+.tm-opening-strip > .tm-opening,
+.tm-strip figcaption {
+  max-width      : 57rem;
+  margin-inline  : auto;
+  padding-inline : 1.5rem;
+  width          : 100%;
+  box-sizing     : border-box;
+
+  @media (min-width: 640px) { padding-inline: 3rem; }
+}
+
+/* The words lay the page's own ground across the whole window, so the water passes under
+   them rather than through them and eases back in below their last line. */
+.tm-opening-strip > .tm-opening {
+  position     : relative;
+  border-image : conic-gradient(var(--vp-c-bg) 0 0) fill 0 / / 0 100vw;
+
+  &::after {
+    content        : '';
+    position       : absolute;
+    inset          : 100% 0 auto;
+    height         : 1.5rem;
+    border-image   : linear-gradient(var(--vp-c-bg), transparent) fill 0 / / 0 100vw;
+    pointer-events : none;
+  }
+}
+
+/* The survey's wait beside the satellite's repeat, two lanes starting together at the day a gauge
+   is installed, each labeled above itself so the words reflow in the page's column. */
+.tm-cadence {
+  display               : grid;
+  grid-template-columns : minmax(0, 1fr);
+  gap                   : 18px;
+}
+
+.vp-doc .tm-cadence-installed {
+  display     : flex;
+  align-items : center;
+  gap         : 8px;
+  margin      : 0;
+  color       : var(--vp-c-text-2);
+}
+
+.tm-cadence-gauge svg {
+  display : block;
+  width   : 22px;
+  height  : 24px;
+}
+
+.vp-doc .tm-cadence-label {
+  display        : flex;
+  flex-direction : column;
+  gap            : 2px;
+  margin         : 0;
+  line-height    : 1.4;
+  color          : var(--vp-c-text-1);
+
+  .tm-caps { color: var(--vp-c-text-3); }
+
+  > :last-child {
+    font  : italic 15px/1.4 var(--vp-font-family-base);
+    color : var(--vp-c-text-2);
+  }
+}
+
+.tm-cadence-lane {
+  position    : relative;
+  display     : flex;
+  align-items : center;
+  min-height  : 40px;
+  border-left : 1px solid var(--tr-deep);
+}
+
+/* The survey's lane trails off with no end drawn, since nobody can say when a crew comes. */
+.tm-cadence-wait {
+  flex       : 1;
+  height     : 0;
+  border-top : 2px dotted var(--tr-faint);
+  mask-image : linear-gradient(90deg, #000 45%, transparent);
+}
+
+.tm-cadence-passes { padding-bottom: 34px; }
+
+.tm-cadence-pass {
+  flex    : none;
+  display : inline-flex;
+
+  svg { display: block; }
+}
+
+.tm-cadence-gap {
+  position   : relative;
+  flex       : 1;
+  align-self : stretch;
+}
+
+/* One repeat measured between the first two passes, a solid dimension line with a head at each end. */
+.tm-cadence-dim {
+  position   : absolute;
+  left       : -15px;
+  right      : -15px;
+  bottom     : -18px;
+  border-top : 1px solid var(--tr-accent);
+
+  &::before,
+  &::after {
+    content       : '';
+    position      : absolute;
+    top           : -4px;
+    border-top    : 3.5px solid transparent;
+    border-bottom : 3.5px solid transparent;
+  }
+
+  &::before {
+    left         : 0;
+    border-right : 8px solid var(--tr-accent);
+  }
+
+  &::after {
+    right       : 0;
+    border-left : 8px solid var(--tr-accent);
+  }
+}
+
+.tm-cadence-said {
+  position    : absolute;
+  left        : 50%;
+  bottom      : -42px;
+  translate   : -50% 0;
+  white-space : nowrap;
+  font        : italic 15px/1 var(--vp-font-family-base);
+  color       : var(--tr-accent);
+}
+
+@media (max-width: 640px) {
+  .tm-cadence-late { display: none; }
+}
+
+/* Two panels of the measurement chain, at an anchor and beside a survey, each over its row of the key. */
+.tm-anchors {
+  display               : grid;
+  grid-template-columns : repeat(2, minmax(0, 1fr));
+  gap                   : 1.6rem 2.2rem;
+}
+
+.vp-doc .tm-anchors .tr-plate { margin: 0; }
+
+.tm-anchors .tm-key { margin-top: 0.6rem; }
+
+/* The page's own paragraph spacing gives way to the key's, so each row reads as the strip's does. */
+.vp-doc .tm-anchors {
+  .tm-key-head { margin: 0; }
+
+  .tm-key-says {
+    margin      : 0.35rem 0 0;
+    line-height : 1.55;
+  }
+}
+
+.tm-key-mark svg.tm-pin {
+  width  : 18px;
+  height : 18px;
+  margin : 4px 6px 0;
+}
+
+@media (max-width: 640px) {
+  .tm-anchors { grid-template-columns: minmax(0, 1fr); }
+}

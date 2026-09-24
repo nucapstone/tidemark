@@ -4,7 +4,7 @@ repository and in the untracked trees beside it, through `Edit` and `Write`
 alike and through `NotebookEdit`.
 
 Each case names a path relative to the `checkout` fixture rather than
-building its own root, so one fixture decides what the hooks resolve against
+building its own root, so one fixture sets what the hooks resolve against
 and a case states only the place it is about.
 """
 
@@ -14,6 +14,8 @@ from pytest       import mark, param
 
 from hooks.paths    import Checkout
 from hooks.protocol import Verdict
+
+TOOLS = mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])
 
 
 @mark.parametrize("tool", ["Edit", "Write"])
@@ -105,9 +107,7 @@ def test_files_adds_the_advisory_for_a_path_above_the_checkout(
     Pins the advisory for the untracked trees that sit beside a bare clone's
     worktrees, which fall outside the repository the rules resolve.
     """
-    assert Payload.edit(workspace / relative, "Edit").verdict() == Verdict(
-        advice = advice
-    )
+    assert Payload.edit(workspace / relative).verdict() == Verdict(advice=advice)
 
 
 def test_files_adds_nothing_for_a_path_beside_the_worktrees(workspace: Path):
@@ -116,17 +116,14 @@ def test_files_adds_nothing_for_a_path_beside_the_worktrees(workspace: Path):
     rather than inside one of them, takes no advisory, since it is in no
     checkout and matches none of the rules the workspace declares.
     """
-    assert Payload.edit(
-        workspace / "worktrees" / "README.md",
-        "Edit"
-    ).verdict() == Verdict()
+    assert Payload.edit(workspace / "worktrees" / "README.md").verdict() == Verdict()
 
 
 @mark.parametrize(
     ("relative", "advice"),
     [
         param("pyproject.toml", ("config",), id="the-manifest"),
-        param("docs/index.md", ("published",), id="a-site-page"),
+        param("docs/pages/index.md", ("published",), id="a-site-page"),
         param("src/tidemark/storage/cache.py", ("python",), id="a-package-module")
     ]
 )
@@ -140,13 +137,12 @@ def test_files_matches_a_sibling_worktree_against_the_repository_rules(
     takes the advisory its place inside that worktree earns, under every
     rule the repository declares rather than one of them.
     """
-    assert Payload.edit(
-        workspace / "worktrees" / "28-other" / relative,
-        "Edit"
-    ).verdict() == Verdict(advice=advice)
+    written = workspace / "worktrees" / "28-other" / relative
+
+    assert Payload.edit(written).verdict() == Verdict(advice=advice)
 
 
-@mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])
+@TOOLS
 def test_files_adds_nothing_outside_every_checkout(scratch: Path, tool: str):
     """
     Pins that a file in a scratch directory and one in the developer's
@@ -159,7 +155,7 @@ def test_files_adds_nothing_outside_every_checkout(scratch: Path, tool: str):
     ) == (Verdict(), Verdict())
 
 
-@mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])
+@TOOLS
 def test_files_denies_a_notebook_anywhere(
     checkout : Checkout,
     scratch  : Path,
@@ -176,7 +172,7 @@ def test_files_denies_a_notebook_anywhere(
     ) == (denial, denial)
 
 
-@mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])
+@TOOLS
 def test_files_adds_nothing_for_a_payload_naming_no_path(tool: str):
     """
     Pins that a call carrying neither a file path nor a notebook path takes

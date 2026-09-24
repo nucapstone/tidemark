@@ -1,7 +1,8 @@
 """
 Pins the verdict each workflow gate exits with and the sentence its template
-renders. Each case sets the `needs` context a gate reads, then checks the
-status `gate` returns beside the line it prints.
+renders. Each case sets the `needs` context a gate reads and the variables
+the runner sets for the workflow, then checks the status `gate` returns
+beside the line it prints.
 """
 
 from collections.abc import Callable
@@ -9,12 +10,16 @@ from json            import dumps
 from pathlib         import Path
 from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
 from types           import ModuleType
+from yaml            import safe_load
 
 
 def cut(state: str, result: str = "success") -> dict:
     """
-    Returns a `needs` context whose `cut` job reported `state` for version
+    Poses a `needs` context whose `cut` job reported `state` for version
     0.2.0 and finished with `result`.
+
+    Returns:
+        That context, in the shape a workflow hands the summary.
     """
     release = "https://github.com/nucapstone/tidemark/releases/tag/0.2.0"
     outputs = {"state": state, "url": release, "version": "0.2.0"}
@@ -23,38 +28,67 @@ def cut(state: str, result: str = "success") -> dict:
 
 def jobs(**results: str) -> dict:
     """
-    Returns a `needs` context holding one job per keyword, each finished
-    with the result its value names and declaring no outputs.
+    Poses a `needs` context holding one job per keyword.
+
+    Returns:
+        That context, each job finished with the result its value names
+        and declaring no outputs.
     """
     return {job: {"result": result, "outputs": {}} for job, result in results.items()}
 
 
 def pages(build: str, deploy: str) -> dict:
     """
-    Returns a `needs` context whose `build` job finished with `build`
-    and whose `deploy` job, naming the published address, finished with
-    `deploy`.
+    Poses a `needs` context for the pages workflow.
+
+    Returns:
+        That context, its `build` job finished with `build` and its
+        `deploy` job, naming the published address, with `deploy`.
     """
     address = {"url": "https://tidemark.fyi/"}
     return jobs(build=build) | {"deploy": {"outputs": address, "result": deploy}}
+
+
+def running(monkeypatch: MonkeyPatch, workflow: str):
+    """
+    Sets `GITHUB_WORKFLOW` and `GITHUB_WORKFLOW_REF` the way the runner sets
+    them for the workflow file `workflow` names, reading its display name
+    from the file itself.
+    """
+    path = Path(".github/workflows") / f"{workflow}.yml"
+    name = safe_load(path.read_text(encoding="utf-8"))["name"]
+    monkeypatch.setenv("GITHUB_WORKFLOW", name)
+    monkeypatch.setenv(
+        "GITHUB_WORKFLOW_REF",
+        f"nucapstone/tidemark/{path}@refs/heads/main"
+    )
 
 
 @fixture
 def summarize(
     load_task    : Callable[[str], ModuleType],
     monkeypatch  : MonkeyPatch,
-    pytestconfig : Config
+    pytestconfig : Config,
+    tmp_path     : Path
 ) -> ModuleType:
     """
     Loads the summarize task script with the variables every summary reads
-    set and the worktree root entered, so the template loader resolves its
-    directory.
+    set as a push to `main` sets them and the worktree root entered, so the
+    template loader resolves its directory.
+
+    The pull-request variables are cleared, since the suite itself runs
+    under a pull request on GitHub Actions, where the runner's own would
+    otherwise reach the summary.
     """
+    event = tmp_path / "event.json"
+    event.write_text("{}", encoding="utf-8")
     monkeypatch.chdir(pytestconfig.rootpath)
+    monkeypatch.delenv("GITHUB_HEAD_REF", raising=False)
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GITHUB_REF_NAME", "main")
     monkeypatch.setenv("GITHUB_REPOSITORY", "nucapstone/tidemark")
     monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
-    monkeypatch.setenv("REF", "main")
-    monkeypatch.setenv("SHA", "0123456789abcdef")
+    monkeypatch.setenv("GITHUB_SHA", "0123456789abcdef")
     return load_task(".mise/tasks/gha/summarize.py")
 
 
@@ -167,10 +201,40 @@ def test_gate_renders_the_outcome_and_exits_with_the_verdict(
     Asserts that each gate returns the verdict of the jobs it waited on and
     renders the sentence its template holds for that outcome.
     """
+    running(monkeypatch, workflow)
     monkeypatch.setenv("NEEDS", dumps(needs))
 
-    assert summarize.gate(workflow) == code
+    assert summarize.gate() == code
     assert sentence in capsys.readouterr().out
+
+
+def test_a_pull_request_summary_names_its_branch_and_head(
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch,
+    summarize   : ModuleType,
+    tmp_path    : Path
+):
+    """
+    Asserts that a run a pull request started names the head of its branch,
+    read from the event the runner writes, and the branch itself, rather
+    than the merge commit and the ref the runner checks out.
+    """
+    event = tmp_path / "pull.json"
+    event.write_text(
+        dumps({"pull_request": {"head": {"sha": "fedcba9876543210"}}}),
+        encoding = "utf-8"
+    )
+    running(monkeypatch, "ci")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GITHUB_HEAD_REF", "39/drawing-theme-order")
+    monkeypatch.setenv("GITHUB_REF_NAME", "46/merge")
+    monkeypatch.setenv("NEEDS", dumps(jobs(check="success")))
+
+    assert summarize.gate() == 0
+    assert (
+        "✅ Run [`fedcba9`](https://github.com/nucapstone/tidemark/commit/"
+        "fedcba9876543210) on `39/drawing-theme-order`."
+    ) in capsys.readouterr().out
 
 
 def test_summary_appends_to_the_step_summary_file(
@@ -184,8 +248,9 @@ def test_summary_appends_to_the_step_summary_file(
     gate's verdict appears on the run's summary page.
     """
     page = tmp_path / "summary.md"
+    running(monkeypatch, "ci")
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
     monkeypatch.setenv("NEEDS", dumps(jobs(check="success")))
 
-    assert summarize.gate("ci") == 0
+    assert summarize.gate() == 0
     assert "✅ Run [`0123456`]" in page.read_text(encoding="utf-8")

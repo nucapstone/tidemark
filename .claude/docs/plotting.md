@@ -1,6 +1,6 @@
 # Plotting Conventions
 
-Every matplotlib and seaborn figure in *Tidemark* keeps to the conventions below, so a chart reads as clearly as well-formatted code and the stakeholder or a peer interprets it from the site page without the surrounding prose. The figure a function writes to `docs/pages/figures/` is the figure the site and the report embed. The palette and the type stack come from `visual-identity.md`, and the theme below is written down here until `src/tidemark/figures/` lands with the first figure and becomes the one place it lives.
+Every matplotlib and seaborn figure in *Tidemark* keeps to the conventions below, so a chart reads as clearly as well-formatted code and the stakeholder or a peer interprets it from the site page without the surrounding prose. The figure a function writes to `docs/pages/figures/` is the figure the site embeds. The palette and the type stack come from `visual-identity.md`, and the theme below is written down here until `src/tidemark/figures/` lands with the first figure and becomes the one place it lives.
 
 ## Library Choice
 
@@ -202,17 +202,17 @@ Every heatmap calls `ax.grid(False)` after `apply_serif`, since the theme's `axe
 
 | **Add** | **Example** |
 |---|---|
-| A reference line where it anchors the eye on a meaningful threshold | *`ax.axhline(0, color="grey", linestyle="--", linewidth=1)` on a residual plot, `ax.axvline(pass_instant, color=PALETTE["cashmere"], linewidth=1)` on a water level series* |
+| A reference line where it anchors the eye on a meaningful threshold | *`ax.axhline(0, color="gray", linestyle="--", linewidth=1)` on a residual plot, `ax.axvline(pass_instant, color=PALETTE["cashmere"], linewidth=1)` on a water level series* |
 | An annotation on a point that is the substance of the chart | *The surveyed elevation on a running-estimate plot, the pass a quality flag rejected, the estuary gauge whose residual runs largest* |
 
 Never annotate every point, because an annotation on every point leaves no point standing out.
 
 ## Embedding on the Site
 
-Each figure is committed under `docs/pages/figures/` at a name that starts with its subject (*`portland_pass_matchup.png`, `residuals_by_station.png`*), and a page embeds it with the HTML form so the width can be set:
+Each figure is committed under `docs/pages/figures/` at a name that starts with its subject (*`portland_pass_matchup.png`, `residuals_by_station.png`*), and a page embeds it as a plain Markdown image with a relative path, so it scales to the column the way a drawing does. From a page inside a section, the embed reads:
 
 ```markdown
-<img src="figures/portland_pass_matchup.png" width=600>
+![Water level at Portland across the August passes](../figures/portland_pass_matchup.png)
 ```
 
 The interpretation paragraph under the embed follows `writing-style.md` → Results Prose, and the task or subcommand that regenerates the figure is named in the sentence before it, so a reader goes from the picture to the command in one line.

@@ -11,6 +11,12 @@ from pytest  import mark, param
 
 from hooks.paths import Checkout
 
+CLONES = mark.parametrize(
+    ("parent", "resolves"),
+    [("worktrees", True), ("checkouts", False)],
+    ids = ["under-a-bare-clone", "in-a-plain-clone"]
+)
+
 
 def test_repository_resolves_the_checkout_holding_the_package():
     """
@@ -23,13 +29,6 @@ def test_repository_resolves_the_checkout_holding_the_package():
         (root / ".claude" / "hooks" / "paths.py").is_file(),
         (root / "pyproject.toml").is_file()
     ) == (True, True)
-
-
-CLONES = mark.parametrize(
-    ("parent", "resolves"),
-    [("worktrees", True), ("checkouts", False)],
-    ids = ["under-a-bare-clone", "in-a-plain-clone"]
-)
 
 
 @CLONES
@@ -78,7 +77,7 @@ def test_entry_resolves_only_beside_a_bare_clone(
 
 
 @mark.parametrize(
-    ("relative", "names"),
+    ("relative", "worktree"),
     [
         param("worktrees/28-other/pyproject.toml", "28-other", id="a-sibling-worktree"),
         param("worktrees/24-slug/pyproject.toml", "24-slug", id="this-checkout"),
@@ -88,9 +87,9 @@ def test_entry_resolves_only_beside_a_bare_clone(
     ]
 )
 def test_sibling_names_the_worktree_holding_the_path(
-    names    : str | None,
     relative : str,
-    tmp_path : Path
+    tmp_path : Path,
+    worktree : str | None
 ):
     """
     Pins which worktree a written file is matched against, so a file written
@@ -98,7 +97,7 @@ def test_sibling_names_the_worktree_holding_the_path(
     """
     checkout = Checkout(root=tmp_path / "worktrees" / "24-slug")
     assert checkout.sibling(tmp_path / relative) == (
-        tmp_path / "worktrees" / names if names else None
+        tmp_path / "worktrees" / worktree if worktree else None
     )
 
 

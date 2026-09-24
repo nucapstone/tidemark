@@ -1,4 +1,4 @@
-min_version = "2026.9.6"
+min_version = "2026.9.12"
 
 [doctor.checks.clone]
 description = "The clone carries its full history rather than a shallow copy of it"
@@ -15,7 +15,7 @@ timeout     = "15s"
 [doctor.checks.earthdata]
 description = "A NASA Earthdata login is available and has not expired"
 hint        = "Once the `urs` and `venv` checks pass, run `mise run data:login` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well."
-run         = ".venv/bin/tidemark login --check"
+run         = "test -d .venv && uv run --no-sync tidemark login --check"
 timeout     = "30s"
 
 [doctor.checks.erddap]
@@ -30,10 +30,16 @@ hint        = "Check https://podaac.jpl.nasa.gov/ for an outage notice before re
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://harmony.earthdata.nasa.gov/versions"
 timeout     = "15s"
 
+[doctor.checks.hohonu]
+description = "The Hohonu dashboard answers, so a catalog rebuild can read each gauge's sensor type and position"
+hint        = "Check https://dashboard.hohonu.io/ for an outage before rerunning `mise run data:catalog`."
+run         = "curl --fail --max-time 10 --output /dev/null --silent https://dashboard.hohonu.io/"
+timeout     = "15s"
+
 [doctor.checks.lockfile]
-description = "`uv.lock` and `docs/bun.lock` resolve what `pyproject.toml` and `docs/package.json` declare"
+description = "`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare"
 hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest."
-run         = "uv lock --check && bun install --cwd docs --dry-run --frozen-lockfile"
+run         = "mise run lock:check"
 timeout     = "30s"
 
 [doctor.checks.urs]
@@ -44,8 +50,8 @@ timeout     = "15s"
 
 [doctor.checks.venv]
 description = "`.venv` was built on the interpreter `.mise/config.toml` pins"
-hint        = "Run `mise x -- uv sync`, which builds `.venv` on the interpreter mise pins."
-run         = '''test "$(.venv/bin/python -c "import sys; print(sys.base_prefix)")" = "$(python -c "import sys; print(sys.prefix)")"'''
+hint        = "Run `mise x -- uv sync`, which builds `.venv` on the interpreter `mise` pins."
+run         = '''test -d .venv && test "$(uv run --no-sync python -c "import sys; print(sys.base_prefix)")" = "$(python -c "import sys; print(sys.prefix)")"'''
 timeout     = "10s"
 
 [doctor.checks.workspace]
@@ -57,23 +63,22 @@ timeout     = "5s"
 [env]
 HOOKS_STATE_DIR              = "{{config_root}}/.cache/ledger"
 HYPOTHESIS_STORAGE_DIRECTORY = "{{config_root}}/.cache/hypothesis"
+NODE_COMPILE_CACHE           = "{{config_root}}/.cache/node"
 PROSE_CACHE_DIR              = "{{config_root}}/.cache/prose"
+PYTHONPATH                   = "{{config_root}}/.claude"
 PYTHONPYCACHEPREFIX          = "{{config_root}}/.cache/pycache"
 UV_LOCKED                    = "1"
 
 [settings]
-auto_install       = false
-lockfile_platforms = ["linux-x64", "macos-arm64", "macos-x64"]
+auto_install = false
 
 [tasks."drafts:lint"]
 description = "Lint a public-bound draft for local paths, banned marks, and banned words"
-env         = { PYTHONPATH = "{{config_root}}/.claude" }
 hide        = true
 run         = "uv run --exact --locked python -m drafts.lint"
 
 [tasks."hooks:hook"]
 description = "Route the Claude Code payload on stdin to its hook module"
-env         = { PYTHONPATH = "{{config_root}}/.claude" }
 hide        = true
 quiet       = true
 raw         = true
@@ -82,6 +87,7 @@ run         = "uv run --no-sync --quiet python -m hooks.route"
 [tasks."workspace:link"]
 description = "Link this checkout's settings, hooks, and skills into the directory holding every worktree"
 run         = '''
+#!/usr/bin/env -S bash -euo pipefail
 trees=$(dirname "$MISE_PROJECT_ROOT")
 entry=$(dirname "$trees")/.claude
 

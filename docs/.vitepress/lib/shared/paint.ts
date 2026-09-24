@@ -1,205 +1,291 @@
-import { PALETTE, type PaletteName } from './palette.ts'
-import { el }                        from './svg.ts'
+import { PALETTE, type PaletteName, swatch } from './palette.ts'
+import * as svg                              from './svg.ts'
 
-export const FOCUSES = ['gauge', 'satellite', 'height', 'water'] as const
+/**
+ * A drawing before its root is written, which a page and a committed file each
+ * write their own.
+ */
+export interface Drawing {
+  box   : svg.Box
+  label : string
+  marks : readonly string[]
+}
 
 export type Focus = (typeof FOCUSES)[number]
 
-/** Every stroke and fill a drawing may use, so a misspelled mark fails to compile. */
-const MARKS = {
-  anchor     : (paint: Paint) => `fill: none; stroke: ${paint.stand}; stroke-width: 1.75; stroke-linecap: round`,
-  arm        : (paint: Paint) => `stroke: ${paint.ink}; stroke-width: 1.25; fill: none`,
-  arrow      : (paint: Paint) => `fill: ${paint.deep}; stroke: none`,
-  'beam-stop': (paint: Paint) => `stop-color: ${paint.accent}`,
-  built      : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 3; stroke-linecap: round`,
-  cone       : (paint: Paint) => `fill: ${paint.trace}; fill-opacity: 0.12; stroke: ${paint.trace}; stroke-width: 0.75; stroke-linejoin: round`,
-  craft      : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.ink}; stroke-width: 1.25; stroke-linejoin: round`,
-  datum      : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1.25; stroke-dasharray: 8 5`,
-  disc       : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.deep}; stroke-width: 1.25`,
-  footprint  : (paint: Paint) => `fill: none; stroke: ${paint.accent}; stroke-width: 4; stroke-opacity: 0.5`,
-  gap        : (paint: Paint) => `fill: none; stroke: ${paint.accent}; stroke-width: 3`,
-  ghost      : (paint: Paint) => `fill: none; stroke: ${paint.trace}; stroke-width: 1.25; stroke-dasharray: 5 5`,
-  ground     : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1.25; stroke-linecap: round`,
-  halo       : (paint: Paint) => `fill: ${paint.ground}`,
-  key        : ()             => 'overflow: visible; vertical-align: middle',
-  known      : (paint: Paint) => `fill: none; stroke: ${paint.deep}; stroke-width: 1.5`,
-  land       : (paint: Paint) => `fill: color-mix(in oklch, ${paint.sand} 38%, ${paint.ground}); stroke: none`,
-  leader     : (paint: Paint) => `stroke: ${paint.deep}; stroke-width: 0.75; stroke-opacity: 0.75; fill: none`,
-  nib        : (paint: Paint) => `fill: ${paint.mark}; stroke: ${paint.ink}; stroke-width: 1; stroke-linejoin: round`,
-  pass       : (paint: Paint) => `fill: none; stroke: ${paint.faint}; stroke-width: 1`,
-  rail       : (paint: Paint) => `fill: none; stroke: ${paint.faint}; stroke-width: 1`,
-  reach      : ()             => 'fill: transparent; stroke: none',
-  ring       : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.accent}; stroke-width: 2`,
-  riser      : (paint: Paint) => `fill: none; stroke: ${paint.foot}; stroke-width: 1; stroke-opacity: 0.45`,
-  sea        : (paint: Paint) => `fill: ${paint.trace}; fill-opacity: 0.08; stroke: none`,
-  sensor     : (paint: Paint) => `fill: ${paint.trace}; stroke: none`,
-  serif      : (paint: Paint) => `fill: ${paint.ink}; font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle`,
-  'step-edge': (paint: Paint) => `fill: none; stroke: ${paint.foot}; stroke-width: 2; stroke-linejoin: miter`,
-  'step-wash': (paint: Paint) => `fill: ${paint.foot}; fill-opacity: 0.16; stroke: none`,
-  swath      : ()             => 'fill: url(#tr-beam); stroke: none',
-  target     : (paint: Paint) => `fill: ${paint.ground}; stroke: ${paint.accent}; stroke-width: 1.75`,
-  'tick'     : (paint: Paint) => `fill: none; stroke: ${paint.faint}; stroke-width: 0.75`,
-  'tick-mid' : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1`,
-  'tick-top' : (paint: Paint) => `fill: none; stroke: ${paint.ink}; stroke-width: 1`,
-  trace      : (paint: Paint) => `fill: none; stroke: ${paint.trace}; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round`,
-  unknown    : (paint: Paint) => `fill: none; stroke: ${paint.deep}; stroke-width: 1.5; stroke-dasharray: 5 4`,
-  'wash-stop': (paint: Paint) => `stop-color: ${paint.trace}`,
-  witness    : (paint: Paint) => `stroke: ${paint.deep}; stroke-width: 0.75; stroke-opacity: 0.6; fill: none`
-} as const
+export type Length = keyof typeof LENGTHS
 
 export type Mark = keyof typeof MARKS
 
-/** Which marks a key may name, each drawn at swatch size from the very mark it stands for. */
-export type Swatch = 'ring' | 'step' | 'trace'
-
-/** What each slot is for, and the palette color each scheme resolves it to. */
-export const SLOTS = ['accent', 'deep', 'faint', 'foot', 'ground', 'ink', 'mark', 'sand', 'stand', 'trace'] as const
-
 export type Slot = (typeof SLOTS)[number]
 
-type Paint = Record<Slot, string>
+/**
+ * The CSS a rule sets, under the camel-case names the DOM gives each property.
+ */
+type Style = Readonly<Partial<Record<Extract<keyof CSSStyleDeclaration, string>, number | string>>>
 
+const CAPPED         = { strokeLinecap: 'round' } as const satisfies Style
+export const FOCUSES = ['gauge', 'satellite', 'height', 'water'] as const
+/**
+ * The font stacks the drawings set their words in, which the site also serves
+ * as `--tm-font-*`.
+ */
+const FONTS = {
+  mono  : 'ui-monospace, SFMono-Regular, Menlo, monospace',
+  serif : 'Georgia, "Times New Roman", serif'
+} as const
+/**
+ * A mark filled from a gradient, which takes its fill from the attribute the
+ * drawing writes on it, since a rule naming the gradient would reach past a
+ * scoped id to the first drawing on the page.
+ */
+const GRADED = { stroke: 'none' } as const satisfies Style
+/**
+ * The id of each gradient a mark fills from, which the drawing carrying it
+ * writes beside the mark, so a drawing whose ids are scoped fills from its own.
+ */
+export const GRADIENTS = { beam: 'tr-beam', cone: 'tr-cone', depth: 'tr-depth' } as const
+/**
+ * The slot each length of `z = h + d` is painted in, its line, its heads, and
+ * its letter alike, whether a drawing sets the letter or a page's own words do.
+ */
+export const LENGTHS = { d: 'stand', h: 'accent', z: 'solve' } as const satisfies Record<string, Slot>
+/**
+ * Each mark's paint, built from `outline` and `solid` so a mark states only
+ * where it departs from a plain stroke or a plain fill.
+ */
+const MARKS = {
+  anchor          : outline('stand', 1.75, CAPPED),
+  arrow           : solid('deep'),
+  'arrow-unknown' : solid('solve'),
+  band            : outline('solve', 1, { fill: tinted('solve', 24) }),
+  bead            : solid('pulse'),
+  'beam-stop'     : { stopColor: token('accent') },
+  bench           : outline('sand', 1.6, { fill: token('ground'), strokeLinejoin: 'round' }),
+  'bench-line'    : outline('sand', 0.9, { strokeDasharray: '2 3' }),
+  built           : outline('ink', 3, CAPPED),
+  cone            : GRADED,
+  'cone-stop'     : { stopColor: token('stand') },
+  craft           : outline('ink', 1.25, { fill: token('ground'), strokeLinejoin: 'round' }),
+  datum           : outline('sand', 1.25, { strokeDasharray: '8 5' }),
+  depth           : GRADED,
+  disc            : outline('deep', 1.25, { fill: token('ground') }),
+  dotted          : outline('deep', 1.5, { ...CAPPED, strokeDasharray: '1.5 3.5' }),
+  edge            : outline('accent', 2.25),
+  footprint       : outline('accent', 4, { strokeOpacity: 0.5 }),
+  glow            : outline('accent', 9, { strokeOpacity: 0.26 }),
+  ground          : outline('ink', 1.25, CAPPED),
+  halo            : solid('ground'),
+  key             : { overflow: 'visible', verticalAlign: 'middle' },
+  known           : outline('deep', 1.5),
+  land            : { fill: tinted('shore', 38), stroke: 'none' },
+  lead            : outline('ink', 1, { strokeOpacity: 0.85 }),
+  'lead-edge'     : outline('faint', 2, { strokeOpacity: 0.2 }),
+  leader          : outline('deep', 0.75, { strokeOpacity: 0.75 }),
+  leg             : outline('leg', 2, { strokeLinecap: 'butt' }),
+  paper           : outline('faint', 1, { fill: token('ground'), vectorEffect: 'non-scaling-stroke' }),
+  pin             : outline('leg', 1, { fill: token('accent') }),
+  rail            : outline('faint', 1),
+  reach           : { fill: 'transparent', stroke: 'none' },
+  ring            : outline('pulse', 1.5),
+  sea             : solid('trace', { fillOpacity: 0.08 }),
+  sensor          : solid('stand'),
+  serif           : { fill: token('ink'), font: `italic 19px ${FONTS.serif}`, textAnchor: 'middle' },
+  shade           : outline('faint', 3.25, { strokeLinecap: 'butt', strokeOpacity: 0.3 }),
+  swath           : GRADED,
+  target          : outline('accent', 1.75, { fill: token('ground') }),
+  tick            : outline('sand', 0.75),
+  'tick-mid'      : outline('sand', 1),
+  'tick-top'      : outline('sand', 1),
+  trace           : outline('trace', 2.5, { ...CAPPED, strokeLinejoin: 'round' }),
+  track           : outline('ink', 0.75, { strokeDasharray: '2 7', strokeOpacity: 0.28 }),
+  unknown         : outline('solve', 1.5, { strokeDasharray: '5 4' }),
+  'wash-stop'     : { stopColor: token('trace') },
+  witness         : outline('deep', 0.75, { strokeOpacity: 0.6 })
+} as const satisfies Record<string, Style>
 export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
-  dark  : {
+  dark: {
     accent : 'apricot',
     deep   : 'toronto-pale',
     faint  : 'muted',
-    foot   : 'seacaller-lift',
     ground : 'dark-lift',
     ink    : 'ground',
-    mark   : 'eureka',
+    leg    : 'ground',
+    pulse  : 'seacaller-lift',
     sand   : 'cashmere',
+    shore  : 'cashmere',
+    solve  : 'ube-lift',
     stand  : 'celadon',
     trace  : 'toronto-mid'
   },
-  light : {
+
+  light: {
     accent : 'apricot-ink',
     deep   : 'toronto-deep',
     faint  : 'muted-ink',
-    foot   : 'seacaller',
     ground : 'ground-lift',
     ink    : 'grid',
-    mark   : 'eureka',
-    sand   : 'cashmere',
+    leg    : 'ground-lift',
+    pulse  : 'seacaller',
+    sand   : 'cashmere-ink',
+    shore  : 'cashmere',
+    solve  : 'ube-ink',
     stand  : 'celadon-ink',
-    trace  : 'toronto'
+    trace  : 'toronto-deep'
   }
 }
+/**
+ * The class a drawing carries where a page embeds it, which
+ * `theme/styles/page.css` sizes to the width of the page's text column.
+ */
+export const PLATE_MARK = 'tr-plate'
+export const SLOTS      = [
+  'accent', 'deep', 'faint', 'ground', 'ink', 'leg', 'pulse', 'sand', 'shore', 'solve', 'stand', 'trace'
+] as const
 
-/** Which source each mark belongs to, so a key can light one and set the rest back. */
-const SOURCES = ['gauge', 'satellite', 'foot'] as const
+const declarations = (style: Style): string => Object.entries(style)
+  .map(([name, value]) => `${name.replaceAll(/[A-Z]/gu, upper => `-${upper.toLowerCase()}`)}: ${value}`)
+  .join('; ')
 
-export type Source = (typeof SOURCES)[number]
+const oneOf = (...marks: Mark[]): string => `:is(${marks.map(mark => `.${of(mark)}`).join(', ')})`
 
-/** The marks each source owns, which is the whole of what a key dims when it lights another. */
-const OWNED: Record<Source, readonly Mark[]> = {
-  foot      : ['step-wash', 'step-edge', 'riser'],
-  gauge     : ['trace'],
-  satellite : ['pass', 'gap', 'ring']
+/**
+ * A stroke with no fill, which most marks are.
+ */
+function outline(slot: Slot, width: number, extras: Style = {}): Style {
+  return { fill: 'none', stroke: token(slot), strokeWidth: width, ...extras }
 }
 
-/** One rule set for every drawing, painted from whatever the caller resolves each slot to. */
-function recorderCss(paint: Paint, scope = '.tr'): string {
-  const toned = { gauge: paint.trace, satellite: paint.accent } as const
-
-  // The rules a class alone cannot carry, which are the numeral, a tone, and what a detail fades.
-  const structure: [string, string][] = [
-    ...Object.entries(toned).flatMap(([tone, color]) => [
-      [`-tone-${tone} .tr-known`, `stroke: ${color}`],
-      [`-tone-${tone} .tr-arrow`, `fill: ${color}`],
-      [`-tone-${tone} .tr-witness`, `stroke: ${color}`]
-    ] as [string, string][]),
-    ['-pip text', `fill: ${paint.deep}; font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle`],
-    // A key lights one source by setting every mark the other two own back to a trace of itself.
-    ...SOURCES.flatMap(source => SOURCES.filter(other => other !== source).flatMap(other =>
-      OWNED[other].map(mark => [`-lit[data-lit="${source}"] .tr-${mark}`, 'opacity: 0.12'] as [string, string]))),
-    ...Object.values(OWNED).flat().map(mark =>
-      [`-lit .tr-${mark}`, 'transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1)'] as [string, string]),
-    ['-focus [data-role]', 'opacity: 0.22'],
-    // The shore is the scene rather than any one source, so a detail cut close fades it behind what it is about.
-    ['-focus .tr-land', 'opacity: 0.4'],
-    // A detail is cut close, so its strokes are held off the crop and drawn at the weight the scene draws them.
-    ['-focus *', 'vector-effect: non-scaling-stroke'],
-    ...FOCUSES.map(name => [`-focus-${name} [data-role="${name}"]`, 'opacity: 1'] as [string, string]),
-    ...['gauge', 'height'].map(name =>
-      [`-focus-${name} [data-role="sensor"]`, 'opacity: 1'] as [string, string])
+/**
+ * A drawing laid on its own paper and trimmed to it, under the one root its box
+ * is written into. The paper is inset by half the stroke it carries, so that
+ * stroke falls inside the box rather than across its edge.
+ *
+ * Args:
+ *   root : What the root carries beyond the drawing's label and its role.
+ *   head : What the root holds ahead of the paper.
+ */
+function papered({ box, label, marks }: Drawing, root: svg.Attributes, head: readonly string[] = []): string {
+  const mark  = of('paper')
+  const [left, top, across, down] = box
+  const named = { 'aria-label': label, class: 'tr', role: 'img', ...root }
+  const shape = { height: down - 1, rx: 6, width: across - 1, x: left + 0.5, y: top + 0.5 }
+  const laid  = [
+    ...head,
+    svg.el('rect', { class: mark, ...shape }),
+    svg.el('clipPath', { id: mark }, [svg.el('rect', shape)]),
+    svg.el('g', { 'clip-path': `url(#${mark})` }, [`\n${marks.join('\n')}\n`])
   ]
-  return [
-    ...Object.entries(MARKS).map(([mark, rule]) => [`-${mark}`, rule(paint)] as [string, string]),
-    ...structure
-  ].map(([suffix, body]) => `${scope}${suffix} { ${body}; }`).join('\n')
+  return `${svg.root(box, named, [`\n${laid.join('\n')}\n`])}\n`
 }
 
-const resolved = (scheme: keyof typeof PAINTS): Paint =>
-  Object.fromEntries(SLOTS.map(slot => [slot, PALETTE[PAINTS[scheme][slot]]])) as Paint
-
-/** The swatch a key sets beside its words, drawn from the very mark it names. */
-export function key(mark: Swatch): string {
-  const swatches: Record<Swatch, string> = {
-    ring  : el('circle', { class: of('ring'), cx: 12, cy: 6, r: 4 }),
-    step  : [
-      el('rect', { class: of('step-wash'), height: 5, width: 10, x: 2, y: 6 }),
-      el('rect', { class: of('step-wash'), height: 8, width: 10, x: 12, y: 3 }),
-      el('path', { class: of('step-edge'), d: 'M2 6 H12 V3 H22' })
-    ].join(''),
-    trace : el('path', { class: of('trace'), d: 'M2 6 H22' })
-  }
-  return el('svg', {
-    'aria-hidden' : 'true',
-    class         : `tr ${of('key')}`,
-    height        : 12,
-    viewBox       : '0 0 24 12',
-    width         : 24,
-    xmlns         : 'http://www.w3.org/2000/svg'
-  }, [swatches[mark]])
+function property(slot: Slot): string {
+  return `--tr-${slot}`
 }
+
+/**
+ * The one rule set every drawing is painted by, reading each slot as a custom
+ * property, so a scheme is changed by redefining the slots alone.
+ */
+function rules(): string {
+  const structure: [string, Style][] = [
+    ...Object.entries(LENGTHS).flatMap(([length, slot]) => [
+      [`-tone-${length}`, { color: token(slot) }],
+      [`-tone-${length} ${oneOf('dotted', 'known', 'witness')}`, { stroke: token(slot) }],
+      [`-tone-${length} ${oneOf('arrow', 'serif')}`, { fill: token(slot) }]
+    ] as [string, Style][]),
+    ['-pip text', { fill: token('deep'), font: `600 11.5px ${FONTS.mono}`, textAnchor: 'middle' }],
+    ['-focus [data-role]', { opacity: 0.22 }],
+    [`-focus .${of('land')}`, { opacity: 0.4 }],
+    ['-focus *', { vectorEffect: 'non-scaling-stroke' }],
+    ...[...FOCUSES.map(focus => [focus, focus]), ['gauge', 'sensor'], ['height', 'sensor']]
+      .map(([focus, role]) => [`-focus-${focus} [data-role="${role}"]`, { opacity: 1 }] as [string, Style])
+  ]
+  const marks = Object.entries(MARKS).map(([mark, style]) => [`-${mark}`, style] as [string, Style])
+  return [...marks, ...structure]
+    .map(([suffix, style]) => `.tr${suffix} { ${declarations(style)}; }`)
+    .join('\n')
+}
+
+function solid(slot: Slot, extras: Style = {}): Style {
+  return { fill: token(slot), stroke: 'none', ...extras }
+}
+
+/**
+ * A slot's color laid over the paper at `share` percent, for a mark that reads
+ * as a wash of it.
+ */
+function tinted(slot: Slot, share: number): string {
+  return `color-mix(in oklch, ${token(slot)} ${share}%, ${token('ground')})`
+}
+
+/**
+ * The slots of one scheme as custom properties.
+ *
+ * Args:
+ *   scheme : Which scheme's palette names to set.
+ *   color  : How a palette name is written, as its hex where the drawing stands
+ *     alone and as the site's own palette property inside a page.
+ */
+function tokens(scheme: keyof typeof PAINTS, color: (name: PaletteName) => string): string {
+  return SLOTS.map(slot => `${property(slot)}: ${color(PAINTS[scheme][slot])};`).join(' ')
+}
+
+/**
+ * A drawing as the page itself carries it, painted by the sheet the site
+ * serves, so it follows the site's own light and dark toggle.
+ *
+ * Args:
+ *   drawing : The drawing to set inside the page.
+ *   label   : What the page says the drawing shows, which a reader hears in
+ *     place of it. Where the page supplies none, the drawing keeps its own.
+ */
+export const embedded = (drawing: Drawing, label: string): string =>
+  papered(drawing, { 'aria-label': label || drawing.label, class: `${PLATE_MARK} tr` })
+
+/**
+ * The fill a mark takes from one of the gradients, written on the mark itself.
+ */
+export const filled = (gradient: keyof typeof GRADIENTS): string => `url(#${GRADIENTS[gradient]})`
 
 export const of = (mark: Mark): string => `tr-${mark}`
 
 /**
- * A drawing as the file a page embeds, carrying its own paper and its own
- * rules for both schemes, because an image cannot read the site's theme and
- * one browser family will not follow the site's own toggle either.
+ * A drawing as the file `mise figures` commits. A browser reads this file
+ * inside an `<img>` element as a document of its own, which cannot reach the
+ * site's stylesheet, so the file carries its own paper, the slots for both
+ * color schemes as hexes, and the one rule set that reads them.
  */
-export function standalone(drawing: string): string {
-  const [light, dark] = [resolved('light'), resolved('dark')]
-  const box           = /viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/u.exec(drawing)
-  if (!box) throw new Error('a drawing reached standalone with no viewBox to lay its paper by')
-  const [, left, top, width, height] = box
-  const sheet = [
-    `.tr-paper { fill: ${light.ground}; stroke: ${light.faint}; stroke-width: 1; }`,
-    recorderCss(light),
-    '@media (prefers-color-scheme: dark) {',
-    `.tr-paper { fill: ${dark.ground}; stroke: ${dark.faint}; }`,
-    recorderCss(dark),
-    '}'
+export function standalone(drawing: Drawing): string {
+  const [, , across, down] = drawing.box
+  const sheet              = [
+    `.tr { ${tokens('light', name => PALETTE[name])} }`,
+    `@media (prefers-color-scheme: dark) { .tr { ${tokens('dark', name => PALETTE[name])} } }`,
+    rules()
   ].join('\n')
-  // A framed detail carries its own origin, so the paper is laid where that frame starts.
-  const shape = {
-    height : Number(height) - 1,
-    rx     : 6,
-    width  : Number(width) - 1,
-    x      : Number(left) + 0.5,
-    y      : Number(top) + 0.5
-  }
-  const paper = el('rect', { class: 'tr-paper', ...shape })
-  const trim  = el('clipPath', { id: 'tr-paper' }, [el('rect', shape)])
-  return `${drawing
-    .replace('<svg ', `<svg width="${width}" height="${height}" `)
-    .replace('>\n', `>\n${el('style', {}, [`\n${sheet}\n`])}\n${paper}\n${trim}\n<g clip-path="url(#tr-paper)">\n`)
-    .replace('</svg>', '</g>\n</svg>')}\n`
+  return papered(drawing, { height: down, width: across }, [svg.el('style', {}, [`\n${sheet}\n`])])
 }
 
 /**
- * The rules the site serves, where each slot is a custom property the theme
- * redefines under its dark class, so one rule set paints both schemes.
+ * The rules the site serves, where each slot points at the palette property the
+ * site already declares and the theme's dark class points it at another, so one
+ * rule set paints both schemes. It also declares the drawings' font stacks as
+ * `--tm-font-*`, which the theme's own faces fall back on.
  */
 export function themedCss(): string {
-  const tokens = (scheme: keyof typeof PAINTS) =>
-    SLOTS.map(slot => `--tr-${slot}: ${PALETTE[PAINTS[scheme][slot]]};`).join(' ')
+  const fonts = Object.entries(FONTS)
+    .map(([name, stack]) => `--tm-font-${name}: ${stack};`)
+    .join(' ')
   return [
-    `.tr { ${tokens('light')} }`,
-    `.dark .tr { ${tokens('dark')} }`,
-    recorderCss(Object.fromEntries(SLOTS.map(slot => [slot, `var(--tr-${slot})`])) as Paint)
+    `:root { ${fonts} }`,
+    `.tr { ${tokens('light', swatch)} }`,
+    `.dark .tr { ${tokens('dark', swatch)} }`,
+    rules()
   ].join('\n')
 }
+
+export function token(slot: Slot): string {
+  return `var(${property(slot)})`
+}
+
+export const tone = (length: Length): string => `tr-tone-${length}`

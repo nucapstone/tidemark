@@ -23,29 +23,43 @@ The repository is graded on whether a peer can reproduce its results six months 
 
 Every module, function, and class gets a multi-line docstring, even a trivial helper. The frame (*the quote placement, the wrapping, the alignment inside `Args`*) comes out of `mise format`, so the substance is what is written carefully.
 
-1. A one-sentence summary opening on the verb of the operation in the third person (*"Interpolates the gauge `series` to the pass `instant`"*) rather than on a noun phrase
+1. A one-sentence summary opening on the verb of the operation in the third person (*"Interpolates the gauge `readings` to the pass `instant`"*) rather than on a noun phrase, and never on *"Returns"*, since the value a function returns belongs in the `Returns` section where a reader looks for it
 2. A blank line, then any extended description
-3. Google-style sections (*`Args`, `Returns`, `Raises`*) when the parameters are worth naming, skipped when the function takes none or the type hints carry the whole story, and never restating a type the signature already has
+3. Google-style sections (*`Args`, `Returns`, `Raises`*) when the parameters or the value are worth naming, skipped when the function takes none, when the type hints carry the whole story, or when the section on a one-line helper would only say the summary again, and never restating a type the signature already has
 4. For a module, a statement of what it produces and, where a task or a `tidemark` subcommand runs it, which one, in one to four sentences, because a reader opens the module before the site's methods page
-5. For a function registered with `@app.command`, a summary and an `Args` block the CLI's help renders, since cyclopts reads the docstring as the help text
+5. For a function registered through `app.command`, a summary and an `Args` block the CLI's help renders, since cyclopts reads the docstring as the help text. Everything a reader of `--help` needs stays in the summary and the extended description, covering each condition that exits 1 and what the command prints, because cyclopts renders no `Returns` section at all and the pages under `docs/` carry what it renders. That section then holds only what a caller reading the function in Python takes from it
 
 ```python
-def interpolate_at(series: pd.Series, instant: pd.Timestamp, window: pd.Timedelta) -> float:
+def interpolate_at(readings: pl.DataFrame, instant: datetime, window: timedelta) -> float | None:
     """
-    Interpolates the gauge `series` to `instant` from the readings inside
+    Interpolates the gauge `readings` to `instant` from the rows inside
     `window` on either side of it.
 
-    Returns `nan` when fewer than two readings fall inside the window, so a
-    gap in the record never produces a height from one side alone.
-
     Args:
-        series  : Water levels indexed by UTC timestamp.
-        instant : The time of the satellite pass.
-        window  : Half-width of the span the interpolation reads from.
+        readings : Water levels beside the UTC instant each was taken at.
+        instant  : The time of the satellite pass.
+        window   : Half-width of the span the interpolation reads from.
 
     Returns:
-        The interpolated water level in meters, or `nan`.
+        The interpolated water level in meters, or `None` where fewer than
+        two readings fall inside the window.
     """
+```
+
+### Naming What Comes Back
+
+A docstring names the value once, in its `Returns` section, and the three faults below each name it twice or lose it entirely. All three come from splitting a summary that used to open on *"Returns the ..."* into a summary and a section without rereading the original sentence beside the pair that replaced it.
+
+| **Fault** | **Shape** | **Fix** |
+|---|---|---|
+| Naming it twice | A summary reading *"Returns the console the app writes errors through"* above a `Returns` section naming that same console | *Open on the operation and leave the value to the section* |
+| One fact in both places | A summary naming the subset a property narrows to, and a section naming the same subset in other words | *The summary carries the operation, the section carries the value, and neither says the other* |
+| A fact lost in the split | A clause the single sentence carried that neither the new summary nor the new section picked up | *Read the sentence being replaced beside both halves before moving on* |
+
+The first has a grep, which reaches zero when a sweep is finished:
+
+```bash
+grep -rn -A1 --include='*.py' '"""$' .claude src tests .mise/tasks | grep -E '^\S+[-:][0-9]+[-:]\s+Returns '
 ```
 
 A docstring states logic rather than motivation, and the cues that motivation is creeping in are:
@@ -64,7 +78,7 @@ A workaround for a library or data-product defect earns a comment naming the def
 | **A `#` Comment Lands On** | **Example** |
 |---|---|
 | A non-obvious step | A regex, a comprehension that filters and transforms at once, a reshape whose target shape is not evident |
-| A non-default parameter | `window=pd.Timedelta("30min")` because the gauge reports every six minutes |
+| A non-default parameter | `window=timedelta(minutes=30)` because the gauge reports every six minutes |
 | The shape of a non-trivial array | `# (n_pixels, n_passes)` |
 | A physical constant or a reference surface named inline | An EPSG code, a geoid model, a tolerance in meters, because the number alone says nothing to a reader six months on |
 

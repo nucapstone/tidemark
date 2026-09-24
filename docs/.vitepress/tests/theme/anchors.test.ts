@@ -1,0 +1,45 @@
+// @vitest-environment happy-dom
+import { mount }            from '@vue/test-utils'
+import { describe, expect } from 'vitest'
+
+import * as paint                  from '../../lib/shared/paint.ts'
+import { anchors }                 from '../../theme/components/anchors.ts'
+import { attributeOf, elementsIn } from '../common/markup.ts'
+import { test }                    from '../common/mounting.ts'
+
+describe('the anchors', () => {
+  const panels = mount({ render: anchors }).findAll('.tm-anchors-panel')
+
+  test('sets two panels, each with its own row of the key beneath it', () => {
+    expect(panels.map(panel => panel.get('.tm-key-name').text()))
+      .toStrictEqual(['Where a pass crosses an anchor', 'Where a gauge meets its survey'])
+  })
+
+  test.each([0, 1])('resolves every reference in panel %i to an id the panel itself declares', index => {
+    const held = elementsIn(panels[index]!.html())
+    const ids  = new Set(held.map(one => attributeOf(one.node, 'id')).filter(Boolean))
+    const used = [...panels[index]!.html().matchAll(/url\(#([^)]+)\)/gu)].map(([, id]) => id)
+    expect(used.length).toBeGreaterThan(0)
+    expect(used.filter(id => !ids.has(id))).toStrictEqual([])
+  })
+
+  test('draws the chain at an anchor with all three lengths solid, and no pin, leg, or offset', () => {
+    const anchored = panels[0]!
+    expect(anchored.findAll('.tr-unknown')).toHaveLength(0)
+    expect(['h', 'd', 'z'].map(letter => anchored.findAll(`.${paint.tone(letter as paint.Length)}`).length))
+      .toStrictEqual([1, 1, 1])
+    expect(anchored.findAll('.tr-pin, .tr-leg')).toHaveLength(0)
+  })
+
+  test('draws the surveyed gauge as its solid sum carrying the survey’s band', () => {
+    const surveyed = panels[1]!
+    expect(surveyed.findAll(`.${paint.tone('h')}, .${paint.tone('d')}`)).toHaveLength(0)
+    expect(surveyed.findAll(`.${paint.tone('z')} .tr-band`)).toHaveLength(1)
+    expect(surveyed.findAll('.tr-unknown')).toHaveLength(0)
+  })
+
+  test('says in the key what the two miss by, and that nothing here claims an answer', () => {
+    expect(panels[0]!.get('.tm-key-says').text()).toContain('how far that pass’s own height is off')
+    expect(panels[1]!.get('.tm-key-says').text()).toContain('Nothing here claims one yet.')
+  })
+})

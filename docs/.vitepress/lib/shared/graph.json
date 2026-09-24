@@ -1,0 +1,32 @@
+[
+  {
+    "kind": "table",
+    "name": "anchors",
+    "reads": [
+      "catalog"
+    ],
+    "says": "Returns the gauges whose vertical reference an agency has already established, meaning the NOAA reference stations and the USGS gauges, which the comparison holds rather than estimates. `Catalog.reference` defines them"
+  },
+  {
+    "kind": "object",
+    "name": "catalog",
+    "reads": [],
+    "says": "Returns the station catalog the package ships, read from `stations.parquet`"
+  },
+  {
+    "kind": "table",
+    "name": "stations",
+    "reads": [
+      "catalog"
+    ],
+    "says": "Returns every gauge the catalog covers, which is the table the two subsets below are drawn from"
+  },
+  {
+    "kind": "table",
+    "name": "targets",
+    "reads": [
+      "catalog"
+    ],
+    "says": "Returns the low-cost gauges whose sensor elevation this project exists to estimate without a survey, some of which already have a GNSS survey to judge an estimate against. `Catalog.low_cost` defines them"
+  }
+]

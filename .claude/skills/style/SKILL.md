@@ -35,11 +35,11 @@ What remains after formatting is a lint finding, since a lint rule never rewrite
 - `signature-annotations` is taken on every function, because a shared module carries type hints on its signature per `.claude/docs/python-style.md` and every function under `src/tidemark/` is a shared module
 - `unsorted-positionals` reorders positional call sites, so it is applied only where every caller binds by keyword, and held out otherwise
 - `step-narration` and `restated-types` are taken, since `.claude/docs/code-comments.md` already forbids both shapes
-- `miscased-constants` and `reassigned-constants` are questions about whether the binding should exist, so the constant is removed or folded into a `Config` dataclass rather than renamed
+- `miscased-constants` and `reassigned-constants` are questions about whether the binding should exist, so the constant is removed or folded into a field of `PipelineConfig` rather than renamed
 - `bare-imports` is taken by naming the symbols the module uses in a `from` import
 - `line-overflow` on a line no reshape brings within budget is fixed in the line's content, usually a string or a URL moved to a variable
 
-When ordering carries meaning the tool cannot see, mark the construct with a `# prose: skip` trailing its opening line rather than loosening the rule globally.
+When ordering carries meaning the tool cannot detect, mark the construct with a `# prose: skip` trailing its opening line rather than loosening the rule globally.
 
 ## Step 4: Review the Judgment Calls
 

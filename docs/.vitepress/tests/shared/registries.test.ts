@@ -6,13 +6,12 @@ import { expect, it } from 'vitest'
 import { pagesDir } from '../../lib/shared/paths.ts'
 import { SECTIONS } from '../../lib/shared/registries.ts'
 
-const holdsAnOverview = (directory: string, entry: fs.Dirent): boolean =>
-  entry.isDirectory() && fs.existsSync(path.join(directory, entry.name, 'index.md'))
-
 it('registers every directory of pages, so none sits outside the navigation', () => {
-  const pages    = pagesDir(import.meta.url)
-  const sections = fs.readdirSync(pages, { withFileTypes: true })
-    .filter(entry => holdsAnOverview(pages, entry))
-    .map(entry => entry.name)
+  const sections = fs.globSync('*/index.md', { cwd: pagesDir(import.meta.url) }).map(file => path.dirname(file))
   expect(SECTIONS.map(({ slug }) => slug).toSorted()).toStrictEqual(sections.toSorted())
+})
+
+it.each(SECTIONS)('says what $label answers, and what it holds today in a full sentence', section => {
+  expect(section.asks).not.toMatch(/[.?]$/u)
+  expect(section.today).toBeHouseSentence()
 })

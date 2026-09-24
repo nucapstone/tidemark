@@ -1,87 +1,269 @@
-import { of }        from './paint.ts'
-import * as recorder from './recorder.ts'
-import * as svg      from './svg.ts'
+import * as marks        from './marks.ts'
+import * as recorder     from './recorder.ts'
+import * as schemas      from './schemas.ts'
+import * as stripSchemas from './strip-schemas.ts'
+import * as svg          from './svg.ts'
 
-/** How long the tape takes to roll one whole tile past the reader. */
-const LOOP = 60
+interface Bead {
+  cx    : number
+  cy    : number
+  r     : number
+  shown : number
+}
 
-/** How many stops each wave is sampled at, which is what keeps a reading on the water. */
-const SAMPLES = 32
+interface Chain {
+  above   : string
+  aboveAt : string
+  below   : string
+  belowAt : string
+  letters : readonly number[]
+  shown   : number
+}
+
+export interface Frame {
+  body   : string
+  chain  : Chain
+  cone   : string
+  coneTo : number
+  lit    : readonly string[]
+  pins   : readonly Pin[]
+  reach  : number
+  shown  : number
+  sky    : string
+  trace  : string
+  track  : string
+  wedges : readonly string[]
+}
+
+export type Hook = (typeof HOOKS)[number]
+
+interface Pin {
+  beads : readonly Bead[]
+  halo  : number
+  leg   : string
+  shown : number
+  y     : number
+}
+
+export interface Reading {
+  at   : number
+  from : number
+  to   : number
+}
+
+export const BEADS = stripSchemas.STRIP.steps.length * 2
+/**
+ * The name each mark the strip moves carries beside its own paint, which the
+ * drawing writes it under and the page that animates it finds it by.
+ */
+export const HOOKS = [
+  'above', 'above-at', 'bead', 'beam', 'below', 'below-at', 'body', 'chain', 'cone', 'd', 'edge', 'fade',
+  'glow', 'h', 'halo', 'leg', 'lit', 'pin', 'shade', 'sky', 'trace', 'track', 'wedge'
+] as const
 
 /**
- * The splash page's strip. The water rolls under passes that hold their places,
- * each reading riding the wave at its own pass, and the foot holding the level
- * that pass read until the next one replaces it. One tile is drawn twice end to
- * end, so the roll meets itself and never shows a seam.
+ * The beads one crossing has run out along the surface, a pair leaving at each
+ * of its steps and every pair fading out by the time the ripple ends.
  */
-export function heroStrip(strip: recorder.Strip = recorder.STRIP, foot: recorder.Foot = recorder.FOOT, spec: recorder.Plate = recorder.PLATE): string {
-  const at         = (x: number) => recorder.tide(x, strip)
-  const run        = recorder.spacing(strip)
-  const crosses    = recorder.passesAt(strip)
-  const reference  = crosses[0]!
-  const held       = recorder.holdAt(reference, strip, foot)
-
-  // Every riding mark is drawn at the first pass and carried to its own by the loop, each one
-  // started a step further along, which is what lets a single pair of keyframes serve them all.
-  const started = (index: number) => `animation-delay: ${svg.fmt(-LOOP * index / strip.passes)}s`
-
-  // A tread runs from its pass to the next, and one opens off the left edge so the foot is whole.
-  const treads = svg.range(-1, strip.passes - 1, 1).map(index => {
-    const x = strip.offset + index * run
-    return svg.el('g', {
-      class : 'tr-hold',
-      style : `${started(index)}; transform-origin: ${svg.fmt(x)}px ${svg.fmt(foot.base)}px`
-    }, [
-      svg.el('rect', { class: of('step-wash'), height: svg.fmt(held), width: svg.fmt(run), x: svg.fmt(x), y: svg.fmt(foot.base - held) }),
-      svg.el('path', { class: of('step-edge'), d: `M${svg.fmt(x)} ${svg.fmt(foot.base - held)} H${svg.fmt(x + run)}` }),
-      svg.el('path', { class: of('riser'), d: `M${svg.fmt(x)} ${svg.fmt(foot.base - held)} V${svg.fmt(foot.base)}` })
-    ])
+function beadsOf(
+  x                       : number,
+  age                     : number,
+  time                    : number,
+  sea                     : stripSchemas.Sea,
+  { bead, spread, steps } : stripSchemas.Strip  = stripSchemas.STRIP,
+  { ripple }              : stripSchemas.Timing = stripSchemas.TIMING
+): Bead[] {
+  return steps.flatMap(step => {
+    const run = svg.clamp(svg.clamp(age / ripple) - step)
+    return [-1, 1].map(side => {
+      const cx = svg.clamp(x + side * run * spread, 0, sea.span)
+      return {
+        cx    : cx,
+        cy    : recorder.surfaceAt(cx, time, sea) - bead.lift,
+        r     : bead.radius * (1 - run),
+        shown : run > 0 ? bead.opacity * (1 - run / (1 - step)) * fadeIn(run * ripple) : 0
+      }
+    })
   })
+}
 
-  // A pin stands on the water rather than a stroke's width above it, so no gap opens beneath it.
-  const readings = crosses.map((x, index) => svg.el('g', { class: 'tr-ride', style: started(index) }, [
-    svg.el('path', { class: of('gap'), d: `M${svg.fmt(x)} ${svg.fmt(at(reference))} V${svg.fmt(at(reference) - recorder.gapAt(index, strip) + 5)}` }),
-    svg.el('circle', { class: of('ring'), cx: svg.fmt(x), cy: svg.fmt(at(reference) - recorder.gapAt(index, strip)), r: 5 })
-  ]))
+function chainOf(
+  level                  : number,
+  age                    : number,
+  sea                    : stripSchemas.Sea,
+  { face, letter, zero } : stripSchemas.Strip = stripSchemas.STRIP,
+  { overrun }            : schemas.Arrow      = schemas.ARROW
+): Chain {
+  const column = columnAt(sea)
+  return {
+    above   : svg.plumb(column, zero - overrun, level + overrun),
+    aboveAt : marks.arrowhead([column, level], 1),
+    below   : svg.plumb(column, level - overrun, face + overrun),
+    belowAt : marks.arrowhead([column, level], -1),
+    letters : [(zero + level) / 2 + letter.nudge, (level + face) / 2 + letter.nudge],
+    shown   : envelope(age)
+  }
+}
 
-  return recorder.plate('A tide gauge\u2019s record rolling beneath satellite passes that hold '
-                      + 'their places, each reading riding the water and the foot holding the '
-                      + 'level that pass read', [
-    ...recorder.rails(crosses, spec),
-    ...treads,
-    svg.el('path', { class: of('rail'), d: `M0 ${svg.fmt(foot.base)} H${svg.fmt(spec.width)}` }),
-    svg.el('g', { class: 'tr-tape' }, [
-      svg.el('path', { class: of('trace'), d: svg.trail(svg.range(0, 2 * strip.span, 3).map(x => [x, at(x)] as svg.Point)) })
-    ]),
-    svg.el('path', { class: of('pass'), d: crosses.map(x => `M${svg.fmt(x)} ${svg.fmt(spec.inset)} V${svg.fmt(spec.height - spec.inset)}`).join(' ') }),
-    ...readings
-  ], spec)
+const easeOut = (u: number): number => 1 - (1 - svg.clamp(u)) ** 4
+
+const envelope = (age: number, { fade, hold, rise } = stripSchemas.TIMING): number =>
+  Math.min(easeOut(age / rise), 1 - glide(svg.clamp((age - rise - hold) / fade)))
+
+const fadeIn = (seconds: number, { enter } = stripSchemas.TIMING): number => glide(svg.clamp(seconds / enter))
+
+const glide = (u: number): number => u * u * (3 - 2 * u)
+
+const heightOf = (reading: Reading, time: number): number =>
+  reading.from + (reading.to - reading.from) * glide(settle(reading, time))
+
+/**
+ * One place's marks, drawn from the reading it holds at that moment.
+ */
+function pinAt(
+  reading    : Reading,
+  x          : number,
+  time       : number,
+  sea        : stripSchemas.Sea,
+  strip      : stripSchemas.Strip  = stripSchemas.STRIP,
+  { stands } : stripSchemas.Timing = stripSchemas.TIMING
+): Pin {
+  const y        = heightOf(reading, time)
+  const age      = time - reading.at
+  const { halo } = strip
+
+  return {
+    beads : beadsOf(x, age, time, sea, strip),
+    halo  : halo.from + halo.grow * easeOut(age / stands),
+    leg   : svg.plumb(x, strip.zero, y),
+    shown : age >= 0 && age < stands ? halo.opacity * (1 - age / stands) ** halo.falloff * fadeIn(age) : 0,
+    y     : y
+  }
+}
+
+const settle = (reading: Reading, time: number, { settle: over } = stripSchemas.TIMING): number =>
+  svg.clamp((time - reading.at) / over)
+
+const wentOver = (was: number, reach: number, x: number): boolean =>
+  was <= reach ? was < x && x <= reach : x > was || x <= reach
+
+/**
+ * Retakes the reading at every place the track has just come over, which
+ * advances `holding` in place. A fresh reading leaves from where the mark
+ * already stands, never from the datum.
+ *
+ * Args:
+ *   time : Seconds since the drawing began.
+ *   was  : Where the track stood on the frame before, so a crossing is caught
+ *     once.
+ *
+ * Returns:
+ *   Where the track stands at `time`.
+ */
+export function advance(
+  holding : Reading[],
+  time    : number,
+  was     : number,
+  sea     : stripSchemas.Sea = stripSchemas.SEA
+): number {
+  const at = recorder.sweptTo(time, sea)
+  recorder.passesAt(sea).forEach((x, index) => {
+    if (!wentOver(was, at, x)) return
+    const reading = holding[index]!
+    reading.from  = heightOf(reading, time)
+    reading.at    = time
+    reading.to    = recorder.surfaceAt(x, time, sea)
+  })
+  return at
 }
 
 /**
- * The strip's motion, sampled off the wave itself so nothing restates its
- * shape. The tape rolls by exactly one tile, which meets itself. Every reading
- * and every held level shares one pair of keyframes, each started a step
- * further along the loop, because the passes stand an even distance apart.
+ * Where the two lengths are ruled off, which is one interval on from the gauge,
+ * so the callout keeps the spacing the row of places already stands on.
  */
-export function stripMotion(strip: recorder.Strip = recorder.STRIP, foot: recorder.Foot = recorder.FOOT): string {
-  const first = recorder.passesAt(strip)[0]!
-  // The browser reads between one keyframe and the next in a straight line, so the wave is
-  // sampled by its own turns rather than by the clock. Too few stops and a reading walks a
-  // zigzag while the trace under it draws a curve, which reads at once as the two coming apart.
-  const steps  = svg.range(0, 100, 100 / (strip.waves * SAMPLES))
-  const along  = (step: number) => first + step / 100 * strip.span
-  const frames = (name: string, at: (step: number) => string) =>
-    `@keyframes tr-${name} { ${steps.map(step => `${step}% { transform: ${at(step)}; }`).join(' ')} }`
+export const columnAt = (sea: stripSchemas.Sea = stripSchemas.SEA): number =>
+  sea.sensor + recorder.spacing(sea)
 
-  return [
-    `@keyframes tr-roll { to { transform: translateX(-${svg.fmt(strip.span)}px); } }`,
-    frames('ride', step => `translateY(${svg.fmt(recorder.tide(along(step), strip) - recorder.tide(first, strip))}px)`),
-    frames('hold', step => `scaleY(${svg.fmt(recorder.holdAt(along(step), strip, foot) / recorder.holdAt(first, strip, foot))})`),
-    '@media (prefers-reduced-motion: no-preference) {',
-    ...(['tape', 'ride', 'hold'] as const).map(name =>
-      `.tr-${name} { animation: tr-${name === 'tape' ? 'roll' : name} ${LOOP}s linear infinite; }`),
-    '.tr-tape { will-change: transform; }',
-    '}'
-  ].join('\n')
+/**
+ * The drawing at one moment, with each place the track has just crossed taking
+ * a fresh reading, which advances `holding` in place.
+ *
+ * Args:
+ *   time : Seconds since the drawing began.
+ *   was  : Where the track stood on the frame before, so a crossing is caught
+ *     once.
+ */
+export function frameAt(
+  holding : Reading[],
+  time    : number,
+  was     : number,
+  sea     : stripSchemas.Sea   = stripSchemas.SEA,
+  spec    : schemas.Plate      = schemas.PLATE,
+  strip   : stripSchemas.Strip = stripSchemas.STRIP
+): Frame {
+  const at     = advance(holding, time, was, sea)
+  const level  = (x: number): number => recorder.surfaceAt(x, time, sea)
+  const curve  = svg.sampled(-strip.pad, sea.span + strip.pad, strip.sample, level)
+  const trace  = svg.trail(curve)
+  const edge   = sea.span + strip.pad
+  const closed = (y: number): string => svg.polygon([...curve, [edge, y], [-strip.pad, y]])
+  const crown  = strip.apex + marks.CROWN
+  const pins   = recorder.passesAt(sea).map((x, index) => pinAt(holding[index]!, x, time, sea, strip))
+  const gauge  = pins.at(-1)!
+  const cut    = marks.swaths(at, crown, strip.swath, level)
+
+  return {
+    body   : closed(spec.height + strip.bleed),
+    chain  : chainOf(gauge.y, time - holding.at(-1)!.at, sea, strip),
+    cone   : marks.cone(sea.sensor, strip.face, gauge.y),
+    coneTo : schemas.footOf(gauge.y),
+    lit    : cut.map(({ edge: run }) => svg.trail(run)),
+    pins   : pins,
+    reach  : at,
+    shown  : Math.min(1, at / strip.onset, (sea.span - at) / strip.onset),
+    sky    : closed(-strip.bleed),
+    trace  : trace,
+    track  : svg.plumb(at, 0, level(at) - strip.track),
+    wedges : cut.map(({ wedge }) => wedge)
+  }
+}
+
+export const hook = (name: Hook): string => `tm-${name}`
+
+/**
+ * What each place holds before the first crossing, which is the water under it
+ * at the start, taken a whole crossing earlier so no halo stands on it yet.
+ */
+export function readings(sea: stripSchemas.Sea = stripSchemas.SEA): Reading[] {
+  return recorder.passesAt(sea).map(x => {
+    const seat = recorder.surfaceAt(x, 0, sea)
+    return { at: -sea.sweep, from: seat, to: seat }
+  })
+}
+
+export const solveAt = (sea: stripSchemas.Sea = stripSchemas.SEA, { beside } = stripSchemas.STRIP): number =>
+  columnAt(sea) + beside
+
+/**
+ * Draws the strip frame after frame from one set of readings, carrying where
+ * the pulse stood on the frame before, since a crossing is caught by comparing
+ * the two and nothing else records it.
+ *
+ * Args:
+ *   sea   : The water the strip draws.
+ *   spec  : The plate it is drawn on.
+ *   strip : Where the strip lays its marks on that plate.
+ */
+export function sweeping(
+  sea   : stripSchemas.Sea   = stripSchemas.SEA,
+  spec  : schemas.Plate      = schemas.PLATE,
+  strip : stripSchemas.Strip = stripSchemas.STRIP
+): (time: number) => Frame {
+  const held = readings(sea)
+  let was    = 0
+  return time => {
+    const frame = frameAt(held, time, was, sea, spec, strip)
+    was         = frame.reach
+    return frame
+  }
 }

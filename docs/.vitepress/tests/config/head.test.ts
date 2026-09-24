@@ -22,9 +22,7 @@ describe('fontPreloads', () => {
     expect(fontPreloads([
       '/tidemark/assets/literata-greek-opsz-normal.C0ffee12.woff2',
       '/tidemark/assets/literata-latin-opsz-italic.C0ffee34.woff2',
-      '/tidemark/assets/style.bZekQRCD.css',
-      literata,
-      young
+      '/tidemark/assets/style.bZekQRCD.css', literata, young
     ])).toStrictEqual([literata, young].map(href =>
       ['link', { as: 'font', crossorigin: '', href, rel: 'preload', type: 'font/woff2' }]))
   })

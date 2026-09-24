@@ -11,211 +11,6 @@ from pytest       import MonkeyPatch, mark, param
 from hooks.paths    import Checkout
 from hooks.protocol import Verdict
 
-DENIALS = [
-    param("git fetch --depth=1", ROOT, "shallow", id="shallow-fetch"),
-    param(
-        f"git -C {ROOT} fetch --depth=1",
-        ROOT,
-        "shallow",
-        id = "shallow-fetch-through-C"
-    ),
-    param(
-        f"cd {ROOT} && git fetch --depth 1",
-        SCRATCH,
-        "shallow",
-        id = "shallow-fetch-after-cd"
-    ),
-    param("git pull --depth=1", ROOT, "shallow", id="shallow-pull"),
-    param("git fetch --deepen=5", ROOT, "shallow", id="shallow-deepen"),
-    param(
-        "git fetch --shallow-since=2026-01-01",
-        ROOT,
-        "shallow",
-        id = "shallow-since"
-    ),
-    param(
-        "git checkout -f main -- README.md",
-        ROOT,
-        "pathspec",
-        id = "pathspec-checkout-after-flag"
-    ),
-    param(
-        "git checkout main -- README.md",
-        ROOT,
-        "pathspec",
-        id = "pathspec-checkout"
-    ),
-    param(
-        "git checkout main README.md",
-        ROOT,
-        "pathspec",
-        id = "pathspec-without-separator"
-    ),
-    param(
-        "git checkout HEAD~1 src/tidemark/cache.py",
-        ROOT,
-        "pathspec",
-        id = "pathspec-from-ancestor"
-    ),
-    param("git push origin main", ROOT, "push", id="push-main"),
-    param("git push origin HEAD:main", ROOT, "push", id="push-head-to-main"),
-    param("git push --delete origin main", ROOT, "push", id="push-delete-main"),
-    param("git push --force", ROOT, "push", id="push-force"),
-    param("git push --all origin", ROOT, "push", id="push-all"),
-    param("git push --mirror origin", ROOT, "push", id="push-mirror"),
-    param("git push --branches origin", ROOT, "push", id="push-branches"),
-    param("git push $'--force'", ROOT, "push", id="push-force-in-ansi-c-quotes"),
-    param(
-        "git 2>/dev/null push --force",
-        ROOT,
-        "push",
-        id = "push-force-after-mid-redirect"
-    ),
-    param(
-        "git push > log.txt --force origin main",
-        ROOT,
-        "push",
-        id = "push-after-redirect-target"
-    ),
-    param(
-        "git --attr-source HEAD push --force",
-        ROOT,
-        "push",
-        id = "push-force-after-attr-source"
-    ),
-    param('"git" push --force', ROOT, "push", id="push-force-quoted-git"),
-    param("git push --force", SCRATCH, "push", id="push-force-in-scratch-clone"),
-    param(
-        "git push origin HEAD:refs/heads/main",
-        ROOT,
-        "push",
-        id = "push-full-main-ref"
-    ),
-    param(
-        "git push --force-with-lease origin 12/x",
-        ROOT,
-        "push",
-        id = "push-force-with-lease"
-    ),
-    param(
-        "git push -fu origin 12/gauge-catalog",
-        ROOT,
-        "push",
-        id = "push-force-in-cluster"
-    ),
-    param(
-        "git push origin +12/gauge-catalog",
-        ROOT,
-        "push",
-        id = "push-plus-refspec"
-    ),
-    param(
-        f"git -C {ROOT} push --force origin 12/x",
-        ROOT,
-        "push",
-        id = "push-force-through-C"
-    ),
-    param(
-        "git -c push.default=current push origin main",
-        ROOT,
-        "push",
-        id = "push-main-after-config"
-    ),
-    param("bash -c 'git push --force'", ROOT, "push", id="push-force-in-bash-c"),
-    param(
-        "mise x -- git push origin main",
-        ROOT,
-        "push",
-        id = "push-main-through-mise-exec"
-    ),
-    param(
-        "timeout 30 git push --force",
-        ROOT,
-        "push",
-        id = "push-force-under-timeout"
-    ),
-    param("FOO=1 git push --force", ROOT, "push", id="push-force-after-assignment"),
-    param("git stash", ROOT, "stash", id="stash-bare"),
-    param(
-        f"cd {SCRATCH} && git -C{ROOT} stash pop",
-        ROOT,
-        "stash",
-        id = "stash-pop-through-a-glued-C"
-    ),
-    param("( cd /tmp ) && git stash", ROOT, "stash", id="stash-after-a-subshell-cd"),
-    param(
-        "pushd /tmp && popd && git stash",
-        ROOT,
-        "stash",
-        id = "stash-after-a-pushd-and-popd"
-    ),
-    param("git checkout .", ROOT, "pathspec", id="pathspec-checkout-of-dot"),
-    param(
-        "git checkout -- .",
-        ROOT,
-        "pathspec",
-        id = "pathspec-checkout-of-dot-after-separator"
-    ),
-    param("git stash pop", ROOT, "stash", id="stash-pop"),
-    param("git stash clear", ROOT, "stash", id="stash-clear"),
-    param("bash <<< 'git stash pop'", ROOT, "stash", id="stash-in-herestring"),
-    param("git stash drop", ROOT, "stash", id="stash-drop-top"),
-    param("git stash branch wip-12", ROOT, "stash", id="stash-branch-top"),
-    param("git stash -u", ROOT, "stash", id="stash-untagged-push"),
-    param("git stash push -u", ROOT, "stash", id="stash-push-without-message"),
-    param("git stash save", ROOT, "stash", id="stash-save-without-message"),
-    param(f"git -C {ROOT} stash", ROOT, "stash", id="stash-through-C"),
-    param(
-        "cd /tmp && cd - && git stash",
-        ROOT,
-        "stash",
-        id = "stash-after-cd-back-to-the-worktree"
-    ),
-    param("env GIT_TRACE=1 git stash", ROOT, "stash", id="stash-under-env"),
-    param(
-        "cat <<'EOF' | bash\ngit stash\nEOF",
-        ROOT,
-        "stash",
-        id = "stash-in-heredoc-piped-to-bash"
-    ),
-    param(
-        "bash <<'EOF'\ngit stash pop\nEOF",
-        ROOT,
-        "stash",
-        id = "stash-in-heredoc-fed-to-bash"
-    ),
-    param(
-        f"cp {SCRATCH}/draft.ipynb notebooks/",
-        ROOT,
-        "notebook",
-        id = "notebook-copied-into-a-folder"
-    ),
-    param(
-        f"cp {SCRATCH}/draft.ipynb draft.ipynb",
-        ROOT,
-        "notebook",
-        id = "notebook-copied-in"
-    ),
-    param("touch analysis.ipynb", ROOT, "notebook", id="notebook-touched"),
-    param(
-        f"cp {SCRATCH}/draft.ipynb .",
-        ROOT,
-        "notebook",
-        id = "notebook-copied-to-dot"
-    ),
-    param(
-        "python3 <<< \"open('x.ipynb', 'w')\"",
-        ROOT,
-        "notebook",
-        id = "notebook-in-herestring"
-    ),
-    param(
-        f"echo '{{}}' > {SCRATCH}/draft.ipynb",
-        ROOT,
-        "notebook",
-        id = "notebook-redirected"
-    )
-]
 ADVISORIES = [
     param("git fetch --depth=1", SCRATCH, (), id="shallow-fetch-in-scratch-clone"),
     param(
@@ -385,6 +180,267 @@ ADVISORIES = [
         id = "python-heredoc-writing"
     )
 ]
+DENIALS = [
+    param("git fetch --depth=1", ROOT, "shallow", id="shallow-fetch"),
+    param(
+        f"git -C {ROOT} fetch --depth=1",
+        ROOT,
+        "shallow",
+        id = "shallow-fetch-through-C"
+    ),
+    param(
+        f"cd {ROOT} && git fetch --depth 1",
+        SCRATCH,
+        "shallow",
+        id = "shallow-fetch-after-cd"
+    ),
+    param("git pull --depth=1", ROOT, "shallow", id="shallow-pull"),
+    param("git fetch --deepen=5", ROOT, "shallow", id="shallow-deepen"),
+    param(
+        "git fetch --shallow-since=2026-01-01",
+        ROOT,
+        "shallow",
+        id = "shallow-since"
+    ),
+    param(
+        "git checkout -f main -- README.md",
+        ROOT,
+        "pathspec",
+        id = "pathspec-checkout-after-flag"
+    ),
+    param(
+        "git checkout main -- README.md",
+        ROOT,
+        "pathspec",
+        id = "pathspec-checkout"
+    ),
+    param(
+        "git checkout main README.md",
+        ROOT,
+        "pathspec",
+        id = "pathspec-without-separator"
+    ),
+    param(
+        "git checkout HEAD~1 src/tidemark/cache.py",
+        ROOT,
+        "pathspec",
+        id = "pathspec-from-ancestor"
+    ),
+    param("git push origin main", ROOT, "push", id="push-main"),
+    param("git push origin HEAD:main", ROOT, "push", id="push-head-to-main"),
+    param("git push --delete origin main", ROOT, "push", id="push-delete-main"),
+    param("git push --force", ROOT, "push", id="push-force"),
+    param("git push --all origin", ROOT, "push", id="push-all"),
+    param("git push --mirror origin", ROOT, "push", id="push-mirror"),
+    param("git push --branches origin", ROOT, "push", id="push-branches"),
+    param("git push $'--force'", ROOT, "push", id="push-force-in-ansi-c-quotes"),
+    param(
+        "git 2>/dev/null push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-mid-redirect"
+    ),
+    param(
+        "git push > log.txt --force origin main",
+        ROOT,
+        "push",
+        id = "push-after-redirect-target"
+    ),
+    param(
+        "git --attr-source HEAD push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-attr-source"
+    ),
+    param('"git" push --force', ROOT, "push", id="push-force-quoted-git"),
+    param("git.exe push --force", ROOT, "push", id="push-force-through-git-exe"),
+    param(
+        "/usr/bin/env git push --force",
+        ROOT,
+        "push",
+        id = "push-force-under-env-by-path"
+    ),
+    param(
+        "/opt/homebrew/bin/mise x -- git push origin main",
+        ROOT,
+        "push",
+        id = "push-main-through-mise-by-path"
+    ),
+    param(
+        "/usr/local/bin/uv run git push --force",
+        ROOT,
+        "push",
+        id = "push-force-through-uv-by-path"
+    ),
+    param(
+        "/bin/bash -c 'git stash pop'",
+        ROOT,
+        "stash",
+        id = "stash-pop-in-bash-by-path"
+    ),
+    param("git push --force", SCRATCH, "push", id="push-force-in-scratch-clone"),
+    param(
+        "git push origin HEAD:refs/heads/main",
+        ROOT,
+        "push",
+        id = "push-full-main-ref"
+    ),
+    param(
+        "git push --force-with-lease origin 12/x",
+        ROOT,
+        "push",
+        id = "push-force-with-lease"
+    ),
+    param(
+        "git push -fu origin 12/gauge-catalog",
+        ROOT,
+        "push",
+        id = "push-force-in-cluster"
+    ),
+    param(
+        "git push origin +12/gauge-catalog",
+        ROOT,
+        "push",
+        id = "push-plus-refspec"
+    ),
+    param(
+        f"git -C {ROOT} push --force origin 12/x",
+        ROOT,
+        "push",
+        id = "push-force-through-C"
+    ),
+    param(
+        "git -c push.default=current push origin main",
+        ROOT,
+        "push",
+        id = "push-main-after-config"
+    ),
+    param("bash -c 'git push --force'", ROOT, "push", id="push-force-in-bash-c"),
+    param(
+        "mise x -- git push origin main",
+        ROOT,
+        "push",
+        id = "push-main-through-mise-exec"
+    ),
+    param(
+        "timeout 30 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-under-timeout"
+    ),
+    param("FOO=1 git push --force", ROOT, "push", id="push-force-after-assignment"),
+    param("git stash", ROOT, "stash", id="stash-bare"),
+    param(
+        f"cd {SCRATCH} && git -C{ROOT} stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-through-a-glued-C"
+    ),
+    param("( cd /tmp ) && git stash", ROOT, "stash", id="stash-after-a-subshell-cd"),
+    param(
+        "pushd /tmp && popd && git stash",
+        ROOT,
+        "stash",
+        id = "stash-after-a-pushd-and-popd"
+    ),
+    param("git checkout .", ROOT, "pathspec", id="pathspec-checkout-of-dot"),
+    param(
+        "git checkout -- .",
+        ROOT,
+        "pathspec",
+        id = "pathspec-checkout-of-dot-after-separator"
+    ),
+    param("git stash pop", ROOT, "stash", id="stash-pop"),
+    param("git stash clear", ROOT, "stash", id="stash-clear"),
+    param("bash <<< 'git stash pop'", ROOT, "stash", id="stash-in-herestring"),
+    param("git stash drop", ROOT, "stash", id="stash-drop-top"),
+    param("git stash branch wip-12", ROOT, "stash", id="stash-branch-top"),
+    param("git stash -u", ROOT, "stash", id="stash-untagged-push"),
+    param("git stash push -u", ROOT, "stash", id="stash-push-without-message"),
+    param("git stash save", ROOT, "stash", id="stash-save-without-message"),
+    param(f"git -C {ROOT} stash", ROOT, "stash", id="stash-through-C"),
+    param(
+        "cd /tmp && cd - && git stash",
+        ROOT,
+        "stash",
+        id = "stash-after-cd-back-to-the-worktree"
+    ),
+    param("env GIT_TRACE=1 git stash", ROOT, "stash", id="stash-under-env"),
+    param(
+        "cat <<'EOF' | bash\ngit stash\nEOF",
+        ROOT,
+        "stash",
+        id = "stash-in-heredoc-piped-to-bash"
+    ),
+    param(
+        "bash <<'EOF'\ngit stash pop\nEOF",
+        ROOT,
+        "stash",
+        id = "stash-in-heredoc-fed-to-bash"
+    ),
+    param(
+        f"cp {SCRATCH}/draft.ipynb notebooks/",
+        ROOT,
+        "notebook",
+        id = "notebook-copied-into-a-folder"
+    ),
+    param(
+        f"cp {SCRATCH}/draft.ipynb draft.ipynb",
+        ROOT,
+        "notebook",
+        id = "notebook-copied-in"
+    ),
+    param("touch analysis.ipynb", ROOT, "notebook", id="notebook-touched"),
+    param(
+        f"cp {SCRATCH}/draft.ipynb .",
+        ROOT,
+        "notebook",
+        id = "notebook-copied-to-dot"
+    ),
+    param(
+        f"/bin/cp {SCRATCH}/draft.ipynb .",
+        ROOT,
+        "notebook",
+        id = "notebook-copied-by-path"
+    ),
+    param(
+        "python3 <<< \"open('x.ipynb', 'w')\"",
+        ROOT,
+        "notebook",
+        id = "notebook-in-herestring"
+    ),
+    param(
+        f"echo '{{}}' > {SCRATCH}/draft.ipynb",
+        ROOT,
+        "notebook",
+        id = "notebook-redirected"
+    )
+]
+WORKSPACE = [
+    param(
+        "cat > docs/unfiled/0.2/x.md <<'EOF'\nx\nEOF",
+        ("unfiled",),
+        id = "unfiled-spec-written"
+    ),
+    param("echo x >> docs/class/cadence.md", ("class",), id="class-file-appended")
+]
+WORKSPACE_DENIALS = [
+    param(
+        "git -C {base}/.bare fetch --depth=1",
+        "shallow",
+        id = "shallow-fetch-into-the-bare-clone"
+    ),
+    param(
+        "git -C {base}/worktrees/main stash pop",
+        "stash",
+        id = "stash-pop-in-a-sibling-worktree"
+    ),
+    param(
+        "git -C {base}/worktrees/main checkout main -- README.md",
+        "pathspec",
+        id = "pathspec-checkout-in-a-sibling-worktree"
+    )
+]
 
 
 @mark.parametrize(("command", "cwd", "deny"), DENIALS)
@@ -408,16 +464,6 @@ def test_bash_returns_the_advisories_the_command_calls_for(
     assert Payload.bash(command, cwd).verdict() == Verdict(advice=advice)
 
 
-WORKSPACE = [
-    param(
-        "cat > docs/unfiled/0.2/x.md <<'EOF'\nx\nEOF",
-        ("unfiled",),
-        id = "unfiled-spec-written"
-    ),
-    param("echo x >> docs/class/cadence.md", ("class",), id="class-file-appended")
-]
-
-
 @mark.parametrize(("command", "advice"), WORKSPACE)
 def test_bash_returns_the_advisory_for_a_file_above_the_checkout(
     advice    : tuple[str, ...],
@@ -429,25 +475,6 @@ def test_bash_returns_the_advisory_for_a_file_above_the_checkout(
     that sit beside a bare clone's worktrees.
     """
     assert Payload.bash(command, workspace).verdict() == Verdict(advice=advice)
-
-
-WORKSPACE_DENIALS = [
-    param(
-        "git -C {base}/.bare fetch --depth=1",
-        "shallow",
-        id = "shallow-fetch-into-the-bare-clone"
-    ),
-    param(
-        "git -C {base}/worktrees/main stash pop",
-        "stash",
-        id = "stash-pop-in-a-sibling-worktree"
-    ),
-    param(
-        "git -C {base}/worktrees/main checkout main -- README.md",
-        "pathspec",
-        id = "pathspec-checkout-in-a-sibling-worktree"
-    )
-]
 
 
 @mark.parametrize(("template", "deny"), WORKSPACE_DENIALS)

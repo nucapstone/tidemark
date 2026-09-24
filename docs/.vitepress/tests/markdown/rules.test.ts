@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest'
+
+import { markdownRules } from '../../lib/markdown/rules.ts'
+import { PLATE_MARK }    from '../../lib/shared/paint.ts'
+import * as markup       from '../common/markup.ts'
+import { markdownOf }    from '../common/pages.ts'
+import { renderer }      from '../common/renderer.ts'
+
+const site = await renderer(markdownRules)
+
+const rendered = (page: string): markup.Held[] =>
+  markup.elementsIn(site.render(markdownOf(page), { relativePath: page }))
+
+describe('the rules the site adds, against a page the site ships', () => {
+  it('sets the drawing inside the page rather than loading it as an image', () => {
+    const page = rendered('related-work/gauge.md')
+    expect(page.flatMap(one => markup.classesOf(one.node))).toContain(PLATE_MARK)
+    expect(page.filter(markup.figured)).toStrictEqual([])
+  })
+
+  it.each(['../figures/error_gauge.svg', '/tidemark/assets/error_gauge.B-zK8eyx.svg'])(
+    'detects a drawing loaded as an image from %s',
+    source => {
+      expect(markup.elementsIn(`<img src="${source}">`).filter(markup.figured)).toHaveLength(1)
+    }
+  )
+
+  // The committed file paints itself by the desktop's scheme rather than by the theme's class.
+  it('leaves the drawing to the sheet the site serves rather than giving it rules of its own', () => {
+    expect(rendered('related-work/gauge.md').map(one => one.node.tag)).not.toContain('style')
+  })
+})
