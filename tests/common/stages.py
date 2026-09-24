@@ -14,8 +14,8 @@ from pandera.typing.polars       import DataFrame
 from polars   import DataFrame as Frame, len as len_
 from pydantic import BaseModel, NonNegativeInt
 
-from tidemark.pipeline.checks import checking
 from tidemark.pipeline.config import PipelineConfig
+from tidemark.pipeline.graph  import checking
 from tidemark.storage.cache   import Source, Store
 
 # The height a sample may carry in meters, wide enough to hold every tide the

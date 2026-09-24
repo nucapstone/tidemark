@@ -19,9 +19,9 @@ would leave that step serving the result it kept before the edit.
 
 from hamilton.function_modifiers import cache
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.frames   import StationFrame, StationSchema
-from tidemark.pipeline.checks import checking
+from tidemark.gauges.catalog import Catalog
+from tidemark.gauges.frames  import StationFrame, StationSchema
+from tidemark.pipeline.graph import checking
 
 checked = checking(StationSchema)
 

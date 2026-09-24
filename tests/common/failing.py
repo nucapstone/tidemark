@@ -8,7 +8,7 @@ from common.stages    import Coverage, SampleSchema
 from hamilton.plugins import h_pydantic
 from polars           import DataFrame, Float64, String
 
-from tidemark.pipeline.checks import checking
+from tidemark.pipeline.graph import checking
 
 
 @h_pydantic.check_output(importance="fail")
