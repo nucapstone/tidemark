@@ -57,6 +57,22 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     color's name and then under each step's own.
     """
 
+    series: list[str]
+    """
+    The hues a chart colors its series with, each by name and in the order a
+    chart takes them.
+    """
+
+    @property
+    def cycle(self) -> list[str]:
+        """
+        Looks up the hex of each hue the series names.
+
+        Returns:
+            The series' colors in the order a chart takes them.
+        """
+        return [self.hues[name] for name in self.series]
+
     @computed_field
     @property
     def colors(self) -> dict[str, str]:
@@ -82,6 +98,16 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         if unknown := self.ramps.keys() - self.hues.keys() - self.neutrals.keys():
             raise ValueError(f"no color is named {', '.join(sorted(unknown))}")
+        return self
+
+    @model_validator(mode="after")
+    def series_take_declared_hues(self) -> Self:
+        """
+        Raises where `series` names a color that is not a hue, a neutral
+        among them.
+        """
+        if unknown := set(self.series) - self.hues.keys():
+            raise ValueError(f"no hue is named {', '.join(sorted(unknown))}")
         return self
 
     @classmethod
@@ -133,5 +159,6 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     "night" : Step(hex="#1f2a4b", share=45, toward="black"),
                     "pale"  : Step(hex="#9babd3", share=45, toward="white")
                 }
-            }
+            },
+            series = ["toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"]
         )

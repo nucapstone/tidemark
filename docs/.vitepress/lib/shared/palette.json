@@ -132,5 +132,13 @@
         "toward": "white"
       }
     }
-  }
+  },
+  "series": [
+    "toronto",
+    "cashmere",
+    "celadon",
+    "ube",
+    "chambray",
+    "seacaller"
+  ]
 }

@@ -7,7 +7,6 @@ from collections.abc import Callable
 from pathlib         import Path
 from pytest          import Config, MonkeyPatch, fixture, mark, param
 from re              import subn
-from shutil          import copy, copytree
 from types           import ModuleType
 
 
@@ -25,15 +24,13 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
     Copies every file the audit reads into a scratch directory, marks the
     directory trusted for mise, and enters it.
     """
-    root = pytestconfig.rootpath
-    for name in (".github", ".mise/tasks"):
-        copytree(root / name, tmp_path / name)
-    for name in ("CITATION.cff", "LICENSE.md", "pyproject.toml"):
-        copy(root / name, tmp_path)
-    for name in ("config.toml", "mise.lock"):
-        copy(root / ".mise" / name, tmp_path / ".mise")
-    (tmp_path / "docs").mkdir()
-    copy(root / "docs" / "package.json", tmp_path / "docs")
+    for name in (
+        ".github", ".mise/config.toml", ".mise/mise.lock", ".mise/tasks",
+        "CITATION.cff", "LICENSE.md", "docs/.vitepress/lib/shared/paint.ts",
+        "docs/.vitepress/lib/shared/schemas.ts", "docs/package.json", "pyproject.toml"
+    ):
+        (tmp_path / name).parent.mkdir(exist_ok=True, parents=True)
+        (pytestconfig.rootpath / name).copy(tmp_path / name, preserve_metadata=True)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
     return tmp_path
@@ -353,6 +350,22 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         ),
         param(
             "parity",
+            "docs/.vitepress/lib/shared/paint.ts",
+            r"(trace\s+: outline\('trace', )2\.5",
+            r"\g<1>3",
+            "Chrome trace ↔ paint.ts trace",
+            id = "parity-trace-width"
+        ),
+        param(
+            "parity",
+            "docs/.vitepress/lib/shared/schemas.ts",
+            r"(\n  width\s+: )960",
+            r"\g<1>720",
+            "plate width ↔ schemas.ts PLATE width",
+            id = "parity-plate-width"
+        ),
+        param(
+            "parity",
             ".github/workflows/site.yml",
             r"ubuntu-26\.04",
             "ubuntu-24.04",
@@ -621,6 +634,18 @@ def test_parity_leaves_out_a_job_calling_a_reusable_workflow(
     )
 
     assert "runs-on" not in "\n".join(audit.parity())
+
+
+def test_parity_reads_a_license_expression_by_its_first_term(
+    audit : ModuleType,
+    tree  : Path
+):
+    """
+    Asserts that the manifest's license expression, the MIT license ahead
+    of the SIL Open Font License the shipped faces are under, matches the
+    citation file and the title of `LICENSE.md` on its first term.
+    """
+    assert [line for line in audit.parity() if "license" in line] == []
 
 
 def test_renders_reads_every_region_the_render_task_writes(
