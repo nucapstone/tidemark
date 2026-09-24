@@ -31,7 +31,10 @@ class Answered:
 
     def json(self) -> object:
         """
-        Returns the body the service answered with.
+        Reads the body as the record's own parser would.
+
+        Returns:
+            What the service answered with.
         """
         return self.body
 
@@ -57,7 +60,10 @@ class Recorded:
     @classmethod
     def answering(cls, *answers: Answered) -> Self:
         """
-        Returns a session that answers with each of `answers` in turn.
+        Builds a session standing in for the one every record shares.
+
+        Returns:
+            A session answering with each of `answers` in turn.
         """
         return cls(answers=iter(answers))
 
@@ -68,7 +74,10 @@ class Recorded:
         timeout : int | None            = None
     ) -> Answered:
         """
-        Records the request and returns the next response.
+        Records the request in place of sending it.
+
+        Returns:
+            The next response this session was given.
         """
         self.calls.append({"params": params, "timeout": timeout, "url": url})
 
@@ -82,8 +91,11 @@ def erddap_dataset(
     longitude  : float = -69.8148
 ) -> ErddapDataset:
     """
-    Returns one row of the ERDDAP's `allDatasets` table as the record that
-    reads it, positioned at Bath unless a caller moves it.
+    Builds one row of the ERDDAP's `allDatasets` table.
+
+    Returns:
+        The record that reads such a row, positioned at Bath unless a
+        caller moves it.
     """
     return ErddapDataset.model_validate(
         {
@@ -98,8 +110,10 @@ def erddap_dataset(
 
 def coops_listing(*stations: tuple[str, str]) -> Answered:
     """
-    Returns the CO-OPS station listing carrying each `(identifier, state)`
-    pair.
+    Builds the station listing CO-OPS answers with.
+
+    Returns:
+        That listing, carrying each `(identifier, state)` pair.
     """
     return Answered(
         body = {"stations": [{"id": each, "state": state} for each, state in stations]}
@@ -115,8 +129,11 @@ def coops_station(
     removed    : str   = ""
 ) -> Answered:
     """
-    Returns the CO-OPS single-station response, omitting the details block
-    that `expand` folds in when `details` is false.
+    Builds the single-station response CO-OPS answers with.
+
+    Returns:
+        That response, omitting the details block `expand` folds in
+        where `details` is false.
     """
     station = {
         "id"   : identifier,
@@ -135,9 +152,11 @@ def coops_station(
 
 def erddap_info(datum: str | None = "NAVD88") -> Answered:
     """
-    Returns the information table an ERDDAP keeps for one dataset, naming
-    `datum` as the datum its water level sits on, and naming none at all
-    where `datum` is `None`.
+    Builds the information table an ERDDAP keeps for one dataset.
+
+    Returns:
+        That table, naming `datum` as the datum its water level sits on,
+        and naming none at all where `datum` is `None`.
     """
     rows = [
         ["variable", "navd88_meters", "", "float", ""],
@@ -166,8 +185,11 @@ def hohonu_page(
     sensors   : Sequence[dict[str, str]] = ()
 ) -> Answered:
     """
-    Returns the page the Hohonu dashboard renders, carrying no
-    `__NEXT_DATA__` element when `embedded` is false.
+    Builds the page the Hohonu dashboard renders.
+
+    Returns:
+        That page, carrying no `__NEXT_DATA__` element where `embedded`
+        is false.
     """
     payload = to_json(
         {

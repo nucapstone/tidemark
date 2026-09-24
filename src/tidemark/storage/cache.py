@@ -38,8 +38,12 @@ class Store(BaseModel, extra="forbid"):
     @property
     def provided(self) -> Path:
         """
-        Returns the directory holding the files the stakeholder shares by
-        hand, which `clean` leaves in place.
+        Locates the directory holding the files the stakeholder shares by
+        hand.
+
+        Returns:
+            `data/provided/`, which `clean` leaves in place while it
+            removes everything beside it.
         """
         return self.directory(Source.PROVIDED)
 
@@ -64,8 +68,15 @@ class Store(BaseModel, extra="forbid"):
 
     def directory(self, source: Source) -> Path:
         """
-        Returns `source`'s directory under `data/`, named for the member
+        Places `source` under `data/` in a directory named for the member
         in lowercase.
+
+        Args:
+            source: The service, or the stakeholder, whose files land there.
+
+        Returns:
+            That source's directory, whether or not a fetch has created it
+            yet.
         """
         return self.root / source
 
@@ -104,8 +115,11 @@ class Store(BaseModel, extra="forbid"):
     @classmethod
     def repository(cls) -> Path:
         """
-        Returns the clone that `uv sync` installed the package from, read
-        from the install record that PEP 610 defines, which is what makes
-        every directory below resolve the same from any working directory.
+        Finds the clone that `uv sync` installed the package from, reading
+        the install record that PEP 610 defines.
+
+        Returns:
+            The repository root, which is what makes every directory below
+            it resolve the same from any working directory.
         """
         return Path.from_uri(distribution("tidemark").origin.url)

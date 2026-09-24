@@ -43,11 +43,13 @@ def gh(*arguments: str) -> CompletedProcess[str]:
 
 def delete(entry: Entry) -> bool:
     """
-    Deletes one cache entry through `gh cache delete` and returns whether
-    GitHub accepted the request.
+    Deletes one cache entry through `gh cache delete`.
 
     It prints the entry's key and size when GitHub accepts the request, and
     prints a warning with the error `gh` reported when GitHub refuses it.
+
+    Returns:
+        Whether GitHub accepted the request.
     """
     deletion = gh("cache", "delete", str(entry["id"]))
     if deletion.returncode:
@@ -60,17 +62,21 @@ def delete(entry: Entry) -> bool:
 
 def generation(entry: Entry) -> tuple[str, str]:
     """
-    Returns the entry's generation, meaning its `ref`, which names the
-    branch or pull request that saved it, paired with the part of its key
-    before the last `-`, which leaves out the hash at the end. Every version
-    of the same cache shares one generation.
+    Works out which generation `entry` belongs to, where every version of
+    the same cache shares one generation.
+
+    Returns:
+        The entry's `ref`, which names the branch or pull request that
+        saved it, paired with the part of its key before the last `-`,
+        which leaves out the hash at the end.
     """
     return entry["ref"], entry["key"].rpartition("-")[0]
 
 
 def replaced(entries: list[Entry]) -> list[Entry]:
     """
-    Returns every entry that a newer entry of the same generation replaces.
+    Groups the entries by generation and sets aside every one a newer entry
+    of the same generation replaces.
 
     An entry whose key holds no `-` has no hash to remove and belongs to no
     generation, so it is never returned.

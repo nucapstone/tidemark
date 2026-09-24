@@ -7,15 +7,15 @@ is checked against a pandera schema, kept as a Parquet file, and saved to
 that path, and a step returning a record checked against a Pydantic model.
 """
 
-import pandas as pd
-
-from hamilton.function_modifiers import cache, check_output, save_to, source
+from hamilton.function_modifiers import cache, save_to, source
 from hamilton.plugins            import h_pydantic
-from pandera.pandas              import DataFrameModel, Field, dataframe_check
-from pandera.typing              import DataFrame, Series
+from pandera.polars              import DataFrameModel, Field, dataframe_check
+from pandera.typing.polars       import DataFrame
+from polars   import DataFrame as Frame, len as len_
 from pydantic import BaseModel, NonNegativeInt
 
 from tidemark.pipeline.config import PipelineConfig
+from tidemark.pipeline.graph  import checking
 from tidemark.storage.cache   import Source, Store
 
 # The height a sample may carry in meters, wide enough to hold every tide the
@@ -47,7 +47,7 @@ class StageSchema(DataFrameModel):
     once.
     """
 
-    station: Series[str] = Field(
+    station: str = Field(
         description = "The gauge the row belongs to, by the key every stage reads"
     )
 
@@ -68,7 +68,7 @@ class SampleSchema(StageSchema):
     stands in for the table each later analysis step filters.
     """
 
-    height_m: Series[float] = Field(
+    height_m: float = Field(
         description = (
             "The water surface height in meters above the WGS 84 ellipsoid, which "
             "is the surface the SWOT product reports its own heights against"
@@ -83,7 +83,7 @@ class SampleSchema(StageSchema):
         produces an empty frame that every later stage would carry as
         silently as a full one.
         """
-        return not samples.empty
+        return samples.lazyframe.select(len_() > 0)
 
 
 @cache(behavior="disable")
@@ -127,18 +127,18 @@ def samples_path(config: PipelineConfig) -> str:
 
 
 @cache(format="parquet", target_="samples")
-@save_to.parquet(path=source("samples_path"), output_name_="saved_samples")
+@save_to.parquet(file=source("samples_path"), output_name_="saved_samples")
 # `h_pandera.check_output` would read the schema off the return annotation, as
 # the record check above reads its model, but it tests against
 # `pandera.DataFrameModel`, which resolves to the deprecated class rather than
-# the `pandera.pandas` one this schema is built on, so the schema is named here.
-@check_output(importance="fail", schema=SampleSchema.to_schema())
-def samples(granules: list[str]) -> pd.DataFrame:
+# the `pandera.polars` one this schema is built on, so the schema is named here.
+@checking(SampleSchema)
+def samples(granules: list[str]) -> DataFrame:
     """
     Returns one row per granule, standing in for the table of SWOT samples
     inside the search box that each later analysis step filters.
     """
-    return pd.DataFrame(
+    return Frame(
         {
             "height_m" : [float(index) for index in range(len(granules))],
             "station"  : granules

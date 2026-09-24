@@ -557,13 +557,13 @@ def parity() -> Iterator[str]:
             serial([author["name"] for author in project["authors"]])
         ),
         (
-            "gha/summarize.py jinja2 pin ↔ installed jinja2 version",
+            "gha/summarize.py minijinja pin ↔ installed minijinja version",
             extract(
-                message = "the summarize task pins no jinja2 version",
-                pattern = r'jinja2==(\S+?)"',
+                message = "the summarize task pins no minijinja version",
+                pattern = r'minijinja==(\S+?)"',
                 text    = script
             ),
-            version("jinja2")
+            version("minijinja")
         ),
         (
             "docs/package.json @vitest/coverage-v8 ↔ vitest",

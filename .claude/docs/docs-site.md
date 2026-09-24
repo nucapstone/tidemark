@@ -8,6 +8,8 @@ The repository's `docs/` folder is the public-facing site, and the class guidanc
 | `docs/pages/<section>/` | One directory per section the registry in `docs/.vitepress/lib/shared/registries.ts` declares, opening on an `index.md` overview, where the navigation bar and the sidebar both derive from that registry and each sidebar entry reads its label from the page's first heading |
 | `docs/pages/background/network.md` | Why a low-cost gauge's reading is unusable until its sensor's elevation has been surveyed, what that survey achieves, and what a satellite could change, drawn from the published account of Maine's network |
 | `docs/pages/sources/stations.md` | Where each part of the station catalog comes from, which service publishes it, the notices a rebuild reports, and what the table leaves open |
+| `docs/pages/reference/commands.md` | Every `tidemark` subcommand, with its invocation and parameters written by `docs:render` from the docstring each one carries, beside a worked example written by hand |
+| `docs/pages/reference/tasks.md` | Every `mise` task, with its usage, its alias, and the tasks it waits on written by `docs:render` from the frontmatter each one declares, beside a lead-in per task group written by hand |
 | `docs/pages/reference/records.md` | What each service's response carries, one table per record, written by `docs:render` from the record's own attribute docstrings |
 | `docs/pages/reproduce/clone.md` | The path from a clone to a machine ready to fetch, covering the install, the login, where each fetch writes, and the table of `mise doctor project` checks, which `docs:render` writes from the `[doctor.checks]` tables of `.mise/config.toml` |
 | `docs/pages/reproduce/gates.md` | What a change passes before it reaches `main`, meaning the one gate every row reports through, the declarations the audit reads against each other, and the totals each run publishes rather than claims |
@@ -45,6 +47,14 @@ The words the site explains live in `lib/glossary/entries.ts`, one entry per wor
 The pieces those rules share sit in `lib/markdown/tokens.ts`, meaning the pattern that matches a phrase standing on its own, the walk that skips a heading, and the split that rewrites a run of text around each match. A new rule is a short caller of those rather than another traversal.
 
 VitePress keeps one Markdown renderer per process and hands the first one built to every later caller, so the configuration reads through `rendering` in `lib/config/rendering.ts`, which releases the renderer with `disposeMdItInstance` before the site builds its own, both for the page headings the sidebar lists and for the setup page's first code block the front page shows. A test builds one through `tests/common/renderer.ts`, which releases the last one first. A renderer left in place is the one the build then renders every page through, which drops every rule `markdownRules` registers, whereas one released before its read settles stops the dev server, since Shiki finishes highlighting a code block after the render that asks for it, which is why `rendering` awaits the read and a code block renders through `renderAsync`.
+
+### Carrying a Generated Block
+
+A page that carries a table or a list the code writes brackets that span with a pair of HTML comments named for it, so the station table sits between `<!-- tidemark-stations -->` and the same comment carrying a leading slash, the way a closing HTML tag does. Neither GitHub's file view nor the site shows a comment, so a reader meets the block and never the pair around it, and the table above names which page carries which block and what each one is written from.
+
+- The task counts each marker across the whole page and rewrites nothing unless it finds one opening marker followed by one closing marker, so a page whose own prose names a marker, in backticks for instance, is refused rather than split at that mention with the text after it lost
+- A file whose format carries no comment to hold a pair, meaning the palette and the station positions the site reads, is written whole instead, so it takes no markers and a hand edit to it is replaced rather than spliced
+- The sentence beside a block names what the block is written from and ends on the task that rewrites it, following `docs/pages/reproduce/clone.md`, whereas the task's own flags and the pull-request gate stay in `.github/CONTRIBUTING.md`, since a reader of the site runs neither
 
 ### Placing a Drawing
 

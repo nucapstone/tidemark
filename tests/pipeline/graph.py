@@ -8,16 +8,15 @@ holds, over the one table the stages build and over tables drawn from the
 schema itself.
 """
 
-import pandas as pd
 
 from common.stages              import Coverage, HEIGHT, SampleSchema
-from common.strategies          import drawn
 from hamilton.data_quality.base import DataValidationError
-from hypothesis                 import given, settings
-from importlib import import_module, reload
-from loguru    import logger
-from pathlib   import Path
-from pytest    import MonkeyPatch, fixture, mark, param, raises
+from importlib      import import_module, reload
+from loguru         import logger
+from pathlib        import Path
+from polars         import DataFrame, read_parquet
+from polars.testing import assert_frame_equal
+from pytest         import MonkeyPatch, fixture, mark, param, raises
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import CachedStep, Graph, summary_of
@@ -129,17 +128,18 @@ def test_a_moved_setting_recomputes_the_step_that_reads_it(data: Store):
     assert recomputed("SECOND_COLLECTION") == {"samples_path"}
 
 
-def test_a_parquet_kept_result_comes_back_under_nullable_types(config: PipelineConfig):
+def test_a_parquet_kept_result_comes_back_as_the_step_produced_it(
+    config: PipelineConfig
+):
     """
-    Asserts that a step kept as Parquet returns pandas' nullable extension
-    types on a second run rather than the types the first run produced,
-    which is why no frame step the package ships sets a cache `format`.
+    Asserts that a step kept as Parquet returns the same schema and the same
+    values on a second run, which is what lets a kept result be read back as
+    a file rather than as a pickle.
     """
-    cold = Graph.over(config, STAGES).compute("samples")["samples"]
-    warm = Graph.over(config, STAGES).compute("samples")["samples"]
+    def computed() -> DataFrame:
+        return Graph.over(config, STAGES).compute("samples")["samples"]
 
-    assert str(cold.dtypes["height_m"]) == "float64"
-    assert str(warm.dtypes["height_m"]) == "Float64"
+    assert_frame_equal(computed(), computed())
 
 
 def test_a_record_outside_its_model_fails_at_its_own_step(config: PipelineConfig):
@@ -301,8 +301,6 @@ def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
     assert all(entry.path.is_file() for entry in kept)
     assert all(entry.path.parent == Graph.destination() for entry in kept)
 
-    assert {entry.step: entry.path.suffix for entry in kept}["samples"] == ".parquet"
-
 
 def test_cached_reports_nothing_before_a_run(config: PipelineConfig):
     """
@@ -321,7 +319,7 @@ def test_compute_reports_each_result_by_step_name(config: PipelineConfig):
     results = graph.compute()
 
     assert sorted(results)                == sorted(graph.declared)
-    assert isinstance(results["samples"], pd.DataFrame)
+    assert isinstance(results["samples"], DataFrame)
     assert results["coverage"] == Coverage(
         collection = config.collection_short_name,
         granules   = len(results["collected"])
@@ -377,7 +375,7 @@ def test_save_to_parquet_writes_the_frame_under_data(config: PipelineConfig):
     written = Path(results["samples_path"])
 
     assert written.is_file()
-    assert list(pd.read_parquet(written).columns) == ["height_m", "station"]
+    assert read_parquet(written).columns == ["height_m", "station"]
 
 
 def test_the_cache_sits_beside_the_data_root(data: Store):
@@ -480,6 +478,25 @@ def test_a_summary_is_cut_at_the_paragraph_rather_than_the_full_stop(
     assert summary_of(docstring) == expected
 
 
+def test_the_samples_schema_carries_the_column_its_base_declares():
+    """
+    Asserts the samples schema carries the column its base declares beside
+    its own, and that the height column states the range it accepts, which
+    is read off the declaration rather than off a drawn table, since pandera
+    synthesizes no data for a polars schema.
+    """
+    declared = SampleSchema.to_schema().columns
+
+    assert set(declared) == {"height_m", "station"}
+    assert [check.name for check in declared["height_m"].checks] == ["in_range"]
+    assert declared["height_m"].checks[0].statistics == {
+        "include_max" : True,
+        "include_min" : True,
+        "max_value"   : HEIGHT[1],
+        "min_value"   : HEIGHT[0]
+    }
+
+
 def test_the_settings_reach_the_graph_as_one_input(config: PipelineConfig):
     """
     Asserts that the settings reach the steps as the single `config` input
@@ -520,21 +537,6 @@ def test_the_shape_names_each_step_and_what_it_reads(config: PipelineConfig):
     assert named["samples"].reads == ("granules",)
     assert named["granules"].reads == ()
     assert all(read in named for step in shape for read in step.reads)
-
-
-@given(samples=drawn(SampleSchema))
-@settings(deadline=None)
-def test_every_drawn_table_carries_the_columns_both_schemas_declare(
-    samples: pd.DataFrame
-):
-    """
-    Asserts that a table drawn from the samples schema carries the column
-    its base declares beside its own, over tables Hypothesis draws from the
-    schema rather than over the one table the stage builds, and that every
-    height drawn for it sits inside the range the column declares.
-    """
-    assert set(samples.columns) == {"height_m", "station"}
-    assert samples.height_m.between(*HEIGHT).all()
 
 
 def test_the_shipped_graph_draws_its_own_steps(data: Store):

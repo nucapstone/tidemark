@@ -23,11 +23,11 @@ The Quickstart in `.github/README.md` covers installing mise, the pinned interpr
 | **Convention** | **Rule** |
 |---|---|
 | Diagnostics | `mise doctor project` runs the checks that `.mise/config.toml` declares under `[doctor.checks]`, which the table on the site's [From a Fresh Clone](https://tidemark.fyi/reproduce/clone) page lists. A stage that later needs something else from the machine, such as the geoid grid the datum transform will read, adds its own check under `[doctor.checks]` in the same pull request as the code that reads it, with a `description` saying what the check confirms and a `hint` naming what fixes a failure, and `mise run docs:render` writes both into that table. No workflow runs these checks, because a runner holds no NASA Earthdata login, and a check that reaches a live service would fail a pull request whenever that service is down |
-| Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so every cache sits under that one directory, covering `.cache/pytest`, `.cache/coverage`, `.cache/prose`, `.cache/pycache`, `.cache/hypothesis`, and `.cache/ledger` for the package, and `.cache/bun`, `.cache/vitepress`, and `.cache/vitest` for the site |
+| Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so every cache sits under that one directory, covering `.cache/pytest`, `.cache/coverage`, `.cache/prose`, `.cache/pycache`, `.cache/hamilton`, `.cache/hypothesis`, `.cache/node`, and `.cache/ledger` for the package, and `.cache/bun`, `.cache/vitepress`, and `.cache/vitest` for the site |
 | Environment | Every command runs through its mise task or `mise x --`, which applies the `[env]` block, so `uv` builds `.venv` from `uv.lock` on the interpreter mise pins |
 | Data | Nothing under `data/` is committed and no credential enters the repository, with the site's [From a Fresh Clone](https://tidemark.fyi/reproduce/clone#the-data-directory) page naming each source's directory and what `mise run data:clean` removes |
 | Agent tooling | `.claude/` is tracked, so a clone carries the project instructions, the skills, and the hook modules that check each editing tool call. A plain clone provisions nothing further for them, in that `uv sync` installs the parsing libraries they read as part of the dev group, `[tool.pytest].pythonpath` reaches them without an install, and `mise test` and `mise check` cover them beside the rest of the tree. A bare clone takes one step more, `mise run workspace:link`, per `.claude/docs/git-workflow.md` → Setting Up the Bare Clone, which links a worktree's `hooks`, `settings.json`, and `skills` into the directory holding every worktree so a session started there reads them, and the `workspace` check reports when nothing is linked there or when the worktree it named is gone |
-| Tasks | `mise tasks` lists every task, `mise test`, `mise coverage`, and `mise format` pass further arguments to the tool they wrap (*`mise test tests/storage/cache.py -k prepare`, `mise format -- --diff`*), and `mise ci` runs every check a pull request runs |
+| Tasks | `mise tasks` lists every task a reader runs, `mise test`, `mise coverage`, and `mise format` pass further arguments to the tool they wrap (*`mise test tests/storage/cache.py -k prepare`, `mise format -- --diff`*), and `mise ci` runs every check a pull request runs |
 
 ---
 
@@ -154,7 +154,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests |
-| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the task tree, the flags that hold every install to its lockfile, and every table and file `docs:render` writes from the declaration it mirrors, each check named in the audit task's own report |
+| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the task tree, the flags that hold every install to its lockfile, and every block `docs:render` writes from the declaration it mirrors, each check named in the audit task's own report |
 | `🪻 Prose` | `mise check` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml` |
 | `🪚 Build` | `mise build` | VitePress renders every page under `docs/`, failing on a link between pages that leads nowhere |
@@ -254,8 +254,8 @@ A change carries its tests in the same pull request as the code, and a figure a 
 - Every module and function opens with a multi-line docstring whose first sentence opens on the verb of the operation, and a `#` comment lands only where a line makes a non-default choice.
 - The only `__init__.py` is `src/tidemark/cli/__init__.py`, which has to be a package at import time so it can hold the app the entry point names, and every other directory becomes a package the moment its first module lands, because `src/tidemark` is a namespace package.
 - A function takes type hints on its signature, with built-in generics (*`list[int]`, `dict[str, float]`*) over the `typing` equivalents.
-- pandas and numpy are vectorized rather than iterated, assignment goes through `.loc`, and randomness takes an explicit seed through `numpy.random.default_rng`.
-- A hand-rolled loop, transform, or metric is checked against what pandas, numpy, xarray, and pyproj already expose before it lands.
+- polars and numpy are expressed over whole columns rather than walked a row at a time, a column is rewritten through `with_columns`, and randomness takes an explicit seed through `numpy.random.default_rng`.
+- A hand-rolled loop, transform, or metric is checked against what polars, numpy, xarray, and pyproj already expose before it lands.
 - A setting the analysis depends on (*the distance from a gauge a measurement has to fall within, the quality a measurement has to meet, the height reference both readings are converted to*) is written once as a field of `PipelineConfig` in `src/tidemark/pipeline/config.py`, with a default and a docstring naming where that default comes from, rather than as a number typed inside an analysis step. It can then be changed for a single run with the flag cyclopts renders for that field, such as `--radius-m`, or for every run with a `[tool.tidemark]` table.
 - No notebook enters the repository, so prototyping happens in a scratch file that is never committed and the answer lands as a function under `src/tidemark/`.
 - Nothing under `data/` and no credential enters the repository.
@@ -301,6 +301,7 @@ A study is added to `docs/references.bib` only after someone on the team has rea
 | **Rule** | **Shape** |
 |---|---|
 | Registration | A typed function the app registers by calling the decorator as a function (*`app.command(catalog)`*), whose docstring is its help text, so a subcommand module carries no decorator and stays importable on its own |
-| Name | One verb, then a noun (*`tidemark fetch swot`, `tidemark match passes`*) |
+| Name | A single lowercase verb naming the operation (*`tidemark catalog`, `tidemark run`*), taking a noun argument where the verb has one (*`tidemark run targets`*) |
 | Parameters | Typed, with defaults, so the help lists each one with its type and the tokens it accepts |
 | Help | `--help` on the app and on every subcommand, and `--version` from the package metadata |
+| Reference | [The Command Line](../docs/pages/reference/commands.md) carries a section per subcommand rendered from that docstring, which `mise run docs:render` brings forward and the `🦈 Audit` row gates against drift |

@@ -55,7 +55,7 @@ Each source's files go into a directory of their own under `data/`, which git ig
 
 ## ⛵ Development
 
-`mise tasks` lists every task, and `mise ci` runs on your machine every check GitHub Actions runs on a pull request. The table below names the tasks used most often.
+`mise tasks` lists every task a reader runs, and `mise ci` runs on your machine every check GitHub Actions runs on a pull request. The table below names the tasks used most often.
 
 | **Command** | **What It Does** |
 |---|---|
@@ -67,7 +67,8 @@ Each source's files go into a directory of their own under `data/`, which git ig
 | `mise build` | *Renders the site exactly as the deployment serves it* |
 | `mise audit` | *Reports every place two files state one value differently, and every install a task runs without its lockfile* |
 
-`mise check`, `mise coverage`, `mise build`, and `mise audit` are also checks GitHub Actions runs on a pull request, so a pull request fails on the same command that fails locally. [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release, and it lists every check a pull request runs.
+`mise check`, `mise coverage`, `mise build`, and `mise audit` are also checks GitHub Actions runs on a pull request, so a pull request fails on the same command that fails locally. [The Task Reference](https://tidemark.fyi/reference/tasks) names every task beside the aliases above, and [The Command Line](https://tidemark.fyi/reference/commands) names each `tidemark` subcommand and what its parameters accept. [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release, and it lists every check a pull request runs.
+
 
 ---
 
@@ -81,7 +82,7 @@ Each section of the [site](https://tidemark.fyi/) opens on a page summarizing wh
 | [Sources](https://tidemark.fyi/sources/) | *Which service publishes each input, and what that service leaves unanswered* |
 | [Related Work](https://tidemark.fyi/related-work/) | *How other teams measured and worked around each place an error enters the comparison* |
 | [Methods](https://tidemark.fyi/methods/) | *How the comparison is computed, and why each part of it is built the way it is* |
-| [Reference](https://tidemark.fyi/reference/) | *What each service's response carries, field by field* |
+| [Reference](https://tidemark.fyi/reference/) | *Every subcommand, every task, and what each service's response carries* |
 | [Reproduce](https://tidemark.fyi/reproduce/) | *The path from an empty directory to a machine ready to fetch the data* |
 
 ---

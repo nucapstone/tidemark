@@ -157,10 +157,10 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         param(
             "parity",
             ".mise/tasks/gha/summarize.py",
-            r'jinja2==\S+?"',
-            'jinja2==3.0.0"',
-            "jinja2 pin",
-            id = "parity-jinja-pin"
+            r'minijinja==\S+?"',
+            'minijinja==3.0.0"',
+            "minijinja pin",
+            id = "parity-minijinja-pin"
         ),
         param(
             "parity",
