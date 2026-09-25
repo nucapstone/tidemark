@@ -128,7 +128,7 @@ The `site:` group builds, serves, and checks the VitePress site under `docs/`, c
 
 ### Workspace
 
-The `workspace:` group reaches the directory that holds every worktree, which is not itself a checkout. Its task links the pieces of this checkout's `.claude/` a session reads into that directory, so a session started there reads the same configuration a session inside a worktree reads.
+The `workspace:` group reaches the directory that holds every worktree, which is not itself a checkout. Its task links what a session reads from this checkout's `.claude/` into that directory, so a session started there reads the same configuration as one inside a worktree.
 
 <!-- tidemark-tasks-workspace -->
 
