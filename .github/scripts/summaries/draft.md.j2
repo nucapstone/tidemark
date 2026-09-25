@@ -7,7 +7,7 @@
 {% elif cut.state == "refreshed" -%}
 {{ check_mark }} Refreshed the {{ release }} draft.
 {% elif cut.state == "denied" -%}
-{{ check_mark }} {{ release }} is already published, so bump `[project].version` in `pyproject.toml` to ship a new release.
+{{ check_mark }} {{ release }} is already published, so run `mise bump` to move `[project].version` in `pyproject.toml` to the next release.
 {% else -%}
 {{ check_mark }} The job that cuts the draft failed at {{ commit_link }}.
 {% endif %}

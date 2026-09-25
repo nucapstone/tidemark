@@ -12,7 +12,7 @@
 | Branch | `N/two-or-three-terms`, cut from `main` | The commits |
 | Pull request | `[N] Title`, mirroring the issue's labels, assignee, and milestone | The review, gated by `🌊 CI` |
 | Squash merge | `main` | One commit per pull request |
-| Release | `release/<version>`, once a week | The drafted notes and the tag |
+| Release | GitHub Releases, drafted when the week's version bump merges and published once a week | The notes and the tag |
 
 ---
 
@@ -35,7 +35,7 @@ The Quickstart in `.github/README.md` covers installing mise, the pinned interpr
 
 Filing a new one in the browser starts from a template, where `Issue spec` opens on the problem and the change it needs and `Bug` arrives already carrying the bug label.
 
-1. Take an issue from the open milestone and assign yourself. One milestone is open at a time, named for the minor line the week's release opens (*`0.2` for the `0.2.0` release and any patch on it*).
+1. Take an issue from the open milestone and assign yourself. One milestone is open at a time, named for the minor line the week's release opens (*`0.2` for the `0.2.0` release*) and due on the Thursday that release ships.
 2. Confirm the issue carries at least one label from the registry below, since the release notes sort by them.
 3. Cut a branch from an up-to-date `main` named `N/two-or-three-terms` (*`12/gauge-catalog`, `31/swot-pass-finder`*).
 4. Build and commit on that branch, and open the pull request when `mise ci` is green.
@@ -192,24 +192,28 @@ The dev server reads the pages under `docs/pages/` directly, so a page shows its
 
 ## 🌕 Releasing Every Week
 
-A release ships once a week ahead of the Thursday class and carries whatever merged since the last one. The version lives in `pyproject.toml` alone, and a week's release takes the next minor (*`0.1.0`, then `0.2.0`*) whereas a fix shipped mid-week takes a patch.
+A release ships once a week ahead of the Thursday class and carries whatever merged since the last one. The version lives in `pyproject.toml`, and `mise bump` moves it to the next minor release (*`0.1.0`, then `0.2.0`*) at the start of each week. That change merges before any other, so the draft for the week's release exists before the first of the week's changes lands, and its notes list each pull request as it merges.
 
-1. Cut `release/<version>` from an up-to-date `main`, with no `v` prefix (*`release/0.2.0`*).
-2. Bump `[project].version` in `pyproject.toml` to `<version>`.
-3. Run `mise relock`, so `uv.lock` records the new version, and then `mise ci`.
-4. Commit the bump as `chore(build): bump version to <version>` and open `[N] Finalize <version> release` with the `⛵ tooling` label, `N` being the issue that tracks the release.
-5. Squash-merge the pull request. Every merge to `main` fires the `🌊 Draft` workflow, which creates the draft for the version in `pyproject.toml` when no release carries that version. When a draft already carries it, the workflow rewrites that draft's notes so the list covers every pull request merged since the last published release, and when the version is already published, it fails the run and names the version bump as the fix. The notes are grouped by the categories in `.github/release.yml`, and the draft records `main` as the place its tag will be written, so publishing writes the tag at whatever `main` holds at that moment.
-6. Open the draft, write two or three sentences of context above the generated list naming what the week delivered, and publish it. Anything written above that list stays in place after a later merge, because the `🌊 Draft` run that merge fires replaces only the list beneath it. Publishing lands the bare-semver tag (*`0.2.0`*), which the tag ruleset then keeps from moving or being deleted.
-7. Close the milestone and open the next one, named for the next minor line, with a description that opens on one line saying what the release is and then carries a `### 🌊 Tidings` header over one sentence per issue it holds, each opening on the deliverable and ending on what the rest of the project gets from it.
-8. Present the release in class from its notes.
+1. Take the bump issue from the open milestone, titled for the version it moves to, and create its branch the same way as for any other issue (*`63/version-bump`*).
+2. Run `mise bump`, then `mise ci`. `mise bump` changes three files:
+   - `pyproject.toml`, where `[project].version` moves to the next minor release
+   - `uv.lock`, which records the same version
+   - `CITATION.cff`, which takes the same version and, as the date the release ships, the due date of the open milestone named for that release (*`0.3` for `0.3.0`*)
+
+   When no open milestone of that name has a due date, `mise bump` changes no file and names the milestone it looked for.
+3. Commit the bump as `chore(build): bump version to <version>`, open the pull request under the issue's title with the `⛵ tooling` label, and squash-merge it ahead of every other pull request that week. Every merge to `main` fires the `🌊 Draft` workflow, which creates the draft for the version in `pyproject.toml` when no release carries that version. When a draft already carries it, the workflow rewrites that draft's notes so the list covers every pull request merged since the last published release, and when the version is already published, it fails the run and names the version bump as the fix. The notes are grouped by the categories in `.github/release.yml`, and the draft records `main` as the place its tag will be written, so publishing writes the tag at whatever `main` holds at that moment.
+4. On release day, open the draft, write two or three sentences of context above the generated list naming what the week delivered, and publish it. Anything written above that list stays in place after a later merge, because the `🌊 Draft` run that merge fires replaces only the list beneath it. Publishing lands the bare-semver tag (*`0.2.0`*), which the tag ruleset then keeps from moving or being deleted.
+5. Close the milestone and open the next one, named for the next minor line and due on the following Thursday, with a description that opens on one line saying what the release is and then carries a `### 🌊 Tidings` header over a few bullets naming the major changes a reader would notice, each opening on the deliverable and ending on what the rest of the project gets from it.
+
+A fix merged mid-week ships in that week's release, because the version on `main` already names that release from the moment the bump merges.
 
 | **Item** | **Convention** |
 |---|---|
-| Branch | `release/<version>` |
+| Bump | `mise bump`, merged ahead of every other pull request that week |
 | Version | Bare semver in `[project].version`, with no `v` prefix and no pre-release suffix |
-| Pull request | `[N] Finalize <version> release`, labeled `⛵ tooling` |
+| Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
 | Tag | Landed by publishing the draft, never pushed by hand |
-| Milestone | Named for the minor line (*`0.2`*), one open at a time |
+| Milestone | Named for the minor line (*`0.2`*), one open at a time, due on the Thursday its release ships |
 
 ---
 

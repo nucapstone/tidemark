@@ -90,13 +90,14 @@ The `py:` group is the inner loop, covering the test suite, the suite under cove
 
 ### Repository
 
-The `repo:` group holds the gates and the coverage total. `repo:audit` checks the invariants no other gate covers, `repo:ci` runs the full local sweep that mirrors what GitHub Actions runs on a pull request, and `repo:total` pools both suites' coverage into the whole number the README badge reads.
+The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release. `repo:audit` checks the invariants no other gate covers, `repo:ci` runs the full local sweep that mirrors what GitHub Actions runs on a pull request, and `repo:total` pools both suites' coverage into the whole number the README badge reads. `repo:bump` moves the version in `pyproject.toml` to the next minor release (*`0.2.0` to `0.3.0`*) and writes the same version into `uv.lock` and `CITATION.cff`. The citation also records the date that release ships, which the task reads from the due date of the release's milestone on GitHub (*`0.3` for `0.3.0`*), so until that milestone has a due date the task changes no file.
 
 <!-- tidemark-tasks-repo -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise audit` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
+| `mise bump` | `repo:bump` | *Move the version to the next minor release wherever it is written* |
 | `mise ci` | `repo:ci` | *Run the full local CI sweep* |
 | `mise total` | `repo:total` | *Print the pooled coverage total the README badge reads* |
 
