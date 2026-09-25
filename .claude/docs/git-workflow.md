@@ -9,7 +9,6 @@ The recipes below are the executable procedure for the bare-clone-and-worktrees 
 | `.bare/` | The bare clone, the source of truth, so no worktree is permanent |
 | `worktrees/main/` | A worktree on `main`, materialized only when wanted, via `git -C .bare worktree add ../worktrees/main main` |
 | `worktrees/<issue>-<slug>/` | One worktree per issue branch `<issue>/<slug>`, dash-separated where the branch is slash-separated |
-| `worktrees/release-<version>/` | The worktree for the branch `release/<version>`, the dots preserved |
 | `.claude/` | The `hooks`, `settings.json`, and `skills` of one worktree, linked here by `mise run workspace:link` so a session started at this level reads them |
 
 The parent `tidemark/` directory is not itself a git repository. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute, so the clone and every build directory stay out of iCloud sync and a new worktree inherits the exclusion from its parent with no per-worktree step, whereas the parent-level `docs/` syncs because nothing in it is on GitHub. `.claude/` is tracked in the repository, so every worktree checks out its own copy and a session launched there reads the settings, hooks, and skills from that checkout. A session launched at the parent reads them through the `.claude/` that `mise run workspace:link` links into it from one worktree, and `.claude/hooks/hook.sh` then resolves each payload against the checkout its `cwd` sits in.
@@ -48,7 +47,7 @@ GitHub holds every published artifact, so no local copy of one is kept, because 
 The rules governing every draft that passes through disk:
 
 - A spec is written against `.claude/docs/spec-writing.md`, above all its cap on lead length
-- Every release-shipping PR sweeps `docs/unfiled/` before merge, filing the folder whose milestone opens next, moving any spec that slipped into the following folder, and discarding what no longer applies, so the cycle never closes with stale planning artifacts
+- Every version bump's PR sweeps `docs/unfiled/` before merge, filing the folder named for the milestone its release belongs to, moving any spec that slipped into the following folder, and discarding what no longer applies, so each week starts without stale planning artifacts
 - A PR body is drafted in the conversation against `.claude/docs/pr-template.md`, linted through `mise run drafts:lint`, and reviewed by the user there before any of it reaches GitHub
 - A PR body publishes through a scratch file and `gh pr create --body-file` rather than an inline HEREDOC, because every body opens its sections with `###` anchors and the hard rule in `CLAUDE.md` forbids a `#`-prefixed line after a newline inside any tool parameter. The scratch file lives outside the worktree, so no stray draft can be committed
 - A body amended after follow-up commits takes the same path, drafted and presented in the conversation, linted, and only then pushed with `gh pr edit --body-file`, because the conversation is the only review surface a published body has
@@ -85,20 +84,9 @@ Before the recipe runs, confirm on GitHub that the issue carries an assignee and
    mise x -- uv sync
    ```
 
-### Release-Shipping Worktree
-
-The same steps run with `release/<version>` as the branch and `release-<version>` as the directory, against the filed finalize issue, because `gh issue develop --name <anything>` links the branch whatever the slug's shape:
-
-```bash
-cd ~/Documents/Projects/tidemark/.bare && gh issue develop <N> --name release/0.2.0 --base main --repo nucapstone/tidemark
-gh issue develop --list <N> --repo nucapstone/tidemark
-git -C ~/Documents/Projects/tidemark/.bare fetch origin
-git -C ~/Documents/Projects/tidemark/.bare worktree add -b release/0.2.0 ../worktrees/release-0.2.0 origin/release/0.2.0
-```
-
 ## Removing a Worktree
 
-Removal runs through `/cleanup <issue>` at `.claude/skills/cleanup/`, which resolves the worktree and branch from an issue number or release version, verifies the PR merged and the worktree is clean, and only then runs the two commands below. Reach for the skill rather than the raw commands, because the merge-verification and clean-worktree gates are what make the force `branch -D` safe.
+Removal runs through `/cleanup <issue>` at `.claude/skills/cleanup/`, which resolves the worktree and branch from an issue number, verifies the PR merged and the worktree is clean, and only then runs the two commands below. Reach for the skill rather than the raw commands, because the merge-verification and clean-worktree gates are what make the force `branch -D` safe.
 
 ```bash
 git -C ~/Documents/Projects/tidemark/.bare worktree remove ../worktrees/12-gauge-catalog
