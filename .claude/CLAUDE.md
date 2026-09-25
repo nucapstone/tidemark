@@ -33,7 +33,7 @@ The README, the site under the repository's `docs/`, and every issue and PR body
 
 ## Hard Rules
 
-**Never commit without explicit user approval.** The user reviews all work before it lands in git. Build, edit, test, run, and show diffs freely. Offer to commit when a logical unit of work is complete, then wait for approval.
+**Never commit without explicit user approval.** The user reviews all work before it lands in git. Build, edit, test, run, and show diffs freely. Offer to commit when a logical unit of work is complete, then wait for approval. The one exception is `/build --no-user`, which commits locally without asking once every pass is complete, per Agent Authorization below.
 
 **Nothing reaches GitHub without approval.** Every push, PR creation, PR edit, merge, comment, label, release, ruleset, milestone, and `gh api` mutation waits for an explicit go-ahead, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
 
@@ -118,7 +118,7 @@ The rules differ by audience rather than by topic, and `.claude/docs/writing-sty
 
 | **Audience** | **Covers** | **Takes** |
 |---|---|---|
-| Published prose | The README, the site pages, issue specs and their comments, PR bodies, release notes, commit messages, docstrings, skill files, the hook advisories in `.claude/hooks/advice.toml` | *The full conventions* |
+| Published prose | The README, the site pages, issue specs and their comments, PR bodies, release notes, commit messages, docstrings, skill and agent files, the hook advisories in `.claude/hooks/advice.toml` | *The full conventions* |
 | Conversation with the user | A findings list, a pass report, a status summary, the answer to a direct question | *The narrower set at `.claude/docs/writing-style.md` → Talking to the User* |
 
 The rules that bind both audiences are the anthropomorphism ban, the made-up-verb and compressed-shorthand ban, the *"footgun"* ban, American spelling, and the engineer-speech test gating them, because each is about precision rather than register. Never shorten a published artifact because a conversation runs short. The voice every page shares is precise, connective, and accessible, in that a sentence opens on its subject and the literal verb of the operation, carries one connective, and ends on the effect, per `.claude/docs/writing-style.md` → The Voice.
@@ -240,13 +240,14 @@ PR titles and the squashed commits they collapse into stay free of the 🌊 mark
 
 The rules below supersede the autonomy granted by auto mode, and both are absolute:
 
-1. **Never commit locally without approval.** Agents must never run `git commit` for the `tidemark` project without the user's explicit go-ahead. Draft the commit message, prepare the plan, and then wait. Staging files with `git add` is itself overreach, so do not stage until told.
+1. **Never commit locally without approval.** Agents must never run `git commit` for the `tidemark` project without the user's explicit go-ahead. Draft the commit message, prepare the plan, and then wait. Staging files with `git add` is itself overreach, so do not stage until told. The one exception is a run the user starts as `/build --no-user`. There, `/commit` stages and commits locally without its modal once every pass the build runs before the commit is complete, and again for each revision the `graybeard` reviews produce, while a push and every other write to GitHub still wait for the approval rule 2 names.
 2. **Nothing reaches GitHub without approval.** Agents must never push, merge, or modify any GitHub resource (*issues, pull requests, review comments, releases, labels, rulesets, milestones, branches, or any other server-side object*) without explicit approval. This covers `git push`, `gh pr merge`, `gh issue create/edit/close/comment`, `gh pr create/edit/close/comment`, `gh release create`, `gh label create`, and any `gh api` call that modifies server-side state, so `mise run gha:labels` and `mise run gha:rulesets` wait for the same approval as any other mutation.
 
 | **Operation** | **Waits for Approval** |
 |---|---|
 | `git commit`, `git add`, `git push`, `gh pr create`, `gh pr merge`, every `gh` mutation, `mise run gha:labels`, `mise run gha:rulesets` | Yes |
 | `reset --hard`, `checkout .`, `branch -D` against a shared branch | Yes |
+| `git add` and `git commit` inside a `/build --no-user` run, once every pass is complete | No |
 | Editing files, running tests, `uv sync`, `mise ci`, creating worktrees, fetching refs | No |
 
 Pushes batch, so approved work accumulates in local commits and reaches the branch as one push per completed body of work, never one push per small commit, because every push to an open PR re-runs the full check suite. An approval of a change is not an approval to push it, so the push waits for its batch or for an explicit go-ahead.
@@ -259,6 +260,7 @@ Every gate that waits on the user, covering a staged commit plan, a publish reci
 - The lead option is the approval itself (*Approve all, Run the commit, Push and open the PR*), a genuine fork earns its own option, and **Stop here** or **Apply none** fills the two-option minimum
 - A partial or redirecting reply (*"All but #3", "More bullets than that"*) arrives through the modal's auto *"Other"* option
 - A typed reply that arrives instead of a selection is honored as the selection it names, whereas after a reply that only comments on the message's shape, the message is redrafted and presented again
+- Under `/build --no-user` the message still goes out first, and the build then takes the lead option itself with no modal, recording in its log each choice it made between two options, per `/build` → Mode Selection → Unattended Mode, whereas the publish recipe of `/deliver` keeps its modal
 
 ---
 
@@ -269,8 +271,8 @@ The project uses a **bare clone + worktrees** structure. The parent `tidemark/` 
 ```
 tidemark/
 ├── .bare/                        The bare clone, the source of truth for every worktree
-├── .claude/                      hooks, settings.json, and skills, each a link into the
-│                                 worktree workspace:link last ran in
+├── .claude/                      agents, hooks, settings.json, and skills, each a link into
+│                                 the worktree workspace:link last ran in
 ├── docs/
 │   ├── unfiled/                  Issue specs awaiting one last review, one folder per milestone
 │   │   └── <milestone>/          0.1/, 0.2/, and so on, named for the milestone each spec is planned for
@@ -284,7 +286,7 @@ tidemark/
 
 No two `docs/` trees collide, in that `.claude/docs/` holds the agent references this file routes to, the parent-level `docs/` holds local material that is untracked and never cited from a GitHub-facing asset, and the repository's `docs/` is the tracked site written for GitHub Pages. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute so the clone and every build directory stay out of iCloud sync, and every future worktree inherits the exclusion from its parent, whereas the parent-level `docs/` syncs for cross-device backup because nothing in it is on GitHub.
 
-Claude Code reads settings, hooks, and skills only from the directory a session starts in, and `.claude/` is tracked at the repository root, so a session launched in a worktree reads that worktree's own checkout of them. A session launched at the parent level reads them through the `.claude/` that `mise run workspace:link` puts there, whose `hooks`, `settings.json`, and `skills` each link into the checkout of the worktree the task ran in. That entry carries no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it, which would lay the linked worktree's instructions over the branch each of those sessions is editing. The tracked `!.claude/` line in `.gitignore` states that the directory belongs to the repository, which overrides the `/.claude` line an older clone still carries in `.bare/info/exclude` for the worktrees whose link predates this layout.
+Claude Code reads settings, hooks, skills, and agents only from the directory a session starts in, and `.claude/` is tracked at the repository root, so a session launched in a worktree reads that worktree's own checkout of them. A session launched at the parent level reads them through the `.claude/` that `mise run workspace:link` puts there, whose `agents`, `hooks`, `settings.json`, and `skills` each link into the checkout of the worktree the task ran in. That entry carries no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it, which would lay the linked worktree's instructions over the branch each of those sessions is editing. The tracked `!.claude/` line in `.gitignore` states that the directory belongs to the repository, which overrides the `/.claude` line an older clone still carries in `.bare/info/exclude` for the worktrees whose link predates this layout.
 
 ### The Paths Claude Code Reads
 
@@ -295,6 +297,7 @@ Claude Code reads some paths under `.claude/` on its own and ignores the rest, s
 | `CLAUDE.md` | Loads into every session as the project instructions, this being one of the two supported project locations alongside a `CLAUDE.md` at the repository root |
 | `docs/` | Nothing on its own, in that a file here loads when `CLAUDE.md` imports it or when an agent opens the one the routing table names |
 | `skills/` | Lists each skill by name and loads a skill's body when it is invoked, where frontmatter carrying `disable-model-invocation: true` restricts it to a typed slash command |
+| `agents/` | Offers each subagent a file there defines to the `Agent` tool by name, with the model, the effort, and the tools that file's frontmatter pins, and watches only an `agents` directory that already existed when the session started |
 | `settings.json` | Wires every hook event to the script that reaches the hooks package |
 | `hooks/` | Runs as the command `settings.json` names rather than being read as instructions |
 
@@ -337,6 +340,8 @@ Each worktree is the repository:
 ├── .claude/
 │   ├── CLAUDE.md                 You are here, loaded into every session as the project
 │   │                             instructions
+│   ├── agents/                   graybeard.md, the reviewer /build --no-user launches on its
+│   │                             commit
 │   ├── settings.json             The hook wiring, one call to hooks/hook.sh per hook event
 │   ├── docs/                     The reference files this file routes to
 │   ├── drafts/                   rules.py, the marks and words every published sentence is held to,
@@ -355,10 +360,10 @@ Each worktree is the repository:
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (browse · catalog · clean · login), docs/ (render),
 │                                 gha/ (cut · labels · prune · rulesets · summarize), lock/
-│                                 (check · sync), py/ (check · coverage · format · test ·
-│                                 total), repo/ (audit · ci), site/ (build · coverage · cruft ·
-│                                 dev · figures · install · links · lint · served · test ·
-│                                 typecheck)
+│                                 (check · sync), py/ (check · collect · coverage · format ·
+│                                 test · total), repo/ (audit · ci), site/ (build · coverage ·
+│                                 cruft · dev · figures · install · links · lint · served ·
+│                                 test · typecheck)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -470,6 +475,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | `mise audit` | `repo:audit` | Pin parity, the label registry, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task invokes, locked against `uv.lock` or read from a script's inline metadata |
 | `mise check` | `py:check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
 | `mise ci` | `repo:ci` | Every check a pull request runs, depending on `lock:check`, `py:check`, `py:coverage`, `repo:audit`, and the site's `site:build`, `site:coverage`, `site:cruft`, `site:links`, `site:lint`, `site:served`, and `site:typecheck` |
+| `mise collect` | `py:collect` | Prints the name of every test the suite collects in sorted order, a list the build records before each pass and compares against afterward, forwarding any further arguments to `pytest` |
 | `mise coverage` | `py:coverage` | The suite under coverage, failing below the 95% `fail_under` target and forwarding any further arguments |
 | `mise format` | `py:format` | `prose format` over the paths `py:check` reads, forwarding flags such as `--diff` |
 | `mise lockfile` | `lock:check` | Verifies `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests, and always runs because it declares no `sources` |
@@ -496,7 +502,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, each run by the runner's own `python3`, and the step summary, rendered through `uv run --exact --locked --script` against `summarize.py.lock` from the templates under `.github/scripts/summaries/` |
 | | `gha:labels`, `gha:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |
-| | `workspace:link` | Links this checkout's `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them, and stops with a message when the checkout it runs in sits in no `worktrees` directory or a real directory already sits where a link belongs |
+| | `workspace:link` | Links this checkout's `agents`, `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them, and stops with a message when the checkout it runs in sits in no `worktrees` directory or a real directory already sits where a link belongs |
 
 The GitHub-side plumbing under `gha/` takes no alias and surfaces only as `mise run gha:<name>`, a runner script taking a verb and a registry sync taking its registry's name. The tasks under `.mise/tasks/data/` take no alias either, and neither does `workspace:link`, since a full name such as `mise run data:clean` says what the task acts on, and a `site` task takes one only where the word names nothing else, per `.claude/docs/taxonomy.md` → Mise Tasks. After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.
 

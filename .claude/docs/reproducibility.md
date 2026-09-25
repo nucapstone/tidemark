@@ -80,6 +80,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 | `lock:check` | `mise lockfile` | Verifies `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies against their manifests, every run, since the task declares no `sources` to skip on |
 | `lock:sync` | `mise relock` | Re-resolves every lockfile, `uv.lock` and each script's lockfile through `uv lock --no-locked`, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `py:check` | `mise check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
+| `py:collect` | `mise collect` | Every test name the suite collects in sorted order, the list the build compares before and after each pass |
 | `py:coverage` | `mise coverage` | The suite under coverage, failing below `fail_under` and forwarding any further arguments to pytest |
 | `py:format` | `mise format` | `prose format` over the paths `py:check` reads, forwarding flags such as `--diff` |
 | `py:test` | `mise test` | The suite, forwarding any further arguments to pytest |
@@ -96,7 +97,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 | `site:served` | `mise served` | Reads the built site and holds every drawing in it to the sheet served beside it |
 | `site:test` | | The site's Vitest suite, forwarding any further arguments |
 | `site:typecheck` | `mise typecheck` | `tsc` over the site's TypeScript |
-| `workspace:link` | | Links a worktree's `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them |
+| `workspace:link` | | Links a worktree's `agents`, `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them |
 
 - Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and sets `UV_LOCKED` only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv run pytest` writes `.hypothesis/` and `__pycache__/` beside the source and rewrites a `uv.lock` that lags the manifest rather than refusing it
 - An operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks built first are the ones that shorten the local loop and the ones a workflow or a remote run calls, since a CI row and a laptop then run the same command
@@ -210,4 +211,4 @@ The runner sets none of the color variables, whereas the agent's shell exports `
 
 `mise doctor project` serves a different purpose, in that it reports whether the machine in front of a teammate meets the requirements a clone carries, one check per requirement declared under `[doctor.checks]` in `.mise/config.toml`. It stays out of the block above on purpose, because the Earthdata check finds no credential in a scratch shell and would stop the chain at its first failure. Run it separately when the question is what a machine lacks rather than whether the repository reproduces.
 
-The faces a figure is drawn in ship with the package, so a regenerated figure matches the committed one, and a figure that differs in data, layout, or typeface fails, leaving the README or the task as what needs fixing. This check runs inside `/build` → Step 13: Verify and again in `/deliver` before the PR opens, because a clone that reproduces is what the instructor and the stakeholder both read.
+The faces a figure is drawn in ship with the package, so a regenerated figure matches the committed one, and a figure that differs in data, layout, or typeface fails, leaving the README or the task as what needs fixing. This check runs in `/deliver` before the PR opens and again once the branch is pushed, because a clone that reproduces is what the instructor and the stakeholder both read.

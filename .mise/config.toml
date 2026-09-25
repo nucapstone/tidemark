@@ -55,9 +55,9 @@ run         = '''test -d .venv && test "$(uv run --no-sync python -c "import sys
 timeout     = "10s"
 
 [doctor.checks.workspace]
-description = "The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its settings, hooks, and skills from"
-hint        = "Run `mise run workspace:link` to link this checkout's settings, hooks, and skills into that directory."
-run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || test -d ../../.claude/skills'''
+description = "The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, and skills from"
+hint        = "Run `mise run workspace:link` to link this checkout's agents, settings, hooks, and skills into that directory."
+run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || { test -d ../../.claude/skills && test -d ../../.claude/agents; }'''
 timeout     = "5s"
 
 [env]
@@ -85,7 +85,7 @@ raw         = true
 run         = "uv run --no-sync --quiet python -m hooks.route"
 
 [tasks."workspace:link"]
-description = "Link this checkout's settings, hooks, and skills into the directory holding every worktree"
+description = "Link this checkout's agents, settings, hooks, and skills into the directory holding every worktree"
 run         = '''
 #!/usr/bin/env -S bash -euo pipefail
 trees=$(dirname "$MISE_PROJECT_ROOT")
@@ -97,7 +97,7 @@ test "$(basename "$trees")" = worktrees || {
 }
 
 mkdir -p "$entry"
-for piece in hooks settings.json skills; do
+for piece in agents hooks settings.json skills; do
   test ! -d "$entry/$piece" || test -L "$entry/$piece" || {
     echo "A $piece directory already sits in $entry, so move it aside before linking." >&2
     exit 1

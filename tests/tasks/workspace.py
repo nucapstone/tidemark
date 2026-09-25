@@ -15,7 +15,7 @@ from pathlib      import Path
 from pytest       import fixture, mark, param
 from shutil       import rmtree
 
-PIECES = ["hooks", "settings.json", "skills"]
+PIECES = ["agents", "hooks", "settings.json", "skills"]
 
 
 @dataclass(frozen=True)
@@ -53,8 +53,8 @@ class Layout:
             slug   : The name of the checkout's own directory.
         """
         claude = self.root / parent / slug / ".claude"
-        (claude / "hooks").mkdir(exist_ok=True, parents=True)
-        (claude / "skills").mkdir(exist_ok=True)
+        for piece in ("agents", "hooks", "skills"):
+            (claude / piece).mkdir(exist_ok=True, parents=True)
 
         for name in ("CLAUDE.md", "settings.json"):
             (claude / name).touch()
@@ -84,6 +84,25 @@ def link() -> Command:
     Reads the `workspace:link` task.
     """
     return Command.tasks()["workspace:link"]
+
+
+@mark.parametrize("present", ["agents", "skills"])
+def test_the_doctor_check_fails_an_entry_missing_one_link(
+    check   : Command,
+    layout  : Layout,
+    present : str
+):
+    """
+    Pins that the check fails an entry carrying one of the `agents` and
+    `skills` links but not the other, since a session started above the
+    worktrees then lists either no skill or no `graybeard` until the task
+    runs again.
+    """
+    root = layout.checkout()
+    layout.entry.mkdir()
+    (layout.entry / present).symlink_to(root / ".claude" / present)
+
+    assert check.ran(root).returncode == 1
 
 
 def test_the_doctor_check_fails_an_entry_whose_worktree_is_gone(
