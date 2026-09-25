@@ -13,7 +13,7 @@
 
 ***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures only the distance from its sensor down to the water, so turning that distance into a water surface elevation needs the elevation of the sensor itself, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so every pass over an existing gauge is a second reading of the same water surface.
 
-*Tidemark* compares the two readings at the low-cost gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast. It holds the NOAA reference stations on the open coast and the USGS gauges in its estuaries as the standard, since an agency has already established the vertical reference of each. The [documentation site](https://tidemark.fyi/) explains the problem, the inputs, and the part of the method built so far.
+*Tidemark* compares the two readings at the low-cost gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast. It holds the NOAA reference stations on the open coast and the USGS gauges in its estuaries as the standard, since an agency has already established the vertical reference of each. The [documentation site](https://tidemark.fyi/) explains the problem, the inputs, and how the analysis is computed.
 
 > [!NOTE]
 > *Tidemark* is early in its development, and the package, the data access, and the comparison method are being built one issue at a time. Each week's release gathers every change merged since the one before it.

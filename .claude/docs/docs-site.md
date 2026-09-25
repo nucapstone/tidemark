@@ -29,6 +29,7 @@ VitePress turns the folder into the published site, and the identity at `.claude
 - A section is a directory opening on an `index.md` overview and one entry in the `SECTIONS` registry, from which the navigation bar and the sidebar both derive, so adding a page to a section needs no configuration edit and adding a section needs one entry. The entry also carries the one kind of question the section answers and what it holds today, which the front page's reading order sets on its rung and its plate, while the page a section opens on is read off the sidebar, which already orders the section's pages
 - A link between pages is relative and names the `.md` file (*`sources/stations.md`, `../index.md`*), the one spelling GitHub's file view and VitePress both resolve, and an embedded asset takes a relative path opening on `./` or `../`, which VitePress requires
 - `docs/.vitepress/config.ts` stays a thin assembly of functions from `lib/`, each a pure function a test calls, and it reads the site's address and description out of `pyproject.toml` rather than restating them
+- A page states what is known, meaning the problem, the data, and what the code does, and never what the design does not do yet, what it has not settled, or what a later stage will work out, whereas a fact about the world or about a published study stays whatever its tense
 
 ### Marking a Page's Own Words
 

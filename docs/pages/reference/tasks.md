@@ -28,6 +28,7 @@ The `data:` group reaches the services the project reads and clears what a fetch
 | `mise run data:browse` | `data:browse` | *Open Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`* |
 | `mise run data:catalog` | `data:catalog` | *Rebuild the station catalog from the services that publish the gauge metadata* |
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
+| `mise run data:gauges` | `data:gauges` | *Fetch each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`* |
 | `mise run data:login` | `data:login` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
 
 <!-- /tidemark-tasks-data -->

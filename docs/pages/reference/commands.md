@@ -39,6 +39,7 @@ Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surfac
 * [`cache`](#tidemark-cache): Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.
 * [`catalog`](#tidemark-catalog): Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
 * [`clean`](#tidemark-clean): Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
+* [`fetch`](#tidemark-fetch): Fetches each source's records into its directory under `data/`.
 * [`login`](#tidemark-login): Logs in to NASA Earthdata, or names the source that already supplies a login.
 * [`run`](#tidemark-run): Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again, and records the settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens.
 
@@ -79,6 +80,36 @@ tidemark clean
 ```
 
 Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
+
+#### `tidemark fetch`
+
+Fetches each source's records into its directory under `data/`.
+
+##### `tidemark fetch gauges`
+
+```console
+tidemark fetch gauges --start DATE --end DATE [ARGS...]
+```
+
+Fetches each gauge's water level series over the span's days from the NERACOOS ERDDAP into `data/gauges/`.
+
+Prints one line for each gauge as its series lands, naming how many
+readings it fetched or kept from an earlier fetch of the same days.
+Prints one line for each name the station catalog lists no ERDDAP series
+under, beside a line naming the gauges it does, and exits 1 without
+fetching anything.
+
+**Arguments**:
+
+* `STATIONS`: The catalog keys of the gauges to fetch, or none for every
+    gauge whose series the NERACOOS ERDDAP publishes.
+
+**Span**:
+
+The first and the last day to fetch, both whole and in UTC.
+
+* `--start`: **[required]**
+* `--end`: **[required]**
 
 #### `tidemark login`
 
@@ -151,27 +182,23 @@ partway through a run.
     from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea
     Surface Height Data Product - Expert, Version D`, which carries every
     variable the mission publishes for a pass beside the corrections
-    applied to it, chosen while the choice among SWOT's products is still
-    open. *[default: SWOT_L2_LR_SSH_EXPERT_D]*
+    applied to it. *[default: SWOT_L2_LR_SSH_EXPERT_D]*
 * `--collection-version`: The version of the collection that Earthdata publishes, which the granule
     search sends beside the collection's name. PO.DAAC ends each Version D
     collection's short name with the same letter this setting carries, so
     moving to a later version changes both this setting and the name above. *[default: D]*
 * `--min-coast-distance-m`: The distance in meters from the nearest coast that a SWOT sample has to
     exceed to be compared against a gauge. The default of zero admits every
-    sample until a distance is measured from the data. *[default: 0]*
+    sample. *[default: 0]*
 * `--quality-flag`: The quality a SWOT sample has to carry to be compared against a gauge,
     named as the SWOT product's own quality flag names it. The default
     admits the good samples alone, which the handbook names as the ones a
     reader would normally use. *[choices: bad, degraded, good, suspect]* *[default: good]*
 * `--radius-m`: The distance in meters from a gauge within which a SWOT sample is compared
-    against that gauge. The default of 5,000 meters is a placeholder rather
-    than a measured choice, and the distance that lands here is the one the
-    comparison settles by testing a range of distances against the data. *[default: 5000]*
+    against that gauge. The default is 5,000 meters. *[default: 5000]*
 * `--reference`: The height reference both readings are converted to before they are
-    compared. The default is NAVD 88, which the gauge records already use, and
-    it stands until converting one gauge's record in both directions shows
-    which direction to use. *[choices: ellipsoid, navd88]* *[default: navd88]*
+    compared. The default is NAVD 88, the datum the gauge records already
+    use. *[choices: ellipsoid, navd88]* *[default: navd88]*
 * `--verbose`: Print the records the analysis steps write to standard error. *[default: False]*
 
 <!-- /tidemark-commands -->
@@ -206,6 +233,20 @@ Ask which source already supplies the login, without prompting and without writi
 
 ```bash
 uv run tidemark login --check
+```
+
+### Fetching the Gauge Series
+
+`tidemark fetch` groups the commands that fetch a source into `data/`, and `tidemark fetch gauges` fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, keeping one directory for each gauge and span. Its task fetches every gauge the ERDDAP publishes over the days the task names:
+
+```bash
+mise run data:gauges
+```
+
+Naming gauges fetches those alone, and a rerun keeps every gauge and span an earlier fetch finished rather than downloading its readings again:
+
+```bash
+mise run data:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
 ```
 
 ### Computing the Analysis Steps

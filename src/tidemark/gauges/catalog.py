@@ -15,7 +15,7 @@ from polars              import col, from_dicts, read_parquet, struct
 from pydantic            import BaseModel
 from typing              import Self
 
-from tidemark.gauges.frames import KEY, StationFrame, StationSchema
+from tidemark.gauges.frames import KEY, NERACOOS, StationFrame, StationSchema
 from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
@@ -24,6 +24,8 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuStation
 )
+from tidemark.gauges.series   import Series
+from tidemark.pipeline.config import Days
 
 LIVE = "_live"
 
@@ -35,16 +37,34 @@ class Catalog(BaseModel, extra="forbid"):
 
     Constructing one validates the table against `StationSchema`, so every
     catalog holds a frame whose columns, types, and values that schema
-    accepts. A property returns each subset a later stage reads, meaning
-    the low-cost gauges the NERACOOS ERDDAP publishes, the NOAA stations
-    and USGS gauges whose vertical references another agency has already
-    established, and the gauges that carry no surveyed sensor elevation yet,
-    whereas `written` returns the whole table in the order the file writes
-    it. `drift` compares this table against another one station at a time.
+    accepts. A property returns each subset of the table:
+
+    - `erddap`, the gauges whose series the NERACOOS ERDDAP publishes
+    - `low_cost`, the low-cost gauges among them
+    - `reference`, the NOAA stations and USGS gauges whose vertical
+      references another agency has already established
+    - `unsurveyed`, the gauges that carry no surveyed sensor elevation
+
+    `written` returns the whole table in the order the file writes it,
+    `drift` compares this table against another one station at a time, and
+    `series` and `unpublished` hand out the series of the gauges the ERDDAP
+    publishes and name the ones it does not.
     """
 
     stations : StationFrame
     notices  : list[str] = []
+
+    @property
+    def erddap(self) -> StationFrame:
+        """
+        Narrows the table to the gauges whose water level series the
+        NERACOOS ERDDAP publishes under the gauge's own dataset id.
+
+        Returns:
+            The low-cost gauges and the USGS gauges, leaving out the NOAA
+            stations, whose series arrive from CO-OPS.
+        """
+        return self.stations.filter(col("source") == NERACOOS)
 
     @property
     def low_cost(self) -> StationFrame:
@@ -221,6 +241,21 @@ class Catalog(BaseModel, extra="forbid"):
 
         return row, notices
 
+    def series(self, span: Days, *stations: str) -> list[Series]:
+        """
+        Hands out the series of each gauge `stations` names over `span`, or
+        of every gauge whose series the NERACOOS ERDDAP publishes where it
+        names none.
+
+        Returns:
+            One series per gauge, in the order the names were given or in
+            the table's own order.
+        """
+        return [
+            Series(span=span, station=station)
+            for station in stations or self.erddap[KEY]
+        ]
+
     @classmethod
     def shipped(cls) -> Self:
         """
@@ -247,6 +282,29 @@ class Catalog(BaseModel, extra="forbid"):
             ],
             stations = table
         )
+
+    def unpublished(self, *stations: str) -> list[str]:
+        """
+        Names each of `stations` that the table files no ERDDAP series
+        under, which covers a NOAA station and a name the table never
+        carried.
+
+        Returns:
+            The lines `tidemark fetch gauges` prints, the last naming every
+            gauge the ERDDAP does publish, and an empty list where the table
+            files a series under every name.
+        """
+        published = self.erddap[KEY].to_list()
+        missing   = [
+            f"{name} has no series on the ERDDAP"
+            for name in stations
+            if name not in published
+        ]
+
+        return [
+            *missing,
+            f"The ERDDAP publishes {', '.join(published)}"
+        ] if missing else []
 
     def write(self):
         """

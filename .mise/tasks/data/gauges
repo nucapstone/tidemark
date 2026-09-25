@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Fetch each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`"
+
+uv run --exact --locked tidemark fetch gauges --end 2026-08-31 --start 2022-12-16 "$@"

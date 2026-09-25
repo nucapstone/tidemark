@@ -1,6 +1,6 @@
 # The Four Error Sources
 
-A satellite can set a tide gauge's elevation only as well as the two instruments can be compared. ***Tidemark*** sets the height the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite reports for a patch of water beside the distance a low-cost gauge measures down to it, checks each pass against [NOAA's reference gauges](https://tidesandcurrents.noaa.gov/) and the USGS gauges in the estuaries, whose elevations are already known, and measures how far each low-cost gauge's answer falls from its own survey. An error can enter that comparison through the gauge's own measurement, the satellite's measurement, the height the sensor was installed at, or the water moving between the two readings. This page reports how published studies measured each one and worked around it, and says so where they are silent. None of it is a *Tidemark* result, since the project has none yet.
+A satellite can set a tide gauge's elevation only as well as the two instruments can be compared. ***Tidemark*** sets the height the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite reports for a patch of water beside the distance a low-cost gauge measures down to it, checks each pass against [NOAA's reference gauges](https://tidesandcurrents.noaa.gov/) and the USGS gauges in the estuaries, whose elevations are already known, and measures how far each low-cost gauge's answer falls from its own survey. An error can enter that comparison through the gauge's own measurement, the satellite's measurement, the height the sensor was installed at, or the water moving between the two readings. This page reports how published studies measured each one and worked around it. None of it is a *Tidemark* result.
 
 One drawing holds all four, numbered as the table below numbers them, and `mise figures` writes it from the module that draws it.
 
@@ -21,12 +21,7 @@ The sources divide by whether more passes help, which is the division the Bass S
 
 A gauge whose elevation is already known shows what the comparison leaves over when the installation is not in doubt, which is the role [the station catalog](../sources/coverage.md#anchors-and-targets) gives the NOAA stations and the USGS gauges alike. An error that every gauge on a pass shares can also be solved for across a whole network at once, as one sky-wide fit did for every night's calibration and every star's brightness, with the caution that a fit built on differences cannot set the overall level without references of known value[^padmanabhan2008].
 
-The studies read here do not answer these questions:
-
-- How temperature and humidity change what a low-cost ultrasonic or radar gauge records
-- How waves beneath such a gauge change its reading
-- Whether SWOT's heights drift over the years
-- Whether a gauge's level can be set from orbit at all, rather than checked for a change
+None of the studies read here measures how temperature and humidity, or the waves beneath a gauge, change what a low-cost ultrasonic or radar gauge records, and none estimates whether SWOT's heights drift over the years. Each of them checks a gauge's level for a change from a number a survey already fixed rather than setting that level from orbit.
 
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 

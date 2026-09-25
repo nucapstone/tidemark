@@ -9,4 +9,4 @@ Each part of the comparison ***Tidemark*** makes has been studied on its own, by
 - [The Sensor’s Height](height.md), meaning the elevation this project exists to recover
 - [The Moving Water](water.md), meaning what the water does between the two readings
 
-The [Background](../background/index.md) section explains the survey this comparison would stand in for, and the [Sources](../sources/index.md) section follows each input back to the service that publishes it.
+The [Background](../background/index.md) section explains the survey that sets a gauge's elevation, and the [Sources](../sources/index.md) section follows each input back to the service that publishes it.

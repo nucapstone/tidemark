@@ -14,14 +14,13 @@ from common.services     import (
     hohonu_page
 )
 from inspect  import getmembers, isclass
-from polars   import DataFrame, col
 from pydantic import BaseModel, ValidationError
 from pytest   import mark, param, raises
 from requests import HTTPError
 
 from tidemark.gauges         import schemas
 from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import KEY
+from tidemark.gauges.frames  import KEY, QartodFlag
 from tidemark.gauges.schemas import (
     CoopsEntry,
     CoopsRoster,
@@ -29,20 +28,8 @@ from tidemark.gauges.schemas import (
     ErddapCatalog,
     ErddapDataset,
     ErddapVariables,
-    HohonuStation,
-    QartodFlag
+    HohonuStation
 )
-
-
-def test_a_column_of_qartod_codes_filters_by_member():
-    """
-    Asserts that a column holding the codes a gauge record carries compares
-    against a member directly, so a filter names the flag rather than its
-    number.
-    """
-    codes = DataFrame({"flag": [1, 4, 9, 3]})
-
-    assert codes.filter(col("flag") == QartodFlag.FAIL)["flag"].to_list() == [4]
 
 
 def test_a_coops_station_without_its_details_block_refuses_to_validate(
@@ -68,7 +55,7 @@ def test_a_dataset_groups_its_attributes_by_variable(answering: Callable):
     answering(ErddapVariables, erddap_info(flagged=True))
     grouped = ErddapVariables.from_dataset("Hohonu_tide_Bath_ME").attributes
 
-    assert list(grouped) == ["NC_GLOBAL", "navd88_meters", "qartod_qc_rollup"]
+    assert list(grouped) == ["NC_GLOBAL", "time", "navd88_meters", "qartod_qc_rollup"]
     assert grouped["NC_GLOBAL"]["institution"] == "Gulf of Maine Research Institute"
 
 
@@ -380,6 +367,31 @@ def test_a_dataset_reports_the_datum_its_water_level_sits_on(
 
     assert variables.datum     == named
     assert variables.on_navd88 is navd88
+
+
+@mark.parametrize(
+    "flagged, platform, expected",
+    [
+        (True, False, ["navd88_meters", "qartod_qc_rollup", "time"]),
+        (False, True, ["navd88_meters", "time"])
+    ],
+    ids = ["flagged", "greenstream"]
+)
+def test_a_dataset_names_the_series_columns_it_publishes(
+    answering : Callable,
+    expected  : list[str],
+    flagged   : bool,
+    platform  : bool
+):
+    """
+    Asserts that a dataset names the columns of a gauge's series it
+    publishes in sorted order, carrying the flag column where it publishes
+    one and leaving out the `station` variable a Greenstream dataset
+    carries, which the series takes from the station catalog.
+    """
+    answering(ErddapVariables, erddap_info(flagged=flagged, platform=platform))
+
+    assert ErddapVariables.from_dataset("Greenstream_tide_ME_BKS").series == expected
 
 
 @mark.parametrize(
