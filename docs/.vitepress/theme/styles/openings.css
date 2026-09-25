@@ -31,9 +31,8 @@
   padding-top    : 0.8rem;
 }
 
-.tm-way-now       { border-top-color: var(--tm-seacaller); }
-.dark .tm-way-now { border-top-color: var(--tm-seacaller-lift); }
-.tm-way-asks      { border-top-color: var(--tm-apricot-shown); }
+.tm-way-now  { border-top-color: var(--tm-seacaller-shown); }
+.tm-way-asks { border-top-color: var(--tm-apricot-shown); }
 
 .tm-way-when { color: var(--vp-c-text-2); }
 

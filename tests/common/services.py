@@ -4,8 +4,9 @@ exercises the real request path offline and a malformed answer is as easy to
 pose as a well-formed one.
 
 Each builder returns what `requests` would hand back, meaning an object
-carrying `text`, `json`, `url`, and `raise_for_status`, so a test patches
-the session rather than the record and the code under test runs unchanged.
+carrying `status_code`, `text`, `json`, `url`, and `raise_for_status`, so
+a test patches the session rather than the record and the code under test
+runs unchanged.
 """
 
 from collections.abc import Iterator, Sequence
@@ -24,10 +25,10 @@ class Answered:
     hands back.
     """
 
-    body   : object = None
-    status : int    = 200
-    text   : str    = ""
-    url    : str    = "https://service.test/asked"
+    body        : object = None
+    status_code : int    = 200
+    text        : str    = ""
+    url         : str    = "https://service.test/asked"
 
     def json(self) -> object:
         """
@@ -42,8 +43,8 @@ class Answered:
         """
         Raises when the status names an error, the way `requests` does.
         """
-        if self.status >= 400:
-            raise HTTPError(f"{self.status} for {self.url}", response=self)
+        if self.status_code >= 400:
+            raise HTTPError(f"{self.status_code} for {self.url}", response=self)
 
 
 @dataclass

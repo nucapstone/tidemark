@@ -41,6 +41,7 @@ REPOSITORY = {
     "config"       : Payload.edit(ROOT / "pyproject.toml"),
     "hooks"        : Payload.edit(ROOT / ".claude/settings.json"),
     "instructions" : Payload.edit(ROOT / ".claude/CLAUDE.md"),
+    "pr"           : Payload.bash("gh pr edit 55 --body-file body.md", ROOT),
     "published"    : Payload.edit(ROOT / "docs/pages/index.md"),
     "python"       : Payload.edit(ROOT / "src/tidemark/storage/cache.py"),
     "session"      : Payload.session("startup"),

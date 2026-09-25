@@ -19,6 +19,7 @@ from matplotlib        import rc_context
 from matplotlib.axes   import Axes
 from matplotlib.figure import Figure
 from pathlib           import Path
+from pydantic          import BaseModel
 from pytest            import Config, Item, MonkeyPatch, TempPathFactory, fixture, mark
 from subprocess        import run
 from syrupy.assertion  import SnapshotAssertion
@@ -28,14 +29,14 @@ from types import ModuleType
 from hooks.paths             import Checkout
 from tidemark.figures.theme  import Theme
 from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.schemas import Fetched
 from tidemark.storage.cache  import Store
 
 CLEARED = (
-    "CLICOLOR", "COLORTERM", "COLUMNS", "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN",
-    "EARTHDATA_USERNAME", "FORCE_COLOR", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY",
-    "LINES", "NETRC", "NO_COLOR", "TTY_COMPATIBLE",
-    "TTY_INTERACTIVE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
+    "CLICOLOR", "COLORTERM", "COLUMNS", "COMMIT",
+    "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "FORCE_COLOR",
+    "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "LINES", "NETRC",
+    "NO_COLOR", "TTY_COMPATIBLE", "TTY_INTERACTIVE",
+    "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
 )
 
 settings.register_profile("ci", settings.get_profile("ci"), max_examples=200)
@@ -64,7 +65,7 @@ def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
         A function pointing a record's session at a stand-in that returns
         each response given and records every call.
     """
-    def point(record: type[Fetched], *answers: Answered) -> Recorded:
+    def point(record: type[BaseModel], *answers: Answered) -> Recorded:
         """
         Points `record`'s session at a stand-in answering with `answers`.
         """
@@ -148,8 +149,9 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     console prints color and how wide it lays out a line, some hold a NASA
     Earthdata login, `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY` name the
     files a GitHub Actions runner collects a step's outputs and a run's
-    summary page from, and the rest name the directories where a tool keeps
-    its configuration, data, and state, which the XDG convention defines.
+    summary page from, `COMMIT` names the commit a workflow reports on,
+    and the rest name the directories where a tool keeps its configuration,
+    data, and state, which the XDG convention defines.
 
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
     from choosing a color system, then points `HOME` and `HOOKS_STATE_DIR`
@@ -178,7 +180,7 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     monkeypatch.setenv("TERM", "dumb")
 
 
-@fixture
+@fixture(scope="session")
 def load_task(pytestconfig: Config) -> Callable[[str], ModuleType]:
     """
     Imports a task script as a module, so a test calls that script's checks

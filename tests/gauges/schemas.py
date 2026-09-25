@@ -82,7 +82,7 @@ def test_a_refused_request_raises_before_any_field_is_read(
     naming the status, rather than handing an error page to the record to
     read.
     """
-    answering(HohonuStation, Answered(status=status, text="<html>error</html>"))
+    answering(HohonuStation, Answered(status_code=status, text="<html>error</html>"))
 
     with raises(HTTPError, match=str(status)):
         HohonuStation.from_station("hohonu-246")

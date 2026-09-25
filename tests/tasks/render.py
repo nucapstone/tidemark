@@ -4,29 +4,46 @@ declarations, replaces only the region a page marks for it, and reports a
 drifted page without writing to it.
 """
 
-from collections.abc import Callable
-from common.hooks    import MISE
-from inspect         import getmembers, isclass
-from json            import loads as from_json
-from pathlib         import Path
-from pydantic        import BaseModel
-from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
-from tomllib         import loads as from_toml
-from types           import ModuleType
+from collections.abc   import Callable
+from common.hooks      import MISE
+from coverage          import Coverage
+from inspect           import getmembers, isclass
+from json              import loads as from_json
+from matplotlib.colors import to_rgb
+from pathlib           import Path
+from pydantic          import BaseModel
+from pytest            import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
+from re                import findall, search
+from tomllib           import loads as from_toml
+from types             import ModuleType
 
 from tidemark.cli              import app
 from tidemark.gauges           import schemas
 from tidemark.gauges.frames    import StationSchema
-from tidemark.identity.schemas import Palette
+from tidemark.identity.schemas import Mix, Pair, Palette
 from tidemark.pipeline.graph   import DeclaredStep, Graph
 
 
-@fixture
-def render(load_task: Callable[[str], ModuleType]) -> ModuleType:
+def contrast(first: tuple[float, ...], second: tuple[float, ...]) -> float:
     """
-    Loads the render task script.
+    Measures the contrast ratio WCAG 2.2 defines between two sRGB colors,
+    the lighter one's relative luminance over the darker one's, each raised
+    by 0.05.
     """
-    return load_task(".mise/tasks/docs/render.py")
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def luminance(color: tuple[float, ...]) -> float:
+    """
+    Measures the relative luminance WCAG 2.2 defines for an sRGB color whose
+    channels run from 0 to 1.
+    """
+    red, green, blue = (
+        channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+        for channel in color
+    )
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
 
 def named(*, name: str, render: ModuleType) -> object:
@@ -40,6 +57,14 @@ def named(*, name: str, render: ModuleType) -> object:
         render : The render task, loaded as a module.
     """
     return next(region for region in render.regions() if region.name == name)
+
+
+@fixture
+def render(load_task: Callable[[str], ModuleType]) -> ModuleType:
+    """
+    Loads the render task script.
+    """
+    return load_task(".mise/tasks/docs/render.py")
 
 
 def tabling(render: ModuleType) -> list[object]:
@@ -265,6 +290,21 @@ def test_check_reports_the_drift_and_leaves_the_page_alone(
     assert stale.page.read_text(encoding="utf-8") == committed
 
 
+def test_code_inside_a_coverage_mark_takes_the_marks_ink(render: ModuleType):
+    """
+    Asserts every token inside a statement, function, or branch the site's
+    report marks takes the mark's own ink rather than its syntax color.
+    """
+    rule = search(
+        r":is\(([^)]+)\) \* \{\s*color\s*: inherit !important;\s*\}",
+        render.coverage()
+    )
+
+    assert rule and set(rule.group(1).split(", ")) == {
+        ".cbranch-no", ".cstat-no", ".fstat-no"
+    }
+
+
 def test_every_record_no_other_extends_reaches_the_page_with_its_fields(
     render: ModuleType
 ):
@@ -339,6 +379,81 @@ def test_the_commands_page_works_an_example_for_every_subcommand(
     assert [name for name in registered if f"`tidemark {name}`" not in examples] == []
 
 
+def test_the_coverage_sheet_declares_each_role_as_switched_writes_it(
+    render: ModuleType
+):
+    """
+    Asserts each role the coverage stylesheet declares holds the value
+    `switched` writes for it from the shared roles and the report's own
+    colors, so the sheet cannot drift from the records the contrast test
+    reads.
+    """
+    palette = Palette.shipped()
+    report  = render.Report.shipped()
+    roles   = palette.roles.pairs | report.pairs | report.mixes | {
+        "rule": palette.roles.rule
+    }
+    declared = dict(findall(r"--tm-([a-z-]+)\s*:\s*([^;]+);", render.coverage()))
+    written  = {name: render.switched(
+        palette.colors,
+        roles[name]
+    ) for name in declared.keys() & roles.keys()}
+
+    assert written
+    assert {name: declared[name] for name in written} == written
+
+
+@mark.parametrize(
+    "role, value",
+    [
+        param(Pair(dark="light", light="light"), "#ffffff", id="one-color"),
+        param(
+            Pair(dark="dark", light="light"),
+            "light-dark(#ffffff, #000000)",
+            id = "light-first"
+        ),
+        param(
+            Mix(color="dark", dark=30, light=40),
+            "light-dark(color-mix(in srgb, #000000 40%, transparent), "
+            "color-mix(in srgb, #000000 30%, transparent))",
+            id = "mix-light-first"
+        ),
+        param(
+            Mix(color="dark", dark=20, light=20),
+            "color-mix(in srgb, #000000 20%, transparent)",
+            id = "one-mix"
+        )
+    ]
+)
+def test_switched_writes_the_light_scheme_first(
+    render : ModuleType,
+    role   : object,
+    value  : str
+):
+    """
+    Asserts `switched` writes one color where both schemes agree and a
+    `light-dark()` naming the light scheme's color first where they differ,
+    which is the order `light-dark()` reads its two colors in.
+    """
+    assert render.switched({"dark": "#000000", "light": "#ffffff"}, role) == value
+
+
+def test_the_coverage_stylesheet_declares_every_property_its_rules_read(
+    render: ModuleType
+):
+    """
+    Asserts every custom property the coverage stylesheet reads, a palette
+    color or a role such as the page or the ink, is one the sheet declares,
+    so a color renamed in the palette or a role left unset in either scheme
+    fails here rather than leaving a report's rule to fall back unseen.
+    """
+    sheet = render.coverage()
+
+    assert set(findall(r"var\(--tm-([a-z-]+)\)", sheet)) <= set(
+        findall(r"--tm-([a-z-]+)\s*:", sheet)
+    )
+
+
 def test_the_fields_name_each_documented_record_beside_its_types(render: ModuleType):
     """
     Asserts the file the site reads names every record the records region
@@ -397,6 +512,82 @@ def test_the_label_table_names_every_label_in_the_order_declared(
     assert rows == [
         f"| `{label['name']}` | {label['description']} |" for label in declared
     ]
+
+
+@mark.parametrize(
+    "commit, title",
+    [
+        param("0123456", "Python coverage of 0123456", id="a-run"),
+        param(None, "Python coverage of the working tree", id="a-laptop")
+    ]
+)
+def test_the_python_report_names_the_commit_it_measured(
+    commit      : str | None,
+    monkeypatch : MonkeyPatch,
+    title       : str
+):
+    """
+    Asserts the Python suite's HTML report takes the commit `COMMIT` names
+    as its title, and names the working tree where no commit is set.
+    """
+    if commit:
+        monkeypatch.setenv("COMMIT", commit)
+
+    assert Coverage().get_option("html:title") == title
+
+
+@mark.parametrize("scheme", ["light", "dark"])
+def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
+    render : ModuleType,
+    scheme : str
+):
+    """
+    Asserts every color text takes in a coverage report, meaning its ink,
+    its quiet text, its links, its numbers, and its strings, stands at the
+    4.5:1 contrast WCAG sets for body text against every ground the report
+    sets it on, meaning the page, a raised surface, and each level's wash,
+    under either color scheme, reading a link on a wash in the deeper link
+    color and the ink on a solid mark against the mark itself.
+    """
+    palette = Palette.shipped()
+    report  = render.Report.shipped()
+    shade   = palette.scheme(scheme) | {
+        name: palette.colors[getattr(
+            pair,
+            scheme
+        )] for name, pair in report.pairs.items()
+    }
+    page   = to_rgb(shade["page"])
+    washes = {
+        name: tuple(
+            share * channel + (1 - share) * under
+            for share in [getattr(mix, scheme) / 100]
+            for channel, under in zip(to_rgb(palette.colors[mix.color]), page)
+        )
+        for name, mix in report.mixes.items()
+    }
+    grounds = {"page": page, "raised": to_rgb(shade["raised"])} | {
+        name: washes[name] for name in (
+            "covered-wash", "missed-wash", "partial-wash", "skipped"
+        )
+    }
+    links = {"page": "link", "raised": "link"} | dict.fromkeys(
+        ("covered-wash", "missed-wash", "partial-wash"),
+        "deep"
+    )
+    readings = {
+        f"{text} on {ground}": contrast(to_rgb(shade[text]), color)
+        for ground, color in grounds.items()
+        for text in ("ink", "quiet", "string", "ube-text")
+    } | {
+        f"{link} on {ground}": contrast(to_rgb(shade[link]), grounds[ground])
+        for ground, link in links.items()
+    } | {
+        f"on-mark on {level}": contrast(to_rgb(shade["on-mark"]), to_rgb(shade[level]))
+        for level in ("missed", "partial")
+    } | {"ink on missed-fill": contrast(to_rgb(shade["ink"]), washes["missed-fill"])}
+
+    assert {pair: ratio for pair, ratio in readings.items() if ratio < 4.5} == {}
 
 
 @mark.parametrize(

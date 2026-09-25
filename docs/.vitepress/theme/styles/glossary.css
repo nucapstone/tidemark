@@ -1,7 +1,10 @@
 /* A word the glossary explains, marked once per page where the page first writes it, in a
    hue no link, heading or body text carries, so a marked word is never taken for any of
    them. */
-:root { --tm-term: var(--tm-celadon-shown); }
+:root {
+  --tm-term      : var(--tm-celadon-shown);
+  --tm-term-text : var(--tm-celadon-text);
+}
 
 .tm-term {
   border-bottom : 1px dotted var(--tm-term);
@@ -35,12 +38,9 @@
 .tm-term-word {
   padding    : 0.5rem 0.9rem 0.45rem;
   background : color-mix(in srgb, var(--tm-term) 16%, var(--vp-c-bg-elv));
-  color      : var(--tm-term);
+  color      : var(--tm-term-text);
 }
 
-/* The word on the light ground takes its hue a step deeper, as a gauge's name on its card does,
-   since the hue's own ink is too pale for words this size on its tint. */
-:root:not(.dark) .tm-term-word { color: color-mix(in oklch, var(--tm-term) 80%, black); }
 
 .tm-term-says {
   padding    : 0.7rem 0.9rem 0.75rem;

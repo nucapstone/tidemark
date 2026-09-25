@@ -7,7 +7,12 @@ color is reachable by one name.
 from pydantic import ValidationError
 from pytest   import mark, param, raises
 
-from tidemark.identity.schemas import Palette, Step
+from tidemark.identity.schemas import Palette, Roles, Step
+
+SHIPPED = (
+    Palette.shipped()
+           .model_dump(exclude={"colors": True, "roles": {"pairs": True}})
+)
 
 
 def test_each_step_description_sits_on_its_own_field():
@@ -18,10 +23,14 @@ def test_each_step_description_sits_on_its_own_field():
     another field's name.
     """
     described = {name: field.description for name, field in Step.model_fields.items()}
+    roles     = {name: field.description for name, field in Roles.model_fields.items()}
 
     assert "color of the step" in described["hex"]
     assert "percentage" in described["share"]
     assert "darkens" in described["toward"]
+    assert "deeper link" in roles["deep"]
+    assert "set back from the body" in roles["quiet"]
+    assert "as words" in roles["text"]
 
 
 @mark.parametrize(
@@ -62,18 +71,47 @@ def test_each_step_description_sits_on_its_own_field():
             {"series": ["toronto", "dark"]},
             "no hue is named dark",
             id = "neutral-series"
+        ),
+        param(
+            {"roles": SHIPPED["roles"] | {"quiet": {"dark": "muted", "light": "slate"}}},
+            "no color is named slate",
+            id = "role-of-an-unknown-color"
+        ),
+        param(
+            {"hues": SHIPPED["hues"] | {"ink": "#123456"}},
+            "a color is already named ink",
+            id = "color-taking-a-role-name"
+        ),
+        param(
+            {"neutrals": SHIPPED["neutrals"] | {"rule": "#123456"}},
+            "a color is already named rule",
+            id = "color-taking-the-rule-name"
+        ),
+        param(
+            {"roles": SHIPPED["roles"] | {"rule": {"color": "slate", "dark": 30, "light": 40}}},
+            "no color is named slate",
+            id = "rule-of-an-unknown-color"
+        ),
+        param(
+            {
+                "roles": SHIPPED["roles"] | {
+                    "text": SHIPPED["roles"]["text"] | {"indigo": {"dark": "ube-lift", "light": "ube-ink"}}
+                }
+            },
+            "no color is named indigo",
+            id = "step-filed-under-an-unknown-color"
         )
     ]
 )
 def test_a_malformed_palette_is_refused(edit: dict[str, object], message: str):
     """
     Asserts that one drifted field makes the palette refuse to validate,
-    naming the rule the field broke. The dump carries `colors` for the site
-    to read, and a computed field is written rather than accepted, so the
-    round trip leaves it out.
+    naming the rule the field broke. The dump carries `colors` and the
+    roles' `pairs` for the site to read, and a computed field is written
+    rather than accepted, so the round trip leaves both out.
     """
     with raises(ValidationError, match=message):
-        Palette.model_validate(Palette.shipped().model_dump(exclude={"colors"}) | edit)
+        Palette.model_validate(SHIPPED | edit)
 
 
 def test_every_color_is_reachable_by_one_name():

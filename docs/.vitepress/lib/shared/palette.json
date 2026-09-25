@@ -1,10 +1,13 @@
 {
   "colors": {
     "apricot": "#e8876f",
+    "apricot-deep": "#8a4e3f",
     "apricot-ink": "#bb6c58",
     "cashmere": "#e3c3a3",
+    "cashmere-deep": "#5c4e40",
     "cashmere-ink": "#7f6c59",
     "celadon": "#8cc5a3",
+    "celadon-deep": "#364f40",
     "celadon-ink": "#4c6d59",
     "chambray": "#7db3e0",
     "dark": "#1a1a1a",
@@ -16,6 +19,7 @@
     "ground-lift": "#f8f8f6",
     "muted": "#999999",
     "muted-ink": "#848484",
+    "muted-lift": "#a3a3a3",
     "seacaller": "#4b8488",
     "seacaller-lift": "#78a2a5",
     "toronto": "#5069ad",
@@ -45,6 +49,11 @@
   },
   "ramps": {
     "apricot": {
+      "deep": {
+        "hex": "#8a4e3f",
+        "share": 32,
+        "toward": "black"
+      },
       "ink": {
         "hex": "#bb6c58",
         "share": 15,
@@ -52,6 +61,11 @@
       }
     },
     "cashmere": {
+      "deep": {
+        "hex": "#5c4e40",
+        "share": 48,
+        "toward": "black"
+      },
       "ink": {
         "hex": "#7f6c59",
         "share": 35,
@@ -59,6 +73,11 @@
       }
     },
     "celadon": {
+      "deep": {
+        "hex": "#364f40",
+        "share": 48,
+        "toward": "black"
+      },
       "ink": {
         "hex": "#4c6d59",
         "share": 35,
@@ -89,6 +108,11 @@
         "hex": "#848484",
         "share": 10,
         "toward": "black"
+      },
+      "lift": {
+        "hex": "#a3a3a3",
+        "share": 10,
+        "toward": "white"
       }
     },
     "seacaller": {
@@ -130,6 +154,171 @@
         "hex": "#9e97d5",
         "share": 18,
         "toward": "white"
+      }
+    }
+  },
+  "roles": {
+    "deep": {
+      "dark": "toronto-pale",
+      "light": "toronto-deep"
+    },
+    "elevated": {
+      "dark": "dark-lift",
+      "light": "ground"
+    },
+    "ink": {
+      "dark": "ground",
+      "light": "dark"
+    },
+    "link": {
+      "dark": "toronto-mid",
+      "light": "toronto"
+    },
+    "page": {
+      "dark": "dark",
+      "light": "ground"
+    },
+    "pairs": {
+      "apricot-shown": {
+        "dark": "apricot",
+        "light": "apricot-ink"
+      },
+      "apricot-text": {
+        "dark": "apricot",
+        "light": "apricot-deep"
+      },
+      "cashmere-shown": {
+        "dark": "cashmere",
+        "light": "cashmere-ink"
+      },
+      "cashmere-text": {
+        "dark": "cashmere",
+        "light": "cashmere-deep"
+      },
+      "celadon-shown": {
+        "dark": "celadon",
+        "light": "celadon-ink"
+      },
+      "celadon-text": {
+        "dark": "celadon",
+        "light": "celadon-deep"
+      },
+      "deep": {
+        "dark": "toronto-pale",
+        "light": "toronto-deep"
+      },
+      "elevated": {
+        "dark": "dark-lift",
+        "light": "ground"
+      },
+      "ink": {
+        "dark": "ground",
+        "light": "dark"
+      },
+      "link": {
+        "dark": "toronto-mid",
+        "light": "toronto"
+      },
+      "muted-shown": {
+        "dark": "muted",
+        "light": "muted-ink"
+      },
+      "page": {
+        "dark": "dark",
+        "light": "ground"
+      },
+      "quiet": {
+        "dark": "muted-lift",
+        "light": "grid"
+      },
+      "raised": {
+        "dark": "dark-lift",
+        "light": "ground-lift"
+      },
+      "seacaller-shown": {
+        "dark": "seacaller-lift",
+        "light": "seacaller"
+      },
+      "sunken": {
+        "dark": "dark-sink",
+        "light": "ground-lift"
+      },
+      "toronto-shown": {
+        "dark": "toronto-mid",
+        "light": "toronto-deep"
+      },
+      "ube-shown": {
+        "dark": "ube-lift",
+        "light": "ube-ink"
+      },
+      "ube-text": {
+        "dark": "ube-lift",
+        "light": "ube-ink"
+      }
+    },
+    "quiet": {
+      "dark": "muted-lift",
+      "light": "grid"
+    },
+    "raised": {
+      "dark": "dark-lift",
+      "light": "ground-lift"
+    },
+    "rule": {
+      "color": "muted",
+      "dark": 30,
+      "light": 40
+    },
+    "shown": {
+      "apricot": {
+        "dark": "apricot",
+        "light": "apricot-ink"
+      },
+      "cashmere": {
+        "dark": "cashmere",
+        "light": "cashmere-ink"
+      },
+      "celadon": {
+        "dark": "celadon",
+        "light": "celadon-ink"
+      },
+      "muted": {
+        "dark": "muted",
+        "light": "muted-ink"
+      },
+      "seacaller": {
+        "dark": "seacaller-lift",
+        "light": "seacaller"
+      },
+      "toronto": {
+        "dark": "toronto-mid",
+        "light": "toronto-deep"
+      },
+      "ube": {
+        "dark": "ube-lift",
+        "light": "ube-ink"
+      }
+    },
+    "sunken": {
+      "dark": "dark-sink",
+      "light": "ground-lift"
+    },
+    "text": {
+      "apricot": {
+        "dark": "apricot",
+        "light": "apricot-deep"
+      },
+      "cashmere": {
+        "dark": "cashmere",
+        "light": "cashmere-deep"
+      },
+      "celadon": {
+        "dark": "celadon",
+        "light": "celadon-deep"
+      },
+      "ube": {
+        "dark": "ube-lift",
+        "light": "ube-ink"
       }
     }
   },
