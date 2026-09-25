@@ -93,6 +93,34 @@ def test_a_bump_that_reads_no_due_date_leaves_every_file_as_it_was(
     assert fp.call_count(["uv", "version", "0.3.0", "--no-locked"]) == 0
 
 
+@mark.parametrize("line", ["date-released", "version"])
+def test_a_citation_missing_a_line_the_bump_rewrites_leaves_every_file_as_it_was(
+    bump     : Loader,
+    fp       : FakeProcess,
+    line     : str,
+    tmp_path : Path
+):
+    """
+    Asserts that a citation without its top-level `date-released` or
+    `version` line stops the bump before the citation or the manifest
+    is written, naming `CITATION.cff`. The indented `version` under
+    `references` stays in place, so the case without the top-level one also
+    shows that an indented line is never taken for it.
+    """
+    path  = tmp_path / "CITATION.cff"
+    cited = "".join(
+        row for row in path.read_text(encoding="utf-8").splitlines(keepends=True)
+        if not row.startswith(line)
+    )
+    path.write_text(cited, encoding="utf-8")
+
+    with raises(SystemExit, match="CITATION.cff must hold"):
+        bump("2026-10-08T00:00:00Z\n").bump()
+
+    assert path.read_text(encoding="utf-8") == cited
+    assert fp.call_count(["uv", "version", "0.3.0", "--no-locked"]) == 0
+
+
 def test_a_failed_version_write_leaves_the_citation_on_the_new_version(
     bump     : Loader,
     fp       : FakeProcess,
