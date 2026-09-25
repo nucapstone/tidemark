@@ -279,7 +279,7 @@ def load_series(*, span: Days, station: str) -> SeriesFrame:
     """
     Loads one gauge's water level series over `span`, as `tidemark fetch
     gauges` fetched it and with any file the stakeholder provides for the
-    gauge preferred over the span that file covers.
+    gauge preferred across each stretch of the readings that file carries.
 
     Args:
         span    : The first and the last day the series covers, both in UTC.
