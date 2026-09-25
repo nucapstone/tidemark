@@ -233,10 +233,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def roles_take_declared_colors(self) -> Self:
         """
         Raises where a role names a color the palette does not hold, or
-        takes a name a color already carries, since its custom property
-        would then replace that color's.
+        files a shown or text step under one, or takes a name a color
+        already carries, since its custom property would then replace that
+        color's.
         """
-        named = {self.roles.rule.color} | {
+        steps = self.roles.shown.keys() | self.roles.text.keys()
+        named = steps | {self.roles.rule.color} | {
             color for pair in self.roles.pairs.values() for color in (
                 pair.dark, pair.light
             )

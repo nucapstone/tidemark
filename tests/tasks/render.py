@@ -20,7 +20,7 @@ from types             import ModuleType
 from tidemark.cli              import app
 from tidemark.gauges           import schemas
 from tidemark.gauges.frames    import StationSchema
-from tidemark.identity.schemas import Palette
+from tidemark.identity.schemas import Mix, Pair, Palette
 from tidemark.pipeline.graph   import DeclaredStep, Graph
 
 
@@ -379,6 +379,65 @@ def test_the_commands_page_works_an_example_for_every_subcommand(
     assert [name for name in registered if f"`tidemark {name}`" not in examples] == []
 
 
+def test_the_coverage_sheet_declares_each_role_as_switched_writes_it(
+    render: ModuleType
+):
+    """
+    Asserts each role the coverage stylesheet declares holds the value
+    `switched` writes for it from the shared roles and the report's own
+    colors, so the sheet cannot drift from the records the contrast test
+    reads.
+    """
+    palette = Palette.shipped()
+    report  = render.Report.shipped()
+    roles   = palette.roles.pairs | report.pairs | report.mixes | {
+        "rule": palette.roles.rule
+    }
+    declared = dict(findall(r"--tm-([a-z-]+)\s*:\s*([^;]+);", render.coverage()))
+    written  = {name: render.switched(
+        palette.colors,
+        roles[name]
+    ) for name in declared.keys() & roles.keys()}
+
+    assert written
+    assert {name: declared[name] for name in written} == written
+
+
+@mark.parametrize(
+    "role, value",
+    [
+        param(Pair(dark="light", light="light"), "#ffffff", id="one-color"),
+        param(
+            Pair(dark="dark", light="light"),
+            "light-dark(#ffffff, #000000)",
+            id = "light-first"
+        ),
+        param(
+            Mix(color="dark", dark=30, light=40),
+            "light-dark(color-mix(in srgb, #000000 40%, transparent), "
+            "color-mix(in srgb, #000000 30%, transparent))",
+            id = "mix-light-first"
+        ),
+        param(
+            Mix(color="dark", dark=20, light=20),
+            "color-mix(in srgb, #000000 20%, transparent)",
+            id = "one-mix"
+        )
+    ]
+)
+def test_switched_writes_the_light_scheme_first(
+    render : ModuleType,
+    role   : object,
+    value  : str
+):
+    """
+    Asserts `switched` writes one color where both schemes agree and a
+    `light-dark()` naming the light scheme's color first where they differ,
+    which is the order `light-dark()` reads its two colors in.
+    """
+    assert render.switched({"dark": "#000000", "light": "#ffffff"}, role) == value
+
+
 def test_the_coverage_stylesheet_declares_every_property_its_rules_read(
     render: ModuleType
 ):
@@ -498,27 +557,35 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
             scheme
         )] for name, pair in report.pairs.items()
     }
-    levels  = ("covered", "missed", "partial")
-    page    = to_rgb(shade["page"])
-    grounds = {"page": page, "raised": to_rgb(shade["raised"])} | {
-        level: tuple(
+    page   = to_rgb(shade["page"])
+    washes = {
+        name: tuple(
             share * channel + (1 - share) * under
-            for share in [getattr(report.mixes[f"{level}-wash"], scheme) / 100]
-            for channel, under in zip(to_rgb(shade[level]), page)
+            for share in [getattr(mix, scheme) / 100]
+            for channel, under in zip(to_rgb(palette.colors[mix.color]), page)
         )
-        for level in levels
+        for name, mix in report.mixes.items()
     }
+    grounds = {"page": page, "raised": to_rgb(shade["raised"])} | {
+        name: washes[name] for name in (
+            "covered-wash", "missed-wash", "partial-wash", "skipped"
+        )
+    }
+    links = {"page": "link", "raised": "link"} | dict.fromkeys(
+        ("covered-wash", "missed-wash", "partial-wash"),
+        "deep"
+    )
     readings = {
         f"{text} on {ground}": contrast(to_rgb(shade[text]), color)
         for ground, color in grounds.items()
-        for text in (
-            "ink", "quiet", "string", "ube-text",
-            "deep" if ground in levels else "link"
-        )
+        for text in ("ink", "quiet", "string", "ube-text")
+    } | {
+        f"{link} on {ground}": contrast(to_rgb(shade[link]), grounds[ground])
+        for ground, link in links.items()
     } | {
         f"on-mark on {level}": contrast(to_rgb(shade["on-mark"]), to_rgb(shade[level]))
         for level in ("missed", "partial")
-    }
+    } | {"ink on missed-fill": contrast(to_rgb(shade["ink"]), washes["missed-fill"])}
 
     assert {pair: ratio for pair, ratio in readings.items() if ratio < 4.5} == {}
 

@@ -383,7 +383,7 @@ class Report:
                 for level, hue in levels.items()
             } | {
                 "missed-fill" : Mix(color="apricot", dark=50, light=50),
-                "skipped"     : Mix(color="muted", dark=30, light=30)
+                "skipped"     : Mix(color="muted", dark=20, light=30)
             },
             pairs = {level: Pair(dark=hue, light=hue) for level, hue in levels.items()} | {
                 "on-mark" : Pair(dark="dark", light="dark"),
@@ -475,7 +475,12 @@ header h2 a.button.current,
 
 #scroll_marker .marker { background: var(--tm-muted-shown); }
 
-#source p .n.highlight { background: var(--tm-partial); }
+#source p .n.highlight {
+  background : var(--tm-partial);
+  color      : var(--tm-on-mark);
+}
+
+#source p .n.highlight a { color: var(--tm-on-mark); }
 
 #source p .t { border-left-color: var(--tm-page); }
 
@@ -507,7 +512,8 @@ header h2 a.button.current,
 /* Each level of coverage sets the color its marks read and the wash its lines take,
    whether coverage.py marks a line run, partial, missed, or excluded, or Vitest marks a
    line or a total. A line coverage.py marks both run and partial reads as partial,
-   whose rule comes later. */
+   whose rule comes later, except that it takes the run wash while only run lines show,
+   as coverage.py's own sheet has it. */
 :is(.run, .high, .cline-yes) {
   --tm-mark : var(--tm-covered);
   --tm-wash : var(--tm-covered-wash);
@@ -527,6 +533,8 @@ header h2 a.button.current,
   --tm-mark : var(--tm-muted-shown);
   --tm-wash : var(--tm-skipped);
 }
+
+#source p.run.show_run:not(.show_par) { --tm-wash: var(--tm-covered-wash); }
 
 #source p:is(.run, .par, .mis, .exc) {
   & .t,
@@ -561,7 +569,11 @@ header button:is(.run, .par, .mis, .exc) {
   & .chart { border-color: var(--tm-mark); }
 }
 
+/* A missed statement inside a missed function takes one fill rather than two, which
+   would stack past what the ink reads against. */
 :is(.cstat-no, .fstat-no) { background: var(--tm-missed-fill); }
+
+:is(.cstat-no, .fstat-no) :is(.cstat-no, .fstat-no) { background: none; }
 
 /* Vitest marks these states important, so each rule here does too. */
 :is(.cstat-skip, .fstat-skip, .cbranch-skip, .skip-if-branch) {
@@ -569,9 +581,11 @@ header button:is(.run, .par, .mis, .exc) {
   color      : inherit !important;
 }
 
+/* A branch mark inside a missed statement keeps its own ink, which outranks the ink it
+   would inherit from the statement only as the later of two important rules. */
 .cbranch-no {
   background : var(--tm-partial) !important;
-  color      : var(--tm-on-mark);
+  color      : var(--tm-on-mark) !important;
 }
 
 /* Vitest marks the mark it steps to as highlighted, and each mark inside a block it

@@ -81,6 +81,25 @@ def test_each_step_description_sits_on_its_own_field():
             {"hues": SHIPPED["hues"] | {"ink": "#123456"}},
             "a color is already named ink",
             id = "color-taking-a-role-name"
+        ),
+        param(
+            {"neutrals": SHIPPED["neutrals"] | {"rule": "#123456"}},
+            "a color is already named rule",
+            id = "color-taking-the-rule-name"
+        ),
+        param(
+            {"roles": SHIPPED["roles"] | {"rule": {"color": "slate", "dark": 30, "light": 40}}},
+            "no color is named slate",
+            id = "rule-of-an-unknown-color"
+        ),
+        param(
+            {
+                "roles": SHIPPED["roles"] | {
+                    "text": SHIPPED["roles"]["text"] | {"indigo": {"dark": "ube-lift", "light": "ube-ink"}}
+                }
+            },
+            "no color is named indigo",
+            id = "step-filed-under-an-unknown-color"
         )
     ]
 )
