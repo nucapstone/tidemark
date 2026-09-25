@@ -1,18 +1,26 @@
 """
-Pins `PipelineConfig`'s contract, covering the `pyproject.toml` table it
-reads, the precedence a typed value takes over that table, the keys and the
-values it refuses, the defaults it falls back to, the bound each distance
-carries, the edges a search box has to run between, the settings the search
-arguments are derived from, the order a list of names has to hold, and the
-kebab-case spelling each field takes in the file.
+Pins `PipelineConfig`'s contract and the `Span` a fetch covers, covering:
+
+- The `pyproject.toml` table it reads, and the precedence a typed value
+  takes over that table
+- The keys and the values it refuses, and the defaults it falls back to
+- The bound each distance carries, and the edges a search box has to run
+  between
+- The settings the search arguments are derived from
+- The order a list of names has to hold
+- The kebab-case spelling each field takes in the file
+- The name a span gives its cache, the order its days have to run in, and
+  the range the granule search reads it as
 """
 
-from contextlib import chdir
-from pathlib    import Path
-from pydantic   import TypeAdapter, ValidationError
-from pytest     import mark, param, raises
+from contextlib  import chdir
+from datetime    import date
+from earthaccess import DataGranules
+from pathlib     import Path
+from pydantic    import TypeAdapter, ValidationError
+from pytest      import mark, param, raises
 
-from tidemark.pipeline.config import Names, PipelineConfig, Reference, to_kebab
+from tidemark.pipeline.config import Days, Names, PipelineConfig, Reference, Span, to_kebab
 from tidemark.storage.cache   import Store
 
 
@@ -108,6 +116,15 @@ def test_field_names_carry_their_kebab_key(field: str, key: str):
     assert PipelineConfig.model_fields[field].alias == key
 
 
+@mark.parametrize("named", ["bad", "degraded", "good", "suspect"])
+def test_each_quality_the_handbook_names_is_accepted(data: Store, named: str):
+    """
+    Asserts that each of the four qualities the SWOT handbook names reaches
+    the setting.
+    """
+    assert PipelineConfig(quality_flag=named).quality_flag == named
+
+
 def test_a_setting_cannot_move_once_it_is_read(data: Store):
     """
     Asserts that the settings are frozen, so no step reading them can move a
@@ -117,13 +134,62 @@ def test_a_setting_cannot_move_once_it_is_read(data: Store):
         PipelineConfig().radius_m = 10
 
 
-@mark.parametrize("named", ["bad", "degraded", "good", "suspect"])
-def test_each_quality_the_handbook_names_is_accepted(data: Store, named: str):
+def test_a_span_ending_before_it_starts_is_refused():
     """
-    Asserts that each of the four qualities the SWOT handbook names reaches
-    the setting.
+    Asserts that `Days` refuses a span whose last day falls before its
+    first, reporting it against the field that holds the span.
     """
-    assert PipelineConfig(quality_flag=named).quality_flag == named
+    with raises(ValidationError, match="ends on or after the day it starts"):
+        TypeAdapter(Days).validate_python(Span(date(2026, 6, 30), date(2026, 1, 1)))
+
+
+def test_a_span_of_one_day_is_accepted():
+    """
+    Asserts that `Days` accepts, unchanged, a span whose first and last day
+    are the same, since a span includes both.
+    """
+    span = Span(date(2026, 3, 9), date(2026, 3, 9))
+
+    assert TypeAdapter(Days).validate_python(span) == span
+
+
+@mark.parametrize(
+    "edges, complaint",
+    [
+        ((-66.8, 43.0, -71.2, 45.2), "east edge has to sit east"),
+        ((-71.2, 45.2, -66.8, 43.0), "north edge has to sit north"),
+        ((-200.0, 43.0, -66.8, 45.2), "greater than or equal to -180"),
+        ((-71.2, 43.0, 200.0, 45.2), "less than or equal to 180"),
+        ((-71.2, -100.0, -66.8, 45.2), "greater than or equal to -90"),
+        ((-71.2, 43.0, -66.8, 100.0), "less than or equal to 90")
+    ],
+    ids = ["swapped-east", "swapped-north", "west", "east", "south", "north"]
+)
+def test_a_box_that_covers_no_ground_is_refused(
+    complaint : str,
+    data      : Store,
+    edges     : tuple
+):
+    """
+    Asserts that a box whose edges are swapped, or whose edge falls outside
+    the degrees a coordinate runs to, is reported against the setting rather
+    than returning no granule from the search.
+    """
+    with raises(ValidationError, match=complaint):
+        PipelineConfig(bounding_box=edges)
+
+
+def test_a_span_reaches_the_granule_search_as_both_whole_days():
+    """
+    Asserts that `earthaccess` reads a span handed over as its `temporal`
+    range from the start of the first day to the end of the last, so a fetch
+    passes the span to the search unchanged.
+    """
+    span = Span(date(2026, 1, 1), date(2026, 6, 30))
+
+    assert DataGranules().parameters(temporal=span).params["temporal"] == [
+        "2026-01-01T00:00:00Z,2026-06-30T23:59:59Z"
+    ]
 
 
 def test_a_typed_value_outranks_the_file(data: Store):
@@ -163,32 +229,6 @@ def test_reads_the_table(data: Store):
     assert config.min_coast_distance_m == 0
 
 
-@mark.parametrize(
-    "edges, complaint",
-    [
-        ((-66.8, 43.0, -71.2, 45.2), "east edge has to sit east"),
-        ((-71.2, 45.2, -66.8, 43.0), "north edge has to sit north"),
-        ((-200.0, 43.0, -66.8, 45.2), "greater than or equal to -180"),
-        ((-71.2, 43.0, 200.0, 45.2), "less than or equal to 180"),
-        ((-71.2, -100.0, -66.8, 45.2), "greater than or equal to -90"),
-        ((-71.2, 43.0, -66.8, 100.0), "less than or equal to 90")
-    ],
-    ids = ["swapped-east", "swapped-north", "west", "east", "south", "north"]
-)
-def test_a_box_that_covers_no_ground_is_refused(
-    complaint : str,
-    data      : Store,
-    edges     : tuple
-):
-    """
-    Asserts that a box whose edges are swapped, or whose edge falls outside
-    the degrees a coordinate runs to, is reported against the setting rather
-    than returning no granule from the search.
-    """
-    with raises(ValidationError, match=complaint):
-        PipelineConfig(bounding_box=edges)
-
-
 def test_refuses_a_key_the_model_does_not_declare(data: Store):
     """
     Asserts that `extra="forbid"` turns a misspelled or retired key in the
@@ -198,6 +238,29 @@ def test_refuses_a_key_the_model_does_not_declare(data: Store):
 
     with raises(ValidationError, match="radius-km"):
         PipelineConfig()
+
+
+@mark.parametrize(
+    "span, name",
+    [
+        param(
+            Span(date(2026, 1, 1), date(2026, 6, 30)),
+            "2026-01-01--2026-06-30",
+            id = "months"
+        ),
+        param(
+            Span(date(2026, 3, 9), date(2026, 3, 9)),
+            "2026-03-09--2026-03-09",
+            id = "day"
+        )
+    ]
+)
+def test_a_span_names_its_cache_as_an_iso_interval(name: str, span: Span):
+    """
+    Asserts that a span names its directory as its first and last day in ISO
+    8601 joined by a double hyphen, a span of one day naming that day twice.
+    """
+    assert span.name == name
 
 
 def test_the_box_stays_a_tuple_that_names_its_edges(data: Store):

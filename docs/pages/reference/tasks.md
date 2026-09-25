@@ -75,7 +75,7 @@ The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the l
 
 ### Python
 
-The `py:` group is the inner loop, covering the test suite, the list of test names the suite collects, the suite under coverage, the coverage total the README badge reads, and the formatter in both its rewriting and its reporting modes. Every task here carries a one-word alias.
+The `py:` group is the inner loop, covering the test suite, the list of test names the suite collects, the suite under coverage, and the formatter in both its rewriting and its reporting modes. Every task here carries a one-word alias.
 
 <!-- tidemark-tasks-py -->
 
@@ -83,23 +83,24 @@ The `py:` group is the inner loop, covering the test suite, the list of test nam
 |---|---|---|
 | `mise check` | `py:check` | *Report every formatting rewrite and lint finding, as annotations under GitHub Actions* |
 | `mise collect` | `py:collect` | *Print the name of every test the suite collects in sorted order, passing any further arguments to `pytest`* |
-| `mise coverage` | `py:coverage` | *Run the test suite under coverage, failing below `fail_under` and passing any further arguments to `pytest`* |
+| `mise coverage` | `py:coverage` | *Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports, and passing any further arguments to `pytest`* |
 | `mise format` | `py:format` | *Rewrite the Python source to the house style, passing any further arguments to the formatter* |
 | `mise test` | `py:test` | *Run the test suite, passing any further arguments to `pytest`* |
-| `mise total` | `py:total` | *Print the last coverage run's project total as the whole number the README badge reads* |
 
 <!-- /tidemark-tasks-py -->
 
 ### Repository
 
-The `repo:` group holds the gates. `repo:audit` checks the invariants no other gate covers, and `repo:ci` runs the full local sweep that mirrors what GitHub Actions runs on a pull request.
+The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release. `repo:audit` checks the invariants no other gate covers, `repo:ci` runs the full local sweep that mirrors what GitHub Actions runs on a pull request, and `repo:total` pools both suites' coverage into the whole number the README badge reads. `repo:bump` moves the version in `pyproject.toml` to the next minor release (*`0.2.0` to `0.3.0`*) and writes the same version into `uv.lock` and `CITATION.cff`. The citation also records the date that release ships, which the task reads from the due date of the release's milestone on GitHub (*`0.3` for `0.3.0`*), so until that milestone has a due date the task changes no file.
 
 <!-- tidemark-tasks-repo -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise audit` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
+| `mise bump` | `repo:bump` | *Move the version to the next minor release wherever it is written* |
 | `mise ci` | `repo:ci` | *Run the full local CI sweep* |
+| `mise total` | `repo:total` | *Print the pooled coverage total the README badge reads* |
 
 <!-- /tidemark-tasks-repo -->
 
@@ -127,7 +128,7 @@ The `site:` group builds, serves, and checks the VitePress site under `docs/`, c
 
 ### Workspace
 
-The `workspace:` group reaches the directory that holds every worktree, which is not itself a checkout. Its task links this checkout's agents, settings, hooks, and skills into that directory, so a session started there reads the same configuration a session inside a worktree reads.
+The `workspace:` group reaches the directory that holds every worktree, which is not itself a checkout. Its task links the pieces of this checkout's `.claude/` a session reads into that directory, so a session started there reads the same configuration a session inside a worktree reads.
 
 <!-- tidemark-tasks-workspace -->
 

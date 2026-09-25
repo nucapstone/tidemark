@@ -115,6 +115,10 @@ ADVISORIES = [
         id = "commit-beside-a-written-module"
     ),
     param(f"git -C {ROOT} commit -m x", ROOT, ("commit",), id="commit-through-C"),
+    param("gh pr create --body-file body.md", ROOT, ("pr",), id="pr-create"),
+    param("gh pr edit 55 --body-file body.md", ROOT, ("pr",), id="pr-edit"),
+    param("mise run drafts:lint body.md", ROOT, ("pr",), id="draft-lint"),
+    param("gh pr view 55", ROOT, (), id="pr-view"),
     param("mise run py:test", ROOT, (), id="test-task"),
     param("ls", ROOT, (), id="ls"),
     param(

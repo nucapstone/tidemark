@@ -170,7 +170,7 @@ Type hints go on every function in the package, and the `signature-annotations` 
 | An array | `np.ndarray`, with a comment naming shape and dtype where it matters |
 | A frame | `pl.DataFrame`, with the column schema in the docstring rather than the type, or `StationFrame` and its siblings where a pandera model already declares it |
 | A dataset | `xr.Dataset` or `xr.DataArray`, with the variable names and dimensions in the docstring |
-| An instant or a span | The standard library's `datetime` and `timedelta`, which polars reads into a `Datetime` column and hands back out of one |
+| An instant or a duration | The standard library's `datetime` and `timedelta`, which polars reads into a `Datetime` column and hands back out of one |
 | A parameter a function only iterates or measures | The `collections.abc` protocol it actually uses (*`Iterable`, `Collection`, `Mapping`*) rather than `list` or `dict`, so a caller may hand it a set, a `dict_items` view, or a generator |
 | What a classmethod constructor returns | `Self`, so a subclass inherits the annotation rather than being annotated with the base class |
 | A constraint repeated across fields | One named alias (*`type Meters = Annotated[int, Field(ge=0)]`*), which Pydantic resolves through a PEP 695 alias, so the bound is declared once |

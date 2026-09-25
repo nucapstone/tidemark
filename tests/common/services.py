@@ -4,8 +4,9 @@ exercises the real request path offline and a malformed answer is as easy to
 pose as a well-formed one.
 
 Each builder returns what `requests` would hand back, meaning an object
-carrying `text`, `json`, `url`, and `raise_for_status`, so a test patches
-the session rather than the record and the code under test runs unchanged.
+carrying `status_code`, `text`, `json`, `url`, and `raise_for_status`, so
+a test patches the session rather than the record and the code under test
+runs unchanged.
 """
 
 from collections.abc import Iterator, Sequence
@@ -24,10 +25,10 @@ class Answered:
     hands back.
     """
 
-    body   : object = None
-    status : int    = 200
-    text   : str    = ""
-    url    : str    = "https://service.test/asked"
+    body        : object = None
+    status_code : int    = 200
+    text        : str    = ""
+    url         : str    = "https://service.test/asked"
 
     def json(self) -> object:
         """
@@ -42,8 +43,8 @@ class Answered:
         """
         Raises when the status names an error, the way `requests` does.
         """
-        if self.status >= 400:
-            raise HTTPError(f"{self.status} for {self.url}", response=self)
+        if self.status_code >= 400:
+            raise HTTPError(f"{self.status_code} for {self.url}", response=self)
 
 
 @dataclass
@@ -150,21 +151,37 @@ def coops_station(
     )
 
 
-def erddap_info(datum: str | None = "NAVD88") -> Answered:
+def erddap_info(datum: str | None = "NAVD88", flagged: bool = False) -> Answered:
     """
     Builds the information table an ERDDAP keeps for one dataset.
 
     Returns:
         That table, naming `datum` as the datum its water level sits on,
-        and naming none at all where `datum` is `None`.
+        and naming none at all where `datum` is `None`. Where `flagged` is
+        true, it also carries the aggregate QARTOD column the low-cost
+        gauges publish, with the flag attributes written as the NERACOOS
+        ERDDAP prints them.
     """
     rows = [
+        [
+            "attribute", "NC_GLOBAL", "institution",
+            "String", "Gulf of Maine Research Institute"
+        ],
         ["variable", "navd88_meters", "", "float", ""],
         ["attribute", "navd88_meters", "units", "String", "m"]
     ]
 
     if datum is not None:
         rows.append(["attribute", "navd88_meters", "datum", "String", datum])
+    if flagged:
+        rows += [
+            ["variable", "qartod_qc_rollup", "", "int", ""],
+            [
+                "attribute", "qartod_qc_rollup", "flag_meanings",
+                "String", "GOOD UNKNOWN SUSPECT FAIL MISSING"
+            ],
+            ["attribute", "qartod_qc_rollup", "flag_values", "long", "1, 2, 3, 4, 9"]
+        ]
 
     return Answered(
         body = {

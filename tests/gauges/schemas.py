@@ -1,6 +1,7 @@
 """
 Pins the record each service answers with, covering the request it sends,
-the values it reads back, and what it does with an answer it cannot read.
+the values it reads back, and what it does with an answer it cannot read,
+beside the codes each flag column pairs with a name.
 """
 
 from collections.abc     import Callable
@@ -13,11 +14,14 @@ from common.services     import (
     hohonu_page
 )
 from inspect  import getmembers, isclass
+from polars   import DataFrame, col
 from pydantic import BaseModel, ValidationError
 from pytest   import mark, param, raises
 from requests import HTTPError
 
-from tidemark.gauges import schemas
+from tidemark.gauges         import schemas
+from tidemark.gauges.catalog import Catalog
+from tidemark.gauges.frames  import KEY
 from tidemark.gauges.schemas import (
     CoopsEntry,
     CoopsRoster,
@@ -25,8 +29,20 @@ from tidemark.gauges.schemas import (
     ErddapCatalog,
     ErddapDataset,
     ErddapVariables,
-    HohonuStation
+    HohonuStation,
+    QartodFlag
 )
+
+
+def test_a_column_of_qartod_codes_filters_by_member():
+    """
+    Asserts that a column holding the codes a gauge record carries compares
+    against a member directly, so a filter names the flag rather than its
+    number.
+    """
+    codes = DataFrame({"flag": [1, 4, 9, 3]})
+
+    assert codes.filter(col("flag") == QartodFlag.FAIL)["flag"].to_list() == [4]
 
 
 def test_a_coops_station_without_its_details_block_refuses_to_validate(
@@ -41,6 +57,35 @@ def test_a_coops_station_without_its_details_block_refuses_to_validate(
 
     with raises(ValidationError, match="stations.0.details.removed"):
         CoopsStation.from_identifier("8419317")
+
+
+def test_a_dataset_groups_its_attributes_by_variable(answering: Callable):
+    """
+    Asserts that the information table's attributes come back grouped by the
+    variable each one describes, the dataset's own under `NC_GLOBAL`, in the
+    order the table lists them.
+    """
+    answering(ErddapVariables, erddap_info(flagged=True))
+    grouped = ErddapVariables.from_dataset("Hohonu_tide_Bath_ME").attributes
+
+    assert list(grouped) == ["NC_GLOBAL", "navd88_meters", "qartod_qc_rollup"]
+    assert grouped["NC_GLOBAL"]["institution"] == "Gulf of Maine Research Institute"
+
+
+@mark.parametrize("status", [404, 500], ids=["missing", "broken"])
+def test_a_refused_request_raises_before_any_field_is_read(
+    answering : Callable,
+    status    : int
+):
+    """
+    Asserts that a service answering with an error status raises there,
+    naming the status, rather than handing an error page to the record to
+    read.
+    """
+    answering(HohonuStation, Answered(status_code=status, text="<html>error</html>"))
+
+    with raises(HTTPError, match=str(status)):
+        HohonuStation.from_station("hohonu-246")
 
 
 def test_a_dataset_measures_how_far_another_position_sits_from_its_own():
@@ -65,33 +110,6 @@ def test_a_dataset_measures_how_far_another_position_sits_from_its_own():
 
     assert round(dataset.apart_from(elsewhere), 4) == 0.0022
     assert dataset.apart_from(dataset) == 0
-
-
-@mark.parametrize("status", [404, 500], ids=["missing", "broken"])
-def test_a_refused_request_raises_before_any_field_is_read(
-    answering : Callable,
-    status    : int
-):
-    """
-    Asserts that a service answering with an error status raises there,
-    naming the status, rather than handing an error page to the record to
-    read.
-    """
-    answering(HohonuStation, Answered(status=status, text="<html>error</html>"))
-
-    with raises(HTTPError, match=str(status)):
-        HohonuStation.from_station("hohonu-246")
-
-
-def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Callable):
-    """
-    Asserts that a page carrying no `__NEXT_DATA__` element raises an error
-    naming the address, rather than failing later on an empty body.
-    """
-    answering(HohonuStation, hohonu_page(embedded=False))
-
-    with raises(ValueError, match="service.test/asked carries no __NEXT_DATA__"):
-        HohonuStation.from_station("hohonu-246")
 
 
 @mark.parametrize(
@@ -155,17 +173,15 @@ def test_a_place_drops_whichever_maker_the_title_names(expected: str, title: str
     assert erddap_dataset(f"{vendor}_tide_ME_X", title).place == expected
 
 
-def test_coops_roster_keeps_the_maine_stations(answering: Callable):
+def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Callable):
     """
-    Asserts that the roster reports the identifier of every Maine station in
-    ascending order and leaves every other state out.
+    Asserts that a page carrying no `__NEXT_DATA__` element raises an error
+    naming the address, rather than failing later on an empty body.
     """
-    answering(
-        CoopsRoster,
-        coops_listing(("8418150", "ME"), ("8423898", "NH"), ("8410140", "ME"))
-    )
+    answering(HohonuStation, hohonu_page(embedded=False))
 
-    assert CoopsRoster.from_service().maine == ["8410140", "8418150"]
+    with raises(ValueError, match="service.test/asked carries no __NEXT_DATA__"):
+        HohonuStation.from_station("hohonu-246")
 
 
 @mark.parametrize(
@@ -249,6 +265,19 @@ def test_hohonu_station_reads_the_sensor_its_page_lists(
     assert HohonuStation.from_station("hohonu-246").sensed == expected
 
 
+def test_coops_roster_keeps_the_maine_stations(answering: Callable):
+    """
+    Asserts that the roster reports the identifier of every Maine station in
+    ascending order and leaves every other state out.
+    """
+    answering(
+        CoopsRoster,
+        coops_listing(("8418150", "ME"), ("8423898", "NH"), ("8410140", "ME"))
+    )
+
+    assert CoopsRoster.from_service().maine == ["8410140", "8418150"]
+
+
 def test_each_record_asks_the_address_and_query_its_service_documents(
     answering: Callable
 ):
@@ -330,35 +359,51 @@ def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
 
 
 @mark.parametrize(
-    "named, expected",
-    [("NAVD88", "NAVD88"), (None, None)],
-    ids = ["named", "absent"]
+    "named, navd88",
+    [("NAVD88", True), ("MLLW", False), (None, False)],
+    ids = ["navd88", "another", "absent"]
 )
 def test_a_dataset_reports_the_datum_its_water_level_sits_on(
     answering : Callable,
-    expected  : str | None,
-    named     : str | None
+    named     : str | None,
+    navd88    : bool
 ):
     """
     Asserts that the datum comes out of the attribute the server publishes
-    on the water level variable, and that a dataset carrying no such
-    attribute reads as none rather than raising, which is what the datasets
-    mirroring a NOAA station do.
+    on the water level variable and reads as NAVD 88 only under the server's
+    own spelling, and that a dataset carrying no such attribute reads as
+    none rather than raising, which is what the datasets mirroring a NOAA
+    station do.
     """
     answering(ErddapVariables, erddap_info(datum=named))
+    variables = ErddapVariables.from_dataset("Greenstream_tide_ME_BKS")
 
-    assert ErddapVariables.from_dataset("Greenstream_tide_ME_BKS").datum == expected
+    assert variables.datum     == named
+    assert variables.on_navd88 is navd88
 
 
-def test_the_session_carries_this_project_in_its_user_agent():
+@mark.parametrize(
+    "flagged, expected",
+    [
+        (True, {"qartod_qc_rollup": {flag.value: flag.name for flag in QartodFlag}}),
+        (False, {})
+    ],
+    ids = ["flagged", "unflagged"]
+)
+def test_a_dataset_pairs_each_flag_code_with_the_name_the_server_gives_it(
+    answering : Callable,
+    expected  : dict[str, dict[int, str]],
+    flagged   : bool
+):
     """
-    Asserts that the session every record's requests share identifies
-    this project, which the Hohonu dashboard needs, since it refuses the
-    `User-Agent` a bare Python client sends, and that every record reads the
-    same session rather than opening one of its own.
+    Asserts that each code the server prints in a flag column's
+    `flag_values` reads back beside the name its `flag_meanings` gives
+    at the same place, matching `QartodFlag` member for member. A dataset
+    carrying no flag column reads as none.
     """
-    assert CoopsRoster.connection() is HohonuStation.connection()
-    assert "tidemark" in HohonuStation.connection().headers["User-Agent"]
+    answering(ErddapVariables, erddap_info(flagged=flagged))
+
+    assert ErddapVariables.from_dataset("Hohonu_tide_Bath_ME").flags == expected
 
 
 @mark.parametrize(
@@ -414,3 +459,32 @@ def test_each_description_sits_on_the_field_it_documents(
     leaving no drift for `repo:audit` to report.
     """
     assert says in record.model_fields[field].description
+
+
+def test_the_session_carries_this_project_in_its_user_agent():
+    """
+    Asserts that the session every record's requests share identifies
+    this project, which the Hohonu dashboard needs, since it refuses the
+    `User-Agent` a bare Python client sends, and that every record reads the
+    same session rather than opening one of its own.
+    """
+    assert CoopsRoster.connection() is HohonuStation.connection()
+    assert "tidemark" in HohonuStation.connection().headers["User-Agent"]
+
+
+@mark.network
+def test_every_flag_column_on_the_erddap_carries_the_declared_flags():
+    """
+    Asserts that each flag column the NERACOOS ERDDAP publishes for a
+    low-cost gauge pairs its codes and names exactly as `QartodFlag` does,
+    naming the station and the column of any that differs, run by hand
+    before a release to catch the server changing them.
+    """
+    read = {
+        (station, column): pairs
+        for station in Catalog.shipped().low_cost[KEY]
+        for column, pairs in ErddapVariables.from_dataset(station).flags.items()
+    }
+
+    assert read
+    assert read == dict.fromkeys(read, {flag.value: flag.name for flag in QartodFlag})

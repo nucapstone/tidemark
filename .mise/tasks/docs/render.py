@@ -18,12 +18,15 @@ label table `.github/CONTRIBUTING.md` carries from the registry at
 `.github/labels.toml`, every `tidemark` subcommand from the docstring each
 one carries, and every `mise` task from the frontmatter each one declares.
 The files written whole are the palette from `Palette.shipped()`, the
-gauge positions from the catalog, the analysis graph the site draws from
-`Graph.shape`, and the fields of those same service records, which the front
-page sets out as a thumbnail.
+stylesheet both coverage reports take from that same palette, at the path
+coverage.py's own configuration names for it, the gauge positions from
+the catalog, the analysis graph the site draws from `Graph.shape`, and
+the fields of those same service records, which the front page sets out as
+a thumbnail.
 """
 
 from collections.abc import Callable, Iterable, Sequence
+from coverage        import Coverage
 from cyclopts        import App, Parameter
 from cyclopts.docs   import generate_markdown_docs
 from dataclasses     import dataclass
@@ -35,15 +38,16 @@ from operator        import itemgetter
 from pathlib         import Path
 from polars          import col, when
 from pydantic        import BaseModel
-from re              import MULTILINE, sub
+from re              import MULTILINE, findall, sub
 from subprocess      import check_output
 from tomllib         import loads as from_toml
+from typing          import Self
 
 from tidemark.cli              import app as command_line
 from tidemark.gauges           import schemas
 from tidemark.gauges.catalog   import Catalog
 from tidemark.gauges.frames    import StationSchema
-from tidemark.identity.schemas import Palette
+from tidemark.identity.schemas import Mix, Pair, Palette
 from tidemark.pipeline.graph   import Graph, summary_of
 
 app = App(
@@ -351,6 +355,276 @@ class Tasks:
         )
 
 
+@dataclass(frozen=True, kw_only=True)
+class Report:
+    """
+    What a coverage report draws beyond the roles every surface shares,
+    where `pairs` names the color each level of coverage is marked in, the
+    ink on a solid mark, and the color of a string in the report's code, and
+    `mixes` names the wash each level lays over a marked line, the wash a
+    skipped or excluded line takes, and the fill on a missed statement.
+    """
+
+    mixes : dict[str, Mix]
+    pairs : dict[str, Pair]
+
+    @classmethod
+    def shipped(cls) -> Self:
+        """
+        Builds the report both coverage pages take, marking a covered line
+        in celadon, a partial one in eureka, and a missed one in apricot,
+        the colors the palette gives success, a warning, and a critical
+        state.
+        """
+        levels = {"covered": "celadon", "missed": "apricot", "partial": "eureka"}
+        return cls(
+            mixes = {
+                f"{level}-wash": Mix(color=hue, dark=15, light=25)
+                for level, hue in levels.items()
+            } | {
+                "missed-fill" : Mix(color="apricot", dark=50, light=50),
+                "skipped"     : Mix(color="muted", dark=20, light=30)
+            },
+            pairs = {level: Pair(dark=hue, light=hue) for level, hue in levels.items()} | {
+                "on-mark" : Pair(dark="dark", light="dark"),
+                "string"  : Pair(dark="chambray", light="toronto-deep")
+            }
+        )
+
+
+def coverage() -> str:
+    """
+    Writes out the stylesheet both coverage reports take, declaring each
+    role its rules read, from the `Roles` every surface shares and the
+    colors only a `Report` draws, through `light-dark()` wherever the two
+    schemes give a role different colors, beside the two typefaces.
+
+    The rules name the classes coverage.py and Vitest each give their own
+    report and read only those roles, so the two reports follow the reader's
+    color scheme together and mark each line and total by its level of
+    coverage through `--tm-mark` and `--tm-wash`, which the rule for each
+    level sets. A link on a wash takes the deeper link color, code inside
+    a mark takes the mark's own ink rather than its token's color, and a
+    rule that has to outrank one the report marks important carries the mark
+    as well.
+    """
+    rules = """body {
+  background  : var(--tm-page);
+  color       : var(--tm-ink);
+  font-family : var(--tm-sans);
+}
+
+pre { font-family: var(--tm-mono); }
+
+a { color: var(--tm-link); }
+
+/* A Vitest page opens on a band that carries no class of its own. */
+header,
+.wrapper > .pad1:first-child {
+  background    : var(--tm-raised);
+  border-bottom : 1px solid var(--tm-rule);
+}
+
+.quiet,
+.coverage-summary td.empty,
+header p.text,
+footer .content,
+#index th .arrows,
+#source p .n,
+#source p .n a,
+#source p .n a:hover,
+#source p .annotate { color: var(--tm-quiet); }
+
+.fraction,
+kbd,
+span.cline-neutral,
+header button,
+header h2 a.button,
+#help_panel,
+#source p .annotate.long {
+  background   : var(--tm-raised);
+  border-color : var(--tm-rule);
+  color        : var(--tm-ink);
+}
+
+header h2 a.button.current,
+#filter_container #filter {
+  background   : var(--tm-page);
+  border-color : var(--tm-quiet);
+  color        : var(--tm-ink);
+}
+
+.coverage-summary :is(tr, td, tbody),
+.keyline-all,
+#index :is(td, th),
+#index tr.grouphead th { border-color: var(--tm-rule); }
+
+#index th { color: var(--tm-ink); }
+
+.cover-empty,
+#index th:hover,
+#index th[aria-sort="ascending"],
+#index th[aria-sort="descending"],
+#index tr.region:hover,
+#source p .t:hover { background: var(--tm-raised); }
+
+#scroll_marker {
+  background   : var(--tm-page);
+  border-color : var(--tm-rule);
+}
+
+#scroll_marker .marker { background: var(--tm-muted-shown); }
+
+#source p .n.highlight {
+  background : var(--tm-partial);
+  color      : var(--tm-on-mark);
+}
+
+#source p .n.highlight a { color: var(--tm-on-mark); }
+
+#source p .t { border-left-color: var(--tm-page); }
+
+/* Every token takes the page's ink but for keywords, strings, numbers, and comments,
+   across the prettify classes of Vitest and the token classes of coverage.py. */
+:is(.pln, .pun, .opn, .clo, .typ, .tag, .atn, .dec, .var, .fun, .kwd) {
+  color: inherit;
+}
+
+.kwd { font-weight: bold; }
+
+.str,
+.atv,
+#source p .t :is(.str, .fst) { color: var(--tm-string); }
+
+.lit,
+#source p .t .num { color: var(--tm-ube-text); }
+
+.com,
+#source p .t .com {
+  color      : var(--tm-quiet) !important;
+  font-style : italic;
+}
+
+/* Code inside a mark takes the mark's own ink, which outranks the comment color only
+   from below it, since both are important. */
+:is(.cbranch-no, .cstat-no, .fstat-no) * { color: inherit !important; }
+
+/* Each level of coverage sets the color its marks read and the wash its lines take,
+   whether coverage.py marks a line run, partial, missed, or excluded, or Vitest marks a
+   line or a total. A line coverage.py marks both run and partial reads as partial,
+   whose rule comes later, except that it takes the run wash while only run lines show,
+   as coverage.py's own sheet has it. */
+:is(.run, .high, .cline-yes) {
+  --tm-mark : var(--tm-covered);
+  --tm-wash : var(--tm-covered-wash);
+}
+
+:is(.par, .medium) {
+  --tm-mark : var(--tm-partial);
+  --tm-wash : var(--tm-partial-wash);
+}
+
+:is(.mis, .low, .cline-no) {
+  --tm-mark : var(--tm-missed);
+  --tm-wash : var(--tm-missed-wash);
+}
+
+.exc {
+  --tm-mark : var(--tm-muted-shown);
+  --tm-wash : var(--tm-skipped);
+}
+
+#source p.run.show_run:not(.show_par) { --tm-wash: var(--tm-covered-wash); }
+
+#source p:is(.run, .par, .mis, .exc) {
+  & .t,
+  &:is(.run2, .par2, .mis2, .exc2) .t { border-color: var(--tm-mark); }
+
+  /* A shown line keeps its wash under the pointer, where coverage.py's own hover rule
+     would otherwise replace it. */
+  &:is(.show_run, .show_par, .show_mis, .show_exc) {
+    & :is(.t, .t:hover),
+    &:is(.run2, .par2, .mis2, .exc2) :is(.t, .t:hover) { background: var(--tm-wash); }
+  }
+}
+
+header button:is(.run, .par, .mis, .exc) {
+  background: var(--tm-wash);
+
+  &:is(.show_run, .show_par, .show_mis, .show_exc) {
+    background   : var(--tm-wash);
+    border-color : var(--tm-mark);
+  }
+}
+
+:is(.high, .medium, .low, .cline-yes, .cline-no) { background: var(--tm-wash); }
+
+/* A link on a tint takes the deeper link color, which holds its contrast there. */
+:is(.high, .medium, .low) {
+  & a { color: var(--tm-deep); }
+
+  &.status-line,
+  & .cover-fill { background: var(--tm-mark); }
+
+  & .chart { border-color: var(--tm-mark); }
+}
+
+/* A missed statement inside a missed function takes one fill rather than two, which
+   would stack past what the ink reads against. */
+:is(.cstat-no, .fstat-no) { background: var(--tm-missed-fill); }
+
+:is(.cstat-no, .fstat-no) :is(.cstat-no, .fstat-no) { background: none; }
+
+/* Vitest marks these states important, so each rule here does too. */
+:is(.cstat-skip, .fstat-skip, .cbranch-skip, .skip-if-branch) {
+  background : var(--tm-skipped) !important;
+  color      : inherit !important;
+}
+
+/* A branch mark inside a missed statement keeps its own ink, which outranks the ink it
+   would inherit from the statement only as the later of two important rules. */
+.cbranch-no {
+  background : var(--tm-partial) !important;
+  color      : var(--tm-on-mark) !important;
+}
+
+/* Vitest marks the mark it steps to as highlighted, and each mark inside a block it
+   steps to. */
+.missing-if-branch,
+.highlighted,
+.highlighted :is(.cstat-no, .fstat-no, .cbranch-no) {
+  background : var(--tm-missed) !important;
+  color      : var(--tm-on-mark);
+}
+"""
+    palette = Palette.shipped()
+    report  = Report.shipped()
+    read    = set(findall(r"var\(--tm-([a-z-]+)\)", rules))
+    roles   = palette.roles.pairs | report.pairs | report.mixes
+    written = {
+        name: switched(palette.colors, role)
+        for name, role in (roles | {"rule": palette.roles.rule}).items()
+    } | {
+        "mono" : "SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+        "sans" : (
+            '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, '
+            '"Helvetica Neue", sans-serif'
+        )
+    }
+    declared = {name: value for name, value in written.items() if name in read}
+    width    = max(map(len, declared))
+    return (
+        ":root {\n  color-scheme: light dark;\n\n"
+        + "".join(
+            f"  --tm-{name:<{width}} : {value};\n"
+            for name, value in sorted(declared.items())
+        )
+        + "}\n\n@media (prefers-color-scheme: dark) {\n"
+        + "  .coverage-summary .sorter { filter: invert(1); }\n}\n\n"
+        + rules
+    )
+
+
 def documented() -> list[type[BaseModel]]:
     """
     Returns every service record the site documents, which is each record in
@@ -513,6 +787,24 @@ def stations() -> str:
     )
 
 
+def switched(colors: dict[str, str], role: Mix | Pair) -> str:
+    """
+    Writes `role` as the value its custom property holds, reading each
+    color it names out of `colors`, one color where both schemes agree and a
+    `light-dark()` choosing between two where they differ, a mix laying its
+    color over the ground at each scheme's share.
+    """
+    light, dark = (
+        (colors[role.light], colors[role.dark])
+        if isinstance(role, Pair)
+        else (
+            f"color-mix(in srgb, {colors[role.color]} {share}%, transparent)"
+            for share in (role.light, role.dark)
+        )
+    )
+    return light if light == dark else f"light-dark({light}, {dark})"
+
+
 def table(headers: Sequence[str], rows: Iterable[Sequence[str]]) -> str:
     """
     Returns a Markdown table whose header cells are bold, the form every
@@ -536,6 +828,11 @@ def regions() -> list[Region]:
     belongs to.
     """
     return [
+        Document(
+            name     = "coverage",
+            page     = Path(Coverage().get_option("html:extra_css")),
+            rendered = coverage
+        ),
         Document(
             name     = "fields",
             page     = Path("docs/.vitepress/lib/shared/records.json"),

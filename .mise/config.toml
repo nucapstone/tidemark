@@ -56,7 +56,7 @@ timeout     = "10s"
 
 [doctor.checks.workspace]
 description = "The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, and skills from"
-hint        = "Run `mise run workspace:link` to link this checkout's agents, settings, hooks, and skills into that directory."
+hint        = "Run `mise run workspace:link` from an up-to-date worktree, which links the pieces of its `.claude` into that directory."
 run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || { test -d ../../.claude/skills && test -d ../../.claude/agents; }'''
 timeout     = "5s"
 
@@ -73,7 +73,7 @@ UV_LOCKED                    = "1"
 auto_install = false
 
 [tasks."drafts:lint"]
-description = "Lint a public-bound draft for local paths, banned marks, and banned words"
+description = "Lint a public-bound draft for local paths, banned marks, banned words, and supporting Key Changes bullets"
 hide        = true
 run         = "uv run --exact --locked python -m drafts.lint"
 

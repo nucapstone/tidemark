@@ -32,9 +32,8 @@ class Checkout:
     @property
     def entry(self) -> Path | None:
         """
-        Locates the `.claude` directory at the workspace root, which a
-        session started there reads its agents, settings, hooks, and skills
-        from.
+        Locates the `.claude` directory at the workspace root, whose links
+        `workspace:link` writes for a session started there.
 
         Returns:
             That directory, or `None` for a checkout with no workspace above

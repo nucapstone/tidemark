@@ -61,7 +61,7 @@ Each source's files go into a directory of their own under `data/`, which git ig
 |---|---|
 | `mise test` | *Runs the test suite* |
 | `mise check` | *Reports every rewrite the formatter would make and every lint finding* |
-| `mise coverage` | *Runs the suite under coverage and fails when the project total falls below **95%*** |
+| `mise coverage` | *Runs the suite under coverage, fails when the project total falls below **95%**, and writes the HTML report to `.cache/coverage/py/`* |
 | `mise format` | *Rewrites the Python source to the house style* |
 | `mise dev` | *Serves the site, reloading a page as it is edited* |
 | `mise build` | *Renders the site exactly as the deployment serves it* |

@@ -13,7 +13,7 @@ from pathlib  import Path
 from pydantic import ValidationError
 from pytest   import Config, TempPathFactory, mark, param, raises
 
-from tidemark.pipeline.config import Box
+from tidemark.pipeline.config import Box, Span
 from tidemark.storage.cache   import Request, Source, Store
 
 
@@ -40,6 +40,15 @@ class Named(Request):
     """
 
     variables: list[str]
+
+
+class Series(Request):
+    """
+    A request naming a station and the days its series covers.
+    """
+
+    span    : Span
+    station : str
 
 
 class Swath(Request):
@@ -91,6 +100,22 @@ def test_a_request_refuses_a_set_for_a_list_of_names():
     """
     with raises(ValidationError, match="variables"):
         Named(variables={"ssh_karin", "ssha_karin"})
+
+
+def test_a_request_refuses_a_span_of_instants():
+    """
+    Asserts that a request refuses a span whose ends are instants rather
+    than days, whose name would otherwise carry the time of day into the
+    directory it names.
+    """
+    with raises(ValidationError, match="Input should be a valid date"):
+        Series(
+            span = Span(
+                datetime(2026, 1, 1, tzinfo=UTC),
+                datetime(2026, 6, 30, tzinfo=UTC)
+            ),
+            station = "Hohonu_tide_Bath_ME"
+        )
 
 
 def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
@@ -201,6 +226,22 @@ def test_prepare_refuses_a_set_nested_in_the_request(data: Store, tmp_path: Path
         )
 
     assert not directory.exists()
+
+
+def test_prepare_writes_a_span_as_its_two_days(data: Store, tmp_path: Path):
+    """
+    Asserts that `prepare` writes a span as its first and last day, into the
+    directory the span names.
+    """
+    span      = Span(date(2026, 1, 1), date(2026, 6, 30))
+    directory = tmp_path / span.name
+
+    data.prepare(directory, Series(span=span, station="Hohonu_tide_Bath_ME"))
+
+    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
+        "station" : "Hohonu_tide_Bath_ME",
+        "span"    : ["2026-01-01", "2026-06-30"]
+    }
 
 
 def test_prepare_writes_the_request_as_the_manifest(data: Store, tmp_path: Path):

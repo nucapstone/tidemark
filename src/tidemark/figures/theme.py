@@ -106,22 +106,24 @@ class Theme:
     def params(self) -> RcParams:
         """
         Registers the faces the package ships, then gathers the theme into
-        the rcParams matplotlib reads, which `RcParams` checks key by key as
-        it is built. A chart takes the site's dark ground and the chrome the
-        site's drawings set, meaning:
+        the rcParams matplotlib reads, which `RcParams` checks key by key
+        as it is built. A chart takes the roles the dark scheme gives the
+        site's page, its ink, and its quiet text, and the chrome the site's
+        drawings set, meaning:
 
         - The rails, each axis line on the left and the bottom in the muted
-          gray
-        - The ladder of ticks in Cashmere, the drawings' sand, pointing in
+          gray the dark scheme shows a mark in, with the values they label in
+          its quiet text
+        - The ladder of ticks in the sand the dark scheme shows, pointing in
           toward the chart, a long tick at each labeled value and short ones
           between
         - The trace, every line with round ends
         - The open ring, every marker unfilled, except that a scatter's
           rings take the trace's width, since matplotlib draws a scatter's
           edges at the line width
-        - The light ground on every line matplotlib would otherwise draw in
-          black, meaning a boxplot's box, whiskers, caps, and fliers and a
-          patch's edge
+        - The ink on every line matplotlib would otherwise draw in black,
+          meaning a boxplot's box, whiskers, caps, and fliers and a patch's
+          edge
 
         Every text takes the text face unless `Chart.label` sets it
         otherwise, which is how the axis labels and the legend read.
@@ -130,11 +132,11 @@ class Theme:
             The settings a chart is drawn under, as `rc_context` takes them.
         """
         self.faces.register()
-        colors = self.palette.colors
-        ticks  = {
-            "color"         : colors["cashmere"],
+        dark  = self.palette.scheme("dark")
+        ticks = {
+            "color"         : dark["cashmere-shown"],
             "direction"     : "in",
-            "labelcolor"    : colors["muted"],
+            "labelcolor"    : dark["quiet"],
             "major.size"    : 7,
             "major.width"   : self.chrome.tick_top,
             "minor.size"    : 4,
@@ -144,35 +146,35 @@ class Theme:
 
         return RcParams(
             {
-                "axes.edgecolor"           : colors["muted"],
-                "axes.facecolor"           : colors["dark"],
+                "axes.edgecolor"           : dark["muted-shown"],
+                "axes.facecolor"           : dark["page"],
                 "axes.grid"                : True,
-                "axes.labelcolor"          : colors["ground"],
+                "axes.labelcolor"          : dark["ink"],
                 "axes.labelsize"           : "large",
                 "axes.linewidth"           : self.chrome.rail,
                 "axes.prop_cycle"          : cycler(color=self.palette.cycle),
                 "axes.spines.right"        : False,
                 "axes.spines.top"          : False,
                 "axes.titlesize"           : "x-large",
-                "boxplot.boxprops.color"   : colors["ground"],
-                "boxplot.capprops.color"   : colors["ground"],
-                "boxplot.flierprops.color" : colors["ground"],
-                "boxplot.flierprops.markeredgecolor" : colors["ground"],
-                "boxplot.whiskerprops.color"         : colors["ground"],
+                "boxplot.boxprops.color"   : dark["ink"],
+                "boxplot.capprops.color"   : dark["ink"],
+                "boxplot.flierprops.color" : dark["ink"],
+                "boxplot.flierprops.markeredgecolor" : dark["ink"],
+                "boxplot.whiskerprops.color"         : dark["ink"],
                 "figure.constrained_layout.use"      : True,
                 "figure.dpi"            : 150,
-                "figure.facecolor"      : colors["dark"],
+                "figure.facecolor"      : dark["page"],
                 "figure.figsize"        : [side / 72 for side in self.plate],
                 "font.size"             : 16,
-                "grid.color"            : colors["grid"],
+                "grid.color"            : self.palette.colors["grid"],
                 "grid.linestyle"        : ":",
                 "legend.frameon"        : False,
                 "lines.linewidth"       : self.chrome.trace,
                 "lines.markeredgewidth" : self.chrome.ring,
                 "lines.solid_capstyle"  : "round",
                 "markers.fillstyle"     : "none",
-                "patch.edgecolor"       : colors["ground"],
-                "text.color"            : colors["ground"],
+                "patch.edgecolor"       : dark["ink"],
+                "text.color"            : dark["ink"],
                 "font.family"           : [self.faces.text],
                 **{f"{axis}tick.{key}": value for axis in "xy" for key, value in ticks.items()}
             }

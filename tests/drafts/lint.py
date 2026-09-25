@@ -227,6 +227,83 @@ def test_the_rules_report_a_mark_before_a_word():
     ]
 
 
+@mark.parametrize(
+    ("first", "second", "flagged"),
+    [
+        param(
+            "`src/tidemark/x.py`",
+            "`tests/x.py`",
+            ["tests/x.py"],
+            id = "tests-beside-code"
+        ),
+        param(
+            "`src/tidemark/x.py`",
+            "`.claude/docs/ci.md`",
+            [".claude/docs/ci.md"],
+            id = "instructions-beside-code"
+        ),
+        param(
+            "`src/tidemark/x.py`",
+            "`docs/pages/index.md`",
+            ["docs/pages/index.md"],
+            id = "page-beside-code"
+        ),
+        param(
+            "`tests/x.py`",
+            "`.claude/docs/testing.md`",
+            [],
+            id = "nothing-but-support"
+        ),
+        param(
+            "`src/tidemark/x.py`",
+            "`.claude/hooks/advice.toml`",
+            [],
+            id = "hook-beside-code"
+        ),
+        param(
+            "`src/tidemark/x.py`",
+            "the references under `.claude/docs/`",
+            [".claude/docs/"],
+            id = "instruction-directory-beside-code"
+        ),
+        param(
+            "`src/tidemark/x.py` with `tests/x.py`",
+            "`src/tidemark/y.py`",
+            [],
+            id = "tests-named-with-code"
+        ),
+        param(
+            "`src/tidemark/x.py`",
+            "the `repo:total` task",
+            [],
+            id = "bullet-naming-no-path"
+        )
+    ]
+)
+def test_a_key_changes_bullet_that_only_supports_another_is_flagged(
+    first    : str,
+    flagged  : list[str],
+    second   : str,
+    tmp_path : Path
+):
+    """
+    Pins that a Key Changes bullet naming only tests, instruction files, or
+    Markdown pages is flagged beside a bullet naming code, and left alone
+    where the change is itself to those files, where the bullet names code
+    too, or where the path it names is a hook's code.
+    """
+    heading = "#" * 3
+    draft   = written(
+        text = f"{heading} 🗺️ Key Changes\n\n- Adds {first}\n\n- Pins {second}\n\n"
+        f"---\n\n{heading} 🪢 Related Issues\n\n- Closes #1\n",
+        tmp_path = tmp_path
+    )
+
+    assert [
+        token for _, kind, token, _ in check(draft) if kind == "supporting bullet"
+    ] == flagged
+
+
 def written(text: str, tmp_path: Path) -> str:
     """
     Returns the path of a draft under `tmp_path` carrying `text`.

@@ -52,13 +52,8 @@
 /* A citation, which takes the one hue the site keeps for published research, so a reader
    can tell a study from a link to another page and from a word the glossary explains. */
 :root {
-  --tm-cite      : var(--tm-ube-ink);
-  --tm-cite-deep : var(--tm-toronto-night);
-}
-
-.dark {
-  --tm-cite      : var(--tm-ube-lift);
-  --tm-cite-deep : var(--tm-ground);
+  --tm-cite      : var(--tm-ube-text);
+  --tm-cite-deep : light-dark(var(--tm-toronto-night), var(--tm-ground));
 }
 
 .vp-doc {

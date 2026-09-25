@@ -7,9 +7,13 @@ gauge. Each record carries the request that returns it and reads the values
 the catalog stores out of its own fields through a property. `tidemark
 catalog` and the `data:catalog` task make those requests when they rebuild
 `stations.parquet`.
+
+`QartodFlag` names the codes the QARTOD tests write beside the water level
+of each low-cost gauge that runs them.
 """
 
 from datetime           import date
+from enum               import IntEnum
 from erddapy            import ERDDAP
 from functools          import cache
 from importlib.metadata import metadata
@@ -202,6 +206,25 @@ class Positioned(BaseModel, extra="ignore", use_attribute_docstrings=True):
         return max(
             abs(mine - given) for mine, given in zip(self.position, other.position)
         )
+
+
+class QartodFlag(IntEnum):
+    """
+    The flag each of the QARTOD quality tests sets beside a gauge's water
+    level, one member per code, named and numbered as the `flag_meanings`
+    and `flag_values` attributes the NERACOOS ERDDAP publishes on the QARTOD
+    columns of the low-cost gauges.
+
+    Those columns carry the results of the gross range, rate of change,
+    spike, and flat line tests beside the aggregate flag the server names
+    `qartod_qc_rollup`, and all five carry the same codes.
+    """
+
+    FAIL    = 4
+    GOOD    = 1
+    MISSING = 9
+    SUSPECT = 3
+    UNKNOWN = 2
 
 
 class CoopsRecord(Fetched):
@@ -634,9 +657,9 @@ class ErddapVariables(ErddapRecord):
     The variables and attributes one ERDDAP dataset publishes, read from the
     information table the server keeps for it.
 
-    The vertical datum a water level sits on is an attribute of the variable
-    rather than a column of any listing, so reading it takes one request
-    per gauge.
+    The vertical datum a water level sits on and the codes a flag column
+    holds are attributes of a variable rather than columns of any listing,
+    so reading either takes one request per gauge.
     """
 
     columns: list[str] = Field(
@@ -653,6 +676,29 @@ class ErddapVariables(ErddapRecord):
     """
 
     @property
+    def attributes(self) -> dict[str, dict[str, str]]:
+        """
+        Groups the information table's attributes by the variable each one
+        describes, in the order the table lists the variables.
+
+        Returns:
+            Each variable's attributes keyed by name, with the dataset's own
+            attributes under `NC_GLOBAL`.
+        """
+        return {
+            variable: dict(pairs)
+            for variable, pairs in DataFrame(
+                self.rows,
+                orient = "row",
+                schema = self.columns
+            )
+            .filter(col("Row Type") == "attribute")
+            .select("Variable Name", "Attribute Name", "Value")
+            .rows_by_key("Variable Name")
+            .items()
+        }
+
+    @property
     def datum(self) -> str | None:
         """
         Reads the vertical datum off the water level variable's own
@@ -663,11 +709,44 @@ class ErddapVariables(ErddapRecord):
             carries a `datum` attribute, which is what the datasets
             mirroring a NOAA station do.
         """
-        named = DataFrame(self.rows, orient="row", schema=self.columns).filter(
-            (col("Row Type") == "attribute") & (col("Attribute Name") == "datum")
+        return next(
+            (held["datum"] for held in self.attributes.values() if "datum" in held),
+            None
         )
 
-        return named["Value"].item(0) if named.height else None
+    @property
+    def flags(self) -> dict[str, dict[int, str]]:
+        """
+        Pairs each code a flag column lists in its `flag_values` with the
+        name its `flag_meanings` gives at the same place, the attribute pair
+        the CF conventions define for a variable holding flags.
+
+        Returns:
+            Those pairs for every flag column the dataset publishes, keyed
+            by the column, and none at all for a dataset publishing no flag
+            column.
+        """
+        return {
+            variable: dict(
+                zip(
+                    map(int, held["flag_values"].split(",")),
+                    held["flag_meanings"].split()
+                )
+            )
+            for variable, held in self.attributes.items()
+            if "flag_values" in held
+        }
+
+    @property
+    def on_navd88(self) -> bool:
+        """
+        Reads whether the dataset's water level sits on NAVD 88, which the
+        ERDDAP names `NAVD88` in the `datum` attribute.
+
+        Returns:
+            Whether the datum the dataset names is NAVD 88.
+        """
+        return self.datum == "NAVD88"
 
     @classmethod
     def from_dataset(cls, identifier: str) -> Self:

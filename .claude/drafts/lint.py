@@ -2,18 +2,22 @@
 Flags content a public-bound draft must not carry to GitHub.
 
 Checks a PR body or issue spec for local-only path citations beside the
-marks and words `drafts.rules` rules out. Prints one line per finding
-as `path:line: kind (token) -> snippet` and exits nonzero when any fire,
-leaving a clean draft to print `clean` and exit zero. Pass one or more draft
-paths as arguments, or `-` to read a draft from stdin. The `drafts:lint`
-task runs it.
+marks and words `drafts.rules` rules out, and a Key Changes bullet that only
+supports another. Prints one line per finding as `path:line: kind (token)
+-> snippet` and exits nonzero when any fire, leaving a clean draft to print
+`clean` and exit zero. Pass one or more draft paths as arguments, or `-` to
+read a draft from stdin. The `drafts:lint` task runs it.
 """
 
 from collections.abc import Iterator
 from pathlib         import Path
+from re              import compile
 from sys             import argv, exit, stderr, stdin
 
 from drafts.rules    import LOCAL_PATH, banned, outside_code, outside_links
+
+CODE     = compile(r"`([^`]+)`")
+PATHLIKE = compile(r"/|\.(css|json|md|py|toml|ts|ya?ml)$")
 
 
 def check(path: str) -> list[tuple[int, str, str, str]]:
@@ -40,7 +44,20 @@ def check(path: str) -> list[tuple[int, str, str, str]]:
         for kind, token in banned(line)
     ]
 
-    return sorted(findings)
+    return sorted(findings + supporting(text))
+
+
+def instructs(path: str) -> bool:
+    """
+    Tells whether `path` names a test or an instruction file, meaning a
+    Markdown file or anything under `.claude/docs/` or `.claude/skills/`,
+    rather than code a change ships.
+    """
+    return (
+        path.startswith(("tests/", ".claude/docs/", ".claude/skills/"))
+        or "/tests/" in path
+        or path.endswith(".md")
+    )
 
 
 def main(arguments: list[str]) -> int:
@@ -95,6 +112,40 @@ def prose(text: str) -> Iterator[tuple[int, str]]:
             yield number, ""
         else:
             yield number, outside_code(line)
+
+
+def supporting(text: str) -> list[tuple[int, str, str, str]]:
+    """
+    Flags each Key Changes bullet whose every path `instructs` reads as a
+    test or an instruction file while another bullet names a path outside
+    them, since such a bullet lists a step the bullet of the change it
+    supports can name instead.
+
+    Returns:
+        One finding per such bullet, in the shape `check` reports, naming
+        the bullet's first path as the token.
+    """
+    bullets = []
+    section = False
+
+    for number, line in enumerate(text.splitlines(), 1):
+        if line.startswith("#"):
+            section = "Key Changes" in line
+        elif section and line.startswith("- "):
+            paths = [span for span in CODE.findall(line) if PATHLIKE.search(span)]
+            if paths:
+                bullets.append((number, line.strip(), paths))
+
+    supports = [all(map(instructs, paths)) for _, _, paths in bullets]
+
+    if all(supports):
+        return []
+
+    return [
+        (number, "supporting bullet", paths[0], line)
+        for (number, line, paths), only in zip(bullets, supports)
+        if only
+    ]
 
 
 if __name__ == "__main__":
