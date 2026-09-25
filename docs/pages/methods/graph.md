@@ -2,7 +2,7 @@
 
 Everything ***Tidemark*** computes after fetching a file is a step, meaning a Python function that returns one result. A step's arguments name the earlier results it needs, and [Apache Hamilton](https://hamilton.apache.org/) reads those names to work out which step has to run before which. Nothing in the project writes that order down, so a new step joins the analysis by declaring the function and naming what it reads.
 
-This page sets out how a step is declared, what the project keeps between runs, and where an analytic choice is written down, closing on what happens when a step returns a table in a shape the next step cannot use.
+This page sets out how a step is declared, what the project keeps between runs, where an analytic choice is written down, and what each run records, closing on what happens when a step returns a table in a shape the next step cannot use.
 
 ## Declaring a Step
 
@@ -47,6 +47,17 @@ The settings reach the steps as a single input, which the cache fingerprints alo
 - **For every run**, *set it in a `[tool.tidemark]` table in `pyproject.toml`*
 
 The 50 km in that example sits inside the range other teams found the smallest differences at, as [The Moving Water](../related-work/water.md) reports, whereas the distance this project settles on is the one its own sweep across a range of distances picks out, so the default stands as a placeholder until then.
+
+## The Record of Each Run
+
+Every `tidemark run` records what it computed with under `data/runs/`, through the experiment tracker [Apache Hamilton](https://hamilton.apache.org/) ships, so a number in a finding traces back to the run behind it and two runs compare without computing either again. Each run's record holds:
+
+- **The settings**, *every field of `PipelineConfig` as the run read it, from a flag, a `[tool.tidemark]` table, or its default*
+- **The commit**, *the git commit the clone had checked out*
+- **Whether the tree was dirty**, *meaning it differed from that commit, a file git does not track included unless `.gitignore` covers it, as it covers `data/` and `.cache/`*
+- **The lockfile**, *a SHA-256 digest of `uv.lock`, which pins the version of every library the run imported*
+
+Hamilton records its own hash of every step's source beside these, which its viewer numbers as the graph's version, and the commit and the lockfile name what that hash leaves out, meaning the code the steps call and the libraries they run on. The request behind each fetched file is recorded by the `manifest.json` in its directory rather than by the run. The record stays on the machine that ran it, and `mise run data:browse` opens Hamilton's viewer over every run recorded so far at `http://127.0.0.1:8123`, which runs on that same machine and needs no account. Nothing removes a record, since `mise run data:clean` leaves `data/runs/` in place, so clearing the history means deleting that directory by hand.
 
 ## Checking Each Table
 

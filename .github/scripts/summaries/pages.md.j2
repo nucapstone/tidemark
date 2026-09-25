@@ -13,7 +13,7 @@
 | **Commit** | **Pooled Total** | **Change** |
 |---|---|---|
 {% for run in needs.build.outputs.history | from_json %}
-| {{ run.commit | linked }} | {{ "%.2f" | format(run.total) }}% | {{ "%+.2f" | format(run.total - loop.nextitem.total) if loop.nextitem }} |
+| {{ run.commit | linked }} | {{ run.total | percent }}% | {{ (run.total - loop.nextitem.total) | percent("+") if loop.nextitem }} |
 {% endfor %}
 {% endif %}
 {% endblock %}

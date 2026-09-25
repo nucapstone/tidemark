@@ -7,7 +7,6 @@ from collections.abc import Callable
 from pathlib         import Path
 from pytest          import Config, MonkeyPatch, fixture, mark, param
 from re              import subn
-from shutil          import copy, copytree
 from types           import ModuleType
 
 
@@ -25,15 +24,13 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
     Copies every file the audit reads into a scratch directory, marks the
     directory trusted for mise, and enters it.
     """
-    root = pytestconfig.rootpath
-    for name in (".github", ".mise/tasks"):
-        copytree(root / name, tmp_path / name)
-    for name in ("CITATION.cff", "LICENSE.md", "pyproject.toml"):
-        copy(root / name, tmp_path)
-    for name in ("config.toml", "mise.lock"):
-        copy(root / ".mise" / name, tmp_path / ".mise")
-    (tmp_path / "docs").mkdir()
-    copy(root / "docs" / "package.json", tmp_path / "docs")
+    for name in (
+        ".github", ".mise/config.toml", ".mise/mise.lock", ".mise/tasks",
+        "CITATION.cff", "LICENSE.md", "docs/.vitepress/lib/shared/paint.ts",
+        "docs/.vitepress/lib/shared/schemas.ts", "docs/package.json", "pyproject.toml"
+    ):
+        (tmp_path / name).parent.mkdir(exist_ok=True, parents=True)
+        (pytestconfig.rootpath / name).copy(tmp_path / name, preserve_metadata=True)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
     return tmp_path
@@ -157,10 +154,10 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         param(
             "parity",
             ".mise/tasks/gha/summarize.py",
-            r'jinja2==\S+?"',
-            'jinja2==3.0.0"',
-            "jinja2 pin",
-            id = "parity-jinja-pin"
+            r'minijinja==\S+?"',
+            'minijinja==3.0.0"',
+            "minijinja pin",
+            id = "parity-minijinja-pin"
         ),
         param(
             "parity",
@@ -352,6 +349,30 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             id = "parity-action-pin"
         ),
         param(
+            "parity",
+            "docs/.vitepress/lib/shared/paint.ts",
+            r"(trace\s+: outline\('trace', )2\.5",
+            r"\g<1>3",
+            "Chrome trace ↔ paint.ts trace",
+            id = "parity-trace-width"
+        ),
+        param(
+            "parity",
+            "docs/.vitepress/lib/shared/schemas.ts",
+            r"(\n  width\s+: )960",
+            r"\g<1>720",
+            "plate width ↔ schemas.ts PLATE width",
+            id = "parity-plate-width"
+        ),
+        param(
+            "parity",
+            ".github/workflows/site.yml",
+            r"ubuntu-26\.04",
+            "ubuntu-24.04",
+            "runs-on in .github/workflows/ci.yml",
+            id = "parity-runner-image"
+        ),
+        param(
             "provisions",
             ".github/workflows/pages.yml",
             r"with : \{ caches: bun \}",
@@ -509,6 +530,25 @@ def test_gate_audits_a_yaml_workflow(audit: ModuleType, tree: Path):
     assert "ends on no gate job" in "\n".join(audit.gate())
 
 
+def test_labels_reports_every_malformed_row(audit: ModuleType, tree: Path):
+    """
+    Asserts that one run of the label check names every row that fails the
+    parse, so a second malformed color is not hidden behind the first.
+    """
+    catalog = tree / ".github/labels.toml"
+    catalog.write_text(
+        (
+            catalog.read_text(encoding="utf-8")
+                   .replace('"e8c840"', '"orange"')
+                   .replace('"e8876f"', '"E8876F"')
+        ),
+        encoding = "utf-8"
+    )
+    assert "\n".join(audit.labels()).count(
+        "color: String should match pattern"
+    ) == 2
+
+
 @mark.parametrize(
     "page, reported",
     [
@@ -550,23 +590,12 @@ def test_drifted_reports_a_broken_page_apart_from_a_stale_one(
     assert "\n".join(audit.drifted([region])).startswith(reported.format(page=written))
 
 
-def test_labels_reports_every_malformed_row(audit: ModuleType, tree: Path):
+def test_locked_passes_the_repository_lockfile(audit: ModuleType, tree: Path):
     """
-    Asserts that one run of the label check names every row that fails the
-    parse, so a second malformed color is not hidden behind the first.
+    Asserts that the lockfile check passes the repository's own lockfile,
+    which locks every tool on each platform any tool records.
     """
-    catalog = tree / ".github/labels.toml"
-    catalog.write_text(
-        (
-            catalog.read_text(encoding="utf-8")
-                   .replace('"e8c840"', '"orange"')
-                   .replace('"e8876f"', '"E8876F"')
-        ),
-        encoding = "utf-8"
-    )
-    assert "\n".join(audit.labels()).count(
-        "color: String should match pattern"
-    ) == 2
+    assert list(audit.locked()) == []
 
 
 def test_manifests_reads_an_action_under_either_suffix(audit: ModuleType, tree: Path):
@@ -585,6 +614,38 @@ def test_manifests_reads_an_action_under_either_suffix(audit: ModuleType, tree: 
     manifest.with_suffix(".yaml").write_text(anchored, encoding="utf-8")
 
     assert "rejects a YAML anchor" in "\n".join(audit.manifests())
+
+
+def test_parity_leaves_out_a_job_calling_a_reusable_workflow(
+    audit : ModuleType,
+    tree  : Path
+):
+    """
+    Asserts that the runner comparison leaves out a job calling a reusable
+    workflow, which names no runner image of its own.
+    """
+    source = tree / ".github/workflows/pages.yml"
+    source.write_text(
+        source.read_text(encoding="utf-8").replace(
+            "\n  gate:\n",
+            "\n  reused:\n    uses: ./.github/workflows/site.yml\n\n  gate:\n"
+        ),
+        encoding = "utf-8"
+    )
+
+    assert "runs-on" not in "\n".join(audit.parity())
+
+
+def test_parity_reads_a_license_expression_by_its_first_term(
+    audit : ModuleType,
+    tree  : Path
+):
+    """
+    Asserts that the manifest's license expression, the MIT license ahead
+    of the SIL Open Font License the shipped faces are under, matches the
+    citation file and the title of `LICENSE.md` on its first term.
+    """
+    assert [line for line in audit.parity() if "license" in line] == []
 
 
 def test_renders_reads_every_region_the_render_task_writes(

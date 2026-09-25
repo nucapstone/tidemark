@@ -5,15 +5,19 @@ columns, the type each one holds, and the values each one accepts. `Catalog`
 holds a frame this schema validated, and `tidemark catalog` writes one.
 """
 
-from pandera.pandas import DataFrameModel, Field, dataframe_check
-from pandera.typing import DataFrame, Index, Series
-from typing         import Any
+from pandera.polars        import DataFrameModel, Field, dataframe_check
+from pandera.typing.polars import DataFrame
+from polars                import Expr, LazyFrame, col
+from typing                import Any
 
 # `LATITUDE` and `LONGITUDE` hold Maine's extent in decimal degrees, which
 # brackets every gauge this catalog covers and which a swapped pair falls outside.
+COOPS     = "coops"
+KEY       = "station"
 LATITUDE  = (43.0, 47.5)
 LISTED    = {"source": "The ERDDAP and CO-OPS"}
 LONGITUDE = (-71.1, -66.9)
+NERACOOS  = "neracoos"
 SUPPLIED  = {"source": "The previous table", "supplied": True}
 
 
@@ -27,9 +31,9 @@ def optional(**given: Any) -> Any:
 
 class StationSchema(DataFrameModel):
     """
-    The station table, one field per column in the order the file writes
-    them, indexed by each gauge's NERACOOS ERDDAP dataset id or its NOAA
-    CO-OPS station id.
+    The station table, one field per column, keyed by each gauge's NERACOOS
+    ERDDAP dataset id or its NOAA CO-OPS station id, which the `station`
+    column holds.
 
     Every field names the service that fills it as `source` in its metadata,
     which the page documenting the table prints beside the column. A field
@@ -117,11 +121,10 @@ class StationSchema(DataFrameModel):
             "Which service supplied the row, either the NERACOOS ERDDAP or NOAA "
             "CO-OPS"
         ),
-        isin     = ["coops", "neracoos"],
+        isin     = [COOPS, NERACOOS],
         metadata = LISTED
     )
-    station: Index[str] = Field(
-        check_name  = True,
+    station: str = Field(
         description = "The key every later stage reads a gauge by",
         metadata    = LISTED,
         unique      = True
@@ -179,34 +182,55 @@ class StationSchema(DataFrameModel):
         strict              = True
 
     @dataframe_check
-    def a_noaa_row_carries_its_station_id(cls, stations: DataFrame) -> Series[bool]:
+    def a_noaa_row_carries_its_station_id(cls, stations: Any) -> LazyFrame:
         """
         Checks that every row the CO-OPS metadata API supplied reads as an
         anchor and names the station id NOAA operates it under.
         """
-        return (stations.source != "coops") | (
-            stations.anchor & stations.coops_id.notna()
+        return stations.lazyframe.select(
+            (col("source") != COOPS) | cls.anchored() & col("coops_id").is_not_null()
         )
+
+    @classmethod
+    def anchored(cls) -> Expr:
+        """
+        Matches a gauge whose vertical reference an agency has already
+        established, which the comparison holds fixed rather than
+        estimating.
+        """
+        return col("anchor")
 
     @classmethod
     def columns(cls) -> list[str]:
         """
-        Returns the columns `stations.parquet` writes, in the order it
-        writes them, which leaves out the `station` index the file opens on.
+        Returns the columns `stations.parquet` writes, the `station` key
+        leading the columns it keys and the rest in the order the schema
+        declares them.
         """
-        return list(cls.to_schema().columns)
+        return [KEY, *(name for name in cls.to_schema().columns if name != KEY)]
 
     @classmethod
     def supplied(cls) -> list[str]:
         """
-        Returns the columns no service publishes, which a rebuild reads out
-        of the table it is about to replace.
+        Separates out the columns no service publishes.
+
+        Returns:
+            The columns a rebuild reads out of the table it is about to
+            replace, since nothing it fetches supplies them.
         """
         return [
             name
             for name, column in cls.to_schema().columns.items()
-            if column.metadata and column.metadata.get("supplied")
+            if column.metadata.get("supplied")
         ]
+
+    @classmethod
+    def surveyed(cls) -> Expr:
+        """
+        Matches a gauge whose sensor elevation a survey has established,
+        which is what an estimate for that gauge is judged against.
+        """
+        return col("sensor_navd88_m").is_not_null()
 
 
 StationFrame = DataFrame[StationSchema]

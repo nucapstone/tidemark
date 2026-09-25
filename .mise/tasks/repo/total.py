@@ -29,10 +29,11 @@ from json             import loads as from_json
 from os               import environ
 from pathlib          import Path
 from pydantic         import BaseModel, RootModel
-from requests         import get
 from tomllib          import loads as from_toml
 from typing           import Self
 from urllib.parse     import urljoin
+
+from tidemark.gauges.schemas import Fetched
 
 app = App(name="repo:total", version_flags=())
 
@@ -49,7 +50,7 @@ class Counted(BaseModel, extra="ignore"):
     @property
     def missed(self) -> int:
         """
-        Returns how many of them no test reached.
+        Counts how many of them no test reached.
         """
         return self.total - self.covered
 
@@ -68,7 +69,7 @@ class CoverageSummary(BaseModel, extra="ignore"):
     @property
     def numbers(self) -> Numbers:
         """
-        Returns these totals as coverage.py's own `Numbers`.
+        Converts these totals to coverage.py's own `Numbers`.
         """
         return Numbers(
             n_branches         = self.num_branches,
@@ -80,8 +81,8 @@ class CoverageSummary(BaseModel, extra="ignore"):
     @classmethod
     def read(cls) -> Self:
         """
-        Returns the totals the last run wrote, from the JSON report at the
-        path coverage.py's own configuration names.
+        Reads the totals the last run wrote from the JSON report at the path
+        coverage.py's own configuration names.
         """
         report = Path(Coverage().get_option("json:output"))
         return cls.model_validate(from_json(report.read_bytes())["totals"])
@@ -95,22 +96,42 @@ class Total(BaseModel, extra="forbid", frozen=True):
     commit : str
     total  : float
 
+    @classmethod
+    def measured(cls, numbers: Numbers) -> Self:
+        """
+        Records `numbers` for the commit `COMMIT` names, rounded to the
+        precision `[tool.coverage.report]` sets, as coverage.py rounds its
+        own total.
+        """
+        return cls(
+            commit = environ["COMMIT"],
+            total  = float(
+                display_covered(
+                    numbers.pc_covered,
+                    Coverage().get_option("report:precision")
+                )
+            )
+        )
+
 
 class History(RootModel[list[Total]]):
     """
-    The pooled totals the deployed site holds, newest first.
+    The pooled totals the deployed site holds, newest first, read through
+    the session every service record reads through.
     """
+
+    connection = staticmethod(Fetched.connection)
 
     @classmethod
     def from_site(cls, address: str) -> Self:
         """
-        Returns the history the site holds at `address`, or an empty one
-        where the site answers that it holds no history yet.
+        Fetches the history the site holds at `address`, taking the site's
+        answer that it holds no history yet as an empty one.
 
         Any other failure to read it raises, which stops `publish` before
         either file is written.
         """
-        response = get(address, timeout=30)
+        response = cls.connection().get(address, timeout=30)
         if response.status_code == 404:
             return cls([])
 
@@ -119,9 +140,10 @@ class History(RootModel[list[Total]]):
 
     def led_by(self, latest: Total) -> Self:
         """
-        Returns this history with `latest` ahead of it and twenty totals in
-        all, replacing any earlier total for the same commit, as a second
-        run on a commit that already deployed would otherwise repeat it.
+        Builds a copy of this history led by `latest`, keeping twenty totals
+        in all and replacing any earlier total for the same commit, as a
+        second run on a commit that already deployed would otherwise repeat
+        it.
         """
         kept = [run for run in self.root if run.commit != latest.commit]
         return type(self)([latest, *kept][:20])
@@ -139,7 +161,7 @@ class VitestSummary(BaseModel, extra="ignore"):
     @property
     def numbers(self) -> Numbers:
         """
-        Returns these totals as coverage.py's own `Numbers`, counting as
+        Converts these totals to coverage.py's own `Numbers`, counting as
         missed whatever the suite did not reach, since Vitest reports what
         it covered rather than what it missed.
         """
@@ -153,7 +175,7 @@ class VitestSummary(BaseModel, extra="ignore"):
     @classmethod
     def read(cls) -> Self:
         """
-        Returns the totals the last run wrote, from the summary under
+        Reads the totals the last run wrote from the summary under
         `.cache/coverage/site/`.
         """
         summary = Path(".cache/coverage/site/coverage-summary.json")
@@ -168,13 +190,9 @@ def publish(address: str, directory: Path, total: Numbers):
     to `$GITHUB_OUTPUT` when it is set and to stdout otherwise.
     """
     history = "coverage-history.json"
-    latest  = Total(
-        commit = environ["COMMIT"],
-        total  = float(display_covered(total.pc_covered, 2))
-    )
-    totals = (
+    totals  = (
         History.from_site(urljoin(address, history))
-               .led_by(latest)
+               .led_by(Total.measured(total))
                .model_dump_json()
     )
     for name, text in {"coverage.json": total.pc_covered_str, history: totals}.items():

@@ -1,18 +1,26 @@
 """
-Pins `PipelineConfig`'s contract, covering the `pyproject.toml` table it
-reads, the precedence a typed value takes over that table, the keys and the
-values it refuses, the defaults it falls back to, the bound each distance
-carries, the edges a search box has to run between, the settings the search
-arguments are derived from, and the kebab-case spelling each field takes in
-the file.
+Pins `PipelineConfig`'s contract and the `Span` a fetch covers, covering:
+
+- The `pyproject.toml` table it reads, and the precedence a typed value
+  takes over that table
+- The keys and the values it refuses, and the defaults it falls back to
+- The bound each distance carries, and the edges a search box has to run
+  between
+- The settings the search arguments are derived from
+- The order a list of names has to hold
+- The kebab-case spelling each field takes in the file
+- The name a span gives its cache, the order its days have to run in, and
+  the range the granule search reads it as
 """
 
-from contextlib import chdir
-from pathlib    import Path
-from pydantic   import ValidationError
-from pytest     import mark, raises
+from contextlib  import chdir
+from datetime    import date
+from earthaccess import DataGranules
+from pathlib     import Path
+from pydantic    import TypeAdapter, ValidationError
+from pytest      import mark, param, raises
 
-from tidemark.pipeline.config import PipelineConfig, Reference, to_kebab
+from tidemark.pipeline.config import Days, Names, PipelineConfig, Reference, Span, to_kebab
 from tidemark.storage.cache   import Store
 
 
@@ -51,6 +59,31 @@ def test_a_name_outside_the_shape_earthdata_registers_is_refused(data: Store):
         PipelineConfig(collection_short_name="SWOT L2 LR SSH")
 
 
+@mark.parametrize(
+    "names",
+    [
+        param(["ssha_karin", "ssh_karin"], id="unsorted"),
+        param(["ssh_karin", "ssh_karin"], id="repeated")
+    ]
+)
+def test_a_list_of_names_out_of_sorted_order_is_refused(names: list[str]):
+    """
+    Asserts that `Names` refuses a list unless it holds each name once and
+    in sorted order, which a list made from a set usually does not.
+    """
+    with raises(ValidationError, match="each name once, in sorted order"):
+        TypeAdapter(Names).validate_python(names)
+
+
+def test_a_quality_the_product_never_publishes_is_refused(data: Store):
+    """
+    Asserts that a flag outside the four the SWOT handbook names is reported
+    against the setting.
+    """
+    with raises(ValidationError, match="'bad', 'degraded', 'good' or 'suspect'"):
+        PipelineConfig(quality_flag="excellent")
+
+
 @mark.parametrize("field", ["min_coast_distance_m", "radius_m"])
 def test_a_distance_below_zero_is_refused(data: Store, field: str):
     """
@@ -83,15 +116,6 @@ def test_field_names_carry_their_kebab_key(field: str, key: str):
     assert PipelineConfig.model_fields[field].alias == key
 
 
-def test_a_quality_the_product_never_publishes_is_refused(data: Store):
-    """
-    Asserts that a flag outside the four the SWOT handbook names is reported
-    against the setting.
-    """
-    with raises(ValidationError, match="'bad', 'degraded', 'good' or 'suspect'"):
-        PipelineConfig(quality_flag="excellent")
-
-
 @mark.parametrize("named", ["bad", "degraded", "good", "suspect"])
 def test_each_quality_the_handbook_names_is_accepted(data: Store, named: str):
     """
@@ -110,28 +134,23 @@ def test_a_setting_cannot_move_once_it_is_read(data: Store):
         PipelineConfig().radius_m = 10
 
 
-def test_a_typed_value_outranks_the_file(data: Store):
+def test_a_span_ending_before_it_starts_is_refused():
     """
-    Asserts that a value passed in, which is what a `--radius-m` flag
-    supplies, wins over the file while the rest of the table still applies.
+    Asserts that `Days` refuses a span whose last day falls before its
+    first, reporting it against the field that holds the span.
     """
-    settings("radius-m = 250\nmin-coast-distance-m = 40")
-    config = PipelineConfig(radius_m=1234)
-
-    assert config.radius_m             == 1234
-    assert config.min_coast_distance_m == 40
+    with raises(ValidationError, match="ends on or after the day it starts"):
+        TypeAdapter(Days).validate_python(Span(date(2026, 6, 30), date(2026, 1, 1)))
 
 
-def test_falls_back_to_the_defaults_without_a_file(data: Store):
+def test_a_span_of_one_day_is_accepted():
     """
-    Asserts that a run finding no `pyproject.toml` beside the package's own
-    `data/` takes every field's own default.
+    Asserts that `Days` accepts, unchanged, a span whose first and last day
+    are the same, since a span includes both.
     """
-    config = PipelineConfig()
+    span = Span(date(2026, 3, 9), date(2026, 3, 9))
 
-    assert config.collection_short_name == "SWOT_L2_LR_SSH_EXPERT_D"
-    assert config.radius_m              == 5000
-    assert config.reference             is Reference.NAVD88
+    assert TypeAdapter(Days).validate_python(span) == span
 
 
 @mark.parametrize(
@@ -160,6 +179,43 @@ def test_a_box_that_covers_no_ground_is_refused(
         PipelineConfig(bounding_box=edges)
 
 
+def test_a_span_reaches_the_granule_search_as_both_whole_days():
+    """
+    Asserts that `earthaccess` reads a span handed over as its `temporal`
+    range from the start of the first day to the end of the last, so a fetch
+    passes the span to the search unchanged.
+    """
+    span = Span(date(2026, 1, 1), date(2026, 6, 30))
+
+    assert DataGranules().parameters(temporal=span).params["temporal"] == [
+        "2026-01-01T00:00:00Z,2026-06-30T23:59:59Z"
+    ]
+
+
+def test_a_typed_value_outranks_the_file(data: Store):
+    """
+    Asserts that a value passed in, which is what a `--radius-m` flag
+    supplies, wins over the file while the rest of the table still applies.
+    """
+    settings("radius-m = 250\nmin-coast-distance-m = 40")
+    config = PipelineConfig(radius_m=1234)
+
+    assert config.radius_m             == 1234
+    assert config.min_coast_distance_m == 40
+
+
+def test_falls_back_to_the_defaults_without_a_file(data: Store):
+    """
+    Asserts that a run finding no `pyproject.toml` beside the package's own
+    `data/` takes every field's own default.
+    """
+    config = PipelineConfig()
+
+    assert config.collection_short_name == "SWOT_L2_LR_SSH_EXPERT_D"
+    assert config.radius_m              == 5000
+    assert config.reference             is Reference.NAVD88
+
+
 def test_reads_the_table(data: Store):
     """
     Asserts that a field the `[tool.tidemark]` table sets reaches the model
@@ -182,6 +238,29 @@ def test_refuses_a_key_the_model_does_not_declare(data: Store):
 
     with raises(ValidationError, match="radius-km"):
         PipelineConfig()
+
+
+@mark.parametrize(
+    "span, name",
+    [
+        param(
+            Span(date(2026, 1, 1), date(2026, 6, 30)),
+            "2026-01-01--2026-06-30",
+            id = "months"
+        ),
+        param(
+            Span(date(2026, 3, 9), date(2026, 3, 9)),
+            "2026-03-09--2026-03-09",
+            id = "day"
+        )
+    ]
+)
+def test_a_span_names_its_cache_as_an_iso_interval(name: str, span: Span):
+    """
+    Asserts that a span names its directory as its first and last day in ISO
+    8601 joined by a double hyphen, a span of one day naming that day twice.
+    """
+    assert span.name == name
 
 
 def test_the_box_stays_a_tuple_that_names_its_edges(data: Store):
@@ -212,6 +291,16 @@ def test_the_file_is_read_from_the_install_record(data: Store, tmp_path: Path):
 
     with chdir(elsewhere):
         assert PipelineConfig().radius_m == 375
+
+
+def test_the_names_sorted_returns_are_accepted():
+    """
+    Asserts that `Names` accepts, unchanged, the list `sorted(...)` returns
+    for a set of names.
+    """
+    names = sorted({"ssh_karin", "ssha_karin", "time"})
+
+    assert TypeAdapter(Names).validate_python(names) == names
 
 
 def test_the_search_arguments_travel_with_the_dump(data: Store):

@@ -16,7 +16,8 @@ from pytest   import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from requests import HTTPError
 from types    import ModuleType
 
-TODAY = {
+COMMIT = "f" * 40
+TODAY  = {
     "python": {
         "missing_branches" : 4,
         "missing_lines"    : 3,
@@ -29,15 +30,14 @@ TODAY = {
         "statements" : {"covered": 1420, "total": 1420}
     }
 }
-
 HELD = [{"commit": f"{n:040x}", "total": 99.5} for n in range(20)]
 
 
 def pooled(python: dict, site: dict, total: ModuleType) -> Numbers:
     """
-    Returns the totals coverage.py wrote in `python` and the totals Vitest
-    wrote in `site`, read through the task's own records and added as the
-    task adds them.
+    Pools the totals coverage.py wrote in `python` with the totals Vitest
+    wrote in `site`, reading each through the task's own records and adding
+    them as the task adds them.
     """
     return (
         total.CoverageSummary.model_validate(python).numbers
@@ -45,28 +45,49 @@ def pooled(python: dict, site: dict, total: ModuleType) -> Numbers:
     )
 
 
-def python(missed: int, statements: int) -> dict:
+def python(
+    missed     : int,
+    statements : int,
+    *,
+    branches   : int = 0,
+    untaken    : int = 0
+) -> dict:
     """
-    Returns the totals coverage.py writes for a suite that missed `missed`
-    of its `statements` statements and took every branch.
+    Builds the totals coverage.py writes for a suite.
+
+    Returns:
+        Those totals for a suite that missed `missed` of its `statements`
+        statements and left `untaken` of its `branches` branches untaken.
     """
     return {
-        "missing_branches" : 0,
+        "missing_branches" : untaken,
         "missing_lines"    : missed,
-        "num_branches"     : 0,
+        "num_branches"     : branches,
         "num_statements"   : statements
     }
 
 
-def site(covered: int, statements: int) -> dict:
+def site(covered: int, statements: int, *, branches: int = 0, taken: int = 0) -> dict:
     """
-    Returns the totals Vitest writes for a suite that covered `covered` of
-    its `statements` statements and carries no branch.
+    Builds the totals Vitest writes for a suite.
+
+    Returns:
+        Those totals for a suite that covered `covered` of its `statements`
+        statements and took `taken` of its `branches` branches.
     """
     return {
-        "branches"   : {"covered": 0, "total": 0},
+        "branches"   : {"covered": taken, "total": branches},
         "statements" : {"covered": covered, "total": statements}
     }
+
+
+@fixture(autouse=True)
+def commit(monkeypatch: MonkeyPatch):
+    """
+    Sets `COMMIT` as a workflow sets it, naming the commit a run publishes
+    its total for.
+    """
+    monkeypatch.setenv("COMMIT", COMMIT)
 
 
 @fixture
@@ -99,27 +120,6 @@ def total(load_task: Callable[[str], ModuleType]) -> ModuleType:
     Loads the total task script.
     """
     return load_task(".mise/tasks/repo/total.py")
-
-
-@fixture
-def site_answering(
-    monkeypatch : MonkeyPatch,
-    total       : ModuleType
-) -> Callable[..., Recorded]:
-    """
-    Returns a function pointing the task's read of the deployed site at a
-    session answering with the response given, recording what it was asked.
-    """
-    def point(answer: Answered) -> Recorded:
-        """
-        Points the task's `get` at a session answering with `answer`.
-        """
-        session = Recorded.answering(answer)
-        monkeypatch.setattr(total, "get", session.get)
-
-        return session
-
-    return point
 
 
 @mark.parametrize(
@@ -162,16 +162,18 @@ def test_two_suites_at_the_gate_never_pool_below_it(
     ten thousand statements and as many of its branches.
     """
     summed = pooled(
-        python = {
-            "missing_branches" : python_missed,
-            "missing_lines"    : python_missed,
-            "num_branches"     : size,
-            "num_statements"   : size
-        },
-        site = {
-            "branches"   : {"covered": size - site_missed, "total": size},
-            "statements" : {"covered": size - site_missed, "total": size}
-        },
+        python = python(
+            branches   = size,
+            missed     = python_missed,
+            statements = size,
+            untaken    = python_missed
+        ),
+        site = site(
+            branches   = size,
+            covered    = size - site_missed,
+            statements = size,
+            taken      = size - site_missed
+        ),
         total = total
     )
 
@@ -183,19 +185,18 @@ def test_two_suites_at_the_gate_never_pool_below_it(
     [
         param(Answered(status_code=503), HTTPError, id="site-unavailable"),
         param(
-            Answered(body=[{"commit": "f" * 40}]),
+            Answered(body=[{"commit": COMMIT}]),
             ValidationError,
             id = "history-malformed"
         )
     ]
 )
 def test_a_failed_read_of_the_history_writes_nothing(
-    answer         : Answered,
-    error          : type[Exception],
-    monkeypatch    : MonkeyPatch,
-    site_answering : Callable[..., Recorded],
-    tmp_path       : Path,
-    total          : ModuleType
+    answer    : Answered,
+    error     : type[Exception],
+    answering : Callable[..., Recorded],
+    tmp_path  : Path,
+    total     : ModuleType
 ):
     """
     Asserts any failure to read the history other than its absence, a
@@ -203,8 +204,7 @@ def test_a_failed_read_of_the_history_writes_nothing(
     the run before either file is written, so a history the site holds is
     never replaced by one that lost it.
     """
-    site_answering(answer)
-    monkeypatch.setenv("COMMIT", "f" * 40)
+    answering(total.History, answer)
 
     with raises(error):
         total.publish("https://tidemark.fyi/", tmp_path, pooled(total=total, **TODAY))
@@ -213,18 +213,16 @@ def test_a_failed_read_of_the_history_writes_nothing(
 
 
 def test_publishing_reads_the_history_from_the_address_the_manifest_declares(
-    measured       : Path,
-    monkeypatch    : MonkeyPatch,
-    site_answering : Callable[..., Recorded],
-    total          : ModuleType
+    answering : Callable[..., Recorded],
+    measured  : Path,
+    total     : ModuleType
 ):
     """
     Asserts that the task, told to publish, reads the history once from the
     homepage the manifest declares and writes the whole number beside it
     into the directory named.
     """
-    session = site_answering(Answered(status_code=404))
-    monkeypatch.setenv("COMMIT", "f" * 40)
+    session = answering(total.History, Answered(status_code=404))
 
     total.main(publish_to=measured)
 
@@ -254,19 +252,19 @@ def test_the_task_prints_the_total_of_each_suite_s_last_run(
         param(Answered(status_code=404), [], id="no-history-yet"),
         param(Answered(body=HELD), HELD[:19], id="twenty-held"),
         param(
-            Answered(body=[{"commit": "f" * 40, "total": 99.5}, *HELD[:19]]),
+            Answered(body=[{"commit": COMMIT, "total": 99.5}, *HELD[:19]]),
             HELD[:19],
             id = "same-commit-again"
         )
     ]
 )
 def test_publishing_puts_the_run_ahead_of_the_history_the_site_holds(
-    answer         : Answered,
-    kept           : list[dict],
-    monkeypatch    : MonkeyPatch,
-    site_answering : Callable[..., Recorded],
-    tmp_path       : Path,
-    total          : ModuleType
+    answer      : Answered,
+    kept        : list[dict],
+    monkeypatch : MonkeyPatch,
+    answering   : Callable[..., Recorded],
+    tmp_path    : Path,
+    total       : ModuleType
 ):
     """
     Asserts the published total is the whole number the badge reads, and
@@ -275,9 +273,8 @@ def test_publishing_puts_the_run_ahead_of_the_history_the_site_holds(
     `404` before the first run publishes one leaving this run alone and a
     second run on the same commit replacing that commit's earlier total.
     """
-    session = site_answering(answer)
+    session = answering(total.History, answer)
     output  = tmp_path / "output"
-    monkeypatch.setenv("COMMIT", "f" * 40)
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
 
     total.publish("https://tidemark.fyi/", tmp_path, pooled(total=total, **TODAY))
@@ -286,5 +283,5 @@ def test_publishing_puts_the_run_ahead_of_the_history_the_site_holds(
     assert session.calls[0]["url"] == "https://tidemark.fyi/coverage-history.json"
     assert session.calls[0]["timeout"] == 30
     assert (tmp_path / "coverage.json").read_text(encoding="utf-8") == "99\n"
-    assert loads(written) == [{"commit": "f" * 40, "total": 99.67}, *kept]
+    assert loads(written) == [{"commit": COMMIT, "total": 99.67}, *kept]
     assert output.read_text(encoding="utf-8") == f"history={written}"

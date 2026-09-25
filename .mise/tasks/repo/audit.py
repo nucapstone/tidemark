@@ -71,13 +71,13 @@ from typing             import Annotated
 from urllib.parse       import urljoin
 from yaml               import AnchorToken, safe_load, scan
 
-from hooks.shell import argv, captures, stripped
+from hooks.shell            import argv, captures, stripped
+from tidemark.figures.theme import Theme
 
 LOCKED = {"--frozen-lockfile", "--lockfile-only"}
 
 
-type Hex = Annotated[str, Field(pattern=r"^[0-9a-f]{6}$")]
-
+type Hex    = Annotated[str, Field(pattern=r"^[0-9a-f]{6}$")]
 type Needed = Annotated[list[str], BeforeValidator(always_iterable)]
 
 
@@ -352,18 +352,26 @@ def listed() -> dict[str, dict]:
 def locked() -> Iterator[str]:
     """
     Yields an annotation for every tool `.mise/config.toml` pins that
-    `.mise/mise.lock` does not lock in full, meaning an entry at the
-    pinned version carrying a `url` and a `checksum` for each platform the
-    `lockfile_platforms` setting names.
+    `.mise/mise.lock` does not lock in full, meaning an entry at the pinned
+    version carrying a `url` and a `checksum` for each platform the lockfile
+    records for any tool.
 
     `mise lock --dry-run`, which `lock:check` runs, compares versions alone
     and prints an empty list for a lockfile missing a platform, so this
     check covers the block a merge dropped or a hand edit removed.
     """
-    config = from_toml(read(".mise/config.toml"))
-    locks  = from_toml(read(".mise/mise.lock"))["tools"]
+    locks     = from_toml(read(".mise/mise.lock"))["tools"]
+    platforms = sorted(
+        {
+            key.removeprefix("platforms.")
+            for entries in locks.values()
+            for entry in entries
+            for key in entry
+            if key.startswith("platforms.")
+        }
+    )
 
-    for tool, pin in sorted(config["tools"].items()):
+    for tool, pin in sorted(from_toml(read(".mise/config.toml"))["tools"].items()):
         entry = next(
             (lock for lock in locks.get(tool, []) if lock["version"] == pin),
             None
@@ -372,7 +380,7 @@ def locked() -> Iterator[str]:
             yield annotation(f".mise/mise.lock locks no {tool} at {pin}")
             continue
 
-        for platform in config["settings"]["lockfile_platforms"]:
+        for platform in platforms:
             block = entry.get(f"platforms.{platform}", {})
             if absent := sorted({"checksum", "url"} - block.keys()):
                 lacks = f"no {serial(absent)} for {tool} on {platform}"
@@ -435,9 +443,11 @@ def parity() -> Iterator[str]:
     that has drifted from its pair, beside every finding `pinned` reports
     about the shape of a version specifier.
 
-    The title of `LICENSE.md` is compared with the manifest's license
-    followed by `License`, which is SPDX's full name for the MIT license the
-    manifest declares.
+    The manifest's license is an expression naming the MIT license the code
+    is under ahead of the SIL Open Font License the shipped faces are under,
+    so the citation file's license is compared with that first term, and the
+    title of `LICENSE.md` with the same term followed by `License`, which is
+    SPDX's full name for the MIT license.
 
     The manifest's `requires-python` is compared with the Python version
     Prose targets, which Prose reads from its own table alone, with the
@@ -458,6 +468,15 @@ def parity() -> Iterator[str]:
     The `Documentation` address is compared with `Homepage` as well, both
     naming one address, which the site reads out of the manifest rather
     than restating.
+
+    Each width the chart theme's `Chrome` record declares is compared with
+    the width `paint.ts` gives the mark it is named for, and the theme's
+    plate width with the width `schemas.ts` gives a drawing's plate, because
+    the theme writes those numbers in Python where the drawings write them
+    in TypeScript.
+
+    The runner image each job names is compared with the first job's across
+    every workflow.
     """
     manifest = from_toml(read("pyproject.toml"))
     settings = manifest["tool"]["uv"]
@@ -469,6 +488,7 @@ def parity() -> Iterator[str]:
     homepage = project["urls"]["Homepage"]
     cited    = parsed("CITATION.cff")
     notice   = read("LICENSE.md")
+    code     = project["license"].partition(" AND ")[0]
     script   = read(".mise/tasks/gha/summarize.py")
 
     pairs = [
@@ -525,9 +545,15 @@ def parity() -> Iterator[str]:
             project["urls"]["Documentation"],
             homepage
         ),
-        *(
-            (f"CITATION.cff {key} ↔ pyproject.toml {key}", cited[key], project[key])
-            for key in ("license", "version")
+        (
+            "CITATION.cff license ↔ pyproject.toml license, its first term",
+            cited["license"],
+            code
+        ),
+        (
+            "CITATION.cff version ↔ pyproject.toml version",
+            cited["version"],
+            project["version"]
         ),
         (
             "CITATION.cff repository-code ↔ pyproject.toml Repository",
@@ -543,9 +569,9 @@ def parity() -> Iterator[str]:
             [author["name"] for author in project["authors"]]
         ),
         (
-            "LICENSE.md title ↔ pyproject.toml license",
+            "LICENSE.md title ↔ pyproject.toml license, its first term",
             notice.partition("\n")[0],
-            f"{project['license']} License"
+            f"{code} License"
         ),
         (
             "LICENSE.md copyright holders ↔ pyproject.toml authors",
@@ -557,13 +583,13 @@ def parity() -> Iterator[str]:
             serial([author["name"] for author in project["authors"]])
         ),
         (
-            "gha/summarize.py jinja2 pin ↔ installed jinja2 version",
+            "gha/summarize.py minijinja pin ↔ installed minijinja version",
             extract(
-                message = "the summarize task pins no jinja2 version",
-                pattern = r'jinja2==(\S+?)"',
+                message = "the summarize task pins no minijinja version",
+                pattern = r'minijinja==(\S+?)"',
                 text    = script
             ),
-            version("jinja2")
+            version("minijinja")
         ),
         (
             "docs/package.json @vitest/coverage-v8 ↔ vitest",
@@ -580,7 +606,9 @@ def parity() -> Iterator[str]:
             settings["required-version"],
             f"=={tools['uv']}"
         ),
-        *action_pins()
+        *action_pins(),
+        *runners(),
+        *widths()
     ]
 
     yield from pinned(manifest, settings, site)
@@ -718,6 +746,21 @@ def rows() -> Iterator[str]:
             (swept - ran, "repo:ci depends on tasks no row runs")
         ]
     )
+
+
+def runners() -> list[tuple[str, str, str]]:
+    """
+    Pairs the runner image each job names across every workflow with the
+    first job's, leaving out a job calling a reusable workflow, which names
+    no image of its own.
+    """
+    (first, image), *rest = [
+        (f"{path} {name}", job["runs-on"])
+        for path, jobs in workflows().items()
+        for name, job in jobs.items()
+        if "uses" not in job
+    ]
+    return [(f"runs-on in {first} ↔ {home}", image, repeat) for home, repeat in rest]
 
 
 def saves(job: dict) -> bool:
@@ -914,6 +957,40 @@ def unsynced(line: str) -> str | None:
             return "runs a tool through bunx rather than from node_modules/.bin"
 
     return None
+
+
+def widths() -> list[tuple[str, str, str]]:
+    """
+    Pairs each width the chart theme's `Chrome` record declares with the
+    width `paint.ts` gives the mark it is named for, and the theme's plate
+    width with the width `schemas.ts` gives a drawing's plate.
+    """
+    theme = Theme()
+    paint = read("docs/.vitepress/lib/shared/paint.ts")
+
+    return [
+        *(
+            (
+                f"src/tidemark/figures/theme.py Chrome {mark} ↔ paint.ts {mark}",
+                f"{width:g}",
+                extract(
+                    message = f"paint.ts gives the {mark} mark no width",
+                    pattern = rf"(?m)^\s*'?{mark}'?\s*: outline\('\w+', ([\d.]+)",
+                    text    = paint
+                )
+            )
+            for mark, width in theme.chrome.marks.items()
+        ),
+        (
+            "src/tidemark/figures/theme.py plate width ↔ schemas.ts PLATE width",
+            f"{theme.plate[0]:g}",
+            extract(
+                message = "schemas.ts declares no PLATE width",
+                pattern = r"(?s)PLATE: Plate = \{.*?\n  width\s*: (\d+)",
+                text    = read("docs/.vitepress/lib/shared/schemas.ts")
+            )
+        )
+    ]
 
 
 @cache

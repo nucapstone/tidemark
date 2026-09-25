@@ -7,7 +7,12 @@ color is reachable by one name.
 from pydantic import ValidationError
 from pytest   import mark, param, raises
 
-from tidemark.identity.schemas import Palette, Step
+from tidemark.identity.schemas import Palette, Roles, Step
+
+SHIPPED = (
+    Palette.shipped()
+           .model_dump(exclude={"colors": True, "roles": {"pairs": True}})
+)
 
 
 def test_each_step_description_sits_on_its_own_field():
@@ -18,10 +23,14 @@ def test_each_step_description_sits_on_its_own_field():
     another field's name.
     """
     described = {name: field.description for name, field in Step.model_fields.items()}
+    roles     = {name: field.description for name, field in Roles.model_fields.items()}
 
     assert "color of the step" in described["hex"]
     assert "percentage" in described["share"]
     assert "darkens" in described["toward"]
+    assert "deeper link" in roles["deep"]
+    assert "set back from the body" in roles["quiet"]
+    assert "as words" in roles["text"]
 
 
 @mark.parametrize(
@@ -52,18 +61,38 @@ def test_each_step_description_sits_on_its_own_field():
             {"ramps": {"toronto": {"mid": {"share": 27, "toward": "white"}}}},
             "Field required",
             id = "step-without-its-color"
+        ),
+        param(
+            {"series": ["toronto", "indigo"]},
+            "no hue is named indigo",
+            id = "unknown-series"
+        ),
+        param(
+            {"series": ["toronto", "dark"]},
+            "no hue is named dark",
+            id = "neutral-series"
+        ),
+        param(
+            {"roles": SHIPPED["roles"] | {"quiet": {"dark": "muted", "light": "slate"}}},
+            "no color is named slate",
+            id = "role-of-an-unknown-color"
+        ),
+        param(
+            {"hues": SHIPPED["hues"] | {"ink": "#123456"}},
+            "a color is already named ink",
+            id = "color-taking-a-role-name"
         )
     ]
 )
 def test_a_malformed_palette_is_refused(edit: dict[str, object], message: str):
     """
     Asserts that one drifted field makes the palette refuse to validate,
-    naming the rule the field broke. The dump carries `colors` for the site
-    to read, and a computed field is written rather than accepted, so the
-    round trip leaves it out.
+    naming the rule the field broke. The dump carries `colors` and the
+    roles' `pairs` for the site to read, and a computed field is written
+    rather than accepted, so the round trip leaves both out.
     """
     with raises(ValidationError, match=message):
-        Palette.model_validate(Palette.shipped().model_dump(exclude={"colors"}) | edit)
+        Palette.model_validate(SHIPPED | edit)
 
 
 def test_every_color_is_reachable_by_one_name():
@@ -82,6 +111,16 @@ def test_every_color_is_reachable_by_one_name():
     )
 
 
+def test_the_cycle_takes_each_series_hue_in_order():
+    """
+    Asserts `cycle` holds the hex of each hue the series names, in the
+    series' own order.
+    """
+    palette = Palette.shipped()
+
+    assert palette.cycle == [palette.hues[name] for name in palette.series]
+
+
 def test_the_palette_leads_with_toronto():
     """
     Asserts the brand ramp mixes from Toronto, the lead color every surface
@@ -91,3 +130,15 @@ def test_the_palette_leads_with_toronto():
 
     assert palette.hues["toronto"] == "#5069ad"
     assert "toronto" in palette.ramps
+
+
+def test_the_series_leave_out_the_state_colors():
+    """
+    Asserts the series open on Toronto and never reach Eureka or Apricot,
+    which mark a warning and a failure, so no series is colored like an
+    alarm.
+    """
+    series = Palette.shipped().series
+
+    assert series[0] == "toronto"
+    assert {"apricot", "eureka"}.isdisjoint(series)

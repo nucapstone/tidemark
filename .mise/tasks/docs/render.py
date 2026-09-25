@@ -1,4 +1,5 @@
 #!/usr/bin/env -S uv run --exact --locked
+# MISE alias       = "render"
 # MISE description = "Render each page's tables from the repository's declarations"
 """
 Rewrites each region of a page that a declaration in the repository already
@@ -11,31 +12,42 @@ reads the same regions in its own process.
 
 The regions are the station table's columns from `StationSchema`,
 the service records from every record in `tidemark.gauges.schemas`
-that no other record extends, the checks `mise doctor project` runs
-from the `[doctor.checks]` tables of `.mise/config.toml`, and the
+that no other record extends, the checks `mise doctor project`
+runs from the `[doctor.checks]` tables of `.mise/config.toml`, the
 label table `.github/CONTRIBUTING.md` carries from the registry at
-`.github/labels.toml`. The files written whole are the palette from
-`Palette.shipped()`, the stylesheet both coverage reports take from that
-same palette, the gauge positions from the catalog, the analysis graph the
-site draws from `Graph.shape`, and the fields of those same service records,
-which the front page sets out as a thumbnail.
+`.github/labels.toml`, every `tidemark` subcommand from the docstring each
+one carries, and every `mise` task from the frontmatter each one declares.
+The files written whole are the palette from `Palette.shipped()`, the
+stylesheet both coverage reports take from that same palette, at the path
+coverage.py's own configuration names for it, the gauge positions from
+the catalog, the analysis graph the site draws from `Graph.shape`, and
+the fields of those same service records, which the front page sets out as
+a thumbnail.
 """
 
 from collections.abc import Callable, Iterable, Sequence
+from coverage        import Coverage
 from cyclopts        import App, Parameter
+from cyclopts.docs   import generate_markdown_docs
 from dataclasses     import dataclass
 from difflib         import unified_diff
+from functools       import partial
 from inspect         import getmembers, isclass
-from json            import dumps as to_json
-from pandas          import isna
+from json            import dumps as to_json, loads as from_json
+from operator        import itemgetter
 from pathlib         import Path
+from polars          import col, when
 from pydantic        import BaseModel
+from re              import MULTILINE, findall, sub
+from subprocess      import check_output
 from tomllib         import loads as from_toml
+from typing          import Self
 
+from tidemark.cli              import app as command_line
 from tidemark.gauges           import schemas
 from tidemark.gauges.catalog   import Catalog
 from tidemark.gauges.frames    import StationSchema
-from tidemark.identity.schemas import Palette
+from tidemark.identity.schemas import Mix, Pair, Palette
 from tidemark.pipeline.graph   import Graph, summary_of
 
 app = App(
@@ -73,7 +85,7 @@ class Region:
         Returns the comment that ends the region, which carries a leading
         slash the way a closing HTML tag does.
         """
-        return f"<!-- /tidemark-{self.name} -->"
+        return self.marker(self.name, closing=True)
 
     @property
     def committed(self) -> str:
@@ -106,7 +118,47 @@ class Region:
         """
         Returns the comment that begins the region.
         """
-        return f"<!-- tidemark-{self.name} -->"
+        return self.marker(self.name)
+
+    @staticmethod
+    def marker(name: str, closing: bool = False) -> str:
+        """
+        Returns the comment bracketing a region named `name`, which is the
+        one place a marker's shape is written.
+
+        Args:
+            name    : The region the marker brackets.
+            closing : Whether to return the marker that ends the region,
+                      which carries a leading slash the way a closing HTML
+                      tag does.
+
+        Returns:
+            That comment.
+        """
+        return f"<!-- {'/' if closing else ''}tidemark-{name} -->"
+
+    @classmethod
+    def named(cls, page: Path, prefix: str) -> list[str]:
+        """
+        Reads off `page` the name of every region whose own name opens with
+        `prefix`, taking each one from the marker the page carries rather
+        than from a second listing of the groups elsewhere.
+
+        Args:
+            page   : The page whose markers are read.
+            prefix : What each name this returns opens with.
+
+        Returns:
+            Those names in alphabetical order.
+        """
+        opening, closing = cls.marker(prefix).split(prefix)
+        return sorted(
+            {
+                f"{prefix}{rest.partition(closing)[0]}"
+                for rest in read(page).split(f"{opening}{prefix}")[1:]
+                if rest.partition(closing)[0].isalnum()
+            }
+        )
 
     def spliced(self, text: str) -> str:
         """
@@ -193,91 +245,180 @@ def checks() -> str:
     )
 
 
+def commands() -> str:
+    """
+    Returns the reference cyclopts renders for the package's own app and
+    each subcommand beneath it, one heading level below the heading the
+    region sits under, without the table of contents that heading stands in
+    for, and with each heading's invocation in backticks the way the task
+    reference writes a task's own name.
+
+    cyclopts decides whether to render an app's own usage block from how
+    deep `app_stack` is, so a render asked for while a subcommand runs
+    describes that app as a subcommand and drops the block, whereas reading
+    from the root frame alone renders one text either way.
+    """
+    running = command_line.app_stack.stack
+    command_line.app_stack.stack = running[:1]
+    try:
+        rendered = generate_markdown_docs(
+            command_line,
+            generate_toc  = False,
+            heading_level = 3
+        ).strip()
+    finally:
+        command_line.app_stack.stack = running
+
+    return sub(r"^(#+) (.+)$", r"\1 `\2`", rendered, flags=MULTILINE)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Tasks:
+    """
+    The task reference, read as the listing mise keeps rather than as the
+    reference mise renders, so this task decides the shape the page takes.
+    """
+
+    page: Path
+
+    @property
+    def declared(self) -> list[dict]:
+        """
+        Reads every task mise carries.
+
+        Returns:
+            One entry per task in name order, each naming the task, the
+            aliases it answers to, and what it does, with a hidden task left
+            out because it exists for a workflow or a hook rather than for a
+            reader.
+        """
+        listed = from_json(check_output(["mise", "tasks", "--json"], encoding="utf-8"))
+        return sorted(
+            (task for task in listed if not task["hide"]),
+            key = itemgetter("name")
+        )
+
+    @property
+    def documented(self) -> list[str]:
+        """
+        Reads off the page the groups it carries markers for.
+
+        Returns:
+            Each group's own prefix, in the order the page opens a section
+            on it.
+        """
+        return [
+            name.removeprefix("tasks-") for name in Region.named(self.page, "tasks-")
+        ]
+
+    def regions(self) -> list[Region]:
+        """
+        Builds one region per group the page documents, so a group's tasks
+        sit under the prose describing that group.
+
+        Returns:
+            Those regions, each rendering its own group's table.
+        """
+        return [
+            Region(
+                name     = f"tasks-{group}",
+                page     = self.page,
+                rendered = partial(self.tabled, group)
+            )
+            for group in self.documented
+        ]
+
+    def tabled(self, group: str) -> str:
+        """
+        Renders one group's table, each row leading with the shortest form a
+        reader types.
+
+        Args:
+            group: The prefix every task in the group is named under.
+
+        Returns:
+            That table.
+        """
+        return table(
+            headers = ["Run", "Task", "What It Does"],
+            rows    = [
+                [
+                    f"`mise {task['aliases'][0]}`"
+                    if task["aliases"]
+                    else f"`mise run {task['name']}`",
+                    f"`{task['name']}`",
+                    f"*{cell(task['description'])}*"
+                ]
+                for task in self.declared
+                if task["name"].startswith(f"{group}:")
+            ]
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Report:
+    """
+    What a coverage report draws beyond the roles every surface shares,
+    where `pairs` names the color each level of coverage is marked in, the
+    ink on a solid mark, and the color of a string in the report's code, and
+    `mixes` names the wash each level lays over a marked line, the wash a
+    skipped or excluded line takes, and the fill on a missed statement.
+    """
+
+    mixes : dict[str, Mix]
+    pairs : dict[str, Pair]
+
+    @classmethod
+    def shipped(cls) -> Self:
+        """
+        Builds the report both coverage pages take, marking a covered line
+        in celadon, a partial one in eureka, and a missed one in apricot,
+        the colors the palette gives success, a warning, and a critical
+        state.
+        """
+        levels = {"covered": "celadon", "missed": "apricot", "partial": "eureka"}
+        return cls(
+            mixes = {
+                f"{level}-wash": Mix(color=hue, dark=15, light=25)
+                for level, hue in levels.items()
+            } | {
+                "missed-fill" : Mix(color="apricot", dark=50, light=50),
+                "skipped"     : Mix(color="muted", dark=30, light=30)
+            },
+            pairs = {level: Pair(dark=hue, light=hue) for level, hue in levels.items()} | {
+                "on-mark" : Pair(dark="dark", light="dark"),
+                "string"  : Pair(dark="chambray", light="toronto-deep")
+            }
+        )
+
+
 def coverage() -> str:
     """
-    Returns the stylesheet both coverage reports take, declaring each color
-    of the palette under the custom property the site names it by, then the
-    few roles a report page draws, meaning its page, its raised surfaces,
-    its ink, its quieter text, its links, its rules, and its two typefaces,
-    each set from the palette once for a light scheme and once for a dark
-    one.
+    Writes out the stylesheet both coverage reports take, declaring each
+    role its rules read, from the `Roles` every surface shares and the
+    colors only a `Report` draws, through `light-dark()` wherever the two
+    schemes give a role different colors, beside the two typefaces.
 
     The rules name the classes coverage.py and Vitest each give their own
     report and read only those roles, so the two reports follow the reader's
-    color scheme together and color the lines and totals a report marks
-    as covered in celadon, as partly covered in eureka, and as missed in
-    apricot, at a lighter tint under the dark scheme. A link on one of those
-    tints takes a shade of the link color further from the page's own, and
-    code inside a mark takes the mark's own ink rather than its token's
-    color, while a rule that has to outrank one the report marks important
-    carries the mark as well.
+    color scheme together and mark each line and total by its level of
+    coverage through `--tm-mark` and `--tm-wash`, which the rule for each
+    level sets. A link on a wash takes the deeper link color, code inside
+    a mark takes the mark's own ink rather than its token's color, and a
+    rule that has to outrank one the report marks important carries the mark
+    as well.
     """
-    return (
-        ":root {\n"
-        + "".join(
-            f"  --tm-{name}: {color};\n"
-            for name, color in sorted(Palette.shipped().colors.items())
-        )
-        + "}\n"
-        + """
-:root {
-  color-scheme : light dark;
-
-  --tm-ink         : var(--tm-dark);
-  --tm-link        : var(--tm-toronto);
-  --tm-link-tinted : var(--tm-toronto-deep);
-  --tm-mono        : SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --tm-number      : var(--tm-ube-ink);
-  --tm-page        : var(--tm-ground);
-  --tm-quiet       : var(--tm-muted-ink);
-  --tm-raised      : var(--tm-ground-lift);
-  --tm-rule        : color-mix(in srgb, var(--tm-muted) 40%, transparent);
-  --tm-sans        : -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-                     Ubuntu, "Helvetica Neue", sans-serif;
-  --tm-sprite      : none;
-  --tm-string      : var(--tm-toronto-deep);
-  --tm-tint        : 25%;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --tm-ink         : var(--tm-ground);
-    --tm-link        : var(--tm-toronto-mid);
-    --tm-link-tinted : var(--tm-toronto-pale);
-    --tm-number      : var(--tm-ube-lift);
-    --tm-page        : var(--tm-dark);
-    --tm-quiet       : var(--tm-muted);
-    --tm-raised      : var(--tm-dark-lift);
-    --tm-rule        : color-mix(in srgb, var(--tm-muted) 30%, transparent);
-    --tm-sprite      : invert(1);
-    --tm-string      : var(--tm-chambray);
-    --tm-tint        : 15%;
-  }
-}
-
-body {
+    rules = """body {
   background  : var(--tm-page);
   color       : var(--tm-ink);
   font-family : var(--tm-sans);
 }
 
-pre,
-kbd,
-#source,
-#index {
-  font-family: var(--tm-mono);
-}
+pre { font-family: var(--tm-mono); }
 
-a,
-a:visited,
-div.path a:visited {
-  color: var(--tm-link);
-}
+a { color: var(--tm-link); }
 
-:is(.high, .medium, .low) a {
-  color: var(--tm-link-tinted);
-}
-
+/* A Vitest page opens on a band that carries no class of its own. */
 header,
 .wrapper > .pad1:first-child {
   background    : var(--tm-raised);
@@ -292,22 +433,20 @@ footer .content,
 #source p .n,
 #source p .n a,
 #source p .n a:hover,
-#source p .annotate {
-  color: var(--tm-quiet);
-}
+#source p .annotate { color: var(--tm-quiet); }
 
 .fraction,
 kbd,
 span.cline-neutral,
 header button,
 header h2 a.button,
-#help_panel {
+#help_panel,
+#source p .annotate.long {
   background   : var(--tm-raised);
   border-color : var(--tm-rule);
   color        : var(--tm-ink);
 }
 
-header button.current,
 header h2 a.button.current,
 #filter_container #filter {
   background   : var(--tm-page);
@@ -315,72 +454,45 @@ header h2 a.button.current,
   color        : var(--tm-ink);
 }
 
-.coverage-summary tr,
-.coverage-summary td,
-.coverage-summary tbody,
+.coverage-summary :is(tr, td, tbody),
 .keyline-all,
-pre.prettyprint,
-#index td,
-#index th,
-#scroll_marker {
-  border-color: var(--tm-rule);
-}
+#index :is(td, th),
+#index tr.grouphead th { border-color: var(--tm-rule); }
 
-#index th {
-  color: var(--tm-ink);
-}
+#index th { color: var(--tm-ink); }
 
 .cover-empty,
 #index th:hover,
 #index th[aria-sort="ascending"],
 #index th[aria-sort="descending"],
 #index tr.region:hover,
-#source p .t:hover {
-  background: var(--tm-raised);
-}
+#source p .t:hover { background: var(--tm-raised); }
 
 #scroll_marker {
-  background: var(--tm-page);
+  background   : var(--tm-page);
+  border-color : var(--tm-rule);
 }
 
-#scroll_marker .marker {
-  background: var(--tm-muted);
-}
+#scroll_marker .marker { background: var(--tm-muted-shown); }
 
-.coverage-summary .sorter {
-  filter: var(--tm-sprite);
-}
+#source p .n.highlight { background: var(--tm-partial); }
 
-.pln,
-.pun,
-.opn,
-.clo,
-.typ,
-.tag,
-.atn,
-.dec,
-.var,
-.fun {
+#source p .t { border-left-color: var(--tm-page); }
+
+/* Every token takes the page's ink but for keywords, strings, numbers, and comments,
+   across the prettify classes of Vitest and the token classes of coverage.py. */
+:is(.pln, .pun, .opn, .clo, .typ, .tag, .atn, .dec, .var, .fun, .kwd) {
   color: inherit;
 }
 
-.kwd,
-#source p .t .key {
-  color       : inherit;
-  font-weight : bold;
-}
+.kwd { font-weight: bold; }
 
 .str,
 .atv,
-#source p .t .str,
-#source p .t .fst {
-  color: var(--tm-string);
-}
+#source p .t :is(.str, .fst) { color: var(--tm-string); }
 
 .lit,
-#source p .t .num {
-  color: var(--tm-number);
-}
+#source p .t .num { color: var(--tm-ube-text); }
 
 .com,
 #source p .t .com {
@@ -388,119 +500,114 @@ pre.prettyprint,
   font-style : italic;
 }
 
-:is(.cbranch-no, .cstat-no, .fstat-no, .cstat-yes) * {
-  color: inherit !important;
+/* Code inside a mark takes the mark's own ink, which outranks the comment color only
+   from below it, since both are important. */
+:is(.cbranch-no, .cstat-no, .fstat-no) * { color: inherit !important; }
+
+/* Each level of coverage sets the color its marks read and the wash its lines take,
+   whether coverage.py marks a line run, partial, missed, or excluded, or Vitest marks a
+   line or a total. A line coverage.py marks both run and partial reads as partial,
+   whose rule comes later. */
+:is(.run, .high, .cline-yes) {
+  --tm-mark : var(--tm-covered);
+  --tm-wash : var(--tm-covered-wash);
 }
 
-#source p .t {
-  border-left-color: var(--tm-page);
+:is(.par, .medium) {
+  --tm-mark : var(--tm-partial);
+  --tm-wash : var(--tm-partial-wash);
 }
 
-#source p.run .t,
-#source p.run.run2 .t,
-header button.run.show_run {
-  border-color: var(--tm-celadon);
+:is(.mis, .low, .cline-no) {
+  --tm-mark : var(--tm-missed);
+  --tm-wash : var(--tm-missed-wash);
 }
 
-#source p.par .t,
-#source p.par.par2 .t,
-header button.par.show_par {
-  border-color: var(--tm-eureka);
+.exc {
+  --tm-mark : var(--tm-muted-shown);
+  --tm-wash : var(--tm-skipped);
 }
 
-#source p.mis .t,
-#source p.mis.mis2 .t,
-header button.mis.show_mis {
-  border-color: var(--tm-apricot);
+#source p:is(.run, .par, .mis, .exc) {
+  & .t,
+  &:is(.run2, .par2, .mis2, .exc2) .t { border-color: var(--tm-mark); }
+
+  /* A shown line keeps its wash under the pointer, where coverage.py's own hover rule
+     would otherwise replace it. */
+  &:is(.show_run, .show_par, .show_mis, .show_exc) {
+    & :is(.t, .t:hover),
+    &:is(.run2, .par2, .mis2, .exc2) :is(.t, .t:hover) { background: var(--tm-wash); }
+  }
 }
 
-#source p.run.show_run .t,
-#source p.run.run2.show_run .t,
-header button.run,
-header button.run.show_run,
-.high,
-.cline-yes {
-  background: color-mix(in srgb, var(--tm-celadon) var(--tm-tint), transparent);
+header button:is(.run, .par, .mis, .exc) {
+  background: var(--tm-wash);
+
+  &:is(.show_run, .show_par, .show_mis, .show_exc) {
+    background   : var(--tm-wash);
+    border-color : var(--tm-mark);
+  }
 }
 
-#source p.par.show_par .t,
-#source p.par.par2.show_par .t,
-header button.par,
-header button.par.show_par,
-.medium {
-  background: color-mix(in srgb, var(--tm-eureka) var(--tm-tint), transparent);
+:is(.high, .medium, .low, .cline-yes, .cline-no) { background: var(--tm-wash); }
+
+/* A link on a tint takes the deeper link color, which holds its contrast there. */
+:is(.high, .medium, .low) {
+  & a { color: var(--tm-deep); }
+
+  &.status-line,
+  & .cover-fill { background: var(--tm-mark); }
+
+  & .chart { border-color: var(--tm-mark); }
 }
 
-#source p.mis.show_mis .t,
-#source p.mis.mis2.show_mis .t,
-header button.mis,
-header button.mis.show_mis,
-.low,
-.cline-no {
-  background: color-mix(in srgb, var(--tm-apricot) var(--tm-tint), transparent);
-}
+:is(.cstat-no, .fstat-no) { background: var(--tm-missed-fill); }
 
-.cstat-yes {
-  background: color-mix(in srgb, var(--tm-celadon) 50%, transparent);
-}
-
-.cstat-no,
-.fstat-no {
-  background: color-mix(in srgb, var(--tm-apricot) 50%, transparent);
-}
-
-.cstat-skip,
-.fstat-skip,
-.cbranch-skip,
-.skip-if-branch {
-  background : color-mix(in srgb, var(--tm-muted) 30%, transparent) !important;
+/* Vitest marks these states important, so each rule here does too. */
+:is(.cstat-skip, .fstat-skip, .cbranch-skip, .skip-if-branch) {
+  background : var(--tm-skipped) !important;
   color      : inherit !important;
 }
 
 .cbranch-no {
-  background : var(--tm-eureka) !important;
-  color      : var(--tm-dark);
+  background : var(--tm-partial) !important;
+  color      : var(--tm-on-mark);
 }
 
+/* Vitest marks the mark it steps to as highlighted, and each mark inside a block it
+   steps to. */
 .missing-if-branch,
-.highlighted .cstat-no,
-.highlighted .fstat-no,
-.highlighted .cbranch-no {
-  background : var(--tm-apricot-ink) !important;
-  color      : var(--tm-ground);
-}
-
-#source p .n.highlight {
-  background: var(--tm-eureka);
-}
-
-.status-line.high,
-.high .cover-fill {
-  background: var(--tm-celadon);
-}
-
-.status-line.medium,
-.medium .cover-fill {
-  background: var(--tm-eureka);
-}
-
-.status-line.low,
-.low .cover-fill {
-  background: var(--tm-apricot);
-}
-
-.high .chart {
-  border-color: var(--tm-celadon);
-}
-
-.medium .chart {
-  border-color: var(--tm-eureka);
-}
-
-.low .chart {
-  border-color: var(--tm-apricot);
+.highlighted,
+.highlighted :is(.cstat-no, .fstat-no, .cbranch-no) {
+  background : var(--tm-missed) !important;
+  color      : var(--tm-on-mark);
 }
 """
+    palette = Palette.shipped()
+    report  = Report.shipped()
+    read    = set(findall(r"var\(--tm-([a-z-]+)\)", rules))
+    roles   = palette.roles.pairs | report.pairs | report.mixes
+    written = {
+        name: switched(palette.colors, role)
+        for name, role in (roles | {"rule": palette.roles.rule}).items()
+    } | {
+        "mono" : "SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+        "sans" : (
+            '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, '
+            '"Helvetica Neue", sans-serif'
+        )
+    }
+    declared = {name: value for name, value in written.items() if name in read}
+    width    = max(map(len, declared))
+    return (
+        ":root {\n  color-scheme: light dark;\n\n"
+        + "".join(
+            f"  --tm-{name:<{width}} : {value};\n"
+            for name, value in sorted(declared.items())
+        )
+        + "}\n\n@media (prefers-color-scheme: dark) {\n"
+        + "  .coverage-summary .sorter { filter: invert(1); }\n}\n\n"
+        + rules
     )
 
 
@@ -592,26 +699,18 @@ def positions() -> str:
     written unrounded.
     """
     return as_json(
-        value = [
-            {
-                "anchor"    : bool(row.anchor),
-                "datum"     : said(row.datum),
-                "latitude"  : float(row.latitude),
-                "longitude" : float(row.longitude),
-                "name"      : row.name,
-                "operator"  : row.operator,
-                "retired"   : said(row.retired),
-                "sensor"    : said(row.sensor),
-                "station"   : row.station,
-                "vendor"    : said(row.vendor)
-            }
-            for row in (
-                Catalog.shipped()
-                       .stations.sort_values("name")
-                       .reset_index()
-                       .itertuples()
+        value = Catalog.shipped().stations.sort("name").select(
+            "anchor",
+            "latitude",
+            "longitude",
+            "name",
+            "operator",
+            "station",
+            *(
+                when(col(name).str.strip_chars() != "").then(col(name)).alias(name)
+                for name in ["datum", "retired", "sensor", "vendor"]
             )
-        ]
+        ).to_dicts()
     )
 
 
@@ -654,19 +753,11 @@ def records() -> str:
     )
 
 
-def said(value: object) -> str | None:
-    """
-    Returns a cell as the site reads it, which is the text it holds or
-    nothing at all where the services left it empty.
-    """
-    return None if isna(value) or not str(value).strip() else str(value)
-
-
 def stations() -> str:
     """
     Returns the table naming each column of the station table, what it
-    holds, and the service that fills it, the index leading the columns
-    it keys.
+    holds, and the service that fills it, in the order the schema declares
+    them.
     """
     schema = StationSchema.to_schema()
     return table(
@@ -677,9 +768,27 @@ def stations() -> str:
                 f"*{cell(column.description)}*",
                 column.metadata["source"]
             ]
-            for column in (schema.index, *schema.columns.values())
+            for column in (schema.columns[name] for name in StationSchema.columns())
         ]
     )
+
+
+def switched(colors: dict[str, str], role: Mix | Pair) -> str:
+    """
+    Writes `role` as the value its custom property holds, reading each
+    color it names out of `colors`, one color where both schemes agree and a
+    `light-dark()` choosing between two where they differ, a mix laying its
+    color over the ground at each scheme's share.
+    """
+    light, dark = (
+        (colors[role.light], colors[role.dark])
+        if isinstance(role, Pair)
+        else (
+            f"color-mix(in srgb, {colors[role.color]} {share}%, transparent)"
+            for share in (role.light, role.dark)
+        )
+    )
+    return light if light == dark else f"light-dark({light}, {dark})"
 
 
 def table(headers: Sequence[str], rows: Iterable[Sequence[str]]) -> str:
@@ -696,11 +805,18 @@ def regions() -> list[Region]:
     """
     Returns every region the task renders, each naming the page it sits on
     and the function that renders it.
+
+    The task reference carries one region per group rather than one list, so
+    a group's tasks sit under the prose describing that group. Which groups
+    those are is read off the markers the page already carries, which keeps
+    this list free of a second naming of them and free of the task listing
+    itself, whereas `main` holds the run to covering every group a task
+    belongs to.
     """
     return [
         Document(
             name     = "coverage",
-            page     = Path("docs/.vitepress/lib/shared/coverage.css"),
+            page     = Path(Coverage().get_option("html:extra_css")),
             rendered = coverage
         ),
         Document(
@@ -729,6 +845,11 @@ def regions() -> list[Region]:
             rendered = checks
         ),
         Region(
+            name     = "commands",
+            page     = Path("docs/pages/reference/commands.md"),
+            rendered = commands
+        ),
+        Region(
             name     = "labels",
             page     = Path(".github/CONTRIBUTING.md"),
             rendered = labels
@@ -742,7 +863,8 @@ def regions() -> list[Region]:
             name     = "stations",
             page     = Path("docs/pages/sources/stations.md"),
             rendered = stations
-        )
+        ),
+        *Tasks(page=Path("docs/pages/reference/tasks.md")).regions()
     ]
 
 

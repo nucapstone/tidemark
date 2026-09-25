@@ -24,7 +24,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 |---|---|---|
 | Research code, tests, figures, the site, the infrastructure | The repository | *As issues land* |
 | Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
-| The monogram source, the Young Serif file, and the script that renders the marks | The parent-level `docs/identity/` | *Never as themselves, only as the SVG files they render under the repository's `docs/assets/`* |
+| The monogram source, the Young Serif file, and the script that renders the marks | The parent-level `docs/identity/` | *Never as themselves, only as the SVG files they render under the repository's `docs/assets/`, whereas the faces a chart is drawn in ship with the package under `src/tidemark/figures/fonts/` beside their licenses* |
 | The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
 
 The README, the site under the repository's `docs/`, and every issue and PR body read as a research project's rather than as a class submission.
@@ -135,19 +135,19 @@ The rules that bind both audiences are the anthropomorphism ban, the made-up-ver
 
 ### Citing a Study
 
-Every claim resting on published research cites the study with a Markdown footnote named for its key in the repository's `docs/references.bib`, the definition rendering the full citation and its DOI. The rule covers the pages under the repository's `docs/`, the README, issue specs, PR bodies, and comments. `docs/references.bib` holds only the studies read in full that can guide the method, each with an `annote` explaining what it did, how similar it is to this project, and how much it can guide the method, and a `priority` from JabRef's `prio1` for high to `prio3` for low. `.github/CONTRIBUTING.md` → Citing a Study sets out the form, and `.claude/docs/docs-site.md` → Citing a Study holds the rules an agent adds.
+Every claim resting on published research cites the study with a Markdown footnote named for its key in the repository's `docs/references.bib`, the definition rendering the full citation and its DOI. The rule covers the pages under the repository's `docs/`, the README, issue specs, PR bodies, and comments. That file holds only the studies read in full that can guide the method, and `.github/CONTRIBUTING.md` → Citing a Study sets out the citation's form and the fields an entry carries, whereas `.claude/docs/docs-site.md` → Citing a Study holds the rules an agent adds.
 
 ---
 
 ## Code Style
 
-Mechanical Python form is whatever `prose format` produces at the defaults the `[tool.prose]` table in `pyproject.toml` sets, so alignment, blank lines, import grouping, call and signature layout, collection shape, docstring framing, line length, and alphabetization are settled by running `mise format` rather than by hand, and `mise check` reports every rewrite the formatter would make and every lint finding, as annotations on the pull request under GitHub Actions. `.claude/docs/python-style.md` covers what the tool cannot decide, meaning module layout, naming, type-hint judgment, docstring substance, idiomatic Python, and the pandas, numpy, and xarray conventions a reproducible analysis keeps.
+Mechanical Python form is whatever `prose format` produces at the defaults the `[tool.prose]` table in `pyproject.toml` sets, so alignment, blank lines, import grouping, call and signature layout, collection shape, docstring framing, line length, and alphabetization are settled by running `mise format` rather than by hand, and `mise check` reports every rewrite the formatter would make and every lint finding, as annotations on the pull request under GitHub Actions. `.claude/docs/python-style.md` covers what the tool cannot decide, meaning module layout, naming, type-hint judgment, docstring substance, idiomatic Python, and the polars, numpy, and xarray conventions a reproducible analysis keeps.
 
 Fix the root cause rather than the fastest path. Trace a problem to its origin, reuse the primitive the installed stack already provides, and never silence a warning one message at a time.
 
 ### Upstream Primitives First
 
-Catching reinvention is the most important thing the compaction discipline does, at write time here and at review time through `/tighten`, so work with a graybeard's assumption that the author wrote each bespoke shape unaware of the idiomatic one-liner or the installed package already shipping the behavior. Before a hand-rolled loop, interpolation, coordinate transform, unit conversion, time alignment, or statistic lands, check whether `xarray`, `pandas`, `numpy`, `pyproj`, `earthaccess`, `erddapy`, `matplotlib`, `seaborn`, or `cyclopts` already exposes it, because the scientific stack is large and a surprising amount of *"obvious"* scaffolding is already there.
+Catching reinvention is the most important thing the compaction discipline does, at write time here and at review time through `/tighten`, so work with a graybeard's assumption that the author wrote each bespoke shape unaware of the idiomatic one-liner or the installed package already shipping the behavior. Before a hand-rolled loop, interpolation, coordinate transform, unit conversion, time alignment, or statistic lands, check whether `xarray`, `polars`, `numpy`, `pyproj`, `earthaccess`, `erddapy`, `matplotlib`, `seaborn`, or `cyclopts` already exposes it, because the scientific stack is large and a surprising amount of *"obvious"* scaffolding is already there.
 
 1. Print the installed packages' directory with `mise x -- uv run --locked python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"`, grep it for a function or method that matches what you are about to write, and read its docstring or signature there
 2. Verify the call against the installed version with `mise x -- uv run --locked python -c "import inspect, <module>; print(inspect.signature(<module>.<name>))"` rather than from memory, since a plausible-looking API the pinned version does not carry is worse than the hand-rolled block it would replace
@@ -328,9 +328,11 @@ Each worktree is the repository:
 ├── uv.lock                       Locked resolution of every dependency
 ├── CITATION.cff                  The citation, its version, authors, and license audited against
 │                                 the manifest's
-├── LICENSE.md                    The MIT License text, which the manifest and the citation name as
-│                                 MIT
-├── .gitattributes                Marks each lockfile generated so a diff collapses it
+├── LICENSE.md                    The MIT License text, which the citation names as MIT and the
+│                                 manifest's license expression names ahead of the OFL-1.1 the
+│                                 shipped faces carry
+├── .gitattributes                Checks every text file out with LF line endings on every platform,
+│                                 and marks each lockfile generated so a diff collapses it
 ├── .gitignore                    Every cache, .venv, data/ past .gitkeep, and a !.claude/ negation
 ├── .claude/
 │   ├── CLAUDE.md                 You are here, loaded into every session as the project
@@ -351,11 +353,11 @@ Each worktree is the repository:
 │   │                             from another checkout calls and the workspace:link task that
 │   │                             puts a .claude above the worktrees
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
-│   └── tasks/                    data/ (catalog · clean · login), docs/ (render), gha/
-│                                 (cut · labels · prune · rulesets · summarize), lock/ (check ·
-│                                 sync), py/ (check · coverage · format · test), repo/ (audit ·
-│                                 ci · total), site/ (build · coverage · cruft · dev · figures ·
-│                                 install · links · lint · served · test · typecheck)
+│   └── tasks/                    data/ (browse · catalog · clean · login), docs/ (render),
+│                                 gha/ (cut · labels · prune · rulesets · summarize), lock/
+│                                 (check · sync), py/ (check · coverage · format · test), repo/
+│                                 (audit · ci · total), site/ (build · coverage · cruft · dev ·
+│                                 figures · install · links · lint · served · test · typecheck)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -373,7 +375,8 @@ Each worktree is the repository:
 │   ├── labels.toml               The label registry
 │   ├── release.yml               The release-notes categories
 │   └── rulesets/                 main.json and tags.json
-├── data/                         Fetched and stakeholder-provided inputs, gitignored past .gitkeep
+├── data/                         Fetched and stakeholder-provided inputs and the record of each
+│                                 run, gitignored past .gitkeep
 ├── docs/                         The public-facing site, plain Markdown VitePress renders for
 │                                 GitHub Pages
 │   ├── pages/                    Every page, which the configuration names as VitePress's srcDir so
@@ -388,11 +391,13 @@ Each worktree is the repository:
 │   │   ├── methods/              A section, an index.md overview beside graph.md, how the analysis
 │   │   │                         is computed and why each part of it is built that way
 │   │   ├── reference/            A section of lookup tables, an index.md overview beside
-│   │   │                         records.md, what each service's response carries
+│   │   │                         commands.md, records.md, and tasks.md, every subcommand,
+│   │   │                         every service response, and every task
 │   │   ├── reproduce/            A section, an index.md overview beside clone.md, the path from a
 │   │   │                         clone to a machine ready to fetch
 │   │   └── figures/              The committed drawings the pages embed, each written by mise
 │   │                             figures and pinned by a snapshot
+│   ├── references.bib            The studies the method draws on, each annotated and prioritized
 │   ├── package.json              The site's dependencies, each pinned to an exact version
 │   ├── bun.lock                  Locked resolution of the site's dependencies
 │   ├── bunfig.toml               Pins bun to exact installs that run no install script, and routes
@@ -412,8 +417,10 @@ Each worktree is the repository:
 │                                 per subject (cli, gauges, geodesy, figures, identity, matchup,
 │                                 pipeline, storage, swot), each landing with its first module,
 │                                 where identity/ holds the palette, the one declaration of every
-│                                 color, which docs:render writes out for the site, and splitting by
-│                                 role inside, so schemas.py holds that subject's typed records and
+│                                 color and of the role each takes under each scheme, which
+│                                 docs:render writes out for the site, figures/ the
+│                                 chart theme beside the fonts/ it ships, and splitting by role
+│                                 inside, so schemas.py holds that subject's typed records and
 │                                 frames.py the pandera schema for each table it writes
 ├── tests/                        A mirror of src/tidemark/, so cli/, gauges/, and storage/ each
 │                                 hold one module per module under test, with conftest.py, the
@@ -439,23 +446,7 @@ Each worktree is the repository:
 | `python` | `3.14.6` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
 | `uv` | `0.12.13` | Environment, lockfile, and script runner, which `required-version` in `[tool.uv]` holds every machine to |
 
-Every cache sits under `.cache/<tool>/`, which `.gitignore` excludes:
-
-| **Cache** | **Directory** | **Set By** |
-|---|---|---|
-| pytest | `.cache/pytest` | `[tool.pytest].cache_dir` |
-| Coverage data | `.cache/coverage/data` | `[tool.coverage.run].data_file` |
-| The Python suite's coverage reports | `.cache/coverage/py` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
-| The formatter | `.cache/prose` | `PROSE_CACHE_DIR` in the `[env]` block |
-| Bytecode | `.cache/pycache` | `PYTHONPYCACHEPREFIX` in the `[env]` block |
-| Node's compiled modules | `.cache/node` | `NODE_COMPILE_CACHE` in the `[env]` block |
-| Hypothesis | `.cache/hypothesis` | `HYPOTHESIS_STORAGE_DIRECTORY` in the `[env]` block |
-| The advisory ledger | `.cache/ledger` | `HOOKS_STATE_DIR` in the `[env]` block |
-| Bun's packages | `.cache/bun` | `[install.cache].dir` in `docs/bunfig.toml` |
-| VitePress | `.cache/vitepress` | `cacheDir` in `docs/.vitepress/config.ts` |
-| Vitest | `.cache/vitest` | `cacheDir` in `docs/.vitepress/vitest.config.ts` |
-| tsc's build info | `.cache/tsc` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
-| The site's coverage reports | `.cache/coverage/site` | `coverage.reportsDirectory` in `docs/.vitepress/vitest.config.ts` |
+Every cache sits under `.cache/<tool>/`, which `.gitignore` excludes, and `.claude/docs/reproducibility.md` → Caches names the setting that routes each one there.
 
 The development loop is exposed as mise tasks, each an executable file under `.mise/tasks/<group>/<name>` that mise auto-discovers and `mise tasks` lists. Run every operation through its task, passing any further arguments after the task name with a leading `--` optional (*`mise test tests/cache.py -k prepare`, `mise test -- --snapshot-update`, `mise format -- --diff`*), rather than calling `uv run`, `pytest`, or `prose` directly. Each task pins its flags against the toolset `.mise/config.toml` provisions, and the `[env]` block there applies only under mise, so a bare `uv run pytest` leaves `.hypothesis/` and `__pycache__/` in the tree and runs without `UV_LOCKED`, the variable that makes every `uv run` and `uv sync` refuse a `uv.lock` lagging its manifest rather than rewrite it. The `[tool.uv]` table in `pyproject.toml` applies with or without mise, so a bare `uv sync` stops at uv's own error where the shell's uv is another release or no Python 3.14 is on the path, rather than building the environment on an interpreter uv downloads. A one-off command with no task behind it therefore runs through `mise x --` (*`mise x -- uv run --locked python -c "..."`*) to take the same environment.
 
@@ -472,10 +463,11 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | `mise relock` | `lock:sync` | Re-resolves every lockfile against its manifest, `uv.lock` and each script's lockfile through `uv lock --no-locked`, which lifts the `UV_LOCKED` the `[env]` block sets, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `mise test` | `py:test` | `uv run --exact --locked pytest`, forwarding any further arguments |
 | `mise total` | `repo:total` | Prints the pooled total of both suites' last coverage runs as the whole number the README badge reads, and under `-- --publish-to <directory>` writes it into `coverage.json` there beside `coverage-history.json`, the recent totals read back from the deployed site with this run's added |
+| | `data:browse` | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, with the settings and the revision of the code that computed each run, forwarding flags such as `--port` and stopping with a message when no run is recorded yet |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
-| | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/` and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
+| | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
-| | `docs:render` | Rewrites each table a page renders from one of the package's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, and the `mise doctor project` checks, and the label table in `.github/CONTRIBUTING.md` from `.github/labels.toml`, and writing whole the palette, the stylesheet both coverage reports take from it, the gauge positions, the analysis graph the site draws, and each service record's fields, and under `-- --check` writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
+| `mise render` | `docs:render` | Rewrites each block a page renders from one of the repository's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, every `tidemark` subcommand, and every `mise` task, beside the files it writes whole because their format carries no comment to hold a pair, and under `-- --check` writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which renders `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
 | | `site:coverage` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, and writing the HTML report and the JSON summary under `.cache/coverage/site` whether or not a test failed |
 | `mise cruft` | `site:cruft` | knip over the site, reporting an unused file, export, or dependency and an import cycle, where `docs/.vitepress/knip.ts` names the tools a site task runs from `node_modules/.bin` that no file imports |
@@ -503,19 +495,19 @@ Tests live under `tests/` and run through `pytest`, with the strategy, the fixtu
 
 | **Piece** | **Where** | **What It Does** |
 |---|---|---|
-| `[tool.pytest]` | `pyproject.toml` | `strict`, which pytest 9 expands to `strict_config`, `strict_markers`, `strict_xfail`, and `strict_parametrization_ids`, then `-ra`, warnings promoted to errors, the socket closed through `--disable-socket`, the registered `network` and `slow` marks with `network` deselected by default, syrupy's snapshot directory set to `fixtures`, `pythonpath` naming `.claude` so `hooks` imports without being installed, and the cache under `.cache/pytest` |
+| `[tool.pytest]` | `pyproject.toml` | `strict`, which pytest 9 expands to `strict_config`, `strict_markers`, `strict_xfail`, and `strict_parametrization_ids`, an empty parametrization failing collection, then `-ra`, warnings promoted to errors, the socket closed through `--disable-socket`, the registered `network` and `slow` marks with `network` deselected by default, syrupy's snapshot directory set to `fixtures`, `pythonpath` naming `.claude` so `hooks` imports without being installed, and the cache under `.cache/pytest` |
 | `conftest.py` | `tests/` | The Hypothesis profiles, the `data` and autouse `environment` fixtures, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, `load_task`, and the `snapshot` extension, each detailed at `.claude/docs/testing.md` |
 | `parametrize` | Every test module | Replaces a `for x in [...]` loop so a failure names the input that broke |
 | `syrupy` | `<package>/fixtures/<module>/` | Snapshots the CLI help text and the `gh` commands each draft path runs as plain files, so a change to the interface or to what a task sends GitHub is reviewed as a diff |
-| `hypothesis` | Property tests | Pins an invariant over generated inputs, its built-in `ci` and `default` profiles tuned ahead of the pipeline graph's pandera strategies |
+| `hypothesis` | Property tests | Pins an invariant over generated inputs, its built-in `ci` and `default` profiles tuned for the composites under `tests/common/strategies.py` that draw a station table column by column, since pandera's polars backend synthesizes none |
 | `pytest-randomly` | Every run | Shuffles the order and seeds the generators, so an order-dependent test fails early |
-| Task tests | `tests/tasks/audit.py`, `cut.py`, `prune.py`, `render.py`, `summarize.py`, `total.py`, and `workspace.py` | One case per audit check proving it can still fail, which of the create, refresh, and deny paths the draft cut takes, which cache entries a prune supersedes, each region the render rewrites beside the drift it reports, each gate's verdict, the pooled total's rounding and the history it extends, and what the workspace link puts above the worktrees, with `pytest-subprocess` answering every `gh` command the cut and the prune run, since coverage leaves `.mise/tasks/` out and the `🌊 CI` rows run only `lock:check`, `repo:audit`, `py:check`, and `py:coverage` |
+| Task tests | `tests/tasks/` | One module per task, each pinning what its task decides and each detailed at `.claude/docs/testing.md`, with `pytest-subprocess` answering every `gh` command a task runs, since coverage leaves `.mise/tasks/` out and the `🌊 CI` rows run only `lock:check`, `repo:audit`, `py:check`, and `py:coverage` |
 
 A change carries its tests in the same commit as the code, and a test pins behavior a reader can check against the data (*a datum transform round-trips, a pass matched to the right gauge, a fetch that caches under the expected path*) rather than a line count.
 
 ### Coverage Targets
 
-Code coverage is measured by `pytest-cov` and gated by coverage.py's `fail_under` at **95% on the project total**, so the `🤿 Suite` row fails below it, while the `🥽 Vitest` row holds the site's suite to the same bar on its own. The `🌊 Pages` workflow pools both suites into one total after each merge and publishes it to the public Pages site, where the README's badge reads it, and the `🤿 Suite` and `🥽 Vitest` rows and each `🌊 Pages` run attach their suites' HTML reports to the run. When a PR touches code that is genuinely hard to test (*a network fetch against a live archive, a credential prompt, a plotting backend*), reach for a boundary the test can hold (*a fixture file under `tests/`, an injected client, a saved response*) before contriving a test, and where none exists, say so in the PR body's Implementation Notes so a reviewer reading a coverage failure understands the constraint without asking.
+Code coverage is measured by `pytest-cov` and gated by coverage.py's `fail_under` at **95% on the project total**, so the `🤿 Suite` row fails below it, while the `🥽 Vitest` row holds the site's suite to the same bar on its own. The `🌊 Pages` workflow publishes both suites' pooled total for the README's badge, and every run that measures a suite attaches its HTML report, per `.claude/docs/ci.md` → Coverage Is Published, Not Committed. When a PR touches code that is genuinely hard to test (*a network fetch against a live archive, a credential prompt, a plotting backend*), reach for a boundary the test can hold (*a fixture file under `tests/`, an injected client, a saved response*) before contriving a test, and where none exists, say so in the PR body's Implementation Notes so a reviewer reading a coverage failure understands the constraint without asking.
 
 ---
 

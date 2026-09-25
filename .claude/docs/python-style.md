@@ -1,6 +1,6 @@
 # Python Style Guide
 
-Mechanical Python style in *Tidemark* is whatever `prose format` produces, so line length, alignment, blank lines, import grouping, call and signature layout, collection shape, docstring framing, and alphabetization are settled by running the formatter rather than written out here. This guide covers what the formatter cannot decide, meaning how the package is laid out, how the command line is shaped, what to name a thing, when a type hint earns its place, and the pandas, numpy, xarray, and pyproj conventions a reproducible coastal analysis keeps.
+Mechanical Python style in *Tidemark* is whatever `prose format` produces, so line length, alignment, blank lines, import grouping, call and signature layout, collection shape, docstring framing, and alphabetization are settled by running the formatter rather than written out here. This guide covers what the formatter cannot decide, meaning how the package is laid out, how the command line is shaped, what to name a thing, when a type hint earns its place, and the polars, numpy, xarray, and pyproj conventions a reproducible coastal analysis keeps.
 
 ---
 
@@ -83,7 +83,7 @@ src/tidemark/
 ├── geodesy/        Vertical datums and the transforms between them
 ├── identity/       The palette, declared once for the figures and the site alike
 ├── matchup/        Pass-to-gauge pairing, comparison statistics, the error budget
-├── pipeline/       The typed config and the Hamilton driver
+├── pipeline/       The typed config, the Hamilton driver, and the record of each run
 ├── storage/        The data/ directory per source and the manifest each fetch writes
 └── swot/           SWOT product search, download, pass geometry, pixel selection
 ```
@@ -91,7 +91,7 @@ src/tidemark/
 - **Nothing sits at the package root.** Every module lives inside a subpackage, and a concern that would otherwise land beside them takes a subpackage of its own, the way `storage/` holds the `data/` layout every stage shares
 - **A subpackage is named for its subject.** The modules inside it are named for the role each plays, so the role names recur across subpackages (*`schemas.py`, `loaders.py`*) while the class names inside them do not
 - **`schemas.py` holds the typed records a subpackage reads or writes.** Those are the field declarations, the validators, the properties that derive one value from another, and the `from_*` constructor that fetches one, with anything carrying analysis state living in a module beside it
-- **`frames.py` holds the pandera schema for each table the subpackage writes.** It sits beside `schemas.py` rather than inside it, since a frame schema carries no `from_*` constructor and owns a nested `Config`, and keeping them apart also stops pandera's `Field` and `DataFrame` colliding with Pydantic's and pandas's
+- **`frames.py` holds the pandera schema for each table the subpackage writes.** It sits beside `schemas.py` rather than inside it, since a frame schema carries no `from_*` constructor and owns a nested `Config`, and keeping them apart also stops pandera's `Field` and `DataFrame` colliding with Pydantic's and polars's
 - No empty directory, so each subpackage above lands with its first module
 - No `__init__.py`, because Python 3.14 resolves `tidemark` and each subpackage as a namespace package, the one exception being a package that must itself be an object at import time, which is why `cli/__init__.py` exists to hold the `App` the entry point names
 - A subpackage per stage holds the functions for that stage, where a function used by two stages lives in the one that owns the data it reads and a function used by exactly one stays private to it
@@ -112,7 +112,7 @@ The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the 
 | A stage is a command | A stage a reader reproduces from the command line is a typed function registered through `app.command`, and a task under `.mise/tasks/` runs `uv run tidemark <verb> <noun>` rather than a bare script path |
 | The docstring is the help | cyclopts renders a command's docstring summary and its `Args` block as the help text, so the docstring follows `code-comments.md` and the help follows from it |
 | Names run verb then noun | `tidemark fetch swot`, `tidemark match passes`, with a command group per verb where several nouns share it, per `taxonomy.md` |
-| Parameters are typed | Every parameter carries a type hint the app parses from, with a `Path` for a file, a `pd.Timestamp` parsed from a string for an instant, and `PipelineConfig` for the run settings, which cyclopts renders as one flag per field, so a reader sees the contract in the signature |
+| Parameters are typed | Every parameter carries a type hint the app parses from, with a `Path` for a file, a `datetime` parsed from a string for an instant, and `PipelineConfig` for the run settings, which cyclopts renders as one flag per field, so a reader sees the contract in the signature |
 | Output is plain | A command prints what a reader pastes into the next step and writes files only under `data/` and `docs/pages/figures/`, leaving rich tables and progress display to a later decision once a stage runs long enough to need one |
 
 The rejection contract is that any token list the app does not declare exits with status `1` and names the unknown command, which cyclopts enforces and its own suite tests, so `tests/cli/app.py` does not re-test it.
@@ -127,7 +127,7 @@ A subpackage's work belongs on its objects, so a module holds class definitions 
 - **A derivation is a property.** Any value read out of a record's own fields is a property on it rather than a helper beside it, covering a key composed from two fields, a subset of a table, and a unit conversion, so no caller works the same derivation out twice
 - **Module-level work is the thing to avoid.** A value a module would otherwise compute at import time moves onto a field with a `default_factory` or onto a classmethod, and nothing runs until a caller reads it
 - **A classmethod earns its place as an alternative constructor** and little else, so a run of them on one class is a sign that the work belongs on a different object, the way reading the ERDDAP belongs on the record that describes an ERDDAP dataset rather than on the catalog that stores it
-- **A shared base carries only what genuinely repeats.** Where several records reach their service the same way, the request lives once on a base and a subclass names only its address and, where the values do not arrive as plain JSON, how to read them out of the response. A service with its own client library stays outside that base rather than being forced into it
+- **A shared base carries only what genuinely repeats.** Where several records reach their service the same way, the request lives once on a base, and each record either names its own address or inherits one from an intermediate base carrying the address a whole service answers at, naming as well how to read the values out of the response where they do not arrive as plain JSON. A service with its own client library stays outside that base rather than being forced into it
 - **Pydantic configuration is a class keyword.** It is written `class Posting(BaseModel, extra="forbid")` rather than as a `model_config` assignment, with `forbid` the default and `ignore` reserved for an external response whose shape is free to grow
 - **A class name says which source it came from.** Where two records describe the same kind of thing (*`CoopsStation` beside `HohonuStation`*), the name carries the service, and two classes share a name only when one is the plural of the other
 - A container wrapping a `DataFrame` takes a model wherever the field is annotated with a pandera schema, since `pandera.typing.DataFrame[Schema]` registers a Pydantic core schema and every construction then checks the frame's columns, types, and values with no `arbitrary_types_allowed`, and it takes a dataclass only where no schema describes the frame. A missing column, a broken uniqueness rule, and a value outside a declared range or set each raise `ValidationError`, whereas a value the schema cannot coerce and a column it does not name each raise pandera's `SchemaErrors`, so a caller catching one catches only part
@@ -168,9 +168,9 @@ Type hints go on every function in the package, and the `signature-annotations` 
 |---|---|
 | A collection | Built-in generics (*`list[int]`, `dict[str, float]`*) over the `typing` equivalents |
 | An array | `np.ndarray`, with a comment naming shape and dtype where it matters |
-| A frame | `pd.DataFrame`, with the column schema in the docstring rather than the type |
+| A frame | `pl.DataFrame`, with the column schema in the docstring rather than the type, or `StationFrame` and its siblings where a pandera model already declares it |
 | A dataset | `xr.Dataset` or `xr.DataArray`, with the variable names and dimensions in the docstring |
-| An instant or a span | `pd.Timestamp` and `pd.Timedelta` rather than the standard library's `datetime` pair, because every gauge record and pass instant already arrives as one |
+| An instant or a duration | The standard library's `datetime` and `timedelta`, which polars reads into a `Datetime` column and hands back out of one |
 | A parameter a function only iterates or measures | The `collections.abc` protocol it actually uses (*`Iterable`, `Collection`, `Mapping`*) rather than `list` or `dict`, so a caller may hand it a set, a `dict_items` view, or a generator |
 | What a classmethod constructor returns | `Self`, so a subclass inherits the annotation rather than being annotated with the base class |
 | A constraint repeated across fields | One named alias (*`type Meters = Annotated[int, Field(ge=0)]`*), which Pydantic resolves through a PEP 695 alias, so the bound is declared once |
@@ -231,7 +231,7 @@ Every comment and docstring rule lives at `code-comments.md`, and after a change
 | **Construct** | **Reach for It When** | **Skip It When** |
 |---|---|---|
 | A comprehension | A `for` loop builds a collection | It carries more than two clauses or wraps across lines, where a named loop reads better |
-| Method chaining | A pandas pipeline stays linear, broken across lines with leading dots | A step would be opaque without a name |
+| Method chaining | A polars expression chain stays linear, broken across lines with leading dots | A step would be opaque without a name |
 | The walrus | Folding an assignment into a condition removes a redundant line | It obscures intent |
 | `match` / `case` | Dispatching on a closed set, such as the vertical reference a height carries | Two or three branches without a closed set, where `if` / `elif` is fine |
 | A ternary | Short value selection inside an expression | The branches need re-reading |
@@ -242,17 +242,19 @@ Every comment and docstring rule lives at `code-comments.md`, and after a change
 
 ---
 
-## Pandas and NumPy
+## Polars and NumPy
+
+Polars carries no index, so a row is reached by filtering on the column that keys it rather than by a label, and a table's key column is named in the schema like any other.
 
 | **Rule** | **Why** |
 |---|---|
-| Vectorize over iterating, reaching for `.apply`, `.transform`, `.map`, broadcast arithmetic, `.groupby().agg()`, or a chain | *A `for row in df.iterrows()` loop is almost never right, and a Python loop over an array runs element by element where numpy broadcasts* |
-| Index a time series by a UTC `DatetimeIndex`, converting on read with `pd.to_datetime(..., utc=True)` | *A gauge record, a pass instant, and a NOAA record arrive in different conventions, and a naive index is where an hour's offset hides* |
-| Resample and interpolate through pandas (*`.resample("6min").mean()`, `.interpolate(method="time")`*) | *A hand-rolled loop over timestamps reinvents what the library ships* |
-| Pass `numeric_only=True` to `.corr()`, `.mean()`, and `.sum()` on mixed-dtype frames | *The operation neither coerces strings silently nor raises* |
-| Specify dtypes when reading (*`pd.read_csv(..., dtype={"station_id": str})`*), a station id always a string | *A leading zero is part of the id* |
-| Reset the index after filtering unless the original index carries meaning | *Integer-position lookups stay predictable* |
-| Assign through `.loc` (*`df.loc[mask, "col"] = value`*) | *Chained indexing is what raises `SettingWithCopyWarning`* |
+| Express a transform as an expression over columns (*`with_columns`, `select`, `filter`, `group_by().agg()`*) rather than walking rows | *`iter_rows` runs the work a row at a time where an expression runs it over the whole column, and a numpy loop runs element by element where a broadcast does not* |
+| Hold an instant in a `Datetime("us", "UTC")` column, converting on read with `.str.to_datetime(time_zone="UTC")` or `.dt.convert_time_zone("UTC")` | *A gauge record, a pass instant, and a NOAA record arrive in different conventions, and a naive column is where an hour's offset hides* |
+| Resample and interpolate through polars (*`group_by_dynamic`, `upsample`, `interpolate_by`*) | *A hand-rolled loop over timestamps reinvents what the library ships* |
+| Name the types when reading (*`read_csv(..., schema_overrides={"station_id": String})`, or `infer_schema=False` to read every column as text*), a station id always a string | *A leading zero is part of the id* |
+| Assign through `with_columns(when(mask).then(value).otherwise(col(name)).alias(name))` | *An expression rewrites the column as a whole, where polars offers no positional assignment at all* |
+| Reach a single cell with `frame.filter(col(key) == value)[name].item()` | *`item()` raises where the filter matched anything other than one row, so a silent first match never passes for a lookup* |
+| Compare two tables with `polars.testing.assert_frame_equal` | *It names the column or row that differs, where `equals` returns a bare `False`* |
 | Use `np.random.default_rng(seed)` | *The generator API is reproducible per instance and leaves global state alone* |
 | Document shapes in a `#` comment for any non-trivial array (*`# (n_pixels, n_passes)`*) | *A reshape's target shape is not evident from the code* |
 
@@ -265,15 +267,15 @@ Verify every call named below against the installed version rather than from mem
 | **Library** | **Reads** | **Conventions** |
 |---|---|---|
 | xarray | *A SWOT granule, a NetCDF file `xr.open_dataset` reads lazily* | Select the variables and dimension slices needed before pulling values into memory, keep the coordinate variables the product ships (*latitude, longitude, time*) beside any height extracted, carry the product's quality flags through the selection, open a grouped product with `group=`, and keep a height variable's product name until the geodesy stage renames it for the reference it moves it onto |
-| pandas | *A gauge record, a time series in meters above a datum* | Hold it in a `pd.Series` or a two-column `pd.DataFrame` indexed by UTC timestamp, with a loader under `gauges/` returning one shape whatever layout it read and the station id, the datum, and the sampling interval on the frame's `attrs` or on a `Station` dataclass beside it |
+| polars | *A gauge record, a time series in meters above a datum* | Hold it in a `pl.DataFrame` carrying a UTC `Datetime` column beside the height, with a loader under `gauges/` returning one shape whatever layout it read, and the station id, the datum, and the sampling interval on a `Station` record beside the frame rather than attached to it, since polars carries no frame-level metadata |
 | pyproj | *A height above the ellipsoid against a height above NAVD88* | `pyproj.Transformer.from_crs` with `always_xy=True` carries a point between compound coordinate reference systems when the geoid grid is installed, with the EPSG codes on both sides and the geoid model in a `#` comment, and the geodesy stage is the one place a reference changes |
 | earthaccess | *The granule listing and the Earthdata login* | `earthaccess.login()` reads `~/.netrc` and prompts otherwise, and `earthaccess.search_data` takes a product short name, a bounding box, and a temporal range and returns the listing the download reads, whereas the files themselves come through `harmony-py` so that only the pixels inside the bounding box reach disk |
 | harmony-py | *A SWOT pass cut to the box and the variable list by PO.DAAC's L2 Cloud Subsetter* | `harmony.Client` under the same Earthdata login takes a `harmony.Request` built from a `Collection`, a `BBox` as `spatial`, a `temporal` mapping, a `variables` list, and the granule names from the listing, and `submit`, `wait_for_processing`, and `download_all` write one NetCDF per pass into `data/swot/`, with the manifest recording the request |
-| erddapy | *Gauge records from the NERACOOS ERDDAP* | `erddapy.ERDDAP` takes the server and a protocol, then a dataset id, a variable list, and constraints, and with `parquet` as the response the server returns a typed Parquet file the loader caches as it arrived, `.to_pandas()` serving the exploratory read |
-| searvey | *The CO-OPS reference series* | `searvey.fetch_coops_station` takes a station id, a start and an end, a `product`, a `datum`, and units, splits a longer span across the Data API's one-month cap itself, and returns the frame the reference loader caches |
+| erddapy | *Gauge records from the NERACOOS ERDDAP* | `erddapy.ERDDAP` takes the server and a protocol, then a dataset id, a variable list, and constraints, and with `parquet` as the response the server returns a typed Parquet file the loader caches as it arrived and reads back with `pl.read_parquet`, since erddapy itself offers `.to_pandas()` and `.to_xarray()` and no polars reader |
+| searvey | *The CO-OPS reference series* | `searvey.fetch_coops_station` takes a station id, a start and an end, a `product`, a `datum`, and units, splits a longer span across the Data API's one-month cap itself, and returns a pandas frame the reference loader converts with `pl.from_pandas` before caching |
 | utide | *A gauge series with gaps, fitted as a sum of tidal constituents* | `utide.solve` takes the UTC times, the heights, and the station's latitude, with `method="robust"` and the default `constit="auto"`, and returns a coefficient `Bunch` that `utide.reconstruct` evaluates at any set of instants, such as the pass instants |
 | cf_xarray | *The flag meanings a SWOT variable carries* | `da.cf == "good"` compares a flag variable against its `flag_meanings` by name, so the samples table stores the name rather than the integer |
-| pandera | *The columns, units, and ranges the next node requires of a frame* | A `DataFrameModel` per derived frame, the class-based form, each column an annotated `Series` attribute with its unit and reference in the field description, its ranges declared through the check decorators, its strictness and coercion on the inner `Config`, and the columns every frame shares on a base model the per-stage models subclass. Checked at the node through Hamilton's `@check_output`, and its `strategy()` seeds the Hypothesis tests |
+| pandera | *The columns, units, and ranges the next node requires of a frame* | A `pandera.polars.DataFrameModel` per derived frame, the class-based form, each column a plain annotated attribute with its unit and reference in the field description, its ranges declared through the check decorators, its strictness and coercion on the inner `Config`, and the columns every frame shares on a base model the per-stage models subclass. Checked at the node through `tidemark.pipeline.checks.checking`, which stands in for the schema so Hamilton's own `inplace` flag never reaches pandera's polars backend. The backend synthesizes no data, so a property test draws its own tables rather than reading a schema `strategy()` |
 
 Access calls live inside the fetch tasks and the loaders, never inside an analysis function, so a stage reads from `data/` and a reader sees every download in the task tree.
 

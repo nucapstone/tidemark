@@ -17,28 +17,47 @@ ATTACHED = "https://github.com/nucapstone/tidemark/actions/runs/1/artifacts/2"
 
 def cut(state: str, result: str = "success") -> dict:
     """
-    Returns a `needs` context whose `cut` job reported `state` for version
+    Poses a `needs` context whose `cut` job reported `state` for version
     0.2.0 and finished with `result`.
+
+    Returns:
+        That context, in the shape a workflow hands the summary.
     """
     release = "https://github.com/nucapstone/tidemark/releases/tag/0.2.0"
-    outputs = {"state": state, "url": release, "version": "0.2.0"}
-    return {"cut": {"outputs": outputs, "result": result}}
+    return {"cut": job(result, {"state": state, "url": release, "version": "0.2.0"})}
+
+
+def job(result: str, outputs: dict | None = None) -> dict:
+    """
+    Poses one job of a `needs` context.
+
+    Returns:
+        That job, finished with `result` and declaring `outputs`, or no
+        output where none is given.
+    """
+    return {"outputs": outputs or {}, "result": result}
 
 
 def jobs(**results: str) -> dict:
     """
-    Returns a `needs` context holding one job per keyword, each finished
-    with the result its value names and declaring no outputs.
+    Poses a `needs` context holding one job per keyword.
+
+    Returns:
+        That context, each job finished with the result its value names
+        and declaring no outputs.
     """
-    return {job: {"result": result, "outputs": {}} for job, result in results.items()}
+    return {name: job(result) for name, result in results.items()}
 
 
 def pages(build: str, deploy: str) -> dict:
     """
-    Returns a `needs` context whose `build` job, naming both coverage
-    reports it attached and the history of two recent totals, finished with
-    `build`, and whose `deploy` job, naming the published address, finished
-    with `deploy`.
+    Poses a `needs` context for the pages workflow.
+
+    Returns:
+        That context, its `build` job, naming both coverage reports it
+        attached and the history of two recent totals, finished with
+        `build`, and its `deploy` job, naming the published address, with
+        `deploy`.
     """
     history = [
         {"commit": "f" * 40, "total": 99.67},
@@ -50,8 +69,8 @@ def pages(build: str, deploy: str) -> dict:
         "site-coverage"   : ATTACHED
     }
     return {
-        "build"  : {"outputs": built, "result": build},
-        "deploy" : {"result": deploy, "outputs": {"url": "https://tidemark.fyi/"}}
+        "build"  : job(build, built),
+        "deploy" : job(deploy, {"url": "https://tidemark.fyi/"})
     }
 
 
@@ -113,7 +132,7 @@ def summarize(
         ),
         param(
             "ci",
-            {"check": {"result": "failure", "outputs": {"python-coverage": ATTACHED}}},
+            {"check": job("failure", {"python-coverage": ATTACHED})},
             1,
             f"The coverage report this run attached: [`python-coverage`]({ATTACHED}).",
             id = "ci-failed-attached"
@@ -284,7 +303,7 @@ def test_summary_appends_to_the_step_summary_file(
     [
         param(
             "site",
-            {"check": {"result": "cancelled", "outputs": {"site-coverage": ""}}},
+            {"check": job("cancelled", {"site-coverage": ""})},
             "attached",
             id = "upload-left-empty"
         ),

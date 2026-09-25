@@ -8,10 +8,12 @@ The repository's `docs/` folder is the public-facing site, and the class guidanc
 | `docs/pages/<section>/` | One directory per section the registry in `docs/.vitepress/lib/shared/registries.ts` declares, opening on an `index.md` overview, where the navigation bar and the sidebar both derive from that registry and each sidebar entry reads its label from the page's first heading |
 | `docs/pages/background/network.md` | Why a low-cost gauge's reading is unusable until its sensor's elevation has been surveyed, what that survey achieves, and what a satellite could change, drawn from the published account of Maine's network |
 | `docs/pages/sources/stations.md` | Where each part of the station catalog comes from, which service publishes it, the notices a rebuild reports, and what the table leaves open |
+| `docs/pages/reference/commands.md` | Every `tidemark` subcommand, with its invocation and parameters written by `docs:render` from the docstring each one carries, beside a worked example written by hand |
+| `docs/pages/reference/tasks.md` | Every `mise` task, with its usage, its alias, and the tasks it waits on written by `docs:render` from the frontmatter each one declares, beside a lead-in per task group written by hand |
 | `docs/pages/reference/records.md` | What each service's response carries, one table per record, written by `docs:render` from the record's own attribute docstrings |
 | `docs/pages/reproduce/clone.md` | The path from a clone to a machine ready to fetch, covering the install, the login, where each fetch writes, and the table of `mise doctor project` checks, which `docs:render` writes from the `[doctor.checks]` tables of `.mise/config.toml` |
 | `docs/pages/reproduce/gates.md` | What a change passes before it reaches `main`, meaning the one gate every row reports through, the declarations the audit reads against each other, and the totals each run publishes rather than claims |
-| `docs/references.bib` | One BibTeX entry per study read in full that can guide the method, its `annote` explaining what the study did, how similar it is to this project, and how much it can guide the method, and its `priority` marking how strongly it should shape the method, from JabRef's `prio1` for high to `prio3` for low |
+| `docs/references.bib` | One BibTeX entry per study read in full that can guide the method, carrying the `annote` and the `priority` that `.github/CONTRIBUTING.md` → Citing a Study sets out |
 | `docs/.vitepress/` | `config.ts`, the pure modules under `lib/` that the configuration and the theme read, the theme under `theme/`, the suite under `tests/`, and the configuration each of the site's tools reads, so `docs/` itself holds the pages' folder, the assets, and the three files Bun reads from the directory it runs in (*`package.json`, `bun.lock`, `bunfig.toml`*) |
 | `docs/assets/` | The logo, the wordmark, and the badge glyphs the README embeds, each reached from a page by a relative path that climbs out of `docs/pages/` (*`../assets/title.svg` from the front page*) |
 | `docs/public/` | `favicon.svg` beside the generated `coverage.json` and `coverage-history.json`, which VitePress copies to the root of the deployment under their original names, and which the configuration names through `vite.publicDir`, since VitePress otherwise looks for the folder inside `srcDir` |
@@ -45,6 +47,14 @@ The words the site explains live in `lib/glossary/entries.ts`, one entry per wor
 The pieces those rules share sit in `lib/markdown/tokens.ts`, meaning the pattern that matches a phrase standing on its own, the walk that skips a heading, and the split that rewrites a run of text around each match. A new rule is a short caller of those rather than another traversal.
 
 VitePress keeps one Markdown renderer per process and hands the first one built to every later caller, so the configuration reads through `rendering` in `lib/config/rendering.ts`, which releases the renderer with `disposeMdItInstance` before the site builds its own, both for the page headings the sidebar lists and for the setup page's first code block the front page shows. A test builds one through `tests/common/renderer.ts`, which releases the last one first. A renderer left in place is the one the build then renders every page through, which drops every rule `markdownRules` registers, whereas one released before its read settles stops the dev server, since Shiki finishes highlighting a code block after the render that asks for it, which is why `rendering` awaits the read and a code block renders through `renderAsync`.
+
+### Carrying a Generated Block
+
+A page that carries a table or a list the code writes brackets that span with a pair of HTML comments named for it, so the station table sits between `<!-- tidemark-stations -->` and the same comment carrying a leading slash, the way a closing HTML tag does. Neither GitHub's file view nor the site shows a comment, so a reader meets the block and never the pair around it, and the table above names which page carries which block and what each one is written from.
+
+- The task counts each marker across the whole page and rewrites nothing unless it finds one opening marker followed by one closing marker, so a page whose own prose names a marker, in backticks for instance, is refused rather than split at that mention with the text after it lost
+- A file whose format carries no comment to hold a pair, meaning the palette and the station positions the site reads, is written whole instead, so it takes no markers and a hand edit to it is replaced rather than spliced
+- The sentence beside a block names what the block is written from and ends on the task that rewrites it, following `docs/pages/reproduce/clone.md`, whereas the task's own flags and the pull-request gate stay in `.github/CONTRIBUTING.md`, since a reader of the site runs neither
 
 ### Placing a Drawing
 
@@ -84,14 +94,14 @@ The theme under `docs/.vitepress/theme/` extends the default theme and replaces 
 
 | **Piece** | **What It Does** |
 |---|---|
-| `src/tidemark/identity/schemas.py` | Holds the `Palette` record, whose `shipped()` declares every hue, every neutral, and each ramp step as its color beside the mix that produces it, the one place a color is written down, as the Pydantic record a figure reads directly |
+| `src/tidemark/identity/schemas.py` | Holds the `Palette` record, whose `shipped()` declares every hue, every neutral, and each ramp step as its color beside the mix that produces it, and the order a chart's series take the hues in, the one place a color is written down, as the Pydantic record the chart theme in `tidemark.figures.theme` reads directly |
 | `lib/shared/palette.json` | The same palette as `docs:render` writes it for the site, never edited by hand, which `repo:audit` holds to the declaration |
 | `lib/shared/stations.json` | Every gauge the catalog carries, written by `docs:render` for the map, never edited by hand |
 | `lib/shared/graph.json` | The analysis graph as `Graph.shape` describes it, written by `docs:render` for the drawing on the methods page, never edited by hand |
 | `lib/shared/records.json` | Each service record's fields beside the type each holds, written by `docs:render` from the same declarations as `reference/records.md` for the Reference plate on the front page, never edited by hand |
-| `lib/shared/palette.ts` | Imports that file and returns the palette as CSS custom properties named `--tm-<name>`, computing no color of its own, while `tests/shared/palette.test.ts` holds each ramp step's color to its recorded mix through culori's oklch interpolation |
+| `lib/shared/palette.ts` | Imports that file and returns the palette as CSS custom properties named `--tm-<name>`, beside each role `Roles` declares, written through `light-dark()` where the two schemes differ, computing no color of its own, while `tests/shared/palette.test.ts` holds each ramp step's color to its recorded mix through culori's oklch interpolation and every text role at 4.5:1 on every ground a page sets words on |
 | `lib/config/stylesheets.ts` | Serves each generated stylesheet as a virtual module through one Vite plugin, the palette as `virtual:tidemark-palette.css` and the drawings' one rule set with each scheme's colors as `virtual:tidemark-recorder.css`, so both join the hashed stylesheet rather than repeating in every page's head |
-| `theme/styles/tokens.css` | Sets the default theme's own `--vp-*` variables from the palette under both color schemes, which is the whole of the theming, since the default theme reads every color and face from those variables |
+| `theme/styles/tokens.css` | Maps the default theme's own `--vp-*` variables onto the palette's roles, which is the whole of the theming, since the default theme reads every color and face from those variables and each role already follows the color scheme |
 | `theme/styles/page.css` | Sets headings in the display face at its one weight, because the default theme sets them at 600 and the browser would otherwise synthesize a bold the face does not have, and moves a code block's language label to its far corner in the mono face, since the default theme leaves it in the body face, which is a serif here, beside the rules for tables, citations, and embedded drawings |
 | `theme/styles/*.css` | One sheet per component beside it, meaning the backdrop in `depths.css`, the front page's hero, strip, reading order, inputs, and team in `splash.css`, the openings, the cadence, and the anchor panels in `openings.css`, and the glossary card, the gauge map, and the analysis graph in `glossary.css`, `coast.css`, and `graph.css`, each imported by `theme/index.ts` in that order |
 | `theme/index.ts` | Imports `vitepress/theme-without-fonts`, so the default theme's Inter files never ship, then each face from its Fontsource package, and fills the default layout's slots, meaning `nav-bar-title-before` with `docs/assets/logo.svg` and `home-hero-info-before` with `docs/assets/title.svg`, both under `alt="tidemark"`, `home-hero-before` with the backdrop, `home-hero-after` with the strip, and `doc-after` with a page's closing drawing |
@@ -125,12 +135,7 @@ No formatter reads the sheets under `theme/styles/` either, so their form is kep
 
 ## Citing a Study
 
-A claim resting on published research cites the study with a Markdown footnote, which GitHub renders in a file view, an issue, and a pull request. VitePress renders one with no plugin of its own, so a citation needs no framework. `.github/CONTRIBUTING.md` → Citing a Study owns the form and the steps for adding a study.
-
-- The footnote is named for the study's BibTeX key in `docs/references.bib`, so an issue, a pull request, and a page cite one study under one key, and the key never shows on the rendered page, since GitHub and VitePress both number footnotes from each one's first reference
-- A study enters `docs/references.bib` only once it has been read in full and can guide the method, and a study that was set aside or never read is documented nowhere in the repository
-- The DOI in a footnote definition sits inside angle brackets (*`<https://doi.org/…>`*), which GitHub and VitePress both turn into a link, as each does for a bare URL, leaving the angle form the one spelling that reads as a deliberate address rather than as stray text
-- A paper's PDF stays in the parent-level `docs/papers/` under its key and never enters the repository
+A claim resting on published research cites the study with a Markdown footnote, which GitHub renders in a file view, an issue, and a pull request. VitePress renders one with no plugin of its own, so a citation needs no framework. `.github/CONTRIBUTING.md` → Citing a Study owns the form and the steps for adding a study. A study read and set aside, or never read, is documented nowhere here, and a paper's PDF stays in the parent-level `docs/papers/` under its key rather than in the repository.
 
 ## Structure Before Labels
 

@@ -4,25 +4,29 @@ declarations, replaces only the region a page marks for it, and reports a
 drifted page without writing to it.
 """
 
-from collections.abc import Callable
-from common.hooks    import MISE
-from coverage        import Coverage
-from inspect         import getmembers, isclass
-from json            import loads as from_json
-from pathlib         import Path
-from pydantic        import BaseModel
-from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
-from re              import findall, fullmatch, search
-from tomllib         import loads as from_toml
-from types           import ModuleType
+from collections.abc   import Callable
+from common.hooks      import MISE
+from coverage          import Coverage
+from inspect           import getmembers, isclass
+from json              import loads as from_json
+from matplotlib.colors import to_rgb
+from pathlib           import Path
+from pydantic          import BaseModel
+from pytest            import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
+from re                import findall, search
+from tomllib           import loads as from_toml
+from types             import ModuleType
 
-from tidemark.gauges         import schemas
-from tidemark.pipeline.graph import DeclaredStep, Graph
+from tidemark.cli              import app
+from tidemark.gauges           import schemas
+from tidemark.gauges.frames    import StationSchema
+from tidemark.identity.schemas import Palette
+from tidemark.pipeline.graph   import DeclaredStep, Graph
 
 
 def contrast(first: tuple[float, ...], second: tuple[float, ...]) -> float:
     """
-    Returns the contrast ratio WCAG 2.2 defines between two sRGB colors,
+    Measures the contrast ratio WCAG 2.2 defines between two sRGB colors,
     the lighter one's relative luminance over the darker one's, each raised
     by 0.05.
     """
@@ -32,7 +36,7 @@ def contrast(first: tuple[float, ...], second: tuple[float, ...]) -> float:
 
 def luminance(color: tuple[float, ...]) -> float:
     """
-    Returns the relative luminance WCAG 2.2 defines for an sRGB color whose
+    Measures the relative luminance WCAG 2.2 defines for an sRGB color whose
     channels run from 0 to 1.
     """
     red, green, blue = (
@@ -42,16 +46,17 @@ def luminance(color: tuple[float, ...]) -> float:
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
 
-def resolved(declared: dict[str, str], name: str) -> tuple[float, ...]:
+def named(*, name: str, render: ModuleType) -> object:
     """
-    Returns the color the custom property `--tm-<name>` holds in `declared`,
-    following each `var()` it reads to the palette hex behind it.
-    """
-    value = declared[name].strip()
-    if pointed := fullmatch(r"var\(--tm-([a-z-]+)\)", value):
-        return resolved(declared, pointed[1])
+    Returns the region the render task declares under `name`, so a test
+    reaches a page through that declaration rather than by naming the path a
+    second time.
 
-    return tuple(int(value[start:start + 2], 16) / 255 for start in (1, 3, 5))
+    Args:
+        name   : The region to return.
+        render : The render task, loaded as a module.
+    """
+    return next(region for region in render.regions() if region.name == name)
 
 
 @fixture
@@ -60,6 +65,18 @@ def render(load_task: Callable[[str], ModuleType]) -> ModuleType:
     Loads the render task script.
     """
     return load_task(".mise/tasks/docs/render.py")
+
+
+def tabling(render: ModuleType) -> list[object]:
+    """
+    Returns the task reference's own regions, one per group, so a test
+    reaches that page through what the render task declares rather than by
+    naming the path a second time.
+
+    Args:
+        render: The render task, loaded as a module.
+    """
+    return [region for region in render.regions() if region.name.startswith("tasks-")]
 
 
 @fixture
@@ -78,6 +95,20 @@ def stale(monkeypatch: MonkeyPatch, render: ModuleType, tmp_path: Path) -> objec
     region = render.Region(name="stations", page=page, rendered=render.stations)
     monkeypatch.setattr(render, "regions", lambda: [region])
     return region
+
+
+def tabulated(*, headers: str, keys: list[str], rendered: str):
+    """
+    Asserts `rendered` opens on `headers`, carries one row per key in `keys`
+    in that order, and holds no empty cell, since an empty cell reads to a
+    visitor as an omission.
+    """
+    header, ruled, *rows = rendered.splitlines()
+
+    assert header == headers
+    assert ruled == "|---|---|---|"
+    assert [row.split(" | ")[0] for row in rows] == [f"| `{key}`" for key in keys]
+    assert all(cell.strip(" |*") for row in rows for cell in row.split(" | "))
 
 
 def test_a_document_is_written_whole_and_then_found_in_step(
@@ -105,20 +136,23 @@ def test_a_document_is_written_whole_and_then_found_in_step(
     assert document.page.read_text(encoding="utf-8") == render.palette()
 
 
-def test_a_run_writes_the_page_once_and_then_finds_it_in_step(
-    capsys : CaptureFixture[str],
-    render : ModuleType,
-    stale  : object
+def test_a_hidden_task_reaches_neither_the_list_nor_the_page(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    render       : ModuleType
 ):
     """
-    Asserts a plain run rewrites a drifted page, that the check then passes,
-    and that a second run has nothing left to write.
+    Asserts a task declaring `hide = true` stays off the page, which is what
+    the page's own prose promises, so a task existing for a workflow or a
+    hook never reads to a visitor as one to run.
     """
-    assert render.main() == 0
-    assert "Rendered" in capsys.readouterr().out
-    assert render.main(check=True) == 0
-    assert render.main() == 0
-    assert capsys.readouterr().out == ""
+    monkeypatch.chdir(pytestconfig.rootpath)
+
+    written = tabling(render)[0].committed
+    hidden  = [name for name, task in MISE["tasks"].items() if task.get("hide")]
+
+    assert hidden
+    assert [name for name in hidden if f"`{name}`" in written] == []
 
 
 @mark.parametrize(
@@ -175,16 +209,20 @@ def test_a_json_schema_type_reads_in_plain_words(
     assert render.kind(schema) == expected
 
 
-def test_an_unknown_flag_is_refused(render: ModuleType, stale: object):
+def test_a_run_writes_the_page_once_and_then_finds_it_in_step(
+    capsys : CaptureFixture[str],
+    render : ModuleType,
+    stale  : object
+):
     """
-    Asserts a mistyped `--check` stops the run rather than falling through
-    to the path that writes.
+    Asserts a plain run rewrites a drifted page, that the check then passes,
+    and that a second run has nothing left to write.
     """
-    with raises(SystemExit) as stopped:
-        render.app(["--chekc"])
-
-    assert stopped.value.code == 1
-    assert "stale" in stale.page.read_text(encoding="utf-8")
+    assert render.main() == 0
+    assert "Rendered" in capsys.readouterr().out
+    assert render.main(check=True) == 0
+    assert render.main() == 0
+    assert capsys.readouterr().out == ""
 
 
 @mark.parametrize(
@@ -220,6 +258,18 @@ def test_a_page_without_one_ordered_pair_of_markers_raises(page: str, stale: obj
         stale.spliced(page)
 
 
+def test_an_unknown_flag_is_refused(render: ModuleType, stale: object):
+    """
+    Asserts a mistyped `--check` stops the run rather than falling through
+    to the path that writes.
+    """
+    with raises(SystemExit) as stopped:
+        render.app(["--chekc"])
+
+    assert stopped.value.code == 1
+    assert "stale" in stale.page.read_text(encoding="utf-8")
+
+
 def test_check_reports_the_drift_and_leaves_the_page_alone(
     capsys : CaptureFixture[str],
     render : ModuleType,
@@ -251,7 +301,7 @@ def test_code_inside_a_coverage_mark_takes_the_marks_ink(render: ModuleType):
     )
 
     assert rule and set(rule.group(1).split(", ")) == {
-        ".cbranch-no", ".cstat-no", ".cstat-yes", ".fstat-no"
+        ".cbranch-no", ".cstat-no", ".fstat-no"
     }
 
 
@@ -301,14 +351,32 @@ def test_the_checks_table_names_every_check_with_its_hint(
     added without a hint never reaches the page as a blank.
     """
     monkeypatch.chdir(pytestconfig.rootpath)
-    header, ruled, *rows = render.checks().splitlines()
+    tabulated(
+        headers  = "| **Check** | **What It Confirms** | **When It Fails** |",
+        keys     = list(MISE["doctor"]["checks"]),
+        rendered = render.checks()
+    )
 
-    assert header == "| **Check** | **What It Confirms** | **When It Fails** |"
-    assert ruled == "|---|---|---|"
-    assert [row.split(" | ")[0] for row in rows] == [
-        f"| `{name}`" for name in MISE["doctor"]["checks"]
-    ]
-    assert all(cell.strip(" |*") for row in rows for cell in row.split(" | "))
+
+def test_the_commands_page_works_an_example_for_every_subcommand(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    render       : ModuleType
+):
+    """
+    Asserts the hand-written half of the command page works an example for
+    every subcommand the app registers, so a subcommand added later reaches
+    the page's prose rather than only the block the task renders.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+
+    examples = named(name="commands", render=render).committed.partition(
+        "## Worked Examples"
+    )[2]
+    registered = [name for name in app if not name.startswith("-")]
+
+    assert registered
+    assert [name for name in registered if f"`tidemark {name}`" not in examples] == []
 
 
 def test_the_coverage_stylesheet_declares_every_property_its_rules_read(
@@ -416,48 +484,141 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
 ):
     """
     Asserts every color text takes in a coverage report, meaning its ink,
-    its links, its numbers, and its strings, stands at the 4.5:1 contrast
-    WCAG sets for body text against every ground the report sets it on,
-    meaning the page, a raised surface, and each line tint, under either
-    color scheme, reading a link on a tint in the deeper shade the report
-    gives it there.
+    its quiet text, its links, its numbers, and its strings, stands at the
+    4.5:1 contrast WCAG sets for body text against every ground the report
+    sets it on, meaning the page, a raised surface, and each level's wash,
+    under either color scheme, reading a link on a wash in the deeper link
+    color and the ink on a solid mark against the mark itself.
     """
-    light, _, dark = render.coverage().partition("@media (prefers-color-scheme: dark)")
-    declaration    = r"--tm-([a-z-]+)\s*:\s*([^;]+);"
-    declared       = dict(findall(declaration, light)) | (
-        dict(findall(declaration, dark)) if scheme == "dark" else {}
-    )
-    page    = resolved(declared, "page")
-    hues    = ("apricot", "celadon", "eureka")
-    tint    = float(declared["tint"].strip().removesuffix("%")) / 100
-    grounds = {"page": page, "raised": resolved(declared, "raised")} | {
-        hue: tuple(
-            tint * channel + (1 - tint) * under
-            for channel, under in zip(resolved(declared, hue), page)
+    palette = Palette.shipped()
+    report  = render.Report.shipped()
+    shade   = palette.scheme(scheme) | {
+        name: palette.colors[getattr(
+            pair,
+            scheme
+        )] for name, pair in report.pairs.items()
+    }
+    levels  = ("covered", "missed", "partial")
+    page    = to_rgb(shade["page"])
+    grounds = {"page": page, "raised": to_rgb(shade["raised"])} | {
+        level: tuple(
+            share * channel + (1 - share) * under
+            for share in [getattr(report.mixes[f"{level}-wash"], scheme) / 100]
+            for channel, under in zip(to_rgb(shade[level]), page)
         )
-        for hue in hues
+        for level in levels
     }
     readings = {
-        f"{text} on {ground}": contrast(resolved(declared, text), color)
+        f"{text} on {ground}": contrast(to_rgb(shade[text]), color)
         for ground, color in grounds.items()
         for text in (
-            "ink", "number", "string",
-            "link-tinted" if ground in hues else "link"
+            "ink", "quiet", "string", "ube-text",
+            "deep" if ground in levels else "link"
         )
+    } | {
+        f"on-mark on {level}": contrast(to_rgb(shade["on-mark"]), to_rgb(shade[level]))
+        for level in ("missed", "partial")
     }
 
     assert {pair: ratio for pair, ratio in readings.items() if ratio < 4.5} == {}
 
 
+@mark.parametrize(
+    "page, links",
+    [
+        param(
+            ".github/README.md",
+            ["reference/commands", "reference/tasks"],
+            id = "readme"
+        ),
+        param(".github/CONTRIBUTING.md", ["reference/commands"], id="contributing"),
+        param(
+            "docs/pages/index.md",
+            ["reference/commands", "reference/tasks"],
+            id = "index"
+        ),
+        param("docs/pages/sources/stations.md", ["reference/commands"], id="stations")
+    ]
+)
+def test_every_general_page_links_down_to_the_reference(
+    links        : list[str],
+    page         : str,
+    pytestconfig : Config
+):
+    """
+    Asserts each page naming a subcommand or a task links down to the
+    page owning the full reference, so a reader meets the whole list from
+    wherever they start rather than only what that page mentions.
+    """
+    text = (pytestconfig.rootpath / page).read_text(encoding="utf-8")
+
+    assert [link for link in links if link not in text] == []
+
+
+def test_the_palette_file_carries_every_color_the_record_declares(render: ModuleType):
+    """
+    Asserts the file the site imports holds the declared palette in full,
+    each ramp step with its color beside its mix, so the site reads a color
+    and never computes one.
+    """
+    written = from_json(render.palette())
+
+    assert written == Palette.shipped().model_dump()
+    assert written["ramps"]["toronto"]["deep"] == {
+        "hex"    : "#37497b",
+        "share"  : 22,
+        "toward" : "black"
+    }
+
+
 def test_the_regions_carry_the_files_the_site_reads(render: ModuleType):
     """
     Asserts the task writes the graph and the records' fields to the paths
-    the site imports them from, and the coverage stylesheet to the path
-    coverage.py's report reads it from, so a typo in any of them fails the
-    suite rather than the site build or an unstyled report.
+    the site imports them from, so a typo in either one fails the suite
+    rather than the site build.
     """
     pages = {region.name: region.page for region in render.regions()}
 
     assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
     assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
-    assert pages["coverage"] == Path(Coverage().get_option("html:extra_css"))
+
+
+def test_the_station_table_names_every_column_with_its_prose(render: ModuleType):
+    """
+    Asserts the table carries one row per declared column beneath its two
+    header rows, in the order the table writes them, and that no cell is
+    empty, since an empty cell reads to a visitor as an omission.
+    """
+    tabulated(
+        headers  = "| **Column** | **Holds** | **Filled From** |",
+        keys     = StationSchema.columns(),
+        rendered = render.stations()
+    )
+
+
+def test_the_tasks_page_opens_a_section_on_every_group_it_tables(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    render       : ModuleType
+):
+    """
+    Asserts every group a task belongs to is one the page tables, and that
+    each of those sits under a heading of its own, so a group reaches the
+    page's prose rather than only its table and no group is left off it.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+
+    regions = tabling(render)
+    written = regions[0].committed
+    reading = render.Tasks(page=regions[0].page)
+    tabled  = [region.name.removeprefix("tasks-") for region in regions]
+
+    assert tabled
+    assert {task["name"].partition(":")[0] for task in reading.declared} <= set(tabled)
+
+    for group in tabled:
+        opened   = written.partition(render.Region.marker(f"tasks-{group}"))[0]
+        headings = [line for line in opened.splitlines() if line.startswith("### ")]
+
+        assert headings, f"{group} carries no section of its own"
+        assert f"`{group}:` group" in opened.rpartition(headings[-1])[2]

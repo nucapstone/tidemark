@@ -52,13 +52,8 @@
 /* A citation, which takes the one hue the site keeps for published research, so a reader
    can tell a study from a link to another page and from a word the glossary explains. */
 :root {
-  --tm-cite      : var(--tm-ube-ink);
-  --tm-cite-deep : var(--tm-toronto-night);
-}
-
-.dark {
-  --tm-cite      : var(--tm-ube-lift);
-  --tm-cite-deep : var(--tm-ground);
+  --tm-cite      : var(--tm-ube-text);
+  --tm-cite-deep : light-dark(var(--tm-toronto-night), var(--tm-ground));
 }
 
 .vp-doc {
@@ -183,5 +178,21 @@
     transform-origin : center;
 
     @media (max-width: 640px) { scale: 1.8; }
+  }
+}
+
+/* A table is part of a page's prose rather than an object floating inside it, so it takes the
+   column's whole width instead of shrinking to its longest cell, which leaves every row ruled
+   against the paragraphs above and below it. */
+.vp-doc table {
+  display : table;
+  width   : 100%;
+
+  /* A phone is narrower than three columns of prose, so the table goes back to the block the
+     default theme lays out, which scrolls sideways inside itself rather than carrying the whole
+     page with it. */
+  @media (max-width: 640px) {
+    display : block;
+    width   : auto;
   }
 }

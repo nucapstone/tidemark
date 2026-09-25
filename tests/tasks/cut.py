@@ -27,11 +27,14 @@ def cut(
     tmp_path    : Path
 ) -> Loader:
     """
-    Writes a scratch manifest carrying version `0.2.0`, enters its
-    directory, and returns a loader that imports the cut task with every
-    `gh` command it runs answered by `fp`. The release listing returns
-    the releases the loader is given, the notes request returns a freshly
-    generated list, and a release write returns the release's URL.
+    Writes a scratch manifest carrying version `0.2.0` and enters its
+    directory, with every `gh` command the task runs answered by `fp`.
+    The release listing answers with the releases the loader is given, the
+    notes request answers with a freshly generated list, and a release write
+    answers with the release's URL.
+
+    Returns:
+        A loader that imports the cut task against those answers.
     """
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nversion = "0.2.0"\n',
@@ -69,7 +72,8 @@ def cut(
         ([{"draft": True}], "refreshed", 0),
         ([{"draft": False}], "denied", 1),
         ([{"draft": True}, {"draft": False}], "denied", 1)
-    ]
+    ],
+    ids = ["created", "refreshed", "denied", "denied-beside-a-draft"]
 )
 def test_the_path_follows_the_release_carrying_the_version(
     capsys   : CaptureFixture[str],

@@ -23,7 +23,7 @@ jobs:
     name            : ${{ matrix.name }}
     env             : { CACHES: "${{ matrix.caches }}", TOOLS: "${{ matrix.tools }}" }
     outputs         : { python-coverage: "${{ steps.attach.outputs.artifact-url }}" }
-    runs-on         : &ubuntu ubuntu-latest
+    runs-on         : &ubuntu ubuntu-26.04
     timeout-minutes : &timeout 15
 
     strategy:

@@ -9,49 +9,27 @@ one command-line flag per field, reading each field's constraints and its
 description to check a typed value and to write its help. A setting is also
 read from a `[tool.tidemark]` table in the repository's `pyproject.toml`
 where that table sets it, and keeps its own default otherwise.
+
+`Span` holds the first and the last day a fetch covers, and names the
+directory that fetch caches into. A field typed `Days` holds a span and
+refuses one that ends before it starts.
 """
 
+from datetime          import date
 from enum              import StrEnum, auto
-from pydantic          import Field, StringConstraints, computed_field, field_validator, model_validator
+from pydantic          import AfterValidator, Field, StringConstraints, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
 from typing import Annotated, NamedTuple, Self
 
 from tidemark.storage.cache import Store
 
-type Latitude = Annotated[float, Field(ge=-90, le=90)]
-
-type Longitude = Annotated[float, Field(ge=-180, le=180)]
-
-type Meters = Annotated[int, Field(ge=0)]
-
+type Days       = Annotated[Span, AfterValidator(Span.ordered)]
 type Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.]+$")]
-
-
-def to_kebab(field: str) -> str:
-    """
-    Returns `field` with each underscore replaced by a hyphen, which is how
-    every key in the `[tool.tidemark]` table is spelled.
-    """
-    return field.replace("_", "-")
-
-
-# The functional form declares the same class a class body would, and it is what
-# holds the edges in the order the docstring below names, since
-# `unsorted-positionals` sorts a class body's fields alphabetically and reads no
-# skip marker.
-Box = NamedTuple(
-    "Box",
-    [("west", Longitude), ("south", Latitude), ("east", Longitude), ("north", Latitude)]
-)
-Box.__doc__ = """
-The edges of the box a granule search covers, in decimal degrees and in the
-order `earthaccess.search_data` and `harmony.BBox` both read them.
-
-A `NamedTuple` names each edge while staying a tuple, so the box unpacks
-positionally into either call and names its own edges wherever a reader would
-otherwise count positions.
-"""
+type Latitude   = Annotated[float, Field(ge=-90, le=90)]
+type Longitude  = Annotated[float, Field(ge=-180, le=180)]
+type Meters     = Annotated[int, Field(ge=0)]
+type Names      = Annotated[list[Identifier], AfterValidator(ordered)]
 
 
 class Quality(StrEnum):
@@ -72,6 +50,75 @@ class Quality(StrEnum):
     DEGRADED = auto()
     GOOD     = auto()
     SUSPECT  = auto()
+
+
+def to_kebab(field: str) -> str:
+    """
+    Returns `field` with each underscore replaced by a hyphen, which is how
+    every key in the `[tool.tidemark]` table is spelled.
+    """
+    return field.replace("_", "-")
+
+
+# The functional form declares the same class a class body would, and it is what
+# holds `Box`'s edges and `Span`'s days in the order each docstring names, since
+# `unsorted-positionals` reports fields a class body lists out of alphabetical
+# order and reads no skip marker.
+Box = NamedTuple(
+    "Box",
+    [("west", Longitude), ("south", Latitude), ("east", Longitude), ("north", Latitude)]
+)
+Box.__doc__ = """
+The edges of the box a granule search covers, in decimal degrees and in the
+order `earthaccess.search_data` and `harmony.BBox` both read them.
+
+A `NamedTuple` names each edge while staying a tuple, so the box unpacks
+positionally into either call and names its own edges wherever a reader would
+otherwise count positions.
+"""
+
+
+# Subclassing the functional form leaves the class body free to add `name`.
+class Span(NamedTuple("Span", [("start", date), ("end", date)])):
+    """
+    The first and the last day a fetch covers, both counted in UTC, in the
+    order `earthaccess.search_data` reads a `temporal` range, which includes
+    the whole of both days, so the span passes to that call unchanged.
+
+    `name` gives the directory the fetch caches into, so a cache path and
+    the task that fills it spell the span alike, and `ordered` checks the
+    span on behalf of any field typed `Days`.
+    """
+
+    # No instance dictionary, so a span holds its two days and nothing else.
+    __slots__ = ()
+
+    @property
+    def name(self) -> str:
+        """
+        Joins the two days into an ISO 8601 interval, separated by the
+        double hyphen ISO 8601-1:2019 permits in place of its usual slash,
+        which a path would read as a directory separator.
+
+        Returns:
+            The name of the directory a fetch over this span caches into,
+            such as `2026-01-01--2026-06-30`.
+        """
+        return f"{self.start}--{self.end}"
+
+    def ordered(self) -> Self:
+        """
+        Checks that the span ends on or after the day it starts.
+
+        Returns:
+            The span, unchanged.
+
+        Raises:
+            ValueError: When the last day falls before the first.
+        """
+        if self.end < self.start:
+            raise ValueError("a span ends on or after the day it starts")
+        return self
 
 
 class Reference(StrEnum):
@@ -255,3 +302,20 @@ class PipelineConfig(
                 Store.repository() / "pyproject.toml"
             )
         )
+
+
+def ordered(names: list[str]) -> list[str]:
+    """
+    Checks that `names` holds each name once and in sorted order, which is
+    how `sorted(...)` hands back the names of a set.
+
+    Returns:
+        `names`, unchanged.
+
+    Raises:
+        ValueError: When a name repeats or the names are out of order, as a
+                    list made from a set usually is.
+    """
+    if names != sorted(set(names)):
+        raise ValueError("a list of names holds each name once, in sorted order")
+    return names

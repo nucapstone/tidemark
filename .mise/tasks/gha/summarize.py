@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --exact --locked --script
 # MISE description = "Render a workflow step summary and exit with its gate verdict"
 # /// script
-# dependencies    = ["jinja2==3.1.6"]
+# dependencies    = ["minijinja==2.24.0"]
 # requires-python = ">=3.14"
 # ///
 """
@@ -22,10 +22,12 @@ at all rather than skipping a job once it has.
 """
 
 from contextlib import nullcontext
-from jinja2     import Environment, FileSystemLoader
+from functools  import partial
 from json       import loads as from_json
+from minijinja  import Environment, load_from_path
 from os         import environ
 from pathlib    import Path
+from tomllib    import loads as from_toml
 
 
 def gate() -> int:
@@ -37,17 +39,28 @@ def gate() -> int:
     Appends the summary to `$GITHUB_STEP_SUMMARY` when it is set, and
     otherwise prints it to stdout through `nullcontext()`.
     """
-    needs       = from_json(environ["NEEDS"])
-    succeeded   = all(job["result"] == "success" for job in needs.values())
-    stem        = Path(environ["GITHUB_WORKFLOW_REF"].partition("@")[0]).stem
-    environment = Environment(
+    manifest  = from_toml(Path("pyproject.toml").read_text(encoding="utf-8"))
+    needs     = from_json(environ["NEEDS"])
+    succeeded = all(job["result"] == "success" for job in needs.values())
+    summaries = Path(".github/scripts/summaries")
+    named     = Path(environ["GITHUB_WORKFLOW_REF"].partition("@")[0]).with_suffix(
+        ".md.j2"
+    ).name
+    summary = Environment(
+        filters = {
+            "from_json" : from_json,
+            "linked"    : linked,
+            "percent"   : partial(
+                percent,
+                manifest["tool"]["coverage"]["report"]["precision"]
+            )
+        },
         keep_trailing_newline = True,
-        loader                = FileSystemLoader(".github/scripts/summaries"),
+        loader                = load_from_path(summaries),
         lstrip_blocks         = True,
         trim_blocks           = True
-    )
-    environment.filters |= {"from_json": from_json, "linked": linked}
-    summary = environment.select_template([f"{stem}.md.j2", "base.md.j2"]).render(
+    ).render_template(
+        named if (summaries / named).is_file() else "base.md.j2",
         check_mark  = "✅" if succeeded else "❌",
         commit_link = linked(environ.get("COMMIT") or environ["GITHUB_SHA"]),
         needs       = needs,
@@ -70,13 +83,21 @@ def gate() -> int:
 
 def linked(sha: str) -> str:
     """
-    Returns the Markdown link to the commit `sha` names, shortened to the
-    seven characters GitHub shows.
+    Builds the Markdown link to the commit `sha` names, shown as the seven
+    characters GitHub shortens a commit to.
     """
     return (
         f"[`{sha[:7]}`]({environ['GITHUB_SERVER_URL']}/"
         f"{environ['GITHUB_REPOSITORY']}/commit/{sha})"
     )
+
+
+def percent(precision: int, value: float, sign: str = "") -> str:
+    """
+    Writes `value` to `precision` decimal places, the precision a coverage
+    total is rounded to, where a `sign` of `+` marks a gain.
+    """
+    return f"{value:{sign}.{precision}f}"
 
 
 if __name__ == "__main__":

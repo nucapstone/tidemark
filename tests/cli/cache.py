@@ -8,7 +8,7 @@ from common.cli import invoke
 from tidemark.storage.cache import Store
 
 
-def test_cache_leaves_out_the_nodes_the_check_adds(data: Store):
+def test_cache_leaves_out_the_nodes_the_check_adds(clone: Store):
     """
     Asserts that the report names the steps a reader asked for without the
     unchecked result and the check's own outcome Hamilton files beside each
@@ -21,7 +21,7 @@ def test_cache_leaves_out_the_nodes_the_check_adds(data: Store):
     assert "pandera"      not in output
 
 
-def test_cache_names_the_directory_and_says_no_step_keeps_a_result(data: Store):
+def test_cache_names_the_directory_and_says_no_step_keeps_a_result(clone: Store):
     """
     Asserts that `tidemark cache` names the cache directory and says every
     step runs again on each run, rather than printing an empty table, since

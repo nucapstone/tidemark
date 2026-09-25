@@ -5,6 +5,7 @@ rebuild that reads every service, and the lines a drift comparison reports.
 
 from collections.abc     import Callable
 from common.services     import (
+    Recorded,
     coops_listing,
     coops_station,
     erddap_dataset,
@@ -12,12 +13,13 @@ from common.services     import (
     hohonu_page
 )
 from importlib.resources import files
-from pandas              import DataFrame, Index, read_parquet
 from pathlib             import Path
+from polars              import DataFrame, String, col, read_parquet, when
+from polars.testing      import assert_frame_equal
 from pytest              import MonkeyPatch, fixture, mark
 
 from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import LATITUDE, LONGITUDE, StationSchema
+from tidemark.gauges.frames  import KEY, LATITUDE, LONGITUDE, StationSchema
 from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
@@ -28,11 +30,25 @@ from tidemark.gauges.schemas import (
 )
 
 
+def cell(frame: DataFrame, key: str, name: str) -> object:
+    """
+    Reads the `name` column of the row `key` identifies, which is the lookup
+    a table carrying no index takes.
+
+    Returns:
+        That cell's value.
+    """
+    return frame.filter(col(KEY) == key)[name].item()
+
+
 def one_station(station: str, **fields: object) -> DataFrame:
     """
-    Returns a one-row table the schema accepts, indexed by `station`, with
-    `fields` overriding the defaults, so a test states only the columns its
-    own assertion reads.
+    Builds a one-row table the schema accepts, indexed by `station`, with
+    `fields` overriding the defaults.
+
+    Returns:
+        That table, so a test states only the columns its own assertion
+        reads.
     """
     return DataFrame(
         [
@@ -43,18 +59,22 @@ def one_station(station: str, **fields: object) -> DataFrame:
                 "name"      : "Bath",
                 "operator"  : "Gulf of Maine Research Institute",
                 "source"    : "neracoos",
+                "station"   : station,
                 **fields
             }
-        ],
-        index = Index([station], name="station")
+        ]
     )
 
 
 @fixture
 def publishing(monkeypatch: MonkeyPatch) -> Callable[..., None]:
     """
-    Returns a function pointing `ErddapCatalog.from_service` at the datasets
-    it is given, so a test poses what the server holds without a request.
+    Hands a test the means to pose what the server holds, without a request
+    reaching it.
+
+    Returns:
+        A function pointing `ErddapCatalog.from_service` at the datasets
+        it is given.
     """
     def point(*datasets: ErddapDataset):
         """
@@ -69,6 +89,17 @@ def publishing(monkeypatch: MonkeyPatch) -> Callable[..., None]:
     return point
 
 
+@fixture
+def rostered(answering: Callable[..., Recorded]):
+    """
+    Answers the CO-OPS listing with no station in it, beside the
+    single-station response Wells then takes, so a test poses only the
+    service whose answer it is about.
+    """
+    answering(CoopsRoster, coops_listing())
+    answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
+
+
 @mark.parametrize(
     "datum, named",
     [("MLLW", "'MLLW'"), (None, "no datum")],
@@ -79,6 +110,7 @@ def test_assembled_notices_a_gauge_not_on_navd88(
     datum      : str | None,
     named      : str,
     publishing : Callable,
+    rostered   : None,
     shipped    : Path
 ):
     """
@@ -87,8 +119,6 @@ def test_assembled_notices_a_gauge_not_on_navd88(
     height the comparison reads has to share one reference before a
     satellite pass can be matched against a gauge.
     """
-    answering(CoopsRoster, coops_listing())
-    answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
     answering(
         HohonuStation,
         hohonu_page(
@@ -101,13 +131,14 @@ def test_assembled_notices_a_gauge_not_on_navd88(
     publishing(erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"))
 
     assert Catalog.assembled().notices == [
-        f"Hohonu_tide_Bath_ME names {named} for its water level rather than NAVD88"
+        f"Hohonu_tide_Bath_ME names {named} for its water level rather than NAVD 88"
     ]
 
 
 def test_assembled_notices_a_gauge_the_two_services_place_apart(
     answering  : Callable,
     publishing : Callable,
+    rostered   : None,
     shipped    : Path
 ):
     """
@@ -116,8 +147,6 @@ def test_assembled_notices_a_gauge_the_two_services_place_apart(
     comparison against a satellite pass rests on the gauge sitting where the
     catalog says it does.
     """
-    answering(CoopsRoster, coops_listing())
-    answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
     answering(HohonuStation, hohonu_page(latitude=43.8445, longitude=-69.6409))
     answering(ErddapVariables, erddap_info())
 
@@ -138,8 +167,8 @@ def test_assembled_notices_a_gauge_the_two_services_place_apart(
 
 
 def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
-    answering  : Callable,
     publishing : Callable,
+    rostered   : None,
     shipped    : Path
 ):
     """
@@ -147,10 +176,8 @@ def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
     no service publishes, rather than silently writing the stakeholder's
     surveyed elevations back as empty.
     """
-    answering(CoopsRoster, coops_listing())
-    answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
     publishing()
-    read_parquet(shipped).drop(columns=["survey_date"]).to_parquet(shipped)
+    read_parquet(shipped).drop("survey_date").write_parquet(shipped)
 
     assert Catalog.assembled().notices == [
         "survey_date is absent from the shipped table, so every gauge reads it as empty"
@@ -160,6 +187,7 @@ def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
 def test_assembled_reads_the_catalog_it_is_given(
     answering  : Callable,
     publishing : Callable,
+    rostered   : None,
     shipped    : Path
 ):
     """
@@ -168,8 +196,6 @@ def test_assembled_reads_the_catalog_it_is_given(
     path `tidemark catalog` takes when it compares the live answer against
     the table it already read.
     """
-    answering(CoopsRoster, coops_listing())
-    answering(CoopsStation, coops_station(removed="2022-08-03 00:00:00"))
     answering(ErddapVariables, erddap_info())
     answering(HohonuStation, hohonu_page(sensors=[{"sensor_type": "Radar"}]))
     publishing(erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"))
@@ -177,7 +203,7 @@ def test_assembled_reads_the_catalog_it_is_given(
     carried = Catalog(stations=one_station("Hohonu_tide_Bath_ME", hohonu="hohonu-999"))
     built   = Catalog.assembled(carried)
 
-    assert built.stations.loc["Hohonu_tide_Bath_ME", "hohonu"] == "hohonu-999"
+    assert cell(built.stations, "Hohonu_tide_Bath_ME", "hohonu") == "hohonu-999"
 
 
 def test_assembled_reconciles_every_service_into_one_table(
@@ -220,12 +246,12 @@ def test_assembled_reconciles_every_service_into_one_table(
     )
     built = Catalog.assembled()
 
-    assert list(built.stations.index) == [
+    assert built.stations[KEY].to_list() == [
         "8419317", "Greenstream_tide_ME_BKS", "Hohonu_tide_Bath_ME", "NWLON_8418150"
     ]
-    assert built.stations.loc["Hohonu_tide_Bath_ME", "sensor"] == "ultrasonic"
-    assert built.stations.loc["Hohonu_tide_Bath_ME", "hohonu"] == "hohonu-118"
-    assert built.stations.loc["8419317", "retired"] == "2022-08-03"
+    assert cell(built.stations, "Hohonu_tide_Bath_ME", "sensor") == "ultrasonic"
+    assert cell(built.stations, "Hohonu_tide_Bath_ME", "hohonu") == "hohonu-118"
+    assert cell(built.stations, "8419317", "retired") == "2022-08-03"
     assert built.notices == [
         "Greenstream_tide_ME_BKS maps to no Hohonu station, so its sensor stays unread"
     ]
@@ -239,7 +265,7 @@ def test_drift_compares_tables_whose_columns_arrive_in_different_orders():
     `compare` reads two frames only when they carry the same labels.
     """
     stations  = Catalog.shipped().stations
-    reordered = stations[sorted(stations.columns, reverse=True)]
+    reordered = stations.select(sorted(stations.columns, reverse=True))
 
     assert Catalog(stations=stations).drift(Catalog(stations=reordered)) == []
 
@@ -333,10 +359,9 @@ def test_the_shipped_table_reads_every_identifier_as_text():
     """
     catalog   = Catalog.shipped()
     reference = catalog.reference
-    coops     = reference[reference.source == "coops"]
 
-    assert all(isinstance(each, str) for each in coops.coops_id)
-    assert all(isinstance(station, str) for station in catalog.stations.index)
+    assert reference.filter(col("source") == "coops")["coops_id"].dtype == String
+    assert catalog.stations[KEY].dtype == String
 
 
 def test_the_shipped_table_separates_the_anchors_from_the_targets():
@@ -349,10 +374,10 @@ def test_the_shipped_table_separates_the_anchors_from_the_targets():
     catalog   = Catalog.shipped()
     reference = catalog.reference
 
-    assert reference.anchor.all()
-    assert not catalog.low_cost.anchor.any()
-    assert not catalog.low_cost.empty
-    assert not reference[reference.source == "coops"].coops_id.isna().any()
+    assert reference["anchor"].all()
+    assert not catalog.low_cost["anchor"].any()
+    assert not catalog.low_cost.is_empty()
+    assert reference.filter(col("source") == "coops")["coops_id"].null_count() == 0
     assert len(catalog.low_cost) + len(reference) == len(catalog.stations)
 
 
@@ -364,10 +389,15 @@ def test_the_shipped_table_sits_inside_maine():
     """
     stations = Catalog.shipped().stations
 
-    assert stations.index.is_unique
-    assert not stations[["latitude", "longitude"]].isna().any(axis=None)
-    assert stations.latitude.between(*LATITUDE).all()
-    assert stations.longitude.between(*LONGITUDE).all()
+    assert stations[KEY].is_unique().all()
+    assert (
+        stations.select("latitude", "longitude")
+                .null_count()
+                .sum_horizontal()
+                .item()
+    ) == 0
+    assert stations["latitude"].is_between(*LATITUDE).all()
+    assert stations["longitude"].is_between(*LONGITUDE).all()
 
 
 def test_unsurveyed_filters_the_gauges_that_carry_an_elevation():
@@ -377,8 +407,14 @@ def test_unsurveyed_filters_the_gauges_that_carry_an_elevation():
     gauge is unsurveyed.
     """
     catalog  = Catalog.shipped()
-    surveyed = catalog.stations.copy()
-    surveyed.loc[surveyed.index[0], "sensor_navd88_m"] = 3.21
+    surveyed = catalog.stations.with_columns(
+        (
+            when(col(KEY) == catalog.stations[KEY][0])
+            .then(3.21)
+            .otherwise(col("sensor_navd88_m"))
+            .alias("sensor_navd88_m")
+        )
+    )
 
     assert len(catalog.unsurveyed) == len(catalog.stations)
     assert len(Catalog(stations=surveyed).unsurveyed) == len(surveyed) - 1
@@ -399,7 +435,8 @@ def test_writing_the_shipped_table_back_reproduces_the_table(shipped: Path):
     """
     Catalog.shipped().write()
 
-    assert read_parquet(shipped).equals(
+    assert_frame_equal(
+        read_parquet(shipped),
         read_parquet(files("tidemark.gauges") / "stations.parquet")
     )
 
@@ -411,7 +448,7 @@ def test_written_puts_the_columns_in_the_order_the_schema_declares():
     committed file stays reviewable as a diff.
     """
     stations  = Catalog.shipped().stations
-    reordered = stations[sorted(stations.columns, reverse=True)]
+    reordered = stations.select(sorted(stations.columns, reverse=True))
 
     assert list(Catalog(stations=reordered).written.columns) == StationSchema.columns()
 

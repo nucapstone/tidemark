@@ -4,11 +4,11 @@ a test can confirm that a failing result stops the run at the step that
 produced it rather than passing it to the steps beneath.
 """
 
-import pandas as pd
+from common.stages    import Coverage, SampleSchema
+from hamilton.plugins import h_pydantic
+from polars           import DataFrame, Float64, String
 
-from common.stages               import Coverage, SampleSchema
-from hamilton.function_modifiers import check_output
-from hamilton.plugins            import h_pydantic
+from tidemark.pipeline.graph import checking
 
 
 @h_pydantic.check_output(importance="fail")
@@ -22,20 +22,18 @@ def miscounted() -> Coverage:
     return {"collection": "FAILING_COLLECTION", "granules": -1}
 
 
-@check_output(importance="fail", schema=SampleSchema.to_schema())
-def strays() -> pd.DataFrame:
+@checking(SampleSchema)
+def strays() -> DataFrame:
     """
     Returns a table whose height lies outside the range the schema allows.
     """
-    return pd.DataFrame({"height_m": [99.0], "station": ["out-of-range"]})
+    return DataFrame({"height_m": [99.0], "station": ["out-of-range"]})
 
 
-@check_output(importance="fail", schema=SampleSchema.to_schema())
-def unmatched() -> pd.DataFrame:
+@checking(SampleSchema)
+def unmatched() -> DataFrame:
     """
     Returns a table with no rows, which is what a search matching nothing
     produces and what the schema's frame-level rule refuses.
     """
-    return pd.DataFrame(
-        {"height_m": pd.Series(dtype=float), "station": pd.Series(dtype=str)}
-    )
+    return DataFrame(schema={"height_m": Float64, "station": String})
