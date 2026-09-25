@@ -47,7 +47,7 @@ class Catalog(BaseModel, extra="forbid"):
 
     `written` returns the whole table in the order the file writes it,
     `drift` compares this table against another one station at a time, and
-    `series` and `unpublished` hand out the series of the gauges the ERDDAP
+    `series` and `unpublished` build the series of the gauges the ERDDAP
     publishes and name the ones it does not.
     """
 
@@ -243,7 +243,7 @@ class Catalog(BaseModel, extra="forbid"):
 
     def series(self, span: Days, *stations: str) -> list[Series]:
         """
-        Hands out the series of each gauge `stations` names over `span`, or
+        Builds the series of each gauge `stations` names over `span`, or
         of every gauge whose series the NERACOOS ERDDAP publishes where it
         names none.
 

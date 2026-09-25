@@ -5,9 +5,10 @@ provides for the same gauge. `tidemark fetch gauges`, which the
 `data:gauges` task runs, fetches the file, and `load_series` reads it.
 """
 
+from datetime import timedelta
 from erddapy  import ERDDAP
 from pathlib  import Path
-from polars   import DataFrame, col, concat, lit, read_parquet, scan_parquet
+from polars   import DataFrame, Datetime, any_horizontal, col, concat, lit, read_parquet, scan_parquet
 from pydantic import BaseModel
 from requests import HTTPError
 from typing   import Self
@@ -56,8 +57,8 @@ class ErddapRequest(Request):
         `identifier` publishes, and builds the query for them over `span`.
 
         Returns:
-            The query for the time, the water surface elevation, and each QARTOD flag
-            column the dataset publishes.
+            The query for the time, the water surface elevation, and each
+            QARTOD flag column the dataset publishes.
         """
         return cls(
             dataset   = identifier,
@@ -129,10 +130,11 @@ class Series(BaseModel, extra="forbid", frozen=True):
         Reads the series into one frame, one row per reading, ordered by
         time.
 
-        Within the span a provided file covers, from its first reading
-        to its last, the readings it carries replace the ones the ERDDAP
-        answered with, and every reading outside that span comes from the
-        ERDDAP.
+        A provided file's readings fall into stretches, a new stretch
+        starting wherever two of them sit more than an hour apart. Across
+        each stretch, from its first reading to its last, the readings the
+        file carries replace the ones the ERDDAP answered with, and every
+        reading outside every stretch comes from the ERDDAP.
 
         Returns:
             The series, checked against `SeriesSchema` and carrying its
@@ -151,20 +153,32 @@ class Series(BaseModel, extra="forbid", frozen=True):
             )
 
         supplied = self.supplied
-        readings = concat(
-            [
-                supplied,
-                read_parquet(self.fetched).remove(
-                    col("time").is_between(
-                        supplied["time"].min(),
-                        supplied["time"].max()
+        # An hour spans four fifteen-minute steps, the coarsest step a gauge reads at.
+        stretches = (
+            supplied.sort("time")
+                    .group_by(
+                        (
+                            (col("time").diff() > timedelta(hours=1))
+                            .fill_null(False)
+                            .cum_sum()
+                        ),
+                        maintain_order = True
                     )
-                )
-            ],
+                    .agg(first=col("time").min(), last=col("time").max())
+        )
+        covered = any_horizontal(
+            lit(False),
+            *(
+                col("time").is_between(first, last)
+                for first, last in stretches.select("first", "last").iter_rows()
+            )
+        )
+        readings = concat(
+            [supplied, read_parquet(self.fetched).remove(covered)],
             how = "diagonal_relaxed"
         )
 
-        # The ERDDAP repeats the first reading of each month, every column alike.
+        # The ERDDAP sometimes repeats the first reading of a month, every column alike.
         return SeriesSchema.validate(
             (
                 readings.unique(maintain_order=True)
@@ -209,9 +223,9 @@ class Series(BaseModel, extra="forbid", frozen=True):
         """
         Reads the readings a provided file carries inside the span.
 
-        An empty series replaces nothing in `frame`, since its first and
-        last instants are both null and `remove` keeps every row a null
-        bound leaves unmatched.
+        Each time is read as UTC, so a time the file writes with no zone
+        counts as UTC and a time in another zone is converted. An empty
+        series forms no stretch in `frame`, so it replaces nothing.
 
         Returns:
             Those readings, none where the file holds no reading inside
@@ -221,8 +235,10 @@ class Series(BaseModel, extra="forbid", frozen=True):
         if not self.provided.is_file():
             return SeriesSchema.empty()
 
-        return read_parquet(self.provided).filter(
-            col("time").is_between(*self.span.instants, closed="left")
+        return (
+            read_parquet(self.provided)
+            .with_columns(col("time").cast(Datetime("us", "UTC")))
+            .filter(col("time").is_between(*self.span.instants, closed="left"))
         )
 
     def fetch(self) -> str:
@@ -273,7 +289,7 @@ def load_series(*, span: Days, station: str) -> SeriesFrame:
     Returns:
         The series, one row per reading, carrying the station, the UTC
         instant, the water surface elevation the network publishes in meters
-        above NAVD 88, and each QARTOD
-        flag, which stays empty where the gauge's dataset publishes none.
+        above NAVD 88, and each QARTOD flag, which stays empty where the
+        gauge's dataset publishes none.
     """
     return Series(span=span, station=station).frame

@@ -9,6 +9,7 @@ from collections.abc import Callable
 from common.services import erddap_info, erddap_readings, erddap_refusal, erddap_series
 from datetime        import date
 from json            import loads as from_json
+from polars          import Expr, col
 from pydantic        import ValidationError
 from pytest          import fixture, mark, raises
 from requests        import HTTPError
@@ -177,12 +178,14 @@ def test_a_provided_file_holding_nothing_in_the_span_leaves_the_erddap_readings(
     assert bath.frame["navd88_meters"].to_list() == [0.259, 0.204]
 
 
-def test_a_provided_file_replaces_the_erddap_over_the_span_it_covers(bath: Series):
+def test_a_provided_file_replaces_the_erddap_across_a_stretch_of_its_readings(
+    bath: Series
+):
     """
     Asserts that the readings a provided file carries replace the ERDDAP's
     from its first reading to its last, that the ERDDAP's readings on either
     side of that stay, and that a provided reading outside the span the
-    series covers is left out.
+    series covers is left out, including one at the instant the span ends.
     """
     erddap_readings(
         [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
@@ -191,12 +194,60 @@ def test_a_provided_file_replaces_the_erddap_over_the_span_it_covers(bath: Serie
         bath.fetched,
         mkdir = True
     )
-    erddap_readings([9.1, 9.2, 9.3], [12, 21, 60 * 24 * 40]).write_parquet(
+    erddap_readings(
+        [9.1, 9.2, 9.3, 9.4],
+        [12, 21, 60 * 24 * 2, 60 * 24 * 40]
+    ).write_parquet(
         bath.provided,
         mkdir = True
     )
 
     assert bath.frame["navd88_meters"].to_list() == [0.1, 0.2, 9.1, 9.2, 0.5, 0.6]
+
+
+@mark.parametrize(
+    "time",
+    [
+        col("time").dt.replace_time_zone(None),
+        col("time").dt.convert_time_zone("America/New_York")
+    ],
+    ids = ["naive", "zoned"]
+)
+def test_a_provided_file_reads_each_time_as_utc(bath: Series, time: Expr):
+    """
+    Asserts that a provided file whose times carry no zone, or carry a zone
+    other than UTC, replaces the ERDDAP's reading at the same UTC instant.
+    """
+    erddap_readings([0.1, 0.2, 0.3], [0, 6, 12]).write_parquet(bath.fetched, mkdir=True)
+    erddap_readings([9.2], [6]).with_columns(time).write_parquet(
+        bath.provided,
+        mkdir = True
+    )
+
+    assert bath.frame["navd88_meters"].to_list() == [0.1, 9.2, 0.3]
+
+
+def test_a_provided_file_with_a_gap_leaves_the_erddap_readings_inside_it(bath: Series):
+    """
+    Asserts that a provided file whose readings sit more than an hour
+    apart replaces the ERDDAP's readings across each stretch alone, so the
+    ERDDAP's readings between the two stretches stay.
+    """
+    erddap_readings(
+        [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],
+        [0, 6, 12, 120, 126, 240, 246]
+    ).write_parquet(
+        bath.fetched,
+        mkdir = True
+    )
+    erddap_readings([9.1, 9.2, 9.3, 9.4], [6, 12, 240, 246]).write_parquet(
+        bath.provided,
+        mkdir = True
+    )
+
+    assert bath.frame["navd88_meters"].to_list() == [
+        0.1, 9.1, 9.2, 0.4, 0.5, 9.3, 9.4
+    ]
 
 
 def test_a_provided_file_without_flags_leaves_its_span_unflagged(bath: Series):

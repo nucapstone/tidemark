@@ -21,7 +21,7 @@ The sources divide by whether more passes help, which is the division the Bass S
 
 A gauge whose elevation is already known shows what the comparison leaves over when the installation is not in doubt, which is the role [the station catalog](../sources/coverage.md#anchors-and-targets) gives the NOAA stations and the USGS gauges alike. An error that every gauge on a pass shares can also be solved for across a whole network at once, as one sky-wide fit did for every night's calibration and every star's brightness, with the caution that a fit built on differences cannot set the overall level without references of known value[^padmanabhan2008].
 
-None of the studies read here measures how temperature and humidity, or the waves beneath a gauge, change what a low-cost ultrasonic or radar gauge records, and none estimates whether SWOT's heights drift over the years. Each of them checks a gauge's level for a change from a number a survey already fixed rather than setting that level from orbit.
+None of the studies read here measures how temperature and humidity, or the waves beneath a gauge, change what a low-cost ultrasonic or radar gauge records, and none estimates whether SWOT's heights drift over the years. None of them sets a gauge's level from orbit rather than checking it for a change from a number a survey already fixed.
 
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 

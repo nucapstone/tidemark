@@ -729,8 +729,8 @@ class ErddapVariables(ErddapRecord):
     def series(self) -> list[str]:
         """
         Names the columns of a gauge's series that this dataset publishes,
-        meaning the time, the water level, and each QARTOD flag column it
-        carries.
+        meaning the time, the water surface elevation, and each QARTOD flag
+        column it carries.
 
         Returns:
             Those names in sorted order, leaving out `station`, which the
