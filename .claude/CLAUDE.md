@@ -178,7 +178,6 @@ All branches are created from `main` and merge back to `main`. The bare-clone-an
 | **Branch** | **Form** | **Example** |
 |---|---|---|
 | Issue-linked | `<issue>/<slug>`, the raw issue number and a slug of at most **three load-bearing terms** distilled from the issue title | `12/gauge-catalog` rather than `12/build-the-gauge-catalog-with-positions-and-datums` |
-| Release-shipping | `release/<version>` with no `v` prefix, still issue-linked through `gh issue develop --name` so the closing PR carries `[N]` and `Closes #N` | `release/0.2.0` |
 | Release tag | Bare semver with no `v` prefix, matching the `uv` convention, landed by publishing the draft release | `0.2.0` |
 
 ### Commits on Feature Branches
@@ -356,9 +355,9 @@ Each worktree is the repository:
 │   └── tasks/                    data/ (browse · catalog · clean · login), docs/ (render),
 │                                 gha/ (cut · labels · prune · rulesets · summarize), lock/
 │                                 (check · sync), py/ (check · coverage · format · test ·
-│                                 total), repo/ (audit · ci), site/ (build · coverage · cruft ·
-│                                 dev · figures · install · links · lint · served · test ·
-│                                 typecheck)
+│                                 total), repo/ (audit · bump · ci), site/ (build · coverage ·
+│                                 cruft · dev · figures · install · links · lint · served ·
+│                                 test · typecheck)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -469,6 +468,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | **Alias** | **Task** | **What It Does** |
 |---|---|---|
 | `mise audit` | `repo:audit` | Pin parity, the label registry, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task invokes, locked against `uv.lock` or read from a script's inline metadata |
+| `mise bump` | `repo:bump` | Moves `[project].version` to the next minor release and writes the same version into `uv.lock` and `CITATION.cff`, giving the citation the due date of the open milestone named for that release (*`0.3` for `0.3.0`*) as the date it ships, and changes no file where that milestone is missing or has no due date |
 | `mise check` | `py:check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
 | `mise ci` | `repo:ci` | Every check a pull request runs, depending on `lock:check`, `py:check`, `py:coverage`, `repo:audit`, and the site's `site:build`, `site:coverage`, `site:cruft`, `site:links`, `site:lint`, `site:served`, and `site:typecheck` |
 | `mise coverage` | `py:coverage` | The suite under coverage, failing below the 95% `fail_under` target and forwarding any further arguments |
@@ -512,10 +512,10 @@ Tests live under `tests/` and run through `pytest`, with the strategy, the fixtu
 | `[tool.pytest]` | `pyproject.toml` | `strict`, which pytest 9 expands to `strict_config`, `strict_markers`, `strict_xfail`, and `strict_parametrization_ids`, an empty parametrization failing collection, then `-ra`, warnings promoted to errors, the socket closed through `--disable-socket`, the registered `network` and `slow` marks with `network` deselected by default, syrupy's snapshot directory set to `fixtures`, `pythonpath` naming `.claude` so `hooks` imports without being installed, and the cache under `.cache/pytest` |
 | `conftest.py` | `tests/` | The Hypothesis profiles, the `data` and autouse `environment` fixtures, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, `load_task`, and the `snapshot` extension, each detailed at `.claude/docs/testing.md` |
 | `parametrize` | Every test module | Replaces a `for x in [...]` loop so a failure names the input that broke |
-| `syrupy` | `<package>/fixtures/<module>/` | Snapshots the CLI help text and the `gh` commands each draft path runs as plain files, so a change to the interface or to what a task sends GitHub is reviewed as a diff |
+| `syrupy` | `<package>/fixtures/<module>/` | Snapshots the CLI help text, the `gh` commands each draft path runs, and the commands the bump runs as plain files, so a change to the interface or to what a task sends GitHub is reviewed as a diff |
 | `hypothesis` | Property tests | Pins an invariant over generated inputs, its built-in `ci` and `default` profiles tuned for the composites under `tests/common/strategies.py` that draw a station table column by column, since pandera's polars backend synthesizes none |
 | `pytest-randomly` | Every run | Shuffles the order and seeds the generators, so an order-dependent test fails early |
-| Task tests | `tests/tasks/audit.py`, `cut.py`, `doctor.py`, `prune.py`, `render.py`, `shells.py`, `summarize.py`, and `workspace.py` | One case per audit check proving it can still fail, which of the create, refresh, and deny paths the draft cut takes, that each doctor check running `uv run` fails a clone without a `.venv` and leaves none behind, which cache entries a prune supersedes, each region the render rewrites beside the drift it reports, that an inline task spanning more than one line opens on a shebang, each gate's verdict, and what the workspace link puts above the worktrees, with `pytest-subprocess` answering every `gh` command the cut and the prune run, since coverage leaves `.mise/tasks/` out and the `🌊 CI` rows run only `lock:check`, `repo:audit`, `py:check`, and `py:coverage` |
+| Task tests | `tests/tasks/audit.py`, `bump.py`, `cut.py`, `doctor.py`, `prune.py`, `render.py`, `shells.py`, `summarize.py`, and `workspace.py` | One case per audit check proving it can still fail, what the bump writes into the citation and the commands it runs, which of the create, refresh, and deny paths the draft cut takes, that each doctor check running `uv run` fails a clone without a `.venv` and leaves none behind, which cache entries a prune supersedes, each region the render rewrites beside the drift it reports, that an inline task spanning more than one line opens on a shebang, each gate's verdict, and what the workspace link puts above the worktrees, with `pytest-subprocess` answering every `uv` and `gh` command the bump, the cut, and the prune run, since coverage leaves `.mise/tasks/` out and the `🌊 CI` rows run only `lock:check`, `repo:audit`, `py:check`, and `py:coverage` |
 
 A change carries its tests in the same commit as the code, and a test pins behavior a reader can check against the data (*a datum transform round-trips, a pass matched to the right gauge, a fetch that caches under the expected path*) rather than a line count.
 

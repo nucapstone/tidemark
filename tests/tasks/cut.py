@@ -16,7 +16,7 @@ from subprocess        import CalledProcessError
 from syrupy.assertion  import SnapshotAssertion
 from types             import ModuleType
 
-Loader = Callable[[list[dict]], ModuleType]
+type Loader = Callable[[list[dict]], ModuleType]
 
 
 @fixture
@@ -136,13 +136,14 @@ def test_a_denial_names_the_version_bump_as_the_fix(
 ):
     """
     Asserts that a published release for the version prints an error
-    annotation naming the bump to `[project].version` as the fix.
+    annotation naming `mise bump` as the fix.
     """
     cut([{"draft": False}]).maintain()
     annotation = capsys.readouterr().err
 
     assert "::error::0.2.0 is already published" in annotation
     assert "[project].version" in annotation
+    assert "mise bump" in annotation
 
 
 def test_a_failed_listing_read_stops_the_run(cut: Loader, fp: FakeProcess):
