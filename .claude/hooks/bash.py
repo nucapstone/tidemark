@@ -1,8 +1,9 @@
 """
 Checks each `Bash` tool command against the git and file rules the project
 keeps, denying a shallow fetch or a pathspec checkout inside the workspace,
-a push to main or a forced push, a stash another session can reach, and
-a notebook write, and otherwise returning the commit advisory and the
+a push to main or a forced push, a stash another session can reach, and a
+notebook write, and otherwise returning the commit advisory, the PR body
+advisory ahead of a draft lint, a `gh pr create`, or a `gh pr edit`, and the
 advisories the files it writes call for.
 """
 
@@ -69,9 +70,15 @@ def run(request: Request) -> Verdict:
                 calls.append((call, resolve(here, directory) if directory else here))
 
     commits = any(call.subcommand == "commit" for call, _ in calls)
+    drafts  = any(
+        args[:3] in {("gh", "pr", "create"), ("gh", "pr", "edit")}
+        or (args[:1] == ("mise",) and "drafts:lint" in args)
+        for args in script.commands
+    )
 
     return Verdict.merged(
         Verdict(deny=denial(calls, checkout.shared)),
         Verdict(advice=("commit",)) if commits else Verdict(),
+        Verdict(advice=("pr",)) if drafts else Verdict(),
         *(checkout.rule(resolve(here, path)) for path in script.writes)
     )
