@@ -237,13 +237,13 @@ uv run tidemark login --check
 
 ### Fetching the Gauge Series
 
-`tidemark fetch` groups the commands that fetch a source into `data/`, and `tidemark fetch gauges` fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, keeping one directory for each gauge and span. Its task fetches every gauge the ERDDAP publishes over the days the task names:
+`tidemark fetch` groups the commands that fetch a source into `data/`, and `tidemark fetch gauges` fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`. Run it through its task, which [The Gauge Records](../sources/series.md#fetching-the-records) describes in full:
 
 ```bash
 mise run data:gauges
 ```
 
-Naming gauges fetches those alone, and a rerun keeps every gauge and span an earlier fetch finished rather than downloading its readings again:
+Naming gauges after `--` fetches those alone:
 
 ```bash
 mise run data:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME

@@ -28,8 +28,8 @@ tidemark/
 ├── data/               Fetched and stakeholder-provided inputs and the record of each
 │                       run, gitignored past its .gitkeep
 ├── docs/               The site, meaning the pages under pages/ with the committed
-│                       drawings under pages/figures/, the badge and logo assets, and the
-│                       site's own tooling
+│                       drawings under pages/figures/, the annotated bibliography, the
+│                       badge and logo assets, and the site's own tooling
 ├── src/tidemark/       The namespace package, one subpackage per pipeline stage as each lands
 └── tests/              The suite, its conftest and common/ helpers, and its fixtures/
 ```
@@ -45,7 +45,9 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 | `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, and the runtime dependencies |
 | `[project.scripts]` | `tidemark`, pointing at the cyclopts `App` in `tidemark.cli` |
 | `[project.urls]` | `Documentation`, `Homepage`, and `Repository`, the labels the [well-known project URLs](https://packaging.python.org/en/latest/specifications/well-known-project-urls/) specification normalizes |
-| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the total the `🌊 Pages` workflow publishes, `pyyaml` for the audit and its test, `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, and `apache-hamilton[experiments]` for the viewer `data:browse` opens, every one of which a task or a workflow runs through `uv run` |
+| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the pooled total the `🌊 Pages` workflow publishes, `pyyaml` for the audit and its test, `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, and `apache-hamilton[experiments]` for the viewer `data:browse` opens, every one of which a task or a workflow runs through `uv run` |
+| `[tool.coverage.html]` | The directory under `.cache/coverage/` the HTML report takes, the stylesheet `docs:render` writes from the palette, and a title naming the commit `COMMIT` carries |
+| `[tool.coverage.json]` | The JSON summary beside the HTML report, which `repo:total` pools with the site's |
 | `[tool.coverage.report]` | `fail_under = 95`, the project gate `py:coverage` enforces, `precision = 2` so the gate compares the total to two decimals, and `show_missing` so a local run names the uncovered lines |
 | `[tool.coverage.run]` | Branch coverage over `.claude/drafts`, `.claude/hooks`, and `src/tidemark`, with the data file under `.cache/coverage/` |
 | `[tool.hatch.build.targets.sdist]` | `only-include` naming the tracked top-level paths, so the archive carries the package, the tests, the hooks the tests import, the tasks, and the workflows without the caches or `data/` from any working tree. Hatchling adds the readme, the license, `pyproject.toml`, and `.gitignore` on its own |
@@ -66,38 +68,7 @@ The manifest carries no second formatter or linter, because `prose format` is th
 
 The task tree under `.mise/tasks/` is the reproducibility contract, in that every command a reader runs to rebuild a result is a task mise discovers, listed by `mise tasks` and described by its own frontmatter. `mise ci` runs every check a pull request runs, and those rows are the same tasks run one per row, per `ci.md`.
 
-| **Task** | **Alias** | **Runs** |
-|---|---|---|
-| `data:browse` | | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, which stops with a message when no run is recorded yet |
-| `data:catalog` | | `tidemark catalog`, which rebuilds the shipped station catalog, and reports its drift from the services under `--check` |
-| `data:clean` | | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
-| `data:gauges` | | `tidemark fetch gauges`, which fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, one directory per gauge and span, skipping each one whose `manifest.json` still matches |
-| `data:login` | | `tidemark login`, which reads the Earthdata login from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc`, and saves the username and password typed at its prompt to `~/.netrc` |
-| `docs:render` | | Rewrites each block a page renders from one of the package's declarations, and under `--check` writes no page, prints the lines that have drifted, and exits nonzero |
-| `drafts:lint` | | Scans a public-bound draft for a local path citation, a banned mark, and a banned word, declared inline in `.mise/config.toml` beside the hook task |
-| `gha:cut`, `gha:prune`, `gha:summarize` | | The draft cut and the superseded cache entries, which the workflows run on the runner's own `python3`, and the step summary, which they render through `uv run --exact --locked --script` |
-| `gha:labels`, `gha:rulesets` | | The label and ruleset registries applied to the repository, each a GitHub mutation that waits for approval |
-| `hooks:hook` | | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |
-| `lock:check` | `mise lockfile` | Verifies `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies against their manifests, every run, since the task declares no `sources` to skip on |
-| `lock:sync` | `mise relock` | Re-resolves every lockfile, `uv.lock` and each script's lockfile through `uv lock --no-locked`, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
-| `py:check` | `mise check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
-| `py:coverage` | `mise coverage` | The suite under coverage, failing below `fail_under` and forwarding any further arguments to pytest |
-| `py:format` | `mise format` | `prose format` over the paths `py:check` reads, forwarding flags such as `--diff` |
-| `py:test` | `mise test` | The suite, forwarding any further arguments to pytest |
-| `py:total` | `mise total` | Prints the last coverage run's project total as the whole number the README badge reads |
-| `repo:audit` | `mise audit` | The parity, registry, gate, manifest, and task checks |
-| `repo:ci` | `mise ci` | `lock:check`, `py:check`, `py:coverage`, `repo:audit`, and the site's `site:build`, `site:coverage`, `site:cruft`, `site:links`, `site:lint`, `site:served`, and `site:typecheck` |
-| `site:build` | `mise build` | `vitepress build` over `docs/`, which the `🌊 Pages` workflow deploys and which fails on a dead link between pages |
-| `site:coverage` | | The site's Vitest suite under coverage, failing below 95% on statements, branches, functions, or lines |
-| `site:cruft` | `mise cruft` | knip over the site's unused files, exports, and dependencies and its import cycles |
-| `site:dev` | `mise dev` | The VitePress dev server over `docs/` |
-| `site:install` | | `bun install --frozen-lockfile --ignore-scripts` followed by `bun prune`, which every other `site` task depends on, and which takes no alias because `mise install` is mise's own command |
-| `site:links` | `mise links` | lychee over the built site with no network, checking every link, asset, and heading fragment against the files the build wrote |
-| `site:lint` | | Oxlint over the site's TypeScript |
-| `site:served` | `mise served` | Reads the built site and holds every drawing in it to the sheet served beside it |
-| `site:test` | | The site's Vitest suite, forwarding any further arguments |
-| `site:typecheck` | `mise typecheck` | `tsc` over the site's TypeScript |
-| `workspace:link` | | Links a worktree's `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them |
+`CLAUDE.md` → Tooling tables every task beside its alias and what it runs, and the site's `docs/pages/reference/tasks.md`, which `docs:render` writes from each task's own frontmatter, carries the same list for a reader.
 
 - Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and sets `UV_LOCKED` only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv run pytest` writes `.hypothesis/` and `__pycache__/` beside the source and rewrites a `uv.lock` that lags the manifest rather than refusing it
 - An operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks built first are the ones that shorten the local loop and the ones a workflow or a remote run calls, since a CI row and a laptop then run the same command
@@ -125,6 +96,7 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | VitePress | `.cache/vitepress/` | `cacheDir` in `docs/.vitepress/config.ts` |
 | Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/vitest.config.ts` |
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
+| The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/vitest.config.ts` |
 
 The settings below hold a machine to the pinned toolchain, where the `[tool.uv]` table in `pyproject.toml` applies with or without mise and the rest apply only under it:

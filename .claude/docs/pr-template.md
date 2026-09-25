@@ -48,15 +48,41 @@ A PR body describes only what changed, because the reader has the diff and wants
 
 | **Section** | **Carries** | **Never Carries** |
 |---|---|---|
-| Quick Summary | Two or three plain sentences naming what the PR delivers, opening on a verb that varies across PRs, preferring the issue title's own (*`Build` becoming "Builds"*) and reaching for *"Introduces"*, *"Ships"*, *"Delivers"*, or *"Establishes"* where it does not fit | Rationale, the version or ordinal of a finalize PR, a verb that opened the last three summaries |
-| Key Changes | One concrete change per bullet in active present tense (*"adds", "pins"*), a blank line between bullets, and whatever length specificity demands, often 30 to 45 words on a substantive change | Parenthetical rationale, the imperative form commit messages use |
-| Implementation Notes | A point a reviewer has to know before reading the diff and that no bullet absorbs, one `####` subsection in title case per point, each as long as the point needs, and the one note that reliably earns its place here is a data-access constraint a reader has to know before the quickstart runs | A summary of how the code behaves (*a fetch run's file counts, a before-and-after statistic, a note that nothing regressed, a verification report*), a design choice the diff makes obvious, a bullet restated at length, alternatives considered, an accounting for an untouched file, a citation of the spec, the issue, or a numbered requirement, a thing provisioned and then removed within the branch |
+| Quick Summary | Two or three plain sentences naming what the PR delivers, opening on a verb that varies across PRs, preferring the issue title's own (*`Build` becoming "Builds"*) and reaching for *"Introduces"*, *"Ships"*, *"Delivers"*, or *"Establishes"* where it does not fit | Rationale, a verb that opened the last three summaries |
+| Key Changes | One change someone outside the diff notices per bullet, per Choosing the Key Changes below, in active present tense (*"adds", "pins"*), a blank line between bullets, and whatever length specificity demands, often 30 to 45 words on a substantive change | Parenthetical rationale, the imperative form commit messages use, a test, a helper rename, or an instruction-file record listed apart from the change it supports |
+| Implementation Notes | A point a reviewer has to know before reading the diff and that no bullet absorbs, one `####` subsection in title case per point, each as long as the point needs, and the one note that reliably earns its place here is a data-access constraint a reader has to know before the quickstart runs | A boundary or a visible side effect one bullet carries as a clause, a summary of how the code behaves (*a fetch run's file counts, a before-and-after statistic, a note that nothing regressed, a verification report*), a design choice the diff makes obvious, a bullet restated at length, alternatives considered, an accounting for an untouched file, a citation of the spec, the issue, or a numbered requirement, a thing provisioned and then removed within the branch |
 | Every section | What the diff does, the PR's assignee standing for who did it | A teammate's name, which appears only in the files that must name the authors (*`LICENSE.md`, `CITATION.cff`, the README's Attribution section*) |
+
+### Choosing the Key Changes
+
+A Key Changes bullet names a change someone outside the diff notices, meaning a new task, subcommand, record, or report, a change to what the site, the badge, or a run's summary shows, or a change to how a workflow, a gate, or a command behaves. Whatever exists to make such a change work is named inside the bullet of the change it serves or left out of the body, since the diff carries it for a reviewer who wants it.
+
+| **Stays a Bullet** | **Named Inside Its Change or Left Out** |
+|---|---|
+| A new task, subcommand, record, or report (*`repo:total`, `Roles` on `Palette`*) | The tests that pin a change |
+| A change to what a reader of the site, the badge, or a run's summary sees | A rename inside a test helper or a fixture |
+| A change to how a workflow, a gate, or a command behaves | A record kept current in `.claude/CLAUDE.md` or `.claude/docs/`, and a page's wording brought in line with the code |
+| A dependency added or removed | A configuration read, a template filter, or a palette step one of the key changes needs |
+
+- Two bullets describing two halves of one change merge into one
+- A PR whose issue is itself about tests or instruction files keeps those as its key changes
+- `drafts:lint` flags a bullet whose every path is a test, an instruction file, or a Markdown page while another bullet names code, per The Lint below
+
+### Keeping a Note
 
 A drafted note faces two tests in order, and failing either deletes the note rather than shortening it, however interesting the fact it carries:
 
 1. Does a reviewer have to know the point before reading the diff
 2. Does a bullet carry it neatly, wherein a pass folds what the note holds into that bullet and drops the section
+
+The second test runs by writing the note as one clause of the bullet nearest it, and the note survives only when that clause will not fit, because the two shapes a note most often takes both fold:
+
+| **Note** | **Folds As** |
+|---|---|
+| A boundary around what one change guarantees (*a history read through a cache that can miss the previous deploy's total*) | A *"where"* or *"since"* clause closing that change's bullet (*"…, where a run starting within ten minutes of the last deploy can miss that deploy's total"*) |
+| A visible change reaching past the issue's scope (*the site's body text repainting under a coverage issue*) | The values that change, named in the bullet of the change that causes them (*"…, setting the site's light body text in the near black"*) |
+
+What survives is a point no single bullet owns, such as a data-access constraint a reader has to know before the quickstart runs, or a boundary spanning several bullets that none of them states alone, and where nothing survives the section is omitted.
 
 A subsection that enumerates distinct items renders as a prose lead-in ending in a colon followed by a bulleted list with blank lines between bullets, whereas one carrying a single line of reasoning stays prose.
 
@@ -87,6 +113,7 @@ The merged PRs on `main` are the corpus a later draft reads for section order an
 |---|---|---|
 | One that holds the bar | Draws a boundary around what the code guarantees, in a title written from the behavior rather than from what a ticket omitted, so *"A Gauge Without a Surveyed Elevation Is Skipped, Not Estimated"* states that the matchup leaves such a gauge out of the comparison and reports it by station id, without measuring the choice against anything | *Kept, with its Key Changes bullets carrying the loader, the catalog column, the skip, and the report, and the note mentioning none of them, because a bullet already carried each* |
 | One that drifts | Opens correctly on an adjacency change reaching three subpackages, which is the kind of point no single bullet absorbs neatly, then adds a paragraph accounting for which figures re-rendered and another reporting a matchup count of 412 against 398 | *Both added paragraphs describe behavior, and both are deleted before the body is presented* |
+| One that folds | Names a real boundary (*"The History Can Trail the Last Deploy by One Total"*), in that the Pages cache can hand a run the history from before the previous deploy, yet the whole point is one clause of the bullet that writes the history | *Folded into that bullet as its closing clause, and with no other note surviving, the section omitted* |
 
 ## Close Comments
 
@@ -115,5 +142,6 @@ Before the draft is presented, `mise run drafts:lint` scans it and prints `clean
 | Local-only path | `~/Documents/`, `~/.claude/`, `/Users/`, `docs/unfiled/`, `docs/class/`, `docs/identity/`, `docs/papers/` |
 | Connective | An em-dash, a semicolon joining two clauses |
 | Banned word | `footgun`, `namely` |
+| Supporting bullet | A Key Changes bullet whose every backticked path is a test, a Markdown file, or a path under `.claude/docs/` or `.claude/skills/`, beside another bullet naming code |
 
 A path that clears the lint is still confirmed against `git ls-files` from inside the worktree, because a path that looks in-repo yet is untracked must not ship either. The repository's own `docs/` is tracked, so `docs/pages/index.md` is a legitimate citation and the lint leaves it alone.

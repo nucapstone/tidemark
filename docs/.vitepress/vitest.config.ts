@@ -1,7 +1,12 @@
+import { fileURLToPath } from 'node:url'
+
 import { defineConfig } from 'vitest/config'
 
-import { stylesheets } from './lib/config/stylesheets.ts'
-import { cacheDir }    from './lib/shared/paths.ts'
+import { stylesheets }  from './lib/config/stylesheets.ts'
+import { projectFacts } from './lib/shared/manifest.ts'
+import { cacheDir }     from './lib/shared/paths.ts'
+
+const { gate, sheet } = projectFacts(import.meta.url)
 
 export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
@@ -20,9 +25,22 @@ export default defineConfig({
     coverage: {
       include          : ['.vitepress/lib/**', '.vitepress/theme/**'],
       provider         : 'v8',
-      reporter         : ['text', 'html'],
+      reportOnFailure  : true,
       reportsDirectory : cacheDir(import.meta.url, 'coverage/site'),
-      thresholds       : { branches: 95, functions: 95, lines: 95, statements: 95 }
+      thresholds       : { branches: gate, functions: gate, lines: gate, statements: gate },
+
+      reporter: [
+        'text',
+        'json-summary',
+        'html',
+        [
+          fileURLToPath(new URL('lib/config/coverage.ts', import.meta.url)),
+          {
+            sheet,
+            title : `Site coverage of ${process.env.COMMIT ?? 'the working tree'}`
+          }
+        ]
+      ]
     },
 
     reporters: process.env.GITHUB_ACTIONS

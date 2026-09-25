@@ -35,12 +35,19 @@
   }
 }
 
-/* The hue a gauge's kind takes, on its mark, on its row in the key, and on its card alike. */
+/* The hue a gauge's kind takes, on its mark, on its row in the key, and on its card alike,
+   beside the step of it the kind's words take. */
 :is(.tm-chart-key-row, .tm-pin).tr-anchor,
-.tm-station-anchor { --tm-stand: var(--tm-celadon-shown); }
+.tm-station-anchor {
+  --tm-stand      : var(--tm-celadon-shown);
+  --tm-stand-text : var(--tm-celadon-text);
+}
 
 :is(.tm-chart-key-row, .tm-pin).tr-target,
-.tm-station-target { --tm-stand: var(--tm-apricot-shown); }
+.tm-station-target {
+  --tm-stand      : var(--tm-apricot-shown);
+  --tm-stand-text : var(--tm-apricot-text);
+}
 
 .tm-chart-key-mark svg {
   display : block;
@@ -50,7 +57,7 @@
 
 .tm-chart-key-name {
   white-space : nowrap;
-  color       : var(--tm-stand);
+  color       : var(--tm-stand-text);
 }
 
 /* Reaching for a mark fills its panel with that mark's water until the sentence is uncovered. */
@@ -204,18 +211,12 @@
 
 .tm-station-name {
   padding     : 0.5rem 0.8rem 0.4rem;
-  color       : var(--tm-stand);
+  color       : var(--tm-stand-text);
   font-family : var(--tm-font-display);
   font-size   : 0.95rem;
 }
 
 .tm-station-where { padding: 0 0.8rem 0.55rem; }
-
-/* The ink a kind is drawn in on the light ground is too pale for words at the size the card
-   and the key set them in, so the words take it a step deeper. */
-:root:not(.dark) :is(.tm-station-name, .tm-chart-key-name) {
-  color: color-mix(in oklch, var(--tm-stand) 80%, black);
-}
 
 /* The coordinates sit on the card's own surface rather than on the band's tint, which is
    what lets a reader take the digits at the size they are set in. */
