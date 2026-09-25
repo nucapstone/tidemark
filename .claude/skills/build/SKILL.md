@@ -144,7 +144,7 @@ Under `--no-user`, the build runs every step and every round in the order Critic
 
 The log records only the choices made in the user's place, so a round whose findings are all applied under **Approve all** adds no entry. `/deliver` sets the log out ahead of its publish recipe, where the user reverses any entry before the push, and the PR body credits each choice to the mode rather than to the user.
 
-An unattended run stops at the first permission prompt, so it runs in a session whose permission mode lets edits, tasks, `git add`, and `git commit` through without one. Claude Code treats `.claude/` as a [protected directory](https://code.claude.com/docs/en/permission-modes#protected-paths), so it prompts for approval of every write there in every permission mode except `bypassPermissions`, and no allow rule in the settings changes that. A ticket that edits `.claude/` therefore runs unattended only once the user has answered the first such prompt with *"Yes, and allow Claude to edit its own settings for this session"*, which lets every later write there through.
+An unattended run stops at the first permission prompt, so it runs in a session whose permission mode lets edits, tasks, `git add`, and `git commit` through without one. Claude Code treats `.claude/` as a [protected directory](https://code.claude.com/docs/en/permission-modes#protected-paths), so a write there prompts under `default` and `acceptEdits`, goes to the classifier under auto mode, is denied under `dontAsk`, and passes only under `bypassPermissions`, whatever allow rules the settings carry. An unattended run therefore takes auto mode, since `.claude/settings.json` carries no allow rule that would let `mise`, `uv`, `git add`, or `git commit` through a mode that prompts. A ticket that edits `.claude/` can still stop there, because the classifier may block a write to the project's own instructions, so such a ticket runs attended or under `bypassPermissions`.
 
 ---
 
@@ -274,12 +274,13 @@ After a pass applies its findings, the build checks only what the pass touched r
 
 1. Before the pass's first edit, record the suite's collected names with `mkdir -p .cache/build && mise collect > .cache/build/<issue>.tests`
 2. After the edits, run `mise format`, which rewrites only what the pass touched, since every other file already holds the house style the `🪻 Prose` row gates
-3. Run `mise test` over the test modules covering the touched files:
+3. Run the test modules covering the touched files, through `mise test` for the package and `mise run site:test` for the site:
 
    - `tests/` mirrors the source, so `src/tidemark/gauges/catalog.py` maps to `tests/gauges/catalog.py`, `.claude/hooks/bash.py` to `tests/hooks/bash.py`, and a task under `.mise/tasks/` to its module under `tests/tasks/`
    - A touched test module runs itself
    - A file a test reads as data (*`advice.toml`, `.mise/config.toml`, a page `docs:render` writes, the label registry*) runs each module `grep -rl <path> tests` names
    - A touch to `tests/conftest.py` or `tests/common/` runs the whole suite
+   - A file under `docs/.vitepress/` runs the test file sharing its name under `docs/.vitepress/tests/` through `mise run site:test -- <name>`, which Vitest takes as a filter on the path, so `lib/shared/palette.ts` runs `tests/shared/palette.test.ts` alone
 
 4. Compare the collected names with `mise collect | comm -23 .cache/build/<issue>.tests -`, where each line printed is a test the pass removed, and restore any the pass did not mean to remove before it reports, since `prose format` can move an undecorated test to an earlier position in its file, and an edit that cuts out a span of the file around that position removes the test with it while every check stays green
 
