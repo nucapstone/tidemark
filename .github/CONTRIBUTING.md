@@ -139,7 +139,7 @@ Optional and usually absent, kept only for a point no Key Changes bullet can abs
 | **Section** | **What It Holds** |
 |---|---|
 | 🌊 Quick Summary | Two or three sentences naming what the pull request delivers |
-| 🗺️ Key Changes | One change a reviewer or a reader of the site notices per bullet, in the present tense with a blank line between bullets, the tests and records that support it named inside it |
+| 🗺️ Key Changes | One change a reviewer or a reader of the site notices per bullet, in one present-tense sentence that stops at what changed and what a reader notices, with a blank line between bullets and the tests and records that support it named inside it |
 | 🔭 Implementation Notes | Optional and usually absent, kept for a point no bullet can absorb, such as a data-access constraint the reviewer has to know, since a boundary or a visible side effect folds into its bullet as a clause |
 | 🪢 Related Issues | `Closes #N` lines and nothing else |
 
