@@ -72,7 +72,7 @@ Toronto is the brand color under both schemes, so the wordmark, buttons, badges,
 | Toronto Mid `#7c91c4` | 2.77 | 5.56 |
 | Toronto Pale `#9babd3` | 2.03 | 7.59 |
 
-A link therefore reads Toronto on the light ground with Deep as its hover, and Mid on the dark ground with Pale as its hover, which the site's suite holds in `docs/.vitepress/tests/shared/palette.test.ts`. This pairing refines the earlier one, which read Toronto as the link under both schemes with Mid as the light hover. Every ground a page sets text on is declared in `palette.json` beside the ramp (*`ground-lift` for the light scheme's raised surfaces, `dark-lift` and `dark-sink` for the dark scheme's*), so the same suite holds a link at the ratio on each of them. Toronto Mid, with its OKLab chroma halved, which resolves to `#8792ac`, is the fill of the letters around the monogram in the title, where the monogram itself stays Toronto, so the mark reads as the anchor of the word on both grounds from one file with no scheme swap. The site wires the default theme's brand variables to this ramp.
+A link therefore reads Toronto on the light ground with Deep as its hover, and Mid on the dark ground with Pale as its hover, which the site's suite holds in `docs/.vitepress/tests/shared/palette.test.ts`. This pairing refines the earlier one, which read Toronto as the link under both schemes with Mid as the light hover. Every ground a page sets text on is declared in `palette.json` beside the ramp (*`ground-lift` for the light scheme's raised surfaces, `dark-lift` and `dark-sink` for the dark scheme's*), so the same suite holds a link at the ratio on each of them. Toronto Mid, with its OKLab chroma halved, which resolves to `#8792ac` and is declared as the `toronto-haze` step, is the fill of the letters around the monogram in the title, where the monogram itself stays Toronto, so the mark reads as the anchor of the word on both grounds from one file with no scheme swap. The site wires the default theme's brand variables to this ramp.
 
 ### Roles
 
@@ -80,7 +80,7 @@ A link therefore reads Toronto on the light ground with Deep as its hover, and M
 
 ### Label Colors
 
-Every label takes its hex from the palette or from a label-only hue that keeps the name it already carries, and two rules decide which label gets which:
+Every label takes its hex from a hue or from one of the label-only hues `Palette.labels` declares, each keeping the name it already carries, and two rules decide which label gets which:
 
 - The labels are ranked by how often the tracker is expected to carry them, so the strongest hues sit on the busiest labels, and the rank is the order of importance of the colors themselves
 - Within that order each hue is matched to the colors inside the label's own emoji, so a pill reads as one object rather than an emoji on a random field
@@ -103,7 +103,7 @@ Every label takes its hex from the palette or from a label-only hue that keeps t
 
 ### Categorical-Viz Order
 
-`series` on `Palette.shipped()` in `tidemark.identity.schemas` declares the order bar charts, gauge series, and map layers take their colors in, and the chart theme takes each hue in turn through `Palette.cycle`. The sequence alternates cool and warm so adjacent slots stay distinct, and the state colors (*Eureka, Apricot*) are excluded from it.
+`series` on `Palette.shipped()` in `tidemark.identity.schemas` declares the order bar charts, gauge series, and map layers take their colors in, and the chart theme takes each hue in turn through `Palette.cycle`. The sequence opens on the primary and the secondary, and the state colors (*Eureka, Apricot*) are excluded from it.
 
 ## Tagline and Byline
 
@@ -174,7 +174,7 @@ The modules under `docs/.vitepress/lib/shared/` divide by concern, and a new dra
 ## Settled Decisions
 
 - The repository's `docs/` stays plain Markdown written to publish as-is, which VitePress renders into the Pages site through the `site:build` task, and the palette above reaches the default theme through `docs/.vitepress/theme/styles/tokens.css`, per `.claude/docs/docs-site.md` → The Theme
-- The tagline is settled, and the glyph treatment and the standalone mark are settled by the monogram. The site loads the faces through their Fontsource packages in `docs/.vitepress/theme/index.ts`, leaving the wordmark's construction for the identity page's issue to record
+- The tagline is settled, and the glyph treatment and the standalone mark are settled by the monogram. The site loads the faces through their Fontsource packages in `docs/.vitepress/theme/index.ts`, and **[The Visual Identity](https://tidemark.fyi/reference/identity)** records the wordmark's construction
 - The sand settled as Cashmere `#e3c3a3`, picked over Whiskey from the eight neighbors on the identity page, and the user then named it the secondary, so its token is `secondary` and Celadon's is `success`, with the README carrying no tagline beneath the title by the same decision
 - Celadon and Monte Carlo read as too close for the user, sitting 4 apart in OKLab, so Monte Carlo gave way to Seacaller `#4b8488`, which is Monte Carlo taken 28% toward black and 20° toward cyan and named Seacaller, one word at the user's ask, for the nearest entry in the color.pizza list, Sea Caller `#45868b` at a distance of 1.25, once the Name That Color match Smalt Blue read as flat, putting the pair 21 apart with Celadon untouched
 - The wordmark's letter color settled as Toronto Mid with its chroma halved, `#8792ac`, which is `CHROMA = 0.5` in `docs/identity/render.py` with `LETTERS` at 27% and `TURN` at 0, picked from the greens and grays on the identity page after the violet turns were dropped
@@ -182,6 +182,6 @@ The modules under `docs/.vitepress/lib/shared/` divide by concern, and a new dra
 - The marks settled with the user keeping the first pass except the shark on `🦈 Audit`, the mask on `🤿 Suite` and the testing header, the full moon on the releasing header, and the gate renamed `⚓ All Clear` in the workflow, the ruleset context, and every doc, with `gha:brief` renamed `gha:summarize` alongside them because a step summary is what both of its subcommands render
 - The site rows' marks settled with the user picking the boatbuilder's saw on `🪚 Build`, the sponge on `🧽 Lint`, the signal flag on `🚩 Types`, the goggles on `🥽 Vitest` beside the mask on `🤿 Suite`, the bailer on `🪣 Cruft`, and the anchor chain on `⛓️ Links` ahead of `⚓ All Clear`, after a first set of reef animals read as too tropical and a second set of general programming glyphs read as unrelated to the rows' names, and the backpack of `🎒 Setting Up` went to the two Kit jobs of `🌊 Warm` alongside them, since both install the toolchain
 
-## Open Items
+## The Identity Page
 
-The label-only hues, the wordmark's letter color `#8792ac`, and the fills inside the marks under `docs/assets/` are still literal copies that no check holds against `palette.json`, which the identity page's issue extends `repo:audit` to cover.
+**[The Visual Identity](https://tidemark.fyi/reference/identity)** (`docs/pages/reference/identity.md`) sets the palette out for a reader making a slide, a poster, or a figure outside the repository, where `docs:render` writes each table of colors, roles, the series, and the marks from `Palette.shipped()`, beside the faces and the title's measurements written by hand. The `labels` check in `repo:audit` holds every label color to the palette, and its `emblems` check holds each mark's fills to the colors `Palette.emblems` names for it, so a label hue, the title's letter color, and a fill cannot move away from the palette unseen.

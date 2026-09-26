@@ -1,0 +1,171 @@
+# The Visual Identity
+
+***Tidemark*** sets every color it uses from one palette, which the package declares once in `tidemark.identity`, and every table of colors on this page is written from that declaration rather than typed by hand. A hex copied from here onto a slide, a poster, or a figure drawn outside the repository is therefore the hex the site, the charts, the labels, and the marks all set, and on the site each one opens on a swatch of its color. `mise run docs:render` rewrites the tables from the palette, and the audit fails a pull request where a table, a label, or a mark has drifted from it.
+
+## The Palette
+
+### The Hues
+
+Toronto leads, the deep periwinkle blue the monogram is drawn in, and Cashmere is the second color, reading as dry sand against the blue. The complements beside them color the drawings and the chart series, the two state colors mark a warning and a failure, and the last two rows appear on the repository's labels alone.
+
+<!-- tidemark-identity-hues -->
+
+| **Token** | **Hex** | **Name** | **Purpose** |
+|---|---|---|---|
+| `apricot` | `#e8876f` | Apricot | *The critical state, and the water's height above the datum and the pass in every drawing* |
+| `cashmere` | `#e3c3a3` | Cashmere | *The second color and the sand, on fills and washes under either scheme, on words under the dark one alone, and on the datum and the shore in every drawing* |
+| `celadon` | `#8cc5a3` | Celadon | *The cool complement and the success state, and the gauge and the distance it reads in every drawing* |
+| `chambray` | `#7db3e0` | Chambray | *A cool accent and a chart series* |
+| `eureka` | `#e8c840` | Eureka | *The warning state, on a line a coverage report finds partly covered* |
+| `seacaller` | `#4b8488` | Seacaller | *The deep teal, a chart series, and the moment a reading is taken in every drawing* |
+| `toronto` | `#5069ad` | Toronto | *The lead color, on the monogram, the buttons, and the badges under both schemes, and on a link under the light one* |
+| `ube` | `#8a80cb` | Ube | *The violet below the lead, a chart series, the sensor's height in every drawing, and a cited study on every page* |
+| `heath` | `#c08597` | Heath | *The shell's pink, which appears on a label alone* |
+| `titan-white` | `#e6e6ff` | Titan White | *The white of a sail, which appears on a label alone* |
+
+<!-- /tidemark-identity-hues -->
+
+### The Neutrals
+
+The neutrals are the grounds, the grid, and the muted text, where Cararra and Emperor are the warm white and the dark gray of the Gulf of Maine Research Institute (GMRI).
+
+<!-- tidemark-identity-neutrals -->
+
+| **Token** | **Hex** | **Name** | **Purpose** |
+|---|---|---|---|
+| `dark` | `#1a1a1a` | Near black | *The dark ground on the site and on every chart, and body text on the light ground* |
+| `grid` | `#535353` | Emperor | *GMRI's dark gray, for the grid of every chart and quiet text on the light ground* |
+| `ground` | `#f2f1ee` | Cararra | *GMRI's warm white, the light ground, and body text on the dark ground* |
+| `muted` | `#999999` | Mid gray | *The rule dividing a page, a mark on the dark ground, and the base of quiet text there* |
+
+<!-- /tidemark-identity-neutrals -->
+
+### The Ramps
+
+A ramp step is a darker or a lighter form of the color it is filed under, mixed toward black or white in the oklch color space. The table gives each step's hex beside the [`color-mix`](https://www.w3.org/TR/css-color-5/#color-mix) expression that produces it, so a tool that cannot evaluate the expression still reaches the step through its hex. Toronto Haze, the color of the title's letters, takes the Toronto Mid mix and keeps half its chroma, which a [relative color](https://www.w3.org/TR/css-color-5/#relative-colors) writes as `calc(c * 0.5)`.
+
+<!-- tidemark-identity-ramps -->
+
+| **Token** | **Hex** | **Mix** |
+|---|---|---|
+| `apricot-ink` | `#bb6c58` | `color-mix(in oklch, #e8876f, black 15%)` |
+| `apricot-deep` | `#8a4e3f` | `color-mix(in oklch, #e8876f, black 32%)` |
+| `cashmere-ink` | `#7f6c59` | `color-mix(in oklch, #e3c3a3, black 35%)` |
+| `cashmere-deep` | `#5c4e40` | `color-mix(in oklch, #e3c3a3, black 48%)` |
+| `celadon-ink` | `#4c6d59` | `color-mix(in oklch, #8cc5a3, black 35%)` |
+| `celadon-deep` | `#364f40` | `color-mix(in oklch, #8cc5a3, black 48%)` |
+| `ube-ink` | `#5a5387` | `color-mix(in oklch, #8a80cb, black 26%)` |
+| `ube-lift` | `#9e97d5` | `color-mix(in oklch, #8a80cb, white 18%)` |
+| `dark-lift` | `#232323` | `color-mix(in oklch, #1a1a1a, white 5%)` |
+| `dark-sink` | `#0e0e0e` | `color-mix(in oklch, #1a1a1a, black 25%)` |
+| `ground-lift` | `#f8f8f6` | `color-mix(in oklch, #f2f1ee, white 50%)` |
+| `muted-ink` | `#848484` | `color-mix(in oklch, #999999, black 10%)` |
+| `muted-lift` | `#a3a3a3` | `color-mix(in oklch, #999999, white 10%)` |
+| `seacaller-lift` | `#78a2a5` | `color-mix(in oklch, #4b8488, white 25%)` |
+| `toronto-deep` | `#37497b` | `color-mix(in oklch, #5069ad, black 22%)` |
+| `toronto-haze` | `#8792ac` | `oklch(from color-mix(in oklch, #5069ad, white 27%) l calc(c * 0.5) h)` |
+| `toronto-mid` | `#7c91c4` | `color-mix(in oklch, #5069ad, white 27%)` |
+| `toronto-night` | `#1f2a4b` | `color-mix(in oklch, #5069ad, black 45%)` |
+| `toronto-pale` | `#9babd3` | `color-mix(in oklch, #5069ad, white 45%)` |
+
+<!-- /tidemark-identity-ramps -->
+
+### The Roles
+
+A role is one use of color on a page, such as body text, a link, or the page's own ground, and each names the color it takes on the light ground and on the dark. The site's tokens, the drawings, the charts, and both coverage reports all read the same roles, and every role that sets words holds the 4.5:1 [contrast](https://www.w3.org/TR/WCAG22/#contrast-minimum) that WCAG asks of text on every ground a page sets them on.
+
+<!-- tidemark-identity-roles -->
+
+| **Role** | **Meaning** | **Light** | **Dark** |
+|---|---|---|---|
+| `deep` | *The deeper link, which a hovered link and a link on a tinted ground take* | `toronto-deep` `#37497b` | `toronto-pale` `#9babd3` |
+| `elevated` | *A surface floating above the page, such as a card or a menu* | `ground` `#f2f1ee` | `dark-lift` `#232323` |
+| `ink` | *Body text* | `dark` `#1a1a1a` | `ground` `#f2f1ee` |
+| `link` | *A link at rest* | `toronto` `#5069ad` | `toronto-mid` `#7c91c4` |
+| `page` | *The page's own ground* | `ground` `#f2f1ee` | `dark` `#1a1a1a` |
+| `quiet` | *Text set back from the body, such as a caption, a comment, or a line number* | `grid` `#535353` | `muted-lift` `#a3a3a3` |
+| `raised` | *A surface set one step off the page, such as a header band or a card's face* | `ground-lift` `#f8f8f6` | `dark-lift` `#232323` |
+| `rule` | *A line dividing one part of a page from the next* | `muted` `#999999` at 40% | `muted` `#999999` at 30% |
+| `sunken` | *A surface set below the page, such as the sidebar* | `ground-lift` `#f8f8f6` | `dark-sink` `#0e0e0e` |
+
+<!-- /tidemark-identity-roles -->
+
+A pin, a trace, or any other shape a drawing sets in one of the hues takes the step below, which holds the 3:1 [contrast](https://www.w3.org/TR/WCAG22/#non-text-contrast) WCAG asks of a graphical object against each scheme's ground.
+
+<!-- tidemark-identity-shown -->
+
+| **Hue** | **Light** | **Dark** |
+|---|---|---|
+| `apricot` | `apricot-ink` `#bb6c58` | `apricot` `#e8876f` |
+| `cashmere` | `cashmere-ink` `#7f6c59` | `cashmere` `#e3c3a3` |
+| `celadon` | `celadon-ink` `#4c6d59` | `celadon` `#8cc5a3` |
+| `muted` | `muted-ink` `#848484` | `muted` `#999999` |
+| `seacaller` | `seacaller` `#4b8488` | `seacaller-lift` `#78a2a5` |
+| `toronto` | `toronto-deep` `#37497b` | `toronto-mid` `#7c91c4` |
+| `ube` | `ube-ink` `#5a5387` | `ube-lift` `#9e97d5` |
+
+<!-- /tidemark-identity-shown -->
+
+Words in one of the hues, such as the number a page cites a study by, take the step below instead, which holds the 4.5:1 WCAG asks of text.
+
+<!-- tidemark-identity-text -->
+
+| **Hue** | **Light** | **Dark** |
+|---|---|---|
+| `apricot` | `apricot-deep` `#8a4e3f` | `apricot` `#e8876f` |
+| `cashmere` | `cashmere-deep` `#5c4e40` | `cashmere` `#e3c3a3` |
+| `celadon` | `celadon-deep` `#364f40` | `celadon` `#8cc5a3` |
+| `ube` | `ube-ink` `#5a5387` | `ube-lift` `#9e97d5` |
+
+<!-- /tidemark-identity-text -->
+
+### The Series
+
+A chart colors its series in the order below, and it leaves out the two state colors so that no series reads as an alarm. Every chart is drawn on the near black, so each hue's contrast needs checking before a series goes on a light ground such as a slide's, since Cashmere on Cararra reads at only 1.48:1.
+
+<!-- tidemark-identity-series -->
+
+1. Toronto `toronto` `#5069ad`
+2. Cashmere `cashmere` `#e3c3a3`
+3. Celadon `celadon` `#8cc5a3`
+4. Ube `ube` `#8a80cb`
+5. Chambray `chambray` `#7db3e0`
+6. Seacaller `seacaller` `#4b8488`
+
+<!-- /tidemark-identity-series -->
+
+## The Typefaces
+
+The site and the charts set the same faces. The site loads each one through its [Fontsource](https://fontsource.org/) package, whereas a chart draws in the Regular file `tidemark` ships under `src/tidemark/figures/fonts/`, beside the SIL Open Font License each face is published under.
+
+| **Face** | **Sets** | **Site Package** |
+|---|---|---|
+| [Young Serif](https://fonts.google.com/specimen/Young+Serif) | *Display text, titles, and the wordmark* | [`@fontsource/young-serif`](https://fontsource.org/fonts/young-serif) |
+| [Literata](https://fonts.google.com/specimen/Literata) | *Body text, and a chart's axis labels and legend* | [`@fontsource-variable/literata`](https://fontsource.org/fonts/literata) |
+| [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | *Code, and a chart's tick values* | [`@fontsource-variable/jetbrains-mono`](https://fontsource.org/fonts/jetbrains-mono) |
+
+## The Marks
+
+Every mark is drawn as outlined paths rather than as text, so each one renders the same whether or not a reader's machine holds Young Serif. The name renders from `title.svg` for the same reason, since text set in the face would show the face's own m where the monogram belongs.
+
+<!-- tidemark-identity-emblems -->
+
+| **Mark** | **Carries** | **Appears On** | **Colors** |
+|---|---|---|---|
+| `docs/assets/logo.svg` | The monogram alone | *The navigation bar of every page, where it stands for the site's name* | `toronto` `#5069ad` |
+| `docs/assets/title.svg` | The name, with the monogram standing in for its m | *The front page, the README, and the benchmark disk the team is stamped on* | `toronto` `#5069ad`, `toronto-haze` `#8792ac` |
+| `docs/public/favicon.svg` | The monogram centered in a square | *The browser tab* | `toronto` `#5069ad` |
+
+<!-- /tidemark-identity-emblems -->
+
+### Building the Title
+
+The title sets the word *Tidemark* in Young Serif and puts the monogram, the lowercase serif m whose three arches end in wave crests, in place of the face's own m, with the measurements below given at a type size of 200 units:
+
+- The monogram is drawn in Toronto and scaled to the height of the face's m, which is 106 units, while the other letters take Toronto Haze.
+- A stem span is the run of columns whose ink covers at least half a glyph's height, and the face's m spans 165.2 units, starting 21.8 units past the e and ending 20.5 units before the a.
+- The monogram's stems span 146 units at that height and stand where the face sets its own, 21.8 units past the e, so the letters after it move 18.8 units left to sit 20.5 units past its last stem. Its entry wedge and its left tail reach 42 units further left, beneath the e.
+- The monogram splits at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e and the right crest crosses the bowl of the a.
+- The word sits inside a margin of 24 units on every side, which makes the file 1023 by 211 units.
+
+The logo draws the same monogram 96 units tall inside the same margin, and the favicon centers it in a square whose side is the monogram's longer side plus that margin on each edge.

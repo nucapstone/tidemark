@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { markdownRules } from '../../lib/markdown/rules.ts'
+import { SWATCH_MARK }   from '../../lib/markdown/swatch.ts'
 import { PLATE_MARK }    from '../../lib/shared/paint.ts'
 import * as markup       from '../common/markup.ts'
 import { markdownOf }    from '../common/pages.ts'
@@ -24,6 +25,12 @@ describe('the rules the site adds, against a page the site ships', () => {
       expect(markup.elementsIn(`<img src="${source}">`).filter(markup.figured)).toHaveLength(1)
     }
   )
+
+  it('sets a swatch beside every hex the identity page writes, each one a color of the palette', () => {
+    const page = site.render(markdownOf('reference/identity.md'), { relativePath: 'reference/identity.md' })
+    expect(page.match(/<code>#[0-9a-f]{6}<\/code>/gu)).toBeNull()
+    expect(page).toContain(`<code class="${SWATCH_MARK}"`)
+  })
 
   // The committed file paints itself by the desktop's scheme rather than by the theme's class.
   it('leaves the drawing to the sheet the site serves rather than giving it rules of its own', () => {

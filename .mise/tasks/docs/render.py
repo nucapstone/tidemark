@@ -16,13 +16,14 @@ that no other record extends, the checks `mise doctor project`
 runs from the `[doctor.checks]` tables of `.mise/config.toml`, the
 label table `.github/CONTRIBUTING.md` carries from the registry at
 `.github/labels.toml`, every `tidemark` subcommand from the docstring each
-one carries, and every `mise` task from the frontmatter each one declares.
-The files written whole are the palette from `Palette.shipped()`, the
-stylesheet both coverage reports take from that same palette, at the path
-coverage.py's own configuration names for it, the gauge positions from
-the catalog, the analysis graph the site draws from `Graph.shape`, and
-the fields of those same service records, which the front page sets out as
-a thumbnail.
+one carries, every `mise` task from the frontmatter each one declares, and
+the identity page's tables of the colors, the roles, the series, and the
+marks from `Palette.shipped()`. The files written whole are the palette from
+`Palette.shipped()`, the stylesheet both coverage reports take from that
+same palette, at the path coverage.py's own configuration names for it, the
+gauge positions from the catalog, the analysis graph the site draws from
+`Graph.shape`, and the fields of those same service records, which the front
+page sets out as a thumbnail.
 """
 
 from collections.abc import Callable, Iterable, Sequence
@@ -37,7 +38,7 @@ from json            import dumps as to_json, loads as from_json
 from operator        import itemgetter
 from pathlib         import Path
 from polars          import col, when
-from pydantic        import BaseModel
+from pydantic        import BaseModel, Field
 from re              import MULTILINE, findall, sub
 from subprocess      import check_output
 from tomllib         import loads as from_toml
@@ -47,7 +48,7 @@ from tidemark.cli              import app as command_line
 from tidemark.gauges           import schemas
 from tidemark.gauges.catalog   import Catalog
 from tidemark.gauges.frames    import StationSchema
-from tidemark.identity.schemas import Mix, Pair, Palette
+from tidemark.identity.schemas import Color, Mix, Pair, Palette, Roles
 from tidemark.pipeline.graph   import Graph, summary_of
 
 app = App(
@@ -212,6 +213,167 @@ class Document(Region):
         return self.rendered()
 
 
+class Identity(BaseModel, extra="forbid", frozen=True):
+    """
+    The identity page, whose tables each read one part of the palette,
+    handed out as one region apiece so the page's prose sits between them.
+    """
+
+    page    : Path
+    palette : Palette = Field(default_factory=Palette.shipped)
+
+    def declared(self, colors: dict[str, Color]) -> str:
+        """
+        Renders one table of declared colors, each row naming the color's
+        token, its hex, its name, and what it is for.
+
+        Args:
+            colors: The colors the table holds, under the name each is filed
+                    by.
+
+        Returns:
+            That table.
+        """
+        return table(
+            headers = ["Token", "Hex", "Name", "Purpose"],
+            rows    = [
+                [
+                    f"`{key}`",
+                    f"`{color.hex}`",
+                    self.palette.names[key],
+                    f"*{color.purpose}*"
+                ]
+                for key, color in colors.items()
+            ]
+        )
+
+    def emblems(self) -> str:
+        """
+        Renders the table of marks, each row naming the file, what it draws,
+        where it appears, and the colors its fills take.
+        """
+        return table(
+            headers = ["Mark", "Carries", "Appears On", "Colors"],
+            rows    = [
+                [
+                    f"`{path}`",
+                    emblem.carries,
+                    f"*{emblem.surface}*",
+                    ", ".join(map(self.shade, emblem.colors))
+                ]
+                for path, emblem in self.palette.emblems.items()
+            ]
+        )
+
+    def paired(self, role: Mix | Pair) -> list[str]:
+        """
+        Writes the color `role` takes under the light and then the dark
+        scheme, a mix as its color beside the share each scheme lays over
+        the ground.
+
+        Returns:
+            The light cell and the dark cell.
+        """
+        if isinstance(role, Mix):
+            return [f"{self.shade(role.color)} at {share}%" for share in (
+                role.light, role.dark
+            )]
+        return [self.shade(role.light), self.shade(role.dark)]
+
+    def ramps(self) -> str:
+        """
+        Renders the table of ramp steps, each row naming the step's token,
+        its hex, and the CSS that derives it from its color.
+        """
+        return table(
+            headers = ["Token", "Hex", "Mix"],
+            rows    = [
+                [f"`{token}`", f"`{self.palette.colors[token]}`", f"`{mix}`"]
+                for token, mix in self.palette.mixes.items()
+            ]
+        )
+
+    def regions(self) -> list[Region]:
+        """
+        Builds one region per table the page carries.
+
+        Returns:
+            Those regions, each rendering its own table.
+        """
+        tables = {
+            "emblems"  : self.emblems,
+            "hues"     : partial(
+                self.declared,
+                self.palette.hues | self.palette.labels
+            ),
+            "neutrals" : partial(self.declared, self.palette.neutrals),
+            "ramps"    : self.ramps,
+            "roles"    : self.roles,
+            "series"   : self.series,
+            "shown"    : partial(self.steps, self.palette.roles.shown),
+            "text"     : partial(self.steps, self.palette.roles.text)
+        }
+        return [
+            Region(name=f"identity-{name}", page=self.page, rendered=rendered)
+            for name, rendered in tables.items()
+        ]
+
+    def roles(self) -> str:
+        """
+        Renders the table of roles, each row naming the role, what it
+        colors, and the color it takes under the light and the dark scheme,
+        with the rule written as the share of its color each scheme lays
+        over the ground.
+        """
+        return table(
+            headers = ["Role", "Meaning", "Light", "Dark"],
+            rows    = [
+                [
+                    f"`{name}`",
+                    f"*{cell(Roles.model_fields[name].description)}*",
+                    *self.paired(role)
+                ]
+                for name, role in self.palette.roles
+                if isinstance(role, Mix | Pair)
+            ]
+        )
+
+    def series(self) -> str:
+        """
+        Renders the order a chart takes its series colors in, as a numbered
+        list naming each hue beside its token and its hex.
+        """
+        return "\n".join(
+            f"{number}. {self.palette.names[name]} {self.shade(name)}"
+            for number, name in enumerate(self.palette.series, start=1)
+        )
+
+    def shade(self, name: str) -> str:
+        """
+        Writes one palette color as its token beside its hex, which the site
+        sets a swatch beside.
+        """
+        return f"`{name}` `{self.palette.colors[name]}`"
+
+    def steps(self, pairs: dict[str, Pair]) -> str:
+        """
+        Renders one table of the steps a set of hues takes, each row naming
+        the hue beside the step it takes under the light and the dark
+        scheme.
+
+        Args:
+            pairs: The step of each hue under each scheme, filed under the
+                   hue.
+
+        Returns:
+            That table.
+        """
+        return table(
+            headers = ["Hue", "Light", "Dark"],
+            rows    = [[f"`{hue}`", *self.paired(pair)] for hue, pair in pairs.items()]
+        )
+
+
 def as_json(value: object) -> str:
     """
     Returns `value` as the JSON a `Document` holds, indented, sorted by
@@ -243,33 +405,6 @@ def checks() -> str:
             for name, check in config["doctor"]["checks"].items()
         ]
     )
-
-
-def commands() -> str:
-    """
-    Returns the reference cyclopts renders for the package's own app and
-    each subcommand beneath it, one heading level below the heading the
-    region sits under, without the table of contents that heading stands in
-    for, and with each heading's invocation in backticks the way the task
-    reference writes a task's own name.
-
-    cyclopts decides whether to render an app's own usage block from how
-    deep `app_stack` is, so a render asked for while a subcommand runs
-    describes that app as a subcommand and drops the block, whereas reading
-    from the root frame alone renders one text either way.
-    """
-    running = command_line.app_stack.stack
-    command_line.app_stack.stack = running[:1]
-    try:
-        rendered = generate_markdown_docs(
-            command_line,
-            generate_toc  = False,
-            heading_level = 3
-        ).strip()
-    finally:
-        command_line.app_stack.stack = running
-
-    return sub(r"^(#+) (.+)$", r"\1 `\2`", rendered, flags=MULTILINE)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -353,6 +488,33 @@ class Tasks:
                 if task["name"].startswith(f"{group}:")
             ]
         )
+
+
+def commands() -> str:
+    """
+    Returns the reference cyclopts renders for the package's own app and
+    each subcommand beneath it, one heading level below the heading the
+    region sits under, without the table of contents that heading stands in
+    for, and with each heading's invocation in backticks the way the task
+    reference writes a task's own name.
+
+    cyclopts decides whether to render an app's own usage block from how
+    deep `app_stack` is, so a render asked for while a subcommand runs
+    describes that app as a subcommand and drops the block, whereas reading
+    from the root frame alone renders one text either way.
+    """
+    running = command_line.app_stack.stack
+    command_line.app_stack.stack = running[:1]
+    try:
+        rendered = generate_markdown_docs(
+            command_line,
+            generate_toc  = False,
+            heading_level = 3
+        ).strip()
+    finally:
+        command_line.app_stack.stack = running
+
+    return sub(r"^(#+) (.+)$", r"\1 `\2`", rendered, flags=MULTILINE)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -878,6 +1040,7 @@ def regions() -> list[Region]:
             page     = Path("docs/pages/sources/stations.md"),
             rendered = stations
         ),
+        *Identity(page=Path("docs/pages/reference/identity.md")).regions(),
         *Tasks(page=Path("docs/pages/reference/tasks.md")).regions()
     ]
 

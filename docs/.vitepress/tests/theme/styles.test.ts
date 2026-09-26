@@ -2,6 +2,7 @@ import fs from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
+import * as swatch          from '../../lib/markdown/swatch.ts'
 import { measurementChain } from '../../lib/shared/drawings.ts'
 import * as paint           from '../../lib/shared/paint.ts'
 import { CHART }            from '../../lib/shared/schemas.ts'
@@ -65,6 +66,12 @@ describe('the stylesheets the theme serves', () => {
 
   it('sets a card’s coordinates on the card surface rather than on the name band', () => {
     expect(sheet.declaredFor(SHEETS, 'tm-station-coords').background?.reads).toContain('--vp-c-bg-elv')
+  })
+})
+
+describe('the swatch a hex the palette holds opens on', () => {
+  it('paints the swatch from the color the swatch rule sets on its code span', () => {
+    expect(sheet.declaredFor(SHEETS, swatch.SWATCH_MARK).background?.reads).toStrictEqual([swatch.SWATCH_COLOR])
   })
 })
 

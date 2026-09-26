@@ -25,9 +25,11 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
     directory trusted for mise, and enters it.
     """
     for name in (
-        ".github", ".mise/config.toml", ".mise/mise.lock", ".mise/tasks",
-        "CITATION.cff", "LICENSE.md", "docs/.vitepress/lib/shared/paint.ts",
-        "docs/.vitepress/lib/shared/schemas.ts", "docs/package.json", "pyproject.toml"
+        ".github", ".mise/config.toml", ".mise/mise.lock",
+        ".mise/tasks", "CITATION.cff", "LICENSE.md",
+        "docs/.vitepress/lib/shared/paint.ts", "docs/.vitepress/lib/shared/schemas.ts",
+        "docs/assets", "docs/package.json",
+        "docs/public/favicon.svg", "pyproject.toml"
     ):
         (tmp_path / name).parent.mkdir(exist_ok=True, parents=True)
         (pytestconfig.rootpath / name).copy(tmp_path / name, preserve_metadata=True)
@@ -118,6 +120,54 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             'color       = "e8c840"',
             "label colors shared by more than one label",
             id = "labels-color-shared"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r'color       = "c08597"',
+            'color       = "c08598"',
+            "label colors the palette lacks: #c08598",
+            id = "labels-color-off-palette"
+        ),
+        param(
+            "labels",
+            ".github/labels.toml",
+            r'color       = "e6e6ff"',
+            'color       = "535353"',
+            "hues the palette keeps for a label that no label wears: titan-white",
+            id = "labels-hue-unworn"
+        ),
+        param(
+            "emblems",
+            "docs/assets/title.svg",
+            r"#8792ac",
+            "#7c91c4",
+            "set #5069ad and #7c91c4 where the palette names #5069ad and #8792ac",
+            id = "emblems-fill-drifted"
+        ),
+        param(
+            "emblems",
+            "docs/public/favicon.svg",
+            r"#5069ad",
+            "#5069adcc",
+            "the mark's fills set #5069adcc",
+            id = "emblems-fill-with-alpha"
+        ),
+        param(
+            "emblems",
+            "docs/public/favicon.svg",
+            r"#5069ad",
+            "#5069AD",
+            "the mark's fills set #5069AD",
+            id = "emblems-fill-in-capitals"
+        ),
+        param(
+            "parity",
+            ".github/README.md",
+            r"Docs-5069ad",
+            "Docs-7c91c4",
+            "docs badge color",
+            id = "parity-badge-color"
         ),
         param(
             "parity",
@@ -515,38 +565,29 @@ def test_drift_fails_its_check(
     assert message in "\n".join(getattr(audit, check)())
 
 
-def test_gate_audits_a_yaml_workflow(audit: ModuleType, tree: Path):
+def test_emblems_names_a_drawing_the_palette_declares_no_mark_for(
+    audit : ModuleType,
+    tree  : Path
+):
     """
-    Asserts that the audit reads a workflow whose file ends in `.yaml`,
-    since GitHub runs a workflow file with either extension.
+    Asserts that a drawing at the top of `docs/public/` no mark describes is
+    reported, since its fills would otherwise go unread.
     """
-    source = tree / ".github/workflows/pages.yml"
-    source.with_suffix(".yaml").write_text(
-        source.read_text(encoding="utf-8").replace("\n  gate:\n", "\n  landing:\n"),
-        encoding = "utf-8"
+    (tree / "docs/public/wordmark.svg").write_text("<svg/>", encoding="utf-8")
+
+    assert "declares no mark for: docs/public/wordmark.svg" in "\n".join(
+        audit.emblems()
     )
-    source.unlink()
-
-    assert "ends on no gate job" in "\n".join(audit.gate())
 
 
-def test_labels_reports_every_malformed_row(audit: ModuleType, tree: Path):
+def test_emblems_names_a_mark_no_file_holds(audit: ModuleType, tree: Path):
     """
-    Asserts that one run of the label check names every row that fails the
-    parse, so a second malformed color is not hidden behind the first.
+    Asserts that a mark the palette declares whose file is gone is reported
+    rather than passed over.
     """
-    catalog = tree / ".github/labels.toml"
-    catalog.write_text(
-        (
-            catalog.read_text(encoding="utf-8")
-                   .replace('"e8c840"', '"orange"')
-                   .replace('"e8876f"', '"E8876F"')
-        ),
-        encoding = "utf-8"
-    )
-    assert "\n".join(audit.labels()).count(
-        "color: String should match pattern"
-    ) == 2
+    (tree / "docs/public/favicon.svg").unlink()
+
+    assert "declares a mark no file holds" in "\n".join(audit.emblems())
 
 
 @mark.parametrize(
@@ -588,6 +629,48 @@ def test_drifted_reports_a_broken_page_apart_from_a_stale_one(
     region = render.Region(name="stations", page=written, rendered=lambda: "fresh")
 
     assert "\n".join(audit.drifted([region])).startswith(reported.format(page=written))
+
+
+def test_emblems_passes_the_repository_marks(audit: ModuleType, tree: Path):
+    """
+    Asserts that the marks the repository carries set exactly the colors the
+    palette names for each, the badge glyphs beneath `docs/assets/` aside.
+    """
+    assert list(audit.emblems()) == []
+
+
+def test_gate_audits_a_yaml_workflow(audit: ModuleType, tree: Path):
+    """
+    Asserts that the audit reads a workflow whose file ends in `.yaml`,
+    since GitHub runs a workflow file with either extension.
+    """
+    source = tree / ".github/workflows/pages.yml"
+    source.with_suffix(".yaml").write_text(
+        source.read_text(encoding="utf-8").replace("\n  gate:\n", "\n  landing:\n"),
+        encoding = "utf-8"
+    )
+    source.unlink()
+
+    assert "ends on no gate job" in "\n".join(audit.gate())
+
+
+def test_labels_reports_every_malformed_row(audit: ModuleType, tree: Path):
+    """
+    Asserts that one run of the label check names every row that fails the
+    parse, so a second malformed color is not hidden behind the first.
+    """
+    catalog = tree / ".github/labels.toml"
+    catalog.write_text(
+        (
+            catalog.read_text(encoding="utf-8")
+                   .replace('"e8c840"', '"orange"')
+                   .replace('"e8876f"', '"E8876F"')
+        ),
+        encoding = "utf-8"
+    )
+    assert "\n".join(audit.labels()).count(
+        "color: String should match pattern"
+    ) == 2
 
 
 def test_locked_passes_the_repository_lockfile(audit: ModuleType, tree: Path):

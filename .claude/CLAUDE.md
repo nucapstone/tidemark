@@ -396,8 +396,9 @@ Each worktree is the repository:
 │   │   ├── methods/              A section, an index.md overview beside graph.md, how the analysis
 │   │   │                         is computed and why each part of it is built that way
 │   │   ├── reference/            A section of lookup tables, an index.md overview beside
-│   │   │                         commands.md, records.md, and tasks.md, every subcommand,
-│   │   │                         every service response, and every task
+│   │   │                         commands.md, identity.md, records.md, and tasks.md, every
+│   │   │                         subcommand, every color and mark, every service response,
+│   │   │                         and every task
 │   │   ├── reproduce/            A section, an index.md overview beside clone.md, the path from a
 │   │   │                         clone to a machine ready to fetch
 │   │   └── figures/              The committed drawings the pages embed, each written by mise
@@ -459,7 +460,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 
 | **Alias** | **Task** | **What It Does** |
 |---|---|---|
-| `mise audit` | `repo:audit` | Pin parity, the label registry, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task invokes, locked against `uv.lock` or read from a script's inline metadata |
+| `mise audit` | `repo:audit` | Pin parity, the label registry and its colors, the marks' fills, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task invokes, locked against `uv.lock` or read from a script's inline metadata |
 | `mise bump` | `repo:bump` | Moves `[project].version` to the next minor release and writes the same version into `uv.lock` and `CITATION.cff`, giving the citation the due date of the open milestone named for that release (*`0.3` for `0.3.0`*) as the date it ships, and changes no file where that milestone is missing or has no due date |
 | `mise check` | `py:check` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
 | `mise ci` | `repo:ci` | Every check a pull request runs, depending on `lock:check`, `py:check`, `py:coverage`, `repo:audit`, and the site's `site:build`, `site:coverage`, `site:cruft`, `site:links`, `site:lint`, `site:served`, and `site:typecheck` |
@@ -475,7 +476,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:gauges` | `tidemark fetch gauges`, which fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/` over the days the task names, one directory per gauge and span, where naming gauges after `--` fetches those alone |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
-| `mise render` | `docs:render` | Rewrites each block a page renders from one of the repository's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, every `tidemark` subcommand, and every `mise` task, beside the files it writes whole because their format carries no comment to hold a pair, and under `-- --check` writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
+| `mise render` | `docs:render` | Rewrites each block a page renders from one of the repository's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, and marks, beside the files it writes whole because their format carries no comment to hold a pair, and under `-- --check` writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which renders `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
 | | `site:coverage` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, and writing the HTML report and the JSON summary under `.cache/coverage/site` whether or not a test failed |
 | `mise cruft` | `site:cruft` | knip over the site, reporting an unused file, export, or dependency and an import cycle, where `docs/.vitepress/knip.ts` names the tools a site task runs from `node_modules/.bin` that no file imports |

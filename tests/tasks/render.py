@@ -34,6 +34,18 @@ def contrast(first: tuple[float, ...], second: tuple[float, ...]) -> float:
     return (lighter + 0.05) / (darker + 0.05)
 
 
+def identity(*, name: str, render: ModuleType) -> list[str]:
+    """
+    Reads the lines the render task writes into the identity page's region
+    named `name`.
+
+    Args:
+        name   : The region's name after its `identity-` prefix.
+        render : The render task, loaded as a module.
+    """
+    return named(name=f"identity-{name}", render=render).rendered().splitlines()
+
+
 def luminance(color: tuple[float, ...]) -> float:
     """
     Measures the relative luminance WCAG 2.2 defines for an sRGB color whose
@@ -57,6 +69,14 @@ def named(*, name: str, render: ModuleType) -> object:
         render : The render task, loaded as a module.
     """
     return next(region for region in render.regions() if region.name == name)
+
+
+@fixture
+def palette() -> Palette:
+    """
+    Builds the palette every identity table is written from.
+    """
+    return Palette.shipped()
 
 
 @fixture
@@ -493,25 +513,18 @@ def test_the_graph_region_writes_the_steps_the_package_declares(
     assert all(read in declared for step in written for read in step["reads"])
 
 
-def test_the_label_table_names_every_label_in_the_order_declared(
-    monkeypatch  : MonkeyPatch,
-    pytestconfig : Config,
-    render       : ModuleType
+def test_the_identity_page_carries_every_region_the_task_writes_for_it(
+    render: ModuleType
 ):
     """
-    Asserts the label table carries one row per label the registry at
-    `.github/labels.toml` declares, in the order declared, so a label added
-    there reaches `.github/CONTRIBUTING.md` without a second edit.
+    Asserts every identity region sits on the one page in the Reference
+    section, so each table stands beside the prose that explains it.
     """
-    monkeypatch.chdir(pytestconfig.rootpath)
-    registry             = pytestconfig.rootpath / ".github/labels.toml"
-    declared             = from_toml(registry.read_text(encoding="utf-8"))["labels"]
-    header, ruled, *rows = render.labels().splitlines()
-
-    assert (header, ruled) == ("| **Label** | **Covers** |", "|---|---|")
-    assert rows == [
-        f"| `{label['name']}` | {label['description']} |" for label in declared
-    ]
+    assert {
+        region.page for region in render.regions() if region.name.startswith(
+            "identity-"
+        )
+    } == {Path("docs/pages/reference/identity.md")}
 
 
 @mark.parametrize(
@@ -622,6 +635,68 @@ def test_every_general_page_links_down_to_the_reference(
     assert [link for link in links if link not in text] == []
 
 
+def test_the_label_table_names_every_label_in_the_order_declared(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    render       : ModuleType
+):
+    """
+    Asserts the label table carries one row per label the registry at
+    `.github/labels.toml` declares, in the order declared, so a label added
+    there reaches `.github/CONTRIBUTING.md` without a second edit.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+    registry             = pytestconfig.rootpath / ".github/labels.toml"
+    declared             = from_toml(registry.read_text(encoding="utf-8"))["labels"]
+    header, ruled, *rows = render.labels().splitlines()
+
+    assert (header, ruled) == ("| **Label** | **Covers** |", "|---|---|")
+    assert rows == [
+        f"| `{label['name']}` | {label['description']} |" for label in declared
+    ]
+
+
+@mark.parametrize(
+    "name, fields",
+    [
+        param("hues", ["hues", "labels"], id="hues"),
+        param("neutrals", ["neutrals"], id="neutrals")
+    ]
+)
+def test_each_color_table_names_its_colors_beside_their_purpose(
+    fields  : list[str],
+    name    : str,
+    palette : Palette,
+    render  : ModuleType
+):
+    """
+    Asserts a table of declared colors holds one row per color in the order
+    the palette declares them, each giving its token, its hex, its name, and
+    its purpose, so a reader copies the hex the palette holds.
+    """
+    header, _, *rows = identity(name=name, render=render)
+
+    assert header == "| **Token** | **Hex** | **Name** | **Purpose** |"
+    assert rows == [
+        f"| `{key}` | `{palette.colors[key]}` | {palette.names[key]} | "
+        f"*{palette.declared[key].purpose}* |"
+        for field in fields
+        for key in getattr(palette, field)
+    ]
+
+
+def test_the_marks_table_names_each_mark_beside_the_colors_it_sets(render: ModuleType):
+    """
+    Asserts the marks table gives each mark's file, what it draws, and each
+    color its fills take as the token beside the hex, which the title's
+    letters read from as Toronto Haze.
+    """
+    rendered = named(name="identity-emblems", render=render).rendered()
+
+    assert "| `docs/assets/title.svg` | The name, with the monogram" in rendered
+    assert "`toronto` `#5069ad`, `toronto-haze` `#8792ac` |" in rendered
+
+
 def test_the_palette_file_carries_every_color_the_record_declares(render: ModuleType):
     """
     Asserts the file the site imports holds the declared palette in full,
@@ -632,10 +707,27 @@ def test_the_palette_file_carries_every_color_the_record_declares(render: Module
 
     assert written == Palette.shipped().model_dump()
     assert written["ramps"]["toronto"]["deep"] == {
+        "chroma" : 1,
         "hex"    : "#37497b",
         "share"  : 22,
         "toward" : "black"
     }
+
+
+def test_the_ramp_table_writes_each_step_beside_the_css_deriving_it(
+    palette : Palette,
+    render  : ModuleType
+):
+    """
+    Asserts the ramp table carries one row per step, each with its hex
+    beside the expression that derives it from its color.
+    """
+    _, _, *rows = identity(name="ramps", render=render)
+
+    assert rows == [
+        f"| `{step}` | `{palette.colors[step]}` | `{mix}` |"
+        for step, mix in palette.mixes.items()
+    ]
 
 
 def test_the_regions_carry_the_files_the_site_reads(render: ModuleType):
@@ -648,6 +740,55 @@ def test_the_regions_carry_the_files_the_site_reads(render: ModuleType):
 
     assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
     assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
+
+
+def test_the_roles_table_writes_each_role_under_each_scheme(render: ModuleType):
+    """
+    Asserts the roles table names each role that holds one color per scheme
+    beside its meaning and its color under the light and the dark scheme,
+    with the rule written as the share of its color each scheme lays down.
+    """
+    rows = identity(name="roles", render=render)
+
+    assert [row for row in rows if row.startswith("| `link` |")] == [
+        "| `link` | *A link at rest* | `toronto` `#5069ad` | "
+        "`toronto-mid` `#7c91c4` |"
+    ]
+    assert rows[-2].endswith("| `muted` `#999999` at 40% | `muted` `#999999` at 30% |")
+    assert [row for row in rows if "celadon-shown" in row] == []
+
+
+def test_the_series_list_numbers_each_hue_in_the_order_a_chart_takes_it(
+    palette : Palette,
+    render  : ModuleType
+):
+    """
+    Asserts the series list numbers each hue from one in the order the
+    palette gives a chart, naming it beside its token and its hex.
+    """
+    assert identity(name="series", render=render) == [
+        f"{number}. {palette.names[hue]} `{hue}` `{palette.colors[hue]}`"
+        for number, hue in enumerate(palette.series, start=1)
+    ]
+
+
+@mark.parametrize("name", ["shown", "text"])
+def test_each_step_table_names_every_hue_under_both_schemes(
+    name    : str,
+    palette : Palette,
+    render  : ModuleType
+):
+    """
+    Asserts a step table carries one row per hue its roles name, each giving
+    the step the hue takes on the light and then the dark ground.
+    """
+    _, _, *rows = identity(name=name, render=render)
+
+    assert rows == [
+        f"| `{hue}` | `{pair.light}` `{palette.colors[pair.light]}` | "
+        f"`{pair.dark}` `{palette.colors[pair.dark]}` |"
+        for hue, pair in getattr(palette.roles, name).items()
+    ]
 
 
 def test_the_station_table_names_every_column_with_its_prose(render: ModuleType):

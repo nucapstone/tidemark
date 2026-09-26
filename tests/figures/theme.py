@@ -7,7 +7,9 @@ set.
 """
 
 from copy                import copy
+from dataclasses         import asdict
 from importlib.resources import files
+from json                import loads as from_json
 from matplotlib          import rcParamsDefault, rc_context
 from matplotlib.axes     import Axes
 from matplotlib.colors   import is_color_like, to_rgba
@@ -15,10 +17,10 @@ from matplotlib.font_manager  import FontProperties, findfont, fontManager, ttfF
 from matplotlib.ft2font       import FT2Font
 from matplotlib.layout_engine import ConstrainedLayoutEngine
 from pathlib import Path
-from pytest  import MonkeyPatch, mark
+from pytest  import Config, MonkeyPatch, mark
 
 from tidemark.figures.theme    import Chrome, Faces, Theme
-from tidemark.identity.schemas import Palette
+from tidemark.identity.schemas import Color, Palette
 
 
 @mark.parametrize(
@@ -31,7 +33,7 @@ def test_a_chart_stands_on_two_rails(axes: Axes, side: str, shown: bool):
     point wide in the muted gray, and drops the top and the right.
     """
     spine = axes.spines[side]
-    muted = to_rgba(Palette.shipped().neutrals["muted"])
+    muted = to_rgba(Palette.shipped().colors["muted"])
 
     assert spine.get_visible() is shown
     assert (spine.get_linewidth(), spine.get_edgecolor()) == (1, muted)
@@ -45,7 +47,7 @@ def test_a_chart_carries_a_dotted_grid_in_the_grid_gray(axes: Axes):
 
     assert (grid.get_visible(), grid.get_linestyle(), grid.get_color()) == (
         True, ":",
-        Palette.shipped().neutrals["grid"]
+        Palette.shipped().colors["grid"]
     )
 
 
@@ -73,7 +75,7 @@ def test_a_figure_is_one_plate_wide_on_the_dark_ground(axes: Axes):
     figure = axes.get_figure()
 
     assert list(figure.get_size_inches() * 72) == [960, 540]
-    assert figure.get_facecolor() == to_rgba(Palette.shipped().neutrals["dark"])
+    assert figure.get_facecolor() == to_rgba(Palette.shipped().colors["dark"])
     assert isinstance(figure.get_layout_engine(), ConstrainedLayoutEngine)
 
 
@@ -123,7 +125,7 @@ def test_each_axis_carries_the_ladder_of_ticks(axes: Axes, axis: str):
         minor.tick1line.get_markeredgewidth()
     ) == (1, 0.75)
     assert (major.tick1line.get_color(), major.label1.get_color()) == (
-        palette.hues["cashmere"],
+        palette.colors["cashmere"],
         palette.scheme("dark")["quiet"]
     )
 
@@ -204,6 +206,29 @@ def test_no_default_the_theme_leaves_draws_in_black():
     ] == []
 
 
+def test_the_identity_page_names_each_face_the_site_and_the_charts_set(
+    pytestconfig: Config
+):
+    """
+    Asserts the identity page names each family the chart theme sets and
+    each Fontsource package the site loads its faces through, so a face
+    swapped in either place fails here rather than leaving the page's table
+    naming the old one.
+    """
+    root     = pytestconfig.rootpath
+    page     = (root / "docs/pages/reference/identity.md").read_text(encoding="utf-8")
+    manifest = from_json((root / "docs/package.json").read_text(encoding="utf-8"))
+    loaded   = [name for name in manifest["devDependencies"] if name.startswith(
+        "@fontsource"
+    )]
+
+    assert loaded
+    assert [name for name in [
+        *asdict(Faces()).values(),
+        *loaded
+    ] if name not in page] == []
+
+
 def test_the_theme_reads_each_color_from_the_palette_it_is_given():
     """
     Asserts a palette whose dark ground differs moves the chart's ground
@@ -211,7 +236,9 @@ def test_the_theme_reads_each_color_from_the_palette_it_is_given():
     """
     shipped = Palette.shipped()
     palette = shipped.model_copy(
-        update = {"neutrals": shipped.neutrals | {"dark": "#000000"}}
+        update = {
+            "neutrals": shipped.neutrals | {"dark": Color(hex="#000000", purpose="")}
+        }
     )
 
     assert Theme(palette=palette).params["axes.facecolor"] == "#000000"

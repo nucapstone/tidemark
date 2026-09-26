@@ -6,14 +6,16 @@ Audits repository invariants no other gate covers, as the `repo:audit` task
 the `🦈 Audit` row runs, exiting nonzero if any of them fails.
 
     parity     Every cross-config pin and shared declaration agrees across
-               its homes, the citation file and `LICENSE.md` included, and
-               the hatchling build requirement is an exact pin.
+               its homes, the citation file, `LICENSE.md`, and the color of
+               each README badge included, and the hatchling build
+               requirement is an exact pin.
     labels     Every label the release-notes categories name exists in the
                registry, every registry label sits in exactly one category,
                the file declares nothing but its rows, a row carries a
                name, a description, and a color of six lowercase hex
-               digits and no other key, and no two labels share a name or
-               a color.
+               digits and no other key, no two labels share a name or a
+               color, every color is one the palette holds, and every hue
+               the palette keeps for a label alone is one a label wears.
     gate       Every workflow ends on a gate job that waits for every other
                job in it, and each gate job's name is the status check the
                main-branch ruleset requires.
@@ -25,6 +27,10 @@ the `🦈 Audit` row runs, exiting nonzero if any of them fails.
                checksum for each platform the lockfile covers.
     manifests  No composite action manifest carries a YAML anchor, which
                the runner rejects before any step runs.
+    emblems    Every mark the palette declares is a file whose fills set
+               exactly the colors the palette names for it, and every
+               drawing in a folder a declared mark sits in is one the
+               palette declares.
     provisions No workflow passes the provisioning action an input its
                manifest does not declare, which GitHub only warns about, and
                the `🌊 Warm` push filter names every file a cache key is
@@ -71,8 +77,9 @@ from typing             import Annotated
 from urllib.parse       import urljoin
 from yaml               import AnchorToken, safe_load, scan
 
-from hooks.shell            import argv, captures, stripped
-from tidemark.figures.theme import Theme
+from hooks.shell               import argv, captures, stripped
+from tidemark.figures.theme    import Theme
+from tidemark.identity.schemas import Palette
 
 LOCKED = {"--frozen-lockfile", "--lockfile-only"}
 
@@ -108,6 +115,13 @@ class Label(BaseModel, extra="forbid"):
     color       : Hex
     description : str
     name        : str
+
+    @property
+    def hex(self) -> str:
+        """
+        Writes the label's color with the `#` a palette color opens on.
+        """
+        return f"#{self.color}"
 
 
 class Registry(BaseModel, extra="forbid"):
@@ -162,6 +176,49 @@ def drifted(regions: Iterable) -> Iterator[str]:
                 yield region.annotation
         except (OSError, ValueError) as error:
             yield annotation(file=region.page, message=str(error))
+
+
+def emblems() -> Iterator[str]:
+    """
+    Yields an annotation for every mark the palette declares whose file
+    is missing, or whose fills set a color other than the ones the palette
+    names for it, and for every drawing in a folder a declared mark sits in
+    that the palette declares no mark for.
+
+    A fill is read as every hex the file carries, whatever form it takes, so
+    a copy the palette no longer holds, a mark taking another color, and a
+    hex written with an alpha channel are each reported.
+    """
+    palette = Palette.shipped()
+
+    for path, declared in palette.fills.items():
+        if not Path(path).exists():
+            yield annotation(
+                file    = path,
+                message = "the palette declares a mark no file holds"
+            )
+            continue
+
+        carried = set(findall(r"#[0-9A-Fa-f]{3,8}\b", read(path)))
+        if carried != declared:
+            yield annotation(
+                file    = path,
+                message = f"the mark's fills set {serial(sorted(carried))} where the "
+                f"palette names {serial(sorted(declared))}"
+            )
+
+    yield from report(
+        findings = [
+            (
+                {
+                    str(path)
+                    for folder in {Path(path).parent for path in palette.emblems}
+                    for path in folder.glob("*.svg")
+                } - palette.emblems.keys(),
+                "drawings the palette declares no mark for"
+            )
+        ]
+    )
 
 
 def exact(pin: requirements.Requirement) -> bool:
@@ -270,6 +327,23 @@ def kits() -> Iterator[str]:
     )
 
 
+@cache
+def listed() -> dict[str, dict]:
+    """
+    Returns every task the repository declares, hidden ones included and
+    global ones left out, keyed by its name, each carrying the tasks it
+    depends on, the `run` an inline task declares, and the file a file task
+    lives in.
+    """
+    listing = run(
+        ["mise", "tasks", "ls", "--hidden", "--json", "--local"],
+        capture_output = True,
+        check          = True,
+        text           = True
+    )
+    return {task["name"]: task for task in from_json(listing.stdout)}
+
+
 def labels() -> Iterator[str]:
     """
     Yields an annotation for every drift between the label registry at
@@ -290,6 +364,11 @@ def labels() -> Iterator[str]:
     comparison below reads the registry that failed to build. The label
     table in `.github/CONTRIBUTING.md` is held to the registry by `renders`,
     which rewrites that table rather than comparing it.
+
+    A color is compared with the palette as the hex `Palette.colors` holds,
+    so a label keeps a palette color however the palette names it, while a
+    hue the palette keeps for a label alone is named where no label wears
+    it.
     """
     catalog = ".github/labels.toml"
 
@@ -303,6 +382,8 @@ def labels() -> Iterator[str]:
             )
         return
 
+    palette  = Palette.shipped()
+    worn     = {label.hex for label in registry}
     declared = {label.name for label in registry}
     named    = [
         label
@@ -327,26 +408,17 @@ def labels() -> Iterator[str]:
             (
                 set(duplicates_everseen(label.color for label in registry)),
                 "label colors shared by more than one label"
+            ),
+            (
+                worn.difference(palette.colors.values()),
+                "label colors the palette lacks"
+            ),
+            (
+                {name for name, hue in palette.labels.items() if hue.hex not in worn},
+                "hues the palette keeps for a label that no label wears"
             )
         ]
     )
-
-
-@cache
-def listed() -> dict[str, dict]:
-    """
-    Returns every task the repository declares, hidden ones included and
-    global ones left out, keyed by its name, each carrying the tasks it
-    depends on, the `run` an inline task declares, and the file a file task
-    lives in.
-    """
-    listing = run(
-        ["mise", "tasks", "ls", "--hidden", "--json", "--local"],
-        capture_output = True,
-        check          = True,
-        text           = True
-    )
-    return {task["name"]: task for task in from_json(listing.stdout)}
 
 
 def locked() -> Iterator[str]:
@@ -477,6 +549,11 @@ def parity() -> Iterator[str]:
 
     The runner image each job names is compared with the first job's across
     every workflow.
+
+    The color each README badge sets its pill in, for each glyph under
+    `docs/assets/badges/`, is compared with Toronto as `Palette.shipped()`
+    declares it, since shields.io takes that color as a hex the README
+    spells out.
     """
     manifest = from_toml(read("pyproject.toml"))
     settings = manifest["tool"]["uv"]
@@ -490,6 +567,7 @@ def parity() -> Iterator[str]:
     notice   = read("LICENSE.md")
     code     = project["license"].partition(" AND ")[0]
     script   = read(".mise/tasks/gha/summarize.py")
+    toronto  = Palette.shipped().colors["toronto"].removeprefix("#")
 
     pairs = [
         (
@@ -605,6 +683,20 @@ def parity() -> Iterator[str]:
             "pyproject.toml required-version ↔ .mise/config.toml uv",
             settings["required-version"],
             f"=={tools['uv']}"
+        ),
+        *(
+            (
+                f"{readme} {badge} badge color ↔ Palette toronto",
+                extract(
+                    message = f"{readme} carries no {badge} badge color",
+                    pattern = rf"{badge}\.svg[^\n]*?(?:-|color=)([0-9a-f]{{6}})\b",
+                    text    = landing
+                ),
+                toronto
+            )
+            for badge in sorted(
+                path.stem for path in Path("docs/assets/badges").glob("*.svg")
+            )
         ),
         *action_pins(),
         *runners(),
@@ -1013,7 +1105,7 @@ if __name__ == "__main__":
     errors = [
         error
         for check in (
-            parity, labels, gate, kits, locked, manifests,
+            parity, labels, gate, kits, locked, manifests, emblems,
             provisions, renders, rows, summaries, syncs, tasks
         )
         for error in check()

@@ -7,7 +7,7 @@ color is reachable by one name.
 from pydantic import ValidationError
 from pytest   import mark, param, raises
 
-from tidemark.identity.schemas import Palette, Roles, Step
+from tidemark.identity.schemas import Color, Emblem, Palette, Roles, Step
 
 SHIPPED = (
     Palette.shipped()
@@ -15,38 +15,75 @@ SHIPPED = (
 )
 
 
-def test_each_step_description_sits_on_its_own_field():
+def test_each_description_sits_on_its_own_field():
     """
     Asserts each description names the field it documents, because the
     formatter reorders a record's fields without moving the attribute
     docstrings beneath them, which would publish each description under
     another field's name.
     """
-    described = {name: field.description for name, field in Step.model_fields.items()}
-    roles     = {name: field.description for name, field in Roles.model_fields.items()}
+    described = {
+        record.__name__: {name: field.description for name, field in record.model_fields.items()}
+        for record in (Color, Emblem, Palette, Roles, Step)
+    }
 
-    assert "color of the step" in described["hex"]
-    assert "percentage" in described["share"]
-    assert "darkens" in described["toward"]
-    assert "deeper link" in roles["deep"]
-    assert "set back from the body" in roles["quiet"]
-    assert "as words" in roles["text"]
+    assert "color of the step" in described["Step"]["hex"]
+    assert "factor" in described["Step"]["chroma"]
+    assert "percentage" in described["Step"]["share"]
+    assert "darkens" in described["Step"]["toward"]
+    assert "every surface reads" in described["Color"]["hex"]
+    assert "files it under a token" in described["Color"]["name"]
+    assert "marks on the site" in described["Color"]["purpose"]
+    assert "draws" in described["Emblem"]["carries"]
+    assert "fills take" in described["Emblem"]["colors"]
+    assert "appears" in described["Emblem"]["surface"]
+    assert "state colors" in described["Palette"]["hues"]
+    assert "only a label wears" in described["Palette"]["labels"]
+    assert "path of its file" in described["Palette"]["emblems"]
+    assert "role it plays" in described["Palette"]["neutrals"]
+    assert "deeper link" in described["Roles"]["deep"]
+    assert "set back from the body" in described["Roles"]["quiet"]
+    assert "as words" in described["Roles"]["text"]
 
 
 @mark.parametrize(
     "edit, message",
     [
         param(
-            {"hues": {"toronto": "#5069AD"}},
+            {"hues": SHIPPED["hues"] | {"toronto": {"hex": "#5069AD", "purpose": ""}}},
             "String should match",
             id = "uppercase-hex"
         ),
         param(
-            {"hues": {"toronto": "5069ad"}},
+            {"hues": SHIPPED["hues"] | {"toronto": {"hex": "5069ad", "purpose": ""}}},
             "String should match",
             id = "hex-without-hash"
         ),
-        param({"ramps": {"indigo": {}}}, "no color is named indigo", id="unknown-base"),
+        param(
+            {"labels": {"toronto": {"hex": "#123456", "purpose": ""}}},
+            "more than one color takes the name toronto",
+            id = "label-hue-taking-a-hue-name"
+        ),
+        param(
+            {"labels": {"slate": {"hex": "#5069ad", "purpose": ""}}},
+            "more than one color takes the hex #5069ad",
+            id = "label-hue-taking-a-hue-hex"
+        ),
+        param(
+            {"emblems": {"docs/assets/logo.svg": {"carries": "", "surface": "", "colors": ["slate"]}}},
+            "no color is named slate",
+            id = "emblem-of-an-unknown-color"
+        ),
+        param(
+            {"ramps": {"toronto": {"mid": {"chroma": 0, "hex": "#7c91c4", "share": 27, "toward": "white"}}}},
+            "greater than 0",
+            id = "chroma-out-of-range"
+        ),
+        param(
+            {"ramps": SHIPPED["ramps"] | {"indigo": {}}},
+            "no color is named indigo",
+            id = "unknown-base"
+        ),
         param(
             {"ramps": {"toronto": {"mid": {"hex": "#7c91c4", "share": 100, "toward": "white"}}}},
             "less than 100",
@@ -78,12 +115,12 @@ def test_each_step_description_sits_on_its_own_field():
             id = "role-of-an-unknown-color"
         ),
         param(
-            {"hues": SHIPPED["hues"] | {"ink": "#123456"}},
+            {"hues": SHIPPED["hues"] | {"ink": {"hex": "#123456", "purpose": ""}}},
             "a color is already named ink",
             id = "color-taking-a-role-name"
         ),
         param(
-            {"neutrals": SHIPPED["neutrals"] | {"rule": "#123456"}},
+            {"neutrals": SHIPPED["neutrals"] | {"rule": {"hex": "#123456", "purpose": ""}}},
             "a color is already named rule",
             id = "color-taking-the-rule-name"
         ),
@@ -114,6 +151,54 @@ def test_a_malformed_palette_is_refused(edit: dict[str, object], message: str):
         Palette.model_validate(SHIPPED | edit)
 
 
+def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
+    """
+    Asserts each emblem's fills resolve to the hexes the palette holds for
+    the colors it names, the title's letters to Toronto Haze.
+    """
+    assert Palette.shipped().fills["docs/assets/title.svg"] == {"#5069ad", "#8792ac"}
+
+
+@mark.parametrize(
+    "key, name",
+    [
+        param("toronto", "Toronto", id="hue"),
+        param("titan-white", "Titan White", id="label-hue"),
+        param("ground", "Cararra", id="neutral")
+    ]
+)
+def test_each_declared_color_goes_by_one_name(key: str, name: str):
+    """
+    Asserts a hue and a label hue take the name they are filed under, and a
+    neutral the name it goes by in place of its role.
+    """
+    assert Palette.shipped().names[key] == name
+
+
+@mark.parametrize(
+    "step, expression",
+    [
+        param(
+            "toronto-deep",
+            "color-mix(in oklch, #5069ad, black 22%)",
+            id = "whole-chroma"
+        ),
+        param(
+            "toronto-haze",
+            "oklch(from color-mix(in oklch, #5069ad, white 27%) l calc(c * 0.5) h)",
+            id = "halved-chroma"
+        )
+    ]
+)
+def test_each_step_writes_the_css_that_derives_it(expression: str, step: str):
+    """
+    Asserts a step mixes from its own color toward black or white, and
+    a step keeping part of the mix's chroma scales it through a relative
+    color, so a tool evaluating the expression reaches the step's hex.
+    """
+    assert Palette.shipped().mixes[step] == expression
+
+
 def test_every_color_is_reachable_by_one_name():
     """
     Asserts `colors` holds each hue and neutral under its own name and each
@@ -122,12 +207,11 @@ def test_every_color_is_reachable_by_one_name():
     palette = Palette.shipped()
     colors  = palette.colors
 
-    assert colors["toronto"] == palette.hues["toronto"]
-    assert colors["ground"] == palette.neutrals["ground"]
+    assert colors["toronto"] == palette.hues["toronto"].hex
+    assert colors["heath"] == palette.labels["heath"].hex
+    assert colors["ground"] == palette.neutrals["ground"].hex
     assert colors["toronto-deep"] == palette.ramps["toronto"]["deep"].hex
-    assert len(colors) == len(palette.hues) + len(palette.neutrals) + sum(
-        map(len, palette.ramps.values())
-    )
+    assert len(colors) == len(palette.declared) + sum(map(len, palette.ramps.values()))
 
 
 def test_the_cycle_takes_each_series_hue_in_order():
@@ -137,7 +221,7 @@ def test_the_cycle_takes_each_series_hue_in_order():
     """
     palette = Palette.shipped()
 
-    assert palette.cycle == [palette.hues[name] for name in palette.series]
+    assert palette.cycle == [palette.hues[name].hex for name in palette.series]
 
 
 def test_the_palette_leads_with_toronto():
@@ -147,7 +231,7 @@ def test_the_palette_leads_with_toronto():
     """
     palette = Palette.shipped()
 
-    assert palette.hues["toronto"] == "#5069ad"
+    assert palette.hues["toronto"].hex == "#5069ad"
     assert "toronto" in palette.ramps
 
 
@@ -161,3 +245,30 @@ def test_the_series_leave_out_the_state_colors():
 
     assert series[0] == "toronto"
     assert {"apricot", "eureka"}.isdisjoint(series)
+
+
+def test_the_title_alone_sets_a_second_color():
+    """
+    Asserts the logo and the favicon each set Toronto alone, whereas the
+    title sets its letters in `toronto-haze` beside it.
+    """
+    assert {path: mark.colors for path, mark in Palette.shipped().emblems.items()} == {
+        "docs/assets/logo.svg"    : ["toronto"],
+        "docs/assets/title.svg"   : ["toronto", "toronto-haze"],
+        "docs/public/favicon.svg" : ["toronto"]
+    }
+
+
+def test_the_title_letters_are_toronto_mid_at_half_its_chroma():
+    """
+    Asserts the step the title's letters take mixes as Toronto Mid does and
+    keeps half its chroma, the color the marks under `docs/assets/` fill
+    with.
+    """
+    ramp = Palette.shipped().ramps["toronto"]
+
+    assert (
+        ramp["haze"].share,
+        ramp["haze"].toward
+    ) == (ramp["mid"].share, ramp["mid"].toward)
+    assert (ramp["haze"].hex, ramp["haze"].chroma) == ("#8792ac", 0.5)

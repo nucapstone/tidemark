@@ -42,6 +42,7 @@ The CI rows, each a `mise run` of one task:
 
 ### The Audit Row's Checks
 
+- A README badge's pill takes a color other than Toronto as `Palette.shipped()` declares it
 - The README's Python badge, the formatter's `target-version`, the `requires-python` the summary task declares, or the minor of the `python` mise pins diverges from the manifest's `requires-python`
 - The `CITATION.cff` version, authors, license, or repository address diverges from the manifest's
 - The title or copyright holders of `LICENSE.md` diverge from the manifest's license or authors
@@ -52,6 +53,8 @@ The CI rows, each a `mise run` of one task:
 - The label registry and `release.yml` disagree in either direction, or a registry label sits in more than one category
 - The registry carries a key beside its rows, a row leaves out its name, description, or color, a row carries a further key, or a color is not six lowercase hex digits
 - Two labels share a name or a color
+- A label's color is none the palette holds, or a hue the palette keeps for a label alone is one no label wears
+- A mark the palette declares is missing, its fills set colors other than the ones the palette names for it, or a drawing in a folder a declared mark sits in is one the palette declares no mark for
 - A workflow ends on no gate job, a gate job sets no name or does not wait for every other job, or a required check names no gate job
 - A job other than a gate, or a step inside a composite action, writes to the step summary
 - An action manifest carries a YAML anchor, which the runner's manifest parser rejects

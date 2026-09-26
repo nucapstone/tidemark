@@ -82,7 +82,7 @@ Each section of the [site](https://tidemark.fyi/) opens on a page summarizing wh
 | **[Sources](https://tidemark.fyi/sources/)** | *Which service publishes each input, and what that service leaves unanswered* |
 | **[Related Work](https://tidemark.fyi/related-work/)** | *How other teams measured and worked around each place an error enters the comparison* |
 | **[Methods](https://tidemark.fyi/methods/)** | *How the comparison is computed, and why each part of it is built the way it is* |
-| **[Reference](https://tidemark.fyi/reference/)** | *Every subcommand, every task, and what each service's response carries* |
+| **[Reference](https://tidemark.fyi/reference/)** | *Every subcommand, every task, what each service's response carries, and the palette, the faces, and the marks* |
 | **[Reproduce](https://tidemark.fyi/reproduce/)** | *The path from an empty directory to a machine ready to fetch the data* |
 
 ---

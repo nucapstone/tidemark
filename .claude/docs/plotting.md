@@ -128,7 +128,7 @@ Every heatmap calls `ax.grid(False)` after `Chart.label`, since the theme's `axe
 
 | **Add** | **Example** |
 |---|---|
-| A reference line where it anchors the eye on a meaningful threshold | *`ax.axhline(0, color=palette.neutrals["muted"], linestyle="--", linewidth=1)` on a residual plot, `ax.axvline(pass_instant, color=palette.hues["cashmere"], linewidth=1)` on a water level series, with `palette` as `Palette.shipped()`* |
+| A reference line where it anchors the eye on a meaningful threshold | *`ax.axhline(0, color=palette.colors["muted"], linestyle="--", linewidth=1)` on a residual plot, `ax.axvline(pass_instant, color=palette.colors["cashmere"], linewidth=1)` on a water level series, with `palette` as `Palette.shipped()`* |
 | An annotation on a point that is the substance of the chart | *The surveyed elevation on a running-estimate plot, the pass a quality flag rejected, the estuary gauge whose residual runs largest* |
 
 Never annotate every point, because an annotation on every point leaves no point standing out.

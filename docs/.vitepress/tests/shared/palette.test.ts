@@ -1,5 +1,5 @@
-import { formatHex, interpolate, wcagContrast } from 'culori'
-import { describe, expect, it }                 from 'vitest'
+import { formatHex, interpolate, oklch, wcagContrast } from 'culori'
+import { describe, expect, it }                        from 'vitest'
 
 import * as palette from '../../lib/shared/palette.ts'
 
@@ -7,21 +7,24 @@ const BODY_TEXT = 4.5
 const GROUNDS   = ['elevated', 'page', 'raised', 'sunken'] as const satisfies palette.RoleName[]
 const SCHEMES   = ['dark', 'light'] as const
 const STEPS     = Object.entries(palette.RAMPS).flatMap(([color, ramp]) =>
-  Object.entries(ramp).map(([step, { hex, share, toward }]) =>
-    ({ color: color as palette.PaletteName, hex, share, step, toward })))
+  Object.entries(ramp).map(([step, { chroma, hex, share, toward }]) =>
+    ({ chroma, color: color as palette.PaletteName, hex, share, step, toward })))
 
 const TEXTS = (Object.keys(palette.ROLES) as palette.RoleName[])
   .filter(role => ['deep', 'ink', 'link', 'quiet'].includes(role) || role.endsWith('-text'))
 
-// The blend a browser computes for `color-mix(in oklch, <color>, <toward> <share>%)`.
-const mixed = (color: string, share: number, toward: string): string =>
-  formatHex(interpolate([color, toward], 'oklch')(share / 100))
+// The blend a browser computes for `color-mix(in oklch, <color>, <toward> <share>%)`, whose chroma
+// a relative color then scales by `chroma`.
+const mixed = (color: string, share: number, toward: string, chroma: number): string => {
+  const mix = oklch(interpolate([color, toward], 'oklch')(share / 100))
+  return formatHex({ ...mix, c: mix.c * chroma })
+}
 
 describe('the ramps', () => {
   it.each(STEPS)(
-    'holds $color-$step to $share% of $toward mixed into $color',
-    ({ color, hex, share, toward }) => {
-      expect(hex).toBe(mixed(palette.PALETTE[color], share, toward))
+    'holds $color-$step to $share% of $toward mixed into $color at $chroma of its chroma',
+    ({ chroma, color, hex, share, toward }) => {
+      expect(hex).toBe(mixed(palette.PALETTE[color], share, toward, chroma))
     }
   )
 

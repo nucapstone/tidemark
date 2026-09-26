@@ -1,16 +1,68 @@
 """
 Holds the typed record of the project's palette beside the one palette it
 declares, which `Palette.shipped()` returns, together with the `Roles` every
-surface reads it through. A figure reads that palette directly, and the task
-behind `docs:render` writes it out as the file the site under `docs/` reads
-and as the stylesheet both coverage reports take, so a color and the role it
-plays are each declared once and no surface keeps a copy of its own.
+surface reads it through. Each mark under `docs/assets/` and `docs/public/`
+is declared on it as an `Emblem` naming the colors its fills take. A figure
+reads that palette directly, and the task behind `docs:render` writes it out
+as the file the site under `docs/` reads, as the stylesheet both coverage
+reports take, and as the tables of the identity page, so a color and the
+role it plays are each declared once and no surface keeps a copy of its own.
 """
 
-from pydantic import BaseModel, Field, StringConstraints, computed_field, model_validator
-from typing   import Annotated, Literal, Self
+from collections     import Counter
+from collections.abc import Collection
+from pydantic        import BaseModel, Field, StringConstraints, computed_field, model_validator
+from typing          import Annotated, Literal, Self
 
 type Hex = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
+
+
+class Color(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One color the palette declares, beside what it is for and, for a color
+    the palette files under a token other than its name, the name it goes
+    by.
+    """
+
+    hex: Hex
+    """
+    The color itself, which every surface reads.
+    """
+
+    purpose: str
+    """
+    What the color marks on the site, on a figure, or on a label.
+    """
+
+    name: str | None = None
+    """
+    The name the color goes by where the palette files it under a token
+    other than that name, which a color filed under its own name leaves
+    unset.
+    """
+
+
+class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One of the marks the project sets, a file of outlined paths that depends
+    on no font the reader's machine holds.
+    """
+
+    carries: str
+    """
+    What the emblem draws.
+    """
+
+    colors: list[str]
+    """
+    The palette colors the emblem's fills take, each named as
+    `Palette.colors` names it.
+    """
+
+    surface: str
+    """
+    Where the emblem appears.
+    """
 
 
 class Mix(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -69,11 +121,31 @@ class Step(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     The end of the mix, where black darkens the color and white lightens it.
     """
 
+    chroma: float = Field(default=1, gt=0, le=1)
+    """
+    The factor the mix's own chroma is scaled by in the oklch color space,
+    where 1 keeps it whole and 0.5 grays it halfway.
+    """
+
     share: int = Field(gt=0, lt=100)
     """
     The percentage of the mix that the end color takes in the oklch color
     space, so a larger share moves the color further toward black or white.
     """
+
+    def expression(self, base: str) -> str:
+        """
+        Writes the CSS that derives the step from `base`, a mix toward black
+        or white in the oklch color space, taken through a relative color
+        that scales its chroma where the step keeps less than all of it.
+
+        Returns:
+            That expression, as a stylesheet or a design tool reads it.
+        """
+        mix = f"color-mix(in oklch, {base}, {self.toward} {self.share}%)"
+        if self.chroma == 1:
+            return mix
+        return f"oklch(from {mix} l calc(c * {self.chroma:g}) h)"
 
 
 class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -161,15 +233,26 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
 class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    Every color the project sets, on a figure and on the site alike.
+    Every color the project sets, on a figure, on the site, on a label, and
+    in each mark.
     """
 
-    hues: dict[str, Hex]
+    emblems: dict[str, Emblem]
+    """
+    Each mark the project sets, under the path of its file.
+    """
+
+    hues: dict[str, Color]
     """
     The brand color, its complements, and the state colors, each by name.
     """
 
-    neutrals: dict[str, Hex]
+    labels: dict[str, Color]
+    """
+    The hues only a label wears, each by name.
+    """
+
+    neutrals: dict[str, Color]
     """
     The grounds, the grid, and the muted text, each by the role it plays.
     """
@@ -200,23 +283,109 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Returns:
             The series' colors in the order a chart takes them.
         """
-        return [self.hues[name] for name in self.series]
+        return [self.colors[name] for name in self.series]
+
+    @property
+    def declared(self) -> dict[str, Color]:
+        """
+        Gathers every color the palette declares rather than mixes, meaning
+        each hue, each label hue, and each neutral, under the name it is
+        filed by.
+        """
+        return self.hues | self.labels | self.neutrals
+
+    @property
+    def derived(self) -> dict[str, Step]:
+        """
+        Gathers every ramp step under its color's name joined to its own by
+        a hyphen, as in `toronto-deep`.
+        """
+        return {
+            f"{color}-{name}": step
+            for color, ramp in self.ramps.items()
+            for name, step in ramp.items()
+        }
+
+    @property
+    def fills(self) -> dict[str, set[str]]:
+        """
+        Resolves the colors each emblem's fills take to the hexes the
+        palette holds for them.
+
+        Returns:
+            Each emblem's hexes under the path of its file.
+        """
+        return {
+            path: {self.colors[color] for color in emblem.colors}
+            for path, emblem in self.emblems.items()
+        }
+
+    @property
+    def mixes(self) -> dict[str, str]:
+        """
+        Writes each ramp step as the CSS that derives it from its color.
+
+        Returns:
+            Each step's expression under the name `colors` gives the step.
+        """
+        return {
+            f"{color}-{name}": step.expression(self.colors[color])
+            for color, ramp in self.ramps.items()
+            for name, step in ramp.items()
+        }
+
+    @property
+    def names(self) -> dict[str, str]:
+        """
+        Names each declared color the way a page does, by the name a neutral
+        goes by, and otherwise by the name it is filed under, as in Titan
+        White.
+        """
+        return {
+            key: color.name or key.replace("-", " ").title()
+            for key, color in self.declared.items()
+        }
 
     @computed_field
     @property
     def colors(self) -> dict[str, str]:
         """
-        Returns every color by name, a ramp step under its color's name
+        Gathers every color by name, a ramp step under its color's name
         joined to its own by a hyphen, as in `toronto-deep`. The dump
         carries it, so the site reads this one naming of a step rather than
         working the same rule out again in TypeScript.
         """
-        steps = {
-            f"{color}-{name}": step.hex
-            for color, ramp in self.ramps.items()
-            for name, step in ramp.items()
+        return {name: color.hex for name, color in self.declared.items()} | {
+            token: step.hex for token, step in self.derived.items()
         }
-        return self.hues | self.neutrals | steps
+
+    @model_validator(mode="after")
+    def colors_are_declared_once(self) -> Self:
+        """
+        Raises where two colors share a name, which `colors` would keep only
+        one of, or share a hex, which the site's swatches would name after
+        one of them alone.
+        """
+        named = [*self.hues, *self.labels, *self.neutrals, *self.derived]
+        for kind, counted in [("name", named), ("hex", self.colors.values())]:
+            if shared := sorted(
+                value for value, n in Counter(counted).items() if n > 1
+            ):
+                raise ValueError(
+                    f"more than one color takes the {kind} {', '.join(shared)}"
+                )
+        return self
+
+    @model_validator(mode="after")
+    def emblems_take_declared_colors(self) -> Self:
+        """
+        Raises where an emblem names a color the palette does not hold.
+        """
+        self.require(
+            known = self.colors,
+            names = {color for mark in self.emblems.values() for color in mark.colors}
+        )
+        return self
 
     @model_validator(mode="after")
     def ramps_mix_from_declared_colors(self) -> Self:
@@ -225,9 +394,23 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         carries, since its steps would then mix from a color the palette
         does not hold.
         """
-        if unknown := self.ramps.keys() - self.hues.keys() - self.neutrals.keys():
-            raise ValueError(f"no color is named {', '.join(sorted(unknown))}")
+        self.require(known=self.hues.keys() | self.neutrals.keys(), names=self.ramps)
         return self
+
+    @staticmethod
+    def require(*, known: Collection[str], names: Collection[str], kind: str = "color"):
+        """
+        Raises where any of `names` is one `known` does not hold, naming
+        each such name.
+
+        Args:
+            known : The names the palette holds.
+            names : The names one part of the palette reads.
+            kind  : What each name in `known` names, which the error
+                    reports.
+        """
+        if unknown := set(names) - set(known):
+            raise ValueError(f"no {kind} is named {', '.join(sorted(unknown))}")
 
     @model_validator(mode="after")
     def roles_take_declared_colors(self) -> Self:
@@ -243,8 +426,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 pair.dark, pair.light
             )
         }
-        if unknown := named - self.colors.keys():
-            raise ValueError(f"no color is named {', '.join(sorted(unknown))}")
+        self.require(known=self.colors, names=named)
         if taken := (self.roles.pairs.keys() | {"rule"}) & self.colors.keys():
             raise ValueError(f"a color is already named {', '.join(sorted(taken))}")
         return self
@@ -270,33 +452,127 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Raises where `series` names a color that is not a hue, a neutral
         among them.
         """
-        if unknown := set(self.series) - self.hues.keys():
-            raise ValueError(f"no hue is named {', '.join(sorted(unknown))}")
+        self.require(kind="hue", known=self.hues, names=self.series)
         return self
 
     @classmethod
     def shipped(cls) -> Self:
         """
-        Returns the project's palette, the one place a color is written
+        Declares the project's palette, the one place a color is written
         down. Each ramp step carries its color beside the mix that produces
         it, and the site's suite holds the two together.
         """
         return cls(
             hues = {
-                "apricot"   : "#e8876f",
-                "cashmere"  : "#e3c3a3",
-                "celadon"   : "#8cc5a3",
-                "chambray"  : "#7db3e0",
-                "eureka"    : "#e8c840",
-                "seacaller" : "#4b8488",
-                "toronto"   : "#5069ad",
-                "ube"       : "#8a80cb"
+                "apricot": Color(
+                    hex     = "#e8876f",
+                    purpose = "The critical state, and the water's height above the "
+                    "datum and the pass in every drawing"
+                ),
+
+                "cashmere": Color(
+                    hex     = "#e3c3a3",
+                    purpose = "The second color and the sand, on fills and washes "
+                    "under either scheme, on words under the dark one alone, and on "
+                    "the datum and the shore in every drawing"
+                ),
+
+                "celadon": Color(
+                    hex     = "#8cc5a3",
+                    purpose = "The cool complement and the success state, and the "
+                    "gauge and the distance it reads in every drawing"
+                ),
+
+                "chambray": Color(
+                    hex     = "#7db3e0",
+                    purpose = "A cool accent and a chart series"
+                ),
+
+                "eureka": Color(
+                    hex     = "#e8c840",
+                    purpose = "The warning state, on a line a coverage report finds "
+                    "partly covered"
+                ),
+
+                "seacaller": Color(
+                    hex     = "#4b8488",
+                    purpose = "The deep teal, a chart series, and the moment a reading "
+                    "is taken in every drawing"
+                ),
+
+                "toronto": Color(
+                    hex     = "#5069ad",
+                    purpose = "The lead color, on the monogram, the buttons, and "
+                    "the badges under both schemes, and on a link under the "
+                    "light one"
+                ),
+
+                "ube": Color(
+                    hex     = "#8a80cb",
+                    purpose = "The violet below the lead, a chart series, the sensor's "
+                    "height in every drawing, and a cited study on every page"
+                )
+            },
+            labels = {
+                "heath": Color(
+                    hex     = "#c08597",
+                    purpose = "The shell's pink, which appears on a label alone"
+                ),
+
+                "titan-white": Color(
+                    hex     = "#e6e6ff",
+                    purpose = "The white of a sail, which appears on a label alone"
+                )
+            },
+            emblems = {
+                "docs/assets/logo.svg": Emblem(
+                    carries = "The monogram alone",
+                    colors  = ["toronto"],
+                    surface = "The navigation bar of every page, where it stands for "
+                    "the site's name"
+                ),
+
+                "docs/assets/title.svg": Emblem(
+                    carries = "The name, with the monogram standing in for its m",
+                    colors  = ["toronto", "toronto-haze"],
+                    surface = "The front page, the README, and the benchmark disk the "
+                    "team is stamped on"
+                ),
+
+                "docs/public/favicon.svg": Emblem(
+                    carries = "The monogram centered in a square",
+                    colors  = ["toronto"],
+                    surface = "The browser tab"
+                )
             },
             neutrals = {
-                "dark"   : "#1a1a1a",
-                "grid"   : "#535353",
-                "ground" : "#f2f1ee",
-                "muted"  : "#999999"
+                "dark": Color(
+                    hex     = "#1a1a1a",
+                    name    = "Near black",
+                    purpose = "The dark ground on the site and on every chart, and "
+                    "body text on the light ground"
+                ),
+
+                "grid": Color(
+                    hex     = "#535353",
+                    name    = "Emperor",
+                    purpose = "GMRI's dark gray, for the grid of every chart and quiet "
+                    "text on the light ground"
+                ),
+
+                "ground": Color(
+                    hex     = "#f2f1ee",
+                    name    = "Cararra",
+                    purpose = "GMRI's warm white, the light ground, and body text on "
+                    "the dark ground"
+                ),
+
+                "muted": Color(
+                    hex     = "#999999",
+                    name    = "Mid gray",
+                    purpose = "The rule dividing a page, a mark on the dark ground, "
+                    "and the base of quiet text there"
+                )
             },
             ramps = {
                 "apricot": {
@@ -335,6 +611,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
                 "toronto": {
                     "deep"  : Step(hex="#37497b", share=22, toward="black"),
+                    "haze"  : Step(
+                        chroma = 0.5,
+                        hex    = "#8792ac",
+                        share  = 27,
+                        toward = "white"
+                    ),
                     "mid"   : Step(hex="#7c91c4", share=27, toward="white"),
                     "night" : Step(hex="#1f2a4b", share=45, toward="black"),
                     "pale"  : Step(hex="#9babd3", share=45, toward="white")

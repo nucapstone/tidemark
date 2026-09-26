@@ -10,6 +10,7 @@ The repository's `docs/` folder is the public-facing site, and the class guidanc
 | `docs/pages/sources/stations.md` | Where each part of the station catalog comes from, which service publishes it, the notices a rebuild reports, and what the table leaves open |
 | `docs/pages/reference/commands.md` | Every `tidemark` subcommand, with its invocation and parameters written by `docs:render` from the docstring each one carries, beside a worked example written by hand |
 | `docs/pages/reference/tasks.md` | Every `mise` task, with its usage, its alias, and the tasks it waits on written by `docs:render` from the frontmatter each one declares, beside a lead-in per task group written by hand |
+| `docs/pages/reference/identity.md` | Every color the palette declares, the faces the site and the charts set, and which mark belongs where, with each table of colors, roles, the series, and the marks written by `docs:render` from `Palette.shipped()` and every hex opening on a swatch on the site |
 | `docs/pages/reference/records.md` | What each service's response carries, one table per record, written by `docs:render` from the record's own attribute docstrings |
 | `docs/pages/reproduce/clone.md` | The path from a clone to a machine ready to fetch, covering the install, the login, where each fetch writes, and the table of `mise doctor project` checks, which `docs:render` writes from the `[doctor.checks]` tables of `.mise/config.toml` |
 | `docs/pages/reproduce/gates.md` | What a change passes before it reaches `main`, meaning the one gate every row reports through, the declarations the audit reads against each other, and the totals each run publishes rather than claims |
@@ -42,6 +43,7 @@ Every rule `markdownRules` registers in `lib/markdown/rules.ts` runs over a page
 | `wholeMark` | Keeps a run that reads as one word on one line, meaning a measurement beside its unit, a name beside its number, and a hyphenated compound holding a number or joining two capitalized names, and runs after the others so a word the glossary explains is already a token of its own | *A heading and a code span* |
 | `placeFigures` | Puts each of a page's drawings at the end of the section `lib/config/placements.ts` names it for, or around that section's words where the drawing wraps them | *A page naming no drawing, whereas a page naming a section it no longer has fails the build* |
 | `embedDrawings` | Replaces each image a page embeds with the drawing that image names, so the site's own theme paints it | *An image that names no drawing, which stays the image the page wrote* |
+| `swatchMark` | Sets a swatch beside a code span holding one of the palette's hexes, painted from the custom property the palette declares for that color, the way GitHub previews a color in an issue or a pull request | *A heading, a hex the palette does not hold, and a hex inside a longer span* |
 
 The words the site explains live in `lib/glossary/entries.ts`, one entry per word, each carrying a definition in plain language and every other spelling a page may use. An entry earns its place by being a word a reader meets on a page here rather than by being a term of the field, so one lands as the page that needs it lands. A definition is published prose, so it takes the conventions at `writing-style.md` like any other sentence, which the suite checks. Where the site has a page that treats the word at length, the entry names it and the reader is offered it.
 
@@ -95,7 +97,7 @@ The theme under `docs/.vitepress/theme/` extends the default theme and replaces 
 
 | **Piece** | **What It Does** |
 |---|---|
-| `src/tidemark/identity/schemas.py` | Holds the `Palette` record, whose `shipped()` declares every hue, every neutral, and each ramp step as its color beside the mix that produces it, and the order a chart's series take the hues in, the one place a color is written down, as the Pydantic record the chart theme in `tidemark.figures.theme` reads directly |
+| `src/tidemark/identity/schemas.py` | Holds the `Palette` record, whose `shipped()` declares every hue, every label hue, every neutral, each beside its purpose, each ramp step as its color beside the mix that produces it, each mark and the colors its fills take, and the order a chart's series take the hues in, the one place a color is written down, as the Pydantic record the chart theme in `tidemark.figures.theme` reads directly |
 | `lib/shared/palette.json` | The same palette as `docs:render` writes it for the site, never edited by hand, which `repo:audit` holds to the declaration |
 | `lib/shared/stations.json` | Every gauge the catalog carries, written by `docs:render` for the map, never edited by hand |
 | `lib/shared/graph.json` | The analysis graph as `Graph.shape` describes it, written by `docs:render` for the drawing on the methods page, never edited by hand |

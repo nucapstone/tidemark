@@ -85,6 +85,23 @@
     }
   }
 
+  /* A hex the palette holds opens on a swatch of its color, ringed in the rule's gray so that
+     a swatch of either ground still stands apart from the ground it sits on, and the swatch
+     stays on the line its digits sit on however narrow the column. */
+  code.tm-swatch { white-space: nowrap; }
+
+  code.tm-swatch::before {
+    content        : '';
+    display        : inline-block;
+    width          : 0.75em;
+    height         : 0.75em;
+    margin-right   : 0.4em;
+    border         : 1px solid var(--tm-rule);
+    border-radius  : 2px;
+    background     : var(--tm-swatch);
+    vertical-align : -0.05em;
+  }
+
   /* The default theme sets the label beneath the copy button it fades out for, so it moves to
      the far corner, where it reads as a caption. */
   [class*='language-'] > span.lang {

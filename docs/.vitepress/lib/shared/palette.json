@@ -17,13 +17,16 @@
     "grid": "#535353",
     "ground": "#f2f1ee",
     "ground-lift": "#f8f8f6",
+    "heath": "#c08597",
     "muted": "#999999",
     "muted-ink": "#848484",
     "muted-lift": "#a3a3a3",
     "seacaller": "#4b8488",
     "seacaller-lift": "#78a2a5",
+    "titan-white": "#e6e6ff",
     "toronto": "#5069ad",
     "toronto-deep": "#37497b",
+    "toronto-haze": "#8792ac",
     "toronto-mid": "#7c91c4",
     "toronto-night": "#1f2a4b",
     "toronto-pale": "#9babd3",
@@ -31,30 +34,116 @@
     "ube-ink": "#5a5387",
     "ube-lift": "#9e97d5"
   },
+  "emblems": {
+    "docs/assets/logo.svg": {
+      "carries": "The monogram alone",
+      "colors": [
+        "toronto"
+      ],
+      "surface": "The navigation bar of every page, where it stands for the site's name"
+    },
+    "docs/assets/title.svg": {
+      "carries": "The name, with the monogram standing in for its m",
+      "colors": [
+        "toronto",
+        "toronto-haze"
+      ],
+      "surface": "The front page, the README, and the benchmark disk the team is stamped on"
+    },
+    "docs/public/favicon.svg": {
+      "carries": "The monogram centered in a square",
+      "colors": [
+        "toronto"
+      ],
+      "surface": "The browser tab"
+    }
+  },
   "hues": {
-    "apricot": "#e8876f",
-    "cashmere": "#e3c3a3",
-    "celadon": "#8cc5a3",
-    "chambray": "#7db3e0",
-    "eureka": "#e8c840",
-    "seacaller": "#4b8488",
-    "toronto": "#5069ad",
-    "ube": "#8a80cb"
+    "apricot": {
+      "hex": "#e8876f",
+      "name": null,
+      "purpose": "The critical state, and the water's height above the datum and the pass in every drawing"
+    },
+    "cashmere": {
+      "hex": "#e3c3a3",
+      "name": null,
+      "purpose": "The second color and the sand, on fills and washes under either scheme, on words under the dark one alone, and on the datum and the shore in every drawing"
+    },
+    "celadon": {
+      "hex": "#8cc5a3",
+      "name": null,
+      "purpose": "The cool complement and the success state, and the gauge and the distance it reads in every drawing"
+    },
+    "chambray": {
+      "hex": "#7db3e0",
+      "name": null,
+      "purpose": "A cool accent and a chart series"
+    },
+    "eureka": {
+      "hex": "#e8c840",
+      "name": null,
+      "purpose": "The warning state, on a line a coverage report finds partly covered"
+    },
+    "seacaller": {
+      "hex": "#4b8488",
+      "name": null,
+      "purpose": "The deep teal, a chart series, and the moment a reading is taken in every drawing"
+    },
+    "toronto": {
+      "hex": "#5069ad",
+      "name": null,
+      "purpose": "The lead color, on the monogram, the buttons, and the badges under both schemes, and on a link under the light one"
+    },
+    "ube": {
+      "hex": "#8a80cb",
+      "name": null,
+      "purpose": "The violet below the lead, a chart series, the sensor's height in every drawing, and a cited study on every page"
+    }
+  },
+  "labels": {
+    "heath": {
+      "hex": "#c08597",
+      "name": null,
+      "purpose": "The shell's pink, which appears on a label alone"
+    },
+    "titan-white": {
+      "hex": "#e6e6ff",
+      "name": null,
+      "purpose": "The white of a sail, which appears on a label alone"
+    }
   },
   "neutrals": {
-    "dark": "#1a1a1a",
-    "grid": "#535353",
-    "ground": "#f2f1ee",
-    "muted": "#999999"
+    "dark": {
+      "hex": "#1a1a1a",
+      "name": "Near black",
+      "purpose": "The dark ground on the site and on every chart, and body text on the light ground"
+    },
+    "grid": {
+      "hex": "#535353",
+      "name": "Emperor",
+      "purpose": "GMRI's dark gray, for the grid of every chart and quiet text on the light ground"
+    },
+    "ground": {
+      "hex": "#f2f1ee",
+      "name": "Cararra",
+      "purpose": "GMRI's warm white, the light ground, and body text on the dark ground"
+    },
+    "muted": {
+      "hex": "#999999",
+      "name": "Mid gray",
+      "purpose": "The rule dividing a page, a mark on the dark ground, and the base of quiet text there"
+    }
   },
   "ramps": {
     "apricot": {
       "deep": {
+        "chroma": 1,
         "hex": "#8a4e3f",
         "share": 32,
         "toward": "black"
       },
       "ink": {
+        "chroma": 1,
         "hex": "#bb6c58",
         "share": 15,
         "toward": "black"
@@ -62,11 +151,13 @@
     },
     "cashmere": {
       "deep": {
+        "chroma": 1,
         "hex": "#5c4e40",
         "share": 48,
         "toward": "black"
       },
       "ink": {
+        "chroma": 1,
         "hex": "#7f6c59",
         "share": 35,
         "toward": "black"
@@ -74,11 +165,13 @@
     },
     "celadon": {
       "deep": {
+        "chroma": 1,
         "hex": "#364f40",
         "share": 48,
         "toward": "black"
       },
       "ink": {
+        "chroma": 1,
         "hex": "#4c6d59",
         "share": 35,
         "toward": "black"
@@ -86,11 +179,13 @@
     },
     "dark": {
       "lift": {
+        "chroma": 1,
         "hex": "#232323",
         "share": 5,
         "toward": "white"
       },
       "sink": {
+        "chroma": 1,
         "hex": "#0e0e0e",
         "share": 25,
         "toward": "black"
@@ -98,6 +193,7 @@
     },
     "ground": {
       "lift": {
+        "chroma": 1,
         "hex": "#f8f8f6",
         "share": 50,
         "toward": "white"
@@ -105,11 +201,13 @@
     },
     "muted": {
       "ink": {
+        "chroma": 1,
         "hex": "#848484",
         "share": 10,
         "toward": "black"
       },
       "lift": {
+        "chroma": 1,
         "hex": "#a3a3a3",
         "share": 10,
         "toward": "white"
@@ -117,6 +215,7 @@
     },
     "seacaller": {
       "lift": {
+        "chroma": 1,
         "hex": "#78a2a5",
         "share": 25,
         "toward": "white"
@@ -124,21 +223,31 @@
     },
     "toronto": {
       "deep": {
+        "chroma": 1,
         "hex": "#37497b",
         "share": 22,
         "toward": "black"
       },
+      "haze": {
+        "chroma": 0.5,
+        "hex": "#8792ac",
+        "share": 27,
+        "toward": "white"
+      },
       "mid": {
+        "chroma": 1,
         "hex": "#7c91c4",
         "share": 27,
         "toward": "white"
       },
       "night": {
+        "chroma": 1,
         "hex": "#1f2a4b",
         "share": 45,
         "toward": "black"
       },
       "pale": {
+        "chroma": 1,
         "hex": "#9babd3",
         "share": 45,
         "toward": "white"
@@ -146,11 +255,13 @@
     },
     "ube": {
       "ink": {
+        "chroma": 1,
         "hex": "#5a5387",
         "share": 26,
         "toward": "black"
       },
       "lift": {
+        "chroma": 1,
         "hex": "#9e97d5",
         "share": 18,
         "toward": "white"
