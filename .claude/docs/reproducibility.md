@@ -68,7 +68,7 @@ The manifest carries no second formatter or linter, because `prose format` is th
 
 The task tree under `.mise/tasks/` is the reproducibility contract, in that every command a reader runs to rebuild a result is a task mise discovers, listed by `mise tasks` and described by its own frontmatter. `mise ci` runs every check a pull request runs, and those rows are the same tasks run one per row, per `ci.md`.
 
-`CLAUDE.md` → Tooling tables every task beside its alias and what it runs, and the site's `docs/pages/reference/tasks.md`, which `docs:render` writes from each task's own frontmatter, carries the same list for a reader.
+`CLAUDE.md` → Tooling tables every task beside its alias and what it runs, and the site's **[The Task Reference](https://tidemark.fyi/reference/tasks)**, which `docs:render` writes into `docs/pages/reference/tasks.md` from each task's own frontmatter, carries the same list for a reader.
 
 - Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and sets `UV_LOCKED` only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv run pytest` writes `.hypothesis/` and `__pycache__/` beside the source and rewrites a `uv.lock` that lags the manifest rather than refusing it
 - An operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks built first are the ones that shorten the local loop and the ones a workflow or a remote run calls, since a CI row and a laptop then run the same command
@@ -131,7 +131,7 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 | **Source** | **Arrives Through** | **Credential** | **Lands Under** |
 |---|---|---|---|
 | SWOT granules | `earthaccess`, with `mise run data:login` checking a typed credential against Earthdata and then writing the `urs.earthdata.nasa.gov` entry itself at the path `earthaccess.auth.netrc_path()` returns, so later fetches skip the prompt | *A free NASA Earthdata account, read from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc` in that order, never entering the repository, the `[env]` block, or a task file* | `data/` through a fetch task |
-| The gauge records | The NERACOOS ERDDAP through `erddapy` where a station publishes there, or the stakeholder's files placed by hand at the path the site's From a Fresh Clone page names | *None, or the stakeholder's handoff* | `data/`, never committed, with that page saying how to obtain a provided file and where to place it |
+| The gauge records | The NERACOOS ERDDAP through `erddapy` where a station publishes there, or the stakeholder's files placed by hand at the path the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page names | *None, or the stakeholder's handoff* | `data/`, never committed, with that page saying how to obtain a provided file and where to place it |
 | The NOAA CO-OPS reference records | The public data API through a fetch task | *None* | `data/` |
 
 A sample cleansed of anything the stakeholder has not cleared may be committed under `tests/<subpackage>/fixtures/` where a test needs a real shape to read, kept small enough that a reviewer can read it, per `testing.md`.
@@ -142,7 +142,7 @@ The README carries the quick hits a reader needs before cloning, and the site un
 
 1. **About**, a statement of what the project tests in the stakeholder's own vocabulary, which gauges it compares against which standard, and one sentence on what the site explains
 2. **Aims**, the framing paragraph and a numbered list of the questions the work puts to the data, in the order it answers them, each claim resting on a study carrying its footnote per `CLAUDE.md` → Citing a Study
-3. **Quickstart**, meaning the clone, `mise install`, the first command, and `mise doctor project`, with nothing assumed beyond mise and a pointer to the mise installation page, then a link to the site's From a Fresh Clone page for the checks, the login, and the data directory
+3. **Quickstart**, meaning the clone, `mise install`, the first command, and `mise doctor project`, with nothing assumed beyond mise and a pointer to the mise installation page, then a link to the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page for the checks, the login, and the data directory
 4. **Development**, naming `mise ci` and the tasks reached for most, and pointing at `.github/CONTRIBUTING.md` for the workflow and the checks a pull request runs
 5. **Documentation**, one row per section of the site, linking to its overview
 6. **Results**, once the first finding lands, one sentence per finding linking to the site page that presents it, since the figure, the task that reproduces it, and its interpretation live on the site under `writing-style.md` → Results Prose
@@ -156,7 +156,7 @@ A README instruction is a command a reader pastes, so it is exact. A link from t
 |---|---|---|
 | A notebook | The class rules `.ipynb` files out for projects | *Prototyping happens in a scratch file under a `mktemp -d` directory, and the answer lands as a function* |
 | Data | GitHub warns at 50 MB and blocks a file over 100 MB, and a stakeholder's record must never sit in history | *`data/` is gitignored past its `.gitkeep` and filled by tasks and by the record `tidemark run` keeps* |
-| A credential | The Earthdata login belongs to the reader | *The file `earthaccess.auth.netrc_path()` names, or an environment variable the site's From a Fresh Clone page names, with `.dodsrc` and `.urs_cookies` gitignored because `earthaccess` writes both under the home directory and copies the first into the working directory on Windows* |
+| A credential | The Earthdata login belongs to the reader | *The file `earthaccess.auth.netrc_path()` names, or an environment variable the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page names, with `.dodsrc` and `.urs_cookies` gitignored because `earthaccess` writes both under the home directory and copies the first into the working directory on Windows* |
 | Build output and caches | A rerun regenerates them | *`.venv/` and `.cache/` are gitignored from the first commit* |
 | A paper's PDF | The DOI its entry in `docs/references.bib` carries resolves to the publisher's page, and a paywalled paper's license bars redistributing it | *The parent-level `docs/papers/`, outside every clone, so no ignore rule is needed* |
 

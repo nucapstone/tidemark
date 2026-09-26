@@ -39,6 +39,7 @@ Optional and usually absent. Keep only what a reviewer has to know before readin
 | Labels | Travel as one `--label` flag apiece, carrying whatever the issue already sets |
 | Dividers | A single `---` between sections |
 | Anchors | The project marks in order, 🌊 on Quick Summary, 🗺️ on Key Changes, 🔭 on Implementation Notes, 🪢 on Related Issues |
+| Page References | A page on the site or one of its sections the body names or changes, written as a bold link to its address (*"Adds **[The Gauge Records](https://tidemark.fyi/sources/series)** page to the site's **[Sources](https://tidemark.fyi/sources/)** section"*), per `.claude/docs/writing-style.md` → Site References |
 | Related Issues | `- Closes #N` lines and nothing else, because a *"Builds on"*, *"Depends on"*, *"Related to"*, or *"Extends"* bullet describes a dependency that belongs in GitHub's native issue dependencies |
 | Citations | A study the body cites takes a Markdown footnote named for its key in `docs/references.bib`, the definitions after the Related Issues list in the form `.github/CONTRIBUTING.md` → Citing a Study sets out |
 

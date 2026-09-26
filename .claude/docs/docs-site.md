@@ -71,13 +71,13 @@ A placement names its section by that section's own words, so renaming a heading
 
 | **Page** | **Section** | **Drawing** |
 |---|---|---|
-| `index.md` | Reading Order | *The tide staff, one rung per section, with the water rising to the rung a reader reaches for and a plate beside it* |
-| `index.md` | The Data | *A card per input with its marks and its access stamps, wrapping the section's words* |
-| `index.md` | The Team | *The benchmark disk beside the section's words* |
-| `background/network.md` | Distance and Survey | *The sum, then the survey's open wait beside the satellite's repeat* |
-| `background/network.md` | The Height From Orbit | *The measurement chain at an anchor and beside a survey's band* |
-| `methods/graph.md` | Declaring a Step | *The analysis graph* |
-| `sources/coverage.md` | The Two Filters | *The gauge map* |
+| `index.md` | **[Reading Order](https://tidemark.fyi/#reading-order)** | *The tide staff, one rung per section, with the water rising to the rung a reader reaches for and a plate beside it* |
+| `index.md` | **[The Data](https://tidemark.fyi/#the-data)** | *A card per input with its marks and its access stamps, wrapping the section's words* |
+| `index.md` | **[The Team](https://tidemark.fyi/#the-team)** | *The benchmark disk beside the section's words* |
+| `background/network.md` | **[Distance and Survey](https://tidemark.fyi/background/network#distance-and-survey)** | *The sum, then the survey's open wait beside the satellite's repeat* |
+| `background/network.md` | **[The Height From Orbit](https://tidemark.fyi/background/network#the-height-from-orbit)** | *The measurement chain at an anchor and beside a survey's band* |
+| `methods/graph.md` | **[Declaring a Step](https://tidemark.fyi/methods/graph#declaring-a-step)** | *The analysis graph* |
+| `sources/coverage.md` | **[The Two Filters](https://tidemark.fyi/sources/coverage#the-two-filters)** | *The gauge map* |
 
 A drawing carries no width of its own and scales to the column it sits in, so a box and the type inside it grow together and the drawing lines up with the prose and the tables around it.
 
