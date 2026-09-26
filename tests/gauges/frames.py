@@ -1,15 +1,92 @@
 """
-Pins the station table's schema, covering the values each column accepts,
-the ones it refuses, and the columns it fills or leaves as text.
+Pins the station table's schema and the series schema, covering the values
+each column accepts, the ones it refuses, and the columns each fills or
+leaves as text, beside the QARTOD codes a flag column holds.
 """
 
-from collections.abc import Callable
-from polars          import String, col, lit
-from pydantic        import ValidationError
-from pytest          import mark, raises
+from collections.abc  import Callable
+from common.services  import erddap_readings
+from pandera.errors   import SchemaError
+from pandera.polars   import DataFrameModel
+from polars           import DataFrame, Datetime, String, col, lit
+from polars.selectors import contains
+from pydantic         import ValidationError
+from pytest           import mark, raises
 
 from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import StationSchema
+from tidemark.gauges.frames  import QartodFlag, SeriesSchema, StationSchema
+
+
+def readings(**columns: list[object]) -> DataFrame:
+    """
+    Builds two readings of the Bath gauge six minutes apart, carrying the
+    station a series names them under, with `columns` adding or replacing
+    a column.
+    """
+    return erddap_readings(
+        [0.259, 0.204],
+        [0, 6],
+        station = ["Hohonu_tide_Bath_ME"] * 2,
+        **columns
+    )
+
+
+def test_a_column_of_qartod_codes_filters_by_member():
+    """
+    Asserts that a column holding the codes a gauge record carries compares
+    against a member directly, so a filter names the flag rather than its
+    number.
+    """
+    codes = DataFrame({"flag": [1, 4, 9, 3]})
+
+    assert codes.filter(col("flag") == QartodFlag.FAIL)["flag"].to_list() == [4]
+
+
+def test_a_series_carries_a_reading_the_server_left_empty():
+    """
+    Asserts that an elevation the server wrote as its fill value passes
+    the schema, so the reading and its flags reach the stage that decides
+    whether to keep it.
+    """
+    series = SeriesSchema.validate(readings(navd88_meters=[0.259, float("nan")]))
+
+    assert series["navd88_meters"].is_nan().to_list() == [False, True]
+
+
+def test_a_series_fills_each_flag_column_its_dataset_never_published():
+    """
+    Asserts that a series read from a dataset publishing no QARTOD column,
+    as the USGS gauges and the Scarborough gauge do, carries every flag
+    column empty, so every series reads the same columns.
+    """
+    flags = SeriesSchema.validate(readings()).select(contains("qartod"))
+
+    assert flags.null_count().row(0) == (2,) * 5
+
+
+def test_a_series_holds_each_instant_to_the_microsecond_in_utc():
+    """
+    Asserts that the millisecond instants the ERDDAP writes come back as the
+    microsecond UTC instants every time column in the package holds.
+    """
+    assert SeriesSchema.validate(readings()).schema["time"] == Datetime("us", "UTC")
+
+
+@mark.parametrize(
+    "stray",
+    [{"qartod_qc_rollup": [1, 5]}, {"navd88_feet": [0.85, 0.67]}],
+    ids = ["unknown-flag", "undeclared-column"]
+)
+def test_a_series_refuses_a_code_or_a_column_it_does_not_declare(
+    stray: dict[str, list[object]]
+):
+    """
+    Asserts that a flag code outside the ones QARTOD sets and a column the
+    schema never declared both fail, so a server that starts writing either
+    raises rather than handing a later stage a value it cannot read.
+    """
+    with raises(SchemaError):
+        SeriesSchema.validate(readings(**stray))
 
 
 @mark.parametrize(
@@ -39,14 +116,15 @@ def test_the_schema_refuses_a_value_its_column_does_not_accept(
         )
 
 
-def test_every_column_the_schema_declares_carries_a_description():
+@mark.parametrize("schema", [SeriesSchema, StationSchema])
+def test_every_column_the_schema_declares_carries_a_description(
+    schema: type[DataFrameModel]
+):
     """
     Asserts that each column says what it holds, so the schema is the one
     place a reader learns the table without opening the site's data page.
     """
-    assert all(
-        column.description for column in StationSchema.to_schema().columns.values()
-    )
+    assert all(column.description for column in schema.to_schema().columns.values())
 
 
 def test_the_schema_fills_a_supplied_column_the_table_lost():

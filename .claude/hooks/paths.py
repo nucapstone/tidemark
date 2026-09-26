@@ -32,9 +32,12 @@ class Checkout:
     @property
     def entry(self) -> Path | None:
         """
-        Returns the `.claude` directory at the workspace root, which a
-        session started there reads its settings, hooks, and skills from,
-        and `None` for a checkout with no workspace above it.
+        Locates the `.claude` directory at the workspace root, whose links
+        `workspace:link` writes for a session started there.
+
+        Returns:
+            That directory, or `None` for a checkout with no workspace above
+            it.
         """
         return self.workspace / ".claude" if self.workspace else None
 
@@ -62,6 +65,17 @@ class Checkout:
         `None` for a checkout that is not one of them.
         """
         return self.root.parent if self.root.parent.name == "worktrees" else None
+
+    @property
+    def unlinked(self) -> bool:
+        """
+        Tells whether a workspace sits above this checkout while its
+        `.claude` entry holds no `agents` or no `skills` directory, which
+        leaves a session started there without its subagents or its skills.
+        """
+        return (entry := self.entry) is not None and not all(
+            (entry / piece).is_dir() for piece in ("agents", "skills")
+        )
 
     @property
     def workspace(self) -> Path | None:

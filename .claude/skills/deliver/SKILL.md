@@ -40,6 +40,7 @@ Then, inside the issue's worktree:
 7. Read the source and test files that were added or modified
 8. Run `git status --porcelain` and stop on any output, because a delivery never carries uncommitted work
 9. Fetch the issue's assignee and milestone, since the PR mirrors both, via `gh api repos/nucapstone/tidemark/issues/$ARGUMENTS --jq '{milestone: .milestone.title, assignees: [.assignees[].login]}'`
+10. Read `.cache/build/$ARGUMENTS.json` where the worktree carries one, which is the log `/build --no-user` leaves of every choice it made in the user's place, per `/build` → Mode Selection → Unattended Mode
 
 Every step below reads against that context, so understand what was built before drafting anything.
 
@@ -91,10 +92,11 @@ Draft the PR body in this conversation following the template at `.claude/docs/p
 - Single `---` dividers separate sections
 - Section anchors run in order 🌊 Quick Summary, 🗺️ Key Changes, 🔭 Implementation Notes (*optional*), 🪢 Related Issues
 - All sub-headers (*`##`, `###`, `####`*) use title case
-- Key Changes bullets use active present-tense verbs (*"Adds", "Wires", "Fetches", "Plots"*), with a blank line between each bullet so they render as separate visual blocks, naming the function, file, column, or task each one touches, and carrying only the changes `.claude/docs/pr-template.md` → Choosing the Key Changes keeps, so a test, a helper rename, or an instruction-file record is named inside the bullet of the change it supports
+- Key Changes bullets use active present-tense verbs (*"Adds", "Wires", "Fetches", "Plots"*), with a blank line between each bullet so they render as separate visual blocks, naming the function, file, column, or task each one touches, and carrying only the changes `.claude/docs/pr-template.md` → Choosing the Key Changes keeps, so a test, a helper rename, or an instruction-file record is named inside the bullet of the change it supports, and each bullet is one sentence that stops at the change and its effect
 - Quick Summary opener varies the verb. Do not open with *"Lands"*. Prefer the verb from the issue-spec title (*`Stand up` becomes "Stands up", `Build` becomes "Builds", `Wire` becomes "Wires"*). If the issue verb doesn't fit, reach for *"Introduces"*, *"Ships"*, *"Delivers"*, *"Establishes"*, or *"Brings online"*
 - Writing style carries no em-dashes, no colons or semicolons as clause connectives (*use "meaning", "in that", "whereas", "because", "resulting in", "such that", "wherein"*), no *"namely"* as a connective, and no anthropomorphized code or tools (*nothing "wants", "asks for", or "cares"*). Italicize parenthetical asides as `(*like this*)`. Italicize *Tidemark* (*the project*) in body prose, while `tidemark` the package and command stays as code. Inline code for identifiers, file paths, type names
 - Register fails in two opposite directions and both disqualify, per the paragraph below and the worked example at `.claude/docs/pr-template.md` → Plain Sentences Carrying Real Names
+- Wherever the body names a choice the build's log records, it credits that choice to the unattended build (*"Under `/build --no-user` the build kept the hand-written reader, since the parser adds a dependency"*) rather than presenting it as a ruling the user made
 
 **Compressed jargon** stacks three or four modifiers into a name for something the sentence never introduced (*"the pre-interpolation datum-shift residual"*), abbreviating a paragraph the reader never got. **Going vague to escape it** is the more damaging failure because it reads smooth, wherein *"improves how the matchup handles gaps"* and *"a fix to the height logic"* tell a reviewer nothing checkable against the diff and leave them asking which function and which column. Symbol names, type names, column names, task names, and file paths all stay, since naming `load_station`, `sel(method="nearest")`, and `py:coverage` is precision rather than jargon. Write the sentence you would say aloud to another engineer, which stays fully technical while sounding like speech
 
@@ -154,6 +156,7 @@ Lead with what the recipe itself does not carry:
 2. The Step 3 result, naming the scratch clone and that `mise ci` and the named tasks reproduced every figure
 3. The assignee the PR mirrors from the issue, the milestone that gets appended after creation, and confirmation that the Step 6 lint printed `clean` and that every cited path returned from `git ls-files`
 4. Any reversal from an earlier position in the conversation, such as a drafted note dropped once a Key Changes bullet absorbed what it carried
+5. Where the build ran under `--no-user`, every entry in its log as one numbered list, each decision beside the options the build weighed and the one it took, each contradiction with the findings behind it, and each merge note, so the user reverses any entry through `/commit` before choosing **Push and open the PR**
 
 Then show the recipe in three parts, the push, the create call reading the linted scratch file from Step 6, and the milestone PATCH:
 

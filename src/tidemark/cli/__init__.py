@@ -4,6 +4,7 @@ Exposes the `tidemark` command, whose subcommands:
 - Log in to NASA Earthdata, or name the source that already supplies a
   login
 - Remove the fetched files under `data/`
+- Fetch each gauge's water level series from the NERACOOS ERDDAP
 - Rebuild the station catalog from the services that publish the gauge
   metadata
 - Compute the analysis steps that follow the fetch
@@ -27,6 +28,7 @@ from rich.console       import Console
 from tidemark.cli.cache   import cache
 from tidemark.cli.catalog import catalog
 from tidemark.cli.clean   import clean
+from tidemark.cli.fetch   import gauges
 from tidemark.cli.login   import login
 from tidemark.cli.run     import run
 
@@ -37,8 +39,15 @@ app = App(
     name              = "tidemark"
 )
 
+fetch = App(
+    help = "Fetches each source's records into its directory under `data/`.",
+    name = "fetch"
+)
+fetch.command(gauges)
+
 app.command(cache)
 app.command(catalog)
 app.command(clean)
+app.command(fetch)
 app.command(login)
 app.command(run)

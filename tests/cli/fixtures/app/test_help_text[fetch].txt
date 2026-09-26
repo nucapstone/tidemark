@@ -1,0 +1,8 @@
+Usage: tidemark fetch COMMAND
+
+Fetches each source's records into its directory under data/.
+
+╭─ Commands ───────────────────────────────────────────────────────────────────╮
+│ gauges  Fetches each gauge's water level series over the span's days from    │
+│         the NERACOOS ERDDAP into data/gauges/.                               │
+╰──────────────────────────────────────────────────────────────────────────────╯

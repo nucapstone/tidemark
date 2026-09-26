@@ -13,11 +13,11 @@ Two or three sentences naming what the PR delivers.
 
 ### 🗺️ Key Changes
 
-- Adds the first thematic change, ~15 words or longer if specificity demands it
+- Adds the first change in one sentence, naming what changed, where it lives, and what a reader notices
 
-- Pins the second thematic change with whatever context the reader needs
+- Pins the second change the same way, leaving how it works to the diff
 
-- Expands the third thematic change
+- Expands the third change
 
 ---
 
@@ -39,6 +39,7 @@ Optional and usually absent. Keep only what a reviewer has to know before readin
 | Labels | Travel as one `--label` flag apiece, carrying whatever the issue already sets |
 | Dividers | A single `---` between sections |
 | Anchors | The project marks in order, 🌊 on Quick Summary, 🗺️ on Key Changes, 🔭 on Implementation Notes, 🪢 on Related Issues |
+| Page References | A page on the site or one of its sections the body names or changes, written as a bold link to its address (*"Adds **[The Gauge Records](https://tidemark.fyi/sources/series)** page to the site's **[Sources](https://tidemark.fyi/sources/)** section"*), per `.claude/docs/writing-style.md` → Site References |
 | Related Issues | `- Closes #N` lines and nothing else, because a *"Builds on"*, *"Depends on"*, *"Related to"*, or *"Extends"* bullet describes a dependency that belongs in GitHub's native issue dependencies |
 | Citations | A study the body cites takes a Markdown footnote named for its key in `docs/references.bib`, the definitions after the Related Issues list in the form `.github/CONTRIBUTING.md` → Citing a Study sets out |
 
@@ -49,7 +50,7 @@ A PR body describes only what changed, because the reader has the diff and wants
 | **Section** | **Carries** | **Never Carries** |
 |---|---|---|
 | Quick Summary | Two or three plain sentences naming what the PR delivers, opening on a verb that varies across PRs, preferring the issue title's own (*`Build` becoming "Builds"*) and reaching for *"Introduces"*, *"Ships"*, *"Delivers"*, or *"Establishes"* where it does not fit | Rationale, a verb that opened the last three summaries |
-| Key Changes | One change someone outside the diff notices per bullet, per Choosing the Key Changes below, in active present tense (*"adds", "pins"*), a blank line between bullets, and whatever length specificity demands, often 30 to 45 words on a substantive change | Parenthetical rationale, the imperative form commit messages use, a test, a helper rename, or an instruction-file record listed apart from the change it supports |
+| Key Changes | One change someone outside the diff notices per bullet, per Choosing the Key Changes below, in active present tense (*"adds", "pins"*), a blank line between bullets, and one sentence of about 20 to 35 words that stops at what changed, where it lives, and what a reader notices | Parenthetical rationale, the imperative form commit messages use, a test, a helper rename, or an instruction-file record listed apart from the change it supports, and the mechanism the diff already shows, meaning the steps a change runs, each file an exception is written into, and the reason behind each choice |
 | Implementation Notes | A point a reviewer has to know before reading the diff and that no bullet absorbs, one `####` subsection in title case per point, each as long as the point needs, and the one note that reliably earns its place here is a data-access constraint a reader has to know before the quickstart runs | A boundary or a visible side effect one bullet carries as a clause, a summary of how the code behaves (*a fetch run's file counts, a before-and-after statistic, a note that nothing regressed, a verification report*), a design choice the diff makes obvious, a bullet restated at length, alternatives considered, an accounting for an untouched file, a citation of the spec, the issue, or a numbered requirement, a thing provisioned and then removed within the branch |
 | Every section | What the diff does, the PR's assignee standing for who did it | A teammate's name, which appears only in the files that must name the authors (*`LICENSE.md`, `CITATION.cff`, the README's Attribution section*) |
 
@@ -65,8 +66,13 @@ A Key Changes bullet names a change someone outside the diff notices, meaning a 
 | A dependency added or removed | A configuration read, a template filter, or a palette step one of the key changes needs |
 
 - Two bullets describing two halves of one change merge into one
+- A bullet is one sentence that stops at the change and its effect, so the mechanism a reviewer reads in the diff (*the order of the steps a skill runs, every file an exception is written into, the flags and values a command takes, the reason behind each choice*) stays out of it, and a second sentence is the sign the bullet has started explaining how the change works rather than what it is
 - A PR whose issue is itself about tests or instruction files keeps those as its key changes
 - `drafts:lint` flags a bullet whose every path is a test, an instruction file, or a Markdown page while another bullet names code, per The Lint below
+
+| **Explains the Mechanism** | **Stops at the Change** |
+|---|---|
+| *"Adds `--no-user` to `/build` in `.claude/skills/build/SKILL.md`, whose Unattended Mode section takes Approve all at every gate and the lead option at each handoff, renders every findings list before applying it, starts only from an existing worktree, and rereads its setting from an ignored JSON file in the worktree's cache at every pass, so a summarized context resumes in the same mode"* | *"Adds `--no-user` to `/build`, which takes the lead option at every gate, rereads its mode from an ignored file each pass, and logs every choice it makes in the user's place for `/deliver` to set out"* |
 
 ### Keeping a Note
 

@@ -13,7 +13,7 @@
 
 ***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures only the distance from its sensor down to the water, so turning that distance into a water surface elevation needs the elevation of the sensor itself, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so every pass over an existing gauge is a second reading of the same water surface.
 
-*Tidemark* compares the two readings at the low-cost gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast. It holds the NOAA reference stations on the open coast and the USGS gauges in its estuaries as the standard, since an agency has already established the vertical reference of each. The [documentation site](https://tidemark.fyi/) explains the problem, the inputs, and the part of the method built so far.
+*Tidemark* compares the two readings at the low-cost gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast. It holds the NOAA reference stations on the open coast and the USGS gauges in its estuaries as the standard, since an agency has already established the vertical reference of each. The [documentation site](https://tidemark.fyi/) explains the problem, the inputs, and how the analysis is computed.
 
 > [!NOTE]
 > *Tidemark* is early in its development, and the package, the data access, and the comparison method are being built one issue at a time. Each week's release gathers every change merged since the one before it.
@@ -28,13 +28,13 @@ SWOT measures a given stretch of coast only when the satellite passes overhead, 
 2. Whether the elevations the passes give a low-cost gauge's sensor settle on one answer as they accumulate, once each pass is checked against the anchors it crosses, since a single pass is noisy
 3. How far that answer falls from the sensor's surveyed elevation, which is the accuracy a new gauge could expect without a survey crew's visit
 
-The survey protocol the network follows is designed to hold a sensor's vertical uncertainty under **five centimeters**, and since the network's published account[^baranes2026] does not report the uncertainty its surveys reached, that design target is the figure an estimate from orbit has to meet. [The Unsurveyed Gauge](https://tidemark.fyi/background/network) sets out where the number comes from, and nothing here claims an answer to any of these questions yet.
+The survey protocol the network follows is designed to hold a sensor's vertical uncertainty under **five centimeters**, and since the network's published account[^baranes2026] does not report the uncertainty its surveys reached, that design target is the figure an estimate from orbit has to meet. **[The Unsurveyed Gauge](https://tidemark.fyi/background/network)** sets out where the number comes from, and nothing here claims an answer to any of these questions yet.
 
 ---
 
 ## 🚤 Quickstart
 
-[mise](https://mise.jdx.dev) reads `.mise/config.toml` and installs the Python interpreter, `uv`, and the Bun and Node.js the site under `docs/` builds with, each at the version that file pins, so one `mise install` sets up every tool. *Tidemark* runs on macOS and Linux, including the Linux that WSL 2 runs on Windows, which [From a Fresh Clone](https://tidemark.fyi/reproduce/clone#on-windows) walks through setting up. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html):
+[mise](https://mise.jdx.dev) reads `.mise/config.toml` and installs the Python interpreter, `uv`, and the Bun and Node.js the site under `docs/` builds with, each at the version that file pins, so one `mise install` sets up every tool. *Tidemark* runs on macOS and Linux, including the Linux that WSL 2 runs on Windows, which **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone#on-windows)** walks through setting up. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html):
 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
@@ -47,9 +47,9 @@ mise doctor project
 
 `mise trust` marks the clone's own `.mise/config.toml` as a file mise may read, and `uv run` builds `.venv` from `uv.lock` before running the command, so the package needs no install step of its own. `mise doctor project` then prints a pass or a failure for each thing a clone needs beyond the tools, naming the command that supplies whatever is missing or the status page to read when a service is down. On a machine that has not saved a login yet, the one check still failing is `earthdata`, which passes once `mise run data:login` saves a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login.
 
-Each source's files go into a directory of their own under `data/`, which git ignores, so neither what a fetch writes nor a file shared by hand enters the repository. [From a Fresh Clone](https://tidemark.fyi/reproduce/clone) lists every check, how to save the login, and where each source's files go.
+Each source's files go into a directory of their own under `data/`, which git ignores, so neither what a fetch writes nor a file shared by hand enters the repository. **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** lists every check, how to save the login, and where each source's files go.
 
-`tidemark run` computes the steps of the analysis built so far, reusing any result an earlier run already saved, and a flag changes a setting the analysis depends on for that one run. Each run records its settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens. [The Analysis Graph](https://tidemark.fyi/methods/graph) sets out how a step is declared, what a rerun repeats, where each setting is written down, and what each run records.
+`tidemark run` computes the steps of the analysis built so far, reusing any result an earlier run already saved, and a flag changes a setting the analysis depends on for that one run. Each run records its settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens. **[The Analysis Graph](https://tidemark.fyi/methods/graph)** sets out how a step is declared, what a rerun repeats, where each setting is written down, and what each run records.
 
 ---
 
@@ -67,7 +67,7 @@ Each source's files go into a directory of their own under `data/`, which git ig
 | `mise build` | *Renders the site exactly as the deployment serves it* |
 | `mise audit` | *Reports every place two files state one value differently, and every install a task runs without its lockfile* |
 
-`mise check`, `mise coverage`, `mise build`, and `mise audit` are also checks GitHub Actions runs on a pull request, so a pull request fails on the same command that fails locally. [The Task Reference](https://tidemark.fyi/reference/tasks) names every task beside the aliases above, and [The Command Line](https://tidemark.fyi/reference/commands) names each `tidemark` subcommand and what its parameters accept. [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release, and it lists every check a pull request runs.
+`mise check`, `mise coverage`, `mise build`, and `mise audit` are also checks GitHub Actions runs on a pull request, so a pull request fails on the same command that fails locally. **[The Task Reference](https://tidemark.fyi/reference/tasks)** names every task beside the aliases above, and **[The Command Line](https://tidemark.fyi/reference/commands)** names each `tidemark` subcommand and what its parameters accept. [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release, and it lists every check a pull request runs.
 
 
 ---
@@ -78,12 +78,12 @@ Each section of the [site](https://tidemark.fyi/) opens on a page summarizing wh
 
 | **Section** | **What It Covers** |
 |---|---|
-| [Background](https://tidemark.fyi/background/) | *Why a gauge's reading is unusable until its sensor has been surveyed, and what a satellite could change* |
-| [Sources](https://tidemark.fyi/sources/) | *Which service publishes each input, and what that service leaves unanswered* |
-| [Related Work](https://tidemark.fyi/related-work/) | *How other teams measured and worked around each place an error enters the comparison* |
-| [Methods](https://tidemark.fyi/methods/) | *How the comparison is computed, and why each part of it is built the way it is* |
-| [Reference](https://tidemark.fyi/reference/) | *Every subcommand, every task, and what each service's response carries* |
-| [Reproduce](https://tidemark.fyi/reproduce/) | *The path from an empty directory to a machine ready to fetch the data* |
+| **[Background](https://tidemark.fyi/background/)** | *Why a gauge's reading is unusable until its sensor has been surveyed, and what a satellite could change* |
+| **[Sources](https://tidemark.fyi/sources/)** | *Which service publishes each input, and what that service leaves unanswered* |
+| **[Related Work](https://tidemark.fyi/related-work/)** | *How other teams measured and worked around each place an error enters the comparison* |
+| **[Methods](https://tidemark.fyi/methods/)** | *How the comparison is computed, and why each part of it is built the way it is* |
+| **[Reference](https://tidemark.fyi/reference/)** | *Every subcommand, every task, and what each service's response carries* |
+| **[Reproduce](https://tidemark.fyi/reproduce/)** | *The path from an empty directory to a machine ready to fetch the data* |
 
 ---
 

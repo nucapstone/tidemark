@@ -1,6 +1,6 @@
 # Inside the Station Catalog
 
-Comparing a satellite pass against a tide gauge starts with knowing where the gauge sits and what measures the water there, and until now ***Tidemark*** held neither. The package ships one table, `src/tidemark/gauges/stations.parquet`, carrying every gauge the comparison reads. This page names the service behind each column, the rules that keep a gauge in the table, and what the table still leaves empty.
+Comparing a satellite pass against a tide gauge starts with knowing where the gauge sits and what measures the water there, and ***Tidemark*** holds both in one table the package ships, `src/tidemark/gauges/stations.parquet`, carrying every gauge the comparison reads. This page names the service behind each column, the rules that keep a gauge in the table, and the columns that stay empty.
 
 ## The Services
 
@@ -18,7 +18,7 @@ Every request goes through one session, which names this project in its `User-Ag
 
 | **Column** | **Holds** | **Filled From** |
 |---|---|---|
-| `station` | *The key every later stage reads a gauge by* | The ERDDAP and CO-OPS |
+| `station` | *The key every stage reads a gauge by* | The ERDDAP and CO-OPS |
 | `anchor` | *Whether an agency has already established this gauge's vertical reference* | The operator |
 | `coops_id` | *The NOAA station id, which stays empty on a gauge NOAA does not operate* | CO-OPS |
 | `datum` | *The vertical datum this gauge's water levels are measured from, meaning the surface that counts as zero height* | The ERDDAP |
@@ -29,24 +29,24 @@ Every request goes through one session, which names this project in its `User-Ag
 | `operator` | *Who runs the gauge* | The ERDDAP and CO-OPS |
 | `retired` | *The date NOAA removed the station, which stays empty while it operates* | CO-OPS |
 | `sensor` | *How the gauge measures the distance to the water, by ultrasound or by radar, which stays empty where the Hohonu dashboard names no sensor* | The Hohonu dashboard |
-| `sensor_navd88_m` | *The surveyed elevation of the sensor in meters above NAVD 88, which stays empty until a survey establishes it* | The previous table |
+| `sensor_navd88_m` | *The surveyed elevation of the sensor in meters above NAVD 88, empty where the table carries no survey* | The previous table |
 | `source` | *Which service supplied the row, either the NERACOOS ERDDAP or NOAA CO-OPS* | The ERDDAP and CO-OPS |
-| `survey_date` | *The date the survey ran, which stays empty until one has run* | The previous table |
-| `survey_frame` | *The reference frame the survey worked in, which stays empty until a survey has run* | The previous table |
-| `survey_geoid` | *The geoid model the survey read its height above sea level from, which stays empty until a survey has run* | The previous table |
-| `survey_method` | *How the survey established the elevation, which stays empty until one has run* | The previous table |
-| `survey_uncertainty_m` | *The vertical uncertainty the survey reports in meters, which stays empty until a survey has run* | The previous table |
+| `survey_date` | *The date the survey ran, empty where the table carries no survey* | The previous table |
+| `survey_frame` | *The reference frame the survey worked in, empty where the table carries no survey* | The previous table |
+| `survey_geoid` | *The geoid model the survey read its height above sea level from, empty where the table carries no survey* | The previous table |
+| `survey_method` | *How the survey established the elevation, empty where the table carries no survey* | The previous table |
+| `survey_uncertainty_m` | *The vertical uncertainty the survey reports in meters, empty where the table carries no survey* | The previous table |
 | `vendor` | *The maker of a low-cost gauge or the operator of a gauge from another network, read from the dataset id's prefix* | The ERDDAP |
 
 <!-- /tidemark-stations -->
 
 Several columns carry a value whichever service a row came from, since every gauge needs a key, a place name, a position, and an operator. The columns no service publishes read out of the table a rebuild is about to replace, which is how a gauge's Hohonu station and the stakeholder's survey records survive one. `datum` and `vendor` come from the ERDDAP alone, so both stay empty on a row that reached the table from CO-OPS.
 
-The table pairs no gauge with a reference station. Which reference station a gauge is compared against depends on which satellite passes reach both of them, so that pairing belongs to a later stage rather than to this table.
+The table pairs no gauge with a reference station, since which reference station a gauge is compared against depends on which satellite passes reach both of them.
 
 ## Rebuilding the Table
 
-The catalog is the one input the package ships rather than fetches, since every later stage looks a gauge up by the one key the table indexes it under. Rebuild it from the services:
+The catalog is the one input the package ships rather than fetches, since every stage looks a gauge up by the one key the table indexes it under. Rebuild it from the services:
 
 ```bash
 mise run data:catalog

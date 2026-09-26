@@ -47,7 +47,7 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 | `lockfile` | *`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare* | Run `mise run lock:sync` to re-resolve every lockfile against its manifest |
 | `urs` | *Earthdata Login answers, so a fetch can get the token it needs* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `venv` | *`.venv` was built on the interpreter `.mise/config.toml` pins* | Run `mise x -- uv sync`, which builds `.venv` on the interpreter `mise` pins |
-| `workspace` | *The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its settings, hooks, and skills from* | Run `mise run workspace:link` to link this checkout's settings, hooks, and skills into that directory |
+| `workspace` | *The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, and skills from* | Run `mise run workspace:link` from an up-to-date worktree, which links what a session reads from its `.claude/` into that directory |
 
 <!-- /tidemark-checks -->
 
@@ -110,4 +110,5 @@ Each source's files, and the record of each run, sit in their own directory unde
 - Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas a changed request empties the directory before the fetch writes.
 - `mise run data:clean` removes everything under `data/` except `data/provided/` and `data/runs/`, after a confirmation prompt.
 - `mise run data:catalog -- --check` reads the services behind the station catalog and reports how far their live answer has drifted from the committed table without writing anything, and [The Service Records](../reference/records.md) lists what each of those services returns.
-- A provided file comes from the stakeholder rather than from a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone.
+- `mise run data:gauges` fetches every gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, as [The Gauge Records](../sources/series.md) sets out.
+- A provided file comes from the stakeholder rather than from a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. A gauge's record goes in `data/provided/gauges/`, named for the gauge, in the form [A Record the Stakeholder Provides](../sources/series.md#a-record-the-stakeholder-provides) sets out.
