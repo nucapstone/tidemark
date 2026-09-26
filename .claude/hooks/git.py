@@ -9,11 +9,10 @@ it.
 """
 
 from dataclasses import dataclass
-from itertools   import pairwise
 from pathlib     import Path
 from typing      import Self
 
-from hooks.options import operands, program, short, spread
+from hooks.options import named, operands, options, program, short
 
 
 @dataclass(frozen=True)
@@ -97,7 +96,10 @@ class Git:
             case (first, *_) if first != "push" and not first.startswith("-"):
                 return False
 
-        return not {"--message", "-m"} & set(spread(self.args, frozenset("m")))
+        message = {"--message", "-m"}
+        given   = {named(arg, message)[0] for arg in self.args if arg.startswith("-")}
+
+        return not given & message
 
     @classmethod
     def from_argv(cls, args: tuple[str, ...]) -> Self | None:
@@ -114,10 +116,10 @@ class Git:
             "--attr-source", "--config-env", "--git-dir", "--namespace",
             "--work-tree", "-C", "-c"
         }
-        words   = spread(args[1:], frozenset("Cc"))
-        rest    = operands(words, valued)
-        options = words[: len(words) - len(rest)]
-        folders = [value for flag, value in pairwise(options) if flag == "-C"]
+        rest    = operands(args[1:], valued)
+        folders = [
+            option.value for option in options(args[1:], valued) if option.name == "-C"
+        ]
 
         return cls(
             args       = tuple(rest[1:]),

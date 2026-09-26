@@ -1,14 +1,16 @@
 """
-Reads a POSIX argument vector, telling the program a command runs from
-the path naming it, an option from an operand, and a short cluster from
-a long flag, for the git rules in `hooks.git`, the write detection in
-`hooks.writes`, and the parser in `hooks.shell`.
+Reads a POSIX argument vector, telling the program a command runs from the
+path naming it, an option from an operand and from the value it takes, and a
+short cluster from a long flag, for the git rules in `hooks.git`, the write
+detection in `hooks.writes`, and the parser in `hooks.shell`.
 
 Nothing here depends on git, on tree-sitter, or on this project, so each
 function reads an arbitrary command line and nothing more.
 """
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterator, Sequence
+from dataclasses     import dataclass
+from itertools       import takewhile
 from pathlib         import PurePosixPath
 
 
@@ -23,17 +25,52 @@ def flagged(args: Sequence[str], letter: str) -> int | None:
     )
 
 
+@dataclass(frozen=True, kw_only=True)
+class Option:
+    """
+    One option at the front of an argument vector, as the option it names,
+    the value it takes or an empty string, and the words after both.
+    """
+
+    name  : str
+    rest  : Sequence[str]
+    value : str
+
+
+def named(arg: str, valued: Collection[str]) -> tuple[str, str | None]:
+    """
+    Splits the option `arg` into the option it names and the value glued
+    to it.
+
+    A long option takes a value where `valued` names it exactly, and a short
+    option cluster such as `-Eu` takes one at its first letter whose option
+    `valued` names, reading the rest of the word as that value.
+
+    Returns:
+        The option's name beside its glued value, which is an empty string
+        for an option taking none and `None` for one taking the next word.
+    """
+    if arg.startswith("--"):
+        name, glued, value = arg.partition("=")
+        return name, value if glued or name not in valued else None
+    if arg in valued:
+        return arg, None
+    for position, letter in enumerate(takewhile(str.isalpha, arg[1:]), start=2):
+        if f"-{letter}" in valued:
+            return f"-{letter}", arg[position:] or None
+    return arg, ""
+
+
 def operands(args: Sequence[str], valued: Collection[str] = ()) -> Sequence[str]:
     """
-    Returns `args` from its first operand on, stepping over each leading
-    option, the value of any option in `valued`, and a `--` separator.
+    Steps over each leading option in `args` beside the value it takes, read
+    as `options` reads them, and over a `--` separator.
+
+    Returns:
+        The words of `args` from its first operand on.
     """
-    index = 0
-    while index < len(args) and args[index].startswith("-"):
-        if args[index] == "--":
-            return args[index + 1 :]
-        index += 2 if args[index] in valued else 1
-    return args[index:]
+    read = [option.rest for option in options(args, valued)]
+    return read[-1] if read else args
 
 
 def program(word: str) -> str:
@@ -43,15 +80,6 @@ def program(word: str) -> str:
     `/usr/bin/git` and `git.exe` both name `git`.
     """
     return PurePosixPath(word).name.removesuffix(".exe")
-
-
-def setting(arg: str) -> bool:
-    """
-    Reports whether a word between a wrapper and the command it runs
-    configures the wrapper, meaning an option, an `env` assignment, or a
-    `timeout` duration.
-    """
-    return arg.startswith("-") or "=" in arg or arg[:1].isdigit()
 
 
 def short(arg: str, letter: str) -> bool:
@@ -64,17 +92,19 @@ def short(arg: str, letter: str) -> bool:
     return arg.startswith("-") and cluster.isalpha() and letter in cluster
 
 
-def spread(args: Sequence[str], valued: Collection[str] = frozenset()) -> list[str]:
+def options(args: Sequence[str], valued: Collection[str] = ()) -> Iterator[Option]:
     """
-    Returns `args` with each long option's `=value`, and the value glued
-    to a short option whose letter is in `valued`, split into a word of its
-    own, so an option always sits beside its value.
+    Yields each option `args` opens with, reading each word as `named` does,
+    and stops after a `--` or before the first operand.
     """
-    words = []
-    for arg in args:
-        match arg[:2], arg[2:]:
-            case "--", _: words += arg.split("=", 1)
-            case flag, value if value and flag[0] == "-" and flag[1] in valued:
-                words += [flag, value.removeprefix("=")]
-            case _: words.append(arg)
-    return words
+    # `getopt` needs every option a program takes and raises on one left out of it.
+    rest = args
+    while rest and rest[0].startswith("-"):
+        word, rest = rest[0], rest[1:]
+        if word == "--":
+            yield Option(name=word, rest=rest, value="")
+            return
+        name, value = named(word, valued)
+        if value is None:
+            value, rest = rest[0] if rest else "", rest[1:]
+        yield Option(name=name, rest=rest, value=value)

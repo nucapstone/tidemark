@@ -27,6 +27,12 @@ ADVISORIES = [
         id = "pathspec-checkout-in-scratch-clone"
     ),
     param("git stash push -u -m wip-12", ROOT, (), id="stash-tagged-push"),
+    param(
+        "git stash push -um wip-12",
+        ROOT,
+        (),
+        id = "stash-push-with-a-message-in-a-cluster"
+    ),
     param("git stash save wip-12", ROOT, (), id="stash-save-with-message"),
     param(
         "git stash push --message=wip-12",
@@ -45,6 +51,20 @@ ADVISORIES = [
     param("cd && git stash", ROOT, (), id="stash-after-a-bare-cd-to-home"),
     param("git checkout -b 12/x origin/main", ROOT, (), id="checkout-new-branch"),
     param("git checkout main", ROOT, (), id="checkout-switch"),
+    param(
+        "git checkout -fb 12/x origin/main",
+        ROOT,
+        (),
+        id = "checkout-new-branch-in-a-cluster"
+    ),
+    param("env -u HOME ls", ROOT, (), id="env-option-value-before-a-command"),
+    param("sudo -u root ls", ROOT, (), id="sudo-option-value-before-a-command"),
+    param(
+        "env -S 'git push origin 12/x'",
+        ROOT,
+        (),
+        id = "plain-push-in-an-env-split-string"
+    ),
     param("( cd /tmp && git stash )", ROOT, (), id="stash-inside-a-subshell-cd"),
     param(
         f"touch -r {SCRATCH}/old.ipynb notes.txt",
@@ -95,6 +115,18 @@ ADVISORIES = [
         id = "python-reading-a-file"
     ),
     param('echo "a -> b" .claude/CLAUDE.md', ROOT, (), id="echo-with-arrow"),
+    param(
+        "python3 -m json.tool <<'EOF'\nopen('x.ipynb', 'w')\nEOF",
+        ROOT,
+        (),
+        id = "heredoc-read-as-data-by-a-python-module"
+    ),
+    param(
+        "python3 -s script.py <<< \"open('x.ipynb', 'w')\"",
+        ROOT,
+        (),
+        id = "herestring-beside-a-python-script-under-s"
+    ),
     param(
         f"cp analysis.ipynb {SCRATCH}/analysis.py",
         ROOT,
@@ -333,6 +365,89 @@ DENIALS = [
         id = "push-force-under-timeout"
     ),
     param("FOO=1 git push --force", ROOT, "push", id="push-force-after-assignment"),
+    param(
+        "env -u HOME git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-env-option-value"
+    ),
+    param(
+        "sudo -u root git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-a-sudo-option-value"
+    ),
+    param(
+        "sudo --login git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-a-sudo-flag-prefixing-a-valued-option"
+    ),
+    param(
+        "timeout -s KILL 30 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-a-timeout-option-value"
+    ),
+    param(
+        "xargs -I {} git push --force {}",
+        ROOT,
+        "push",
+        id = "push-force-after-an-xargs-option-value"
+    ),
+    param(
+        "env -S 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-an-env-split-string"
+    ),
+    param(
+        "env -S 'git push' --force",
+        ROOT,
+        "push",
+        id = "push-force-finished-after-an-env-split-string"
+    ),
+    param("stdbuf -o L git push --force", ROOT, "push", id="push-force-under-stdbuf"),
+    param(
+        "caffeinate -t 60 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-under-caffeinate"
+    ),
+    param("arch -arm64 git push --force", ROOT, "push", id="push-force-under-arch"),
+    param("noglob git push --force", ROOT, "push", id="push-force-under-noglob"),
+    param(r"\git push --force", ROOT, "push", id="push-force-through-escaped-git"),
+    param(r"git push \--force", ROOT, "push", id="push-force-through-escaped-flag"),
+    param(
+        "uv run -qp 3.14 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-a-uv-cluster-value"
+    ),
+    param(
+        "bash -o pipefail <<'EOF'\ngit push --force\nEOF",
+        ROOT,
+        "push",
+        id = "push-force-in-heredoc-after-a-shell-option-value"
+    ),
+    param(
+        "bash --rcfile x <<'EOF'\ngit push --force\nEOF",
+        ROOT,
+        "push",
+        id = "push-force-in-heredoc-after-a-long-shell-option"
+    ),
+    param(
+        "bash -s x <<'EOF'\ngit push --force\nEOF",
+        ROOT,
+        "push",
+        id = "push-force-in-heredoc-read-through-s"
+    ),
+    param(
+        "zsh --emulate sh <<'EOF'\ngit push --force\nEOF",
+        ROOT,
+        "push",
+        id = "push-force-in-heredoc-after-zsh-emulate"
+    ),
     param("git stash", ROOT, "stash", id="stash-bare"),
     param(
         f"cd {SCRATCH} && git -C{ROOT} stash pop",
@@ -412,6 +527,12 @@ DENIALS = [
         ROOT,
         "notebook",
         id = "notebook-in-herestring"
+    ),
+    param(
+        "python3 -W ignore <<< \"open('x.ipynb', 'w')\"",
+        ROOT,
+        "notebook",
+        id = "notebook-in-herestring-after-a-python-option-value"
     ),
     param(
         f"echo '{{}}' > {SCRATCH}/draft.ipynb",

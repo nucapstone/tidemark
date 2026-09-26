@@ -6,7 +6,9 @@ for the `repo:audit` task, which reads a task's invocations the same way.
 A script handed to `bash -c`, `sh -c`, or `eval` is parsed in turn, as is
 a heredoc body or a here-string fed to a shell reading standard input, and
 Python handed to `python -c` or fed to it on standard input is read with
-`ast` for the paths it opens for writing.
+`ast` for the paths it opens for writing. Each command is read past the
+wrappers `Wrapper` declares, such as `env`, `sudo`, and `timeout`, the way
+each one reads its own options.
 """
 
 from collections.abc  import Sequence
@@ -15,11 +17,13 @@ from functools        import cache
 from itertools        import chain, dropwhile
 from operator         import attrgetter
 from pathlib          import Path
+from re               import sub
+from shlex            import split
 from tree_sitter      import Language, Node, Parser, Query, QueryCursor
 from tree_sitter_bash import language
 from typing           import Self
 
-from hooks.options import flagged, operands, program, setting
+from hooks.options import flagged, operands, options, program, short
 from hooks.writes  import edits, python_writes
 
 
@@ -76,7 +80,9 @@ class Script:
             writes += edits(args)
             sources = []
 
-            match interpreter(args[0]), flagged(args, "c"), not operands(args[1:]):
+            kind = interpreter(args[0])
+
+            match kind, flagged(args, "c"), piped(args, kind):
                 case "shell", int(inline), _  : scripts.append(args[inline + 1])
                 case "shell", None, True      : scripts += bodies
                 case "eval", _, _             : scripts.append(" ".join(args[1:]))
@@ -97,6 +103,109 @@ class Script:
             depths   = tuple(depths),
             writes   = tuple(writes)
         )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Wrapper:
+    """
+    A program that runs the command after its own arguments, read through
+    these fields:
+
+    - `valued`, the options its manual page lists as taking a value
+    - `leading`, how many operands it reads before the command, such as the
+      duration `timeout` takes
+    - `splits`, the options among `valued` whose string `env` splits into
+      further words standing where the option stood
+    """
+
+    leading : int            = 0
+    splits  : frozenset[str] = frozenset()
+    valued  : frozenset[str] = frozenset()
+
+    @staticmethod
+    @cache
+    def known() -> dict[str, Wrapper]:
+        """
+        Declares each wrapper by the name it runs under, beside the options
+        taking a value that its manual page lists for GNU and for macOS.
+        """
+        return {
+            "-"          : Wrapper(),
+            "arch"       : Wrapper(valued=frozenset({"-arch", "-d", "-e"})),
+            "caffeinate" : Wrapper(valued=frozenset({"-t", "-w"})),
+            "command"    : Wrapper(),
+
+            "env": Wrapper(
+                splits = frozenset({"--split-string", "-S"}),
+                valued = frozenset(
+                    {
+                        "--argv0", "--chdir", "--env0-from", "--quoting-style",
+                        "--split-string", "--unset", "-C", "-P", "-S", "-a", "-u"
+                    }
+                )
+            ),
+
+            "exec"      : Wrapper(valued=frozenset({"-a"})),
+            "nice"      : Wrapper(valued=frozenset({"--adjustment", "-n"})),
+            "nocorrect" : Wrapper(),
+            "noglob"    : Wrapper(),
+            "nohup"     : Wrapper(),
+
+            "stdbuf": Wrapper(
+                valued = frozenset({"--error", "--input", "--output", "-e", "-i", "-o"})
+            ),
+
+            "sudo": Wrapper(
+                valued = frozenset(
+                    {
+                        "--auth-type", "--chdir", "--chroot", "--close-from",
+                        "--command-timeout", "--group", "--host", "--login-class",
+                        "--other-user", "--prompt", "--role", "--type", "--user",
+                        "-C", "-D", "-R", "-T", "-U", "-a", "-c", "-g", "-h", "-p",
+                        "-r", "-t", "-u"
+                    }
+                )
+            ),
+
+            "time": Wrapper(
+                valued = frozenset({"--format", "--output-file", "-f", "-o"})
+            ),
+
+            "timeout": Wrapper(
+                leading = 1,
+                valued  = frozenset({"--kill-after", "--signal", "-k", "-s"})
+            ),
+
+            "xargs": Wrapper(
+                valued = frozenset(
+                    {
+                        "--arg-file", "--delimiter", "--max-args", "--max-chars",
+                        "--max-procs", "--process-slot-var", "-E", "-I", "-J",
+                        "-L", "-P", "-R", "-S", "-a", "-d", "-n", "-s"
+                    }
+                )
+            )
+        }
+
+    def runs(self, args: Sequence[str]) -> tuple[str, ...]:
+        """
+        Steps over the wrapper's options in `args` and the value each takes,
+        then over the variables it sets and the operands it reads before the
+        command. The string an option in `splits` names is read as the words
+        it splits into, standing where the option stood.
+
+        Returns:
+            The words the wrapper runs as a command.
+        """
+        for option in options(args, self.valued):
+            if option.name in self.splits:
+                try:
+                    words = split(option.value)
+                except ValueError:  # `env` refuses a string whose quote never closes
+                    break
+                return self.runs((*words, *option.rest))
+        rest = tuple(dropwhile(lambda word: "=" in word, operands(args, self.valued)))
+        return rest[self.leading :]
 
 
 def argv(node: Node) -> tuple[str, ...]:
@@ -157,21 +266,38 @@ def interpreter(head: str) -> str:
     return "python" if release in {"", "3"} or numbered else name
 
 
+def piped(args: Sequence[str], kind: str) -> bool:
+    """
+    Reports whether the shell or Python interpreter `args` names reads its
+    program from standard input, as it does where no operand is left once
+    its options and their values are read, or where a shell carries `-s`.
+    """
+    valued = {
+        "python" : {"--check-hash-based-pycs", "-W", "-X"},
+        "shell"  : {"--emulate", "--init-file", "--rcfile", "-O", "-o"}
+    }
+    rest    = operands(args[1:], valued.get(kind, ()))
+    leading = args[1 : len(args) - len(rest)]
+
+    return not rest or kind == "shell" and any(short(arg, "s") for arg in leading)
+
+
 def stripped(args: Sequence[str]) -> tuple[str, ...]:
     """
-    Returns `args` with each leading wrapper such as `env`, `sudo`, or
-    `timeout` removed along with its settings, and `mise exec` through its
-    `--`, where a `uv run` and its options stay in place. A wrapper counts
-    whether its word names it bare or by its path, such as `/usr/bin/env`.
+    Removes each leading wrapper `Wrapper.known` declares from `args` as
+    `Wrapper.runs` reads it, and `mise exec` through its `--`, leaving a `uv
+    run` and its options in place. A wrapper counts whether its word names
+    it bare or by its path, such as `/usr/bin/env`.
+
+    Returns:
+        The words the innermost wrapper runs, or `args` itself where no
+        wrapper leads it.
     """
-    match args:
-        case (head, *rest) if program(head) in {
-            "command", "env", "exec", "nice", "nohup",
-            "sudo", "time", "timeout", "xargs"
-        }:
-            return stripped(tuple(dropwhile(setting, rest)))
-        case (head, "x" | "exec", *rest) if program(head) == "mise" and "--" in rest:
+    match program(args[0]) if args else "", args[1:]:
+        case "mise", ("x" | "exec", *rest) if "--" in rest:
             return stripped(tuple(rest[rest.index("--") + 1 :]))
+        case name, rest if wrapper := Wrapper.known().get(name):
+            return stripped(wrapper.runs(rest))
     return tuple(args)
 
 
@@ -193,13 +319,19 @@ def unwrap(args: Sequence[str]) -> Sequence[str]:
 
 def word(node: Node) -> str:
     """
-    Returns the text an argument node stands for, with the quotes around a
-    string removed and the parts of a concatenation joined.
+    Reads the text an argument node stands for, removing the quotes around
+    a string and each backslash outside quotes from before the character it
+    escapes, and joining the parts of a concatenation, the way bash removes
+    quotes before running a command.
+
+    Returns:
+        The word as bash hands it to the command.
     """
     raw = node.text.decode()
     match node.type:
         case "string" | "raw_string" : return raw[1:-1]
         case "ansi_c_string"         : return raw[2:-1]
+        case "word": return sub(r"\\(.)", r"\1", raw)
         case "command_name" | "concatenation":
             return "".join(word(part) for part in node.named_children)
     return raw
