@@ -15,7 +15,7 @@ A label is one sea-and-tide emoji, a one-word name, a hex distinct from every ex
 | Category | Exactly one release-notes category in `.github/release.yml`, joined in the same change, because the `🦈 Audit` row fails on any disagreement between the registry and the categories, on a malformed or shared color, and on a row whose keys are wrong, per `ci.md` → The Audit Row's Checks |
 
 - The categories sit in priority order, so a pull request with two labels files under the earlier category and one with none files under *Other*
-- The set stays granular enough that a teammate can filter the tracker by role and the weekly notes sort a week's work legibly, and no larger, so a new label earns its place only where an existing one would absorb work that reads as a different domain
+- The set stays granular enough that a teammate can filter the tracker by role and the weekly notes sort a week's work legibly, and no larger, so a new label earns its place only where an existing one would absorb work that reads as a different domain, or where a teammate filters for one kind of work across every domain
 
 ## Subpackages and Modules
 
