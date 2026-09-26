@@ -55,6 +55,7 @@ Filing a new one in the browser starts from a template, where `Issue spec` opens
 | `⛵ tooling` | Packaging, dependencies, CI, and release plumbing |
 | `🐟 classroom` | Work the project carries for the course rather than for the research |
 | `🦞 bug` | Wrong output or a broken run, in any domain |
+| `🌒 discovery` | Work that ends in a finding rather than a change to the code |
 
 <!-- /tidemark-labels -->
 

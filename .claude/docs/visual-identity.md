@@ -98,6 +98,7 @@ Every label takes its hex from the palette or from a label-only hue that keeps t
 | 9 | `⛵ tooling` | `#e6e6ff` | Titan White | The white sail, a label-only hue |
 | 10 | `🐟 classroom` | `#8a80cb` | Ube | The violet of a fish underwater |
 | 11 | `🦞 bug` | `#e8876f` | Apricot | The lobster's red, the critical state |
+| 12 | `🌒 discovery` | `#1f2a4b` | Toronto Night | The crescent moon's unlit navy, the darkest step of the brand ramp |
 
 🌊 anchors the project marks and is never a label. The registry at `.github/labels.toml` is the source of truth for the live set, and `.claude/docs/taxonomy.md` → Labels carries the naming rules a new label follows.
 
