@@ -352,6 +352,20 @@ def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines():
     assert list(Catalog.shipped().stations.columns) == StationSchema.columns()
 
 
+def test_the_shipped_table_names_the_gauges_the_erddap_publishes_a_series_for():
+    """
+    Asserts that the gauges whose series the NERACOOS ERDDAP publishes take
+    in every low-cost gauge and the USGS gauges, and leave out every NOAA
+    station, whose series arrive from CO-OPS.
+    """
+    catalog = Catalog.shipped()
+    served  = set(catalog.erddap[KEY])
+
+    assert set(catalog.low_cost[KEY]) < served
+    assert {"USGS_tide_Augusta_ME", "USGS_tide_Saco_ME"} < served
+    assert served.isdisjoint(catalog.stations.filter(col("source") == "coops")[KEY])
+
+
 def test_the_shipped_table_reads_every_identifier_as_text():
     """
     Asserts that the identifier columns come back as text, since a CO-OPS id

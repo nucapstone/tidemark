@@ -35,7 +35,7 @@ license-files   = ["LICENSE.md", "src/tidemark/figures/fonts/*/OFL.txt"]
 name            = "tidemark"
 readme          = ".github/README.md"
 requires-python = ">=3.14"
-version         = "0.1.0"
+version         = "0.2.0"
 
 [project.scripts]
 tidemark = "tidemark.cli:app"
@@ -63,6 +63,14 @@ dev = [
     "tree-sitter",
     "tree-sitter-bash"
 ]
+
+[tool.coverage.html]
+directory = ".cache/coverage/py"
+extra_css = "docs/.vitepress/lib/shared/coverage.css"
+title     = "Python coverage of ${COMMIT-the working tree}"
+
+[tool.coverage.json]
+output = ".cache/coverage/py/coverage.json"
 
 [tool.coverage.report]
 fail_under   = 95

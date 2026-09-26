@@ -3,14 +3,18 @@ Holds the responses the station catalog's services answer with, so a test
 exercises the real request path offline and a malformed answer is as easy to
 pose as a well-formed one.
 
-Each builder returns what `requests` would hand back, meaning an object
-carrying `text`, `json`, `url`, and `raise_for_status`, so a test patches
-the session rather than the record and the code under test runs unchanged.
+Each builder returns what `requests` would hand back, meaning an
+object carrying `content`, `status_code`, `text`, `json`, `url`, and
+`raise_for_status`, so a test patches the session rather than the record and
+the code under test runs unchanged.
 """
 
 from collections.abc import Iterator, Sequence
 from dataclasses     import dataclass, field
+from datetime        import UTC, datetime, timedelta
+from io              import BytesIO
 from json            import dumps as to_json
+from polars          import DataFrame, col
 from requests        import HTTPError
 from typing          import Self
 
@@ -24,10 +28,11 @@ class Answered:
     hands back.
     """
 
-    body   : object = None
-    status : int    = 200
-    text   : str    = ""
-    url    : str    = "https://service.test/asked"
+    body        : object = None
+    content     : bytes  = b""
+    status_code : int    = 200
+    text        : str    = ""
+    url         : str    = "https://service.test/asked"
 
     def json(self) -> object:
         """
@@ -42,8 +47,8 @@ class Answered:
         """
         Raises when the status names an error, the way `requests` does.
         """
-        if self.status >= 400:
-            raise HTTPError(f"{self.status} for {self.url}", response=self)
+        if self.status_code >= 400:
+            raise HTTPError(f"{self.status_code} for {self.url}", response=self)
 
 
 @dataclass
@@ -108,6 +113,28 @@ def erddap_dataset(
     )
 
 
+def erddap_readings(
+    levels    : list[float],
+    minutes   : list[int],
+    **columns : list[object]
+) -> DataFrame:
+    """
+    Builds the readings an ERDDAP answers a tabledap query with, each water
+    surface elevation taken the given number of minutes after midnight UTC
+    on the first of June 2025 and held to the millisecond as the server
+    writes them, with `columns` adding or replacing a column.
+    """
+    midnight = datetime(2025, 6, 1, tzinfo=UTC)
+
+    return DataFrame(
+        {
+            "navd88_meters" : levels,
+            "time"          : [midnight + timedelta(minutes=each) for each in minutes]
+        }
+        | columns
+    ).with_columns(col("time").dt.cast_time_unit("ms"))
+
+
 def coops_listing(*stations: tuple[str, str]) -> Answered:
     """
     Builds the station listing CO-OPS answers with.
@@ -150,7 +177,11 @@ def coops_station(
     )
 
 
-def erddap_info(datum: str | None = "NAVD88", flagged: bool = False) -> Answered:
+def erddap_info(
+    datum    : str | None = "NAVD88",
+    flagged  : bool       = False,
+    platform : bool       = False
+) -> Answered:
     """
     Builds the information table an ERDDAP keeps for one dataset.
 
@@ -159,13 +190,16 @@ def erddap_info(datum: str | None = "NAVD88", flagged: bool = False) -> Answered
         and naming none at all where `datum` is `None`. Where `flagged` is
         true, it also carries the aggregate QARTOD column the low-cost
         gauges publish, with the flag attributes written as the NERACOOS
-        ERDDAP prints them.
+        ERDDAP prints them, and where `platform` is true, the `station`
+        variable the Greenstream datasets carry.
     """
     rows = [
         [
             "attribute", "NC_GLOBAL", "institution",
             "String", "Gulf of Maine Research Institute"
         ],
+        ["variable", "time", "", "double", ""],
+        ["attribute", "time", "units", "String", "seconds since 1970-01-01T00:00:00Z"],
         ["variable", "navd88_meters", "", "float", ""],
         ["attribute", "navd88_meters", "units", "String", "m"]
     ]
@@ -182,6 +216,12 @@ def erddap_info(datum: str | None = "NAVD88", flagged: bool = False) -> Answered
             ["attribute", "qartod_qc_rollup", "flag_values", "long", "1, 2, 3, 4, 9"]
         ]
 
+    if platform:
+        rows += [
+            ["variable", "station", "", "String", ""],
+            ["attribute", "station", "standard_name", "String", "platform_name"]
+        ]
+
     return Answered(
         body = {
             "table": {
@@ -192,6 +232,37 @@ def erddap_info(datum: str | None = "NAVD88", flagged: bool = False) -> Answered
             }
         }
     )
+
+
+def erddap_refusal(message: str) -> Answered:
+    """
+    Builds the error an ERDDAP answers a tabledap query with.
+
+    Returns:
+        A 404 carrying `message` in the frame the server writes around it.
+    """
+    return Answered(
+        status_code = 404,
+        text = f'Error {{\n    code=404;\n    message="Not Found: {message}";\n}}\n'
+    )
+
+
+def erddap_series(
+    levels    : list[float],
+    minutes   : list[int],
+    **columns : list[object]
+) -> Answered:
+    """
+    Builds the Parquet response an ERDDAP answers a tabledap query with.
+
+    Returns:
+        That response, carrying the readings `erddap_readings` builds from
+        the same arguments as the bytes of a Parquet file.
+    """
+    written = BytesIO()
+    erddap_readings(levels, minutes, **columns).write_parquet(written)
+
+    return Answered(content=written.getvalue())
 
 
 def hohonu_page(

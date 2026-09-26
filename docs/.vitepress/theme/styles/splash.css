@@ -21,9 +21,7 @@
 }
 
 /* The sand the drawings give their land, which the light scheme takes as the sand's own ink. */
-:root { --tm-said: var(--tm-cashmere-ink); }
-
-.dark { --tm-said: var(--tm-cashmere); }
+:root { --tm-said: var(--tm-cashmere-shown); }
 
 /* One line right under the wordmark, in the project's second hue, breaking only on a screen
    too narrow to hold it. */
@@ -123,7 +121,7 @@
 /* The reading order stands each section on a tide staff read upward from its datum, beside a plate
    showing whichever one a reader reaches for. */
 .tm-reading {
-  --tm-reading-ink      : var(--tr-sand);
+  --tm-reading-ink      : var(--tm-cashmere-text);
   display               : grid;
   grid-template-columns : minmax(0, 1fr) minmax(0, 22rem);
   gap                   : 2rem 3.5rem;
@@ -131,9 +129,6 @@
   margin-top            : 1.5rem;
 }
 
-/* The words on the staff take its sand, a step deeper on the light ground, where the sand's own
-   ink is too pale for words this size. */
-:root:not(.dark) .tm-reading { --tm-reading-ink: color-mix(in oklch, var(--tr-sand) 80%, black); }
 
 .tm-reading-staff {
   position       : relative;

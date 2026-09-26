@@ -1,9 +1,11 @@
 Usage: tidemark fetch COMMAND
 
-Fetches a source's files into data/, one subcommand per source.
+Fetches each source's records into its directory under data/.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
-│ swot  Fetches every SWOT pass over the search box from the first day of span │
-│       to the last, each cut to the box and to the variables the samples      │
-│       table reads, and writes one table of their samples beside them.        │
+│ gauges  Fetches each gauge's water level series over the span's days from    │
+│         the NERACOOS ERDDAP into data/gauges/.                               │
+│ swot    Fetches every SWOT pass over the search box during the span's days,  │
+│         each cut to the box and to the variables the samples table reads,    │
+│         and writes one table of their samples beside them.                   │
 ╰──────────────────────────────────────────────────────────────────────────────╯

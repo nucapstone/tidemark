@@ -45,9 +45,9 @@ The lead color is **Toronto**, a deep periwinkle blue, and the secondary is **Ca
 | **Token** | **Hex** | **Name** | **Role** |
 |---|---|---|---|
 | `ground` | `#f2f1ee` | Cararra | The light ground, and the light text on the dark ground |
-| `muted` | `#999999` | Mid gray | Muted text, the `🌐 geodesy` label, and tick values on figures |
-| `grid` | `#535353` | Emperor | Grid lines and rules, GMRI's dark gray |
-| `dark` | `#1a1a1a` | Near black | The dark ground on the site and on figures |
+| `muted` | `#999999` | Mid gray | A mark on the dark ground, the `🌐 geodesy` label, and the base of the lift quiet text takes there |
+| `grid` | `#535353` | Emperor | Grid lines on figures and quiet text on the light ground, GMRI's dark gray |
+| `dark` | `#1a1a1a` | Near black | The dark ground on the site and on figures, and body text on the light ground |
 
 Cararra and Emperor are the two GMRI grays kept, the mid gray and the near black are plain hexes with no palette name, and Aqua Pearl and Orient are removed entirely, so no hue sits in reserve.
 
@@ -73,6 +73,10 @@ Toronto is the brand color under both schemes, so the wordmark, buttons, badges,
 | Toronto Pale `#9babd3` | 2.03 | 7.59 |
 
 A link therefore reads Toronto on the light ground with Deep as its hover, and Mid on the dark ground with Pale as its hover, which the site's suite holds in `docs/.vitepress/tests/shared/palette.test.ts`. This pairing refines the earlier one, which read Toronto as the link under both schemes with Mid as the light hover. Every ground a page sets text on is declared in `palette.json` beside the ramp (*`ground-lift` for the light scheme's raised surfaces, `dark-lift` and `dark-sink` for the dark scheme's*), so the same suite holds a link at the ratio on each of them. Toronto Mid, with its OKLab chroma halved, which resolves to `#8792ac`, is the fill of the letters around the monogram in the title, where the monogram itself stays Toronto, so the mark reads as the anchor of the word on both grounds from one file with no scheme swap. The site wires the default theme's brand variables to this ramp.
+
+### Roles
+
+`Roles` on `Palette.shipped()` in `tidemark.identity.schemas` declares the palette color each role takes under each scheme, meaning the page, its raised, sunken, and elevated surfaces, body text, quiet text, a link and its deeper form, the rule, and each hue's `shown` and `text` steps. The site's tokens, the drawings, the charts, and both coverage reports read that one record rather than each pairing a light color with a dark one, and the site writes each role through `light-dark()` in `lib/shared/palette.ts`, which picks by the `color-scheme` VitePress sets beside its dark class. Body text takes the near black on Cararra and quiet text takes Emperor there, both held with every other text role to the 4.5:1 WCAG asks of words on every ground a page sets them on, whereas a `shown` step reads as a mark at 3:1. Celadon, Apricot, and Cashmere each carry a `deep` step for the words their marks label on the light ground, and the mid gray carries a `lift` step for quiet text on the dark one.
 
 ### Label Colors
 

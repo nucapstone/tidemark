@@ -1,5 +1,5 @@
-import { PALETTE, type PaletteName, swatch } from './palette.ts'
-import * as svg                              from './svg.ts'
+import { type Pair, PALETTE, type PaletteName, ROLES, swatch } from './palette.ts'
+import * as svg                                             from './svg.ts'
 
 /**
  * A drawing before its root is written, which a page and a committed file each
@@ -103,37 +103,25 @@ const MARKS = {
   'wash-stop'     : { stopColor: token('trace') },
   witness         : outline('deep', 0.75, { strokeOpacity: 0.6 })
 } as const satisfies Record<string, Style>
-export const PAINTS: Record<'dark' | 'light', Record<Slot, PaletteName>> = {
-  dark: {
-    accent : 'apricot',
-    deep   : 'toronto-pale',
-    faint  : 'muted',
-    ground : 'dark-lift',
-    ink    : 'ground',
-    leg    : 'ground',
-    pulse  : 'seacaller-lift',
-    sand   : 'cashmere',
-    shore  : 'cashmere',
-    solve  : 'ube-lift',
-    stand  : 'celadon',
-    trace  : 'toronto-mid'
-  },
-
-  light: {
-    accent : 'apricot-ink',
-    deep   : 'toronto-deep',
-    faint  : 'muted-ink',
-    ground : 'ground-lift',
-    ink    : 'grid',
-    leg    : 'ground-lift',
-    pulse  : 'seacaller',
-    sand   : 'cashmere-ink',
-    shore  : 'cashmere',
-    solve  : 'ube-ink',
-    stand  : 'celadon-ink',
-    trace  : 'toronto-deep'
-  }
-}
+/**
+ * The palette color each scheme gives each slot, most of them a role every
+ * surface shares and the rest the drawings' own, meaning the hand-built ink,
+ * the leg a pin stands on, and the shore.
+ */
+export const PAINTS = schemes({
+  accent : ROLES['apricot-shown'],
+  deep   : ROLES.deep,
+  faint  : ROLES['muted-shown'],
+  ground : ROLES.raised,
+  ink    : { dark: 'ground', light: 'grid' },
+  leg    : { dark: 'ground', light: 'ground-lift' },
+  pulse  : ROLES['seacaller-shown'],
+  sand   : ROLES['cashmere-shown'],
+  shore  : { dark: 'cashmere', light: 'cashmere' },
+  solve  : ROLES['ube-shown'],
+  stand  : ROLES['celadon-shown'],
+  trace  : ROLES['toronto-shown']
+})
 /**
  * The class a drawing carries where a page embeds it, which
  * `theme/styles/page.css` sizes to the width of the page's text column.
@@ -227,6 +215,16 @@ function tinted(slot: Slot, share: number): string {
  *   color  : How a palette name is written, as its hex where the drawing stands
  *     alone and as the site's own palette property inside a page.
  */
+/**
+ * Splits a table of each slot's pair into the palette name each scheme gives
+ * each slot.
+ */
+function schemes(pairs: Readonly<Record<Slot, Pair>>): Record<'dark' | 'light', Record<Slot, PaletteName>> {
+  const pick = (scheme: 'dark' | 'light') =>
+    Object.fromEntries(Object.entries(pairs).map(([slot, pair]) => [slot, pair[scheme]])) as Record<Slot, PaletteName>
+  return { dark: pick('dark'), light: pick('light') }
+}
+
 function tokens(scheme: keyof typeof PAINTS, color: (name: PaletteName) => string): string {
   return SLOTS.map(slot => `${property(slot)}: ${color(PAINTS[scheme][slot])};`).join(' ')
 }

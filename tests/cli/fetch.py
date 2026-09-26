@@ -1,7 +1,8 @@
 """
-Pins `tidemark fetch swot`, covering the passes it lists, the ones it
-downloads and the ones it keeps, the login it reads, the table it writes,
-and each refusal it exits 1 with.
+Pins the `tidemark fetch` commands, covering which gauges `gauges` fetches
+and what it prints for each, the passes `swot` lists, downloads, and keeps,
+the login it reads and the table it writes, and the names, the span, and the
+answers each refuses.
 """
 
 from collections.abc        import Callable
@@ -9,13 +10,40 @@ from common.cli             import invoke
 from common.granules        import Harmony, listed
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from importlib              import import_module
-from pytest                 import MonkeyPatch, fixture
+from pytest                 import CaptureFixture, MonkeyPatch, fixture, mark
 from types import SimpleNamespace
 
-from tidemark.storage.cache import Store
-from tidemark.swot.schemas  import Granule, Listing
+from tidemark.gauges.catalog import Catalog
+from tidemark.gauges.frames  import KEY
+from tidemark.gauges.series  import Series
+from tidemark.storage.cache  import Store
+from tidemark.swot.schemas   import Granule, Listing
 
-ARGV = ("fetch", "swot", "--span.start", "2025-03-04", "--span.end", "2025-03-06")
+DAYS = ("--start", "2025-06-01", "--end", "2025-06-02")
+SWOT = ("fetch", "swot", "--start", "2025-03-04", "--end", "2025-03-06")
+
+
+@fixture
+def fetching(monkeypatch: MonkeyPatch) -> list[Series]:
+    """
+    Stands in for each series' fetch, so the command runs without a request
+    reaching the ERDDAP.
+
+    Returns:
+        The series the command fetched, in the order it fetched them.
+    """
+    asked: list[Series] = []
+
+    def fetch(series: Series) -> str:
+        """
+        Records `series` and returns the line a fetch of it prints.
+        """
+        asked.append(series)
+        return f"Fetched {series.station}"
+
+    monkeypatch.setattr(Series, "fetch", fetch)
+
+    return asked
 
 
 @fixture
@@ -83,8 +111,10 @@ def harmony(
     supplying   : Callable[[Callable], None]
 ) -> Callable[..., Harmony]:
     """
-    Points the command at a stand-in Harmony client and a login that
-    Earthdata accepts.
+    Points the command at a stand-in Harmony client and a login
+    that Earthdata accepts, reaching the client through the module
+    `tidemark.cli.fetch` names, since the package's own `fetch` attribute is
+    the command group.
 
     Returns:
         A function building the stand-in, which returns a subset for the
@@ -95,13 +125,91 @@ def harmony(
         Builds the stand-in the command's client becomes.
         """
         client = Harmony(granules, returned)
-        monkeypatch.setattr("tidemark.cli.fetch.Client", lambda token: client)
+        monkeypatch.setattr(
+            import_module("tidemark.cli.fetch"),
+            "Client",
+            lambda token: client
+        )
 
         return client
 
     supplying(lambda strategy: SimpleNamespace(token={"access_token": "token"}))
 
     return serve
+
+
+def test_fetch_fetches_each_named_gauge_over_the_span_in_turn(
+    capsys   : CaptureFixture,
+    fetching : list[Series]
+):
+    """
+    Asserts that each gauge named on the command line is fetched over the
+    days `--start` and `--end` name, in the order given, with the line each
+    fetch returns printed as it lands.
+    """
+    result = invoke(
+        "fetch",
+        "gauges",
+        "USGS_tide_Saco_ME",
+        "Hohonu_tide_Bath_ME",
+        *DAYS
+    )
+
+    assert result.code == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "Fetched USGS_tide_Saco_ME", "Fetched Hohonu_tide_Bath_ME"
+    ]
+    assert {series.span.name for series in fetching} == {"2025-06-01--2025-06-02"}
+
+
+def test_fetch_refuses_a_gauge_the_erddap_publishes_no_series_for(
+    capsys   : CaptureFixture,
+    fetching : list[Series]
+):
+    """
+    Asserts that a name the catalog files no ERDDAP series under, a NOAA
+    station among them, exits 1 naming it beside the gauges the ERDDAP does
+    publish, and that nothing is fetched, not even the names it knows.
+    """
+    result  = invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_8418150", *DAYS)
+    printed = capsys.readouterr().out.splitlines()
+
+    assert result.code == 1
+    assert printed[0] == "NWLON_8418150 has no series on the ERDDAP"
+    assert printed[1].startswith("The ERDDAP publishes Greenstream_tide_ME_BKS, ")
+    assert fetching == []
+
+
+@mark.parametrize("command", ["gauges", "swot"])
+def test_fetch_refuses_a_span_ending_before_it_starts(
+    command  : str,
+    data     : Store,
+    fetching : list[Series],
+    listing  : Callable[..., None]
+):
+    """
+    Asserts that either fetch exits 1 naming the rule a span whose last day
+    falls before its first breaks, before any gauge is fetched or any pass
+    is searched for.
+    """
+    result = invoke("fetch", command, "--start", "2025-06-02", "--end", "2025-06-01")
+
+    assert result.code == 1
+    assert "a span ends on or after the day it starts" in result.reported
+    assert fetching == []
+    assert not (data.root / "swot").exists()
+
+
+def test_fetch_without_a_name_fetches_every_gauge_the_erddap_publishes(
+    fetching: list[Series]
+):
+    """
+    Asserts that naming no gauge fetches every gauge whose series the
+    NERACOOS ERDDAP publishes, in the catalog's order.
+    """
+    invoke("fetch", "gauges", *DAYS)
+
+    assert [each.station for each in fetching] == list(Catalog.shipped().erddap[KEY])
 
 
 def test_fetching_again_keeps_every_pass_without_logging_in(
@@ -115,10 +223,10 @@ def test_fetching_again_keeps_every_pass_without_logging_in(
     no login, since every listed pass is already present.
     """
     harmony()
-    invoke(*ARGV)
+    invoke(*SWOT)
     supplying(unavailable)
 
-    result = invoke(*ARGV)
+    result = invoke(*SWOT)
 
     assert result.code == 0
     assert (
@@ -138,7 +246,7 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     directory and writes their samples beside them.
     """
     harmony()
-    result  = invoke(*ARGV)
+    result  = invoke(*SWOT)
     fetched = data.root / "swot" / "SWOT_L2_LR_SSH_EXPERT_D" / "2025-03-04--2025-03-06"
 
     assert result.code == 0
@@ -162,7 +270,7 @@ def test_fetching_names_the_passes_harmony_returned_nothing_for(
     the ones it downloaded, with the table written from the rest.
     """
     harmony([granules[0].identifier])
-    result = invoke(*ARGV)
+    result = invoke(*SWOT)
 
     assert result.code == 0
     assert "downloading 1 and keeping 0" in result.unwrapped
@@ -186,7 +294,7 @@ def test_fetching_refuses_a_login_earthdata_rejects(
         )
 
     supplying(rejected)
-    result = invoke(*ARGV)
+    result = invoke(*SWOT)
 
     assert result.code == 1
     assert result.reported.startswith(
@@ -204,27 +312,12 @@ def test_fetching_refuses_a_span_earthdata_lists_nothing_for(
     1, naming the span.
     """
     listing([])
-    result = invoke(*ARGV)
+    result = invoke(*SWOT)
 
     assert result.code == 1
     assert result.reported == (
         "NASA Earthdata lists no SWOT pass over the box from 2025-03-04 to 2025-03-06"
     )
-    assert not (data.root / "swot").exists()
-
-
-def test_fetching_refuses_a_span_that_ends_before_it_starts(
-    data    : Store,
-    listing : Callable[..., None]
-):
-    """
-    Asserts that a span running backward is refused with the reason, before
-    anything is searched or written.
-    """
-    result = invoke(*ARGV[:2], "--span.start", "2025-03-06", "--span.end", "2025-03-04")
-
-    assert result.code == 1
-    assert "a span ends on or after the day it starts" in result.reported
     assert not (data.root / "swot").exists()
 
 
@@ -238,7 +331,7 @@ def test_fetching_refuses_when_harmony_returns_nothing_at_all(
     exits 1.
     """
     harmony([])
-    result = invoke(*ARGV)
+    result = invoke(*SWOT)
 
     assert result.code == 1
     assert result.reported == (
@@ -256,7 +349,7 @@ def test_fetching_refuses_without_a_saved_login(
     naming the task that saves one.
     """
     supplying(unavailable)
-    result = invoke(*ARGV)
+    result = invoke(*SWOT)
 
     assert result.code == 1
     assert result.reported.startswith(

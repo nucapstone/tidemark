@@ -15,7 +15,7 @@ directory that fetch caches into. A field typed `Days` holds a span and
 refuses one that ends before it starts.
 """
 
-from datetime          import date
+from datetime          import UTC, date, datetime, time, timedelta
 from enum              import StrEnum, auto
 from polars            import Expr, String, all_horizontal, col
 from pydantic          import AfterValidator, Field, StringConstraints, computed_field, field_validator, model_validator
@@ -123,12 +123,29 @@ class Span(NamedTuple("Span", [("start", date), ("end", date)])):
     the whole of both days, so the span passes to that call unchanged.
 
     `name` gives the directory the fetch caches into, so a cache path and
-    the task that fills it spell the span alike, and `ordered` checks the
-    span on behalf of any field typed `Days`.
+    the task that fills it spell the span alike, `instants` gives the two
+    instants that bound it, and `ordered` checks the span on behalf of any
+    field typed `Days`.
     """
 
     # No instance dictionary, so a span holds its two days and nothing else.
     __slots__ = ()
+
+    @property
+    def instants(self) -> tuple[datetime, datetime]:
+        """
+        Bounds the span in time, from the start of its first day to the
+        start of the day after its last, both in UTC.
+
+        Returns:
+            The first instant inside the span and the first instant after
+            it, so an instant falls inside the span when it sits at or after
+            the first and before the second.
+        """
+        return (
+            datetime.combine(self.start, time(tzinfo=UTC)),
+            datetime.combine(self.end + timedelta(days=1), time(tzinfo=UTC))
+        )
 
     @property
     def name(self) -> str:
@@ -212,8 +229,7 @@ class PipelineConfig(
     from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea
     Surface Height Data Product - Expert, Version D`, which carries every
     variable the mission publishes for a pass beside the corrections
-    applied to it, chosen while the choice among SWOT's products is still
-    open.
+    applied to it.
     """
 
     collection_version: Identifier = "D"
@@ -228,7 +244,7 @@ class PipelineConfig(
     """
     The distance in meters from the nearest coast that a SWOT sample has to
     exceed to be compared against a gauge. The default of zero admits every
-    sample until a distance is measured from the data.
+    sample.
     """
 
     quality_flag: Quality = Quality.GOOD
@@ -242,17 +258,14 @@ class PipelineConfig(
     radius_m: Meters = 5000
     """
     The distance in meters from a gauge within which a SWOT sample is compared
-    against that gauge. The default of 5,000 meters is a placeholder rather
-    than a measured choice, and the distance that lands here is the one the
-    comparison settles by testing a range of distances against the data.
+    against that gauge. The default is 5,000 meters.
     """
 
     reference: Reference = Reference.NAVD88
     """
     The height reference both readings are converted to before they are
-    compared. The default is NAVD 88, which the gauge records already use, and
-    it stands until converting one gauge's record in both directions shows
-    which direction to use.
+    compared. The default is NAVD 88, the datum the gauge records already
+    use.
     """
 
     @computed_field

@@ -1,22 +1,59 @@
 """
-Fetches a source's files into `data/`, one subcommand per source, which the
-`tidemark fetch` group registers. The `data:swot` task runs `tidemark fetch
-swot`.
+Fetches each source's records into its directory under `data/`, one noun
+per source. The `data:gauges` task runs `tidemark fetch gauges`, and the
+`data:swot` task runs `tidemark fetch swot`.
 """
 
+from cyclopts               import Group, Parameter
 from earthaccess.exceptions import LoginAttemptFailure
 from harmony                import Client
+from typing                 import Annotated
 
 from tidemark.cli.login       import Strategy, cli, reason, refuse
+from tidemark.gauges.catalog  import Catalog
 from tidemark.pipeline.config import Days, PipelineConfig
 from tidemark.swot.schemas    import Listing, Subset
 
+# Every fetch reads its span as `--start` and `--end` under one help panel.
+SPAN = Parameter(
+    group = Group(
+        "Span",
+        help = "The first and the last day to fetch, both whole and in UTC."
+    ),
+    name = "*"
+)
 
-def swot(*, span: Days) -> int | str:
+
+def gauges(*stations: str, span: Annotated[Days, SPAN]) -> int | None:
     """
-    Fetches every SWOT pass over the search box from the first day of `span`
-    to the last, each cut to the box and to the variables the samples table
-    reads, and writes one table of their samples beside them.
+    Fetches each gauge's water level series over the span's days from the
+    NERACOOS ERDDAP into `data/gauges/`.
+
+    Prints one line for each gauge as its series lands, naming how many
+    readings it fetched or kept from an earlier fetch of the same days.
+    Prints one line for each name the station catalog lists no ERDDAP series
+    under, beside a line naming the gauges it does, and exits 1 without
+    fetching anything.
+
+    Args:
+        stations: The catalog keys of the gauges to fetch, or none for every
+                  gauge whose series the NERACOOS ERDDAP publishes.
+    """
+    catalog = Catalog.shipped()
+
+    if unpublished := catalog.unpublished(*stations):
+        print("\n".join(unpublished))
+        return 1
+
+    for series in catalog.series(span, *stations):
+        print(series.fetch())
+
+
+def swot(*, span: Annotated[Days, SPAN]) -> int | str:
+    """
+    Fetches every SWOT pass over the search box during the span's days, each
+    cut to the box and to the variables the samples table reads, and writes
+    one table of their samples beside them.
 
     Lists the passes through NASA Earthdata, and downloads each one the
     span's directory under `data/swot/` does not hold yet through the L2
@@ -31,9 +68,6 @@ def swot(*, span: Days) -> int | str:
     - A pass has to be downloaded and no login is saved
     - Earthdata rejects the saved login
     - Harmony returns no subset for any pass
-
-    Args:
-        span: The first and the last day to fetch, both counted in UTC.
     """
     subset  = Subset.over(PipelineConfig(), span)
     listing = Listing.searched(subset)

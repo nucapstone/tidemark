@@ -1,7 +1,7 @@
 ---
 name: cleanup
-description: Remove a merged issue's worktree and delete its local branch, after the PR has landed on main. Resolves the target from an issue number or release version, verifies the PR is merged and the worktree is clean, runs `git worktree remove` + `git branch -D`, and clears the issue's scratch under /tmp. Invoke when the user says "cleanup", "clean up the worktree", or reports a PR merged and wants its worktree gone.
-argument-hint: <an issue number such as 12, a release version such as 0.2.0, or nothing to resolve from the current worktree>
+description: Remove a merged issue's worktree and delete its local branch, after the PR has landed on main. Resolves the target from an issue number, verifies the PR is merged and the worktree is clean, runs `git worktree remove` + `git branch -D`, and clears the issue's scratch under /tmp. Invoke when the user says "cleanup", "clean up the worktree", or reports a PR merged and wants its worktree gone.
+argument-hint: <an issue number such as 12, or nothing to resolve from the current worktree>
 ---
 
 You are removing a completed issue's worktree and local branch from the `tidemark` bare-clone pool. The target is: **$ARGUMENTS** (*empty means resolve from the current working directory*).
@@ -31,12 +31,9 @@ git -C ~/Documents/Projects/tidemark/.bare worktree list --porcelain
 Each entry is a `worktree <path>` line paired with a `branch refs/heads/<name>` line. Match the target against those entries:
 
 - A numeric issue number (*`12`*) matches the branch `12/<slug>` at worktree `worktrees/12-<slug>`. The branch keeps the slash form while its directory uses the dash form.
-- A release version (*`0.2.0`*) matches the branch `release/0.2.0` at worktree `worktrees/release-0.2.0`, dots preserved on both sides.
 - An empty argument means resolve from the shell's current directory. If the cwd sits inside one of the listed worktrees, that worktree is the target. If it does not, ask the user which issue to clean up rather than guessing.
 
 If exactly one worktree matches, record its path and branch name and continue. If zero match, report that nothing matches (*the worktree may already be gone*) and run `git -C ~/Documents/Projects/tidemark/.bare worktree list` to show the user what remains. If more than one matches, list the candidates and ask which to remove.
-
-A release cycle leaves two worktrees behind, the shipping issue's worktree and the `release-<version>` worktree. When the user is closing out a release, confirm whether both should go and resolve each in turn.
 
 ## Step 2: Verify the PR Merged
 
@@ -72,7 +69,7 @@ git -C ~/Documents/Projects/tidemark/.bare worktree remove ../worktrees/<NN>-<sl
 git -C ~/Documents/Projects/tidemark/.bare branch -D <NN>/<slug>
 ```
 
-Substitute the resolved directory and branch names, where release targets use `../worktrees/release-<version>` and `release/<version>`. The two commands may be `&&`-chained.
+Substitute the resolved directory and branch names. The two commands may be `&&`-chained.
 
 This deletion proceeds without a fresh approval prompt, because the user already authorized cleanup by reporting the merge and invoking this skill, and Steps 2 and 3 confirmed nothing is at stake. Asking again here would be redundant. Stop and surface only when a gate fails.
 
@@ -104,7 +101,7 @@ find /private/tmp -maxdepth 1 -name 'tidemark-<NN>-*' | while IFS= read -r d; do
 done
 ```
 
-Release targets carry `release-<version>` in place of the number. The sweep proceeds without a fresh approval prompt for the same reason Step 4 does, and a directory it reports as busy or cited stays for the user to decide.
+The sweep proceeds without a fresh approval prompt for the same reason Step 4 does, and a directory it reports as busy or cited stays for the user to decide.
 
 ## Step 6: Confirm and Report
 

@@ -14,7 +14,7 @@ Pins `PipelineConfig`'s contract and the `Span` a fetch covers, covering:
 """
 
 from contextlib  import chdir
-from datetime    import date
+from datetime    import UTC, date, datetime
 from earthaccess import DataGranules
 from pathlib     import Path
 from polars      import DataFrame, Int64
@@ -142,6 +142,18 @@ def test_a_span_ending_before_it_starts_is_refused():
     """
     with raises(ValidationError, match="ends on or after the day it starts"):
         TypeAdapter(Days).validate_python(Span(date(2026, 6, 30), date(2026, 1, 1)))
+
+
+def test_a_span_is_bounded_by_the_midnights_around_its_days():
+    """
+    Asserts that a span runs from midnight UTC at the start of its first day
+    up to midnight UTC at the start of the day after its last, so a reading
+    late on the last day falls inside it.
+    """
+    assert Span(date(2026, 3, 9), date(2026, 3, 9)).instants == (
+        datetime(2026, 3, 9, tzinfo=UTC),
+        datetime(2026, 3, 10, tzinfo=UTC)
+    )
 
 
 def test_a_span_of_one_day_is_accepted():

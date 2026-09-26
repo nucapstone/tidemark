@@ -12,7 +12,7 @@ data/*
 .dodsrc
 .urs_cookies
 
-docs/public/coverage.json
+docs/public/coverage*.json
 docs/.vitepress/.temp/
 docs/.vitepress/dist/
 docs/node_modules/

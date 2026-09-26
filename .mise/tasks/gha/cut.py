@@ -118,8 +118,8 @@ def maintain() -> int:
         state = "denied"
         url   = published[0]["url"]
         print(
-            f"::error::{version} is already published, so bump "
-            "[project].version in pyproject.toml to ship a new release.",
+            f"::error::{version} is already published, so run mise bump to move "
+            "[project].version in pyproject.toml to the next release.",
             file = stderr
         )
     elif releases:

@@ -106,7 +106,7 @@ def test_each_axis_carries_the_ladder_of_ticks(axes: Axes, axis: str):
     """
     Asserts each axis carries a long tick at every labeled value and short
     ones between, each pointing in toward the chart, the ticks in Cashmere
-    and the values they label in the muted gray.
+    and the values they label in the dark scheme's quiet text.
     """
     palette = Palette.shipped()
     ruled   = getattr(axes, axis)
@@ -124,7 +124,7 @@ def test_each_axis_carries_the_ladder_of_ticks(axes: Axes, axis: str):
     ) == (1, 0.75)
     assert (major.tick1line.get_color(), major.label1.get_color()) == (
         palette.hues["cashmere"],
-        palette.neutrals["muted"]
+        palette.scheme("dark")["quiet"]
     )
 
 

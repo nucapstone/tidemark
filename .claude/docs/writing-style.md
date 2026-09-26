@@ -1,6 +1,6 @@
 # Writing Style
 
-This canonical writing-style guide governs every piece of Markdown prose the project carries, meaning the instruction files the repository tracks (*`.claude/CLAUDE.md`, every file under `.claude/docs/`, every `.claude/skills/*/SKILL.md`, the hook advisories in `.claude/hooks/advice.toml`*), the untracked material at the parent level (*every file under the parent-level `docs/`*), and everything that ships to GitHub (*the README, a site page, an issue spec, a PR body, a release note, a commit message*). The rules for `#` comments and Python docstrings live at `code-comments.md`, which diverges from this file where code differs from Markdown.
+This canonical writing-style guide governs every piece of Markdown prose the project carries, meaning the instruction files the repository tracks (*`.claude/CLAUDE.md`, every file under `.claude/docs/`, every `.claude/skills/*/SKILL.md`, every agent definition under `.claude/agents/`, the hook advisories in `.claude/hooks/advice.toml`*), the untracked material at the parent level (*every file under the parent-level `docs/`*), and everything that ships to GitHub (*the README, a site page, an issue spec, a PR body, a release note, a commit message*). The rules for `#` comments and Python docstrings live at `code-comments.md`, which diverges from this file where code differs from Markdown.
 
 ---
 
@@ -10,7 +10,7 @@ The rules differ by audience rather than by topic.
 
 | **Audience** | **Covers** | **Takes** |
 |---|---|---|
-| Published prose | *The README, a page under the repository's `docs/`, an issue spec, a PR body, a release note, a commit message, a docstring, a skill file, a hook advisory string* | The full conventions in this file, because a teammate, the instructor, and the stakeholder read them |
+| Published prose | *The README, a page under the repository's `docs/`, an issue spec, a PR body, a release note, a commit message, a docstring, a skill or agent file, a hook advisory string* | The full conventions in this file, because a teammate, the instructor, and the stakeholder read them |
 | Conversation with the user | *A findings list, a pass report, a status summary, the answer to a direct question* | The narrower set under Talking to the User, without the ornamental conventions (*italicized parentheticals, bolded metrics, the ban on the sub-eight-word opener, the preference for flowing prose over bullets*) |
 
 These rules bind both audiences, because each is about precision rather than register:
@@ -189,6 +189,7 @@ When prose names a punctuation token as a thing-the-code-uses rather than a thin
 
 - A specific number on first usage (*the **88-character** line limit*)
 - A concept label on first introduction of a term the reader will encounter again
+- The title of a page on the site or of one of its sections, written as a link to its address per Site References below
 - Never emphasis in flowing prose, because italics handle that and even italics stay rare
 
 ---
@@ -225,7 +226,7 @@ A genuinely mathematical expression renders as inline math (*`$...$`*) rather th
 - Two or three clear words in the common case and never more than five, since a longer heading is a sign the framing belongs in the opening paragraph
 - A heading names its subject rather than asking about it, so none opens on *Why*, *Where*, *What*, *Which*, *How*, *When*, or *Whether*, and a question the section answers belongs in its opening sentence (*"Where the Data Comes From" becomes "Inside the Station Catalog"*)
 - No trailing punctuation, where a mid-heading colon for a numbered step (*`## Step 1: Read Context`*) stays acceptable
-- A README section opens on a project mark (*🌊, 🗺️, 🔭, 🪢*) or a domain emoji, whereas a page under the repository's `docs/`, a file under `.claude/docs/`, and a skill file all take plain headings, because the deployed site relies on its prose rather than on a glyph to make a section legible
+- A README section opens on a project mark (*🌊, 🗺️, 🔭, 🪢*) or a domain emoji, whereas a page under the repository's `docs/`, a file under `.claude/docs/`, and a skill or agent file all take plain headings, because the deployed site relies on its prose rather than on a glyph to make a section legible
 
 ---
 
@@ -284,7 +285,7 @@ The register carries sufficient curiosity and is never obsequious.
 
 ## Structure
 
-The local documentation (*`CLAUDE.md`, every file under `.claude/docs/`, every skill*) exists to facilitate agent work, whereas a teammate opening one of these files needs the idea without reading a treatise, so structure carries the idea and prose carries the rule.
+The local documentation (*`CLAUDE.md`, every file under `.claude/docs/`, every skill and agent definition*) exists to facilitate agent work, whereas a teammate opening one of these files needs the idea without reading a treatise, so structure carries the idea and prose carries the rule.
 
 - A file opens with two or three sentences on what it holds and who reads it
 - A lookup is a table, with one row per thing and one column per attribute a reader compares
@@ -325,6 +326,18 @@ A message to the user answers them rather than demonstrating thoroughness, so it
 - State a local path and what sits there, with no instruction on how to open or navigate it
 - A message goes out as the turn's final text after every tool call, and a modal opens alone in the turn after it, because text emitted before a tool call does not render and a turn raising `AskUserQuestion` drops its text
 - A claim carrying a number carries the scope it was measured at, because a figure without its scope turns a partial check into a false all-clear
+
+---
+
+## Site References
+
+Prose that reaches GitHub from outside the site's own pages links the site wherever it names one of those pages or sections, so a reader reaches the documentation from wherever the project mentions it. That covers the README, `CONTRIBUTING.md`, a PR body, an issue spec, a milestone's tidings, and the instruction files.
+
+- A page's title or a section's heading is written as a bold link to its address on `tidemark.fyi` (*`**[The Gauge Records](https://tidemark.fyi/sources/series)**`, `**[On Windows](https://tidemark.fyi/reproduce/clone#on-windows)**`*), and a section of the site links its folder (*`**[Methods](https://tidemark.fyi/methods/)**`*)
+- A PR body or an issue describing a change to a page or a section names it this way rather than through its file path alone, and a page the change adds is linked at the address it takes once the change merges
+- A file path stays in backticks beside the link rather than inside it
+- A page on the site links another page with a plain relative link, since the site's own pages are the documentation
+- A sentence resting on a study in `docs/references.bib` takes a footnote in the form `.github/CONTRIBUTING.md` → Citing a Study sets out
 
 ---
 
@@ -379,6 +392,7 @@ Before publishing any Markdown file at the parent level or in the repository, sc
 - [ ] Show-don't-tell discipline, no shortcut verbs, no coined codenames or table-geometry shorthand
 - [ ] A lookup is a table, a procedure is a numbered list, a rule is a bullet under a heading
 - [ ] Cross-references via links rather than restated content
+- [ ] A site page or section named outside the site is a bold link to its address on `tidemark.fyi`
 
 The grep recipes that catch the mechanical violations, run from inside a worktree so one sweep reaches the instruction files and the pages that ship beside them:
 
@@ -400,7 +414,7 @@ Every recipe flags candidates rather than violations, so read each hit in contex
 
 ## Auditing the Instruction Files
 
-The instruction files are the one place these rules cannot lapse, because a document that states a rule and then breaks it teaches that the rule is optional. Audit `CLAUDE.md`, every file under `.claude/docs/`, every `SKILL.md`, and the hook advisories in `.claude/hooks/advice.toml` whenever they change, and periodically regardless.
+The instruction files are the one place these rules cannot lapse, because a document that states a rule and then breaks it teaches that the rule is optional. Audit `CLAUDE.md`, every file under `.claude/docs/`, every `SKILL.md`, every agent definition under `.claude/agents/`, and the hook advisories in `.claude/hooks/advice.toml` whenever they change, and periodically regardless.
 
 1. Run the grep recipes above, which catch only what a regex can match
 2. Dispatch one agent to read the instruction files in full against these rules and return a `file:line`, rule, and fix list, naming the sanctioned formats below in its brief so it does not report them, since an author goes blind to their own tics and a stem such as *"ride"* slips past a literal *"rides"* grep every time
