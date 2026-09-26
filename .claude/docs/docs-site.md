@@ -29,6 +29,7 @@ VitePress turns the folder into the published site, and the identity at `.claude
 - A section is a directory opening on an `index.md` overview and one entry in the `SECTIONS` registry, from which the navigation bar and the sidebar both derive, so adding a page to a section needs no configuration edit and adding a section needs one entry. The entry also carries the one kind of question the section answers and what it holds today, which the front page's reading order sets on its rung and its plate, while the page a section opens on is read off the sidebar, which already orders the section's pages
 - A link between pages is relative and names the `.md` file (*`sources/stations.md`, `../index.md`*), the one spelling GitHub's file view and VitePress both resolve, and an embedded asset takes a relative path opening on `./` or `../`, which VitePress requires
 - `docs/.vitepress/config.ts` stays a thin assembly of functions from `lib/`, each a pure function a test calls, and it reads the site's address and description out of `pyproject.toml` rather than restating them
+- A page states what is known, meaning the problem, the data, and what the code does, and never what the design does not do yet, what it has not settled, or what a later stage will work out, whereas a fact about the world or about a published study stays whatever its tense
 
 ### Marking a Page's Own Words
 
@@ -70,13 +71,13 @@ A placement names its section by that section's own words, so renaming a heading
 
 | **Page** | **Section** | **Drawing** |
 |---|---|---|
-| `index.md` | Reading Order | *The tide staff, one rung per section, with the water rising to the rung a reader reaches for and a plate beside it* |
-| `index.md` | The Data | *A card per input with its marks and its access stamps, wrapping the section's words* |
-| `index.md` | The Team | *The benchmark disk beside the section's words* |
-| `background/network.md` | Distance and Survey | *The sum, then the survey's open wait beside the satellite's repeat* |
-| `background/network.md` | The Height From Orbit | *The measurement chain at an anchor and beside a survey's band* |
-| `methods/graph.md` | Declaring a Step | *The analysis graph* |
-| `sources/coverage.md` | The Two Filters | *The gauge map* |
+| `index.md` | **[Reading Order](https://tidemark.fyi/#reading-order)** | *The tide staff, one rung per section, with the water rising to the rung a reader reaches for and a plate beside it* |
+| `index.md` | **[The Data](https://tidemark.fyi/#the-data)** | *A card per input with its marks and its access stamps, wrapping the section's words* |
+| `index.md` | **[The Team](https://tidemark.fyi/#the-team)** | *The benchmark disk beside the section's words* |
+| `background/network.md` | **[Distance and Survey](https://tidemark.fyi/background/network#distance-and-survey)** | *The sum, then the survey's open wait beside the satellite's repeat* |
+| `background/network.md` | **[The Height From Orbit](https://tidemark.fyi/background/network#the-height-from-orbit)** | *The measurement chain at an anchor and beside a survey's band* |
+| `methods/graph.md` | **[Declaring a Step](https://tidemark.fyi/methods/graph#declaring-a-step)** | *The analysis graph* |
+| `sources/coverage.md` | **[The Two Filters](https://tidemark.fyi/sources/coverage#the-two-filters)** | *The gauge map* |
 
 A drawing carries no width of its own and scales to the column it sits in, so a box and the type inside it grow together and the drawing lines up with the prose and the tables around it.
 

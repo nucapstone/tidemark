@@ -357,9 +357,9 @@ Each worktree is the repository:
 │   │                             from another checkout calls and the workspace:link task that
 │   │                             puts a .claude above the worktrees
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
-│   └── tasks/                    data/ (browse · catalog · clean · login), docs/ (render),
-│                                 gha/ (cut · labels · prune · rulesets · summarize), lock/
-│                                 (check · sync), py/ (check · collect · coverage · format ·
+│   └── tasks/                    data/ (browse · catalog · clean · gauges · login), docs/
+│                                 (render), gha/ (cut · labels · prune · rulesets · summarize),
+│                                 lock/ (check · sync), py/ (check · collect · coverage · format ·
 │                                 test), repo/ (audit · bump · ci · total), site/ (build ·
 │                                 coverage · cruft · dev · figures · install · links · lint ·
 │                                 served · test · typecheck)
@@ -473,6 +473,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | | `data:browse` | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, with the settings and the revision of the code that computed each run, forwarding flags such as `--port` and stopping with a message when no run is recorded yet |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
+| | `data:gauges` | `tidemark fetch gauges`, which fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/` over the days the task names, one directory per gauge and span, where naming gauges after `--` fetches those alone |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | `mise render` | `docs:render` | Rewrites each block a page renders from one of the repository's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, every `tidemark` subcommand, and every `mise` task, beside the files it writes whole because their format carries no comment to hold a pair, and under `-- --check` writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which renders `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |

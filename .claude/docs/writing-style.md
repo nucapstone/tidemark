@@ -189,6 +189,7 @@ When prose names a punctuation token as a thing-the-code-uses rather than a thin
 
 - A specific number on first usage (*the **88-character** line limit*)
 - A concept label on first introduction of a term the reader will encounter again
+- The title of a page on the site or of one of its sections, written as a link to its address per Site References below
 - Never emphasis in flowing prose, because italics handle that and even italics stay rare
 
 ---
@@ -328,6 +329,18 @@ A message to the user answers them rather than demonstrating thoroughness, so it
 
 ---
 
+## Site References
+
+Prose that reaches GitHub from outside the site's own pages links the site wherever it names one of those pages or sections, so a reader reaches the documentation from wherever the project mentions it. That covers the README, `CONTRIBUTING.md`, a PR body, an issue spec, a milestone's tidings, and the instruction files.
+
+- A page's title or a section's heading is written as a bold link to its address on `tidemark.fyi` (*`**[The Gauge Records](https://tidemark.fyi/sources/series)**`, `**[On Windows](https://tidemark.fyi/reproduce/clone#on-windows)**`*), and a section of the site links its folder (*`**[Methods](https://tidemark.fyi/methods/)**`*)
+- A PR body or an issue describing a change to a page or a section names it this way rather than through its file path alone, and a page the change adds is linked at the address it takes once the change merges
+- A file path stays in backticks beside the link rather than inside it
+- A page on the site links another page with a plain relative link, since the site's own pages are the documentation
+- A sentence resting on a study in `docs/references.bib` takes a footnote in the form `.github/CONTRIBUTING.md` → Citing a Study sets out
+
+---
+
 ## Cross-References and Repetition
 
 A reference to another file takes a Markdown link with the relative path, or an inline backticked path when the mention is in passing, and each concept appears once in the documentation, the other files linking to its owner.
@@ -379,6 +392,7 @@ Before publishing any Markdown file at the parent level or in the repository, sc
 - [ ] Show-don't-tell discipline, no shortcut verbs, no coined codenames or table-geometry shorthand
 - [ ] A lookup is a table, a procedure is a numbered list, a rule is a bullet under a heading
 - [ ] Cross-references via links rather than restated content
+- [ ] A site page or section named outside the site is a bold link to its address on `tidemark.fyi`
 
 The grep recipes that catch the mechanical violations, run from inside a worktree so one sweep reaches the instruction files and the pages that ship beside them:
 
