@@ -59,6 +59,13 @@ ADVISORIES = [
     ),
     param("env -u HOME ls", ROOT, (), id="env-option-value-before-a-command"),
     param("sudo -u root ls", ROOT, (), id="sudo-option-value-before-a-command"),
+    param("sudo --login ls", ROOT, (), id="sudo-flag-before-a-command"),
+    param(
+        "env --unse HOME ls",
+        ROOT,
+        (),
+        id = "abbreviated-env-option-value-before-a-command"
+    ),
     param(
         "env -S 'git push origin 12/x'",
         ROOT,
@@ -382,6 +389,54 @@ DENIALS = [
         ROOT,
         "push",
         id = "push-force-after-a-sudo-flag-prefixing-a-valued-option"
+    ),
+    param(
+        "env --unse HOME git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-env-unset"
+    ),
+    param(
+        "env --chd /tmp git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-env-chdir"
+    ),
+    param(
+        "time --output log git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-time-output"
+    ),
+    param(
+        "timeout --sig KILL 5 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-timeout-signal"
+    ),
+    param(
+        "timeout --kill 5 10 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-timeout-kill"
+    ),
+    param(
+        "stdbuf --out L git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-stdbuf-output"
+    ),
+    param(
+        "nice --adj 5 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-nice-adjustment"
+    ),
+    param(
+        "sudo --us root git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-sudo-user"
     ),
     param(
         "timeout -s KILL 30 git push --force",

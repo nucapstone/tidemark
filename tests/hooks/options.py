@@ -37,6 +37,30 @@ def test_named_splits_a_word_into_its_option_and_value(
     assert named(arg, VALUED) == parts
 
 
+@mark.parametrize(
+    ("arg", "parts"),
+    [
+        param("--us", ("--user", None), id="unique-prefix-of-a-valued-option"),
+        param("--us=root", ("--user", "root"), id="unique-prefix-with-an-equals-value"),
+        param("--login-c", ("--login-class", None), id="prefix-past-a-shorter-flag"),
+        param("--login", ("--login", ""), id="exact-flag-prefixing-a-valued-option"),
+        param("--l", ("--l", ""), id="prefix-of-several-options")
+    ]
+)
+def test_named_reads_a_long_prefix_among_every_long_option(
+    arg   : str,
+    parts : tuple[str, str | None]
+):
+    """
+    Pins that a prefix of exactly one long option the program takes reads as
+    that option, while an exact name wins and a prefix of several reads as
+    naming none of them, as `getopt_long` reads a command line.
+    """
+    longs = {"--list", "--login", "--login-class", "--user"}
+
+    assert named(arg, VALUED | {"--login-class"}, longs=longs) == parts
+
+
 def test_options_reads_an_empty_value_for_an_option_ending_the_vector():
     """
     Pins that an option taking a value at the end of the vector reads an

@@ -37,14 +37,22 @@ class Option:
     value : str
 
 
-def named(arg: str, valued: Collection[str]) -> tuple[str, str | None]:
+def named(
+    arg    : str,
+    valued : Collection[str],
+    *,
+    longs  : Collection[str] = ()
+) -> tuple[str, str | None]:
     """
     Splits the option `arg` into the option it names and the value glued
     to it.
 
-    A long option takes a value where `valued` names it exactly, and a short
-    option cluster such as `-Eu` takes one at its first letter whose option
-    `valued` names, reading the rest of the word as that value.
+    A long option is read by its exact name, or, where `longs` holds every
+    long option the program takes, by a prefix of exactly one of them,
+    as `getopt_long` reads it, and takes a value where `valued` names the
+    option. A short option cluster such as `-Eu` takes one at its first
+    letter whose option `valued` names, reading the rest of the word as
+    that value.
 
     Returns:
         The option's name beside its glued value, which is an empty string
@@ -52,6 +60,8 @@ def named(arg: str, valued: Collection[str]) -> tuple[str, str | None]:
     """
     if arg.startswith("--"):
         name, glued, value = arg.partition("=")
+        known              = [full for full in longs if full.startswith(name)]
+        name               = known[0] if name not in longs and len(known) == 1 else name
         return name, value if glued or name not in valued else None
     if arg in valued:
         return arg, None
@@ -61,7 +71,12 @@ def named(arg: str, valued: Collection[str]) -> tuple[str, str | None]:
     return arg, ""
 
 
-def operands(args: Sequence[str], valued: Collection[str] = ()) -> Sequence[str]:
+def operands(
+    args   : Sequence[str],
+    valued : Collection[str] = (),
+    *,
+    longs  : Collection[str] = ()
+) -> Sequence[str]:
     """
     Steps over each leading option in `args` beside the value it takes, read
     as `options` reads them, and over a `--` separator.
@@ -69,7 +84,7 @@ def operands(args: Sequence[str], valued: Collection[str] = ()) -> Sequence[str]
     Returns:
         The words of `args` from its first operand on.
     """
-    read = [option.rest for option in options(args, valued)]
+    read = [option.rest for option in options(args, valued, longs=longs)]
     return read[-1] if read else args
 
 
@@ -92,7 +107,12 @@ def short(arg: str, letter: str) -> bool:
     return arg.startswith("-") and cluster.isalpha() and letter in cluster
 
 
-def options(args: Sequence[str], valued: Collection[str] = ()) -> Iterator[Option]:
+def options(
+    args   : Sequence[str],
+    valued : Collection[str] = (),
+    *,
+    longs  : Collection[str] = ()
+) -> Iterator[Option]:
     """
     Yields each option `args` opens with, reading each word as `named` does,
     and stops after a `--` or before the first operand.
@@ -104,7 +124,7 @@ def options(args: Sequence[str], valued: Collection[str] = ()) -> Iterator[Optio
         if word == "--":
             yield Option(name=word, rest=rest, value="")
             return
-        name, value = named(word, valued)
+        name, value = named(word, valued, longs=longs)
         if value is None:
             value, rest = rest[0] if rest else "", rest[1:]
         yield Option(name=name, rest=rest, value=value)

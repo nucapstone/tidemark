@@ -112,15 +112,26 @@ class Wrapper:
     these fields:
 
     - `valued`, the options its manual page lists as taking a value
+    - `flags`, its long options that take no value, so a prefix of a long
+      option reads as `getopt_long` reads it
     - `leading`, how many operands it reads before the command, such as the
       duration `timeout` takes
     - `splits`, the options among `valued` whose string `env` splits into
       further words standing where the option stood
     """
 
+    flags   : frozenset[str] = frozenset()
     leading : int            = 0
     splits  : frozenset[str] = frozenset()
     valued  : frozenset[str] = frozenset()
+
+    @property
+    def longs(self) -> frozenset[str]:
+        """
+        Holds every long option the wrapper takes, its flags beside the long
+        options in `valued`, so a unique prefix of one reads as that option.
+        """
+        return self.flags | {name for name in self.valued if name.startswith("--")}
 
     @staticmethod
     @cache
@@ -136,6 +147,13 @@ class Wrapper:
             "command"    : Wrapper(),
 
             "env": Wrapper(
+                flags = frozenset(
+                    {
+                        "--block-signal", "--debug", "--default-signal", "--help",
+                        "--ignore-environment", "--ignore-signal",
+                        "--list-signal-handling", "--null", "--version"
+                    }
+                ),
                 splits = frozenset({"--split-string", "-S"}),
                 valued = frozenset(
                     {
@@ -145,17 +163,32 @@ class Wrapper:
                 )
             ),
 
-            "exec"      : Wrapper(valued=frozenset({"-a"})),
-            "nice"      : Wrapper(valued=frozenset({"--adjustment", "-n"})),
+            "exec": Wrapper(valued=frozenset({"-a"})),
+
+            "nice": Wrapper(
+                flags  = frozenset({"--help", "--version"}),
+                valued = frozenset({"--adjustment", "-n"})
+            ),
+
             "nocorrect" : Wrapper(),
             "noglob"    : Wrapper(),
             "nohup"     : Wrapper(),
 
             "stdbuf": Wrapper(
+                flags  = frozenset({"--help", "--version"}),
                 valued = frozenset({"--error", "--input", "--output", "-e", "-i", "-o"})
             ),
 
             "sudo": Wrapper(
+                flags = frozenset(
+                    {
+                        "--askpass", "--background", "--bell", "--edit", "--help",
+                        "--list", "--login", "--no-update", "--non-interactive",
+                        "--preserve-env", "--preserve-groups", "--remove-timestamp",
+                        "--reset-timestamp", "--set-home", "--shell", "--stdin",
+                        "--validate", "--version"
+                    }
+                ),
                 valued = frozenset(
                     {
                         "--auth-type", "--chdir", "--chroot", "--close-from",
@@ -168,15 +201,34 @@ class Wrapper:
             ),
 
             "time": Wrapper(
+                flags = frozenset(
+                    {
+                        "--append", "--help", "--portability", "--quiet", "--verbose",
+                        "--version"
+                    }
+                ),
                 valued = frozenset({"--format", "--output-file", "-f", "-o"})
             ),
 
             "timeout": Wrapper(
+                flags = frozenset(
+                    {
+                        "--foreground", "--help", "--preserve-status", "--verbose",
+                        "--version"
+                    }
+                ),
                 leading = 1,
                 valued  = frozenset({"--kill-after", "--signal", "-k", "-s"})
             ),
 
             "xargs": Wrapper(
+                flags = frozenset(
+                    {
+                        "--eof", "--exit", "--help", "--interactive", "--max-lines",
+                        "--no-run-if-empty", "--null", "--open-tty", "--replace",
+                        "--show-limits", "--verbose", "--version"
+                    }
+                ),
                 valued = frozenset(
                     {
                         "--arg-file", "--delimiter", "--max-args", "--max-chars",
@@ -197,15 +249,15 @@ class Wrapper:
         Returns:
             The words the wrapper runs as a command.
         """
-        for option in options(args, self.valued):
+        for option in options(args, self.valued, longs=self.longs):
             if option.name in self.splits:
                 try:
                     words = split(option.value)
                 except ValueError:  # `env` refuses a string whose quote never closes
                     break
                 return self.runs((*words, *option.rest))
-        rest = tuple(dropwhile(lambda word: "=" in word, operands(args, self.valued)))
-        return rest[self.leading :]
+        rest = operands(args, self.valued, longs=self.longs)
+        return tuple(dropwhile(lambda word: "=" in word, rest))[self.leading :]
 
 
 def argv(node: Node) -> tuple[str, ...]:
