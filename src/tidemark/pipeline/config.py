@@ -17,6 +17,7 @@ refuses one that ends before it starts.
 
 from datetime          import date
 from enum              import StrEnum, auto
+from polars            import Expr, String, all_horizontal, col
 from pydantic          import AfterValidator, Field, StringConstraints, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
@@ -51,6 +52,21 @@ class Quality(StrEnum):
     GOOD     = auto()
     SUSPECT  = auto()
 
+    @classmethod
+    def banded(cls, flag: str) -> Expr:
+        """
+        Reads the quality band each value of the bit mask in `flag` falls
+        in, where JPL D-56407 reads 0 as good, a value below 2**30 as
+        suspect, one below 2**31 as degraded, and any larger one as bad.
+
+        Returns:
+            The band as text, empty wherever the flag holds nothing.
+        """
+        return col(flag).cut(
+            [0, 2**30 - 1, 2**31 - 1],
+            labels = [cls.GOOD, cls.SUSPECT, cls.DEGRADED, cls.BAD]
+        ).cast(String)
+
 
 def to_kebab(field: str) -> str:
     """
@@ -63,22 +79,43 @@ def to_kebab(field: str) -> str:
 # The functional form declares the same class a class body would, and it is what
 # holds `Box`'s edges and `Span`'s days in the order each docstring names, since
 # `unsorted-positionals` reports fields a class body lists out of alphabetical
-# order and reads no skip marker.
-Box = NamedTuple(
-    "Box",
-    [("west", Longitude), ("south", Latitude), ("east", Longitude), ("north", Latitude)]
-)
-Box.__doc__ = """
-The edges of the box a granule search covers, in decimal degrees and in the
-order `earthaccess.search_data` and `harmony.BBox` both read them.
+# order and reads no skip marker. Each subclasses that form, which leaves its
+# class body free to add a property.
+class Box(
+    NamedTuple(
+        "Box",
+        [
+            ("west", Longitude),
+            ("south", Latitude),
+            ("east", Longitude),
+            ("north", Latitude)
+        ]
+    )
+):
+    """
+    The edges of the box a granule search covers, in decimal degrees and in
+    the order `earthaccess.search_data` and `harmony.BBox` both read them.
 
-A `NamedTuple` names each edge while staying a tuple, so the box unpacks
-positionally into either call and names its own edges wherever a reader would
-otherwise count positions.
-"""
+    A `NamedTuple` names each edge while staying a tuple, so the box unpacks
+    positionally into either call and names its own edges wherever a reader
+    would otherwise count positions.
+    """
+
+    # No instance dictionary, so a box holds its four edges and nothing else.
+    __slots__ = ()
+
+    @property
+    def inside(self) -> Expr:
+        """
+        Matches a row whose `longitude` and `latitude` columns, both in
+        decimal degrees, sit inside the box, its edges included.
+        """
+        return all_horizontal(
+            col("longitude").is_between(self.west, self.east),
+            col("latitude").is_between(self.south, self.north)
+        )
 
 
-# Subclassing the functional form leaves the class body free to add `name`.
 class Span(NamedTuple("Span", [("start", date), ("end", date)])):
     """
     The first and the last day a fetch covers, both counted in UTC, in the

@@ -39,6 +39,7 @@ Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surfac
 * [`cache`](#tidemark-cache): Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.
 * [`catalog`](#tidemark-catalog): Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
 * [`clean`](#tidemark-clean): Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
+* [`fetch`](#tidemark-fetch): Fetches a source's files into `data/`, one subcommand per source.
 * [`login`](#tidemark-login): Logs in to NASA Earthdata, or names the source that already supplies a login.
 * [`run`](#tidemark-run): Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again, and records the settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens.
 
@@ -79,6 +80,37 @@ tidemark clean
 ```
 
 Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
+
+#### `tidemark fetch`
+
+Fetches a source's files into `data/`, one subcommand per source.
+
+##### `tidemark fetch swot`
+
+```console
+tidemark fetch swot --span.start DATE --span.end DATE
+```
+
+Fetches every SWOT pass over the search box from the first day of `span` to the last, each cut to the box and to the variables the samples table reads, and writes one table of their samples beside them.
+
+Lists the passes through NASA Earthdata, and downloads each one the
+span's directory under `data/swot/` does not hold yet through the L2
+Cloud Subsetter Harmony runs at PO.DAAC, logging in with the login
+`tidemark login` saved. The collection and the box are the ones the
+settings name.
+
+Prints how many passes it listed, downloaded, and found already present,
+beside how many samples it wrote and where, and exits 1 when:
+
+- Earthdata lists no pass over the box during the span
+- A pass has to be downloaded and no login is saved
+- Earthdata rejects the saved login
+- Harmony returns no subset for any pass
+
+**Parameters**:
+
+* `--span.start`: The first and the last day to fetch, both counted in UTC. **[required]**
+* `--span.end`: The first and the last day to fetch, both counted in UTC. **[required]**
 
 #### `tidemark login`
 
@@ -206,6 +238,20 @@ Ask which source already supplies the login, without prompting and without writi
 
 ```bash
 uv run tidemark login --check
+```
+
+### Fetching the SWOT Passes
+
+`tidemark fetch` holds one subcommand per source a fetch reads. `tidemark fetch swot` lists every SWOT pass over the box the settings name during a span of days, downloads the part of each pass inside that box through the subsetter NASA's Harmony service runs, and writes the table of their samples beside the passes under `data/swot/`. Run it through its task, which fetches the most recent year of passes:
+
+```bash
+mise run data:swot
+```
+
+Name a span of your own to fetch other days, which fill a directory of their own beside it:
+
+```bash
+uv run tidemark fetch swot --span.start 2025-03-04 --span.end 2025-03-06
 ```
 
 ### Computing the Analysis Steps

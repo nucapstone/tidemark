@@ -1,0 +1,25 @@
+Usage: tidemark fetch swot --span.start DATE --span.end DATE
+
+Fetches every SWOT pass over the search box from the first day of span to the   
+last, each cut to the box and to the variables the samples table reads, and     
+writes one table of their samples beside them.                                  
+
+Lists the passes through NASA Earthdata, and downloads each one the span's      
+directory under data/swot/ does not hold yet through the L2 Cloud Subsetter     
+Harmony runs at PO.DAAC, logging in with the login tidemark login saved. The    
+collection and the box are the ones the settings name.                          
+
+Prints how many passes it listed, downloaded, and found already present, beside 
+how many samples it wrote and where, and exits 1 when:                          
+
+ • Earthdata lists no pass over the box during the span                         
+ • A pass has to be downloaded and no login is saved                            
+ • Earthdata rejects the saved login                                            
+ • Harmony returns no subset for any pass
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ *  --span.start  The first and the last day to fetch, both counted in UTC.   │
+│                  [required]                                                  │
+│ *  --span.end    The first and the last day to fetch, both counted in UTC.   │
+│                  [required]                                                  │
+╰──────────────────────────────────────────────────────────────────────────────╯

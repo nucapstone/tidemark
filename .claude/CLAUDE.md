@@ -353,12 +353,12 @@ Each worktree is the repository:
 │   │                             from another checkout calls and the workspace:link task that
 │   │                             puts a .claude above the worktrees
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
-│   └── tasks/                    data/ (browse · catalog · clean · login), docs/ (render),
-│                                 gha/ (cut · labels · prune · rulesets · summarize), lock/
-│                                 (check · sync), py/ (check · coverage · format · test ·
-│                                 total), repo/ (audit · ci), site/ (build · coverage · cruft ·
-│                                 dev · figures · install · links · lint · served · test ·
-│                                 typecheck)
+│   └── tasks/                    data/ (browse · catalog · clean · login · swot), docs/
+│                                 (render), gha/ (cut · labels · prune · rulesets ·
+│                                 summarize), lock/ (check · sync), py/ (check · coverage ·
+│                                 format · test · total), repo/ (audit · ci), site/ (build ·
+│                                 coverage · cruft · dev · figures · install · links · lint ·
+│                                 served · test · typecheck)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -480,6 +480,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
+| | `data:swot` | `tidemark fetch swot` over the most recent year of passes, which lists every SWOT pass over the box, downloads each one `data/swot/` does not hold yet through Harmony's L2 Cloud Subsetter, cut to the box and to the variables the samples table reads, and writes that table beside them |
 | `mise render` | `docs:render` | Rewrites each block a page renders from one of the repository's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, every `tidemark` subcommand, and every `mise` task, beside the files it writes whole because their format carries no comment to hold a pair, and under `-- --check` writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which renders `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
 | | `site:coverage` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/` |

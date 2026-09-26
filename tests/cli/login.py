@@ -22,7 +22,7 @@ from tinynetrc     import Netrc
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, call, patch
 
-from tidemark.cli.login import Credential, Entered, Expiry, Login, Unsaved, reason
+from tidemark.cli.login import Credential, Entered, Expiry, Login, Strategy, Unsaved, reason
 
 
 def account(
@@ -919,12 +919,21 @@ def test_the_prompt_opens_on_where_to_register(prompted: MagicMock):
     )
 
 
-def upcoming(days: int) -> date:
+def test_the_sources_are_read_in_order_until_one_supplies_a_login(
+    authenticate: MagicMock
+):
     """
-    Returns the date `days` from now in UTC, which is how far off a token's
-    expiry sits for a test reading the phrase naming what remains of it.
+    Asserts that `Strategy.supplied` tries the variable pair before
+    `~/.netrc` and returns the login the first source holding one supplies.
     """
-    return datetime.now(UTC).date() + timedelta(days=days)
+    supplied                 = account(username="someone")
+    authenticate.side_effect = [unavailable(), supplied]
+
+    assert Strategy.supplied() is supplied
+    assert authenticate.call_args_list == [
+        call(strategy=Strategy.ENVIRONMENT),
+        call(strategy=Strategy.NETRC)
+    ]
 
 
 @mark.parametrize(
@@ -1010,3 +1019,11 @@ def test_the_login_contract_names_what_the_command_reads(
     attribute is present and never what it holds.
     """
     assert isinstance(carried, Login) is satisfies
+
+
+def upcoming(days: int) -> date:
+    """
+    Returns the date `days` from now in UTC, which is how far off a token's
+    expiry sits for a test reading the phrase naming what remains of it.
+    """
+    return datetime.now(UTC).date() + timedelta(days=days)

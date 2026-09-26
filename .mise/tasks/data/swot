@@ -1,0 +1,11 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Fetch every SWOT Level 2 low rate expert pass over the Maine coast box from 2025-09-22 to 2026-09-21 into `data/swot/`, beside the table of their samples"
+#MISE outputs     = ["data/swot/SWOT_L2_LR_SSH_EXPERT_D/2025-09-22--2026-09-21/samples.parquet"]
+#MISE sources     = [
+#MISE   "pyproject.toml",
+#MISE   "src/tidemark/cli/fetch.py",
+#MISE   "src/tidemark/pipeline/config.py",
+#MISE   "src/tidemark/swot/*.py"
+#MISE ]
+
+uv run --exact --locked tidemark fetch swot --span.start 2025-09-22 --span.end 2026-09-21 "$@"

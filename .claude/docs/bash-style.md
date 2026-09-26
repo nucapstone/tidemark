@@ -22,7 +22,7 @@ The `#MISE` block beneath the shebang is TOML that mise parses, so it takes the 
 - Keys alphabetize, every `=` in the block shares one column padded to the longest key, and an inline table spaces its braces
 - An array whose inline form fits within 88 columns stays inline, whereas one that does not explodes to one entry per line, each on its own `#MISE` line indented two spaces, with the closing bracket on a `#MISE` line of its own and no trailing comma
 - `depends`, `depends_post`, `outputs`, and `wait_for` entries alphabetize within their group, since mise resolves a dependency graph rather than a sequence
-- A `sources` declaration is reserved for a task whose skip is safe, meaning a data fetch whose `outputs` are the files it writes under `data/`, because mise exits zero on a skipped task exactly as on a passing one. `lock:check` and `lock:sync` therefore declare none and run every time, and no fetch has landed yet to declare one
+- A `sources` declaration is reserved for a task whose skip is safe, meaning a data fetch whose `outputs` are the files it writes under `data/`, because mise exits zero on a skipped task exactly as on a passing one. `lock:check` and `lock:sync` therefore declare none and run every time, whereas `data:swot` declares the modules it runs as its `sources` and the table it writes as its `outputs`
 - A task that deletes what a rerun cannot restore quickly carries a `confirm` prompt. Without a terminal the prompt fails the task, so a script runs `data:clean` only as `mise run --yes data:clean`, with `--yes` ahead of the task name
 - `repo:audit` reads the block back through `mise tasks validate`, and `mise task info <task>` shows what mise resolved from it
 

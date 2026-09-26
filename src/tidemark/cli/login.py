@@ -14,6 +14,7 @@ records and discards them.
 """
 
 from collections.abc        import Mapping
+from contextlib             import suppress
 from datetime               import UTC, date, datetime, timedelta
 from earthaccess            import Auth, login as authenticate
 from earthaccess.auth       import netrc_path
@@ -419,6 +420,26 @@ class Strategy(StrEnum):
             f"NASA Earthdata rejected the login {self.supplier} supplies "
             f"({reason(error)})"
         )
+
+    @classmethod
+    def supplied(cls) -> Auth | None:
+        """
+        Logs in to NASA Earthdata from the first source that supplies
+        a login, reading each in the order the members declare, without
+        prompting.
+
+        Returns:
+            That login, or `None` where no source supplies one.
+
+        Raises:
+            LoginAttemptFailure: When Earthdata rejects the login a source
+                                 supplies.
+        """
+        for strategy in cls:
+            with suppress(LoginStrategyUnavailable):
+                return authenticate(strategy=strategy)
+
+        return None
 
 
 class Unsaved(Exception):

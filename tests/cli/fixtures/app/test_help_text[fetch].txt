@@ -1,0 +1,9 @@
+Usage: tidemark fetch COMMAND
+
+Fetches a source's files into data/, one subcommand per source.
+
+╭─ Commands ───────────────────────────────────────────────────────────────────╮
+│ swot  Fetches every SWOT pass over the search box from the first day of span │
+│       to the last, each cut to the box and to the variables the samples      │
+│       table reads, and writes one table of their samples beside them.        │
+╰──────────────────────────────────────────────────────────────────────────────╯

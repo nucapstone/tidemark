@@ -12,6 +12,7 @@ surface heights against Maine's tide gauge records.
 │              holds the stakeholder's files, data/runs/, which holds the      │
 │              record of each run, and .gitkeep, which keeps the directory in  │
 │              git.                                                            │
+│ fetch        Fetches a source's files into data/, one subcommand per source. │
 │ login        Logs in to NASA Earthdata, or names the source that already     │
 │              supplies a login.                                               │
 │ run          Computes every analysis step, or only the steps named on the    │

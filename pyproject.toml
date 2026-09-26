@@ -13,6 +13,8 @@ dependencies    = [
     "cyclopts",
     "earthaccess",
     "erddapy",
+    "h5netcdf[h5py]",
+    "harmony-py",
     "loguru",
     "matplotlib",
     "packaging",
@@ -24,7 +26,8 @@ dependencies    = [
     "pyjwt",
     "requests",
     "rich",
-    "tinynetrc"
+    "tinynetrc",
+    "xarray"
 ]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
 license         = "MIT AND OFL-1.1"

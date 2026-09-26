@@ -3,6 +3,8 @@ Exposes the `tidemark` command, whose subcommands:
 
 - Log in to NASA Earthdata, or name the source that already supplies a
   login
+- Fetch a source's files into `data/`, through the `fetch` group holding
+  one subcommand per source
 - Remove the fetched files under `data/`
 - Rebuild the station catalog from the services that publish the gauge
   metadata
@@ -27,6 +29,7 @@ from rich.console       import Console
 from tidemark.cli.cache   import cache
 from tidemark.cli.catalog import catalog
 from tidemark.cli.clean   import clean
+from tidemark.cli.fetch   import swot
 from tidemark.cli.login   import login
 from tidemark.cli.run     import run
 
@@ -36,9 +39,16 @@ app = App(
     help              = metadata("tidemark")["Summary"],
     name              = "tidemark"
 )
-
 app.command(cache)
 app.command(catalog)
 app.command(clean)
+app.command(
+    App(
+        help = "Fetches a source's files into `data/`, one subcommand per source.",
+        name = "fetch"
+    )
+)
 app.command(login)
 app.command(run)
+
+app["fetch"].command(swot)

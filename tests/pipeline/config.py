@@ -17,10 +17,11 @@ from contextlib  import chdir
 from datetime    import date
 from earthaccess import DataGranules
 from pathlib     import Path
+from polars      import DataFrame, Int64
 from pydantic    import TypeAdapter, ValidationError
 from pytest      import mark, param, raises
 
-from tidemark.pipeline.config import Days, Names, PipelineConfig, Reference, Span, to_kebab
+from tidemark.pipeline.config import Days, Names, PipelineConfig, Quality, Reference, Span, to_kebab
 from tidemark.storage.cache   import Store
 
 
@@ -317,3 +318,55 @@ def test_the_search_arguments_travel_with_the_dump(data: Store):
         "bounding_box" : (-71.2, 43.0, -66.8, 45.2)
     }
     assert config.model_dump()["search"] == config.search
+
+
+@mark.parametrize(
+    ("longitude", "latitude", "inside"),
+    [
+        (-71.2, 44.0, True),
+        (-66.8, 44.0, True),
+        (-68.0, 43.0, True),
+        (-68.0, 45.2, True),
+        (-71.3, 44.0, False),
+        (-66.7, 44.0, False),
+        (-68.0, 42.9, False),
+        (-68.0, 45.3, False)
+    ]
+)
+def test_a_box_holds_its_edges_and_nothing_past_them(
+    inside    : bool,
+    latitude  : float,
+    longitude : float
+):
+    """
+    Asserts that a point on any edge of the default box sits inside it, and
+    that a point a tenth of a degree past that edge does not.
+    """
+    point = DataFrame({"latitude": [latitude], "longitude": [longitude]})
+
+    assert point.select(PipelineConfig().bounding_box.inside).item() is inside
+
+
+@mark.parametrize(
+    ("value", "band"),
+    [
+        (0, Quality.GOOD),
+        (1, Quality.SUSPECT),
+        (2**30 - 1, Quality.SUSPECT),
+        (2**30, Quality.DEGRADED),
+        (2**31 - 1, Quality.DEGRADED),
+        (2**31, Quality.BAD),
+        (None, None)
+    ]
+)
+def test_a_quality_flag_falls_in_the_band_its_integer_names(
+    band  : Quality | None,
+    value : int | None
+):
+    """
+    Asserts that each integer on either side of a band's edge reads as the
+    band it falls in, and that a flag holding nothing reads as no band.
+    """
+    flag = DataFrame({"flag": [value]}, schema={"flag": Int64})
+
+    assert flag.select(Quality.banded("flag")).item() == band
