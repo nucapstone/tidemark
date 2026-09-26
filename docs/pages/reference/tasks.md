@@ -30,7 +30,7 @@ The `data:` group reaches the services the project reads and clears what a fetch
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
 | `mise run data:gauges` | `data:gauges` | *Fetch each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, or only the gauges named after `--`* |
 | `mise run data:login` | `data:login` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
-| `mise run data:swot` | `data:swot` | *Fetch every SWOT Level 2 low rate expert pass over the Maine coast box from 2025-09-22 to 2026-09-21 into `data/swot/`, beside the table of their samples* |
+| `mise run data:swot` | `data:swot` | *Fetch every SWOT pass within reach of a gauge from PO.DAAC's archive into `data/swot/`, beside the table of their samples* |
 
 <!-- /tidemark-tasks-data -->
 

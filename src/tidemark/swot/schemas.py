@@ -1,41 +1,80 @@
 """
-Holds the records a SWOT fetch reads and sends, covering one granule as
-the NASA Earthdata listing describes it, the listing a search returns,
-and the request a fetch records in the directory it fills. `tidemark fetch
-swot`, which the `data:swot` task runs, lists the passes through `Listing`,
-downloads the ones not yet present through `Subset`, and writes the table of
-their samples beside them.
+Holds the records a SWOT fetch reads and keeps, covering one pass as the
+NASA Earthdata listing describes it, the listing a search returns, the reach
+around the gauges a fetch keeps samples within, and the record of what a
+fetch keeps of each pass. `tidemark fetch swot`, which the `data:swot` task
+runs, lists the passes through `Listing`, fetches the ones not yet present
+through `Subset`, and writes the table of their samples beside them.
 """
 
-from collections.abc import Callable, Iterator, Sequence
-from datetime        import datetime
-from earthaccess     import search_data
-from harmony         import BBox, Client, Collection, Request as HarmonyRequest
-from itertools       import batched, chain
-from os              import environ
-from pathlib         import Path
-from polars          import DataFrame, String, col, concat, lit
-from pydantic        import AliasPath, BaseModel, BeforeValidator, Field, RootModel
-from tempfile        import TemporaryDirectory
-from typing          import Annotated, Self
-from unittest.mock   import patch
-from xarray          import open_dataset
+from collections.abc    import Callable, Iterator, Sequence
+from concurrent.futures import Executor, FIRST_COMPLETED, ThreadPoolExecutor, wait
+from datetime           import datetime
+from earthaccess        import download, search_data
+from h5netcdf           import File
+from numpy              import arcsin, array, cos, degrees, ndarray, radians, sin, sqrt, zeros
+from operator           import attrgetter
+from pathlib            import Path
+from polars             import DataFrame, Series, String, col, concat, lit
+from pydantic           import AliasPath, BaseModel, BeforeValidator, Field, RootModel
+from shutil             import rmtree
+from typing             import Annotated, ClassVar, Self
+from xarray             import Dataset, decode_cf, open_dataset
 
-from tidemark.pipeline.config import Box, Days, Identifier, Names, PipelineConfig, Quality, Span
+from tidemark.gauges.catalog  import Catalog
+from tidemark.pipeline.config import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
 from tidemark.storage.cache   import Request, Source, Store
 from tidemark.swot.frames     import Held, SampleFrame, SampleSchema
 
 
-def identified(kind: str) -> Callable[[list[dict[str, str]]], str]:
+def identified(key: str, value: str) -> Callable[[list[dict[str, str]]], str | None]:
     """
-    Builds the reader that picks the identifier of `kind` out of the
-    `Identifiers` list a granule's UMM record carries, where the CRID and
-    the name of the file NASA archives each sit under a type of their own,
-    and that reads `None` where the list carries no identifier of `kind`,
-    which the field it fills then refuses.
+    Builds the reader that picks one identifier out of the `Identifiers`
+    list a granule's UMM record carries, meaning the entry whose `key` holds
+    `value`, since the CRID sits under a type of its own and the product
+    counter under a name of its own. The reader returns `None` where the
+    list carries no such entry, which the field it fills then refuses.
     """
     return lambda entries: next(
-        (entry["Identifier"] for entry in entries if entry["IdentifierType"] == kind),
+        (entry["Identifier"] for entry in entries if entry.get(key) == value),
+        None
+    )
+
+
+def linked(entries: list[dict[str, str]]) -> str | None:
+    """
+    Picks the address a pass's file downloads from out of the `RelatedUrls`
+    list a granule's UMM record carries, which is the `GET DATA` link served
+    over HTTPS rather than the one reaching the archive's storage directly.
+
+    Returns:
+        That address, or `None` where the list carries none, which the field
+        it fills then refuses.
+    """
+    return next(
+        (
+            entry["URL"]
+            for entry in entries
+            if entry["Type"] == "GET DATA" and entry["URL"].startswith("https://")
+        ),
+        None
+    )
+
+
+def sized(entries: list[dict[str, object]]) -> int | None:
+    """
+    Picks the size of a pass's NetCDF file out of the list of files a
+    granule's UMM record carries, which also names the log and the metadata
+    files the archive keeps beside it.
+
+    Returns:
+        The size in bytes, or `None` where the list names no NetCDF file,
+        which the field it fills then refuses.
+    """
+    return next(
+        (entry["SizeInBytes"] for entry in entries if str(entry["Name"]).endswith(
+            ".nc"
+        )),
         None
     )
 
@@ -46,7 +85,17 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     the UMM record `earthaccess.search_data` hands back for each granule.
     """
 
-    crid: Annotated[str, BeforeValidator(identified("CRID"))] = Field(
+    counter: Annotated[int, BeforeValidator(
+        identified("IdentifierName", "ProductCounter")
+    )] = Field(
+        validation_alias = AliasPath("umm", "DataGranule", "Identifiers")
+    )
+    """
+    The product counter, which rises each time the archive makes the pass's
+    file again under the same CRID.
+    """
+
+    crid: Annotated[str, BeforeValidator(identified("IdentifierType", "CRID"))] = Field(
         validation_alias = AliasPath("umm", "DataGranule", "Identifiers")
     )
     """
@@ -79,20 +128,6 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     The last instant the pass covers, in UTC.
     """
 
-    file: Annotated[str, BeforeValidator(identified("ProducerGranuleId"))] = Field(
-        validation_alias = AliasPath("umm", "DataGranule", "Identifiers")
-    )
-    """
-    The name NASA archives the pass's file under, which the downloaded subset
-    of that file takes as well.
-    """
-
-    identifier: str = Field(validation_alias=AliasPath("meta", "concept-id"))
-    """
-    The id Earthdata files the granule under, which a Harmony request names
-    the granule by.
-    """
-
     pass_number: int = Field(
         validation_alias = AliasPath(
             "umm",
@@ -108,6 +143,18 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     The pass within its repeat cycle.
     """
 
+    size: Annotated[int, BeforeValidator(sized)] = Field(
+        validation_alias = AliasPath(
+            "umm",
+            "DataGranule",
+            "ArchiveAndDistributionInformation"
+        )
+    )
+    """
+    The size in bytes of the pass's whole file, which a fetch downloads
+    before keeping the part of it within reach of a gauge.
+    """
+
     start: datetime = Field(
         validation_alias = AliasPath(
             "umm",
@@ -120,24 +167,49 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     The first instant the pass covers, in UTC.
     """
 
+    url: Annotated[str, BeforeValidator(linked)] = Field(
+        validation_alias = AliasPath("umm", "RelatedUrls")
+    )
+    """
+    The address the pass's file downloads from in PO.DAAC's archive.
+    """
+
     @property
-    def stem(self) -> str:
+    def name(self) -> str:
         """
-        Drops the extension from `file`, leaving the part of the name that
-        Harmony keeps in the name of the subset it returns.
+        Reads the name of the pass's file off the end of `url`, which is
+        the name a download writes and the name the part a fetch keeps takes
+        as well.
         """
-        return Path(self.file).stem
+        return self.url.rsplit("/", 1)[-1]
+
+    @property
+    def rank(self) -> tuple[str, bool, str, int]:
+        """
+        Orders the files Earthdata lists for one pass so that the file to
+        read sorts last.
+
+        JPL's `SWOT Science Data Products User Handbook`, JPL D-109532,
+        spells a CRID as a major version in its third character, the `G` of
+        reprocessing or the `I` of forward processing in its second, and a
+        minor version in its fourth, and it gives the file with the highest
+        product counter as the one to use. The release note for Version D
+        gives the reprocessed file as the one to use wherever a forward one
+        sits beside it. The order therefore reads the major version first,
+        then reprocessing, then the minor version, and then the counter.
+        """
+        return (self.crid[2], self.crid[1] == "G", self.crid[3], self.counter)
 
 
 class Listing(RootModel[list[Granule]]):
     """
-    Every pass a search lists over the box and the span of a `Subset`, in
-    the order Earthdata returns them.
+    The file to read for every pass a search lists over the box of a
+    `Subset`, in the order the passes were measured.
     """
 
     def __iter__(self) -> Iterator[Granule]:
         """
-        Yields each listed pass in the order Earthdata returned them.
+        Yields each listed pass in the order the passes were measured.
         """
         return iter(self.root)
 
@@ -150,30 +222,151 @@ class Listing(RootModel[list[Granule]]):
     @classmethod
     def searched(cls, subset: Subset) -> Self:
         """
-        Lists every granule of the collection `subset` names whose footprint
-        overlaps its box on any day of its span.
+        Lists every pass of the collection and the file `subset` names whose
+        footprint overlaps its box, from the first pass the collection holds
+        to the newest.
+
+        Earthdata keeps listing a file after a newer one replaces it, so of
+        the files it lists for one cycle and pass, the listing keeps only
+        the one `Granule.rank` sorts last.
 
         Returns:
             The listing, one `Granule` per pass.
         """
-        return cls.model_validate(search_data(**subset.search))
+        found  = cls.model_validate(search_data(**subset.search))
+        newest = {
+            (granule.cycle_number, granule.pass_number): granule
+            for granule in sorted(found, key=attrgetter("rank"))
+        }
+
+        return cls(sorted(newest.values(), key=attrgetter("start")))
+
+
+class Reach(Request):
+    """
+    The gauges a SWOT fetch keeps samples around and the distance it keeps
+    them within, which decide both the box a search sends and the samples a
+    fetch keeps of each pass.
+
+    Every distance is the great-circle distance on a sphere of the Earth's
+    mean radius, 6,371,008.8 meters, which the Geodetic Reference System
+    1980 gives as its mean radius R1. Over the tens of kilometers a reach
+    spans, that distance stays within half a percent of the distance along
+    the WGS 84 ellipsoid, which is close enough to choose the samples near
+    a gauge.
+    """
+
+    RADIUS: ClassVar[float] = 6_371_008.8
+
+    gauges: tuple[tuple[Latitude, Longitude], ...]
+    """
+    The latitude and the longitude in decimal degrees of every gauge, in the
+    order the station catalog lists them.
+    """
+
+    meters: Meters
+    """
+    The distance in meters from a gauge within which a sample is kept.
+    """
+
+    @property
+    def box(self) -> Box:
+        """
+        Draws the smallest box holding every point within `meters` of a
+        gauge, which is the box a search sends.
+
+        A degree of latitude spans the same distance everywhere on a
+        sphere, whereas a degree of longitude shrinks with the cosine of the
+        latitude, so the west and the east edges are widened by the reach at
+        whichever of the box's own edges lies further from the equator.
+
+        Returns:
+            The box, in decimal degrees.
+        """
+        latitudes, longitudes = array(self.gauges).T
+        widened               = degrees(self.meters / self.RADIUS)
+        south                 = latitudes.min() - widened
+        north                 = latitudes.max() + widened
+        across                = widened / cos(radians(max(abs(south), abs(north))))
+        edges = (longitudes.min() - across, south, longitudes.max() + across, north)
+
+        return Box(*map(float, edges))
+
+    @classmethod
+    def around(cls, catalog: Catalog, meters: int) -> Self:
+        """
+        Builds the reach of `meters` around every gauge `catalog` holds,
+        retired ones included, since a pass measured while a gauge still
+        recorded stays worth keeping after it retires.
+
+        Returns:
+            The reach, naming each gauge by its position.
+        """
+        return cls(
+            gauges = tuple(catalog.written.select("latitude", "longitude").rows()),
+            meters = meters
+        )
+
+    def near(self, latitude: ndarray, longitude: ndarray) -> ndarray:
+        """
+        Marks each position within `meters` of a gauge, reading a longitude
+        written either from -180 to 180 degrees, as a gauge's is, or from 0
+        to 360, as the product writes it. A position the product filled with
+        nothing is marked as outside.
+
+        The distance is measured only for a position inside `box`, since no
+        position outside it can sit within reach of a gauge, and it is read
+        through the haversine formula, which gives the great-circle distance
+        between two positions from the haversine of the angle between them.
+
+        Args:
+            latitude  : Latitudes in decimal degrees, in any shape.
+            longitude : Longitudes in decimal degrees, in the same shape.
+
+        Returns:
+            One boolean per position, in the shape of `latitude`.
+        """
+        east   = (longitude + 180) % 360 - 180
+        box    = self.box
+        inside = (
+            (latitude >= box.south)
+            & (latitude <= box.north)
+            & (east >= box.west)
+            & (east <= box.east)
+        )
+        near   = zeros(latitude.shape, dtype=bool)
+        gauges = radians(array(self.gauges))
+        phi    = radians(latitude[inside])[:, None]
+        lam    = radians(east[inside])[:, None]
+        angle  = (
+            sin((gauges[:, 0] - phi) / 2) ** 2
+            + cos(phi) * cos(gauges[:, 0]) * sin((gauges[:, 1] - lam) / 2) ** 2
+        )
+
+        near[inside] = (2 * self.RADIUS * arcsin(sqrt(angle))).min(
+            axis = 1
+        ) <= self.meters
+
+        return near
 
 
 class Subset(Request):
     """
-    The request a SWOT fetch sends, recorded as the `manifest.json` of the
-    directory it fills, which holds one subset per pass beside the table of
-    their samples.
+    The record of what a SWOT fetch keeps, written as the `manifest.json` of
+    the directory it fills, which holds one file per pass beside the table
+    of their samples.
 
-    Each subset is the part of one granule inside the box, cut by the
-    L2 Cloud Subsetter that Harmony runs at PO.DAAC and holding only the
-    variables the samples table reads, where the subsetter keeps a granule's
-    coordinates whatever the variables named.
+    Each file holds every variable of one pass on the lines of its swath
+    where a sample sits within reach of a gauge, cut from the whole pass
+    the fetch downloads from PO.DAAC's archive. The reach is part of the
+    record, so a catalog that gains or moves a gauge, like a reach of
+    another distance, empties the directory, and the next fetch cuts every
+    pass again.
     """
 
-    bounding_box: Box
+    reach: Reach
     """
-    The box every pass has to overlap and every subset is cut to.
+    The gauges each pass is kept around and the distance it is kept within.
     """
 
     short_name: Identifier
@@ -181,15 +374,9 @@ class Subset(Request):
     The Earthdata name of the collection every pass is taken from.
     """
 
-    span: Days
+    variant: Variant
     """
-    The first and the last day a pass may cover.
-    """
-
-    variables: Names
-    """
-    The product variables each subset keeps, which are the ones the samples
-    table reads.
+    The file each pass is read from, among the four the collection holds.
     """
 
     version: Identifier
@@ -201,20 +388,21 @@ class Subset(Request):
     def directory(self) -> Path:
         """
         Places the fetch under the SWOT directory in `data/`, beneath the
-        collection's own directory and named for the span.
+        collection's own directory and named for the file each pass is read
+        from.
 
         Returns:
             That directory, whether or not a fetch has created it yet.
         """
-        return Store().directory(Source.SWOT) / self.short_name / self.span.name
+        return Store().directory(Source.SWOT) / self.short_name / self.variant
 
     @property
     def passes(self) -> list[Path]:
         """
-        Lists every subset the directory holds.
+        Lists every pass the directory holds a part of.
 
         Returns:
-            The subsets in the order of their names, which runs by cycle and
+            The parts in the order of their names, which runs by cycle and
             then by pass.
         """
         return sorted(self.directory.glob("*.nc"))
@@ -226,19 +414,20 @@ class Subset(Request):
 
         Returns:
             Each argument under the keyword `earthaccess.search_data` reads
-            it by.
+            it by, where the granule name matches only the files of
+            `variant`, since the collection holds all four for every pass.
         """
         return {
-            "bounding_box" : self.bounding_box,
+            "bounding_box" : self.reach.box,
+            "granule_name" : f"SWOT_L2_LR_SSH_{self.variant}_*",
             "short_name"   : self.short_name,
-            "temporal"     : self.span,
             "version"      : self.version
         }
 
     @property
     def table(self) -> Path:
         """
-        Locates the samples table beside the subsets it is read from.
+        Locates the samples table beside the parts it is read from.
 
         Returns:
             `samples.parquet` in the fetch's directory.
@@ -248,118 +437,257 @@ class Subset(Request):
     def absent(self, listing: Listing) -> list[Granule]:
         """
         Separates out the passes of `listing` the fetch's directory does not
-        hold yet.
+        hold a part of yet.
 
         Returns:
-            Each listed pass whose file is missing, which is what a fetch
+            Each listed pass whose part is missing, which is what a fetch
             still has to download.
         """
         return [
             granule
             for granule in listing
-            if not (self.directory / granule.file).is_file()
+            if not (self.directory / granule.name).is_file()
         ]
 
-    def download(self, client: Client, granules: Sequence[Granule]):
+    def cut(self, granule: Granule, whole: Path) -> Path:
         """
-        Downloads the subset of each of `granules` into the fetch's
-        directory, under the name NASA archives that granule's file by.
+        Writes the part of the whole pass at `whole` that lies within reach
+        of a gauge beside it, and removes the whole pass.
 
-        Each subset is written to a temporary directory first and moved
-        into place once it is whole, because `harmony-py` writes a download
-        straight to its final name, so a download stopped partway would
-        otherwise leave a truncated file a later fetch takes as present.
+        The pass is read with its values as the product stores them, each
+        height still a whole number beside the scale and the fill value
+        that turn it into meters, so the part decodes to exactly the values
+        the whole pass holds. The part keeps every variable on each line of
+        the swath where a sample sits within reach, each numeric variable
+        compressed with deflate at level 4 and the byte shuffle, which is
+        the compression the product's own files carry. A pass with no such
+        sample keeps no line and is written all the same, so a later fetch
+        counts it as present rather than downloading it again.
 
         Args:
-            client   : The Harmony client, holding a NASA Earthdata token.
-            granules : The passes to download, none of them present yet.
-        """
-        named = {granule.stem: granule.file for granule in granules}
-
-        # A request names its granules in its query string, so each one names
-        # no more than 100, which keeps the address well inside what a server
-        # accepts.
-        jobs = client.submit_batch(
-            [self.requested(group) for group in batched(granules, 100)]
-        )
-
-        # `harmony-py` prints each path it writes unless `VERBOSE` is off.
-        with (
-            TemporaryDirectory(dir=self.directory) as partial,
-            patch.dict(environ, VERBOSE="FALSE")
-        ):
-            for future in chain.from_iterable(
-                client.download_batch(jobs, directory=partial).values()
-            ):
-                path = Path(future.result())
-                stem = next(stem for stem in named if stem in path.name)
-                path.move(self.directory / named[stem])
-
-    @classmethod
-    def over(cls, config: PipelineConfig, span: Span) -> Self:
-        """
-        Builds the request for `span` from the collection and the box
-        `config` names, keeping every variable `SampleSchema` reads.
+            granule : The pass `whole` holds.
+            whole   : The whole pass, as `whole` downloaded it.
 
         Returns:
-            The request, which checks that `span` ends on or after the day it
-            starts.
+            The part, named for the pass's file after `part-`, in the
+            directory the whole pass sat in.
+        """
+        part       = whole.with_name(f"part-{granule.name}")
+        compressed = {"compression": "gzip", "compression_opts": 4, "shuffle": True}
+
+        with open_dataset(
+            whole,
+            decode_times   = False,
+            engine         = "h5netcdf",
+            mask_and_scale = False
+        ) as stored:
+            positions = decode_cf(stored[["latitude", "longitude"]])
+            near      = self.reach.near(
+                positions["latitude"].values,
+                positions["longitude"].values
+            )
+            kept = stored.isel(num_lines=near.any(axis=1).nonzero()[0]).load()
+
+        for variable in kept.variables.values():
+            variable.encoding = (
+                compressed if variable.size and variable.dtype.kind in "fiu" else {}
+            )
+
+        kept.to_netcdf(part, engine="h5netcdf")
+        whole.unlink()
+
+        return part
+
+    def fetched(
+        self,
+        cores    : Executor,
+        granules : Sequence[Granule],
+        threads  : int
+    ) -> Iterator[tuple[Granule, BaseException | None]]:
+        """
+        Fetches each of `granules`, downloading `threads` of them at once
+        into a `.partial` directory inside the fetch's own, cutting each
+        through `cut` on `cores` as its download lands, and moving each part
+        into place through `keep`.
+
+        A download waits on the network rather than on the processor, so a
+        pool of threads runs the downloads. A cut runs on `cores`, which a
+        pool of processes serves, because h5py runs every call into the HDF5
+        library behind one lock held for the whole of a Python process, so
+        cuts on threads would run one at a time and hold up every download
+        beside them. The part moves into place here rather than in the
+        process that cut it, so no process but this one writes into the
+        fetch's directory.
+
+        The `.partial` directory is emptied before the first download and
+        removed after the last, so the whole passes an interrupted fetch
+        left behind never outlast the next one. Stopping partway cancels
+        every pass not yet started, rather than waiting for all of them.
+
+        Args:
+            cores    : The pool the cuts run on.
+            granules : The passes to fetch, none of them present yet.
+            threads  : How many passes download at once.
+
+        Yields:
+            Each pass once its part sits in the fetch's directory, beside
+            `None`, or once its download or its cut fails, beside the error
+            that stopped it.
+        """
+        scratch = self.directory / ".partial"
+        rmtree(scratch, ignore_errors=True)
+        scratch.mkdir()
+        downloads   = ThreadPoolExecutor(threads)
+        downloading = {
+            downloads.submit(self.whole, granule, scratch): granule
+            for granule in granules
+        }
+        cutting = {}
+
+        try:
+            while downloading or cutting:
+                done, _ = wait([*downloading, *cutting], return_when=FIRST_COMPLETED)
+
+                for future in done:
+                    if future in downloading:
+                        granule = downloading.pop(future)
+
+                        if future.exception() is None:
+                            cutting[cores.submit(
+                                self.cut,
+                                granule,
+                                future.result()
+                            )] = granule
+                            continue
+                    else:
+                        granule = cutting.pop(future)
+
+                        if future.exception() is None:
+                            self.keep(granule, future.result())
+
+                    yield granule, future.exception()
+        finally:
+            downloads.shutdown(cancel_futures=True)
+
+            for future in cutting:
+                future.cancel()
+
+            rmtree(scratch, ignore_errors=True)
+
+    def keep(self, granule: Granule, part: Path) -> Path:
+        """
+        Moves the part `cut` wrote into the fetch's directory, under the
+        name the archive gives the pass's file.
+
+        Returns:
+            The part, once it sits in the fetch's directory.
+        """
+        return part.move(self.directory / granule.name)
+
+    @classmethod
+    def over(cls, catalog: Catalog, config: PipelineConfig) -> Self:
+        """
+        Builds the record of a fetch of the collection and the file `config`
+        names, keeping each pass within the reach `config` names of every
+        gauge `catalog` holds.
+
+        Returns:
+            The record.
         """
         return cls(
-            **config.search,
-            span      = span,
-            variables = SampleSchema.held(Held.VARIABLE)
+            reach      = Reach.around(catalog, config.reach_m),
+            short_name = config.collection_short_name,
+            variant    = config.collection_variant,
+            version    = config.collection_version
         )
 
     def prepare(self):
         """
-        Readies the fetch's directory for this request, emptying it first
+        Readies the fetch's directory for this record, emptying it first
         where its `manifest.json` records another.
         """
         Store().prepare(self.directory, self)
 
+    def prune(self, listing: Listing) -> int:
+        """
+        Removes each part whose file `listing` no longer names, which is
+        the part of a pass the archive has since made a newer file of, so no
+        pass is read twice.
+
+        Returns:
+            How many parts it removed.
+        """
+        named = {granule.name for granule in listing}
+        stale = [path for path in self.passes if path.name not in named]
+
+        for path in stale:
+            path.unlink()
+
+        return len(stale)
+
     def read(self, path: Path) -> DataFrame:
         """
-        Reads the samples inside the box out of one subset, one row per
-        sample, with each column named as the product names what it holds.
+        Reads the samples within reach of a gauge out of one part the fetch
+        kept, one row per sample, with each column named as the product
+        names what it holds.
 
-        The subsetter keeps every line of the swath that reaches into the
-        box, so the samples on those lines beyond it are left out here,
-        as are the positions the product filled with nothing. The product
-        writes longitude from 0 to 360 degrees, which is read as -180 to 180
-        so it compares against the box.
+        The part is read through `h5netcdf` and decoded through
+        `xarray.decode_cf`, which turns each stored whole number into
+        meters or degrees and each time into an instant exactly as
+        `xarray.open_dataset` would, while reading only the variables the
+        table holds rather than preparing every variable the part keeps.
+
+        Each line the part keeps holds every sample across the swath, so the
+        samples on it beyond reach are left out here, as are the positions
+        the product filled with nothing. The product writes longitude from 0
+        to 360 degrees, which is read as -180 to 180 so it compares against
+        a gauge's.
 
         Args:
-            path: A subset `download` wrote.
+            path: A part `cut` wrote.
 
         Returns:
             The samples in the columns `SampleSchema` declares, beside the
             pass's cycle, pass, and CRID and the ellipsoid its heights are
             measured above, each read from the file's own global attributes.
         """
-        with open_dataset(path, engine="h5netcdf") as granule:
-            stacked = granule[self.variables].stack(
-                create_index = False,
-                sample       = ("num_lines", "num_pixels")
-            )
-            samples = DataFrame(
-                {
-                    name: stacked[name].values
-                    for name in [*SampleSchema.held(Held.COORDINATE), *self.variables]
-                },
-                nan_to_null = True
-            )
-            flags = {
-                name: granule[name].attrs
-                for name in self.variables
-                if "flag_values" in granule[name].attrs
-            }
-            attributes = [
-                lit(granule.attrs[name]).alias(name)
-                for name in SampleSchema.held(Held.ATTRIBUTE)
-            ]
+        names = [*SampleSchema.held(Held.COORDINATE), *SampleSchema.held(Held.VARIABLE)]
 
-        return samples.with_columns(
+        with File(path, "r") as part:
+            stored = Dataset(
+                {
+                    name: (
+                        part.variables[name].dimensions,
+                        part.variables[name][...],
+                        dict(part.variables[name].attrs)
+                    )
+                    for name in names
+                },
+                attrs = dict(part.attrs)
+            )
+
+        decoded = decode_cf(stored)
+        stacked = decoded.stack(create_index=False, sample=("num_lines", "num_pixels"))
+        samples = DataFrame(
+            {name: stacked[name].values for name in names},
+            nan_to_null = True
+        )
+        flags = {
+            name: decoded[name].attrs
+            for name in names
+            if "flag_values" in decoded[name].attrs
+        }
+        attributes = [
+            lit(decoded.attrs[name]).alias(name)
+            for name in SampleSchema.held(Held.ATTRIBUTE)
+        ]
+
+        within = self.reach.near(
+            samples["latitude"].to_numpy(),
+            samples["longitude"].to_numpy()
+        )
+
+        return samples.filter(Series(within)).with_columns(
             *attributes,
             *(
                 Quality.banded(flag).alias(band)
@@ -375,33 +703,39 @@ class Subset(Request):
             ),
             longitude = (col("longitude") + 180) % 360 - 180,
             time      = col("time").dt.replace_time_zone("UTC")
-        ).filter(self.bounding_box.inside).select(SampleSchema.columns())
+        ).select(SampleSchema.columns())
 
-    def requested(self, granules: Sequence[Granule]) -> HarmonyRequest:
+    def whole(self, granule: Granule, scratch: Path) -> Path:
         """
-        Builds the Harmony request that cuts each of `granules` to the box
-        and to the variables.
+        Downloads the whole of one pass from PO.DAAC's archive into
+        `scratch`, which `earthaccess` writes under a temporary name before
+        renaming it, so an interrupted download never leaves a partial file
+        under the pass's own name.
 
         Returns:
-            The request, naming each granule by its Earthdata id.
+            The whole pass, under the name the archive gives its file.
         """
-        return HarmonyRequest(
-            collection = Collection(id=self.short_name),
-            granule_id = [granule.identifier for granule in granules],
-            spatial    = BBox(*self.bounding_box),
-            variables  = self.variables
+        (path,) = download(
+            granules      = [granule.url],
+            local_path    = scratch,
+            show_progress = False,
+            threads       = 1
         )
 
-    def write(self) -> SampleFrame:
+        return Path(path)
+
+    def write(self, cores: Executor) -> SampleFrame:
         """
-        Reads every subset the directory holds into one table and writes it
-        to `table`.
+        Reads every part the directory holds into one table, reading the
+        parts on `cores` at once, and writes the table to `table`.
 
         Returns:
-            One row per sample inside the box across every pass, checked
-            against `SampleSchema`.
+            One row per sample within reach of a gauge across every pass,
+            checked against `SampleSchema`.
         """
-        samples = SampleSchema.validate(concat(map(self.read, self.passes)))
+        samples = SampleSchema.validate(
+            concat(cores.map(self.read, self.passes, chunksize=16))
+        )
         samples.write_parquet(self.table)
 
         return samples

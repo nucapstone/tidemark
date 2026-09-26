@@ -4,9 +4,9 @@ Pins `PipelineConfig`'s contract and the `Span` a fetch covers, covering:
 - The `pyproject.toml` table it reads, and the precedence a typed value
   takes over that table
 - The keys and the values it refuses, and the defaults it falls back to
-- The bound each distance carries, and the edges a search box has to run
-  between
-- The settings the search arguments are derived from
+- The bound each distance carries, and the pairs of distances that have to
+  sit inside one another
+- The order a box names its edges in
 - The order a list of names has to hold
 - The kebab-case spelling each field takes in the file
 - The name a span gives its cache, the order its days have to run in, and
@@ -21,7 +21,7 @@ from polars      import DataFrame, Int64
 from pydantic    import TypeAdapter, ValidationError
 from pytest      import mark, param, raises
 
-from tidemark.pipeline.config import Days, Names, PipelineConfig, Quality, Reference, Span, to_kebab
+from tidemark.pipeline.config import Box, Days, Names, PipelineConfig, Quality, Reference, Span, Variant, to_kebab
 from tidemark.storage.cache   import Store
 
 
@@ -60,6 +60,15 @@ def test_a_name_outside_the_shape_earthdata_registers_is_refused(data: Store):
         PipelineConfig(collection_short_name="SWOT L2 LR SSH")
 
 
+def test_a_quality_the_product_never_publishes_is_refused(data: Store):
+    """
+    Asserts that a flag outside the four the SWOT handbook names is reported
+    against the setting.
+    """
+    with raises(ValidationError, match="'bad', 'degraded', 'good' or 'suspect'"):
+        PipelineConfig(quality_flag="excellent")
+
+
 @mark.parametrize(
     "names",
     [
@@ -76,21 +85,25 @@ def test_a_list_of_names_out_of_sorted_order_is_refused(names: list[str]):
         TypeAdapter(Names).validate_python(names)
 
 
-def test_a_quality_the_product_never_publishes_is_refused(data: Store):
+def test_a_radius_reaching_past_the_reach_is_refused(data: Store):
     """
-    Asserts that a flag outside the four the SWOT handbook names is reported
-    against the setting.
+    Asserts that a search radius wider than the distance a fetch keeps a
+    sample within is reported against the pair of settings, while a radius
+    equal to it is accepted, since the fetch keeps every sample at that
+    distance.
     """
-    with raises(ValidationError, match="'bad', 'degraded', 'good' or 'suspect'"):
-        PipelineConfig(quality_flag="excellent")
+    assert PipelineConfig(radius_m=50_000, reach_m=50_000).radius_m == 50_000
+
+    with raises(ValidationError, match="reaches past the 40000 m a fetch keeps"):
+        PipelineConfig(radius_m=50_000, reach_m=40_000)
 
 
-@mark.parametrize("field", ["min_coast_distance_m", "radius_m"])
+@mark.parametrize("field", ["min_coast_distance_m", "radius_m", "reach_m"])
 def test_a_distance_below_zero_is_refused(data: Store, field: str):
     """
-    Asserts that both distances share the bound the `Meters` alias declares,
-    so a negative radius is reported where it is set rather than selecting
-    no sample at all.
+    Asserts that every distance shares the bound the `Meters` alias
+    declares, so a negative radius is reported where it is set rather than
+    selecting no sample at all.
     """
     with raises(ValidationError, match="greater than or equal to 0"):
         PipelineConfig(**{field: -1})
@@ -99,12 +112,13 @@ def test_a_distance_below_zero_is_refused(data: Store, field: str):
 @mark.parametrize(
     "field, key",
     [
-        ("bounding_box",          "bounding-box"),
         ("collection_short_name", "collection-short-name"),
+        ("collection_variant",    "collection-variant"),
         ("collection_version",    "collection-version"),
         ("min_coast_distance_m",  "min-coast-distance-m"),
         ("quality_flag",          "quality-flag"),
         ("radius_m",              "radius-m"),
+        ("reach_m",               "reach-m"),
         ("reference",             "reference")
     ]
 )
@@ -166,32 +180,6 @@ def test_a_span_of_one_day_is_accepted():
     assert TypeAdapter(Days).validate_python(span) == span
 
 
-@mark.parametrize(
-    "edges, complaint",
-    [
-        ((-66.8, 43.0, -71.2, 45.2), "east edge has to sit east"),
-        ((-71.2, 45.2, -66.8, 43.0), "north edge has to sit north"),
-        ((-200.0, 43.0, -66.8, 45.2), "greater than or equal to -180"),
-        ((-71.2, 43.0, 200.0, 45.2), "less than or equal to 180"),
-        ((-71.2, -100.0, -66.8, 45.2), "greater than or equal to -90"),
-        ((-71.2, 43.0, -66.8, 100.0), "less than or equal to 90")
-    ],
-    ids = ["swapped-east", "swapped-north", "west", "east", "south", "north"]
-)
-def test_a_box_that_covers_no_ground_is_refused(
-    complaint : str,
-    data      : Store,
-    edges     : tuple
-):
-    """
-    Asserts that a box whose edges are swapped, or whose edge falls outside
-    the degrees a coordinate runs to, is reported against the setting rather
-    than returning no granule from the search.
-    """
-    with raises(ValidationError, match=complaint):
-        PipelineConfig(bounding_box=edges)
-
-
 def test_a_span_reaches_the_granule_search_as_both_whole_days():
     """
     Asserts that `earthaccess` reads a span handed over as its `temporal`
@@ -224,8 +212,10 @@ def test_falls_back_to_the_defaults_without_a_file(data: Store):
     """
     config = PipelineConfig()
 
-    assert config.collection_short_name == "SWOT_L2_LR_SSH_EXPERT_D"
+    assert config.collection_short_name == "SWOT_L2_LR_SSH_D"
+    assert config.collection_variant    is Variant.EXPERT
     assert config.radius_m              == 5000
+    assert config.reach_m               == 50_000
     assert config.reference             is Reference.NAVD88
 
 
@@ -276,13 +266,13 @@ def test_a_span_names_its_cache_as_an_iso_interval(name: str, span: Span):
     assert span.name == name
 
 
-def test_the_box_stays_a_tuple_that_names_its_edges(data: Store):
+def test_the_box_stays_a_tuple_that_names_its_edges():
     """
     Asserts that the box unpacks positionally in the west, south, east, and
     north order `earthaccess.search_data` reads, while naming each edge, so
     the same value serves a library call and a reader.
     """
-    box = PipelineConfig().bounding_box
+    box = Box(-71.2, 43.0, -66.8, 45.2)
 
     assert isinstance(box, tuple)
     assert tuple(box)  == (-71.2, 43.0, -66.8, 45.2)
@@ -314,49 +304,6 @@ def test_the_names_sorted_returns_are_accepted():
     names = sorted({"ssh_karin", "ssha_karin", "time"})
 
     assert TypeAdapter(Names).validate_python(names) == names
-
-
-def test_the_search_arguments_travel_with_the_dump(data: Store):
-    """
-    Asserts that the arguments a granule search sends are derived from the
-    three settings they read and that the dump carries them, which is what a
-    computed field gives that a plain property does not.
-    """
-    config = PipelineConfig(collection_version="D")
-
-    assert config.search == {
-        "short_name"   : "SWOT_L2_LR_SSH_EXPERT_D",
-        "version"      : "D",
-        "bounding_box" : (-71.2, 43.0, -66.8, 45.2)
-    }
-    assert config.model_dump()["search"] == config.search
-
-
-@mark.parametrize(
-    ("longitude", "latitude", "inside"),
-    [
-        (-71.2, 44.0, True),
-        (-66.8, 44.0, True),
-        (-68.0, 43.0, True),
-        (-68.0, 45.2, True),
-        (-71.3, 44.0, False),
-        (-66.7, 44.0, False),
-        (-68.0, 42.9, False),
-        (-68.0, 45.3, False)
-    ]
-)
-def test_a_box_holds_its_edges_and_nothing_past_them(
-    inside    : bool,
-    latitude  : float,
-    longitude : float
-):
-    """
-    Asserts that a point on any edge of the default box sits inside it, and
-    that a point a tenth of a degree past that edge does not.
-    """
-    point = DataFrame({"latitude": [latitude], "longitude": [longitude]})
-
-    assert point.select(PipelineConfig().bounding_box.inside).item() is inside
 
 
 @mark.parametrize(

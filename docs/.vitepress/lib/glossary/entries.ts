@@ -100,12 +100,6 @@ export const GLOSSARY: Record<string, Entry> = {
     href       : pageRoute('sources', 'stations')
   },
 
-  Harmony: {
-    definition : 'The NASA service that subsets a product before it is downloaded, so a request '
-               + 'returns the part of a granule that covers a place rather than the whole of it.',
-    href       : pageRoute('reproduce', 'clone')
-  },
-
   Hohonu: {
     definition : 'One of the two makers of the low-cost gauges in Maine’s network, whose '
                + 'dashboard publishes the kind of sensor at each of its stations.',

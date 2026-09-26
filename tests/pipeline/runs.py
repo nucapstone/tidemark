@@ -102,14 +102,12 @@ def test_a_revision_takes_what_git_prints_without_its_line_break():
 def test_the_record_reads_back_as_the_run_it_holds(clone: Store):
     """
     Asserts that what the recorder stores in place of Hamilton's
-    configuration reads back as the run it was given, leaving out the
-    setting derived from the others.
+    configuration reads back as the run it was given.
     """
     held     = Run.from_settings(PipelineConfig(radius_m=99))
     recorder = Recorder(held)
     recorder.run_after_graph_construction(config={}, graph=None)
 
-    assert "search" not in recorder.config["settings"]
     assert Run.model_validate(recorder.config) == held
 
 

@@ -1,8 +1,8 @@
 """
 Describes the samples table `tidemark fetch swot` writes beside the passes
-it downloads, one row per SWOT sample inside the search box, so every write
-of that table is checked against one declaration of its columns, the type
-each one holds, and where in a granule each one is read from.
+it keeps, one row per SWOT sample within reach of a gauge, so every write of
+that table is checked against one declaration of its columns, the type each
+one holds, and where in a granule each one is read from.
 
 Every column keeps the name JPL's `SWOT Level 2 KaRIn Low Rate Sea Surface
 Height Product Description`, JPL D-56407, gives the variable or the global
@@ -71,15 +71,15 @@ def sourced(kind: Held, **given: Any) -> Any:
 
 class SampleSchema(DataFrameModel):
     """
-    The samples table, one row per SWOT sample inside the search box across
-    every pass a fetch downloaded, keyed by the pass and the instant each
-    sample was measured at.
+    The samples table, one row per SWOT sample within reach of a gauge
+    across every pass a fetch kept, each row naming the pass it belongs to
+    and the instant it was measured at.
 
     Every field names in its metadata where a granule holds its value, which
     is a product variable, a coordinate, or a global attribute, and the
-    variables are what a fetch asks Harmony's subsetter to keep. A field
-    carrying `band` holds the quality band of the flag it names rather than
-    a value read from the granule.
+    variables are the ones the table reads out of each part a fetch keeps. A
+    field carrying `band` holds the quality band of the flag it names rather
+    than a value read from the granule.
 
     Each flag the product declares through `flag_values` is held as the
     name its `flag_meanings` gives that value. Each quality flag is a bit

@@ -1,25 +1,27 @@
-Usage: tidemark fetch swot --start DATE --end DATE
+Usage: tidemark fetch swot [OPTIONS]
 
-Fetches every SWOT pass over the search box during the span's days, each cut to 
-the box and to the variables the samples table reads, and writes one table of   
-their samples beside them.                                                      
+Fetches every SWOT pass that comes within reach of a gauge, meaning within the  
+distance the reach-m setting names, from the first pass the collection holds to 
+the newest, keeping every variable on the part of each pass within reach, and   
+writes one table of their samples beside them.                                  
 
-Lists the passes through NASA Earthdata, and downloads each one the span's      
-directory under data/swot/ does not hold yet through the L2 Cloud Subsetter     
-Harmony runs at PO.DAAC, logging in with the login tidemark login saved. The    
-collection and the box are the ones the settings name.                          
+Lists the passes through NASA Earthdata, and downloads each pass data/swot/ does
+not hold yet from PO.DAAC's archive, several at once, cutting each on one of the
+machine's processor cores as it lands and logging in with the login tidemark    
+login saved. Where none is saved, it opens the same prompt tidemark login opens.
+The collection, the file each pass is read from, and the reach are the ones the 
+settings name, and the gauges are every gauge in the station catalog.           
 
-Prints how many passes it listed, downloaded, and found already present, beside 
-how many samples it wrote and where, and exits 1 when:                          
+Prints how many passes it listed, downloaded, and kept from an earlier fetch,   
+beside how many samples it wrote and where, and exits 1 when:                   
 
- • Earthdata lists no pass over the box during the span                         
- • A pass has to be downloaded and no login is saved                            
- • Earthdata rejects the saved login                                            
- • Harmony returns no subset for any pass
+ • Earthdata lists no pass within reach of a gauge                              
+ • A pass has to be downloaded, no login is saved, and no terminal is attached  
+   to type one at                                                               
+ • Earthdata rejects the saved or the typed login                               
+ • A pass fails to download, after the table is written from the rest, so the   
+   next fetch downloads only the passes that failed
 
-╭─ Span ───────────────────────────────────────────────────────────────────────╮
-│ The first and the last day to fetch, both whole and in UTC.                  │
-│                                                                              │
-│ *  --start  [required]                                                       │
-│ *  --end    [required]                                                       │
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --threads  How many passes download at once. [default: 24]                   │
 ╰──────────────────────────────────────────────────────────────────────────────╯

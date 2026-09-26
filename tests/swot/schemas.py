@@ -1,63 +1,76 @@
 """
-Pins the records a SWOT fetch reads and sends, covering what a granule
-reads out of the listing, which passes a directory still lacks, the request
-a fetch records and sends to Harmony, where each download lands, and the
-samples a subset holds inside the box.
+Pins the records a SWOT fetch reads and keeps, covering what a granule reads
+out of the listing and which file of a pass the listing keeps, the search
+a fetch sends and the box it draws around the gauges, which samples sit
+within reach, what a fetch keeps of each pass and where, and the samples a
+part holds.
 """
 
-from common.granules    import Harmony, listed, result, subset
-from concurrent.futures import Future
-from datetime           import UTC, date, datetime
-from os                 import environ
+from collections.abc    import Callable, Iterator
+from common.granules    import Archive, BAR_HARBOR, Search, around, listed, result, whole
+from concurrent.futures import Executor, Future, ThreadPoolExecutor
+from datetime           import UTC, datetime
+from numpy              import array, cos, degrees, nan, radians
 from pathlib            import Path
 from polars             import DataFrame, col, read_parquet
 from polars.exceptions  import InvalidOperationError
 from polars.testing     import assert_frame_equal
 from pydantic           import ValidationError
-from pytest             import MonkeyPatch, fixture, mark, raises
+from pytest             import MonkeyPatch, approx, fixture, mark, raises
 from xarray             import open_dataset
+from xarray.testing     import assert_identical
 
-from tidemark.pipeline.config import PipelineConfig, Quality, Span
+from tidemark.gauges.catalog  import Catalog
+from tidemark.pipeline.config import PipelineConfig, Quality
 from tidemark.storage.cache   import Store
-from tidemark.swot.frames     import Held, SampleSchema
-from tidemark.swot.schemas    import Granule, Listing, Subset
-
-SPAN = Span(date(2025, 3, 4), date(2025, 3, 6))
+from tidemark.swot.frames     import SampleSchema
+from tidemark.swot.schemas    import Granule, Listing, Reach, Subset
 
 
-class Stopped(Harmony):
+class Held(Executor):
     """
-    Stands in for a Harmony client whose every download stops partway, after
-    writing part of a file into the directory it was given.
+    Stands in for the pool the cuts run on, holding every cut it is sent
+    unstarted, as a pool whose every worker is busy does, and keeping each
+    future it hands back in `waiting`.
     """
 
-    def download_batch(
-        self,
-        jobs      : list[str],
-        *,
-        directory : str
-    ) -> dict[str, list[Future]]:
+    def __init__(self):
         """
-        Writes a truncated file into `directory` and answers each job with a
-        download that failed.
+        Starts with no cut waiting.
         """
-        (Path(directory) / "36097_partial_subsetted.nc").write_bytes(b"\x89HDF")
-        failed = Future()
-        failed.set_exception(ConnectionError("the connection dropped"))
+        self.waiting = []
 
-        return {job: [failed] for job in jobs}
+    def submit(self, fn: Callable, /, *args: object, **kwargs: object) -> Future:
+        """
+        Holds the cut `fn` would run, handing back a future that stays
+        pending until it is cancelled.
+        """
+        future = Future()
+        self.waiting.append(future)
+
+        return future
 
 
 @fixture
-def fetch(data: Store) -> Subset:
+def archive(monkeypatch: MonkeyPatch) -> Archive:
     """
-    Builds the request for `SPAN` over the default settings, creating its
-    directory under the test's own data root.
+    Points every download at a stand-in for PO.DAAC's archive, which a case
+    sets to fail a file by naming it in `failing`.
     """
-    request = Subset.over(PipelineConfig(), SPAN)
-    request.prepare()
+    stand_in = Archive()
+    monkeypatch.setattr("tidemark.swot.schemas.download", stand_in)
 
-    return request
+    return stand_in
+
+
+@fixture
+def cores() -> Iterator[ThreadPoolExecutor]:
+    """
+    Runs the cuts and the reads a case sends on two threads, which serve the
+    same calls a pool of processes does without starting any.
+    """
+    with ThreadPoolExecutor(2) as pool:
+        yield pool
 
 
 @fixture
@@ -69,201 +82,180 @@ def granules() -> list[Granule]:
 
 
 @fixture
-def samples(fetch: Subset) -> DataFrame:
+def subset(data: Store) -> Subset:
     """
-    Reads what the fetch keeps of the default subset written into its
-    directory.
+    Builds the record of a fetch kept around the Bar Harbor gauge, creating
+    its directory under the test's own data root.
     """
-    return fetch.read(subset(fetch.directory / "pass.nc"))
+    record = around()
+    record.prepare()
+
+    return record
 
 
-def test_a_download_lands_each_subset_under_its_granules_file(
-    fetch    : Subset,
-    granules : list[Granule]
+@fixture
+def samples(
+    archive  : Archive,
+    granules : list[Granule],
+    subset   : Subset
+) -> DataFrame:
+    """
+    Reads the samples within reach out of the part a fetch keeps of the
+    first pass.
+    """
+
+    return subset.read(landed(granules[0], subset))
+
+
+def landed(granule: Granule, subset: Subset) -> Path:
+    """
+    Downloads, cuts, and keeps one pass in turn, as `Subset.fetched` does
+    for each pass across its pools, downloading into a `.partial` directory
+    inside the fetch's own.
+
+    Returns:
+        The part, once it sits in the fetch's directory.
+    """
+    scratch = subset.directory / ".partial"
+    scratch.mkdir(exist_ok=True)
+
+    return subset.keep(granule, subset.cut(granule, subset.whole(granule, scratch)))
+
+
+@fixture
+def search(monkeypatch: MonkeyPatch) -> Search:
+    """
+    Points every search at a stand-in for `earthaccess.search_data`, which a
+    case sets the results of through `found`.
+    """
+    stand_in = Search()
+    monkeypatch.setattr("tidemark.swot.schemas.search_data", stand_in)
+
+    return stand_in
+
+
+def test_a_fetch_fills_a_directory_per_collection_and_file(data: Store):
+    """
+    Asserts that a fetch lands under the collection's directory in
+    `data/swot/`, named for the file each pass is read from, with the table
+    beside the parts.
+    """
+    record = around()
+
+    assert record.directory == data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
+    assert record.table == record.directory / "samples.parquet"
+
+
+def test_a_fetch_keeps_every_variable_on_the_lines_within_reach(
+    archive  : Archive,
+    granules : list[Granule],
+    subset   : Subset
 ):
     """
-    Asserts that each subset lands under the name NASA archives its granule
-    by, that nothing of the temporary directory is left behind, and that
-    `harmony-py` wrote with its printing turned off.
+    Asserts that the part a fetch keeps holds every variable of the whole
+    pass on the two lines crossing the gauge, decodes to exactly the values
+    the whole pass holds there, keeps each height stored as the product
+    stores it, and lands under the pass's file name with the whole pass
+    removed.
     """
-    client = Harmony(granules)
+    part     = landed(granules[0], subset)
+    original = whole(subset.directory / "original.nc")
 
-    fetch.download(client, granules)
+    with (
+        open_dataset(part, engine="h5netcdf") as kept,
+        open_dataset(original, engine="h5netcdf") as source,
+        open_dataset(part, engine="h5netcdf", mask_and_scale=False) as stored
+    ):
+        assert kept.sizes["num_lines"] == 2
+        assert_identical(kept, source.isel(num_lines=[1, 2]))
+        assert stored["ssh_karin_2"].dtype == "int32"
 
-    assert sorted(path.name for path in fetch.directory.iterdir()) == sorted(
-        ["manifest.json", *(granule.file for granule in granules)]
-    )
-    assert client.verbose == ["FALSE"]
-    assert "VERBOSE" not in environ
-
-
-def test_a_download_stopped_partway_leaves_nothing_behind(
-    fetch    : Subset,
-    granules : list[Granule]
-):
-    """
-    Asserts that a download failing after it wrote part of a file reaches
-    the caller, leaves no file under any granule's name, and takes the
-    temporary directory with it.
-    """
-    with raises(ConnectionError, match="dropped"):
-        fetch.download(Stopped(granules), granules)
-
-    assert [path.name for path in fetch.directory.iterdir()] == ["manifest.json"]
+    assert part == subset.directory / granules[0].name
+    assert list((subset.directory / ".partial").iterdir()) == []
 
 
-def test_a_flag_code_the_file_does_not_name_fails_the_read(fetch: Subset):
+def test_a_flag_code_the_file_does_not_name_fails_the_read(subset: Subset):
     """
     Asserts that a flag holding a code its `flag_values` never declare fails
     the read rather than reading as empty, so a change to the flags the
     product publishes stops the fetch that meets it.
     """
     with open_dataset(
-        subset(fetch.directory / "pass.nc"),
+        whole(subset.directory / "pass.nc"),
         engine = "h5netcdf"
     ) as granule:
         drifted = granule.load()
 
     drifted["rain_flag"].values[:] = 7
-    drifted.to_netcdf(fetch.directory / "drifted.nc", engine="h5netcdf")
+    drifted.to_netcdf(subset.directory / "drifted.nc", engine="h5netcdf")
 
     with raises(InvalidOperationError, match="incomplete mapping"):
-        fetch.read(fetch.directory / "drifted.nc")
+        subset.read(subset.directory / "drifted.nc")
 
 
 def test_a_granule_reads_its_pass_out_of_the_listing():
     """
-    Asserts that a granule reads its cycle, pass, CRID, file name, id, and
-    time span out of the UMM record the search returns.
+    Asserts that a granule reads its cycle, pass, CRID, product counter,
+    size, download address, and time span out of the UMM record the search
+    returns, and names its file after the end of that address.
     """
-    granule = Granule.model_validate(result(crid="PID0"))
+    granule = Granule.model_validate(result(counter=2, crid="PID0"))
 
-    assert (
-        granule.cycle_number, granule.pass_number, granule.crid
-    ) == (29, 214, "PID0")
-    assert granule.file.startswith("SWOT_L2_LR_SSH_Expert_029_214_")
-    assert granule.file.endswith("_PID0_02.nc")
-    assert granule.identifier == "G029214-POCLOUD"
-    assert granule.start == datetime(2025, 3, 4, 1, 13, 58, 180000, tzinfo=UTC)
+    assert (granule.cycle_number, granule.pass_number) == (29, 214)
+    assert (granule.crid, granule.counter) == ("PID0", 2)
+    assert granule.size == 33_811_537
+    assert granule.url.startswith("https://archive.swot.podaac.earthdata.nasa.gov/")
+    assert granule.name == granule.url.rsplit("/", 1)[-1]
+    assert granule.name.endswith("_PID0_02.nc")
+    assert granule.start == datetime(2025, 3, 12, 23, 14, tzinfo=UTC)
     assert granule.end > granule.start
-    assert granule.stem == granule.file.removesuffix(".nc")
 
 
-def test_a_listing_leaves_out_the_passes_a_directory_holds(
-    fetch    : Subset,
-    granules : list[Granule]
-):
+@mark.parametrize(
+    ("part", "path"),
+    [
+        ("CRID", ("umm", "DataGranule", "Identifiers")),
+        ("ProductCounter", ("umm", "DataGranule", "Identifiers")),
+        ("RelatedUrls", ("umm", "RelatedUrls")),
+        ("size", ("umm", "DataGranule", "ArchiveAndDistributionInformation"))
+    ]
+)
+def test_a_granule_refuses_a_record_missing_what_it_reads(part: str, path: tuple):
     """
-    Asserts that only the passes whose file is missing count as absent.
+    Asserts that a UMM record carrying no CRID, no product counter, no
+    download address over HTTPS, or no size for its NetCDF file is refused
+    as a validation error at the list it was looked for in.
     """
-    (fetch.directory / granules[1].file).touch()
+    record = result()
+    umm    = record["umm"]
 
-    assert fetch.absent(Listing(granules)) == [granules[0], granules[2]]
+    match part:
+        case "RelatedUrls":
+            umm["RelatedUrls"] = [
+                entry for entry in umm["RelatedUrls"] if entry["Type"] != "GET DATA"
+            ]
+        case "size": umm["DataGranule"]["ArchiveAndDistributionInformation"].pop()
+        case _:
+            umm["DataGranule"]["Identifiers"] = [
+                entry
+                for entry in umm["DataGranule"]["Identifiers"]
+                if part not in (entry["IdentifierType"], entry.get("IdentifierName"))
+            ]
 
+    with raises(ValidationError) as refused:
+        Granule.model_validate(record)
 
-def test_a_listing_searches_with_the_request_it_is_given(
-    fetch       : Subset,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Asserts that the search sends the collection, its version, the box, and
-    the span under the keywords `earthaccess.search_data` reads.
-    """
-    sent = {}
-
-    def search(**given: object) -> list[dict]:
-        """
-        Records what the search sent and answers with one granule.
-        """
-        sent.update(given)
-        return [result()]
-
-    monkeypatch.setattr("tidemark.swot.schemas.search_data", search)
-
-    assert [granule.pass_number for granule in Listing.searched(fetch)] == [214]
-    assert sent == {
-        "bounding_box" : PipelineConfig().bounding_box,
-        "short_name"   : "SWOT_L2_LR_SSH_EXPERT_D",
-        "temporal"     : SPAN,
-        "version"      : "D"
-    }
+    assert [error["loc"] for error in refused.value.errors()] == [path]
 
 
-def test_a_request_fills_a_directory_per_collection_and_span(data: Store):
-    """
-    Asserts that a fetch lands under the collection's directory in
-    `data/swot/`, named for its span, with the table beside the subsets.
-    """
-    request = Subset.over(PipelineConfig(), SPAN)
-
-    collection = data.root / "swot" / "SWOT_L2_LR_SSH_EXPERT_D"
-
-    assert request.directory == collection / SPAN.name
-    assert request.table == request.directory / "samples.parquet"
-
-
-@mark.parametrize(("count", "requests"), [(1, 1), (100, 1), (101, 2), (250, 3)])
-def test_a_download_names_no_more_than_a_hundred_granules_a_request(
-    count    : int,
-    fetch    : Subset,
-    requests : int
-):
-    """
-    Asserts that the absent passes are split across as many requests as a
-    hundred to each takes, and that every one of them lands.
-    """
-    granules = listed(*range(count))
-    client   = Harmony(granules)
-
-    fetch.download(client, granules)
-
-    assert len(client.submitted) == requests
-    assert max(len(request.granule_id) for request in client.submitted) <= 100
-    assert len(fetch.passes) == count
-
-
-def test_a_request_keeps_every_variable_the_samples_table_reads():
-    """
-    Asserts that the request names every product variable the samples table
-    reads, sorted, and none of the coordinates or attributes.
-    """
-    request = Subset.over(PipelineConfig(), SPAN)
-
-    assert request.variables == SampleSchema.held(Held.VARIABLE)
-    assert request.variables == sorted(request.variables)
-    assert {"crid", "latitude", "longitude"}.isdisjoint(request.variables)
-
-
-def test_a_request_refuses_a_span_that_ends_before_it_starts():
-    """
-    Asserts that a span running backward is refused before anything is
-    searched or written.
-    """
-    with raises(ValidationError, match="ends on or after"):
-        Subset.over(PipelineConfig(), Span(SPAN.end, SPAN.start))
-
-
-def test_a_subset_keeps_only_the_samples_inside_the_box(samples: DataFrame):
-    """
-    Asserts that a read keeps the six samples inside the box, leaving out
-    the pixel west of it, the line north of it, and the pixel carrying no
-    position, and reads the longitudes from -180 to 180 degrees.
-    """
-
-    assert samples["ssh_karin_2"].to_list() == [0.0, 1.0, 3.0, 4.0, 5.0, 7.0]
-    assert samples["longitude"].to_list() == [-68.0, -67.5, -67.0, -68.0, -67.5, -67.0]
-    assert samples["latitude"].to_list() == [44.0] * 3 + [45.0] * 3
-
-
-def test_a_subset_names_each_flag_and_bands_each_quality(samples: DataFrame):
+def test_a_part_names_each_flag_and_bands_each_quality(samples: DataFrame):
     """
     Asserts that each flag declared through `flag_values` reads as its name
     and each quality flag keeps its integer beside the band it falls in, at
     the integers on either side of each band's edge.
     """
-
-    assert samples["rain_flag"].to_list() == ["no_rain"] * 3 + ["probable_rain"] * 3
-    assert samples["height_cor_xover_qual"].to_list() == ["good"] * 3 + ["suspect"] * 3
+    assert samples["rain_flag"].to_list() == ["probable_rain"] * 3 + ["rain"] * 3
+    assert samples["height_cor_xover_qual"].to_list() == ["suspect"] * 3 + ["bad"] * 3
     assert samples["ssh_karin_2_qual"].to_list() == [
         0, 1,
         2**30 - 1,
@@ -277,12 +269,16 @@ def test_a_subset_names_each_flag_and_bands_each_quality(samples: DataFrame):
     ]
 
 
-def test_a_subset_names_its_pass_and_ellipsoid_on_every_row(fetch: Subset):
+def test_a_part_names_its_pass_and_ellipsoid_on_every_row(
+    archive : Archive,
+    subset  : Subset
+):
     """
     Asserts that every row carries the pass's cycle, pass, and CRID and the
     ellipsoid the file names, and the instant of its own line in UTC.
     """
-    samples = fetch.read(subset(fetch.directory / "pass.nc", 30, 285))
+    (granule,) = listed(285, cycle_number=30)
+    samples    = subset.read(landed(granule, subset))
 
     assert (
         samples.select("crid", "cycle_number", "pass_number")
@@ -291,72 +287,287 @@ def test_a_subset_names_its_pass_and_ellipsoid_on_every_row(fetch: Subset):
     ) == [("PGD0", 30, 285)]
     assert samples["ellipsoid_semi_major_axis"].unique().to_list() == [6378137.0]
     assert samples["time"].dtype.time_zone == "UTC"
-    assert samples["time"].dt.second().to_list() == [0] * 3 + [1] * 3
+    assert samples["time"].dt.second().to_list() == [1] * 3 + [2] * 3
+
+
+def test_a_part_reads_only_the_samples_within_reach(samples: DataFrame):
+    """
+    Asserts that a read keeps the six samples within reach of the gauge,
+    leaving out the pixel far to the east and the pixel carrying no position
+    on the lines the part kept, and reads the longitudes from -180 to 180
+    degrees.
+    """
+    assert samples["ssh_karin"].to_list() == [5.0, 6.0, 7.0, 10.0, 11.0, 12.0]
+    assert samples["longitude"].to_list() == approx([-68.2, -68.1, -68.3] * 2)
+    assert samples["latitude"].to_list() == approx([44.39] * 3 + [44.45] * 3)
+
+
+def test_a_pass_with_no_sample_within_reach_is_kept_empty(
+    archive  : Archive,
+    data     : Store,
+    granules : list[Granule]
+):
+    """
+    Asserts that a pass whose every sample lies beyond reach of every
+    gauge is kept as a part holding no line, so a later fetch counts it as
+    present, and that it reads as no sample at all.
+    """
+    record = around().model_copy(
+        update = {"reach": Reach(gauges=((30.0, -80.0),), meters=50_000)}
+    )
+    record.prepare()
+    part = landed(granules[0], record)
+
+    with open_dataset(part, engine="h5netcdf") as kept:
+        assert kept.sizes["num_lines"] == 0
+
+    assert record.absent(Listing(granules[:1])) == []
+    assert record.read(part).height == 0
+
+
+def test_a_position_the_product_filled_with_nothing_is_not_within_reach(subset: Subset):
+    """
+    Asserts that a position carrying no latitude or no longitude is marked
+    as outside every gauge's reach.
+    """
+    assert (
+        subset.reach.near(array([nan, BAR_HARBOR[0]]), array([BAR_HARBOR[1], nan]))
+              .tolist()
+    ) == [
+        False, False
+    ]
+
+
+def test_a_search_sends_the_box_around_the_gauges_and_the_file_it_reads(
+    search : Search,
+    subset : Subset
+):
+    """
+    Asserts that the search sends the collection, its version, the box drawn
+    around the gauges, and a granule name matching only the Expert file of
+    each pass, under the keywords `earthaccess.search_data` reads.
+    """
+    search.found = [result()]
+
+    assert [granule.pass_number for granule in Listing.searched(subset)] == [214]
+    assert search.sent == {
+        "bounding_box" : subset.reach.box,
+        "granule_name" : "SWOT_L2_LR_SSH_Expert_*",
+        "short_name"   : "SWOT_L2_LR_SSH_D",
+        "version"      : "D"
+    }
+
+
+def test_every_pass_lands_even_when_one_cut_fails(
+    archive  : Archive,
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset
+):
+    """
+    Asserts that a cut failing on a whole pass no NetCDF reader opens is
+    handed back beside its pass, as a failed download is, while every other
+    pass still lands.
+    """
+    archive.broken = {granules[1].name}
+    outcomes       = dict(subset.fetched(cores, granules, threads=2))
+
+    assert outcomes[granules[0]] is None
+    assert isinstance(outcomes[granules[1]], OSError)
+    assert subset.absent(Listing(granules)) == [granules[1]]
+
+
+def test_every_pass_lands_even_when_one_download_fails(
+    archive  : Archive,
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset
+):
+    """
+    Asserts that a failed download is handed back beside its pass while
+    every other pass still lands, on several threads at once, and that the
+    directory the whole passes were downloaded into is removed afterwards.
+    """
+    archive.failing = {granules[1].name}
+    outcomes        = dict(subset.fetched(cores, granules, threads=2))
+
+    assert sorted(archive.asked) == sorted(granule.name for granule in granules)
+    assert outcomes[granules[0]] is None
+    assert isinstance(outcomes[granules[1]], ConnectionError)
+    assert subset.absent(Listing(granules)) == [granules[1]]
+    assert not (subset.directory / ".partial").exists()
+
+
+def test_stopping_a_fetch_partway_cancels_every_cut_not_yet_started(
+    archive  : Archive,
+    granules : list[Granule],
+    subset   : Subset
+):
+    """
+    Asserts that closing a fetch while its cuts still wait cancels each of
+    them, keeps no part of their passes, and removes the directory the whole
+    passes were downloaded into.
+    """
+    held            = Held()
+    archive.failing = {granules[-1].name}
+    fetching        = subset.fetched(held, granules, threads=1)
+    granule, error  = next(fetching)
+    fetching.close()
+
+    assert granule == granules[-1]
+    assert isinstance(error, ConnectionError)
+    assert held.waiting
+    assert all(future.cancelled() for future in held.waiting)
+    assert subset.passes == []
+    assert not (subset.directory / ".partial").exists()
+
+
+@mark.parametrize(
+    ("listed", "kept"),
+    [
+        ((("PID0", 1), ("PGD0", 1)), ("PGD0", 1)),
+        ((("PID0", 1), ("PID0", 4), ("PID0", 2)), ("PID0", 4)),
+        ((("PIC2", 3), ("PID0", 1)), ("PID0", 1)),
+        ((("PIC2", 1), ("PIC0", 5)), ("PIC2", 1)),
+        ((("PGC0", 2), ("PID0", 1)), ("PID0", 1))
+    ],
+    ids = [
+        "reprocessed over forward", "highest counter", "later major version",
+        "later minor version", "major version before reprocessing"
+    ]
+)
+def test_the_listing_keeps_the_file_to_read_for_each_pass(
+    kept   : tuple[str, int],
+    listed : tuple[tuple[str, int], ...],
+    search : Search,
+    subset : Subset
+):
+    """
+    Asserts that of the files Earthdata lists for one cycle and pass, the
+    listing keeps the one of the latest major version, then the reprocessed
+    one, then the one of the latest minor version, and then the one with the
+    highest product counter.
+    """
+    search.found = [result(counter=counter, crid=crid) for crid, counter in listed]
+    (granule,)   = Listing.searched(subset)
+
+    assert (granule.crid, granule.counter) == kept
+
+
+def test_the_box_holds_every_point_within_reach_of_a_gauge(subset: Subset):
+    """
+    Asserts that the box reaches the reach north and south of the gauge,
+    and further east and west, since a degree of longitude spans less than a
+    degree of latitude away from the equator.
+    """
+    box     = subset.reach.box
+    widened = degrees(50_000 / Reach.RADIUS)
+
+    assert box.north - BAR_HARBOR[0] == approx(widened)
+    assert BAR_HARBOR[0] - box.south == approx(widened)
+    assert box.east - BAR_HARBOR[1] > widened
+    assert BAR_HARBOR[1] - box.west == approx(box.east - BAR_HARBOR[1])
+
+
+def test_the_listing_keeps_passes_in_the_order_they_were_measured(
+    search : Search,
+    subset : Subset
+):
+    """
+    Asserts that the listing orders its passes by the instant each starts,
+    whatever order Earthdata lists them in.
+    """
+    search.found = [result(pass_number=number) for number in (270, 214, 242)]
+
+    assert [granule.pass_number for granule in Listing.searched(subset)] == [
+        214, 242, 270
+    ]
+
+
+@mark.parametrize(
+    ("north_km", "east_km", "within"),
+    [
+        (0, 0, True),
+        (49, 0, True),
+        (51, 0, False),
+        (0, -49, True),
+        (0, 51, False)
+    ]
+)
+def test_the_samples_within_reach_are_marked(
+    east_km  : float,
+    north_km : float,
+    subset   : Subset,
+    within   : bool
+):
+    """
+    Asserts that a position a kilometer inside the reach of the gauge is
+    marked, that one a kilometer beyond it is not, and that a longitude
+    written from 0 to 360 degrees reads the same as from -180 to 180.
+    """
+    latitude  = BAR_HARBOR[0] + degrees(north_km * 1000 / Reach.RADIUS)
+    longitude = BAR_HARBOR[1] + degrees(east_km * 1000 / Reach.RADIUS) / cos(
+        radians(latitude)
+    )
+
+    assert subset.reach.near(array([latitude]), array([longitude])).tolist() == [within]
+    assert subset.reach.near(array([latitude]), array([longitude + 360])).tolist() == [within]
+
+
+def test_the_parts_a_listing_no_longer_names_are_pruned(
+    archive : Archive,
+    search  : Search,
+    subset  : Subset
+):
+    """
+    Asserts that once the archive makes a newer file of a pass, the part of
+    the older one is removed, so the table never reads the pass twice.
+    """
+    (older,) = Listing.model_validate([result(counter=1)])
+    landed(older, subset)
+    search.found = [result(counter=1), result(counter=2)]
+    newer        = Listing.searched(subset)
+
+    assert subset.prune(newer) == 1
+    assert subset.passes == []
+    assert subset.absent(newer) == list(newer)
 
 
 @mark.network
-def test_earthdata_lists_the_passes_over_the_box_by_cycle_pass_and_crid(fetch: Subset):
+def test_earthdata_lists_one_file_for_each_pass_within_reach_of_a_gauge(data: Store):
     """
-    Asserts that the live listing for three days in March 2025 names the
-    four passes over the box, each on cycle 29 under the `PGD0` release.
+    Asserts that the live listing over every gauge in the station catalog
+    names each cycle and pass once, and holds the reprocessed file of the
+    pass over Portland on 4 March 2025.
     """
-    listing = Listing.searched(fetch)
+    listing = Listing.searched(Subset.over(Catalog.shipped(), PipelineConfig()))
+    passes  = [(granule.cycle_number, granule.pass_number) for granule in listing]
 
-    assert [granule.pass_number for granule in listing] == [214, 242, 270, 285]
-    assert {(
-        granule.cycle_number, granule.crid
-    ) for granule in listing} == {(29, "PGD0")}
-
-
-@mark.parametrize("kind", ["CRID", "ProducerGranuleId"])
-def test_a_granule_refuses_a_record_missing_an_identifier(kind: str):
-    """
-    Asserts that a UMM record carrying no identifier of `kind` is refused as
-    a validation error at the `Identifiers` list it was looked for in.
-    """
-    record                 = result()
-    granule                = record["umm"]["DataGranule"]
-    granule["Identifiers"] = [
-        entry for entry in granule["Identifiers"] if entry["IdentifierType"] != kind
-    ]
-
-    with raises(ValidationError) as refused:
-        Granule.model_validate(record)
-
-    assert [(error["loc"], error["type"]) for error in refused.value.errors()] == [
-        (("umm", "DataGranule", "Identifiers"), "string_type")
-    ]
+    assert len(passes) == len(set(passes))
+    assert ("PGD0", 29, 214) in {
+        (granule.crid, granule.cycle_number, granule.pass_number) for granule in listing
+    }
 
 
-def test_harmony_is_asked_for_each_granule_cut_to_the_box_and_the_variables(
-    granules: list[Granule]
+def test_the_samples_table_holds_every_pass_the_directory_holds(
+    archive  : Archive,
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset
 ):
     """
-    Asserts that the Harmony request names the collection, the box, the
-    variables, and each granule by its Earthdata id.
-    """
-    request = Subset.over(PipelineConfig(), SPAN).requested(granules)
-
-    assert request.collection.id == "SWOT_L2_LR_SSH_EXPERT_D"
-    assert request.granule_id == [granule.identifier for granule in granules]
-    assert request.spatial == PipelineConfig().bounding_box
-    assert request.variables == SampleSchema.held(Held.VARIABLE)
-
-
-def test_the_samples_table_holds_every_pass_the_directory_holds(fetch: Subset):
-    """
-    Asserts that the table written beside the subsets holds each pass's
+    Asserts that the table written beside the parts holds each pass's
     samples in the order of the files, in the columns `SampleSchema`
     declares, and reads back as written.
     """
-    for pass_number in (242, 214):
-        subset(fetch.directory / f"SWOT_{pass_number}.nc", pass_number=pass_number)
 
-    written = fetch.write()
+    for granule in reversed(granules[:2]):
+        landed(granule, subset)
+
+    written = subset.write(cores)
 
     assert written.columns == SampleSchema.columns()
     assert written["pass_number"].unique(maintain_order=True).to_list() == [214, 242]
     assert written.height == 12
     assert written.filter(col("ssh_karin_2_quality") == Quality.BAD).height == 2
-    assert fetch.table.is_file()
-    assert_frame_equal(read_parquet(fetch.table), written)
+    assert_frame_equal(read_parquet(subset.table), written)

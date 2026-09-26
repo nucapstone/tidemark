@@ -24,8 +24,8 @@ def test_each_band_reads_a_quality_flag_the_table_keeps_as_its_integer(
 @mark.parametrize("kind", list(Held))
 def test_the_columns_of_each_kind_come_back_sorted(kind: Held):
     """
-    Asserts that each kind's columns come back in sorted order, which a
-    request's list of variables has to hold.
+    Asserts that each kind's columns come back in sorted order, so a read
+    selects the variables of a part in the same order on every run.
     """
     held = SampleSchema.held(kind)
 

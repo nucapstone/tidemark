@@ -1,30 +1,37 @@
 """
 Builds the stand-ins the SWOT tests read, meaning the search result
-`earthaccess` hands back for a granule and a subset of one pass written as
-NetCDF the way Harmony's subsetter returns one, so a test exercises the real
-listing and reading paths offline.
+`earthaccess` hands back for a granule, a whole pass written as NetCDF the
+way PO.DAAC's archive serves one, and a stand-in for `earthaccess.download`
+that writes such a pass for each address it is given, so a test exercises
+the real listing, cutting, and reading paths offline.
 
-The subset is a grid of three lines by four pixels. The first two lines sit
-inside the default search box but for their third pixel, which sits west
-of it, and the third line sits north of it, with its last pixel carrying
-no position at all, as a pixel the product filled with nothing does. Its
-longitudes run from 0 to 360 degrees, as the product writes them.
+Every pass is a grid of four lines by five pixels laid over the Bar Harbor
+gauge. The second and the third lines cross the gauge, and on each of them
+the first three pixels sit within 50 km of it, the fourth sits far to the
+east, and the fifth carries no position at all, as a pixel the product
+filled with nothing does. The first and the last lines sit far to the south.
+Its longitudes run from 0 to 360 degrees, and its positions and one of its
+heights are stored as whole numbers beside the scale and the fill value that
+turn them into degrees and meters, both as the product writes them.
+
+Each flag carries the codes and the names a real pass of the Version D
+Expert file declares through `flag_values` and `flag_meanings`. The quality
+flags hold each integer that bounds a quality band, laid out so the six
+samples within reach read good, suspect, suspect, degraded, degraded, and
+bad in the order the table holds them.
 """
 
-from collections.abc    import Collection
-from concurrent.futures import Future
-from datetime           import datetime, timedelta
-from numpy              import arange, array, nan
-from os                 import environ
-from pathlib            import Path
-from xarray             import DataArray, Dataset
+from datetime import datetime, timedelta
+from numpy    import arange, array, nan
+from pathlib  import Path
+from xarray   import DataArray, Dataset
 
-from tidemark.swot.frames  import Held, SampleSchema
-from tidemark.swot.schemas import Granule
+from tidemark.pipeline.config import Variant
+from tidemark.swot.frames     import Held, SampleSchema
+from tidemark.swot.schemas    import Granule, Reach, Subset
 
-# Each flag's codes and names as a real subset of the Version D expert product
-# declares them through `flag_values` and `flag_meanings`.
-FLAGS = {
+BAR_HARBOR = (44.392193, -68.20428)
+FLAGS      = {
     "ancillary_surface_classification_flag": (
         "open_ocean land continental_water aquatic_vegetation continental_ice_snow "
         "floating_ice salted_basin"
@@ -33,120 +40,184 @@ FLAGS = {
     "height_cor_xover_qual" : "good suspect bad",
     "rain_flag"             : "no_rain probable_rain rain no_data"
 }
-LATITUDE  = [[44.0] * 4, [45.0] * 4, [46.0, 46.0, 46.0, nan]]
-LONGITUDE = [
-    [292.0, 292.5, 280.0, 293.0],
-    [292.0, 292.5, 280.0, 293.0],
-    [292.0] * 3 + [nan]
-]
-# One quality flag per pixel, holding each integer that bounds a band, laid out
-# so the six pixels inside the box read good, suspect, suspect, degraded,
-# degraded, and bad in the order the table holds them.
-QUALITY = [
-    [0, 1, 0, 2**30 - 1],
-    [2**30, 2**31 - 1, 0, 2**31],
-    [0, 0, 0, 0]
+LATITUDE  = [[41.0] * 5, [44.39] * 5, [44.45] * 5, [41.5] * 5]
+LONGITUDE = [[291.8, 291.9, 291.7, 298.0, nan]] * 4
+PACKED    = {"_FillValue": 2147483647, "dtype": "int32"}
+QUALITY   = [
+    [0, 0, 0, 0, 0],
+    [0, 1, 2**30 - 1, 0, 0],
+    [2**30, 2**31 - 1, 2**31, 0, 0],
+    [0, 0, 0, 0, 0]
 ]
 STARTED = datetime(2025, 3, 4, 1, 14)
 
 
-class Harmony:
+class Archive:
     """
-    Stands in for a Harmony client over `granules`, writing a subset for
-    each granule a request names under the name the subsetter gives one, and
-    recording what it was sent.
+    Stands in for `earthaccess.download` over PO.DAAC's archive, writing a
+    whole pass for the address it is given into the directory it is given,
+    and recording the name of each file it was asked for.
 
-    A granule outside `returned` gets no subset, as a granule does whose job
-    Harmony failed, which `download_batch` answers with no file.
+    A file named in `failing` raises instead, as a download does once
+    every retry `earthaccess` makes has failed. A file named in `broken` is
+    written as bytes no NetCDF reader opens, as a download cut short would
+    be, and a file named in `remote` is written far from every gauge, as a
+    pass whose footprint only touches the box around them is.
     """
 
-    def __init__(
+    def __call__(
         self,
-        granules : Collection[Granule],
-        returned : Collection[str] | None = None
-    ):
-        """
-        Starts with nothing submitted, naming each granule by its id and
-        returning a subset for every one of them unless `returned` names
-        fewer.
-        """
-        self.named     = {granule.identifier: granule for granule in granules}
-        self.returned  = set(self.named if returned is None else returned)
-        self.submitted = []
-        self.verbose   = []
-
-    def download_batch(
-        self,
-        jobs      : list[str],
         *,
-        directory : str
-    ) -> dict[str, list[Future]]:
+        granules   : list[str],
+        local_path : Path,
+        **given    : object
+    ) -> list[Path]:
         """
-        Writes each submitted granule's subset into `directory`, prefixed
-        with an item id as Harmony prefixes a staged result, and records
-        whether `harmony-py` would print the paths it writes.
+        Writes the whole pass the one address in `granules` names into
+        `local_path`, under the name the address ends on.
+
+        Raises:
+            ConnectionError: When `failing` names the file.
         """
-        self.verbose.append(environ.get("VERBOSE"))
+        (url,) = granules
+        name   = url.rsplit("/", 1)[-1]
+        self.asked.append(name)
 
-        return {
-            job: [
-                written(Path(directory), self.named[identifier])
-                for identifier in request.granule_id
-                if identifier in self.returned
-            ]
-            for job, request in zip(jobs, self.submitted, strict=True)
-        }
+        if name in self.failing:
+            raise ConnectionError(f"the download of {name} failed")
 
-    def submit_batch(self, requests: list) -> list[str]:
+        if name in self.broken:
+            (Path(local_path) / name).write_bytes(b"not a NetCDF file")
+
+            return [Path(local_path) / name]
+
+        _, _, _, _, _, cycle, number, *_ = name.split("_")
+
+        return [
+            whole(
+                path         = Path(local_path) / name,
+                cycle_number = int(cycle),
+                pass_number  = int(number),
+                remote       = name in self.remote
+            )
+        ]
+
+    def __init__(self):
         """
-        Records `requests` and returns one job id for each.
+        Starts with nothing asked for and every file served whole and
+        near the gauge, until a case names files in `broken`, `failing`,
+        or `remote`.
         """
-        self.submitted.extend(requests)
+        self.asked   = []
+        self.broken  = set()
+        self.failing = set()
+        self.remote  = set()
 
-        return [f"job-{index}" for index in range(len(requests))]
+
+class Search:
+    """
+    Stands in for `earthaccess.search_data`, answering every search with
+    the results `found` holds and recording the arguments the latest search
+    sent.
+    """
+
+    def __call__(self, **given: object) -> list[dict[str, object]]:
+        """
+        Records `given` as what the search sent and answers with `found`.
+        """
+        self.sent = given
+
+        return list(self.found)
+
+    def __init__(self):
+        """
+        Starts with nothing to answer and nothing sent.
+        """
+        self.found = []
+        self.sent  = {}
 
 
-def listed(*passes: int) -> list[Granule]:
+def around() -> Subset:
+    """
+    Builds the record of a fetch kept within 50 km of the Bar Harbor gauge
+    alone, which fills a directory under whichever data root the store
+    points at, so a test taking the `data` fixture keeps it under its own.
+    """
+    return Subset(
+        reach      = Reach(gauges=(BAR_HARBOR,), meters=50_000),
+        short_name = "SWOT_L2_LR_SSH_D",
+        variant    = Variant.EXPERT,
+        version    = "D"
+    )
+
+
+def listed(*passes: int, cycle_number: int = 29) -> list[Granule]:
     """
     Reads one granule per pass number in `passes` as the listing returns it.
     """
-    return [Granule.model_validate(result(pass_number=number)) for number in passes]
+    return [
+        Granule.model_validate(result(cycle_number=cycle_number, pass_number=number))
+        for number in passes
+    ]
 
 
 def result(
     *,
+    counter      : int = 1,
     crid         : str = "PGD0",
     cycle_number : int = 29,
     pass_number  : int = 214
 ) -> dict[str, object]:
     """
     Poses one granule as `earthaccess.search_data` returns it, carrying only
-    the parts of the UMM record `Granule` reads.
+    the parts of the UMM record `Granule` reads beside the entries it passes
+    over, and starting an hour later for each pass number so the listing's
+    order follows the numbers.
 
     Returns:
         The result, naming the pass the way the product's file names do.
     """
     stem = (
         f"SWOT_L2_LR_SSH_Expert_{cycle_number:03d}_{pass_number:03d}_20250304T011412_"
-        f"20250304T020457_{crid}_02"
+        f"20250304T020457_{crid}_{counter:02d}"
     )
+    bucket  = "podaac-swot-ops-cumulus-protected"
+    archive = f"archive.swot.podaac.earthdata.nasa.gov/{bucket}"
+    started = STARTED + timedelta(hours=pass_number)
 
     return {
-        "meta" : {"concept-id": f"G{cycle_number:03d}{pass_number:03d}-POCLOUD"},
-        "umm"  : {
-            "GranuleUR": f"{stem}_swot",
-
+        "umm": {
             "DataGranule": {
+                "ArchiveAndDistributionInformation": [
+                    {"Name": f"{stem}.log", "SizeInBytes": 6435},
+                    {"Name": f"{stem}.nc", "SizeInBytes": 33_811_537}
+                ],
+
                 "Identifiers": [
-                    {"Identifier": f"{stem}.nc", "IdentifierType": "ProducerGranuleId"},
+                    {"Identifier": stem, "IdentifierType": "ProducerGranuleId"},
                     {"Identifier": crid, "IdentifierType": "CRID"},
                     {
-                        "Identifier"     : "02",
+                        "Identifier"     : f"{counter:02d}",
                         "IdentifierName" : "ProductCounter",
                         "IdentifierType" : "Other"
                     }
                 ]
             },
+
+            "RelatedUrls": [
+                {
+                    "Type" : "GET DATA VIA DIRECT ACCESS",
+                    "URL"  : f"s3://{bucket}/SWOT_L2_LR_SSH_D/{stem}.nc"
+                },
+                {
+                    "Type" : "GET DATA",
+                    "URL"  : f"https://{archive}/SWOT_L2_LR_SSH_D/{stem}.nc"
+                },
+                {
+                    "Type" : "EXTENDED METADATA",
+                    "URL"  : f"https://{archive}/SWOT_L2_LR_SSH_D/{stem}.met.json"
+                }
+            ],
 
             "SpatialExtent": {
                 "HorizontalSpatialDomain": {
@@ -156,29 +227,38 @@ def result(
 
             "TemporalExtent": {
                 "RangeDateTime": {
-                    "BeginningDateTime" : "2025-03-04T01:13:58.180Z",
-                    "EndingDateTime"    : "2025-03-04T02:05:55.910Z"
+                    "BeginningDateTime" : started.isoformat() + "Z",
+                    "EndingDateTime"    :
+                        (started + timedelta(minutes=52)).isoformat() + "Z"
                 }
             }
         }
     }
 
 
-def subset(path: Path, cycle_number: int = 29, pass_number: int = 214) -> Path:
+def whole(
+    path         : Path,
+    cycle_number : int = 29,
+    pass_number  : int = 214,
+    *,
+    remote       : bool = False
+) -> Path:
     """
-    Writes a subset of one pass to `path`, holding every variable
-    `SampleSchema` reads beside the global attributes it reads.
+    Writes a whole pass to `path`, holding every variable `SampleSchema`
+    reads beside one it does not, and the global attributes it reads, with
+    every line moved 14 degrees south where `remote` is set, which leaves no
+    sample within reach of any gauge.
 
     Every height and correction holds its own pixel's position in the grid
-    as meters, so a test can tell which pixels a read kept, and each flag
-    holds the code of its own line, so the first line reads the first name a
-    flag declares and the second line the second.
+    as meters, so a test can tell which samples a read kept, and each flag
+    holds the code of its own line, so the second line reads the second name
+    a flag declares and the third line the third.
 
     Returns:
         `path`, once the file is written.
     """
     grid     = ("num_lines", "num_pixels")
-    position = arange(12.0).reshape(3, 4)
+    position = arange(20.0).reshape(4, 5)
 
     def variable(name: str) -> DataArray:
         """
@@ -186,13 +266,17 @@ def subset(path: Path, cycle_number: int = 29, pass_number: int = 214) -> Path:
         """
         if name == "time":
             return DataArray(
-                [STARTED + timedelta(seconds=line) for line in range(3)],
+                [STARTED + timedelta(seconds=line) for line in range(4)],
                 dims = ("num_lines",)
             )
 
         if name in FLAGS:
             return DataArray(
-                arange(3.0).repeat(4).reshape(3, 4),
+                (
+                    arange(4.0).repeat(5)
+                               .reshape(4, 5)
+                               .astype("uint8")
+                ),
                 attrs = {
                     "flag_meanings" : FLAGS[name],
                     "flag_values"   : arange(len(FLAGS[name].split()), dtype="uint8")
@@ -201,12 +285,15 @@ def subset(path: Path, cycle_number: int = 29, pass_number: int = 214) -> Path:
             )
 
         if name.endswith("_qual"):
-            return DataArray(array(QUALITY, dtype=float), dims=grid)
+            return DataArray(array(QUALITY, dtype="uint32"), dims=grid)
 
         return DataArray(position, dims=grid)
 
+    variables = {name: variable(name) for name in SampleSchema.held(Held.VARIABLE)}
+    variables["sig0_karin"] = DataArray(position * 2, dims=grid)
+
     Dataset(
-        {name: variable(name) for name in SampleSchema.held(Held.VARIABLE)},
+        variables,
         attrs = {
             "crid"                 : "PGD0",
             "cycle_number"         : cycle_number,
@@ -214,30 +301,18 @@ def subset(path: Path, cycle_number: int = 29, pass_number: int = 214) -> Path:
             "ellipsoid_semi_major_axis" : 6378137.0,
             "pass_number"               : pass_number
         },
-        coords = {"latitude": (grid, LATITUDE), "longitude": (grid, LONGITUDE)}
-    ).to_netcdf(path, engine="h5netcdf")
-
-    return path
-
-
-def written(directory: Path, granule: Granule) -> Future:
-    """
-    Writes the subset of `granule` into `directory`, standing in for a
-    finished download.
-
-    Returns:
-        A future already resolved to that file, as `harmony-py` returns one
-        for each file it downloads.
-    """
-    future = Future()
-    future.set_result(
-        str(
-            subset(
-                cycle_number = granule.cycle_number,
-                pass_number  = granule.pass_number,
-                path         = directory / f"36097_{granule.stem}_subsetted.nc"
-            )
-        )
+        coords = {
+            "latitude"  : (grid, array(LATITUDE) - 14 * remote),
+            "longitude" : (grid, LONGITUDE)
+        }
+    ).to_netcdf(
+        path,
+        encoding = {
+            "latitude"    : PACKED | {"scale_factor": 1e-06},
+            "longitude"   : PACKED | {"scale_factor": 1e-06},
+            "ssh_karin_2" : PACKED | {"scale_factor": 0.0001}
+        },
+        engine = "h5netcdf"
     )
 
-    return future
+    return path

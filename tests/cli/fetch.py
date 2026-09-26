@@ -1,16 +1,16 @@
 """
 Pins the `tidemark fetch` commands, covering which gauges `gauges` fetches
 and what it prints for each, the passes `swot` lists, downloads, and keeps,
-the login it reads and the table it writes, and the names, the span, and the
-answers each refuses.
+the login it reads or asks for and the table it writes, and the names, the
+span, and the answers each refuses.
 """
 
 from collections.abc        import Callable
 from common.cli             import invoke
-from common.granules        import Harmony, listed
+from common.granules        import Archive, listed
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from importlib              import import_module
-from pytest                 import CaptureFixture, MonkeyPatch, fixture, mark
+from pytest                 import CaptureFixture, MonkeyPatch, fixture
 from types import SimpleNamespace
 
 from tidemark.gauges.catalog import Catalog
@@ -19,8 +19,25 @@ from tidemark.gauges.series  import Series
 from tidemark.storage.cache  import Store
 from tidemark.swot.schemas   import Granule, Listing
 
-DAYS = ("--start", "2025-06-01", "--end", "2025-06-02")
-SWOT = ("fetch", "swot", "--start", "2025-03-04", "--end", "2025-03-06")
+
+@fixture
+def archive(
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    supplying   : Callable[[Callable], None]
+) -> Archive:
+    """
+    Points every download at a stand-in for PO.DAAC's archive and every
+    source of a login at a login Earthdata accepts, with every fetch landing
+    under the test's own data root. A case sets the stand-in to fail a file
+    by naming it in `failing`, and to move a file far from every gauge by
+    naming it in `remote`.
+    """
+    stand_in = Archive()
+    monkeypatch.setattr("tidemark.swot.schemas.download", stand_in)
+    supplying(lambda strategy: SimpleNamespace(token={"access_token": "token"}))
+
+    return stand_in
 
 
 @fixture
@@ -104,40 +121,6 @@ def supplying(monkeypatch: MonkeyPatch) -> Callable[[Callable], None]:
     return point
 
 
-@fixture
-def harmony(
-    granules    : list[Granule],
-    monkeypatch : MonkeyPatch,
-    supplying   : Callable[[Callable], None]
-) -> Callable[..., Harmony]:
-    """
-    Points the command at a stand-in Harmony client and a login
-    that Earthdata accepts, reaching the client through the module
-    `tidemark.cli.fetch` names, since the package's own `fetch` attribute is
-    the command group.
-
-    Returns:
-        A function building the stand-in, which returns a subset for the
-        granules whose ids it is given, or for every one when given none.
-    """
-    def serve(returned: list[str] | None = None) -> Harmony:
-        """
-        Builds the stand-in the command's client becomes.
-        """
-        client = Harmony(granules, returned)
-        monkeypatch.setattr(
-            import_module("tidemark.cli.fetch"),
-            "Client",
-            lambda token: client
-        )
-
-        return client
-
-    supplying(lambda strategy: SimpleNamespace(token={"access_token": "token"}))
-
-    return serve
-
-
 def test_fetch_fetches_each_named_gauge_over_the_span_in_turn(
     capsys   : CaptureFixture,
     fetching : list[Series]
@@ -152,7 +135,10 @@ def test_fetch_fetches_each_named_gauge_over_the_span_in_turn(
         "gauges",
         "USGS_tide_Saco_ME",
         "Hohonu_tide_Bath_ME",
-        *DAYS
+        "--start",
+        "2025-06-01",
+        "--end",
+        "2025-06-02"
     )
 
     assert result.code == 0
@@ -171,7 +157,16 @@ def test_fetch_refuses_a_gauge_the_erddap_publishes_no_series_for(
     station among them, exits 1 naming it beside the gauges the ERDDAP does
     publish, and that nothing is fetched, not even the names it knows.
     """
-    result  = invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_8418150", *DAYS)
+    result = invoke(
+        "fetch",
+        "gauges",
+        "Hohonu_tide_Bath_ME",
+        "NWLON_8418150",
+        "--start",
+        "2025-06-01",
+        "--end",
+        "2025-06-02"
+    )
     printed = capsys.readouterr().out.splitlines()
 
     assert result.code == 1
@@ -180,24 +175,16 @@ def test_fetch_refuses_a_gauge_the_erddap_publishes_no_series_for(
     assert fetching == []
 
 
-@mark.parametrize("command", ["gauges", "swot"])
-def test_fetch_refuses_a_span_ending_before_it_starts(
-    command  : str,
-    data     : Store,
-    fetching : list[Series],
-    listing  : Callable[..., None]
-):
+def test_fetch_refuses_a_span_ending_before_it_starts(fetching: list[Series]):
     """
-    Asserts that either fetch exits 1 naming the rule a span whose last day
-    falls before its first breaks, before any gauge is fetched or any pass
-    is searched for.
+    Asserts that a span whose last day falls before its first exits 1 naming
+    the rule it breaks, before any gauge is fetched.
     """
-    result = invoke("fetch", command, "--start", "2025-06-02", "--end", "2025-06-01")
+    result = invoke("fetch", "gauges", "--start", "2025-06-02", "--end", "2025-06-01")
 
     assert result.code == 1
     assert "a span ends on or after the day it starts" in result.reported
     assert fetching == []
-    assert not (data.root / "swot").exists()
 
 
 def test_fetch_without_a_name_fetches_every_gauge_the_erddap_publishes(
@@ -207,74 +194,150 @@ def test_fetch_without_a_name_fetches_every_gauge_the_erddap_publishes(
     Asserts that naming no gauge fetches every gauge whose series the
     NERACOOS ERDDAP publishes, in the catalog's order.
     """
-    invoke("fetch", "gauges", *DAYS)
+    invoke("fetch", "gauges", "--start", "2025-06-01", "--end", "2025-06-02")
 
     assert [each.station for each in fetching] == list(Catalog.shipped().erddap[KEY])
 
 
+def test_fetching_again_downloads_only_the_passes_that_failed(
+    archive  : Archive,
+    granules : list[Granule],
+    listing  : Callable[..., None]
+):
+    """
+    Asserts that a pass whose download fails leaves the others in place and
+    the table written from them, exits 1 naming how many failed, and is the
+    only pass the next fetch downloads.
+    """
+    archive.failing = {granules[1].name}
+    failed          = invoke("fetch", "swot", "--threads", "2")
+    archive.failing.clear()
+    archive.asked.clear()
+    result = invoke("fetch", "swot")
+
+    assert failed.code == 1
+    assert "downloading 1 and keeping 0 from an earlier fetch" in failed.unwrapped
+    assert failed.reported == (
+        "1 of the passes listed failed to download, and the next fetch downloads "
+        "them again"
+    )
+    assert result.code == 0
+    assert archive.asked == [granules[1].name]
+    assert "downloading 1 and keeping 1 from an earlier fetch" in result.unwrapped
+
+
 def test_fetching_again_keeps_every_pass_without_logging_in(
-    data      : Store,
-    harmony   : Callable[..., Harmony],
+    archive   : Archive,
     listing   : Callable[..., None],
     supplying : Callable[[Callable], None]
 ):
     """
-    Asserts that a second fetch of the same span downloads nothing and reads
-    no login, since every listed pass is already present.
+    Asserts that a second fetch downloads nothing and reads no login, since
+    every listed pass is already present.
     """
-    harmony()
-    invoke(*SWOT)
+    invoke("fetch", "swot")
     supplying(unavailable)
 
-    result = invoke(*SWOT)
+    result = invoke("fetch", "swot")
 
     assert result.code == 0
     assert (
-        "downloading 0 and keeping 2 already present, and wrote 12 samples"
-        in result.unwrapped
-    )
+        "downloading 0 and keeping 2 from an earlier fetch, where 0 hold no sample "
+        "within reach, and wrote 12 samples"
+    ) in result.unwrapped
 
 
-def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
-    data     : Store,
-    granules : list[Granule],
-    harmony  : Callable[..., Harmony],
-    listing  : Callable[..., None]
+def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
+    archive     : Archive,
+    listing     : Callable[..., None],
+    monkeypatch : MonkeyPatch,
+    supplying   : Callable[[Callable], None]
 ):
     """
-    Asserts that a first fetch downloads both passes into the span's
-    directory and writes their samples beside them.
+    Asserts that a fetch run at a terminal with no login saved opens the
+    prompt `tidemark login` opens, prints the line that command prints, and
+    goes on to download every pass.
     """
-    harmony()
-    result  = invoke(*SWOT)
-    fetched = data.root / "swot" / "SWOT_L2_LR_SSH_EXPERT_D" / "2025-03-04--2025-03-06"
+    supplying(unavailable)
+    command = import_module("tidemark.cli.fetch")
+    monkeypatch.setattr(command, "stdin", SimpleNamespace(isatty=lambda: True))
+    monkeypatch.setattr(
+        command,
+        "login",
+        lambda: "Logged in to NASA Earthdata as someone"
+    )
+
+    result = invoke("fetch", "swot")
 
     assert result.code == 0
     assert result.unwrapped.startswith(
-        "Listed 2 passes from 2025-03-04 to 2025-03-06, downloading 2 and keeping 0 "
-        "already present, and wrote 12 samples to"
+        "Logged in to NASA Earthdata as someone Listed 2"
     )
-    assert sorted(path.name for path in fetched.iterdir()) == [
-        *sorted(granule.file for granule in granules),
-        "manifest.json", "samples.parquet"
-    ]
 
 
-def test_fetching_names_the_passes_harmony_returned_nothing_for(
+def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
+    archive     : Archive,
+    listing     : Callable[..., None],
+    monkeypatch : MonkeyPatch,
+    supplying   : Callable[[Callable], None]
+):
+    """
+    Asserts that a fetch run at a terminal with no login saved exits 1,
+    downloading nothing and adding no message to the one the prompt printed,
+    where the prompt `tidemark login` opens ends on a login Earthdata
+    rejects.
+    """
+    supplying(unavailable)
+    command = import_module("tidemark.cli.fetch")
+    monkeypatch.setattr(command, "stdin", SimpleNamespace(isatty=lambda: True))
+    monkeypatch.setattr(command, "login", lambda: 1)
+
+    result = invoke("fetch", "swot")
+
+    assert result.code == 1
+    assert result.reported == ""
+    assert archive.asked == []
+
+
+def test_fetching_counts_a_pass_holding_no_sample_within_reach(
+    archive  : Archive,
     granules : list[Granule],
-    harmony  : Callable[..., Harmony],
     listing  : Callable[..., None]
 ):
     """
-    Asserts that a pass Harmony returned no subset for is counted apart from
-    the ones it downloaded, with the table written from the rest.
+    Asserts that a pass whose footprint touches the box but holds no sample
+    within reach of a gauge is kept and counted apart, with the table
+    written from the other pass alone.
     """
-    harmony([granules[0].identifier])
-    result = invoke(*SWOT)
+    archive.remote = {granules[0].name}
+    result         = invoke("fetch", "swot")
 
     assert result.code == 0
-    assert "downloading 1 and keeping 0" in result.unwrapped
-    assert result.unwrapped.endswith("where Harmony returned no subset for 1 of them")
+    assert "where 1 hold no sample within reach, and wrote 6" in result.unwrapped
+
+
+def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
+    archive  : Archive,
+    data     : Store,
+    granules : list[Granule],
+    listing  : Callable[..., None]
+):
+    """
+    Asserts that a first fetch downloads both passes into the directory of
+    the Expert file and writes their samples beside them.
+    """
+    result  = invoke("fetch", "swot")
+    fetched = data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
+
+    assert result.code == 0
+    assert result.unwrapped.startswith(
+        "Listed 2 passes within 50 km of a gauge, downloading 2 and keeping 0 from an "
+        "earlier fetch, where 0 hold no sample within reach, and wrote 12 samples to"
+    )
+    assert sorted(path.name for path in fetched.iterdir()) == [
+        *sorted(granule.name for granule in granules),
+        "manifest.json", "samples.parquet"
+    ]
 
 
 def test_fetching_refuses_a_login_earthdata_rejects(
@@ -294,7 +357,7 @@ def test_fetching_refuses_a_login_earthdata_rejects(
         )
 
     supplying(rejected)
-    result = invoke(*SWOT)
+    result = invoke("fetch", "swot")
 
     assert result.code == 1
     assert result.reported.startswith(
@@ -303,53 +366,50 @@ def test_fetching_refuses_a_login_earthdata_rejects(
     )
 
 
-def test_fetching_refuses_a_span_earthdata_lists_nothing_for(
+def test_fetching_refuses_when_earthdata_lists_no_pass(
     data    : Store,
     listing : Callable[..., None]
 ):
     """
-    Asserts that a span with no pass over the box writes nothing and exits
-    1, naming the span.
+    Asserts that a search listing no pass within reach of a gauge writes
+    nothing and exits 1, naming the reach.
     """
     listing([])
-    result = invoke(*SWOT)
+    result = invoke("fetch", "swot")
 
     assert result.code == 1
-    assert result.reported == (
-        "NASA Earthdata lists no SWOT pass over the box from 2025-03-04 to 2025-03-06"
-    )
+    assert result.reported.startswith("NASA Earthdata lists no SWOT pass within 50 km")
     assert not (data.root / "swot").exists()
 
 
-def test_fetching_refuses_when_harmony_returns_nothing_at_all(
-    data    : Store,
-    harmony : Callable[..., Harmony],
-    listing : Callable[..., None]
+def test_fetching_refuses_when_every_download_fails(
+    archive  : Archive,
+    data     : Store,
+    granules : list[Granule],
+    listing  : Callable[..., None]
 ):
     """
-    Asserts that a fetch left holding no subset at all writes no table and
+    Asserts that a fetch left holding no pass at all writes no table and
     exits 1.
     """
-    harmony([])
-    result = invoke(*SWOT)
+    archive.failing = {granule.name for granule in granules}
+    result          = invoke("fetch", "swot")
 
     assert result.code == 1
-    assert result.reported == (
-        "Harmony returned no subset for any of the 2 passes listed"
-    )
+    assert result.reported == "Every one of the 2 passes listed failed to download"
     assert not list(data.root.rglob("samples.parquet"))
 
 
-def test_fetching_refuses_without_a_saved_login(
+def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
     listing   : Callable[..., None],
     supplying : Callable[[Callable], None]
 ):
     """
-    Asserts that a fetch with passes to download and no login saved exits 1
-    naming the task that saves one.
+    Asserts that a fetch with passes to download, no login saved, and no
+    terminal to type one at exits 1 naming the task that saves one.
     """
     supplying(unavailable)
-    result = invoke(*SWOT)
+    result = invoke("fetch", "swot")
 
     assert result.code == 1
     assert result.reported.startswith(

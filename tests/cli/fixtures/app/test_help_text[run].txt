@@ -14,25 +14,19 @@ run.
 │ STEPS  The names of the steps to compute, or none for every step.            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
-│ --bounding-box.west      The box the SWOT search covers, in decimal degrees, │
-│                          which by default spans the Maine coast from         │
-│                          Eastport to Wells.                                  │
-│ --bounding-box.south     The box the SWOT search covers, in decimal degrees, │
-│                          which by default spans the Maine coast from         │
-│                          Eastport to Wells.                                  │
-│ --bounding-box.east      The box the SWOT search covers, in decimal degrees, │
-│                          which by default spans the Maine coast from         │
-│                          Eastport to Wells.                                  │
-│ --bounding-box.north     The box the SWOT search covers, in decimal degrees, │
-│                          which by default spans the Maine coast from         │
-│                          Eastport to Wells.                                  │
 │ --collection-short-name  The Earthdata name of the SWOT data collection      │
-│                          every granule is taken from. The default names      │
+│                          every pass is taken from. The default names         │
 │                          PO.DAAC's SWOT Level 2 KaRIn Low Rate Sea Surface   │
-│                          Height Data Product - Expert, Version D, which      │
-│                          carries every variable the mission publishes for a  │
-│                          pass beside the corrections applied to it.          │
-│                          [default: SWOT_L2_LR_SSH_EXPERT_D]                  │
+│                          Height Data Product, Version D, which holds all     │
+│                          four files the mission writes for each pass and     │
+│                          lists passes that the collection of each file alone │
+│                          leaves out. [default: SWOT_L2_LR_SSH_D]             │
+│ --collection-variant     The file each pass is read from, among the four the │
+│                          collection holds for every pass. The default is the │
+│                          Expert file, which carries every variable the       │
+│                          mission publishes for a pass beside the terms of    │
+│                          each correction applied to it. [choices: basic,     │
+│                          expert, unsmoothed, windwave] [default: expert]     │
 │ --collection-version     The version of the collection that Earthdata        │
 │                          publishes, which the granule search sends beside    │
 │                          the collection's name. PO.DAAC ends each Version D  │
@@ -54,6 +48,13 @@ run.
 │ --radius-m               The distance in meters from a gauge within which a  │
 │                          SWOT sample is compared against that gauge. The     │
 │                          default is 5,000 meters. [default: 5000]            │
+│ --reach-m                The distance in meters from a gauge within which a  │
+│                          fetch keeps a SWOT sample, which bounds every       │
+│                          radius the comparison can test. The default of      │
+│                          50,000 meters is the widest radius the reviewed     │
+│                          comparisons settled on, the 50 km Vega-Gimenez and  │
+│                          colleagues chose after testing radii out to 100 km. │
+│                          [default: 50000]                                    │
 │ --reference              The height reference both readings are converted to │
 │                          before they are compared. The default is NAVD 88,   │
 │                          the datum the gauge records already use. [choices:  │

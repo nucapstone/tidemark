@@ -114,31 +114,32 @@ The first and the last day to fetch, both whole and in UTC.
 ##### `tidemark fetch swot`
 
 ```console
-tidemark fetch swot --start DATE --end DATE
+tidemark fetch swot [OPTIONS]
 ```
 
-Fetches every SWOT pass over the search box during the span's days, each cut to the box and to the variables the samples table reads, and writes one table of their samples beside them.
+Fetches every SWOT pass that comes within reach of a gauge, meaning within the distance the `reach-m` setting names, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach, and writes one table of their samples beside them.
 
-Lists the passes through NASA Earthdata, and downloads each one the
-span's directory under `data/swot/` does not hold yet through the L2
-Cloud Subsetter Harmony runs at PO.DAAC, logging in with the login
-`tidemark login` saved. The collection and the box are the ones the
-settings name.
+Lists the passes through NASA Earthdata, and downloads each pass
+`data/swot/` does not hold yet from PO.DAAC's archive, several at once,
+cutting each on one of the machine's processor cores as it lands and
+logging in with the login `tidemark login` saved. Where none is saved,
+it opens the same prompt `tidemark login` opens. The collection, the
+file each pass is read from, and the reach are the ones the settings
+name, and the gauges are every gauge in the station catalog.
 
-Prints how many passes it listed, downloaded, and found already present,
-beside how many samples it wrote and where, and exits 1 when:
+Prints how many passes it listed, downloaded, and kept from an earlier
+fetch, beside how many samples it wrote and where, and exits 1 when:
 
-- Earthdata lists no pass over the box during the span
-- A pass has to be downloaded and no login is saved
-- Earthdata rejects the saved login
-- Harmony returns no subset for any pass
+- Earthdata lists no pass within reach of a gauge
+- A pass has to be downloaded, no login is saved, and no terminal is
+  attached to type one at
+- Earthdata rejects the saved or the typed login
+- A pass fails to download, after the table is written from the rest,
+  so the next fetch downloads only the passes that failed
 
-**Span**:
+**Parameters**:
 
-The first and the last day to fetch, both whole and in UTC.
-
-* `--start`: **[required]**
-* `--end`: **[required]**
+* `--threads`: How many passes download at once. *[default: 24]*
 
 #### `tidemark login`
 
@@ -199,19 +200,15 @@ partway through a run.
 
 **Parameters**:
 
-* `--bounding-box.west`: The box the SWOT search covers, in decimal degrees, which by default
-    spans the Maine coast from Eastport to Wells.
-* `--bounding-box.south`: The box the SWOT search covers, in decimal degrees, which by default
-    spans the Maine coast from Eastport to Wells.
-* `--bounding-box.east`: The box the SWOT search covers, in decimal degrees, which by default
-    spans the Maine coast from Eastport to Wells.
-* `--bounding-box.north`: The box the SWOT search covers, in decimal degrees, which by default
-    spans the Maine coast from Eastport to Wells.
-* `--collection-short-name`: The Earthdata name of the SWOT data collection every granule is taken
+* `--collection-short-name`: The Earthdata name of the SWOT data collection every pass is taken
     from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea
-    Surface Height Data Product - Expert, Version D`, which carries every
-    variable the mission publishes for a pass beside the corrections
-    applied to it. *[default: SWOT_L2_LR_SSH_EXPERT_D]*
+    Surface Height Data Product, Version D`, which holds all four files the
+    mission writes for each pass and lists passes that the collection of
+    each file alone leaves out. *[default: SWOT_L2_LR_SSH_D]*
+* `--collection-variant`: The file each pass is read from, among the four the collection holds
+    for every pass. The default is the Expert file, which carries every
+    variable the mission publishes for a pass beside the terms of each
+    correction applied to it. *[choices: basic, expert, unsmoothed, windwave]* *[default: expert]*
 * `--collection-version`: The version of the collection that Earthdata publishes, which the granule
     search sends beside the collection's name. PO.DAAC ends each Version D
     collection's short name with the same letter this setting carries, so
@@ -225,6 +222,11 @@ partway through a run.
     reader would normally use. *[choices: bad, degraded, good, suspect]* *[default: good]*
 * `--radius-m`: The distance in meters from a gauge within which a SWOT sample is compared
     against that gauge. The default is 5,000 meters. *[default: 5000]*
+* `--reach-m`: The distance in meters from a gauge within which a fetch keeps a SWOT
+    sample, which bounds every radius the comparison can test. The default
+    of 50,000 meters is the widest radius the reviewed comparisons settled
+    on, the 50 km Vega-Gimenez and colleagues chose after testing radii
+    out to 100 km. *[default: 50000]*
 * `--reference`: The height reference both readings are converted to before they are
     compared. The default is NAVD 88, the datum the gauge records already
     use. *[choices: ellipsoid, navd88]* *[default: navd88]*
@@ -280,16 +282,16 @@ mise run data:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
 
 ### Fetching the SWOT Passes
 
-`tidemark fetch swot` lists every SWOT pass over the box the settings name during a span of days, downloads the part of each pass inside that box through the subsetter NASA's Harmony service runs, and writes the table of their samples beside the passes under `data/swot/`. Run it through its task, which fetches the most recent year of passes:
+`tidemark fetch swot` lists every SWOT pass within reach of a gauge, from the first pass the collection holds to the newest, and downloads each whole pass from PO.DAAC's archive, several at a time. Of each pass it keeps every variable on the part within reach, and it writes the table of their samples beside those parts under `data/swot/`. Run it through its task:
 
 ```bash
 mise run data:swot
 ```
 
-Name a span of your own to fetch other days, which fill a directory of their own beside it:
+A later run downloads only the passes the archive has published since, beside any pass whose download failed. Pass `--threads` after `--` to change how many passes download at once:
 
 ```bash
-uv run tidemark fetch swot --start 2025-03-04 --end 2025-03-06
+mise run data:swot -- --threads 8
 ```
 
 ### Computing the Analysis Steps

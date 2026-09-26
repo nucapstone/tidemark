@@ -17,8 +17,8 @@ refuses one that ends before it starts.
 
 from datetime          import UTC, date, datetime, time, timedelta
 from enum              import StrEnum, auto
-from polars            import Expr, String, all_horizontal, col
-from pydantic          import AfterValidator, Field, StringConstraints, computed_field, field_validator, model_validator
+from polars            import Expr, String, col
+from pydantic          import AfterValidator, Field, StringConstraints, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
 from typing import Annotated, NamedTuple, Self
@@ -79,43 +79,22 @@ def to_kebab(field: str) -> str:
 # The functional form declares the same class a class body would, and it is what
 # holds `Box`'s edges and `Span`'s days in the order each docstring names, since
 # `unsorted-positionals` reports fields a class body lists out of alphabetical
-# order and reads no skip marker. Each subclasses that form, which leaves its
-# class body free to add a property.
-class Box(
-    NamedTuple(
-        "Box",
-        [
-            ("west", Longitude),
-            ("south", Latitude),
-            ("east", Longitude),
-            ("north", Latitude)
-        ]
-    )
-):
-    """
-    The edges of the box a granule search covers, in decimal degrees and in
-    the order `earthaccess.search_data` and `harmony.BBox` both read them.
+# order and reads no skip marker.
+Box = NamedTuple(
+    "Box",
+    [("west", Longitude), ("south", Latitude), ("east", Longitude), ("north", Latitude)]
+)
+Box.__doc__ = """
+The edges of the box a granule search covers, in decimal degrees and in the
+order `earthaccess.search_data` reads them.
 
-    A `NamedTuple` names each edge while staying a tuple, so the box unpacks
-    positionally into either call and names its own edges wherever a reader
-    would otherwise count positions.
-    """
-
-    # No instance dictionary, so a box holds its four edges and nothing else.
-    __slots__ = ()
-
-    @property
-    def inside(self) -> Expr:
-        """
-        Matches a row whose `longitude` and `latitude` columns, both in
-        decimal degrees, sit inside the box, its edges included.
-        """
-        return all_horizontal(
-            col("longitude").is_between(self.west, self.east),
-            col("latitude").is_between(self.south, self.north)
-        )
+A `NamedTuple` names each edge while staying a tuple, so the box unpacks
+positionally into that call and names its own edges wherever a reader would
+otherwise count positions.
+"""
 
 
+# Subclassing the functional form leaves the class body free to add `name`.
 class Span(NamedTuple("Span", [("start", date), ("end", date)])):
     """
     The first and the last day a fetch covers, both counted in UTC, in the
@@ -199,6 +178,25 @@ class Reference(StrEnum):
     NAVD88    = auto()
 
 
+class Variant(StrEnum):
+    """
+    Names the file a SWOT Level 2 low rate sea surface height collection
+    holds for each pass, spelled as the file's own name spells it after
+    `SWOT_L2_LR_SSH_`.
+
+    JPL's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Product
+    Description`, JPL D-56407, describes four files for every pass, meaning
+    Basic and WindWave on a grid of 2 km, Expert on the same grid holding
+    everything the other two hold beside the terms of each correction, and
+    Unsmoothed on a grid of about 250 meters.
+    """
+
+    BASIC      = "Basic"
+    EXPERT     = "Expert"
+    UNSMOOTHED = "Unsmoothed"
+    WINDWAVE   = "WindWave"
+
+
 class PipelineConfig(
     BaseSettings,
     alias_generator             = to_kebab,
@@ -217,19 +215,21 @@ class PipelineConfig(
     settings cannot move a value another step has already read.
     """
 
-    bounding_box: Box = Box(-71.2, 43.0, -66.8, 45.2)
+    collection_short_name: Identifier = "SWOT_L2_LR_SSH_D"
     """
-    The box the SWOT search covers, in decimal degrees, which by default
-    spans the Maine coast from Eastport to Wells.
+    The Earthdata name of the SWOT data collection every pass is taken
+    from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea
+    Surface Height Data Product, Version D`, which holds all four files the
+    mission writes for each pass and lists passes that the collection of
+    each file alone leaves out.
     """
 
-    collection_short_name: Identifier = "SWOT_L2_LR_SSH_EXPERT_D"
+    collection_variant: Variant = Variant.EXPERT
     """
-    The Earthdata name of the SWOT data collection every granule is taken
-    from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea
-    Surface Height Data Product - Expert, Version D`, which carries every
-    variable the mission publishes for a pass beside the corrections
-    applied to it.
+    The file each pass is read from, among the four the collection holds
+    for every pass. The default is the Expert file, which carries every
+    variable the mission publishes for a pass beside the terms of each
+    correction applied to it.
     """
 
     collection_version: Identifier = "D"
@@ -261,69 +261,21 @@ class PipelineConfig(
     against that gauge. The default is 5,000 meters.
     """
 
+    reach_m: Meters = 50_000
+    """
+    The distance in meters from a gauge within which a fetch keeps a SWOT
+    sample, which bounds every radius the comparison can test. The default
+    of 50,000 meters is the widest radius the reviewed comparisons settled
+    on, the 50 km Vega-Gimenez and colleagues chose after testing radii
+    out to 100 km.
+    """
+
     reference: Reference = Reference.NAVD88
     """
     The height reference both readings are converted to before they are
     compared. The default is NAVD 88, the datum the gauge records already
     use.
     """
-
-    @computed_field
-    @property
-    def search(self) -> dict[str, object]:
-        """
-        Returns the arguments a granule search sends, which are the
-        collection's name and version beside the box every granule has to
-        overlap, each under the keyword `earthaccess.search_data` reads it
-        by. The dump carries it, so the search reads one naming of those
-        three settings rather than assembling them again at the call.
-        """
-        return {
-            "bounding_box" : self.bounding_box,
-            "short_name"   : self.collection_short_name,
-            "version"      : self.collection_version
-        }
-
-    @field_validator("bounding_box")
-    @classmethod
-    def edges_run_west_to_east_and_south_to_north(cls, box: Box) -> Box:
-        """
-        Raises where an edge sits on the wrong side of the one it is
-        measured against, since a search reading such a box covers no ground
-        and returns nothing rather than reporting the swap.
-
-        A box crossing the antimeridian has its east edge west of its west
-        edge and is refused here, which no box on this coast does.
-
-        Args:
-            box: The edges as they were set.
-        """
-        if box.east <= box.west:
-            raise ValueError("the east edge has to sit east of the west edge")
-
-        if box.north <= box.south:
-            raise ValueError("the north edge has to sit north of the south edge")
-
-        return box
-
-    @model_validator(mode="after")
-    def the_coast_distance_sits_inside_the_radius(self) -> Self:
-        """
-        Raises where the coast distance reaches the search radius, since a
-        sample is compared against a gauge only while it sits within that
-        radius of the gauge, and a gauge sits at the shoreline in a harbor
-        or a river mouth, so no sample can be further from the coast than
-        the radius. A distance at or above it therefore selects nothing,
-        which this reports against the pair of settings rather than leaving
-        as an empty comparison.
-        """
-        if self.min_coast_distance_m >= self.radius_m:
-            raise ValueError(
-                f"a coast distance of {self.min_coast_distance_m} m reaches the "
-                f"{self.radius_m} m search radius, so no sample can satisfy both"
-            )
-
-        return self
 
     @classmethod
     def settings_customise_sources(
@@ -352,6 +304,40 @@ class PipelineConfig(
                 Store.repository() / "pyproject.toml"
             )
         )
+
+    @model_validator(mode="after")
+    def the_coast_distance_sits_inside_the_radius(self) -> Self:
+        """
+        Raises where the coast distance reaches the search radius, since a
+        sample is compared against a gauge only while it sits within that
+        radius of the gauge, and a gauge sits at the shoreline in a harbor
+        or a river mouth, so no sample can be further from the coast than
+        the radius. A distance at or above it therefore selects nothing,
+        which this reports against the pair of settings rather than leaving
+        as an empty comparison.
+        """
+        if self.min_coast_distance_m >= self.radius_m:
+            raise ValueError(
+                f"a coast distance of {self.min_coast_distance_m} m reaches the "
+                f"{self.radius_m} m search radius, so no sample can satisfy both"
+            )
+
+        return self
+
+    @model_validator(mode="after")
+    def the_radius_sits_inside_the_reach(self) -> Self:
+        """
+        Raises where the search radius reaches past the distance the fetch
+        keeps a sample within, since no sample beyond that distance is kept,
+        so a wider radius would compare fewer samples than it names.
+        """
+        if self.radius_m > self.reach_m:
+            raise ValueError(
+                f"a search radius of {self.radius_m} m reaches past the "
+                f"{self.reach_m} m a fetch keeps around each gauge"
+            )
+
+        return self
 
 
 def ordered(names: list[str]) -> list[str]:

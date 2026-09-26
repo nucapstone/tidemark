@@ -1,4 +1,4 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Fetch every SWOT Level 2 low rate expert pass over the Maine coast box from 2025-09-22 to 2026-09-21 into `data/swot/`, beside the table of their samples"
+#MISE description = "Fetch every SWOT pass within reach of a gauge from PO.DAAC's archive into `data/swot/`, beside the table of their samples"
 
-uv run --exact --locked tidemark fetch swot --end 2026-09-21 --start 2025-09-22 "$@"
+uv run --exact --locked tidemark fetch swot "$@"
