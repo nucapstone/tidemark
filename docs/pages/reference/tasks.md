@@ -75,13 +75,14 @@ The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the l
 
 ### Python
 
-The `py:` group is the inner loop, covering the test suite, the suite under coverage, and the formatter in both its rewriting and its reporting modes. Every task here carries a one-word alias.
+The `py:` group is the inner loop, covering the test suite, the list of test names the suite collects, the suite under coverage, and the formatter in both its rewriting and its reporting modes. Every task here carries a one-word alias.
 
 <!-- tidemark-tasks-py -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise check` | `py:check` | *Report every formatting rewrite and lint finding, as annotations under GitHub Actions* |
+| `mise collect` | `py:collect` | *Print the name of every test the suite collects in sorted order, passing any further arguments to `pytest`* |
 | `mise coverage` | `py:coverage` | *Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports, and passing any further arguments to `pytest`* |
 | `mise format` | `py:format` | *Rewrite the Python source to the house style, passing any further arguments to the formatter* |
 | `mise test` | `py:test` | *Run the test suite, passing any further arguments to `pytest`* |
@@ -127,12 +128,12 @@ The `site:` group builds, serves, and checks the VitePress site under `docs/`, c
 
 ### Workspace
 
-The `workspace:` group reaches the directory that holds every worktree, which is not itself a checkout. Its task links this checkout's settings, hooks, and skills into that directory, so a session started there reads the same configuration a session inside a worktree reads.
+The `workspace:` group reaches the directory that holds every worktree, which is not itself a checkout. Its task links what a session reads from this checkout's `.claude/` into that directory, so a session started there reads the same configuration as one inside a worktree.
 
 <!-- tidemark-tasks-workspace -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise run workspace:link` | `workspace:link` | *Link this checkout's settings, hooks, and skills into the directory holding every worktree* |
+| `mise run workspace:link` | `workspace:link` | *Link this checkout's agents, settings, hooks, and skills into the directory holding every worktree* |
 
 <!-- /tidemark-tasks-workspace -->
