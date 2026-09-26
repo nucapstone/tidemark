@@ -12,7 +12,7 @@
 | Smoke | That the package imports and the command returns its version | pytest | *Running, as `tidemark --version` through the app* |
 | Integration | Two or more stages over small committed fixtures, such as one clipped SWOT granule and one week of gauge records | pytest with `tests/<subpackage>/fixtures/` | *Lands with the first data issue* |
 | Regression | A committed number or figure that a rerun must reproduce | syrupy for a table, `pytest-mpl` for a figure | *Lands with the first figure, where `pytest-mpl` is chosen or declined then* |
-| End-to-end | The pipeline tasks from a fresh clone through to the figures | The six-month rule at `reproducibility.md` → The Six-Month Rule | *Runs in `/build` and `/deliver` rather than in the suite* |
+| End-to-end | The pipeline tasks from a fresh clone through to the figures | The six-month rule at `reproducibility.md` → The Six-Month Rule | *Runs in `/deliver` rather than in the suite* |
 | Live | A stage against NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API | pytest with the `network` mark | *Deselected by default, run by hand before a release* |
 
 A research repository leans on the property-based, snapshot, and regression kinds more than a service does, because the question is whether a number is right and stays right rather than whether a request succeeds.

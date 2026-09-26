@@ -9,9 +9,9 @@ The recipes below are the executable procedure for the bare-clone-and-worktrees 
 | `.bare/` | The bare clone, the source of truth, so no worktree is permanent |
 | `worktrees/main/` | A worktree on `main`, materialized only when wanted, via `git -C .bare worktree add ../worktrees/main main` |
 | `worktrees/<issue>-<slug>/` | One worktree per issue branch `<issue>/<slug>`, dash-separated where the branch is slash-separated |
-| `.claude/` | The `hooks`, `settings.json`, and `skills` of one worktree, linked here by `mise run workspace:link` so a session started at this level reads them |
+| `.claude/` | Links into one worktree's `.claude/`, which `mise run workspace:link` writes here so a session started at this level reads what a session in that worktree reads |
 
-The parent `tidemark/` directory is not itself a git repository. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute, so the clone and every build directory stay out of iCloud sync and a new worktree inherits the exclusion from its parent with no per-worktree step, whereas the parent-level `docs/` syncs because nothing in it is on GitHub. `.claude/` is tracked in the repository, so every worktree checks out its own copy and a session launched there reads the settings, hooks, and skills from that checkout. A session launched at the parent reads them through the `.claude/` that `mise run workspace:link` links into it from one worktree, and `.claude/hooks/hook.sh` then resolves each payload against the checkout its `cwd` sits in.
+The parent `tidemark/` directory is not itself a git repository. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute, so the clone and every build directory stay out of iCloud sync and a new worktree inherits the exclusion from its parent with no per-worktree step, whereas the parent-level `docs/` syncs because nothing in it is on GitHub. `.claude/` is tracked in the repository, so every worktree checks out its own copy and a session launched there reads the paths `CLAUDE.md` → The Paths Claude Code Reads names from that checkout. A session launched at the parent reads those paths through the `.claude/` that `mise run workspace:link` links into it from one worktree, and `.claude/hooks/hook.sh` then resolves each payload against the checkout its `cwd` sits in.
 
 ## Setting Up the Bare Clone
 

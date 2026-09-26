@@ -1,6 +1,6 @@
 # Writing Style
 
-This canonical writing-style guide governs every piece of Markdown prose the project carries, meaning the instruction files the repository tracks (*`.claude/CLAUDE.md`, every file under `.claude/docs/`, every `.claude/skills/*/SKILL.md`, the hook advisories in `.claude/hooks/advice.toml`*), the untracked material at the parent level (*every file under the parent-level `docs/`*), and everything that ships to GitHub (*the README, a site page, an issue spec, a PR body, a release note, a commit message*). The rules for `#` comments and Python docstrings live at `code-comments.md`, which diverges from this file where code differs from Markdown.
+This canonical writing-style guide governs every piece of Markdown prose the project carries, meaning the instruction files the repository tracks (*`.claude/CLAUDE.md`, every file under `.claude/docs/`, every `.claude/skills/*/SKILL.md`, every agent definition under `.claude/agents/`, the hook advisories in `.claude/hooks/advice.toml`*), the untracked material at the parent level (*every file under the parent-level `docs/`*), and everything that ships to GitHub (*the README, a site page, an issue spec, a PR body, a release note, a commit message*). The rules for `#` comments and Python docstrings live at `code-comments.md`, which diverges from this file where code differs from Markdown.
 
 ---
 
@@ -10,7 +10,7 @@ The rules differ by audience rather than by topic.
 
 | **Audience** | **Covers** | **Takes** |
 |---|---|---|
-| Published prose | *The README, a page under the repository's `docs/`, an issue spec, a PR body, a release note, a commit message, a docstring, a skill file, a hook advisory string* | The full conventions in this file, because a teammate, the instructor, and the stakeholder read them |
+| Published prose | *The README, a page under the repository's `docs/`, an issue spec, a PR body, a release note, a commit message, a docstring, a skill or agent file, a hook advisory string* | The full conventions in this file, because a teammate, the instructor, and the stakeholder read them |
 | Conversation with the user | *A findings list, a pass report, a status summary, the answer to a direct question* | The narrower set under Talking to the User, without the ornamental conventions (*italicized parentheticals, bolded metrics, the ban on the sub-eight-word opener, the preference for flowing prose over bullets*) |
 
 These rules bind both audiences, because each is about precision rather than register:
@@ -225,7 +225,7 @@ A genuinely mathematical expression renders as inline math (*`$...$`*) rather th
 - Two or three clear words in the common case and never more than five, since a longer heading is a sign the framing belongs in the opening paragraph
 - A heading names its subject rather than asking about it, so none opens on *Why*, *Where*, *What*, *Which*, *How*, *When*, or *Whether*, and a question the section answers belongs in its opening sentence (*"Where the Data Comes From" becomes "Inside the Station Catalog"*)
 - No trailing punctuation, where a mid-heading colon for a numbered step (*`## Step 1: Read Context`*) stays acceptable
-- A README section opens on a project mark (*🌊, 🗺️, 🔭, 🪢*) or a domain emoji, whereas a page under the repository's `docs/`, a file under `.claude/docs/`, and a skill file all take plain headings, because the deployed site relies on its prose rather than on a glyph to make a section legible
+- A README section opens on a project mark (*🌊, 🗺️, 🔭, 🪢*) or a domain emoji, whereas a page under the repository's `docs/`, a file under `.claude/docs/`, and a skill or agent file all take plain headings, because the deployed site relies on its prose rather than on a glyph to make a section legible
 
 ---
 
@@ -284,7 +284,7 @@ The register carries sufficient curiosity and is never obsequious.
 
 ## Structure
 
-The local documentation (*`CLAUDE.md`, every file under `.claude/docs/`, every skill*) exists to facilitate agent work, whereas a teammate opening one of these files needs the idea without reading a treatise, so structure carries the idea and prose carries the rule.
+The local documentation (*`CLAUDE.md`, every file under `.claude/docs/`, every skill and agent definition*) exists to facilitate agent work, whereas a teammate opening one of these files needs the idea without reading a treatise, so structure carries the idea and prose carries the rule.
 
 - A file opens with two or three sentences on what it holds and who reads it
 - A lookup is a table, with one row per thing and one column per attribute a reader compares
@@ -400,7 +400,7 @@ Every recipe flags candidates rather than violations, so read each hit in contex
 
 ## Auditing the Instruction Files
 
-The instruction files are the one place these rules cannot lapse, because a document that states a rule and then breaks it teaches that the rule is optional. Audit `CLAUDE.md`, every file under `.claude/docs/`, every `SKILL.md`, and the hook advisories in `.claude/hooks/advice.toml` whenever they change, and periodically regardless.
+The instruction files are the one place these rules cannot lapse, because a document that states a rule and then breaks it teaches that the rule is optional. Audit `CLAUDE.md`, every file under `.claude/docs/`, every `SKILL.md`, every agent definition under `.claude/agents/`, and the hook advisories in `.claude/hooks/advice.toml` whenever they change, and periodically regardless.
 
 1. Run the grep recipes above, which catch only what a regex can match
 2. Dispatch one agent to read the instruction files in full against these rules and return a `file:line`, rule, and fix list, naming the sanctioned formats below in its brief so it does not report them, since an author goes blind to their own tics and a stem such as *"ride"* slips past a literal *"rides"* grep every time

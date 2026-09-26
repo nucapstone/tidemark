@@ -1,0 +1,5 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "collect"
+#MISE description = "Print the name of every test the suite collects in sorted order, passing any further arguments to `pytest`"
+
+uv run --exact --locked pytest --collect-only -q "$@" | grep '::' | sort
