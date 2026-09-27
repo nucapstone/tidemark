@@ -125,15 +125,16 @@ header h2 a.button.current,
   font-style : italic;
 }
 
-/* Code inside a mark takes the mark's own ink, which outranks the comment color only
-   from below it, since both are important. */
+/* Code inside a mark takes the mark's own ink. This rule and the comment color are both
+   marked important and equally specific, so this one wins because it comes later in the
+   sheet. */
 :is(.cbranch-no, .cstat-no, .fstat-no) * { color: inherit !important; }
 
 /* Each level of coverage sets the color its marks read and the wash its lines take,
    whether coverage.py marks a line run, partial, missed, or excluded, or Vitest marks a
    line or a total. A line coverage.py marks both run and partial reads as partial,
-   whose rule comes later, except that it takes the run wash while only run lines show,
-   as coverage.py's own sheet has it. */
+   since the partial rule comes later. The one exception copies coverage.py's own sheet,
+   in that such a line takes the run wash while the page shows only run lines. */
 :is(.run, .high, .cline-yes) {
   --tm-mark : var(--tm-covered);
   --tm-wash : var(--tm-covered-wash);
@@ -201,15 +202,16 @@ header button:is(.run, .par, .mis, .exc) {
   color      : inherit !important;
 }
 
-/* A branch mark inside a missed statement keeps its own ink, which outranks the ink it
-   would inherit from the statement only as the later of two important rules. */
+/* A branch mark inside a missed statement keeps its own ink. The rule that makes
+   everything inside a mark inherit its ink also matches this mark, and both are marked
+   important and equally specific, so this rule wins because it comes later. */
 .cbranch-no {
   background : var(--tm-partial) !important;
   color      : var(--tm-on-mark) !important;
 }
 
-/* Vitest marks the mark it steps to as highlighted, and each mark inside a block it
-   steps to. */
+/* Vitest's report adds the highlighted class to the uncovered block a reader jumps to
+   with the n or j key, and this rule also reaches each mark inside that block. */
 .missing-if-branch,
 .highlighted,
 .highlighted :is(.cstat-no, .fstat-no, .cbranch-no) {

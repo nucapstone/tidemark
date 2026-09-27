@@ -1,0 +1,194 @@
+@media (prefers-color-scheme: dark) {
+  .coverage-summary .sorter { filter: invert(1); }
+}
+
+body {
+  background  : var(--tm-page);
+  color       : var(--tm-ink);
+  font-family : var(--tm-sans);
+}
+
+pre { font-family: var(--tm-mono); }
+
+a { color: var(--tm-link); }
+
+/* A Vitest page opens on a band that carries no class of its own. */
+header,
+.wrapper > .pad1:first-child {
+  background    : var(--tm-raised);
+  border-bottom : 1px solid var(--tm-rule);
+}
+
+.quiet,
+.coverage-summary td.empty,
+header p.text,
+footer .content,
+#index th .arrows,
+#source p .n,
+#source p .n a,
+#source p .n a:hover,
+#source p .annotate { color: var(--tm-quiet); }
+
+.fraction,
+kbd,
+span.cline-neutral,
+header button,
+header h2 a.button,
+#help_panel,
+#source p .annotate.long {
+  background   : var(--tm-raised);
+  border-color : var(--tm-rule);
+  color        : var(--tm-ink);
+}
+
+header h2 a.button.current,
+#filter_container #filter {
+  background   : var(--tm-page);
+  border-color : var(--tm-quiet);
+  color        : var(--tm-ink);
+}
+
+.coverage-summary :is(tr, td, tbody),
+.keyline-all,
+#index :is(td, th),
+#index tr.grouphead th { border-color: var(--tm-rule); }
+
+#index th { color: var(--tm-ink); }
+
+.cover-empty,
+#index th:hover,
+#index th[aria-sort="ascending"],
+#index th[aria-sort="descending"],
+#index tr.region:hover,
+#source p .t:hover { background: var(--tm-raised); }
+
+#scroll_marker {
+  background   : var(--tm-page);
+  border-color : var(--tm-rule);
+}
+
+#scroll_marker .marker { background: var(--tm-muted-shown); }
+
+#source p .n.highlight {
+  background : var(--tm-partial);
+  color      : var(--tm-on-mark);
+}
+
+#source p .n.highlight a { color: var(--tm-on-mark); }
+
+#source p .t { border-left-color: var(--tm-page); }
+
+/* Every token takes the page's ink but for keywords, strings, numbers, and comments,
+   across the prettify classes of Vitest and the token classes of coverage.py. */
+:is(.pln, .pun, .opn, .clo, .typ, .tag, .atn, .dec, .var, .fun, .kwd) {
+  color: inherit;
+}
+
+.kwd { font-weight: bold; }
+
+.str,
+.atv,
+#source p .t :is(.str, .fst) { color: var(--tm-string); }
+
+.lit,
+#source p .t .num { color: var(--tm-ube-text); }
+
+.com,
+#source p .t .com {
+  color      : var(--tm-quiet) !important;
+  font-style : italic;
+}
+
+/* Code inside a mark takes the mark's own ink. This rule and the comment color are both
+   marked important and equally specific, so this one wins because it comes later in the
+   sheet. */
+:is(.cbranch-no, .cstat-no, .fstat-no) * { color: inherit !important; }
+
+/* Each level of coverage sets the color its marks read and the wash its lines take,
+   whether coverage.py marks a line run, partial, missed, or excluded, or Vitest marks a
+   line or a total. A line coverage.py marks both run and partial reads as partial,
+   since the partial rule comes later. The one exception copies coverage.py's own sheet,
+   in that such a line takes the run wash while the page shows only run lines. */
+:is(.run, .high, .cline-yes) {
+  --tm-mark : var(--tm-covered);
+  --tm-wash : var(--tm-covered-wash);
+}
+
+:is(.par, .medium) {
+  --tm-mark : var(--tm-partial);
+  --tm-wash : var(--tm-partial-wash);
+}
+
+:is(.mis, .low, .cline-no) {
+  --tm-mark : var(--tm-missed);
+  --tm-wash : var(--tm-missed-wash);
+}
+
+.exc {
+  --tm-mark : var(--tm-muted-shown);
+  --tm-wash : var(--tm-skipped);
+}
+
+#source p.run.show_run:not(.show_par) { --tm-wash: var(--tm-covered-wash); }
+
+#source p:is(.run, .par, .mis, .exc) {
+  & .t,
+  &:is(.run2, .par2, .mis2, .exc2) .t { border-color: var(--tm-mark); }
+
+  /* A shown line keeps its wash under the pointer, where coverage.py's own hover rule
+     would otherwise replace it. */
+  &:is(.show_run, .show_par, .show_mis, .show_exc) {
+    & :is(.t, .t:hover),
+    &:is(.run2, .par2, .mis2, .exc2) :is(.t, .t:hover) { background: var(--tm-wash); }
+  }
+}
+
+header button:is(.run, .par, .mis, .exc) {
+  background: var(--tm-wash);
+
+  &:is(.show_run, .show_par, .show_mis, .show_exc) {
+    background   : var(--tm-wash);
+    border-color : var(--tm-mark);
+  }
+}
+
+:is(.high, .medium, .low, .cline-yes, .cline-no) { background: var(--tm-wash); }
+
+/* A link on a tint takes the deeper link color, which holds its contrast there. */
+:is(.high, .medium, .low) {
+  & a { color: var(--tm-deep); }
+
+  &.status-line,
+  & .cover-fill { background: var(--tm-mark); }
+
+  & .chart { border-color: var(--tm-mark); }
+}
+
+/* A missed statement inside a missed function takes one fill rather than two, which
+   would stack past what the ink reads against. */
+:is(.cstat-no, .fstat-no) { background: var(--tm-missed-fill); }
+
+:is(.cstat-no, .fstat-no) :is(.cstat-no, .fstat-no) { background: none; }
+
+/* Vitest marks these states important, so each rule here does too. */
+:is(.cstat-skip, .fstat-skip, .cbranch-skip, .skip-if-branch) {
+  background : var(--tm-skipped) !important;
+  color      : inherit !important;
+}
+
+/* A branch mark inside a missed statement keeps its own ink. The rule that makes
+   everything inside a mark inherit its ink also matches this mark, and both are marked
+   important and equally specific, so this rule wins because it comes later. */
+.cbranch-no {
+  background : var(--tm-partial) !important;
+  color      : var(--tm-on-mark) !important;
+}
+
+/* Vitest's report adds the highlighted class to the uncovered block a reader jumps to
+   with the n or j key, and this rule also reaches each mark inside that block. */
+.missing-if-branch,
+.highlighted,
+.highlighted :is(.cstat-no, .fstat-no, .cbranch-no) {
+  background : var(--tm-missed) !important;
+  color      : var(--tm-on-mark);
+}

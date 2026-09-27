@@ -7,7 +7,6 @@ set.
 """
 
 from copy                import copy
-from dataclasses         import asdict
 from importlib.resources import files
 from json                import loads as from_json
 from matplotlib          import rcParamsDefault, rc_context
@@ -224,7 +223,7 @@ def test_the_identity_page_names_each_face_the_site_and_the_charts_set(
 
     assert loaded
     assert [name for name in [
-        *asdict(Faces()).values(),
+        *Faces().model_dump().values(),
         *loaded
     ] if name not in page] == []
 

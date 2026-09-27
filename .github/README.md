@@ -93,5 +93,4 @@ Each section of the [site](https://tidemark.fyi/) opens on a page summarizing wh
 
 SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network, from the USGS gauges the NERACOOS ERDDAP also serves, and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, the faces the figures are drawn in ship under the SIL Open Font License each one carries beside it in `src/tidemark/figures/fonts/`, and `CITATION.cff` carries the citation.
 
-
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>

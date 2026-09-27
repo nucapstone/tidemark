@@ -10,7 +10,7 @@ Every subcommand runs through `uv run`, which builds the environment from `uv.lo
 uv run tidemark catalog
 ```
 
-The subcommands that reach a service or clear what a fetch wrote also have a [`mise`](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them, whereas `tidemark cache` and `tidemark run` take no task and run through `uv run` as above.
+The subcommands that reach a service or clear what a fetch wrote also have a [`mise`](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them, whereas `tidemark cache`, `tidemark cite`, and `tidemark run` take no task and run through `uv run` as above.
 
 `--help` and `--version` describe the interface without running any of it.
 
@@ -38,6 +38,7 @@ Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surfac
 
 * [`cache`](#tidemark-cache): Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.
 * [`catalog`](#tidemark-catalog): Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
+* [`cite`](#tidemark-cite): Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
 * [`clean`](#tidemark-clean): Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
 * [`fetch`](#tidemark-fetch): Fetches each source's records into its directory under `data/`.
 * [`login`](#tidemark-login): Logs in to NASA Earthdata, or names the source that already supplies a login.
@@ -72,6 +73,21 @@ from the services, such as a gauge's sensor type.
 * `--check`: Reads the same services without writing the table, prints
     every station the live answer adds, drops, or changes, and
     exits 1 where anything differs. *[default: False]*
+
+#### `tidemark cite`
+
+```console
+tidemark cite KEYS...
+```
+
+Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
+
+Prints one line for each key no entry in the file holds, and exits 1
+without printing any definition, as it does when no key is named.
+
+**Arguments**:
+
+* `KEYS`: The key of each study to cite, such as `lichtman2025`. **[required]**
 
 #### `tidemark clean`
 
@@ -110,6 +126,32 @@ The first and the last day to fetch, both whole and in UTC.
 
 * `--start`: **[required]**
 * `--end`: **[required]**
+
+##### `tidemark fetch swot`
+
+```console
+tidemark fetch swot [OPTIONS]
+```
+
+Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.
+
+Downloads each pass `data/swot/` does not hold yet from PO.DAAC's
+archive, several at once, with the login `tidemark login` saved, or
+opens that command's prompt where none is saved. The collection, the
+file each pass is read from, and the reach are the ones the settings
+name.
+
+Prints how many passes it listed, downloaded, and kept, and how many
+samples it wrote and where, and exits 1 when:
+
+- Earthdata lists no pass over the box around every gauge's reach
+- A pass has to be downloaded, no login is saved, and no terminal is attached to type one at
+- Earthdata rejects the saved or the typed login
+- A pass fails to download, after the table is written from the rest
+
+**Parameters**:
+
+* `--threads`: How many passes download at once. *[default: 24]*
 
 #### `tidemark login`
 
@@ -170,19 +212,15 @@ partway through a run.
 
 **Parameters**:
 
-* `--bounding-box.west`: The box the SWOT search covers, in decimal degrees, which by default
-    spans the Maine coast from Eastport to Wells.
-* `--bounding-box.south`: The box the SWOT search covers, in decimal degrees, which by default
-    spans the Maine coast from Eastport to Wells.
-* `--bounding-box.east`: The box the SWOT search covers, in decimal degrees, which by default
-    spans the Maine coast from Eastport to Wells.
-* `--bounding-box.north`: The box the SWOT search covers, in decimal degrees, which by default
-    spans the Maine coast from Eastport to Wells.
-* `--collection-short-name`: The Earthdata name of the SWOT data collection every granule is taken
+* `--collection-short-name`: The Earthdata name of the SWOT data collection every pass is taken
     from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea
-    Surface Height Data Product - Expert, Version D`, which carries every
-    variable the mission publishes for a pass beside the corrections
-    applied to it. *[default: SWOT_L2_LR_SSH_EXPERT_D]*
+    Surface Height Data Product, Version D`, which holds all four files the
+    mission writes for each pass and lists passes that the collection of
+    each file alone leaves out. *[default: SWOT_L2_LR_SSH_D]*
+* `--collection-variant`: The file each pass is read from, among the four the collection holds
+    for every pass. The default is the Expert file, which carries every
+    variable the Basic and WindWave files hold beside the terms of each
+    correction applied to it. *[choices: basic, expert, unsmoothed, windwave]* *[default: expert]*
 * `--collection-version`: The version of the collection that Earthdata publishes, which the granule
     search sends beside the collection's name. PO.DAAC ends each Version D
     collection's short name with the same letter this setting carries, so
@@ -190,12 +228,17 @@ partway through a run.
 * `--min-coast-distance-m`: The distance in meters from the nearest coast that a SWOT sample has to
     exceed to be compared against a gauge. The default of zero admits every
     sample. *[default: 0]*
-* `--quality-flag`: The quality a SWOT sample has to carry to be compared against a gauge,
-    named as the SWOT product's own quality flag names it. The default
+* `--quality-flag`: The quality band a SWOT sample has to fall in to be compared against a
+    gauge, read from the integer of its height's quality flag. The default
     admits the good samples alone, which the handbook names as the ones a
     reader would normally use. *[choices: bad, degraded, good, suspect]* *[default: good]*
 * `--radius-m`: The distance in meters from a gauge within which a SWOT sample is compared
     against that gauge. The default is 5,000 meters. *[default: 5000]*
+* `--reach-m`: The distance in meters from a gauge within which a fetch keeps a SWOT
+    sample, which bounds every radius the comparison can test. The default
+    of 50,000 meters is the radius Vega-Gimenez and colleagues settled on
+    after testing radii out to 100 km, since the smallest differences from
+    the gauges fell between 40 and 60 km. *[default: 50000]*
 * `--reference`: The height reference both readings are converted to before they are
     compared. The default is NAVD 88, the datum the gauge records already
     use. *[choices: ellipsoid, navd88]* *[default: navd88]*
@@ -249,6 +292,20 @@ Naming gauges after `--` fetches those alone:
 mise run data:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
 ```
 
+### Fetching the SWOT Passes
+
+`tidemark fetch swot` fetches every SWOT pass within reach of a gauge from PO.DAAC's archive into `data/swot/`, beside the table of their samples. Run it through its task, which [The Satellite Passes](../sources/swot.md#fetching-the-passes) describes in full:
+
+```bash
+mise run data:swot
+```
+
+Passing `--threads` after `--` changes how many passes download at once:
+
+```bash
+mise run data:swot -- --threads 8
+```
+
 ### Computing the Analysis Steps
 
 `tidemark run` computes every step the analysis graph declares, reading back each result Hamilton already kept rather than computing it again:
@@ -269,6 +326,14 @@ uv run tidemark run targets --radius-m 50000
 
 ```bash
 uv run tidemark cache
+```
+
+### Printing a Citation
+
+`tidemark cite` prints the footnote definition of each study named by its key in `docs/references.bib`, for pasting beneath the text that cites it in an issue, a pull request, or a comment, whereas a page takes its definitions from `mise run docs:render`. Naming several keys prints one definition for each, with a blank line between them:
+
+```bash
+uv run tidemark cite lichtman2025 hay2025
 ```
 
 ### Removing Fetched Files

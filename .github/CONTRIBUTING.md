@@ -76,7 +76,7 @@ type(scope): concise description
 | **Part** | **Rule** |
 |---|---|
 | Type | `feat`, `fix`, `refactor`, `chore`, `docs`, or `test` |
-| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `identity`, `pipeline`, `storage`*) |
+| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `citations`, `identity`, `pipeline`, `repo`, `storage`*) |
 | Title | Lowercase after the prefix, encompassing and descriptive |
 | Body | One hyphen bullet per thematic change, opening on a capitalized imperative verb unless it opens on a backticked identifier, near fifteen words counting a backticked token as one, never hand-wrapped |
 | One bullet | Folds into a stronger title instead of standing alone |
@@ -154,7 +154,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests |
-| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the task tree, the flags that hold every install to its lockfile, and every block `docs:render` writes from the declaration it mirrors, each check named in the audit task's own report |
+| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the task tree, the flags that hold every install to its lockfile, and every block `docs:render` writes from the declaration it mirrors, each check a class under `src/tidemark/repo/` |
 | `🪻 Prose` | `mise check` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml`, with the HTML report attached to the run as `python-coverage` |
 | `🪚 Build` | `mise build` | VitePress renders every page under `docs/`, failing on a link between pages that leads nowhere |
@@ -246,7 +246,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 `mise test -- --hypothesis-profile=ci` reproduces on a laptop a Hypothesis failure the runner found, because the `ci` profile draws the same examples on every run. The [Hypothesis pytest plugin](https://hypothesis.readthedocs.io/en/latest/reference/integrations.html) loads that profile after `tests/conftest.py` has raised its example count to two hundred, so the laptop runs as many examples as the runner.
 
-A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict each workflow gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
+A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests pin what a run cannot show, such as what the task decides from its inputs and the verdict each workflow gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it, the way the audit's checks sit in `tidemark.repo` with their cases under `tests/repo/`.
 
 A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/pages/figures/`, which the repository view and the published site both render.
 
@@ -268,13 +268,15 @@ A change carries its tests in the same pull request as the code, and a figure a 
 
 ## 📚 Citing a Study
 
-When a sentence in an issue, a pull request, a comment, the README, or a page under `docs/` rests on a published study, it gets a footnote named after that study's key in `docs/references.bib`. Neither renderer shows the key itself, so two branches adding citations to one page never give a single label to two different studies. The definitions are written in the order their claims first appear, which keeps the source reading the way the page does, since GitHub and the published site both number a footnote from its first reference and neither one reads the order the definitions sit in. The footnote marker goes right after the claim, and its definition, written once per page, is the full citation:
+When a sentence in an issue, a pull request, a comment, the README, or a page under `docs/` rests on a published study, it gets a footnote named after that study's key in `docs/references.bib`. Neither renderer shows the key itself, so two branches adding citations to one page never give a single label to two different studies. The published site also names the address of each note for its key (*`#footnote-lichtman2025`*) rather than its number, so a link to a note still reaches it after another citation is added above it. The footnote marker goes right after the claim, and its definition, written once per page, is the full citation:
 
 ```markdown
 Against the water level gauges around the Severn Estuary, SWOT's water levels showed a root mean square difference of 0.14 m[^lichtman2025].
 
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 ```
+
+A tracked Markdown file carries the marker alone, because `mise run docs:render` writes the definition of every study the file cites from that study's entry. The task writes the definitions at the end of the file in the order the claims first cite each study, which keeps the source reading the way the page does, and the `🦈 Audit` row fails a pull request where a definition has drifted from its entry. A label in the form of a key (*lowercase letters and four digits, with an optional letter after them, such as `lichtman2025`*) must name an entry in `docs/references.bib`, or the task fails, whereas any other label (*`[^note]`*) stays as it is written. An issue, a pull request, or a comment takes the definitions `tidemark cite <key>...` prints, one per key, because GitHub shows a marker with no definition as its bare label.
 
 The citation takes each part from the study's BibTeX entry:
 

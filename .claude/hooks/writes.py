@@ -8,14 +8,14 @@ from ast       import Call, Constant, parse as parse_python, walk
 from itertools import pairwise, takewhile
 from pathlib   import PurePosixPath
 
-from hooks.options import operands, program, short
+from hooks.options import Usage, program, short
 
 TIMES = frozenset({"-A", "-d", "-r", "-t"})
 
 
 def destinations(names: list[str], values: dict[str, str]) -> list[str]:
     """
-    Returns the paths a `cp`, `mv`, `install`, or `ln` writes, meaning each
+    Lists the paths a `cp`, `mv`, `install`, or `ln` writes, meaning each
     source's name inside the destination folder when `-t` names one, the
     destination is `.` or `..` or ends in `/`, or several sources share it,
     and otherwise the destination itself.
@@ -33,17 +33,17 @@ def destinations(names: list[str], values: dict[str, str]) -> list[str]:
 
 def edits(args: tuple[str, ...]) -> list[str]:
     """
-    Returns the files a file-writing command targets, meaning the operands
-    of `tee` and `touch` past any option that takes a value, what `cp`,
-    `mv`, `install`, and `ln` write, and the files `sed -i` and `perl -i`
-    rewrite in place.
+    Lists the files a file-writing command targets, meaning the operands of
+    `tee` and `touch` past any option that takes a value, what `cp`, `mv`,
+    `install`, and `ln` write, and the files `sed -i` and `perl -i` rewrite
+    in place.
     """
     name, rest = program(args[0]), args[1:]
     named      = [arg for arg in rest if arg and not arg.startswith("-")]
     values     = dict(pairwise(rest))
     match name:
-        case "tee"   : return list(operands(rest))
-        case "touch" : return list(operands(rest, TIMES))
+        case "tee"   : return list(Usage().operands(rest))
+        case "touch" : return list(Usage(valued=TIMES).operands(rest))
         case "cp" | "install" | "ln" | "mv": return destinations(named, values)
         case "sed" if any(map(in_place, rest)):
             flags   = ("-e", "--expression", "-f", "--file")
@@ -51,7 +51,10 @@ def edits(args: tuple[str, ...]) -> list[str]:
             kept    = [arg for arg in named if arg not in scripts]
             return kept if scripts else kept[1:]
         case "perl" if any(map(in_place, rest)):
-            code = {value for flag, value in pairwise(rest) if short(flag, "e")}
+            code = {
+                value for flag, value in pairwise(rest)
+                if short(flag, "e") and flag.endswith("e")
+            }
             return [arg for arg in named if arg not in code]
     return []
 
@@ -92,8 +95,9 @@ def opens_for_writing(call: Call) -> bool:
 
 def python_writes(code: str) -> list[str]:
     """
-    Returns the path-like string constants in Python `code` that writes a
-    file, or an empty list for code that writes nothing or does not parse.
+    Finds the path-like string constants in Python `code` that writes a
+    file, returning an empty list for code that writes nothing or does not
+    parse.
     """
     try:
         nodes = list(walk(parse_python(code)))

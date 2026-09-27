@@ -6,24 +6,10 @@ skills, and how it resets the ledger of shown advisories.
 
 from common.hooks import Payload
 from pathlib      import Path
-from pytest       import MonkeyPatch, fixture, mark
+from pytest       import MonkeyPatch, mark
 
 from hooks.paths    import Checkout
 from hooks.protocol import Verdict
-
-
-@fixture
-def linked(workspace: Path) -> Path:
-    """
-    Lays out a workspace carrying the `.claude` directory a session started
-    there reads its agents, settings, hooks, and skills from, which is the
-    state a case starts in unless it poses a workspace with no linked agents
-    or skills, or a checkout with no workspace above it.
-    """
-    for piece in ("agents", "skills"):
-        (workspace / ".claude" / piece).mkdir(parents=True)
-
-    return workspace
 
 
 @mark.parametrize("source", ["startup", "resume", "clear", "compact"])

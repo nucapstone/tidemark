@@ -30,7 +30,7 @@ A figure carrying a measured result and a schematic explaining an idea sit on th
 | Layout | Constrained layout, through `figure.constrained_layout.use` | *Keeps titles, labels, and grid rows apart without a call in each builder* |
 
 ```python
-chart = Chart("portland_residuals.png")
+chart = Chart(name="portland_residuals.png")
 
 with chart.drawn() as (_, ax):
     sns.histplot(residuals_df, x="residual_m", ax=ax, bins="auto", kde=True)
@@ -64,7 +64,7 @@ Saving closes the figure, which keeps a builder that draws several charts from h
 A figure-level helper (*`sns.pairplot`, `sns.catplot`, `sns.relplot`, `sns.displot`, `sns.jointplot`*) builds its own figure and returns a `PairGrid`, `FacetGrid`, or `JointGrid` rather than a single `Axes`, so it draws inside `themed` rather than `drawn`, each of its axes is labeled in turn, and the grid is saved through `grid.figure`. Its legend needs nothing, because a legend keeps Literata, the theme's default family:
 
 ```python
-chart = Chart("residuals_by_station.png")
+chart = Chart(name="residuals_by_station.png")
 
 with chart.themed():
     grid = sns.relplot(residuals_df, x="pass_time", y="residual_m", hue="station", kind="line")
@@ -97,7 +97,7 @@ A residual histogram per station and a running-estimate line answer the project'
 - Constrained layout keeps a grid's titles and tick labels apart, so no builder pads its rows
 
 ```python
-chart = Chart("residual_histograms.png")
+chart = Chart(name="residual_histograms.png")
 
 with chart.drawn(nrows=2, ncols=2) as (_, axes):
     for ax, station in zip(axes.flat, stations):
