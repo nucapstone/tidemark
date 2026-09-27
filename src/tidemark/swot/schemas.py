@@ -7,7 +7,7 @@ runs, lists the passes through `Listing`, fetches the ones not yet present
 through `Subset`, and writes the table of their samples beside them.
 """
 
-from collections.abc    import Callable, Iterator, Sequence
+from collections.abc    import Iterator, Sequence
 from concurrent.futures import Executor, FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime           import datetime
 from earthaccess        import download, search_data
@@ -16,9 +16,9 @@ from numpy              import arcsin, array, cos, degrees, ndarray, radians, si
 from operator           import attrgetter
 from pathlib            import Path
 from polars             import DataFrame, Series, String, col, concat, lit
-from pydantic           import AliasPath, BaseModel, BeforeValidator, Field, RootModel
+from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
 from shutil             import rmtree
-from typing             import Annotated, ClassVar, Self
+from typing             import ClassVar, Self
 from xarray             import Dataset, decode_cf, open_dataset
 
 from tidemark.gauges.catalog  import Catalog
@@ -27,67 +27,13 @@ from tidemark.storage.cache   import Request, Source, Store
 from tidemark.swot.frames     import Held, SampleFrame, SampleSchema
 
 
-def identified(key: str, value: str) -> Callable[[list[dict[str, str]]], str | None]:
-    """
-    Builds the reader that picks one identifier out of the `Identifiers`
-    list a granule's UMM record carries, meaning the entry whose `key` holds
-    `value`, since the CRID sits under a type of its own and the product
-    counter under a name of its own. The reader returns `None` where the
-    list carries no such entry, which the field it fills then refuses.
-    """
-    return lambda entries: next(
-        (entry["Identifier"] for entry in entries if entry.get(key) == value),
-        None
-    )
-
-
-def linked(entries: list[dict[str, str]]) -> str | None:
-    """
-    Picks the address a pass's file downloads from out of the `RelatedUrls`
-    list a granule's UMM record carries, which is the `GET DATA` link served
-    over HTTPS rather than the one reaching the archive's storage directly.
-
-    Returns:
-        That address, or `None` where the list carries none, which the field
-        it fills then refuses.
-    """
-    return next(
-        (
-            entry["URL"]
-            for entry in entries
-            if entry["Type"] == "GET DATA" and entry["URL"].startswith("https://")
-        ),
-        None
-    )
-
-
-def sized(entries: list[dict[str, object]]) -> int | None:
-    """
-    Picks the size of a pass's NetCDF file out of the list of files a
-    granule's UMM record carries, which also names the log and the metadata
-    files the archive keeps beside it.
-
-    Returns:
-        The size in bytes, or `None` where the list names no NetCDF file,
-        which the field it fills then refuses.
-    """
-    return next(
-        (entry["SizeInBytes"] for entry in entries if str(entry["Name"]).endswith(
-            ".nc"
-        )),
-        None
-    )
-
-
 class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
     """
     One pass as the listing NASA Earthdata returns describes it, read from
     the UMM record `earthaccess.search_data` hands back for each granule.
     """
 
-    counter: Annotated[int, BeforeValidator(
-        identified("IdentifierName", "ProductCounter")
-    )] = Field(
+    counter: int = Field(
         validation_alias = AliasPath("umm", "DataGranule", "Identifiers")
     )
     """
@@ -95,7 +41,7 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     file again under the same CRID.
     """
 
-    crid: Annotated[str, BeforeValidator(identified("IdentifierType", "CRID"))] = Field(
+    crid: str = Field(
         validation_alias = AliasPath("umm", "DataGranule", "Identifiers")
     )
     """
@@ -143,7 +89,7 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     The pass within its repeat cycle.
     """
 
-    size: Annotated[int, BeforeValidator(sized)] = Field(
+    size: int = Field(
         validation_alias = AliasPath(
             "umm",
             "DataGranule",
@@ -167,12 +113,94 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     The first instant the pass covers, in UTC.
     """
 
-    url: Annotated[str, BeforeValidator(linked)] = Field(
+    url: str = Field(
         validation_alias = AliasPath("umm", "RelatedUrls")
     )
     """
     The address the pass's file downloads from in PO.DAAC's archive.
     """
+
+    @field_validator("counter", mode="before")
+    @classmethod
+    def counted(cls, entries: list[dict[str, str]]) -> str | None:
+        """
+        Picks the product counter out of the `Identifiers` list a granule's
+        UMM record carries, where it sits under a name of its own.
+
+        Returns:
+            The counter, or `None` where the list carries none, which the
+            field then refuses.
+        """
+        return cls.identifier(entries, "IdentifierName", "ProductCounter")
+
+    @field_validator("crid", mode="before")
+    @classmethod
+    def identified(cls, entries: list[dict[str, str]]) -> str | None:
+        """
+        Picks the CRID out of the `Identifiers` list a granule's UMM record
+        carries, where it sits under a type of its own.
+
+        Returns:
+            The CRID, or `None` where the list carries none, which the field
+            then refuses.
+        """
+        return cls.identifier(entries, "IdentifierType", "CRID")
+
+    @staticmethod
+    def identifier(entries: list[dict[str, str]], key: str, value: str) -> str | None:
+        """
+        Picks the identifier out of `entries` whose `key` holds `value`.
+
+        Returns:
+            That identifier, or `None` where no entry matches.
+        """
+        return next(
+            (entry["Identifier"] for entry in entries if entry.get(key) == value),
+            None
+        )
+
+    @field_validator("url", mode="before")
+    @classmethod
+    def linked(cls, entries: list[dict[str, str]]) -> str | None:
+        """
+        Picks the address a pass's file downloads from out of the
+        `RelatedUrls` list a granule's UMM record carries, which is the
+        `GET DATA` link served over HTTPS rather than the one reaching the
+        archive's storage directly.
+
+        Returns:
+            That address, or `None` where the list carries none, which the
+            field then refuses.
+        """
+        return next(
+            (
+                entry["URL"]
+                for entry in entries
+                if entry["Type"] == "GET DATA" and entry["URL"].startswith("https://")
+            ),
+            None
+        )
+
+    @field_validator("size", mode="before")
+    @classmethod
+    def sized(cls, entries: list[dict[str, object]]) -> int | None:
+        """
+        Picks the size of a pass's NetCDF file out of the list of files
+        a granule's UMM record carries, which also names the log and the
+        metadata files the archive keeps beside it.
+
+        Returns:
+            The size in bytes, or `None` where the list names no NetCDF file,
+            which the field then refuses.
+        """
+        return next(
+            (
+                entry["SizeInBytes"]
+                for entry in entries
+                if str(entry["Name"]).endswith(".nc")
+            ),
+            None
+        )
 
     @property
     def name(self) -> str:
@@ -190,13 +218,14 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         read sorts last.
 
         JPL's `SWOT Science Data Products User Handbook`, JPL D-109532,
-        spells a CRID as a major version in its third character, the `G` of
-        reprocessing or the `I` of forward processing in its second, and a
-        minor version in its fourth, and it gives the file with the highest
-        product counter as the one to use. The release note for Version D
-        gives the reprocessed file as the one to use wherever a forward one
-        sits beside it. The order therefore reads the major version first,
-        then reprocessing, then the minor version, and then the counter.
+        spells a CRID as a major version in its third character, the `G`
+        of reprocessing or the `I` of forward processing in its second,
+        and a minor version in its fourth, and it gives the file with the
+        highest product counter as the one to use. The release note for
+        Version D gives the reprocessed file as the one to use wherever a
+        forward one sits beside it, and a Version D file wherever a Version
+        C one does. The order therefore reads the major version first, then
+        reprocessing, then the minor version, and then the counter.
         """
         return (self.crid[2], self.crid[1] == "G", self.crid[3], self.counter)
 
@@ -245,8 +274,13 @@ class Listing(RootModel[list[Granule]]):
 class Reach(Request):
     """
     The gauges a SWOT fetch keeps samples around and the distance it keeps
-    them within, which decide both the box a search sends and the samples a
-    fetch keeps of each pass.
+    them within, which decide the box a search sends, the lines a fetch
+    keeps of each pass, and the samples the table reads off those lines.
+
+    A record of a fetch dumps the box and the distance rather than every
+    gauge's position, so a gauge the catalog gains no further north, south,
+    east, or west than the gauges it already holds leaves that record as it
+    was, whereas one past them widens the box and changes it.
 
     Every distance is the great-circle distance on a sphere of the Earth's
     mean radius, 6,371,008.8 meters, which the Geodetic Reference System
@@ -258,22 +292,40 @@ class Reach(Request):
 
     RADIUS: ClassVar[float] = 6_371_008.8
 
-    gauges: tuple[tuple[Latitude, Longitude], ...]
+    meters: Meters
+
     """
     The latitude and the longitude in decimal degrees of every gauge, in the
     order the station catalog lists them.
     """
 
-    meters: Meters
+    gauges: tuple[tuple[Latitude, Longitude], ...] = Field(exclude=True)
     """
     The distance in meters from a gauge within which a sample is kept.
     """
 
+    @classmethod
+    def around(cls, catalog: Catalog, meters: int) -> Self:
+        """
+        Builds the reach of `meters` around every gauge `catalog` holds,
+        retired ones included, so a gauge retiring never changes the record
+        of what a fetch keeps.
+
+        Returns:
+            The reach, naming each gauge by its position.
+        """
+        return cls(
+            gauges = tuple(catalog.written.select("latitude", "longitude").rows()),
+            meters = meters
+        )
+
+    @computed_field
     @property
     def box(self) -> Box:
         """
         Draws the smallest box holding every point within `meters` of a
-        gauge, which is the box a search sends.
+        gauge, which is the box a search sends and the box each line a fetch
+        keeps crosses.
 
         A degree of latitude spans the same distance everywhere on a
         sphere, whereas a degree of longitude shrinks with the cosine of the
@@ -292,32 +344,21 @@ class Reach(Request):
 
         return Box(*map(float, edges))
 
-    @classmethod
-    def around(cls, catalog: Catalog, meters: int) -> Self:
+    @staticmethod
+    def centered(longitude: ndarray) -> ndarray:
         """
-        Builds the reach of `meters` around every gauge `catalog` holds,
-        retired ones included, since a pass measured while a gauge still
-        recorded stays worth keeping after it retires.
-
-        Returns:
-            The reach, naming each gauge by its position.
+        Reads a longitude written from 0 to 360 degrees, as the product
+        writes it, as the -180 to 180 a gauge's takes, leaving one already
+        written that way as it was.
         """
-        return cls(
-            gauges = tuple(catalog.written.select("latitude", "longitude").rows()),
-            meters = meters
-        )
+        return (longitude + 180) % 360 - 180
 
-    def near(self, latitude: ndarray, longitude: ndarray) -> ndarray:
+    def covers(self, latitude: ndarray, longitude: ndarray) -> ndarray:
         """
-        Marks each position within `meters` of a gauge, reading a longitude
-        written either from -180 to 180 degrees, as a gauge's is, or from 0
-        to 360, as the product writes it. A position the product filled with
-        nothing is marked as outside.
-
-        The distance is measured only for a position inside `box`, since no
-        position outside it can sit within reach of a gauge, and it is read
-        through the haversine formula, which gives the great-circle distance
-        between two positions from the haversine of the angle between them.
+        Marks each position inside `box`, its edges included, reading a
+        longitude written either from -180 to 180 degrees, as a gauge's is,
+        or from 0 to 360, as the product writes it. A position the product
+        filled with nothing is marked as outside.
 
         Args:
             latitude  : Latitudes in decimal degrees, in any shape.
@@ -326,18 +367,39 @@ class Reach(Request):
         Returns:
             One boolean per position, in the shape of `latitude`.
         """
-        east   = (longitude + 180) % 360 - 180
-        box    = self.box
-        inside = (
+        east = self.centered(longitude)
+        box  = self.box
+
+        return (
             (latitude >= box.south)
             & (latitude <= box.north)
             & (east >= box.west)
             & (east <= box.east)
         )
+
+    def near(self, latitude: ndarray, longitude: ndarray) -> ndarray:
+        """
+        Marks each position within `meters` of a gauge, reading the
+        longitude and a position filled with nothing as `covers` does.
+
+        The distance is measured only for a position `covers` marks, since
+        no position outside the box can sit within reach of a gauge, and it
+        is read through the haversine formula, which gives the great-circle
+        distance between two positions from the haversine of the angle
+        between them.
+
+        Args:
+            latitude  : Latitudes in decimal degrees, in any shape.
+            longitude : Longitudes in decimal degrees, in the same shape.
+
+        Returns:
+            One boolean per position, in the shape of `latitude`.
+        """
+        inside = self.covers(latitude, longitude)
         near   = zeros(latitude.shape, dtype=bool)
         gauges = radians(array(self.gauges))
         phi    = radians(latitude[inside])[:, None]
-        lam    = radians(east[inside])[:, None]
+        lam    = radians(self.centered(longitude)[inside])[:, None]
         angle  = (
             sin((gauges[:, 0] - phi) / 2) ** 2
             + cos(phi) * cos(gauges[:, 0]) * sin((gauges[:, 1] - lam) / 2) ** 2
@@ -356,12 +418,14 @@ class Subset(Request):
     the directory it fills, which holds one file per pass beside the table
     of their samples.
 
-    Each file holds every variable of one pass on the lines of its swath
-    where a sample sits within reach of a gauge, cut from the whole pass
-    the fetch downloads from PO.DAAC's archive. The reach is part of the
-    record, so a catalog that gains or moves a gauge, like a reach of
-    another distance, empties the directory, and the next fetch cuts every
-    pass again.
+    Each file holds every variable of one pass on the lines of its two
+    swaths that cross the box around the gauges, cut from the whole pass
+    the fetch downloads from PO.DAAC's archive. The box and the distance are
+    part of the record, so a gauge the catalog gains no further out than the
+    gauges it already holds leaves every file in place, since the samples
+    within reach of it are already kept, whereas a gauge past them widens
+    the box and, like a reach of another distance, empties the directory, so
+    the next fetch cuts every pass again.
     """
 
     reach: Reach
@@ -458,11 +522,11 @@ class Subset(Request):
         height still a whole number beside the scale and the fill value
         that turn it into meters, so the part decodes to exactly the values
         the whole pass holds. The part keeps every variable on each line of
-        the swath where a sample sits within reach, each numeric variable
-        compressed with deflate at level 4 and the byte shuffle, which is
-        the compression the product's own files carry. A pass with no such
-        sample keeps no line and is written all the same, so a later fetch
-        counts it as present rather than downloading it again.
+        the two swaths that crosses the box around the gauges, each numeric
+        variable compressed with deflate at level 4 and the byte shuffle,
+        which is the compression the product's own files carry. A pass with
+        no such line keeps none and is written all the same, so a later
+        fetch counts it as present rather than downloading it again.
 
         Args:
             granule : The pass `whole` holds.
@@ -482,11 +546,11 @@ class Subset(Request):
             mask_and_scale = False
         ) as stored:
             positions = decode_cf(stored[["latitude", "longitude"]])
-            near      = self.reach.near(
+            covered   = self.reach.covers(
                 positions["latitude"].values,
                 positions["longitude"].values
             )
-            kept = stored.isel(num_lines=near.any(axis=1).nonzero()[0]).load()
+            kept = stored.isel(num_lines=covered.any(axis=1).nonzero()[0]).load()
 
         for variable in kept.variables.values():
             variable.encoding = (
@@ -639,9 +703,10 @@ class Subset(Request):
 
         Each line the part keeps holds every sample across the swath, so the
         samples on it beyond reach are left out here, as are the positions
-        the product filled with nothing. The product writes longitude from 0
-        to 360 degrees, which is read as -180 to 180 so it compares against
-        a gauge's.
+        the product filled with nothing and the lines it filled with
+        nothing, which carry neither an instant nor a height. The product
+        writes longitude from 0 to 360 degrees, which is read as -180 to 180
+        so it compares against a gauge's.
 
         Args:
             path: A part `cut` wrote.
@@ -687,7 +752,7 @@ class Subset(Request):
             samples["longitude"].to_numpy()
         )
 
-        return samples.filter(Series(within)).with_columns(
+        return samples.filter(Series(within), col("time").is_not_null()).with_columns(
             *attributes,
             *(
                 Quality.banded(flag).alias(band)

@@ -35,8 +35,9 @@ type Names      = Annotated[list[Identifier], AfterValidator(ordered)]
 
 class Quality(StrEnum):
     """
-    The quality a SWOT sample carries, which is the name the product's own
-    quality flag gives it rather than the number stored beneath that name.
+    The quality band a SWOT sample falls in, which JPL D-56407 reads from
+    the integer of the sample's quality flag, whose bits name what lowered
+    the quality rather than the quality itself.
 
     JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, states
     in Good, Suspect, Degraded, and Bad Quality that the quality flags
@@ -249,8 +250,8 @@ class PipelineConfig(
 
     quality_flag: Quality = Quality.GOOD
     """
-    The quality a SWOT sample has to carry to be compared against a gauge,
-    named as the SWOT product's own quality flag names it. The default
+    The quality band a SWOT sample has to fall in to be compared against a
+    gauge, read from the integer of its height's quality flag. The default
     admits the good samples alone, which the handbook names as the ones a
     reader would normally use.
     """
@@ -265,9 +266,9 @@ class PipelineConfig(
     """
     The distance in meters from a gauge within which a fetch keeps a SWOT
     sample, which bounds every radius the comparison can test. The default
-    of 50,000 meters is the widest radius the reviewed comparisons settled
-    on, the 50 km Vega-Gimenez and colleagues chose after testing radii
-    out to 100 km.
+    of 50,000 meters is the radius Vega-Gimenez and colleagues settled on
+    after testing radii out to 100 km, since the smallest differences from
+    the gauges fell between 40 and 60 km.
     """
 
     reference: Reference = Reference.NAVD88

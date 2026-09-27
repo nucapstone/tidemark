@@ -106,8 +106,8 @@ class SampleSchema(DataFrameModel):
     )
     cross_track_distance: float = measured(
         description = (
-            "The distance in meters across the swath from the satellite's nadir "
-            "track, negative on the left side"
+            "The distance in meters from the satellite's nadir track, negative on "
+            "its left side"
         )
     )
     cycle_number: int = sourced(
@@ -195,13 +195,15 @@ class SampleSchema(DataFrameModel):
     ssh_karin: float = measured(
         description = (
             "The sea surface height in meters above the ellipsoid, corrected for "
-            "the wet troposphere by the radiometer"
+            "the wet troposphere by the radiometer and for the sea state bias by "
+            "the product's first correction"
         )
     )
     ssh_karin_2: float = measured(
         description = (
             "The sea surface height in meters above the ellipsoid, corrected for "
-            "the wet troposphere by a weather model"
+            "the wet troposphere by a weather model and for the sea state bias by "
+            "the product's second correction"
         )
     )
     ssh_karin_2_qual    : int   = masked("ssh_karin_2")

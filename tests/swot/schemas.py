@@ -10,7 +10,7 @@ from collections.abc    import Callable, Iterator
 from common.granules    import Archive, BAR_HARBOR, Search, around, listed, result, whole
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from datetime           import UTC, datetime
-from numpy              import array, cos, degrees, nan, radians
+from numpy              import array, cos, datetime64, degrees, nan, radians
 from pathlib            import Path
 from polars             import DataFrame, col, read_parquet
 from polars.exceptions  import InvalidOperationError
@@ -193,22 +193,34 @@ def test_a_flag_code_the_file_does_not_name_fails_the_read(subset: Subset):
         subset.read(subset.directory / "drifted.nc")
 
 
-def test_a_granule_reads_its_pass_out_of_the_listing():
+def test_a_gauge_between_the_outermost_gauges_leaves_every_part_in_place(
+    archive  : Archive,
+    granules : list[Granule],
+    subset   : Subset
+):
     """
-    Asserts that a granule reads its cycle, pass, CRID, product counter,
-    size, download address, and time span out of the UMM record the search
-    returns, and names its file after the end of that address.
+    Asserts that a record naming one more gauge, no further out than the
+    gauges already held, dumps the manifest the directory already holds, so
+    preparing the directory for it keeps every part a fetch cut.
     """
-    granule = Granule.model_validate(result(counter=2, crid="PID0"))
+    spanned = subset.model_copy(
+        update = {"reach": Reach(gauges=((44.0, -68.5), (44.8, -67.8)), meters=50_000)}
+    )
+    spanned.prepare()
+    part = landed(granules[0], spanned)
 
-    assert (granule.cycle_number, granule.pass_number) == (29, 214)
-    assert (granule.crid, granule.counter) == ("PID0", 2)
-    assert granule.size == 33_811_537
-    assert granule.url.startswith("https://archive.swot.podaac.earthdata.nasa.gov/")
-    assert granule.name == granule.url.rsplit("/", 1)[-1]
-    assert granule.name.endswith("_PID0_02.nc")
-    assert granule.start == datetime(2025, 3, 12, 23, 14, tzinfo=UTC)
-    assert granule.end > granule.start
+    grown = spanned.model_copy(
+        update = {
+            "reach": Reach(
+                gauges = ((44.0, -68.5), (44.8, -67.8), BAR_HARBOR),
+                meters = 50_000
+            )
+        }
+    )
+    grown.prepare()
+
+    assert part.is_file()
+    assert grown.passes == [part]
 
 
 @mark.parametrize(
@@ -246,6 +258,64 @@ def test_a_granule_refuses_a_record_missing_what_it_reads(part: str, path: tuple
         Granule.model_validate(record)
 
     assert [error["loc"] for error in refused.value.errors()] == [path]
+
+
+def test_a_gauge_past_the_outermost_gauges_empties_the_directory(
+    archive  : Archive,
+    granules : list[Granule],
+    subset   : Subset
+):
+    """
+    Asserts that a record naming one more gauge north of every gauge already
+    held widens the box, so preparing the directory for it removes every
+    part cut for the narrower box.
+    """
+    landed(granules[0], subset)
+    grown = subset.model_copy(
+        update = {"reach": Reach(gauges=(BAR_HARBOR, (45.5, -68.2)), meters=50_000)}
+    )
+    grown.prepare()
+
+    assert grown.passes == []
+
+
+def test_a_granule_reads_its_pass_out_of_the_listing():
+    """
+    Asserts that a granule reads its cycle, pass, CRID, product counter,
+    size, download address, and time span out of the UMM record the search
+    returns, and names its file after the end of that address.
+    """
+    granule = Granule.model_validate(result(counter=2, crid="PID0"))
+
+    assert (granule.cycle_number, granule.pass_number) == (29, 214)
+    assert (granule.crid, granule.counter) == ("PID0", 2)
+    assert granule.size == 33_811_537
+    assert granule.url.startswith("https://archive.swot.podaac.earthdata.nasa.gov/")
+    assert granule.name == granule.url.rsplit("/", 1)[-1]
+    assert granule.name.endswith("_PID0_02.nc")
+    assert granule.start == datetime(2025, 3, 12, 23, 14, tzinfo=UTC)
+    assert granule.end > granule.start
+
+
+def test_a_line_the_product_filled_with_nothing_is_left_out(
+    archive  : Archive,
+    granules : list[Granule],
+    subset   : Subset
+):
+    """
+    Asserts that the samples on a line within reach whose instant the
+    product filled with nothing are left out of the table, since such a line
+    carries no measurement, while the other line keeps its samples.
+    """
+    with open_dataset(landed(granules[0], subset), engine="h5netcdf") as kept:
+        emptied = kept.load()
+
+    emptied["time"].values[1] = datetime64("NaT", "ns")
+    emptied.to_netcdf(subset.directory / "emptied.nc", engine="h5netcdf")
+
+    assert subset.read(subset.directory / "emptied.nc")["ssh_karin"].to_list() == [
+        5.0, 6.0, 7.0
+    ]
 
 
 def test_a_part_names_each_flag_and_bands_each_quality(samples: DataFrame):
@@ -377,6 +447,38 @@ def test_every_pass_lands_even_when_one_cut_fails(
     assert subset.absent(Listing(granules)) == [granules[1]]
 
 
+@mark.parametrize(
+    ("listed", "kept"),
+    [
+        ((("PID0", 1), ("PGD0", 1)), ("PGD0", 1)),
+        ((("PID0", 1), ("PID0", 4), ("PID0", 2)), ("PID0", 4)),
+        ((("PIC2", 3), ("PID0", 1)), ("PID0", 1)),
+        ((("PIC2", 1), ("PIC0", 5)), ("PIC2", 1)),
+        ((("PGC0", 2), ("PID0", 1)), ("PID0", 1))
+    ],
+    ids = [
+        "reprocessed over forward", "highest counter", "later major version",
+        "later minor version", "major version before reprocessing"
+    ]
+)
+def test_the_listing_keeps_the_file_to_read_for_each_pass(
+    kept   : tuple[str, int],
+    listed : tuple[tuple[str, int], ...],
+    search : Search,
+    subset : Subset
+):
+    """
+    Asserts that of the files Earthdata lists for one cycle and pass, the
+    listing keeps the one of the latest major version, then the reprocessed
+    one, then the one of the latest minor version, and then the one with the
+    highest product counter.
+    """
+    search.found = [result(counter=counter, crid=crid) for crid, counter in listed]
+    (granule,)   = Listing.searched(subset)
+
+    assert (granule.crid, granule.counter) == kept
+
+
 def test_every_pass_lands_even_when_one_download_fails(
     archive  : Archive,
     cores    : ThreadPoolExecutor,
@@ -423,68 +525,6 @@ def test_stopping_a_fetch_partway_cancels_every_cut_not_yet_started(
 
 
 @mark.parametrize(
-    ("listed", "kept"),
-    [
-        ((("PID0", 1), ("PGD0", 1)), ("PGD0", 1)),
-        ((("PID0", 1), ("PID0", 4), ("PID0", 2)), ("PID0", 4)),
-        ((("PIC2", 3), ("PID0", 1)), ("PID0", 1)),
-        ((("PIC2", 1), ("PIC0", 5)), ("PIC2", 1)),
-        ((("PGC0", 2), ("PID0", 1)), ("PID0", 1))
-    ],
-    ids = [
-        "reprocessed over forward", "highest counter", "later major version",
-        "later minor version", "major version before reprocessing"
-    ]
-)
-def test_the_listing_keeps_the_file_to_read_for_each_pass(
-    kept   : tuple[str, int],
-    listed : tuple[tuple[str, int], ...],
-    search : Search,
-    subset : Subset
-):
-    """
-    Asserts that of the files Earthdata lists for one cycle and pass, the
-    listing keeps the one of the latest major version, then the reprocessed
-    one, then the one of the latest minor version, and then the one with the
-    highest product counter.
-    """
-    search.found = [result(counter=counter, crid=crid) for crid, counter in listed]
-    (granule,)   = Listing.searched(subset)
-
-    assert (granule.crid, granule.counter) == kept
-
-
-def test_the_box_holds_every_point_within_reach_of_a_gauge(subset: Subset):
-    """
-    Asserts that the box reaches the reach north and south of the gauge,
-    and further east and west, since a degree of longitude spans less than a
-    degree of latitude away from the equator.
-    """
-    box     = subset.reach.box
-    widened = degrees(50_000 / Reach.RADIUS)
-
-    assert box.north - BAR_HARBOR[0] == approx(widened)
-    assert BAR_HARBOR[0] - box.south == approx(widened)
-    assert box.east - BAR_HARBOR[1] > widened
-    assert BAR_HARBOR[1] - box.west == approx(box.east - BAR_HARBOR[1])
-
-
-def test_the_listing_keeps_passes_in_the_order_they_were_measured(
-    search : Search,
-    subset : Subset
-):
-    """
-    Asserts that the listing orders its passes by the instant each starts,
-    whatever order Earthdata lists them in.
-    """
-    search.found = [result(pass_number=number) for number in (270, 214, 242)]
-
-    assert [granule.pass_number for granule in Listing.searched(subset)] == [
-        214, 242, 270
-    ]
-
-
-@mark.parametrize(
     ("north_km", "east_km", "within"),
     [
         (0, 0, True),
@@ -514,6 +554,52 @@ def test_the_samples_within_reach_are_marked(
     assert subset.reach.near(array([latitude]), array([longitude + 360])).tolist() == [within]
 
 
+def test_the_box_holds_every_point_within_reach_of_a_gauge(subset: Subset):
+    """
+    Asserts that the box reaches the reach north and south of the gauge,
+    and further east and west, since a degree of longitude spans less than a
+    degree of latitude away from the equator.
+    """
+    box     = subset.reach.box
+    widened = degrees(50_000 / Reach.RADIUS)
+
+    assert box.north - BAR_HARBOR[0] == approx(widened)
+    assert BAR_HARBOR[0] - box.south == approx(widened)
+    assert box.east - BAR_HARBOR[1] > widened
+    assert BAR_HARBOR[1] - box.west == approx(box.east - BAR_HARBOR[1])
+
+
+@mark.network
+def test_earthdata_lists_one_file_for_each_pass_within_reach_of_a_gauge(data: Store):
+    """
+    Asserts that the live listing over every gauge in the station catalog
+    names each cycle and pass once, and holds the reprocessed file of the
+    pass over Portland on 4 March 2025.
+    """
+    listing = Listing.searched(Subset.over(Catalog.shipped(), PipelineConfig()))
+    passes  = [(granule.cycle_number, granule.pass_number) for granule in listing]
+
+    assert len(passes) == len(set(passes))
+    assert ("PGD0", 29, 214) in {
+        (granule.crid, granule.cycle_number, granule.pass_number) for granule in listing
+    }
+
+
+def test_the_listing_keeps_passes_in_the_order_they_were_measured(
+    search : Search,
+    subset : Subset
+):
+    """
+    Asserts that the listing orders its passes by the instant each starts,
+    whatever order Earthdata lists them in.
+    """
+    search.found = [result(pass_number=number) for number in (270, 214, 242)]
+
+    assert [granule.pass_number for granule in Listing.searched(subset)] == [
+        214, 242, 270
+    ]
+
+
 def test_the_parts_a_listing_no_longer_names_are_pruned(
     archive : Archive,
     search  : Search,
@@ -533,20 +619,12 @@ def test_the_parts_a_listing_no_longer_names_are_pruned(
     assert subset.absent(newer) == list(newer)
 
 
-@mark.network
-def test_earthdata_lists_one_file_for_each_pass_within_reach_of_a_gauge(data: Store):
+def test_the_record_of_a_fetch_names_the_box_rather_than_each_gauge(subset: Subset):
     """
-    Asserts that the live listing over every gauge in the station catalog
-    names each cycle and pass once, and holds the reprocessed file of the
-    pass over Portland on 4 March 2025.
+    Asserts that the record a fetch writes as its manifest carries the box
+    and the distance, and no gauge's position.
     """
-    listing = Listing.searched(Subset.over(Catalog.shipped(), PipelineConfig()))
-    passes  = [(granule.cycle_number, granule.pass_number) for granule in listing]
-
-    assert len(passes) == len(set(passes))
-    assert ("PGD0", 29, 214) in {
-        (granule.crid, granule.cycle_number, granule.pass_number) for granule in listing
-    }
+    assert subset.model_dump()["reach"] == {"box": subset.reach.box, "meters": 50_000}
 
 
 def test_the_samples_table_holds_every_pass_the_directory_holds(

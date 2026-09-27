@@ -20,7 +20,8 @@ export const SECTIONS = [
           + 'unanswered',
     label : 'Sources',
     slug  : 'sources',
-    today : 'Follows the station catalog and each gauge’s records back to the services that publish them.'
+    today : 'Follows the station catalog, each gauge’s records, and the satellite passes back to '
+          + 'the services that publish them.'
   },
   {
     asks  : 'How other teams have measured and worked around each place an error can enter the comparison',

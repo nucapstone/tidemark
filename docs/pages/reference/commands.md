@@ -216,17 +216,17 @@ partway through a run.
 * `--min-coast-distance-m`: The distance in meters from the nearest coast that a SWOT sample has to
     exceed to be compared against a gauge. The default of zero admits every
     sample. *[default: 0]*
-* `--quality-flag`: The quality a SWOT sample has to carry to be compared against a gauge,
-    named as the SWOT product's own quality flag names it. The default
+* `--quality-flag`: The quality band a SWOT sample has to fall in to be compared against a
+    gauge, read from the integer of its height's quality flag. The default
     admits the good samples alone, which the handbook names as the ones a
     reader would normally use. *[choices: bad, degraded, good, suspect]* *[default: good]*
 * `--radius-m`: The distance in meters from a gauge within which a SWOT sample is compared
     against that gauge. The default is 5,000 meters. *[default: 5000]*
 * `--reach-m`: The distance in meters from a gauge within which a fetch keeps a SWOT
     sample, which bounds every radius the comparison can test. The default
-    of 50,000 meters is the widest radius the reviewed comparisons settled
-    on, the 50 km Vega-Gimenez and colleagues chose after testing radii
-    out to 100 km. *[default: 50000]*
+    of 50,000 meters is the radius Vega-Gimenez and colleagues settled on
+    after testing radii out to 100 km, since the smallest differences from
+    the gauges fell between 40 and 60 km. *[default: 50000]*
 * `--reference`: The height reference both readings are converted to before they are
     compared. The default is NAVD 88, the datum the gauge records already
     use. *[choices: ellipsoid, navd88]* *[default: navd88]*
@@ -282,13 +282,13 @@ mise run data:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
 
 ### Fetching the SWOT Passes
 
-`tidemark fetch swot` lists every SWOT pass within reach of a gauge, from the first pass the collection holds to the newest, and downloads each whole pass from PO.DAAC's archive, several at a time. Of each pass it keeps every variable on the part within reach, and it writes the table of their samples beside those parts under `data/swot/`. Run it through its task:
+`tidemark fetch swot` fetches every SWOT pass within reach of a gauge from PO.DAAC's archive into `data/swot/`, beside the table of their samples. Run it through its task, which [The Satellite Passes](../sources/swot.md#fetching-the-passes) describes in full:
 
 ```bash
 mise run data:swot
 ```
 
-A later run downloads only the passes the archive has published since, beside any pass whose download failed. Pass `--threads` after `--` to change how many passes download at once:
+Passing `--threads` after `--` changes how many passes download at once:
 
 ```bash
 mise run data:swot -- --threads 8

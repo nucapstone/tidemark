@@ -68,6 +68,7 @@ describe('buildSidebar', () => {
   })
 
   test('leads Sources with the catalog, since the gauges page opens by pointing back to it', async () => {
-    expect(listed(await buildSidebar(pages), '/sources/')).toStrictEqual(['/', 'stations', 'coverage', 'series'])
+    expect(listed(await buildSidebar(pages), '/sources/'))
+      .toStrictEqual(['/', 'stations', 'coverage', 'series', 'swot'])
   })
 })
