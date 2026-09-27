@@ -105,6 +105,7 @@ first-party = ["drafts", "hooks", "tidemark"]
 
 [tool.pytest]
 addopts                  = [
+    "--allow-unix-socket",
     "--disable-socket",
     "--import-mode=importlib",
     "-m",
