@@ -45,9 +45,9 @@ The lead color is **Toronto**, a deep periwinkle blue, and the secondary is **Ca
 | **Token** | **Hex** | **Name** | **Role** |
 |---|---|---|---|
 | `ground` | `#f2f1ee` | Cararra | The light ground, and the light text on the dark ground |
-| `muted` | `#999999` | Mid gray | A mark on the dark ground, the `🌐 geodesy` label, and the base of the lift quiet text takes there |
+| `muted` | `#999999` | Mid Gray | A mark on the dark ground, the `🌐 geodesy` label, and the base of the lift quiet text takes there |
 | `grid` | `#535353` | Emperor | Grid lines on figures and quiet text on the light ground, GMRI's dark gray |
-| `dark` | `#1a1a1a` | Near black | The dark ground on the site and on figures, and body text on the light ground |
+| `dark` | `#1a1a1a` | Near Black | The dark ground on the site and on figures, and body text on the light ground |
 
 Cararra and Emperor are the two GMRI grays kept, the mid gray and the near black are plain hexes with no palette name, and Aqua Pearl and Orient are removed entirely, so no hue sits in reserve.
 
@@ -91,7 +91,7 @@ Every label takes its hex from the palette, whether a hue, a neutral, a ramp ste
 | 2 | `🛟 gauges` | `#7db3e0` | Chambray | The light blue the ring floats on |
 | 3 | `🧭 model` | `#e3c3a3` | Cashmere | The compass that fixes a position, in the secondary on the headline work |
 | 4 | `🌗 analysis` | `#e8c840` | Eureka | The moon's yellow |
-| 5 | `🌐 geodesy` | `#999999` | Mid gray | The globe's wireframe gray, the palette's muted gray, kept when the anchor moved to the gate |
+| 5 | `🌐 geodesy` | `#999999` | Mid Gray | The globe's wireframe gray, the palette's muted gray, kept when the anchor moved to the gate |
 | 6 | `⛴️ pipeline` | `#4b8488` | Seacaller | The deep teal the ferry crosses |
 | 7 | `🐚 docs` | `#c08597` | Heath | The shell's pink, a label-only hue |
 | 8 | `🏝️ site` | `#8cc5a3` | Celadon | The palm's green |

@@ -15,35 +15,17 @@ SHIPPED = (
 )
 
 
-def test_each_description_sits_on_its_own_field():
+def test_a_name_takes_title_case_whatever_its_declaration_writes():
     """
-    Asserts each description names the field it documents, because the
-    formatter reorders a record's fields without moving the attribute
-    docstrings beneath them, which would publish each description under
-    another field's name.
+    Asserts a neutral declared under a lowercase name reaches the page in
+    title case, and so does every step of its ramp.
     """
-    described = {
-        record.__name__: {name: field.description for name, field in record.model_fields.items()}
-        for record in (Color, Emblem, Palette, Roles, Step)
-    }
+    palette  = Palette.shipped()
+    lowered  = palette.neutrals["dark"].model_copy(update={"name": "near black"})
+    neutrals = palette.neutrals | {"dark": lowered}
+    names    = palette.model_copy(update={"neutrals": neutrals}).names
 
-    assert "color of the step" in described["Step"]["hex"]
-    assert "factor" in described["Step"]["chroma"]
-    assert "percentage" in described["Step"]["share"]
-    assert "darkens" in described["Step"]["toward"]
-    assert "every surface reads" in described["Color"]["hex"]
-    assert "files it under a token" in described["Color"]["name"]
-    assert "marks on the site" in described["Color"]["purpose"]
-    assert "draws" in described["Emblem"]["carries"]
-    assert "fills take" in described["Emblem"]["colors"]
-    assert "appears" in described["Emblem"]["surface"]
-    assert "state colors" in described["Palette"]["hues"]
-    assert "only a label wears" in described["Palette"]["labels"]
-    assert "path of its file" in described["Palette"]["emblems"]
-    assert "role it plays" in described["Palette"]["neutrals"]
-    assert "deeper link" in described["Roles"]["deep"]
-    assert "set back from the body" in described["Roles"]["quiet"]
-    assert "as words" in described["Roles"]["text"]
+    assert (names["dark"], names["dark-lift"]) == ("Near Black", "Near Black Lift")
 
 
 @mark.parametrize(
@@ -151,16 +133,35 @@ def test_a_malformed_palette_is_refused(edit: dict[str, object], message: str):
         Palette.model_validate(SHIPPED | edit)
 
 
-def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
+def test_each_description_sits_on_its_own_field():
     """
-    Asserts each emblem's fills resolve to the hexes the palette holds for
-    the colors it names, the title's letters to Toronto Haze.
+    Asserts each description names the field it documents, because the
+    formatter reorders a record's fields without moving the attribute
+    docstrings beneath them, which would publish each description under
+    another field's name.
     """
-    assert Palette.shipped().fills == {
-        "docs/assets/logo.svg"    : {"#5069ad"},
-        "docs/assets/title.svg"   : {"#5069ad", "#8792ac"},
-        "docs/public/favicon.svg" : {"#5069ad"}
+    described = {
+        record.__name__: {name: field.description for name, field in record.model_fields.items()}
+        for record in (Color, Emblem, Palette, Roles, Step)
     }
+
+    assert "color of the step" in described["Step"]["hex"]
+    assert "factor" in described["Step"]["chroma"]
+    assert "percentage" in described["Step"]["share"]
+    assert "darkens" in described["Step"]["toward"]
+    assert "every surface reads" in described["Color"]["hex"]
+    assert "files it under a token" in described["Color"]["name"]
+    assert "marks on the site" in described["Color"]["purpose"]
+    assert "draws" in described["Emblem"]["carries"]
+    assert "fills take" in described["Emblem"]["colors"]
+    assert "appears" in described["Emblem"]["surface"]
+    assert "state colors" in described["Palette"]["hues"]
+    assert "only a label wears" in described["Palette"]["labels"]
+    assert "path of its file" in described["Palette"]["emblems"]
+    assert "naming what it colors" in described["Palette"]["neutrals"]
+    assert "deeper link" in described["Roles"]["deep"]
+    assert "set back from the body" in described["Roles"]["quiet"]
+    assert "as words" in described["Roles"]["text"]
 
 
 @mark.parametrize(
@@ -204,6 +205,18 @@ def test_each_step_writes_the_css_that_derives_it(expression: str, step: str):
     color, so a tool evaluating the expression reaches the step's hex.
     """
     assert Palette.shipped().mixes[step] == expression
+
+
+def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
+    """
+    Asserts each emblem's fills resolve to the hexes the palette holds for
+    the colors it names, the title's letters to Toronto Haze.
+    """
+    assert Palette.shipped().fills == {
+        "docs/assets/logo.svg"    : {"#5069ad"},
+        "docs/assets/title.svg"   : {"#5069ad", "#8792ac"},
+        "docs/public/favicon.svg" : {"#5069ad"}
+    }
 
 
 def test_every_color_is_reachable_by_one_name():

@@ -170,6 +170,14 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
             id = "emblems-fill-in-capitals"
         ),
         param(
+            "emblems",
+            "docs/public/favicon.svg",
+            r"#5069ad",
+            "#56a",
+            "the mark's fills set #56a",
+            id = "emblems-fill-shorthand"
+        ),
+        param(
             "parity",
             ".github/README.md",
             r"color=5069ad",

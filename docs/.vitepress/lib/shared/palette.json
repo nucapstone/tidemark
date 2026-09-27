@@ -115,7 +115,7 @@
   "neutrals": {
     "dark": {
       "hex": "#1a1a1a",
-      "name": "Near black",
+      "name": "Near Black",
       "purpose": "The dark ground on the site and on every chart, and body text on the light ground"
     },
     "grid": {
@@ -130,7 +130,7 @@
     },
     "muted": {
       "hex": "#999999",
-      "name": "Mid gray",
+      "name": "Mid Gray",
       "purpose": "The rule dividing a page, a mark on the dark ground, and the base of quiet text there"
     }
   },

@@ -254,7 +254,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     neutrals: dict[str, Color]
     """
-    The grounds, the grid, and the muted text, each by the role it plays.
+    The grounds, the grid, and the muted text, each under a token naming what it colors.
     """
 
     ramps: dict[str, dict[str, Step]]
@@ -297,11 +297,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def derived(self) -> dict[str, Step]:
         """
-        Gathers every ramp step under its color's name joined to its own by
-        a hyphen, as in `toronto-deep`.
+        Gathers every ramp step under the token `token` gives it.
         """
         return {
-            f"{color}-{name}": step
+            self.token(color, name): step
             for color, ramp in self.ramps.items()
             for name, step in ramp.items()
         }
@@ -329,7 +328,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             Each step's expression under the name `colors` gives the step.
         """
         return {
-            f"{color}-{name}": step.expression(self.colors[color])
+            self.token(color, name): step.expression(self.colors[color])
             for color, ramp in self.ramps.items()
             for name, step in ramp.items()
         }
@@ -337,29 +336,29 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def names(self) -> dict[str, str]:
         """
-        Names each color the way a page does, a declared color by the name
-        a neutral goes by and otherwise by the name it is filed under, as in
-        Titan White, and a ramp step by its color's name beside its own, as
-        in Toronto Night.
+        Names each color the way a page does, in title case whatever case
+        its declaration writes, a declared color by the name a neutral goes
+        by and otherwise by its token, as in Titan White, and a ramp step by
+        its color's name beside its own, as in Toronto Night.
         """
         declared = {
-            key: color.name or key.replace("-", " ").title()
+            key: color.name or key.replace("-", " ")
             for key, color in self.declared.items()
         }
-        return declared | {
-            f"{color}-{name}": f"{declared[color]} {name}".title()
+        named = declared | {
+            self.token(color, name): f"{declared[color]} {name}"
             for color, ramp in self.ramps.items()
             for name in ramp
         }
+        return {token: name.title() for token, name in named.items()}
 
     @computed_field
     @property
     def colors(self) -> dict[str, str]:
         """
-        Gathers every color by name, a ramp step under its color's name
-        joined to its own by a hyphen, as in `toronto-deep`. The dump
-        carries it, so the site reads this one naming of a step rather than
-        working the same rule out again in TypeScript.
+        Gathers every color by name, a ramp step under the token `token`
+        gives it. The dump carries it, so the site reads this one naming of
+        a step rather than working the same rule out again in TypeScript.
         """
         return {name: color.hex for name, color in self.declared.items()} | {
             token: step.hex for token, step in self.derived.items()
@@ -554,7 +553,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             neutrals = {
                 "dark": Color(
                     hex     = "#1a1a1a",
-                    name    = "Near black",
+                    name    = "Near Black",
                     purpose = "The dark ground on the site and on every chart, and "
                     "body text on the light ground"
                 ),
@@ -575,7 +574,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
                 "muted": Color(
                     hex     = "#999999",
-                    name    = "Mid gray",
+                    name    = "Mid Gray",
                     purpose = "The rule dividing a page, a mark on the dark ground, "
                     "and the base of quiet text there"
                 )
@@ -656,3 +655,11 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             ),
             series = ["toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"]
         )
+
+    @staticmethod
+    def token(color: str, step: str) -> str:
+        """
+        Joins a ramp step's name to its color's by a hyphen, as in
+        `toronto-deep`, the one naming of a step every other name reads.
+        """
+        return f"{color}-{step}"

@@ -722,8 +722,9 @@ def test_the_ramp_table_writes_each_step_beside_the_css_deriving_it(
     Asserts the ramp table carries one row per step, each with its hex and
     its name beside the expression that derives it from its color.
     """
-    _, _, *rows = identity(name="ramps", render=render)
+    header, _, *rows = identity(name="ramps", render=render)
 
+    assert header == "| **Token** | **Hex** | **Name** | **Mix** |"
     assert rows == [
         f"| `{step}` | `{palette.colors[step]}` | {palette.names[step]} | `{mix}` |"
         for step, mix in palette.mixes.items()
@@ -773,21 +774,22 @@ def test_the_series_list_numbers_each_hue_in_the_order_a_chart_takes_it(
 
 
 @mark.parametrize("name", ["shown", "text"])
-def test_each_step_table_names_every_hue_under_both_schemes(
+def test_each_step_table_names_every_color_under_both_schemes(
     name    : str,
     palette : Palette,
     render  : ModuleType
 ):
     """
-    Asserts a step table carries one row per hue its roles name, each giving
-    the step the hue takes on the light and then the dark ground.
+    Asserts a step table carries one row per color its roles name, each
+    giving the step the color takes on the light and then the dark ground.
     """
-    _, _, *rows = identity(name=name, render=render)
+    header, _, *rows = identity(name=name, render=render)
 
+    assert header == "| **Color** | **Light** | **Dark** |"
     assert rows == [
-        f"| `{hue}` | `{pair.light}` `{palette.colors[pair.light]}` | "
+        f"| `{color}` | `{pair.light}` `{palette.colors[pair.light]}` | "
         f"`{pair.dark}` `{palette.colors[pair.dark]}` |"
-        for hue, pair in getattr(palette.roles, name).items()
+        for color, pair in getattr(palette.roles, name).items()
     ]
 
 

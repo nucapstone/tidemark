@@ -185,10 +185,11 @@ def emblems() -> Iterator[str]:
     it, and for every drawing in a folder a declared mark sits in that the
     palette declares no mark for.
 
-    A fill is read as every hex the file carries, in either case and at any
-    length, so a copy the palette no longer holds, a mark taking another
-    hex, and a hex written with an alpha channel are each reported, while a
-    fill written as a color name or as `rgb()` is not read.
+    A fill is read as every hex the file carries, in either case and from
+    three to eight digits, so a copy the palette no longer holds, a mark
+    taking another hex, and a hex written with an alpha channel are each
+    reported, while a fill written as a color name or as `rgb()` is not
+    read.
     """
     palette = Palette.shipped()
 

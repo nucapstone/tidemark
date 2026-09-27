@@ -33,10 +33,10 @@ The neutrals are the grounds, the grid, and the muted text, where Cararra and Em
 
 | **Token** | **Hex** | **Name** | **Purpose** |
 |---|---|---|---|
-| `dark` | `#1a1a1a` | Near black | *The dark ground on the site and on every chart, and body text on the light ground* |
+| `dark` | `#1a1a1a` | Near Black | *The dark ground on the site and on every chart, and body text on the light ground* |
 | `grid` | `#535353` | Emperor | *GMRI's dark gray, for the grid of every chart and quiet text on the light ground* |
 | `ground` | `#f2f1ee` | Cararra | *GMRI's warm white, the light ground, and body text on the dark ground* |
-| `muted` | `#999999` | Mid gray | *The rule dividing a page, a mark on the dark ground, and the base of quiet text there* |
+| `muted` | `#999999` | Mid Gray | *The rule dividing a page, a mark on the dark ground, and the base of quiet text there* |
 
 <!-- /tidemark-identity-neutrals -->
 
