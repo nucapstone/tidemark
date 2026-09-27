@@ -96,6 +96,15 @@ SPEC_CLEARED = [
     param(
         "A lead.\n\n### Requirements\n\n1. One\n2. Two\n3. Three",
         id = "three-requirements"
+    ),
+    param(
+        "A lead.\n\n### Requirements\n\n"
+        + "".join(f"{number}. {'word ' * 59}\n" for number in (1, 2, 3)),
+        id = "words-under-requirements"
+    ),
+    param(
+        "- Items:\n\n   - A group:\n\n      - Inner.\n\n   - A sentence.",
+        id = "lead-in-child-beside-a-sentence"
     )
 ]
 SPEC_FINDINGS = [
@@ -628,6 +637,54 @@ def test_a_line_counts_its_words(count: int, text: str):
     Pins what counts as a word, the count every length check reads.
     """
     assert Line(text=text).word_count == count
+
+
+@mark.parametrize(
+    ("frontmatter", "number", "kind"),
+    [
+        param(
+            "title  : x\nstatus : open",
+            3,
+            "frontmatter field",
+            id = "undeclared-field"
+        ),
+        param("depends : []\ntitle : `x` y", 3, "frontmatter", id="unreadable-yaml")
+    ]
+)
+def test_a_frontmatter_fault_names_the_line_it_sits_on(
+    frontmatter : str,
+    kind        : str,
+    number      : int,
+    tmp_path    : Path
+):
+    """
+    Pins that a fault in the frontmatter names the line of the field it sits
+    in, the line a reader fixes.
+    """
+    findings = Body.checked(specced("A lead.", frontmatter, tmp_path))
+
+    assert [(found.number, found.kind) for found in findings] == [(number, kind)]
+
+
+@mark.parametrize(
+    ("words", "tokens"),
+    [param(60, [], id="at"), param(61, ["61 words"], id="past")]
+)
+def test_a_requirement_holds_at_its_limit_and_is_a_candidate_past_it(
+    tmp_path : Path,
+    tokens   : list[str],
+    words    : int
+):
+    """
+    Pins that a numbered requirement is reported only past its limit, and
+    then as a candidate.
+    """
+    body  = "A lead.\n\n### Requirements\n\n1. " + "word " * words + "\n2. b\n3. c"
+    found = Body.checked(specced(body, "title : x", tmp_path))
+
+    assert [(violation.token, violation.candidate) for violation in found] == [
+        (token, True) for token in tokens
+    ]
 
 
 def written(text: str, tmp_path: Path) -> str:

@@ -15,7 +15,7 @@ The draft is published prose and takes the full conventions at `.claude/docs/wri
 1. Nothing reaches GitHub before the approval modal in Step 2 returns its lead option, because creating an issue, replacing a body, and adding or removing a blocking edge each modify GitHub per `CLAUDE.md` → Agent Authorization, and no mode of any skill lifts that approval.
 2. A teammate's issue stands as filed, so a number naming an issue opened by anyone other than the login `gh api user --jq .login` prints is refused before anything else runs.
 3. The body travels as a file through `--body-file` and never inside a tool parameter, because a spec's `### Requirements` heading is a line opening on `#` after a newline, which `CLAUDE.md` → Hard Rules forbids in any tool parameter.
-4. Every file this skill writes sits in one `mktemp -d /tmp/tidemark-<N>-file.XXXXXX` directory per run, with the `<N>-` dropped for a spec not yet filed, and no step runs `rm`. The Bash tool keeps no variable between calls, so each later command names that directory by the path `mktemp` printed.
+4. Every file this skill creates sits in one `mktemp -d /tmp/tidemark-<N>-file.XXXXXX` directory per run, with the `<N>-` dropped for a spec not yet filed, and no step runs `rm`. The Bash tool keeps no variable between calls, so each later command names that directory by the path `mktemp` printed.
 
 ## The Draft
 
@@ -57,7 +57,7 @@ Run each check below over the draft and fix what it finds in the draft itself, t
 
 ## Step 2: Present the Draft
 
-Read the one open milestone, and stop where the query prints none or several, since filing takes the open milestone rather than the folder a spec sat in:
+For a spec not yet filed, read the one open milestone, and stop where the query prints none or several, since filing takes the open milestone rather than the folder a spec sat in:
 
 ```bash
 gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq '.[].title'
@@ -103,7 +103,7 @@ Treat the issue as unfiled until each comparison below matches the draft, and fi
    diff <(gh issue view <N> --repo nucapstone/tidemark --json body --jq .body) <scratch>/body.md
    ```
 
-2. Compare the labels against the frontmatter and the milestone against the one Step 2 read:
+2. Compare the labels against the frontmatter and, for a new issue, the milestone against the one Step 2 read:
 
    ```bash
    gh issue view <N> --repo nucapstone/tidemark --json labels,milestone --jq '{labels: [.labels[].name], milestone: .milestone.title}'

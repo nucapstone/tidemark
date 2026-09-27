@@ -30,7 +30,10 @@ def test_a_spec_the_rules_allow_validates():
         param({"status": "open"}, ("status",), id="undeclared-field"),
         param({"labels": ["⛵ tools"]}, ("labels", 0), id="unregistered-label"),
         param({"depends": ["Gauge_Catalog"]}, ("depends", 0), id="slug-out-of-shape"),
-        param({"depends": [1.5]}, ("depends", 0), id="fractional-number")
+        param({"depends": [1.5]}, ("depends", 0), id="fractional-number"),
+        param({"depends": [True]}, ("depends", 0), id="boolean"),
+        param({"depends": [0]}, ("depends", 0), id="zero"),
+        param({"depends": [-3]}, ("depends", 0), id="negative-number")
     ]
 )
 def test_a_field_the_rules_refuse_fails_at_its_location(

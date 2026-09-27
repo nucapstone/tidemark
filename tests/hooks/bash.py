@@ -393,6 +393,30 @@ DENIALS = [
         "spec",
         id = "issue-body-file-unreadable"
     ),
+    param(
+        "gh issue -R nucapstone/tidemark create --title x --body y",
+        ROOT,
+        "issue",
+        id = "issue-created-behind-the-repo-option"
+    ),
+    param(
+        "gh -R nucapstone/tidemark issue create --title x --body y",
+        ROOT,
+        "issue",
+        id = "issue-created-behind-a-repo-option-before-issue"
+    ),
+    param(
+        "gh issue create --title x --body-file /dev/stdin",
+        ROOT,
+        "issue",
+        id = "issue-created-from-dev-stdin"
+    ),
+    param(
+        "gh api -X PATCH https://api.github.com/repos/o/r/issues/12 -f body=x",
+        ROOT,
+        "issue",
+        id = "issue-body-through-a-full-api-address"
+    ),
     param("git stash", ROOT, "stash", id="stash-bare"),
     param(
         f"cd {SCRATCH} && git -C{ROOT} stash pop",

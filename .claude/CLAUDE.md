@@ -567,7 +567,7 @@ User-collaboration notes live in this project's auto-memory directory under `~/.
 A teammate standing `.claude/` up in another project takes the steps below, since the conventions carry over whereas the project facts do not.
 
 1. Install [mise](https://mise.jdx.dev), which provisions the interpreter and uv the hooks read
-2. Copy `.claude/` to the root of the target project, add `tree-sitter` and `tree-sitter-bash` to that project's dev group, and point `[tool.pytest].pythonpath` at `.claude`
+2. Copy `.claude/` to the root of the target project, add `tree-sitter` and `tree-sitter-bash` to that project's dev group and `pydantic` and `pyyaml` to its dependencies, since the Bash hook reads the draft lint, point `[tool.pytest].pythonpath` at `.claude`, and rewrite `.claude/drafts/schemas.py`, which reads the label registry through `tidemark.repo.schemas`
 3. Copy `tests/hooks/` and `tests/common/hooks.py`, then run the suite to confirm the hooks resolve their paths against the new location
 4. Rewrite the project-specific material the table below names
 5. Open a session and run `/context` to confirm `CLAUDE.md` and its imports appear under Memory files

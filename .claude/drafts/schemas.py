@@ -4,12 +4,13 @@ validated against the fields `spec-writing.md` sets out and the labels
 `.github/labels.toml` registers.
 """
 
-from pydantic import AfterValidator, BaseModel, StringConstraints
+from pydantic import AfterValidator, BaseModel, PositiveInt, Strict, StringConstraints
 from typing   import Annotated
 
 from tidemark.repo.schemas import Registry
 
 type LabelName = Annotated[str, AfterValidator(Registry.admits)]
+type Number    = Annotated[PositiveInt, Strict()]
 type Slug      = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
 
 
@@ -20,6 +21,6 @@ class Frontmatter(BaseModel, extra="forbid", frozen=True):
     spec not yet filed.
     """
 
-    depends : tuple[int | Slug, ...] = ()
-    labels  : tuple[LabelName, ...]  = ()
-    title   : str | None             = None
+    depends : tuple[Number | Slug, ...] = ()
+    labels  : tuple[LabelName, ...]     = ()
+    title   : str | None                = None

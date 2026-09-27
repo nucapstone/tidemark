@@ -19,9 +19,36 @@ BYPASSES = [
         True,
         id = "create-from-standard-input"
     ),
-    param("gh issue create --editor", True, id="create-through-the-editor"),
-    param("gh issue create -w", True, id="create-through-the-browser"),
-    param("gh issue create --recover x.json", True, id="create-from-a-failed-run"),
+    param(
+        "gh issue create --editor --title x --body-file x.md",
+        True,
+        id = "create-through-the-editor"
+    ),
+    param(
+        "gh issue create -w --title x --body-file x.md",
+        True,
+        id = "create-through-the-browser"
+    ),
+    param(
+        "gh issue create --recover x.json --title x --body-file x.md",
+        True,
+        id = "create-from-a-failed-run"
+    ),
+    param(
+        "gh issue create --title x --body-file /dev/stdin",
+        True,
+        id = "create-from-dev-stdin"
+    ),
+    param(
+        "gh issue edit 12 --body-file /dev/fd/0",
+        True,
+        id = "edit-from-descriptor-zero"
+    ),
+    param(
+        "gh -R nucapstone/tidemark issue create --title x --body y",
+        True,
+        id = "create-behind-a-repo-option-before-issue"
+    ),
     param(
         "gh issue create -T spec --body-file x.md",
         True,
@@ -56,10 +83,78 @@ BYPASSES = [
         True,
         id = "api-update-issue"
     ),
+    param(
+        "gh api graphql -f query='mutation { createIssue(input: {}) { x } }'",
+        True,
+        id = "api-create-issue"
+    ),
+    param(
+        "gh issue -R nucapstone/tidemark create --title x --body y",
+        True,
+        id = "create-behind-the-repo-option"
+    ),
+    param(
+        "gh issue --repo=nucapstone/tidemark new --title x --body y",
+        True,
+        id = "new-behind-a-joined-repo-option"
+    ),
+    param(
+        "gh issue -Ro/r edit 12 --body y",
+        True,
+        id = "edit-behind-a-glued-repo-option"
+    ),
+    param("gh issue -R o/r edit 12", True, id="edit-prompting-behind-the-repo-option"),
+    param(
+        "gh api 'repos/o/r/issues?per_page=1' -f title=x",
+        True,
+        id = "api-post-with-a-query-string"
+    ),
+    param(
+        "gh api repos/o/r/issues/ -f title=x",
+        True,
+        id = "api-post-with-a-trailing-slash"
+    ),
+    param(
+        "gh api repos/o/r/issues --input issue.json",
+        True,
+        id = "api-post-by-its-input"
+    ),
+    param(
+        "gh api https://api.github.com/repos/o/r/issues -f title=x",
+        True,
+        id = "api-post-to-a-full-address"
+    ),
+    param(
+        "gh api -X PATCH https://ghe.example.com/api/v3/repos/o/r/issues/5 -f body=x",
+        True,
+        id = "api-patch-to-an-enterprise-address"
+    ),
+    param("gh api graphql -F query=@-", True, id="api-query-from-standard-input"),
+    param("gh api graphql --input -", True, id="api-input-from-standard-input"),
+    param(
+        "gh api graphql -F query=@gone.graphql",
+        True,
+        id = "api-query-file-unreadable"
+    ),
     param("gh issue create --title x --body-file x.md", False, id="create-from-a-file"),
     param("gh issue edit 12 --add-assignee @me", False, id="edit-of-an-assignee"),
     param("gh issue edit 12 --body-file x.md", False, id="edit-from-a-file"),
     param("gh api repos/o/r/issues/12", False, id="api-read"),
+    param(
+        "gh issue -R o/r edit 12 --add-assignee @me",
+        False,
+        id = "edit-of-an-assignee-behind-the-repo-option"
+    ),
+    param(
+        "gh -R o/r issue edit 12 --add-assignee @me",
+        False,
+        id = "edit-of-an-assignee-behind-a-repo-option-before-issue"
+    ),
+    param(
+        "gh api https://api.github.com/repos/o/r/issues/5",
+        False,
+        id = "api-read-from-a-full-address"
+    ),
     param(
         "gh api -X PATCH repos/o/r/issues/12 -F milestone=2",
         False,
@@ -93,13 +188,15 @@ def test_a_body_bypasses_only_when_it_goes_around_a_file(bypasses: bool, command
     [
         param(("gh", "pr", "create"), id="pull-request"),
         param(("gh", "issue", "view", "12"), id="issue-view"),
+        param(("gh", "issue", "create", "--help"), id="help-for-create"),
+        param(("gh", "issue", "new", "-h"), id="help-for-new"),
         param(("git", "push"), id="another-program")
     ]
 )
 def test_a_command_outside_the_rule_reads_as_none(args: tuple[str, ...]):
     """
     Pins that only `gh issue create`, `gh issue new`, `gh issue edit`, and
-    `gh api` are read.
+    `gh api` are read, and a request for help on any of them is not.
     """
     assert Gh.from_argv(args) is None
 
@@ -172,6 +269,12 @@ def test_the_fields_carry_the_title_and_every_label():
             id = "unregistered-label"
         ),
         param(("edit", "12", "--title", "word " * 13), None, "spec", id="long-title"),
+        param(
+            ("create", "--title", "x", "--label", "⛵ tools", "--body-file", "body.md"),
+            "A lead naming what is wrong.\n",
+            "spec",
+            id = "unregistered-label-on-create"
+        ),
         param(("edit", "12", "--milestone", "0.2"), None, None, id="no-draft")
     ]
 )
@@ -189,4 +292,55 @@ def test_the_denial_reads_the_draft_a_filing_names(
     if text is not None:
         (tmp_path / "body.md").write_text(text, encoding="utf-8")
 
-    assert Gh.from_argv(("gh", "issue", *args)).denial(tmp_path) == denial
+    assert Gh.from_argv(("gh", "issue", *args), tmp_path).denial() == denial
+
+
+@mark.parametrize(
+    ("args", "text", "bypasses"),
+    [
+        param(
+            ("-F", "query=@query.graphql"),
+            "mutation { createIssue(input: {}) { x } }",
+            True,
+            id = "mutation-in-a-query-file"
+        ),
+        param(
+            ("-F", "query=@query.graphql"),
+            "query { viewer { login } }",
+            False,
+            id = "read-in-a-query-file"
+        ),
+        param(
+            ("--input", "query.graphql"),
+            '{"query": "mutation { updateIssue(input: {}) { x } }"}',
+            True,
+            id = "mutation-in-an-input-file"
+        ),
+        param(
+            ("--input", "query.graphql"),
+            '{"query": "query { viewer { login } }"}',
+            False,
+            id = "read-in-an-input-file"
+        ),
+        param(
+            ("--input", "query.graphql"),
+            "not json",
+            True,
+            id = "input-file-unreadable"
+        )
+    ]
+)
+def test_a_graphql_document_is_read_from_the_file_a_call_names(
+    args     : tuple[str, ...],
+    bypasses : bool,
+    text     : str,
+    tmp_path : Path
+):
+    """
+    Pins that a GraphQL document a typed `query=@path` field or an `--input`
+    file carries is read from the directory the call runs in, and that one
+    which cannot be read counts as a write.
+    """
+    (tmp_path / "query.graphql").write_text(text, encoding="utf-8")
+
+    assert Gh.from_argv(("gh", "api", "graphql", *args), tmp_path).bypasses is bypasses

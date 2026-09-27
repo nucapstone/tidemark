@@ -71,11 +71,11 @@ A `### Requirements` header and its numbered scaffold earn their place only when
 
 ## The Checks a Spec Takes
 
-`mise run drafts:lint` reads a draft opening on frontmatter as a spec and holds it to the checks below, beside every check `.claude/docs/pr-template.md` → The Lint sets for a PR body. Each word limit is declared once, in `Spec.limits` in `.claude/drafts/lint.py`, which the rows below name rather than restate. The Bash hook holds a `gh issue create` or `gh issue edit` to the same rules, reading the body from its `--body-file`, the title from its `--title`, and each label from its `--label`.
+`mise run drafts:lint` reads a draft opening on frontmatter as a spec and holds it to the checks below, beside every check `.claude/docs/pr-template.md` → The Lint sets for a PR body. Each word limit is declared once, in `Spec.limits` in `.claude/drafts/lint.py`, which the rows below name rather than restate. The Bash hook holds a `gh issue create` or `gh issue edit` to the same rules, reading the body from its `--body-file`, the title from its `--title`, and each label from its `--label` or `--add-label`.
 
 | **Check** | **Flags** |
 |---|---|
-| Frontmatter | A block that does not read as YAML, a missing `title`, a field other than `title`, `labels`, and `depends`, a label absent from `.github/labels.toml`, and a `depends` entry that is neither an issue number nor a kebab-case slug |
+| Frontmatter | A block that does not read as YAML, a field other than `title`, `labels`, and `depends`, a label absent from `.github/labels.toml`, and a `depends` entry that is neither an issue number nor a kebab-case slug |
 | Title | More words than the title limit, a code span counting as one, since the pull request that closes the issue and its squash commit on `main` carry the title whole |
 | Lead | More words than the lead limit before `### Requirements`, or across the whole body where no such section appears, which is the lint's reading of the cap near 150 words under The Spec Lead, with a code span counting as one word and a fenced block, a link's address, and a footnote definition counting as none |
 | Requirements | A `### Requirements` section holding fewer than three numbered requirements |

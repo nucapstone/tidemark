@@ -115,7 +115,7 @@ def run(request: Request) -> Verdict:
             case ("popd", *_), _: here, previous = previous, here
             case _, Git(directory=directory) as call:
                 calls.append((call, resolve(here, directory) if directory else here))
-            case _, None if issue := Gh.from_argv(args): issues.append((issue, here))
+            case _, None if issue := Gh.from_argv(args, here): issues.append(issue)
 
     commits = any(call.subcommand == "commit" for call, _ in calls)
     drafts  = any(
@@ -130,7 +130,7 @@ def run(request: Request) -> Verdict:
             for call, directory in calls
         ),
         Verdict(deny="remove") if any(map(removes, script.commands)) else Verdict(),
-        *(Verdict(deny=issue.denial(here)) for issue, here in issues),
+        *(Verdict(deny=issue.denial()) for issue in issues),
         Verdict(advice=("commit",)) if commits else Verdict(),
         Verdict(advice=("merge",)) if merges(calls) else Verdict(),
         Verdict(advice=("pr",)) if drafts else Verdict(),
