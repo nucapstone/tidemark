@@ -162,21 +162,11 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return (
             self.shown.keys()
             | self.text.keys()
-            | {mix.color for mix in self.mixes.values()} - self.pairs.keys()
+            | {mix.color for mix in self.translucent.values()} - self.pairs.keys()
             | {color for pair in self.pairs.values() for color in (
                 pair.dark, pair.light
             )}
         )
-
-    @computed_field
-    @property
-    def mixes(self) -> dict[str, Mix]:
-        """
-        Gathers every role laid over whatever sits beneath it under the name
-        its custom property takes. The dump carries it, so the site writes
-        each one without naming them again in TypeScript.
-        """
-        return {name: value for name, value in self if isinstance(value, Mix)}
 
     @computed_field
     @property
@@ -193,6 +183,17 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             | {f"{color}-shown": pair for color, pair in self.shown.items()}
             | {f"{color}-text": pair for color, pair in self.text.items()}
         )
+
+    @computed_field
+    @property
+    def translucent(self) -> dict[str, Mix]:
+        """
+        Gathers every role laid over whatever sits beneath it at a share
+        of its strength, under the name its custom property takes. The dump
+        carries it, so the site writes each one without naming them again
+        in TypeScript.
+        """
+        return {name: value for name, value in self if isinstance(value, Mix)}
 
 
 class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -277,7 +278,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         roles = self.roles
         if unknown := roles.referenced - self.colors.keys():
             raise ValueError(f"no color is named {', '.join(sorted(unknown))}")
-        if taken := (roles.pairs.keys() | roles.mixes.keys()) & self.colors.keys():
+        if taken := {*roles.pairs, *roles.translucent} & self.colors.keys():
             raise ValueError(f"a color is already named {', '.join(sorted(taken))}")
         return self
 

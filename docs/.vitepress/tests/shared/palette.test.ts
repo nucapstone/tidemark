@@ -77,7 +77,7 @@ describe('the sheer surface over the water', () => {
   })
 
   it('declares the sheer surface in the sheet the site serves, laying the raised role', () => {
-    const { dark, light } = palette.MIXES.sheer
+    const { dark, light } = palette.TRANSLUCENT.sheer
     const served          = palette.paletteCss()
     expect(served).toContain('--tm-sheer: ')
     for (const share of [light, dark]) expect(served).toContain(`var(--tm-raised) ${share}%`)
@@ -85,13 +85,13 @@ describe('the sheer surface over the water', () => {
 })
 
 describe('paletteCss', () => {
-  it('writes each color, then each role, then each mix, switching only where the schemes differ', () => {
+  it('writes each color, then each role, then each translucent one, switching where schemes differ', () => {
     const roles = { ink: { dark: 'dark', light: 'toronto' }, page: { dark: 'dark', light: 'dark' } } as const
-    const mixes = {
+    const translucent = {
       rule  : { color: 'dark', dark: 30, light: 40 },
       sheer : { color: 'ink', dark: 75, light: 75 }
     } as const
-    expect(palette.paletteCss({ dark: '#1a1a1a', toronto: '#5069ad' }, roles, mixes))
+    expect(palette.paletteCss({ dark: '#1a1a1a', toronto: '#5069ad' }, roles, translucent))
       .toBe(
         ':root {\n'
         + '  --tm-dark: #1a1a1a;\n'

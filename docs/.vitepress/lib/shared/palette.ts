@@ -1,17 +1,23 @@
 import source from './palette.json' with { type: 'json' }
 
-type MixName = keyof typeof source.roles.mixes
+/**
+ * A palette color or a role, as the site names the custom property it declares
+ * for either.
+ */
+export type ColorName = PaletteName | RoleName
 
 export type PaletteName = keyof typeof source.colors
 
 export type RoleName = keyof typeof source.roles.pairs
+
+type TranslucentName = keyof typeof source.roles.translucent
 
 /**
  * One color laid over whatever sits beneath it, at the share each scheme sets,
  * named as a palette color or as a role that holds one color per scheme.
  */
 interface Mix {
-  color : PaletteName | RoleName
+  color : ColorName
   dark  : number
   light : number
 }
@@ -24,10 +30,10 @@ export interface Pair {
   light : PaletteName
 }
 
-export const MIXES   = source.roles.mixes as Record<MixName, Mix>
-export const PALETTE = source.colors as Record<PaletteName, string>
-export const RAMPS   = source.ramps
-export const ROLES   = source.roles.pairs as Record<RoleName, Pair>
+export const PALETTE     = source.colors as Record<PaletteName, string>
+export const RAMPS       = source.ramps
+export const ROLES       = source.roles.pairs as Record<RoleName, Pair>
+export const TRANSLUCENT = source.roles.translucent as Record<TranslucentName, Mix>
 
 const property = (name: string): string => `--tm-${name}`
 
@@ -41,20 +47,21 @@ const switched = (light: string, dark: string): string =>
 
 /**
  * Writes every color of the palette onto the root, then every role, each
- * reading the palette color each scheme gives it, and last every mix, each
- * laying its color over whatever sits beneath it.
+ * reading the palette color each scheme gives it, and last every translucent
+ * role, each laying its color over whatever sits beneath it.
  */
 export function paletteCss(
-  palette : Record<string, string> = PALETTE,
-  roles   : Record<string, Pair>   = ROLES,
-  mixes   : Record<string, Mix>    = MIXES
+  palette     : Record<string, string> = PALETTE,
+  roles       : Record<string, Pair>   = ROLES,
+  translucent : Record<string, Mix>    = TRANSLUCENT
 ): string {
   const laid = ({ color }: Mix, share: number) =>
     `color-mix(in srgb, ${swatch(color)} ${share}%, transparent)`
   const lines = [
     ...Object.entries(palette),
     ...Object.entries(roles).map(([name, pair]) => [name, switched(swatch(pair.light), swatch(pair.dark))]),
-    ...Object.entries(mixes).map(([name, mix]) => [name, switched(laid(mix, mix.light), laid(mix, mix.dark))])
+    ...Object.entries(translucent).map(([name, mix]) =>
+      [name, switched(laid(mix, mix.light), laid(mix, mix.dark))])
   ].map(([name, value]) => `  ${property(name!)}: ${value};`)
   return `:root {\n${lines.join('\n')}\n}\n`
 }
@@ -62,4 +69,4 @@ export function paletteCss(
 /**
  * A palette color or a role as the custom property the site declares for it.
  */
-export const swatch = (name: PaletteName | RoleName): string => `var(${property(name)})`
+export const swatch = (name: ColorName): string => `var(${property(name)})`

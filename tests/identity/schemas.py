@@ -153,18 +153,6 @@ def test_the_cycle_takes_each_series_hue_in_order():
     assert palette.cycle == [palette.hues[name] for name in palette.series]
 
 
-def test_the_mixes_gather_every_role_laid_over_its_ground():
-    """
-    Asserts `mixes` holds the rule and the surface the front page lays over
-    the water under the names their custom properties take, the surface
-    laying the raised role rather than one palette color.
-    """
-    mixes = Palette.shipped().roles.mixes
-
-    assert mixes.keys() == {"rule", "sheer"}
-    assert mixes["sheer"].color == "raised"
-
-
 def test_the_palette_leads_with_toronto():
     """
     Asserts the brand ramp mixes from Toronto, the lead color every surface
@@ -186,3 +174,15 @@ def test_the_series_leave_out_the_state_colors():
 
     assert series[0] == "toronto"
     assert {"apricot", "eureka"}.isdisjoint(series)
+
+
+def test_the_translucent_roles_gather_every_role_laid_over_its_ground():
+    """
+    Asserts `translucent` holds the rule and the surface the front page lays
+    over the water under the names their custom properties take, the surface
+    laying the raised role rather than one palette color.
+    """
+    translucent = Palette.shipped().roles.translucent
+
+    assert translucent.keys() == {"rule", "sheer"}
+    assert translucent["sheer"].color == "raised"

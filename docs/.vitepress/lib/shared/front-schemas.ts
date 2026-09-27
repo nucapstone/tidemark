@@ -1,4 +1,4 @@
-import type { PaletteName, RoleName }    from './palette.ts'
+import type { ColorName }                from './palette.ts'
 import type { SectionSlug }              from './registries.ts'
 import { type Along, PLATE, type Plate } from './schemas.ts'
 import type { Box }                      from './svg.ts'
@@ -76,7 +76,7 @@ export interface Disk {
  */
 export interface Ink {
   opacity : number
-  stroke  : PaletteName | RoleName
+  stroke  : ColorName
   width   : number
 }
 

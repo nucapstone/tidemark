@@ -174,18 +174,6 @@
       "dark": "toronto-mid",
       "light": "toronto"
     },
-    "mixes": {
-      "rule": {
-        "color": "muted",
-        "dark": 30,
-        "light": 40
-      },
-      "sheer": {
-        "color": "raised",
-        "dark": 75,
-        "light": 75
-      }
-    },
     "page": {
       "dark": "dark",
       "light": "ground"
@@ -336,6 +324,18 @@
       "ube": {
         "dark": "ube-lift",
         "light": "ube-ink"
+      }
+    },
+    "translucent": {
+      "rule": {
+        "color": "muted",
+        "dark": 30,
+        "light": 40
+      },
+      "sheer": {
+        "color": "raised",
+        "dark": 75,
+        "light": 75
       }
     }
   },

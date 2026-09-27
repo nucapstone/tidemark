@@ -2,7 +2,7 @@ import { type Rgb, blend, rgb, wcagContrast } from 'culori'
 
 import { inkAt }                from '../../lib/shared/contours.ts'
 import { DEPTHS }               from '../../lib/shared/front-schemas.ts'
-import { MIXES }                from '../../lib/shared/palette.ts'
+import { TRANSLUCENT }          from '../../lib/shared/palette.ts'
 import { range }                from '../../lib/shared/svg.ts'
 import { type Scheme, shadeOf } from './shades.ts'
 
@@ -17,7 +17,7 @@ const faded = (color: string, alpha: number): Rgb => ({ ...rgb(color)!, alpha })
  * it at its own opacity and the surface laid over both at its share.
  */
 function groundsUnder(scheme: Scheme): Rgb[] {
-  const { color, [scheme]: share } = MIXES.sheer
+  const { color, [scheme]: share } = TRANSLUCENT.sheer
   return range(0, DEPTHS.lines - 1, 1).map(index => {
     const ink = inkAt(index)
     return blend([
