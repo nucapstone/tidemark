@@ -91,6 +91,12 @@ ADVISORIES = [
     ),
     param("echo git stash", ROOT, (), id="echo-naming-a-stash"),
     param(
+        "bash deploy.sh -c 'git stash pop'",
+        ROOT,
+        (),
+        id = "stash-named-in-the-arguments-of-a-script"
+    ),
+    param(
         f"cat > {SCRATCH}/notes.md <<'EOF'\ngit stash\ngit push --force\nEOF",
         ROOT,
         (),
@@ -341,6 +347,18 @@ DENIALS = [
         id = "push-force-in-cluster"
     ),
     param(
+        "git push -4f origin 12/x",
+        ROOT,
+        "push",
+        id = "push-force-in-a-cluster-opening-on-a-digit"
+    ),
+    param(
+        "git push -f4 origin 12/x",
+        ROOT,
+        "push",
+        id = "push-force-in-a-cluster-ending-on-a-digit"
+    ),
+    param(
         "git push origin +12/gauge-catalog",
         ROOT,
         "push",
@@ -359,6 +377,12 @@ DENIALS = [
         id = "push-main-after-config"
     ),
     param("bash -c 'git push --force'", ROOT, "push", id="push-force-in-bash-c"),
+    param(
+        "bash -c -e 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-before-a-further-option"
+    ),
     param(
         "mise x -- git push origin main",
         ROOT,
@@ -449,6 +473,18 @@ DENIALS = [
         ROOT,
         "push",
         id = "push-force-after-an-xargs-option-value"
+    ),
+    param(
+        "xargs -0I {} git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-xargs-cluster-opening-on-a-digit"
+    ),
+    param(
+        "xargs -iI git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-xargs-optional-value"
     ),
     param(
         "env -S 'git push --force'",
@@ -582,6 +618,12 @@ DENIALS = [
         ROOT,
         "notebook",
         id = "notebook-in-herestring"
+    ),
+    param(
+        "python3 -Wignore::ResourceWarning -c \"open('x.ipynb', 'w')\"",
+        ROOT,
+        "notebook",
+        id = "notebook-in-python-c-after-a-glued-warning-filter"
     ),
     param(
         "python3 -W ignore <<< \"open('x.ipynb', 'w')\"",

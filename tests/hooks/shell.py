@@ -43,12 +43,26 @@ def test_parse_follows_a_script_handed_to_a_shell(command: str):
     assert ("git", "stash", "pop") in Script.parsed(command).commands
 
 
-def test_parse_reads_past_an_env_s_string_whose_quote_never_closes():
+@mark.parametrize(
+    ("command", "commands"),
+    [
+        param('env -S "git \'x" ls', (("ls",),), id="alone"),
+        param(
+            "env -S \"git 'x\" -S 'git stash'",
+            (("git", "stash"),),
+            id = "before-a-second-string"
+        )
+    ]
+)
+def test_parse_reads_past_an_env_s_string_whose_quote_never_closes(
+    command  : str,
+    commands : tuple[tuple[str, ...], ...]
+):
     """
     Pins that an `env -S` string holding an unclosed quote is read as one
-    word rather than raising.
+    word rather than raising, and that a string after it is still split.
     """
-    assert Script.parsed('env -S "git \'x" ls').commands == (("ls",),)
+    assert Script.parsed(command).commands == commands
 
 
 def test_parse_splits_a_command_line_into_argument_vectors():

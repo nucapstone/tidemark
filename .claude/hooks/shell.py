@@ -12,6 +12,7 @@ each one reads its own options.
 """
 
 from collections.abc  import Sequence
+from contextlib       import suppress
 from dataclasses      import dataclass
 from functools        import cache
 from itertools        import chain, dropwhile
@@ -23,7 +24,7 @@ from tree_sitter      import Language, Node, Parser, Query, QueryCursor
 from tree_sitter_bash import language
 from typing           import Self
 
-from hooks.options import flagged, operands, options, program, short
+from hooks.options import operands, options, program, short
 from hooks.writes  import edits, python_writes
 
 
@@ -80,14 +81,10 @@ class Script:
             writes += edits(args)
             sources = []
 
-            kind = interpreter(args[0])
-
-            match kind, flagged(args, "c"), piped(args, kind):
-                case "shell", int(inline), _  : scripts.append(args[inline + 1])
-                case "shell", None, True      : scripts += bodies
-                case "eval", _, _             : scripts.append(" ".join(args[1:]))
-                case "python", int(inline), _ : sources = [args[inline + 1]]
-                case "python", None, True     : sources = bodies
+            match interpreter(args[0]):
+                case "eval"   : scripts.append(" ".join(args[1:]))
+                case "python" : sources = handed(args, bodies, "python")
+                case "shell"  : scripts += handed(args, bodies, "shell")
 
             writes += chain.from_iterable(map(python_writes, sources))
 
@@ -114,16 +111,23 @@ class Wrapper:
     - `valued`, the options its manual page lists as taking a value
     - `flags`, its long options that take no value, so a prefix of a long
       option reads as `getopt_long` reads it
+    - `clusters`, whether it reads a word such as `-0I` as a cluster of short
+      options as `getopt` does, whereas `arch` reads `-arm64e` whole as an
+      architecture
+    - `optional`, its short options taking a value only from the rest of
+      their own word, such as the replace string `xargs -i` takes
     - `leading`, how many operands it reads before the command, such as the
       duration `timeout` takes
     - `splits`, the options among `valued` whose string `env` splits into
       further words standing where the option stood
     """
 
-    flags   : frozenset[str] = frozenset()
-    leading : int            = 0
-    splits  : frozenset[str] = frozenset()
-    valued  : frozenset[str] = frozenset()
+    clusters : bool           = True
+    flags    : frozenset[str] = frozenset()
+    leading  : int            = 0
+    optional : frozenset[str] = frozenset()
+    splits   : frozenset[str] = frozenset()
+    valued   : frozenset[str] = frozenset()
 
     @property
     def longs(self) -> frozenset[str]:
@@ -141,8 +145,13 @@ class Wrapper:
         taking a value that its manual page lists for GNU and for macOS.
         """
         return {
-            "-"          : Wrapper(),
-            "arch"       : Wrapper(valued=frozenset({"-arch", "-d", "-e"})),
+            "-": Wrapper(),
+
+            "arch": Wrapper(
+                clusters = False,
+                valued   = frozenset({"-arch", "-d", "-e"})
+            ),
+
             "caffeinate" : Wrapper(valued=frozenset({"-t", "-w"})),
             "command"    : Wrapper(),
 
@@ -229,7 +238,8 @@ class Wrapper:
                         "--show-limits", "--verbose", "--version"
                     }
                 ),
-                valued = frozenset(
+                optional = frozenset({"-e", "-i", "-l"}),
+                valued   = frozenset(
                     {
                         "--arg-file", "--delimiter", "--max-args", "--max-chars",
                         "--max-procs", "--process-slot-var", "-E", "-I", "-J",
@@ -244,19 +254,25 @@ class Wrapper:
         Steps over the wrapper's options in `args` and the value each takes,
         then over the variables it sets and the operands it reads before the
         command. The string an option in `splits` names is read as the words
-        it splits into, standing where the option stood.
+        it splits into, standing where the option stood, unless its quote
+        never closes.
 
         Returns:
             The words the wrapper runs as a command.
         """
-        for option in options(args, self.valued, longs=self.longs):
+        rest = args
+        for option in options(
+            args,
+            self.valued,
+            clusters = self.clusters,
+            longs    = self.longs,
+            optional = self.optional
+        ):
+            rest = option.rest
             if option.name in self.splits:
-                try:
-                    words = split(option.value)
-                except ValueError:  # `env` refuses a string whose quote never closes
-                    break
-                return self.runs((*words, *option.rest))
-        rest = operands(args, self.valued, longs=self.longs)
+                # `env` refuses a string whose quote never closes and runs nothing.
+                with suppress(ValueError):
+                    return self.runs((*split(option.value), *option.rest))
         return tuple(dropwhile(lambda word: "=" in word, rest))[self.leading :]
 
 
@@ -301,6 +317,38 @@ def enclosing(node: Node) -> int:
     return depth
 
 
+def handed(args: Sequence[str], bodies: Sequence[str], kind: str) -> Sequence[str]:
+    """
+    Reads the options of the shell or Python interpreter `args` names to
+    find where the program it runs comes from.
+
+    A shell's `-c` reads the script from the first operand, whereas Python's
+    `-c` takes it as its value, and an interpreter reads standard input
+    where no operand is left once its options and their values are read, or
+    where a shell carries `-s`.
+
+    Returns:
+        The script `-c` hands it, the heredoc bodies and here-strings in
+        `bodies` where it reads standard input, or nothing where it runs a
+        file.
+    """
+    valued = {
+        "python" : {"--check-hash-based-pycs", "-W", "-X", "-c"},
+        "shell"  : {"--emulate", "--init-file", "--rcfile", "-O", "-o"}
+    }
+    read  = list(options(args[1:], valued[kind]))
+    rest  = read[-1].rest if read else args[1:]
+    names = [option.name for option in read]
+
+    if kind == "python" and "-c" in names:
+        return [read[names.index("-c")].value]
+    if kind == "shell" and rest and any(short(name, "c") for name in names):
+        return rest[:1]
+    if not rest or kind == "shell" and any(short(name, "s") for name in names):
+        return bodies
+    return ()
+
+
 def interpreter(head: str) -> str:
     """
     Returns `shell` for a POSIX shell, `python` for a Python interpreter,
@@ -316,22 +364,6 @@ def interpreter(head: str) -> str:
     numbered = release.startswith("3.") and release[2:].isdigit()
 
     return "python" if release in {"", "3"} or numbered else name
-
-
-def piped(args: Sequence[str], kind: str) -> bool:
-    """
-    Reports whether the shell or Python interpreter `args` names reads its
-    program from standard input, as it does where no operand is left once
-    its options and their values are read, or where a shell carries `-s`.
-    """
-    valued = {
-        "python" : {"--check-hash-based-pycs", "-W", "-X"},
-        "shell"  : {"--emulate", "--init-file", "--rcfile", "-O", "-o"}
-    }
-    rest    = operands(args[1:], valued.get(kind, ()))
-    leading = args[1 : len(args) - len(rest)]
-
-    return not rest or kind == "shell" and any(short(arg, "s") for arg in leading)
 
 
 def stripped(args: Sequence[str]) -> tuple[str, ...]:
