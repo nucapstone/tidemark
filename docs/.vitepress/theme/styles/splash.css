@@ -105,7 +105,7 @@
   color       : var(--vp-c-text-1);
 }
 
-.tm-key-letter { font: italic 1.05rem/0.7 var(--tm-font-serif); }
+.tm-key-letter { font-size: 1.05rem; line-height: 0.7; }
 
 .tm-key-name { white-space: nowrap; }
 

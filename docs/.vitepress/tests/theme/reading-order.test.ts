@@ -142,7 +142,7 @@ describe('the plate beside the staff', () => {
     const { staff } = staffed()
     const formula   = staff.get('.tm-reading-background .tm-sum')
     expect(formula.attributes('aria-label')).toBe('z equals h plus d')
-    expect(formula.findAll('.tm-sum-term').map(term => [term.text(), term.classes().at(-1)]))
+    expect(formula.findAll('i').map(term => [term.text(), term.classes().at(-1)]))
       .toStrictEqual([['z', 'tr-tone-z'], ['h', 'tr-tone-h'], ['d', 'tr-tone-d']])
   })
 

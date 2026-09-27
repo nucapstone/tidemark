@@ -1,8 +1,8 @@
 import * as palette from '../../lib/shared/palette.ts'
 
-export type Scheme = (typeof SCHEMES)[number]
+export type Scheme = palette.Scheme
 
-export const SCHEMES = ['dark', 'light'] as const
+export const SCHEMES = ['dark', 'light'] as const satisfies readonly Scheme[]
 
 /**
  * A palette color, or a role holding one color per scheme, as the color it

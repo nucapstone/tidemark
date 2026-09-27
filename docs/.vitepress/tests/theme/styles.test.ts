@@ -80,6 +80,13 @@ describe('the stylesheets the theme serves', () => {
   })
 })
 
+describe('a length’s letter a component sets', () => {
+  it.each(['tm-key-letter', 'tm-terms-letter'])('leaves the face of %s to the letter’s own mark', name => {
+    const set = Object.keys(sheet.declaredFor(SHEETS, name))
+    expect(set.filter(one => ['font', 'font-family', 'font-style'].includes(one))).toStrictEqual([])
+  })
+})
+
 describe('the sheer surface', () => {
   const laid    = sheet.readersOf(SHEETS, '--tm-sheer')
   const grounds = sheet.fallbacksOf(SHEETS, '--tm-sheer')

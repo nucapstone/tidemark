@@ -10,6 +10,11 @@ export type PaletteName = keyof typeof source.colors
 
 export type RoleName = keyof typeof source.roles.pairs
 
+/**
+ * One of the two color schemes each role holds a color for.
+ */
+export type Scheme = keyof Pair
+
 type TranslucentName = keyof typeof source.roles.translucent
 
 /**
@@ -33,6 +38,7 @@ export interface Pair {
 export const PALETTE     = source.colors as Record<PaletteName, string>
 export const RAMPS       = source.ramps
 export const ROLES       = source.roles.pairs as Record<RoleName, Pair>
+export const SHOWN       = source.roles.shown as Record<keyof typeof source.roles.shown, Pair>
 export const TRANSLUCENT = source.roles.translucent as Record<TranslucentName, Mix>
 
 const property = (name: string): string => `--tm-${name}`

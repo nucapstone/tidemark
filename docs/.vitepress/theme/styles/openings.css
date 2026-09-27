@@ -76,8 +76,6 @@
   margin          : 0;
 }
 
-.tm-sum-term { font-style: italic; }
-
 /* An operator set on the letters' baseline sits low beside them, so it lifts to their middle. */
 .tm-sum-op {
   position  : relative;
@@ -94,11 +92,7 @@
   width                 : 100%;
 }
 
-.tm-terms-letter {
-  font-family : var(--tm-font-display);
-  font-style  : italic;
-  font-size   : 1.2rem;
-}
+.tm-terms-letter { font-size: 1.2rem; }
 
 .tm-terms > div {
   display        : flex;
@@ -117,11 +111,6 @@
   max-width  : 46rem;
   color      : var(--vp-c-text-2);
   margin     : 0;
-}
-
-.tm-sum-said .tm-sum-term {
-  font-size   : 1.1em;
-  line-height : 1;
 }
 
 @media (max-width: 640px) {

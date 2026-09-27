@@ -329,7 +329,7 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
         name: tuple(
             share * channel + (1 - share) * under
             for share in [getattr(mix, scheme) / 100]
-            for channel, under in zip(to_rgb(palette.colors[mix.color]), page)
+            for channel, under in zip(to_rgb(palette.shade(mix.color, scheme)), page)
         )
         for name, mix in report.mixes.items()
     }
