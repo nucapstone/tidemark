@@ -1,4 +1,4 @@
-import { PALETTE, type Pair, type PaletteName, ROLES, SHOWN, swatch } from './palette.ts'
+import { PALETTE, type Pair, type PaletteName, ROLES, SHOWN, type Scheme, swatch } from './palette.ts'
 import * as svg                                                    from './svg.ts'
 
 /**
@@ -217,10 +217,10 @@ function tinted(slot: Slot, share: number): string {
  * gives each slot, where a slot that names a color alone takes that color's
  * shown step.
  */
-function schemes(painted: typeof PAINTED): Record<'dark' | 'light', Record<Slot, PaletteName>> {
+function schemes(painted: typeof PAINTED): Record<Scheme, Record<Slot, PaletteName>> {
   const pairs = Object.entries(painted)
     .map(([slot, paint]) => [slot, typeof paint === 'string' ? SHOWN[paint] : paint] as const)
-  const pick  = (scheme: 'dark' | 'light') =>
+  const pick  = (scheme: Scheme) =>
     Object.fromEntries(pairs.map(([slot, pair]) => [slot, pair[scheme]])) as Record<Slot, PaletteName>
   return { dark: pick('dark'), light: pick('light') }
 }
@@ -233,7 +233,7 @@ function schemes(painted: typeof PAINTED): Record<'dark' | 'light', Record<Slot,
  *   color  : How a palette name is written, as its hex where the drawing stands
  *     alone and as the site's own palette property inside a page.
  */
-function tokens(scheme: keyof typeof PAINTS, color: (name: PaletteName) => string): string {
+function tokens(scheme: Scheme, color: (name: PaletteName) => string): string {
   return SLOTS.map(slot => `${property(slot)}: ${color(PAINTS[scheme][slot])};`).join(' ')
 }
 

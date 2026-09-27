@@ -269,6 +269,11 @@
       "dark": 30,
       "light": 40
     },
+    "sheer": {
+      "color": "raised",
+      "dark": 75,
+      "light": 75
+    },
     "shown": {
       "apricot": {
         "dark": "apricot",
@@ -319,6 +324,18 @@
       "ube": {
         "dark": "ube-lift",
         "light": "ube-ink"
+      }
+    },
+    "translucent": {
+      "rule": {
+        "color": "muted",
+        "dark": 30,
+        "light": 40
+      },
+      "sheer": {
+        "color": "raised",
+        "dark": 75,
+        "light": 75
       }
     }
   },
