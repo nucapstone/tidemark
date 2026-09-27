@@ -11,7 +11,12 @@ export type Core = Parameters<Parameters<MarkdownRenderer['core']['ruler']['afte
  */
 export type Piece = Core['tokens'][number]
 
-export const KEEP = null
+/**
+ * A character that makes a phrase part of a longer word, such as the hyphen of
+ * a compound.
+ */
+export const JOINER = String.raw`[\w-]`
+export const KEEP   = null
 
 function divide(
   run     : Piece,
@@ -65,7 +70,7 @@ export function bodyInlines(state: { tokens: Piece[] }, visit: (children: Piece[
  *   source: One phrase, or several joined by a pipe for the longest to win.
  */
 export function bounded(source: string): RegExp {
-  return new RegExp(String.raw`(?<![\w-])(${source})(?![\w-])`, 'gu')
+  return new RegExp(`(?<!${JOINER})(${source})(?!${JOINER})`, 'gu')
 }
 
 /**

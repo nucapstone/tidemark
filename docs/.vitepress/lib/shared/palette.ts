@@ -25,6 +25,7 @@ export const PALETTE = source.colors as Record<PaletteName, string>
 export const RAMPS   = source.ramps
 export const ROLES   = source.roles.pairs as Record<RoleName, Pair>
 const RULE           = source.roles.rule as Mix
+export const SHOWN   = source.roles.shown as Record<keyof typeof source.roles.shown, Pair>
 
 const property = (name: string): string => `--tm-${name}`
 
@@ -55,6 +56,6 @@ export function paletteCss(
 }
 
 /**
- * A palette color as the custom property the site declares for it.
+ * A palette color or a role as the custom property the site declares for it.
  */
-export const swatch = (name: PaletteName): string => `var(${property(name)})`
+export const swatch = (name: PaletteName | RoleName): string => `var(${property(name)})`

@@ -49,7 +49,7 @@ The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) sa
 
 ![A satellite above a stretch of water and a sensor on a dock, with the water’s height and the sensor’s reading stacked beside the dashed height the two of them add up to.](../figures/measurement_sum.svg)
 
-The drawing above stacks those two lengths against the height they add up to, marking the water’s height above the datum `h`, the gauge’s distance down to the surface `d`, and the sensor’s elevation `z`, so that `h` and `d` together give `z`. `mise figures` writes the drawing from the module that draws it.
+The drawing above stacks those two lengths against the height they add up to, marking the water’s height above the datum *h*, the gauge’s distance down to the surface *d*, and the sensor’s elevation *z*, so that *h* and *d* together give *z*. `mise figures` writes the drawing from the module that draws it.
 
 A single pass is noisy, and a pass that also crosses an [anchor](../sources/coverage.md#anchors-and-targets), a NOAA reference station or a USGS gauge whose elevation an agency has already established, shows how far that pass's own height is off. Whether enough passes, each checked against the anchors it crosses, settle on an answer inside the survey's five centimeters is the question *Tidemark* exists to test. The [front page](../index.md) sets out the question in brief, and the [Sources](../sources/index.md) section follows each input back to the service that publishes it.
 

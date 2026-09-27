@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { markdownRules } from '../../lib/markdown/rules.ts'
+import { lettered }      from '../../lib/shared/letters.ts'
 import { PLATE_MARK }    from '../../lib/shared/paint.ts'
 import * as markup       from '../common/markup.ts'
 import { markdownOf }    from '../common/pages.ts'
@@ -24,6 +25,12 @@ describe('the rules the site adds, against a page the site ships', () => {
       expect(markup.elementsIn(`<img src="${source}">`).filter(markup.figured)).toHaveLength(1)
     }
   )
+
+  it('sets each length the network page names beneath its drawing as that length’s letter', () => {
+    const set = rendered('background/network.md').filter(one => one.node.tag === 'var')
+    expect(new Set(set.map(one => markup.classesOf(one.node).join(' '))))
+      .toStrictEqual(new Set((['h', 'd', 'z'] as const).map(lettered)))
+  })
 
   // The committed file paints itself by the desktop's scheme rather than by the theme's class.
   it('leaves the drawing to the sheet the site serves rather than giving it rules of its own', () => {
