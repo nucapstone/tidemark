@@ -81,7 +81,8 @@ describe('the stylesheets the theme serves', () => {
 })
 
 describe('the sheer surface', () => {
-  const laid = sheet.readersOf(SHEETS, '--tm-sheer')
+  const laid    = sheet.readersOf(SHEETS, '--tm-sheer')
+  const grounds = sheet.fallbacksOf(SHEETS, '--tm-sheer')
 
   it.each(Object.keys(WIDGETS))('lays the sheer surface under %s', widget => {
     expect(laid).toContain(widget)
@@ -90,13 +91,13 @@ describe('the sheer surface', () => {
   it.each(Object.entries(WIDGETS))(
     'falls back under %s on the opaque ground it carried before',
     (widget, ground) => {
-      expect(sheet.fallbacksOf(SHEETS, '--tm-sheer')[widget]).toStrictEqual(ground)
+      // A later rule naming the widget replaces an earlier one, as the terminal's own rule does.
+      expect(Object.fromEntries(grounds)[widget]).toStrictEqual(ground)
     }
   )
 
   it('names one opaque ground wherever a rule reads the sheer surface', () => {
-    expect(Object.values(sheet.fallbacksOf(SHEETS, '--tm-sheer')).filter(ground => ground.length !== 1))
-      .toStrictEqual([])
+    expect(grounds.filter(([, ground]) => ground.length !== 1)).toStrictEqual([])
   })
 
   it('leaves the sheer surface unset where a reader asks for less transparency or more contrast', () => {
@@ -106,8 +107,9 @@ describe('the sheer surface', () => {
     })
   })
 
-  it.each(Object.keys(WIDGETS))('sets nothing under %s in the default theme’s faintest gray', widget => {
-    expect(sheet.readersOf(SHEETS, '--vp-c-text-3')).not.toContain(widget)
+  it('reads the default theme’s faintest gray only off the front page, in the cadence and graph', () => {
+    expect(sheet.readersOf(SHEETS, '--vp-c-text-3'))
+      .toStrictEqual(new Set(['tm-cadence-label', 'tm-caps', 'tm-dag-waterline', 'vp-doc']))
   })
 
   it.each([
@@ -136,13 +138,18 @@ describe('the classes a sheet reads', () => {
     expect(sheet.declaredFor('.tr-plate { width: 2% }', 'tr-plate').width?.percent).toBe(2)
   })
 
-  it('reads what each class a rule reading a property names falls back on, the later rule winning', () => {
+  it('reads what each reading of a property falls back on, beside each class its rule names', () => {
     expect(sheet.fallbacksOf('.a, .b { color: var(--x, var(--y)) } .a { background: var(--x) }', '--x'))
-      .toStrictEqual({ a: [], b: ['--y'] })
+      .toStrictEqual([['a', ['--y']], ['b', ['--y']], ['a', []]])
   })
 
   it('reads a property a query leaves unset beside the features it asks about, and no other value', () => {
     expect(sheet.unsetIn('@media (prefers-contrast: more) { :root { --x: initial; --y: red } }'))
       .toStrictEqual([{ names: ['--x'], queries: [['prefers-contrast: more']] }])
+  })
+
+  it('marks each feature a `not` negates, whether the `not` leads the query or wraps the feature', () => {
+    expect(sheet.unsetIn('@media not all and (hover: hover), (not (color)) { :root { --x: initial } }'))
+      .toStrictEqual([{ names: ['--x'], queries: [['not hover: hover'], ['not color']] }])
   })
 })

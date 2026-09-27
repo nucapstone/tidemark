@@ -60,7 +60,8 @@ function declaredBy(setting: Declaration): Declared {
 
 /**
  * Every feature a media condition asks about, beside the value it asks for
- * where it names one, however deep in `and`, `or`, and `not` it sits.
+ * where it names one, however deep in `and`, `or`, and `not` it sits, each one
+ * a `not` negates written after that `not`.
  */
 const featuresOf = (condition: MediaCondition | null | undefined): string[] => {
   if (condition?.type === 'feature') {
@@ -69,7 +70,7 @@ const featuresOf = (condition: MediaCondition | null | undefined): string[] => {
       ? `${String(feature.name)}: ${feature.value.value}`
       : String(feature.name)]
   }
-  if (condition?.type === 'not') return featuresOf(condition.value)
+  if (condition?.type === 'not') return featuresOf(condition.value).map(feature => `not ${feature}`)
   return condition?.type === 'operation' ? condition.conditions.flatMap(featuresOf) : []
 }
 
@@ -102,17 +103,21 @@ function parsed(css: string): { media: Queried[], style: Styled[] } {
   return found
 }
 
+/**
+ * Each query a media rule lists, apart from the rest, as the media type it
+ * narrows to and the features it asks about, each written after the `not`
+ * negating the whole query, so two queries a comma lists read apart from one
+ * query joining both.
+ */
+const queriesIn = (rule: Queried): string[][] => rule.query.mediaQueries.map(query => {
+  const asked = [...query.mediaType === 'all' ? [] : [query.mediaType], ...featuresOf(query.condition)]
+  return query.qualifier === 'not' ? asked.map(feature => `not ${feature}`) : asked
+})
+
 const readsOf = (tokens: TokenOrValue[]): string[] => varsIn(tokens).map(read => read.name.ident)
 
-/**
- * Each query a media rule lists, apart from the rest, as the features it asks
- * about, so two queries a comma lists read apart from one query joining both.
- */
-const queriesIn = (rule: Queried): string[][] =>
-  rule.query.mediaQueries.map(query => featuresOf(query.condition))
-
 const schemed = (rule: Queried): boolean =>
-  queriesIn(rule).flat().some(feature => feature.startsWith('prefers-color-scheme'))
+  queriesIn(rule).flat().some(feature => feature.includes('prefers-color-scheme'))
 
 /**
  * Every declaration one rule makes, the parser holding the `!important` ones
@@ -185,14 +190,15 @@ export const declaredFor = (css: string, ...names: string[]): Record<string, Dec
     .map(declared => [declared.name, declared]))
 
 /**
- * What each class a rule reading the custom property `name` names falls back
- * on, as the properties that fallback reads, where a later rule naming the
- * same class replaces an earlier one.
+ * What each reading of the custom property `name` falls back on, as the
+ * properties that fallback reads, beside each class its rule names, in the
+ * order the sheet sets them.
  */
-export const fallbacksOf = (css: string, name: string): Record<string, string[]> =>
-  Object.fromEntries(styled(css).flatMap(rule => varsIn(tokensIn(rule))
+export const fallbacksOf = (css: string, name: string): [string, string[]][] =>
+  styled(css).flatMap(rule => varsIn(tokensIn(rule))
     .filter(read => read.name.ident === name)
-    .flatMap(read => classesNamedBy(rule).map(named => [named, readsOf(read.fallback ?? [])]))))
+    .map(read => readsOf(read.fallback ?? []))
+    .flatMap(ground => classesNamedBy(rule).map((named): [string, string[]] => [named, ground])))
 
 /**
  * Every class named by the rules whose declarations read the custom property
