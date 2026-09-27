@@ -1,8 +1,8 @@
 import { type VNode, type VNodeArrayChildren, h } from 'vue'
 
-import { lettered }    from '../../lib/shared/letters.ts'
-import * as marks      from '../../lib/shared/marks.ts'
-import { type Length } from '../../lib/shared/paint.ts'
+import { LETTER_TAG, lettered } from '../../lib/shared/letters.ts'
+import * as marks               from '../../lib/shared/marks.ts'
+import { type Length }          from '../../lib/shared/paint.ts'
 
 interface Reading {
   mark    : marks.Swatch
@@ -74,7 +74,7 @@ export const keyRow = ({ drawn, letter, name, says }: Row): VNode => h('div', { 
  * row, the identity's terms, and the sentence beneath them all write.
  */
 export const spelled = (letter: Length, ...classes: string[]): VNode =>
-  h('var', { class: [...classes, lettered(letter)] }, letter)
+  h(LETTER_TAG, { class: [...classes, lettered(letter)] }, letter)
 
 /**
  * The strip's key, which writes out what every mark on the drawing records. All

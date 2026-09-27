@@ -2,6 +2,11 @@ import * as paint from './paint.ts'
 import { swatch } from './palette.ts'
 
 const LETTER = 'tm-length'
+/**
+ * The element a length's letter is set as, the one HTML keeps for a symbol
+ * standing for a quantity.
+ */
+export const LETTER_TAG = 'var'
 
 /**
  * The classes a length's letter carries wherever words set it rather than a

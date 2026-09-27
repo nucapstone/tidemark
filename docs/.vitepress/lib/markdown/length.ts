@@ -1,8 +1,8 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { lettered } from '../shared/letters.ts'
-import { isLength } from '../shared/paint.ts'
-import * as tokens  from './tokens.ts'
+import { LETTER_TAG, lettered } from '../shared/letters.ts'
+import { isLength }             from '../shared/paint.ts'
+import * as tokens              from './tokens.ts'
 
 const JOINING = new RegExp(tokens.JOINER, 'u')
 
@@ -34,7 +34,7 @@ export function lengthMark(md: MarkdownRenderer): void {
         if (open.type !== 'em_open' || close?.type !== 'em_close' || inWord(children, index)) continue
         if (letter?.type !== 'text' || !isLength(letter.content)) continue
         open.attrSet('class', lettered(letter.content))
-        for (const piece of [open, close]) piece.tag = 'var'
+        for (const piece of [open, close]) piece.tag = LETTER_TAG
       }
       return children
     })

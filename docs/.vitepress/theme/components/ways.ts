@@ -1,11 +1,9 @@
 import { type VNode, h } from 'vue'
 
-import * as marks  from '../../lib/shared/marks.ts'
-import { CADENCE } from '../../lib/shared/network-schemas.ts'
-import { tone }    from '../../lib/shared/paint.ts'
-import { spelled } from './strip-key.ts'
-
-type Letter = (typeof TERMS)[number]['letter']
+import * as marks            from '../../lib/shared/marks.ts'
+import { CADENCE }           from '../../lib/shared/network-schemas.ts'
+import { type Length, tone } from '../../lib/shared/paint.ts'
+import { spelled }           from './strip-key.ts'
 
 /**
  * How often the satellite comes back over the same stretch of coast, which the
@@ -62,7 +60,7 @@ export const sum = (): VNode => h('p', { 'aria-label': 'z equals h plus d', clas
   term('d')
 ])
 
-const term = (letter: Letter): VNode => h('i', { class: ['tm-sum-term', tone(letter)] }, letter)
+const term = (letter: Length): VNode => h('i', { class: ['tm-sum-term', tone(letter)] }, letter)
 
 /**
  * The survey's wait beside the satellite's repeat, from the day a gauge is
