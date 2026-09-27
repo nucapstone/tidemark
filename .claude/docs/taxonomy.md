@@ -21,7 +21,7 @@ A label is one sea-and-tide emoji, a one-word name, a hex distinct from every ex
 
 | **Thing** | **Rule** | **Example** |
 |---|---|---|
-| Subpackage | Named for the thing it reads or produces rather than for a step, where a stage that moves data between two subjects lives in the subpackage whose output it produces, and each subpackage lands with its first module, since nothing sits at the package root and no directory stays empty | `swot`, `gauges`, `geodesy`, `matchup`, `figures`, `identity`, `storage`, `pipeline`, `cli` |
+| Subpackage | Named for the thing it reads or produces rather than for a step, where a stage that moves data between two subjects lives in the subpackage whose output it produces, and each subpackage lands with its first module, since nothing sits at the package root and no directory stays empty | `swot`, `gauges`, `geodesy`, `matchup`, `figures`, `citations`, `identity`, `storage`, `pipeline`, `cli`, `docs`, `repo` |
 | Module | A noun for the role it plays inside its subpackage, so the same role name recurs across subpackages while no two classes share a name unless one is the plural of the other | `schemas.py`, `catalog.py`, `records.py`, `passes.py`, `datums.py` |
 | Record class | Named for the service it reads where two subpackages describe the same kind of thing, so a reader never confuses one source's view for another's | `CoopsStation`, `HohonuStation`, `ErddapDataset` |
 | Function | A verb phrase naming the operation on a named object, the verb literal rather than figurative per `.claude/docs/writing-style.md` | `load_station`, `find_passes`, `to_navd88`, `pair_passes` |

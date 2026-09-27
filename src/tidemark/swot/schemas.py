@@ -1,10 +1,8 @@
 """
-Holds the records a SWOT fetch reads and keeps, covering one pass as the
-NASA Earthdata listing describes it, the listing a search returns, the reach
-around the gauges a fetch keeps samples within, and the record of what a
-fetch keeps of each pass. `tidemark fetch swot`, which the `data:swot` task
-runs, lists the passes through `Listing`, fetches the ones not yet present
-through `Subset`, and writes the table of their samples beside them.
+Holds `Granule`, `Listing`, `Reach`, `Subset`, and `Tally`, the records a
+SWOT fetch reads and keeps. `tidemark fetch swot`, which the `data:swot`
+task runs, lists the passes through `Listing`, fetches the ones not yet
+present through `Subset`, and writes the table of their samples beside them.
 """
 
 from collections.abc    import Iterator, Sequence
@@ -220,11 +218,10 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         JPL's `SWOT Science Data Products User Handbook`, JPL D-109532,
         spells a CRID as a major version in its third character, the `G`
         of reprocessing or the `I` of forward processing in its second,
-        and a minor version in its fourth, and it gives the file with the
-        highest product counter as the one to use. The release note for
-        Version D gives the reprocessed file as the one to use wherever a
-        forward one sits beside it, and a Version D file wherever a Version
-        C one does. The order therefore reads the major version first, then
+        and a minor version in its fourth, and gives the highest product
+        counter as the file to use. The release note for Version D prefers
+        a reprocessed file over a forward one and a Version D file over
+        a Version C one, so the order reads the major version, then
         reprocessing, then the minor version, and then the counter.
         """
         return (self.crid[2], self.crid[1] == "G", self.crid[3], self.counter)
@@ -277,17 +274,12 @@ class Reach(Request):
     them within, which decide the box a search sends, the lines a fetch
     keeps of each pass, and the samples the table reads off those lines.
 
-    A record of a fetch dumps the box and the distance rather than every
-    gauge's position, so a gauge the catalog gains no further north, south,
-    east, or west than the gauges it already holds leaves that record as it
-    was, whereas one past them widens the box and changes it.
-
-    Every distance is the great-circle distance on a sphere of the Earth's
-    mean radius, 6,371,008.8 meters, which the Geodetic Reference System
-    1980 gives as its mean radius R1. Over the tens of kilometers a reach
-    spans, that distance stays within half a percent of the distance along
-    the WGS 84 ellipsoid, which is close enough to choose the samples near
-    a gauge.
+    A record of a fetch dumps the box and the distance rather than each
+    gauge's position, so a gauge the catalog gains inside the box leaves
+    that record as it was. Every distance is the great-circle distance
+    on a sphere of 6,371,008.8 meters, the mean radius R1 of the Geodetic
+    Reference System 1980, which stays within half a percent of the WGS 84
+    ellipsoid over the tens of kilometers a reach spans.
     """
 
     RADIUS: ClassVar[float] = 6_371_008.8
@@ -421,17 +413,13 @@ class Reach(Request):
 class Subset(Request):
     """
     The record of what a SWOT fetch keeps, written as the `manifest.json` of
-    the directory it fills, which holds one file per pass beside the table
-    of their samples.
+    the directory it fills beside one part per pass and the table of their
+    samples.
 
-    Each file holds every variable of one pass on the lines of its two
-    swaths that cross the box around the gauges, cut from the whole pass
-    the fetch downloads from PO.DAAC's archive. The box and the distance are
-    part of the record, so a gauge the catalog gains no further out than the
-    gauges it already holds leaves every file in place, since the samples
-    within reach of it are already kept, whereas a gauge past them widens
-    the box and, like a reach of another distance, empties the directory, so
-    the next fetch downloads and cuts every pass again.
+    Each part holds every variable on the lines of a pass that cross the
+    box around the gauges, cut from the whole pass PO.DAAC's archive serves.
+    A reach of another distance, or a gauge past the box, empties the
+    directory, and the next fetch downloads and cuts every pass again.
     """
 
     reach: Reach
@@ -524,23 +512,19 @@ class Subset(Request):
         Writes the part of the whole pass at `whole` that lies within reach
         of a gauge beside it, and removes the whole pass.
 
-        The pass is read with its values as the product stores them, each
-        height still a whole number beside the scale and the fill value
-        that turn it into meters, so the part decodes to exactly the values
-        the whole pass holds. The part keeps every variable on each line of
-        the two swaths that crosses the box around the gauges, each numeric
-        variable compressed with deflate at level 4 and the byte shuffle,
-        which is the compression the product's own files carry. A pass with
-        no such line keeps none and is written all the same, so a later
-        fetch counts it as present rather than downloading it again.
+        The part keeps every variable, stored as the product stores it, on
+        each line of the two swaths that crosses the box around the gauges,
+        compressed as the product's own files are, with deflate at level 4
+        and the byte shuffle. A pass with no such line is written holding
+        none, so a later fetch counts it as present.
 
         Args:
             granule : The pass `whole` holds.
             whole   : The whole pass, as `whole` downloaded it.
 
         Returns:
-            The part, named for the pass's file after `part-`, in the
-            directory the whole pass sat in.
+            The part, named for the pass's file after `part-`, in the directory the
+            whole pass sat in.
         """
         part       = whole.with_name(f"part-{granule.name}")
         compressed = {"compression": "gzip", "compression_opts": 4, "shuffle": True}
@@ -576,23 +560,14 @@ class Subset(Request):
     ) -> Iterator[tuple[Granule, BaseException | None]]:
         """
         Fetches each of `granules`, downloading `threads` of them at once
-        into a `.partial` directory inside the fetch's own, cutting each
-        through `cut` on `cores` as its download lands, and moving each part
-        into place through `keep`.
+        into a `.partial` directory inside the fetch's own, cutting each on
+        `cores` as it lands, and moving each part into place through `keep`.
 
-        A download waits on the network rather than on the processor, so a
-        pool of threads runs the downloads. A cut runs on `cores`, which a
-        pool of processes serves, because h5py runs every call into the HDF5
-        library behind one lock held for the whole of a Python process, so
-        cuts on threads would run one at a time and hold up every download
-        beside them. The part moves into place here rather than in the
-        process that cut it, so no process but this one writes into the
-        fetch's directory.
-
+        Cuts run on processes, because h5py holds one lock per process
+        across every HDF5 call and would run cuts on threads one at a time.
         The `.partial` directory is emptied before the first download and
-        removed after the last, so the whole passes an interrupted fetch
-        left behind never outlast the next one. Stopping partway cancels
-        every pass not yet started, rather than waiting for all of them.
+        removed after the last, and stopping partway cancels every pass not
+        yet started.
 
         Args:
             cores    : The pool the cuts run on.
@@ -600,9 +575,8 @@ class Subset(Request):
             threads  : How many passes download at once.
 
         Yields:
-            Each pass once its part sits in the fetch's directory, beside
-            `None`, or once its download or its cut fails, beside the error
-            that stopped it.
+            Each pass once its part sits in the fetch's directory, beside `None`, or
+            once its download or its cut fails, beside the error that stopped it.
         """
         scratch = self.directory / ".partial"
         rmtree(scratch, ignore_errors=True)
@@ -702,25 +676,18 @@ class Subset(Request):
         names what it holds.
 
         The part is read through `h5netcdf` and decoded through
-        `xarray.decode_cf`, which turns each stored whole number into
-        meters or degrees and each time into an instant exactly as
-        `xarray.open_dataset` would, while reading only the variables the
-        table holds rather than preparing every variable the part keeps.
-
-        Each line the part keeps holds every sample across the swath, so the
-        samples on it beyond reach are left out here, as are the positions
-        the product filled with nothing and the lines it filled with
-        nothing, which carry neither an instant nor a height. The product
-        writes longitude from 0 to 360 degrees, which is read as -180 to 180
-        so it compares against a gauge's.
+        `xarray.decode_cf`, taking only the variables the table holds.
+        Samples beyond reach, positions the product filled with nothing, and
+        lines carrying no instant are left out, and longitude is read from 0
+        to 360 degrees as -180 to 180.
 
         Args:
             path: A part `cut` wrote.
 
         Returns:
-            The samples in the columns `SampleSchema` declares, beside the
-            pass's cycle, pass, and CRID and the ellipsoid its heights are
-            measured above, each read from the file's own global attributes.
+            The samples in the columns `SampleSchema` declares, beside the pass's cycle,
+            pass, and CRID and the ellipsoid its heights are measured above, each read
+            from the file's own global attributes.
         """
         names = [*SampleSchema.held(Held.COORDINATE), *SampleSchema.held(Held.VARIABLE)]
 

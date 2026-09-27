@@ -1,20 +1,13 @@
 """
-Declares the station catalog as the first steps of the analysis graph, which
-`tidemark run` computes. The catalog itself is one step, the whole table is
-a second, and the two kinds of gauge the comparison treats differently are a
-step each, so a later stage names the subset it reads rather than filtering
-the table again. Each subset comes from the `Catalog` property that already
-defines it, and `docs/pages/sources/coverage.md` explains what separates the
-two kinds.
-
-Each subset step carries the one `checked` decorator this module declares,
-which holds the returned table to `StationSchema`, so a frame a later change
-breaks fails at the step that produced it rather than three steps later.
-
-Each subset step sets its caching to `RECOMPUTE`, because Hamilton takes a
-step's fingerprint from that step's own source alone, and each of these is a
-single call into `Catalog`. Without it, an edit to the property a step reads
-would leave that step serving the result it kept before the edit.
+Declares the station catalog as the first steps of the analysis graph,
+which `tidemark run` computes. One step reads the catalog, a second returns
+the whole table, and one step returns each subset of gauges the comparison
+treats differently, which `docs/pages/sources/coverage.md` tells apart. Each
+table step carries `checked`, which holds its table to `StationSchema`, so
+a frame a later change breaks fails at the step that produced it. Every step
+sets its caching to `RECOMPUTE`, because Hamilton takes a step's fingerprint
+from that step's own source alone, which misses an edit to the `Catalog`
+code the step calls.
 """
 
 from hamilton.function_modifiers import cache
@@ -29,14 +22,11 @@ checked = checking(StationSchema)
 @cache(behavior="recompute")
 def catalog() -> Catalog:
     """
-    Returns the station catalog the package ships, read from
-    `stations.parquet`.
+    Reads the station catalog the package ships from `stations.parquet`.
 
     This step sets its caching to `RECOMPUTE`, so it reads the file on every
-    run and an edit to the table reaches the results, which a kept result
-    would hide because Hamilton takes no fingerprint of a file it did not
-    write. Hamilton still fingerprints what this step returns, so the steps
-    below read their kept results whenever the table is unchanged.
+    run. Hamilton takes no fingerprint of a file it did not write, so a kept
+    result would otherwise hide an edit to the table.
     """
     return Catalog.shipped()
 
@@ -45,10 +35,10 @@ def catalog() -> Catalog:
 @checked
 def anchors(catalog: Catalog) -> StationFrame:
     """
-    Returns the gauges whose vertical reference an agency has already
-    established, meaning the NOAA reference stations and the USGS gauges,
-    which the comparison holds rather than estimates. `Catalog.reference`
-    defines them.
+    Narrows the catalog to the gauges whose vertical reference an agency
+    has already established, meaning the NOAA reference stations and
+    the USGS gauges, which the comparison holds rather than estimates.
+    `Catalog.reference` defines them.
 
     Args:
         catalog: The station catalog the package ships.
@@ -60,8 +50,8 @@ def anchors(catalog: Catalog) -> StationFrame:
 @checked
 def stations(catalog: Catalog) -> StationFrame:
     """
-    Returns every gauge the catalog covers, which is the table the two
-    subsets below are drawn from.
+    Gathers every gauge the catalog covers, which is the table the subsets
+    below are drawn from.
 
     The frame arrives already validated, coerced, and filled by the
     `Catalog` that holds it, and the check here states the same contract at
@@ -80,9 +70,10 @@ def stations(catalog: Catalog) -> StationFrame:
 @checked
 def targets(catalog: Catalog) -> StationFrame:
     """
-    Returns the low-cost gauges whose sensor elevation this project exists
-    to estimate without a survey, some of which already have a GNSS survey
-    to judge an estimate against. `Catalog.low_cost` defines them.
+    Narrows the catalog to the low-cost gauges whose sensor elevation this
+    project exists to estimate without a survey, some of which already have
+    a GNSS survey to judge an estimate against. `Catalog.low_cost` defines
+    them.
 
     Args:
         catalog: The station catalog the package ships.

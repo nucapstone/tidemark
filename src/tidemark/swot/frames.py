@@ -1,8 +1,9 @@
 """
-Describes the samples table `tidemark fetch swot` writes beside the passes
-it keeps, one row per SWOT sample within reach of a gauge, so every write of
-that table is checked against one declaration of its columns, the type each
-one holds, and where in a granule each one is read from.
+Declares `SampleSchema`, the samples table `tidemark fetch swot` writes
+beside the passes it keeps, one row per SWOT sample within reach of a gauge,
+so every write of that table is checked against one declaration of its
+columns, the type each one holds, and the place in a granule `Held` names
+for each.
 
 Every column keeps the name JPL's `SWOT Level 2 KaRIn Low Rate Sea Surface
 Height Product Description`, JPL D-56407, gives the variable or the global
@@ -72,20 +73,14 @@ def sourced(kind: Held, **given: Any) -> Any:
 class SampleSchema(DataFrameModel):
     """
     The samples table, one row per SWOT sample within reach of a gauge
-    across every pass a fetch kept, each row naming the pass it belongs to
-    and the instant it was measured at.
+    across every pass a fetch kept, each row naming its pass and the instant
+    it was measured at.
 
-    Every field names in its metadata where a granule holds its value, which
-    is a product variable, a coordinate, or a global attribute, and the
-    variables are the ones the table reads out of each part a fetch keeps. A
-    field carrying `band` holds the quality band of the flag it names rather
-    than a value read from the granule.
-
-    Each flag the product declares through `flag_values` is held as the
-    name its `flag_meanings` gives that value. Each quality flag is a bit
-    mask whose `flag_meanings` name the causes behind a quality rather than
-    the quality itself, so it is held as its integer beside the band that
-    integer falls in.
+    Each field's metadata names where a granule holds its value, and a field
+    carrying `band` holds the quality band of the flag it names. A flag is
+    held as the name its `flag_meanings` gives its value, whereas a quality
+    flag, a bit mask naming the causes behind a quality, is held as its
+    integer beside its band.
     """
 
     ancillary_surface_classification_flag: str = measured(

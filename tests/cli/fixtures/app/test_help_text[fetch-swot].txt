@@ -1,26 +1,23 @@
 Usage: tidemark fetch swot [OPTIONS]
 
-Fetches every SWOT pass that comes within reach of a gauge, meaning within the  
-distance the reach-m setting names, from the first pass the collection holds to 
-the newest, keeping every variable on the part of each pass within reach, and   
-writes one table of their samples beside them.                                  
+Fetches every SWOT pass within reach of a gauge in the station catalog, from the
+first pass the collection holds to the newest, keeping every variable on the    
+part of each pass within reach and writing one table of their samples beside    
+them.                                                                           
 
-Lists the passes through NASA Earthdata, and downloads each pass data/swot/ does
-not hold yet from PO.DAAC's archive, several at once, cutting each on one of the
-machine's processor cores as it lands and logging in with the login tidemark    
-login saved. Where none is saved, it opens the same prompt tidemark login opens.
-The collection, the file each pass is read from, and the reach are the ones the 
-settings name, and the gauges are every gauge in the station catalog.           
+Downloads each pass data/swot/ does not hold yet from PO.DAAC's archive, several
+at once, with the login tidemark login saved, or opens that command's prompt    
+where none is saved. The collection, the file each pass is read from, and the   
+reach are the ones the settings name.                                           
 
-Prints how many passes it listed, downloaded, and kept from an earlier fetch,   
-beside how many samples it wrote and where, and exits 1 when:                   
+Prints how many passes it listed, downloaded, and kept, and how many samples it 
+wrote and where, and exits 1 when:                                              
 
  • Earthdata lists no pass over the box around every gauge's reach              
  • A pass has to be downloaded, no login is saved, and no terminal is attached  
    to type one at                                                               
  • Earthdata rejects the saved or the typed login                               
- • A pass fails to download, after the table is written from the rest, so the   
-   next fetch downloads only the passes that failed
+ • A pass fails to download, after the table is written from the rest
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --threads  How many passes download at once. [default: 24]                   │

@@ -64,7 +64,7 @@ def flagged(test: str) -> Any:
 
 def optional(**given: Any) -> Any:
     """
-    Returns a column that stays empty until something fills it, coerced to
+    Declares a column that stays empty until something fills it, coerced to
     its own type, with `given` naming the rest of what the column declares.
     """
     return Field(coerce=True, default=None, nullable=True, **given)
@@ -308,7 +308,7 @@ class StationSchema(DataFrameModel):
     @classmethod
     def columns(cls) -> list[str]:
         """
-        Returns the columns `stations.parquet` writes, the `station` key
+        Lists the columns `stations.parquet` holds, the `station` key
         leading the columns it keys and the rest in the order the schema
         declares them.
         """

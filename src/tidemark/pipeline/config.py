@@ -1,18 +1,11 @@
 """
-Defines `PipelineConfig`, which holds every setting the analysis reads as
-a field with a default, a note on where that default comes from, and the
-bound or the closed set of values it accepts. Every analysis step that lists
-`config` among its arguments receives the same `PipelineConfig`.
-
-`tidemark run` takes the settings as an argument, which cyclopts renders as
-one command-line flag per field, reading each field's constraints and its
-description to check a typed value and to write its help. A setting is also
-read from a `[tool.tidemark]` table in the repository's `pyproject.toml`
-where that table sets it, and keeps its own default otherwise.
-
-`Span` holds the first and the last day a fetch covers, and names the
-directory that fetch caches into. A field typed `Days` holds a span and
-refuses one that ends before it starts.
+Defines `PipelineConfig`, which holds every setting the analysis and the
+SWOT fetch read as a field with a default, a note on where that default
+comes from, and the values it accepts. `tidemark run` renders each field
+as a command-line flag, and a `[tool.tidemark]` table in the repository's
+`pyproject.toml` sets a field for every run. `Span` holds the first and the
+last day a fetch covers, and a field typed `Days` refuses a span that ends
+before it starts.
 """
 
 from datetime          import UTC, date, datetime, time, timedelta
@@ -39,13 +32,10 @@ class Quality(StrEnum):
     the integer of the sample's quality flag, whose bits name what lowered
     the quality rather than the quality itself.
 
-    JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, states
-    in Good, Suspect, Degraded, and Bad Quality that the quality flags
-    on a KaRIn low rate product indicate good, suspect, degraded, and bad
-    measurements, and that a good value is the one a reader would normally
-    use. The Level 2 low rate sea surface height product this analysis reads
-    is a KaRIn low rate product, so these four are the whole set of bands a
-    sample's flag falls in.
+    JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, names
+    good, suspect, degraded, and bad as the bands the quality flags of a
+    KaRIn low rate product mark, and a good value as the one a reader would
+    normally use.
     """
 
     BAD      = auto()
@@ -71,8 +61,8 @@ class Quality(StrEnum):
 
 def to_kebab(field: str) -> str:
     """
-    Returns `field` with each underscore replaced by a hyphen, which is how
-    every key in the `[tool.tidemark]` table is spelled.
+    Replaces each underscore in `field` with a hyphen, which is how every
+    key in the `[tool.tidemark]` table is spelled.
     """
     return field.replace("_", "-")
 
@@ -296,9 +286,9 @@ class PipelineConfig(
         **_
     ) -> tuple[PydanticBaseSettingsSource, ...]:
         """
-        Returns the places a setting is read from, the command line first
-        and `pyproject.toml` second, leaving out the environment variables
-        and `.env` file that pydantic-settings reads by default.
+        Orders the places a setting is read from, the command line first and
+        `pyproject.toml` second, leaving out the environment variables and
+        `.env` file that pydantic-settings reads by default.
 
         The `pyproject.toml` this reads is the one in the clone the package
         was installed from, which `Store.repository` resolves through the

@@ -38,7 +38,7 @@ def test_drawn_draws_under_the_theme_and_saves_once_the_block_ends(figures: Path
     yet written while the block runs, and is written to its name under the
     figures directory once the block ends.
     """
-    chart = Chart("chart.png")
+    chart = Chart(name="chart.png")
     with chart.drawn() as (_, axes):
         (line,) = axes.plot([0, 1])
         written = chart.path.exists()
@@ -52,7 +52,7 @@ def test_drawn_lays_out_the_grid_it_is_given(figures: Path):
     Asserts `drawn` hands the grid it is given to `Figure.subplots`, so a
     two by two chart yields its four axes.
     """
-    with Chart("grid.png").drawn(ncols=2, nrows=2) as (_, axes):
+    with Chart(name="grid.png").drawn(ncols=2, nrows=2) as (_, axes):
         shape = axes.shape
 
     assert shape == (2, 2)
@@ -63,7 +63,7 @@ def test_drawn_writes_nothing_when_the_drawing_fails(figures: Path):
     Asserts an error inside the block leaves no file behind, so a chart
     drawn halfway is never written.
     """
-    with raises(ValueError), Chart("chart.png").drawn():
+    with raises(ValueError), Chart(name="chart.png").drawn():
         raise ValueError("the drawing failed")
 
     assert not (figures / "chart.png").exists()
@@ -76,7 +76,7 @@ def test_label_sets_every_tick_value_in_the_numeral_face(axes: Axes):
     """
     axes.plot([0, 1], label="Portland")
     axes.legend()
-    Chart("chart.png").label(axes, title="Water Level at Portland")
+    Chart(name="chart.png").label(axes, title="Water Level at Portland")
     axes.set_xticks([0, 0.25, 0.5, 0.75, 1])
     ticks = [*axes.get_xticklabels(), *axes.get_yticklabels()]
 
@@ -91,7 +91,11 @@ def test_label_sets_the_title_in_young_serif_and_keeps_the_labels(axes: Axes):
     the axis labels in Literata, the theme's text face.
     """
     axes.set_xlabel("residual_m")
-    Chart("chart.png").label(axes, title="How the Residuals Spread", ylabel="Passes")
+    Chart(name="chart.png").label(
+        axes,
+        title  = "How the Residuals Spread",
+        ylabel = "Passes"
+    )
     texts = [axes.title, axes.xaxis.label, axes.yaxis.label]
 
     assert [text.get_text() for text in texts] == [
@@ -121,7 +125,7 @@ def test_save_writes_the_chart_under_the_figures_directory(
     Asserts `save` writes the chart to `name` under the figures directory,
     in the format the name's suffix gives.
     """
-    Chart(name).save(axes.get_figure())
+    Chart(name=name).save(axes.get_figure())
 
     assert (figures / name).read_bytes().startswith(head)
 
@@ -135,7 +139,7 @@ def test_save_closes_a_figure_pyplot_holds():
     """
     switch_backend("agg")
     held = figure()
-    Chart("chart.png").save(held)
+    Chart(name="chart.png").save(held)
 
     assert not fignum_exists(held.number)
 
@@ -146,7 +150,7 @@ def test_themed_holds_the_theme_only_inside_its_block():
     restores whatever stood before it once the block ends.
     """
     before = rcParams["lines.linewidth"]
-    with Chart("grid.png").themed():
+    with Chart(name="grid.png").themed():
         assert rcParams["lines.linewidth"] == 2.5 != before
 
     assert rcParams["lines.linewidth"] == before

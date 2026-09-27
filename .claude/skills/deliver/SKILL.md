@@ -10,7 +10,7 @@ Paths for this issue:
 
 - Worktree, found with `git -C ~/Documents/Projects/tidemark/.bare worktree list` (*look for the branch matching `$ARGUMENTS/<slug>`*)
 - Issue spec, read off GitHub with `gh issue view $ARGUMENTS --repo nucapstone/tidemark --json title,body,labels,milestone`
-- PR body, drafted in this conversation and published from a scratch file outside the worktree that is deleted the moment `gh` returns
+- PR body, drafted in this conversation and published from a scratch file under `/tmp`, renamed to end in `.junk` once `gh` returns
 
 GitHub holds every published asset, so the spec is read back with `gh` rather than from a local copy, and the PR body reaches GitHub through `gh pr create --body-file` from a scratch file under `/tmp`, because a body inlined in a HEREDOC embeds `###` section anchors after newlines, which `CLAUDE.md` → Hard Rules forbids in any tool parameter. The retrieval recipes live at `.claude/docs/gh-retrieval.md`. All git commands run inside the issue's worktree.
 
@@ -85,7 +85,7 @@ The one note that reliably earns its place here is a data-access constraint the 
 
 ## Step 5: Draft the PR
 
-Draft the PR body in this conversation following the template at `.claude/docs/pr-template.md` and the content rules at `.claude/docs/spec-writing.md`. The body is exactly what the scratch file behind `gh pr create --body-file` carries, so it opens on its first section while the title and labels travel as their own flags:
+Draft the PR body in this conversation following the template at `.claude/docs/pr-template.md` and the content rules at `.claude/docs/spec-writing.md`. The body is exactly what the scratch file behind `gh pr create --body-file` carries, so it opens on its first section while the title and labels are passed as their own flags:
 
 - Title mirrors the filed issue's title verbatim behind an `[N]` prefix. No 🌊 in the title, because the wave lives in the body's Quick Summary anchor instead
 - Labels mirror the filed issue's labels unless scope has genuinely changed, passing as one `--label` flag apiece
@@ -127,10 +127,10 @@ When the implementation introduced code that is genuinely hard to test (*a netwo
 
 Before presenting the draft to the user, lint the PR body mechanically, then run the git-tracked cross-check for any path the lint cannot reach. Presume the draft carries one violation the lint will catch and one it cannot, so the cross-check runs even when the lint prints `clean`.
 
-1. Write the body to a scratch file outside the worktree with the section anchors composed from a variable, per the recipe at `.claude/docs/git-workflow.md` → Opening the PR, then run the lint on that file, which checks what `.claude/docs/pr-template.md` → The Lint describes. A clean draft prints `clean` and exits zero, while every finding prints `<path>:line: kind -> snippet` and exits nonzero, so fix each one in the file before continuing:
+1. Write the body to a scratch file outside the worktree with the section anchors composed from a variable, per the recipe at `.claude/docs/git-workflow.md` → Opening the PR. Then run the lint on that file, which checks what `.claude/docs/pr-template.md` → The Lint describes. The lint prints `clean` and exits zero on a clean draft, and otherwise prints one `<path>:line: kind (token) -> snippet` line per finding and exits nonzero, so fix each one in the file before continuing:
 
 ```bash
-DRAFT=$(mktemp /tmp/tidemark-pr-body.XXXXXX)
+DRAFT=$(mktemp /tmp/tidemark-$ARGUMENTS-pr-body.XXXXXX)
 mise run drafts:lint "$DRAFT"
 ```
 
@@ -148,7 +148,7 @@ The lint already covers the unambiguous parent-level offenders (*`docs/unfiled/`
 
 ## Step 7: Present the Publish Recipe
 
-Present the draft and the recipe together in one pass, the body rendered once as the exact Markdown the scratch file holds and the three commands beneath it, because the `--body-file` call carries only the path, so the rendered body is what the user reviews and the recipe is what publishes it. The recipe follows `.claude/docs/git-workflow.md` → Opening the PR. Both `git push` and `gh pr create` are GitHub-mutating, so neither runs without explicit approval per `CLAUDE.md` → Agent Authorization.
+Present the draft and the recipe together in one pass, the body rendered once as the exact Markdown the scratch file holds and the recipe's commands beneath it. The `--body-file` call carries only the path, so the rendered body is what the user reviews and the recipe is what publishes it. The recipe follows `.claude/docs/git-workflow.md` → Opening the PR. Both `git push` and `gh pr create` are GitHub-mutating, so neither runs without explicit approval per `CLAUDE.md` → Agent Authorization.
 
 Lead with what the recipe itself does not carry:
 
@@ -171,18 +171,18 @@ gh pr create --repo nucapstone/tidemark --base main \
   --assignee <login> \
   --body-file "$DRAFT"
 
-rm -f "$DRAFT"
+mv "$DRAFT" "$DRAFT.junk"
 ```
 
 ```bash
 gh api repos/nucapstone/tidemark/issues/<PR_NUMBER> -X PATCH -F milestone=<MILESTONE_NUMBER>
 ```
 
-The title is single-quoted, because it backticks its code tokens and a double-quoted shell string would read those backticks as command substitution and strip the token silently. The body travels as the scratch file rather than inline, and `rm -f "$DRAFT"` runs the moment `gh` returns so the filed PR is the only copy. Multi-label PRs repeat `--label` per label, and the assignee is whichever teammate the issue carries.
+The title is single-quoted, because it backticks its code tokens and a double-quoted shell string would read those backticks as command substitution and strip the token silently. The body is passed as the scratch file rather than inline. `mv "$DRAFT" "$DRAFT.junk"` runs the moment `gh` returns, so the sweep removes the file once the turn ends and the filed PR is the only copy. Multi-label PRs repeat `--label` per label, and the assignee is whichever teammate the issue carries.
 
 The `gh pr create` call never takes the milestone flag, because a milestone closes as soon as its weekly release ships, so by delivery time the one the issue carries can already be closed, and `--milestone` resolves only open ones and fails with `could not add to milestone '<version>': '<version>' not found`. Drop the flag, then PATCH the milestone on by number using the PR number the create call returned. Resolve that number with `gh api 'repos/nucapstone/tidemark/milestones?state=all' --jq '.[] | "\(.number): \(.title)"'`, since `state=all` is what surfaces a closed milestone at all. Never reopen a shipped milestone or mint a successor to work around this.
 
-Then raise the approval modal per `/build` → The Approval Modal, leading with **Push and open the PR** and carrying **Stop here**. On **Push and open the PR**, run the three commands sequentially, then verify with `gh pr view <N> --json milestone,labels,assignees`, surface the returned PR URL, and re-run Step 3's clone against the pushed branch so the reproducibility claim rests on what GitHub holds. Once that clone reproduces, remove it and every other scratch directory this delivery made with `rm -rf`, keeping only a path an open review cites, before stopping at the open PR, per `.claude/docs/git-workflow.md` → Clearing Scratch. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
+Then raise the approval modal per `/build` → The Approval Modal, leading with **Push and open the PR** and carrying **Stop here**. On **Push and open the PR**, run the recipe's commands in order, then verify with `gh pr view <N> --json milestone,labels,assignees`, report the returned PR URL, and re-run Step 3's clone against the pushed branch so the reproducibility claim rests on what GitHub holds. Once that clone reproduces, rename it and every other scratch directory this delivery made with `mv "$S" "$S.junk"`, keeping only a path an open review cites, before stopping at the open PR, per `.claude/docs/git-workflow.md` → Clearing Scratch. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
 
 ## Step 8: Post-Merge Cleanup
 

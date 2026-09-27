@@ -14,7 +14,7 @@ from tidemark.pipeline.graph import checking
 @h_pydantic.check_output(importance="fail")
 def miscounted() -> Coverage:
     """
-    Returns a record whose granule count falls below the bound the model
+    Builds a record whose granule count falls below the bound the model
     declares.
     """
     # The record is returned as a mapping because building a `Coverage` would
@@ -25,7 +25,7 @@ def miscounted() -> Coverage:
 @checking(SampleSchema)
 def strays() -> DataFrame:
     """
-    Returns a table whose height lies outside the range the schema allows.
+    Builds a table whose height lies outside the range the schema allows.
     """
     return DataFrame({"height_m": [99.0], "station": ["out-of-range"]})
 
@@ -33,7 +33,7 @@ def strays() -> DataFrame:
 @checking(SampleSchema)
 def unmatched() -> DataFrame:
     """
-    Returns a table with no rows, which is what a search matching nothing
+    Builds a table with no rows, which is what a search matching nothing
     produces and what the schema's frame-level rule refuses.
     """
     return DataFrame(schema={"height_m": Float64, "station": String})

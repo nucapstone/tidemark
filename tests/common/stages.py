@@ -21,6 +21,8 @@ from tidemark.storage.cache   import Source, Store
 # The height a sample may carry in meters, wide enough to hold every tide the
 # Gulf of Maine runs and narrow enough that a datum error falls outside it.
 HEIGHT = (-10.0, 10.0)
+# The module name a test passes to `Graph.over` to import these steps from.
+STAGES = __name__
 
 
 class Coverage(BaseModel, extra="forbid", use_attribute_docstrings=True):
@@ -89,15 +91,15 @@ class SampleSchema(StageSchema):
 @cache(behavior="disable")
 def granules(config: PipelineConfig) -> list[str]:
     """
-    Returns one granule name per pass, standing in for a fetch whose files
-    sit under `data/`.
+    Lists one granule name per pass, standing in for a fetch whose files sit
+    under `data/`.
     """
     return [f"{config.collection_short_name}_{index:03d}" for index in range(2)]
 
 
 def collected(config: PipelineConfig, granules: list[str]) -> list[str]:
     """
-    Returns each granule under its collection, standing in for a step that
+    Prefixes each granule with its collection, standing in for a step that
     reads a setting beside an earlier step's result.
     """
     return [f"{config.collection_short_name}/{granule}" for granule in granules]
@@ -108,7 +110,7 @@ def collected(config: PipelineConfig, granules: list[str]) -> list[str]:
 @h_pydantic.check_output(importance="fail")
 def coverage(collected: list[str], config: PipelineConfig) -> Coverage:
     """
-    Returns what the run covered, standing in for a step whose result is a
+    Captures what the run covered, standing in for a step whose result is a
     record rather than a table.
     """
     return Coverage(collection=config.collection_short_name, granules=len(collected))
@@ -116,7 +118,7 @@ def coverage(collected: list[str], config: PipelineConfig) -> Coverage:
 
 def samples_path(config: PipelineConfig) -> str:
     """
-    Returns the path the samples table is saved to, creating its
+    Supplies the path the samples table is saved to, creating its
     collection's directory under `data/` if that directory does not exist
     yet.
     """
@@ -135,7 +137,7 @@ def samples_path(config: PipelineConfig) -> str:
 @checking(SampleSchema)
 def samples(granules: list[str]) -> DataFrame:
     """
-    Returns one row per granule, standing in for the table of SWOT samples
+    Builds one row per granule, standing in for the table of SWOT samples
     within reach of a gauge that each later analysis step filters.
     """
     return Frame(

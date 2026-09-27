@@ -1,26 +1,10 @@
 """
-Builds the stand-ins the SWOT tests read, meaning the search result
-`earthaccess` hands back for a granule, a whole pass written as NetCDF the
-way PO.DAAC's archive serves one, and a stand-in for `earthaccess.download`
-that writes such a pass for each address it is given, so a test exercises
-the real listing, cutting, and reading paths offline.
-
-Every pass is a grid of four lines by five pixels laid over the Bar Harbor
-gauge. The second and the third lines cross the gauge, and on each of them
-the first three pixels sit within 50 km of it, the fourth sits far to the
-east, and the fifth carries no position at all, as a pixel the product
-filled with nothing does. The first and the last lines sit far to the south.
-Its longitudes run from 0 to 360 degrees, and its positions and one of its
-heights are stored as whole numbers beside the scale and the fill value that
-turn them into degrees and meters, both as the product writes them.
-
-Each flag carries the codes and the names a real pass of the Version D
-Expert file declares through `flag_values` and `flag_meanings`. The quality
-flags hold each integer that bounds a quality band, laid out so the six
-samples within reach read good, suspect, suspect, degraded, degraded, and
-bad in the order the table holds them.
+Builds the stand-ins the SWOT tests read, meaning `result`, a granule as
+`earthaccess.search_data` returns it, `whole`, a pass written as NetCDF the
+way PO.DAAC's archive serves one, and `Archive` and `Search`, which stand
+in for `earthaccess.download` and `earthaccess.search_data`, so a test
+exercises the real listing, cutting, and reading paths offline.
 """
-
 from datetime import datetime, timedelta
 from numpy    import arange, array, nan
 from pathlib  import Path
@@ -245,14 +229,17 @@ def whole(
 ) -> Path:
     """
     Writes a whole pass to `path`, holding every variable `SampleSchema`
-    reads beside one it does not, and the global attributes it reads, with
-    every line moved 14 degrees south where `remote` is set, which leaves no
-    sample within reach of any gauge.
+    reads beside one it does not, with every line moved 14 degrees south
+    where `remote` is set.
 
-    Every height and correction holds its own pixel's position in the grid
-    as meters, so a test can tell which samples a read kept, and each flag
-    holds the code of its own line, so the second line reads the second name
-    a flag declares and the third line the third.
+    The pass is four lines by five pixels over the Bar Harbor gauge. On the
+    second and third lines the first three pixels sit within 50 km of it,
+    the fourth sits far to the east, and the fifth has no position, whereas
+    the first and last lines sit far to the south. Positions and one height
+    are packed as whole numbers, longitudes run from 0 to 360, and the six
+    samples within reach read good, suspect, suspect, degraded, degraded,
+    and bad. Each height holds its pixel's index and each flag its line's
+    code, so a test can tell which samples a read kept.
 
     Returns:
         `path`, once the file is written.

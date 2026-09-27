@@ -1,0 +1,52 @@
+"""
+Pins the `tidemark cite` command, covering the definitions it prints for a
+pull request or an issue to take, what it prints for a key no entry holds,
+and how it refuses a call naming no key.
+"""
+
+from common.cli import invoke
+from pytest     import CaptureFixture
+
+from tidemark.citations.schemas import Bibliography
+
+
+def test_cite_names_each_key_no_entry_holds_and_prints_no_definition(
+    capsys: CaptureFixture
+):
+    """
+    Asserts that `tidemark cite` prints one line for each key naming no
+    entry and exits 1, printing no definition for the key among them that
+    does name one.
+    """
+    assert invoke("cite", "zhu2099", "lichtman2025", "abe2001").code == 1
+    assert capsys.readouterr().out == (
+        "zhu2099 names no entry in docs/references.bib\n"
+        "abe2001 names no entry in docs/references.bib\n"
+    )
+
+
+def test_cite_prints_each_definition_on_one_line_a_blank_line_apart(
+    capsys: CaptureFixture
+):
+    """
+    Asserts that `tidemark cite` prints the definition each key's entry
+    takes, in the order given and a blank line apart, each whole on one line
+    whatever the terminal's width, as the task writes it on a page.
+    """
+    studies = Bibliography.shipped().studies
+    assert invoke("cite", "watson2011", "lichtman2025").code == 0
+    assert capsys.readouterr().out == (
+        f"{studies['watson2011'].definition}\n\n{studies['lichtman2025'].definition}\n"
+    )
+
+
+def test_cite_refuses_a_call_naming_no_key():
+    """
+    Asserts that a call naming no key exits 1 with the error that the
+    command requires an argument, rather than printing an empty line and
+    exiting 0.
+    """
+    ran = invoke("cite")
+
+    assert ran.code == 1
+    assert "requires an argument" in ran.errors

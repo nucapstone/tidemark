@@ -10,7 +10,7 @@ Every subcommand runs through `uv run`, which builds the environment from `uv.lo
 uv run tidemark catalog
 ```
 
-The subcommands that reach a service or clear what a fetch wrote also have a [`mise`](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them, whereas `tidemark cache` and `tidemark run` take no task and run through `uv run` as above.
+The subcommands that reach a service or clear what a fetch wrote also have a [`mise`](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them, whereas `tidemark cache`, `tidemark cite`, and `tidemark run` take no task and run through `uv run` as above.
 
 `--help` and `--version` describe the interface without running any of it.
 
@@ -38,6 +38,7 @@ Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surfac
 
 * [`cache`](#tidemark-cache): Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.
 * [`catalog`](#tidemark-catalog): Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
+* [`cite`](#tidemark-cite): Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
 * [`clean`](#tidemark-clean): Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
 * [`fetch`](#tidemark-fetch): Fetches each source's records into its directory under `data/`.
 * [`login`](#tidemark-login): Logs in to NASA Earthdata, or names the source that already supplies a login.
@@ -72,6 +73,21 @@ from the services, such as a gauge's sensor type.
 * `--check`: Reads the same services without writing the table, prints
     every station the live answer adds, drops, or changes, and
     exits 1 where anything differs. *[default: False]*
+
+#### `tidemark cite`
+
+```console
+tidemark cite KEYS...
+```
+
+Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
+
+Prints one line for each key no entry in the file holds, and exits 1
+without printing any definition, as it does when no key is named.
+
+**Arguments**:
+
+* `KEYS`: The key of each study to cite, such as `lichtman2025`. **[required]**
 
 #### `tidemark clean`
 
@@ -117,25 +133,21 @@ The first and the last day to fetch, both whole and in UTC.
 tidemark fetch swot [OPTIONS]
 ```
 
-Fetches every SWOT pass that comes within reach of a gauge, meaning within the distance the `reach-m` setting names, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach, and writes one table of their samples beside them.
+Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.
 
-Lists the passes through NASA Earthdata, and downloads each pass
-`data/swot/` does not hold yet from PO.DAAC's archive, several at once,
-cutting each on one of the machine's processor cores as it lands and
-logging in with the login `tidemark login` saved. Where none is saved,
-it opens the same prompt `tidemark login` opens. The collection, the
+Downloads each pass `data/swot/` does not hold yet from PO.DAAC's
+archive, several at once, with the login `tidemark login` saved, or
+opens that command's prompt where none is saved. The collection, the
 file each pass is read from, and the reach are the ones the settings
-name, and the gauges are every gauge in the station catalog.
+name.
 
-Prints how many passes it listed, downloaded, and kept from an earlier
-fetch, beside how many samples it wrote and where, and exits 1 when:
+Prints how many passes it listed, downloaded, and kept, and how many
+samples it wrote and where, and exits 1 when:
 
 - Earthdata lists no pass over the box around every gauge's reach
-- A pass has to be downloaded, no login is saved, and no terminal is
-  attached to type one at
+- A pass has to be downloaded, no login is saved, and no terminal is attached to type one at
 - Earthdata rejects the saved or the typed login
-- A pass fails to download, after the table is written from the rest,
-  so the next fetch downloads only the passes that failed
+- A pass fails to download, after the table is written from the rest
 
 **Parameters**:
 
@@ -314,6 +326,14 @@ uv run tidemark run targets --radius-m 50000
 
 ```bash
 uv run tidemark cache
+```
+
+### Printing a Citation
+
+`tidemark cite` prints the footnote definition of each study named by its key in `docs/references.bib`, for pasting beneath the text that cites it in an issue, a pull request, or a comment, whereas a page takes its definitions from `mise run docs:render`. Naming several keys prints one definition for each, with a blank line between them:
+
+```bash
+uv run tidemark cite lichtman2025 hay2025
 ```
 
 ### Removing Fetched Files

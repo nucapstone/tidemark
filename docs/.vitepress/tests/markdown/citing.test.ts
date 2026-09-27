@@ -41,7 +41,32 @@ describe('setting two citations side by side', () => {
 
   it('joins every back link after a study’s first to the one before it, so the arrows wrap together', () => {
     const html = md.render('One[^a], again[^a], and again[^a].\n\n[^a]: A.\n')
-    expect(html.match(/\u00A0<a href="#footnote-ref1:\d"/gu)).toHaveLength(2)
-    expect(html).toContain(' <a href="#footnote-ref1" class="footnote-backref">')
+    expect(html.match(/\u00A0<a href="#footnote-ref-a:\d"/gu)).toHaveLength(2)
+    expect(html).toContain(' <a href="#footnote-ref-a" class="footnote-backref">')
+  })
+})
+
+describe('naming the anchor a note takes', () => {
+  it('names the note, its mark, and its back link for the study’s key', () => {
+    const html = md.render('One[^lichtman2025].\n\n[^lichtman2025]: A.\n')
+    expect(html).toContain('<a href="#footnote-lichtman2025">')
+    expect(html).toContain('id="footnote-ref-lichtman2025"')
+    expect(html).toContain('<li id="footnote-lichtman2025" class="footnote-item">')
+    expect(html).toContain('<a href="#footnote-ref-lichtman2025" class="footnote-backref">')
+  })
+
+  it('keeps each anchor where a citation added above the note moves its number', () => {
+    const before = md.render('One[^b].\n\n[^b]: B.\n')
+    const after  = md.render('One[^a], two[^b].\n\n[^a]: A.\n[^b]: B.\n')
+    expect(before).toContain('<li id="footnote-b" class="footnote-item">')
+    expect(after).toContain('<li id="footnote-b" class="footnote-item">')
+  })
+
+  it('numbers an inline note, which carries no key to name it for', () => {
+    expect(md.render('One^[An aside.].\n')).toContain('<li id="footnote1" class="footnote-item">')
+  })
+
+  it('escapes a label that would otherwise end the attribute it names', () => {
+    expect(md.render('One[^a"b].\n\n[^a"b]: A.\n')).toContain('<li id="footnote-a&quot;b" class="footnote-item">')
   })
 })

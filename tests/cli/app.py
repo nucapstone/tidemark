@@ -19,6 +19,7 @@ from tidemark.cli import app
         (),
         ("cache", "--help"),
         ("catalog", "--help"),
+        ("cite", "--help"),
         ("fetch", "--help"),
         ("fetch", "gauges", "--help"),
         ("fetch", "swot", "--help"),
@@ -26,7 +27,7 @@ from tidemark.cli import app
         ("run", "--help")
     ],
     ids = [
-        "tidemark", "cache", "catalog", "fetch",
+        "tidemark", "cache", "catalog", "cite", "fetch",
         "fetch-gauges", "fetch-swot", "login", "run"
     ]
 )
