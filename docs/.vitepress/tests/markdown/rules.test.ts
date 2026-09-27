@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { markdownRules } from '../../lib/markdown/rules.ts'
 import { SWATCH_MARK }   from '../../lib/markdown/swatch.ts'
+import { lettered }      from '../../lib/shared/letters.ts'
 import { PLATE_MARK }    from '../../lib/shared/paint.ts'
 import * as markup       from '../common/markup.ts'
 import { markdownOf }    from '../common/pages.ts'
@@ -30,6 +31,12 @@ describe('the rules the site adds, against a page the site ships', () => {
     const page = site.render(markdownOf('reference/identity.md'), { relativePath: 'reference/identity.md' })
     expect(page.match(/<code>#[0-9a-f]{6}<\/code>/gu)).toBeNull()
     expect(page).toContain(`<code class="${SWATCH_MARK}"`)
+  })
+
+  it('sets each length the network page names beneath its drawing as that length’s letter', () => {
+    const set = rendered('background/network.md').filter(one => one.node.tag === 'var')
+    expect(new Set(set.map(one => markup.classesOf(one.node).join(' '))))
+      .toStrictEqual(new Set((['h', 'd', 'z'] as const).map(lettered)))
   })
 
   // The committed file paints itself by the desktop's scheme rather than by the theme's class.

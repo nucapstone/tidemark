@@ -197,15 +197,22 @@ def test_the_identity_roles_table_writes_each_role_under_each_scheme(
     """
     Asserts the roles table names each role that holds one color per scheme
     beside its meaning and its color under the light and the dark scheme,
-    with the rule written as the share of its color each scheme lays down.
+    with each translucent role written as the share of its color each scheme
+    lays down, a role it lays named by the color that role takes under each
+    scheme.
     """
-    rows = tabled(identity, "roles")
+    rows = {row.split(" | ")[0]: row for row in tabled(identity, "roles")}
 
-    assert [row for row in rows if row.startswith("| `link` |")] == [
+    assert rows["| `link`"] == (
         "| `link` | *A link at rest* | `toronto` `#5069ad` | "
         "`toronto-mid` `#7c91c4` |"
-    ]
-    assert rows[-2].endswith("| `muted` `#999999` at 40% | `muted` `#999999` at 30% |")
+    )
+    assert rows["| `rule`"].endswith(
+        "| `muted` `#999999` at 40% | `muted` `#999999` at 30% |"
+    )
+    assert rows["| `sheer`"].endswith(
+        "| `raised` `#f8f8f6` at 75% | `raised` `#232323` at 75% |"
+    )
     assert [row for row in rows if "celadon-shown" in row] == []
 
 

@@ -2,9 +2,20 @@
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
-import { CADENCE } from '../../lib/shared/network-schemas.ts'
-import * as ways   from '../../theme/components/ways.ts'
-import { test }    from '../common/mounting.ts'
+import { lettered } from '../../lib/shared/letters.ts'
+import { CADENCE }  from '../../lib/shared/network-schemas.ts'
+import * as ways    from '../../theme/components/ways.ts'
+import { test }     from '../common/mounting.ts'
+
+describe('the identity', () => {
+  const identity = mount({ render: ways.identity })
+
+  test.each(['z', 'h', 'd'] as const)('sets %s as a page sets it, in the terms and the sentence', letter => {
+    const set = identity.findAll('var').filter(one => one.text() === letter)
+    expect(set.map(one => one.classes().slice(-2).join(' ')))
+      .toStrictEqual([lettered(letter), lettered(letter)])
+  })
+})
 
 describe('the cadence under the survey', () => {
   const cadence = mount({ render: ways.cadence })

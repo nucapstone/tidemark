@@ -13,6 +13,7 @@
     "dark": "#1a1a1a",
     "dark-lift": "#232323",
     "dark-sink": "#0e0e0e",
+    "darkest-forest": "#233112",
     "eureka": "#e8c840",
     "grid": "#535353",
     "ground": "#f2f1ee",
@@ -101,6 +102,11 @@
     }
   },
   "labels": {
+    "darkest-forest": {
+      "hex": "#233112",
+      "name": null,
+      "purpose": "The forest night behind the sparkles, which appears on a label alone"
+    },
     "heath": {
       "hex": "#c08597",
       "name": null,
@@ -380,6 +386,11 @@
       "dark": 30,
       "light": 40
     },
+    "sheer": {
+      "color": "raised",
+      "dark": 75,
+      "light": 75
+    },
     "shown": {
       "apricot": {
         "dark": "apricot",
@@ -430,6 +441,18 @@
       "ube": {
         "dark": "ube-lift",
         "light": "ube-ink"
+      }
+    },
+    "translucent": {
+      "rule": {
+        "color": "muted",
+        "dark": 30,
+        "light": 40
+      },
+      "sheer": {
+        "color": "raised",
+        "dark": 75,
+        "light": 75
       }
     }
   },

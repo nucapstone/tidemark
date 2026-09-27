@@ -1,9 +1,10 @@
 import { useEventListener, useRafFn } from '@vueuse/core'
 
-import * as schemas from './schemas.ts'
-import * as svg     from './svg.ts'
+import * as frontSchemas from './front-schemas.ts'
+import type { Along }    from './schemas.ts'
+import * as svg          from './svg.ts'
 
-const along = ([first, each]: schemas.Along, index: number): number => first + each * index
+const along = ([first, each]: Along, index: number): number => first + each * index
 
 /**
  * The water surface at one point across the span, between the height of every
@@ -15,7 +16,7 @@ const along = ([first, each]: schemas.Along, index: number): number => first + e
  *   stretch  : How much longer this line's runs are than the shallowest line's.
  *   spec     : The contours the surface belongs to.
  */
-const surfaceAt = (fraction: number, phase: number, stretch: number, spec: schemas.Depths): number =>
+const surfaceAt = (fraction: number, phase: number, stretch: number, spec: frontSchemas.Depths): number =>
   spec.ripples.reduce((sum, ripple) =>
     sum + ripple.height * Math.sin(fraction * ripple.waves * stretch * svg.TAU + phase * ripple.speed), 0)
 
@@ -34,7 +35,7 @@ export function contourAt(
   index  : number,
   travel : number,
   roll   : number,
-  spec   : schemas.Depths = schemas.DEPTHS
+  spec   : frontSchemas.Depths = frontSchemas.DEPTHS
 ): svg.Point[] {
   const turn  = roll * svg.TAU
   const apart = (index - (spec.lines - 1) / 2) * (spec.apart + spec.opening * svg.clamp(travel / spec.run))
@@ -50,8 +51,11 @@ export function contourAt(
     mid + swell * (surfaceAt(x / spec.span, phase, stretch, spec) / whole))
 }
 
-export const contoursAt = (travel: number, roll: number, spec: schemas.Depths = schemas.DEPTHS): string[] =>
-  svg.range(0, spec.lines - 1, 1).map(index => svg.trail(contourAt(index, travel, roll, spec)))
+export const contoursAt = (
+  travel : number,
+  roll   : number,
+  spec   : frontSchemas.Depths = frontSchemas.DEPTHS
+): string[] => svg.range(0, spec.lines - 1, 1).map(index => svg.trail(contourAt(index, travel, roll, spec)))
 
 /**
  * Drives the backdrop from a clock for the water's roll and from the scroll for
@@ -61,7 +65,7 @@ export const contoursAt = (travel: number, roll: number, spec: schemas.Depths = 
 export function driving(
   view  : Window,
   write : (travel: number, roll: number) => void,
-  spec  : schemas.Depths = schemas.DEPTHS
+  spec  : frontSchemas.Depths = frontSchemas.DEPTHS
 ): { start: () => void, stop: () => void } {
   let travel = 0
   let roll   = 0
@@ -93,10 +97,11 @@ export function driving(
 }
 
 /**
- * The weight one contour carries. The shallowest keeps the project's own blue
- * and the width that picks it out from the rest, and every line sits near
- * enough to the paper that the type read over it never has to compete.
+ * The ink one contour is drawn in. The shallowest takes the link's blue and
+ * the width that picks it out from the rest, and every line sits near enough
+ * to the paper that the type read over it never has to compete.
  */
-export const inkAt = (index: number, spec: schemas.Depths = schemas.DEPTHS): schemas.Ink => index === 0
-  ? spec.ink.lead
-  : { ...spec.ink.rest, opacity: spec.ink.rest.opacity - (index - 1) * spec.ink.fade }
+export const inkAt = (index: number, spec: frontSchemas.Depths = frontSchemas.DEPTHS): frontSchemas.Ink =>
+  index === 0
+    ? spec.ink.lead
+    : { ...spec.ink.rest, opacity: spec.ink.rest.opacity - (index - 1) * spec.ink.fade }

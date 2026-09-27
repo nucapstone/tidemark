@@ -3,29 +3,40 @@ import { describe, expect, it } from 'vitest'
 
 import * as drawings                         from '../../lib/shared/drawings.ts'
 import * as paint                            from '../../lib/shared/paint.ts'
-import { PALETTE }                           from '../../lib/shared/palette.ts'
 import { CHAIN }                             from '../../lib/shared/schemas.ts'
 import { fmt }                               from '../../lib/shared/svg.ts'
 import { attributeOf, carrying, elementsIn } from '../common/markup.ts'
+import { SCHEMES, type Scheme, shadeOf }     from '../common/shades.ts'
+import { leastOnSheer }                      from '../common/sheer.ts'
 import { declaredFor, readsIn }              from '../common/sheet.ts'
 
-const NON_TEXT = 3
-const SEEN     = ['accent', 'deep', 'faint', 'ink', 'pulse', 'sand', 'solve', 'stand', 'trace'] as const
+const NON_TEXT   = 3
+const SEEN       = ['accent', 'deep', 'faint', 'ink', 'pulse', 'sand', 'solve', 'stand', 'trace'] as const
+const SEEN_UNDER = SCHEMES.flatMap(scheme => SEEN.map(slot => ({ scheme, slot })))
 
 const rootOf = (markup: string) => elementsIn(markup)[0]!.node
 
+const painted = (slot: paint.Slot, scheme: Scheme): string => shadeOf(paint.PAINTS[scheme][slot], scheme)
+
 describe('the rules', () => {
   it('paints every slot from a color the palette declares', () => {
-    for (const scheme of ['light', 'dark'] as const) {
-      for (const slot of paint.SLOTS) expect(PALETTE[paint.PAINTS[scheme][slot]]).toMatch(/^#[0-9a-f]{6}$/u)
+    for (const scheme of SCHEMES) {
+      for (const slot of paint.SLOTS) expect(painted(slot, scheme)).toMatch(/^#[0-9a-f]{6}$/u)
     }
   })
 
-  it.each((['light', 'dark'] as const).flatMap(scheme => SEEN.map(slot => ({ scheme, slot }))))(
+  it.each(SEEN_UNDER)(
     'holds $slot at the non-text ratio on $scheme',
     ({ scheme, slot }) => {
-      const painted = paint.PAINTS[scheme]
-      expect(wcagContrast(PALETTE[painted[slot]], PALETTE[painted.ground])).toBeGreaterThanOrEqual(NON_TEXT)
+      expect(wcagContrast(painted(slot, scheme), painted('ground', scheme))).toBeGreaterThanOrEqual(NON_TEXT)
+    }
+  )
+
+  // Each widget on the front page sets its marks on the sheer surface, over any line of water beneath.
+  it.each(SEEN_UNDER)(
+    'holds $slot at the non-text ratio on the sheer surface under $scheme',
+    ({ scheme, slot }) => {
+      expect(leastOnSheer(painted(slot, scheme), scheme)).toBeGreaterThanOrEqual(NON_TEXT)
     }
   )
 

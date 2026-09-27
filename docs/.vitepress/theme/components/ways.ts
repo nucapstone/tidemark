@@ -1,10 +1,9 @@
 import { type VNode, h } from 'vue'
 
-import * as marks  from '../../lib/shared/marks.ts'
-import { tone }    from '../../lib/shared/paint.ts'
-import { CADENCE } from '../../lib/shared/network-schemas.ts'
-
-type Letter = (typeof TERMS)[number]['letter']
+import * as marks            from '../../lib/shared/marks.ts'
+import { CADENCE }           from '../../lib/shared/network-schemas.ts'
+import { type Length, tone } from '../../lib/shared/paint.ts'
+import { spelled }           from './strip-key.ts'
 
 /**
  * How often the satellite comes back over the same stretch of coast, which the
@@ -61,7 +60,7 @@ export const sum = (): VNode => h('p', { 'aria-label': 'z equals h plus d', clas
   term('d')
 ])
 
-const term = (letter: Letter): VNode => h('i', { class: ['tm-sum-term', tone(letter)] }, letter)
+const term = (letter: Length): VNode => h('i', { class: tone(letter) }, letter)
 
 /**
  * The survey's wait beside the satellite's repeat, from the day a gauge is
@@ -96,17 +95,17 @@ export function identity(): VNode {
   return h('div', { class: 'tr tm-opening tm-identity' }, [
     sum(),
     h('div', { class: 'tm-terms' }, TERMS.map(({ letter, says, who }) => h('div', {}, [
-      h('div', { class: ['tm-terms-letter', tone(letter)] }, letter),
+      spelled(letter, 'tm-terms-letter'),
       h('div', { class: 'tm-terms-says' }, says),
       h('div', { class: 'tm-caps tm-terms-who' }, who)
     ]))),
     h('p', { class: 'tm-sum-said' }, [
       'Only one of the three has to be surveyed. A gauge reports ',
-      term('d'),
+      spelled('d'),
       ' from the day it is installed and a satellite pass supplies ',
-      term('h'),
+      spelled('h'),
       ', which leaves ',
-      term('z'),
+      spelled('z'),
       ' as the one length this page is about.'
     ])
   ])

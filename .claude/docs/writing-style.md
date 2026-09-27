@@ -214,7 +214,7 @@ Backticks wrap file paths, module and package names, function and method names, 
 
 ## Math Notation
 
-A genuinely mathematical expression renders as inline math (*`$...$`*) rather than inline code, covering equations, dimension products, and intervals, with display math reserved for an equation a section is actually about. A code-shaped token such as `radius_m=500` stays in backticks even when it carries a number.
+A genuinely mathematical expression renders as inline math (*`$...$`*) rather than inline code, covering equations, dimension products, and intervals, with display math reserved for an equation a section is actually about. A code-shaped token such as `radius_m=500` stays in backticks even when it carries a number. A length a sentence names on its own, such as the water's height *h*, is an italic letter (*`*h*`*), which GitHub shows plainly and the site sets as `docs-site.md` → Marking a Page's Own Words describes.
 
 ---
 

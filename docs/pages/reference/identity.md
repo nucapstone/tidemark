@@ -6,7 +6,7 @@
 
 ### The Hues
 
-Toronto leads, the deep periwinkle blue the monogram is drawn in, and Cashmere is the second color, reading as dry sand against the blue. The complements beside them color the drawings and the chart series, the two state colors mark a warning and a failure, and the last two rows appear on the repository's labels alone.
+Toronto leads, the deep periwinkle blue the monogram is drawn in, and Cashmere is the second color, reading as dry sand against the blue. The complements beside them color the drawings and the chart series, the two state colors mark a warning and a failure, and the hues that close the table appear on the repository's labels alone.
 
 <!-- tidemark-identity-hues -->
 
@@ -20,6 +20,7 @@ Toronto leads, the deep periwinkle blue the monogram is drawn in, and Cashmere i
 | `seacaller` | `#4b8488` | Seacaller | *The deep teal, a chart series, and the moment a reading is taken in every drawing* |
 | `toronto` | `#5069ad` | Toronto | *The lead color, on the monogram, the buttons, and the badges under both schemes, and on a link under the light one* |
 | `ube` | `#8a80cb` | Ube | *The violet below the lead, a chart series, the sensor's height in every drawing, and a cited study on every page* |
+| `darkest-forest` | `#233112` | Darkest Forest | *The forest night behind the sparkles, which appears on a label alone* |
 | `heath` | `#c08597` | Heath | *The shell's pink, which appears on a label alone* |
 | `titan-white` | `#e6e6ff` | Titan White | *The white of a sail, which appears on a label alone* |
 
@@ -86,6 +87,7 @@ A role is one use of color on a page, such as body text, a link, or the page's o
 | `quiet` | *Text set back from the body, such as a caption, a comment, or a line number* | `grid` `#535353` | `muted-lift` `#a3a3a3` |
 | `raised` | *A surface set one step off the page, such as a header band or a card's face* | `ground-lift` `#f8f8f6` | `dark-lift` `#232323` |
 | `rule` | *A line dividing one part of a page from the next* | `muted` `#999999` at 40% | `muted` `#999999` at 30% |
+| `sheer` | *The surface each widget on the front page lays over the water, which lets the water show through beneath its words and marks* | `raised` `#f8f8f6` at 75% | `raised` `#232323` at 75% |
 | `sunken` | *A surface set below the page, such as the sidebar* | `ground-lift` `#f8f8f6` | `dark-sink` `#0e0e0e` |
 
 <!-- /tidemark-identity-roles -->

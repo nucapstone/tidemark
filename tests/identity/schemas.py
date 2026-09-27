@@ -15,10 +15,7 @@ from tidemark.identity.schemas import (
     Color, Emblem, Mix, Pair, Palette, Report, Role, Roles, Step
 )
 
-SHIPPED = (
-    Palette.shipped()
-           .model_dump(exclude={"colors": True, "roles": {"pairs": True}})
-)
+SHIPPED = Palette.shipped().model_dump(exclude_computed_fields=True)
 
 
 def contrast(first: tuple[float, ...], second: tuple[float, ...]) -> float:
@@ -127,6 +124,21 @@ def luminance(color: tuple[float, ...]) -> float:
             id = "rule-of-an-unknown-color"
         ),
         param(
+            {"roles": SHIPPED["roles"] | {"sheer": {"color": "slate", "dark": 75, "light": 75}}},
+            "no color is named slate",
+            id = "surface-of-an-unknown-color"
+        ),
+        param(
+            {"roles": SHIPPED["roles"] | {"sheer": {"color": "rule", "dark": 75, "light": 75}}},
+            "no color is named rule",
+            id = "surface-laying-another-mix"
+        ),
+        param(
+            {"neutrals": SHIPPED["neutrals"] | {"sheer": {"hex": "#123456", "purpose": ""}}},
+            "a color is already named sheer",
+            id = "color-taking-the-surface-name"
+        ),
+        param(
             {
                 "roles": SHIPPED["roles"] | {
                     "text": SHIPPED["roles"]["text"] | {"indigo": {"dark": "ube-lift", "light": "ube-ink"}}
@@ -140,9 +152,9 @@ def luminance(color: tuple[float, ...]) -> float:
 def test_a_malformed_palette_is_refused(edit: dict[str, object], message: str):
     """
     Asserts that one drifted field makes the palette refuse to validate,
-    naming the rule the field broke. The dump carries `colors` and the
-    roles' `pairs` for the site to read, and a computed field is written
-    rather than accepted, so the round trip leaves both out.
+    naming the rule the field broke. The dump carries its computed fields
+    for the site to read, and a computed field is written rather than
+    accepted, so the round trip leaves every one out.
     """
     with raises(ValidationError, match=message):
         Palette.model_validate(SHIPPED | edit)
@@ -204,6 +216,7 @@ def test_each_description_sits_on_its_own_field():
     assert "naming what it colors" in described["Palette"]["neutrals"]
     assert "deeper link" in described["Roles"]["deep"]
     assert "set back from the body" in described["Roles"]["quiet"]
+    assert "show through" in described["Roles"]["sheer"]
     assert "as words" in described["Roles"]["text"]
 
 
@@ -283,11 +296,11 @@ def test_the_coverage_sheet_declares_each_role_as_it_switches():
     value `switched` writes for it, whether the role is a shared one or the
     report's own, so the sheet and the contrast test read the same records.
     """
-    colors   = Palette.shipped().colors
+    palette  = Palette.shipped()
     report   = Report.shipped()
     declared = dict(findall(r"--tm-([a-z-]+)\s*:\s*([^;]+);", report.stylesheet))
     written  = {
-        name: report.roles[name].switched(colors)
+        name: report.roles[name].switched(palette)
         for name in declared.keys() & report.roles.keys()
     }
 
@@ -323,22 +336,28 @@ def test_the_cycle_takes_each_series_hue_in_order():
 @mark.parametrize(
     "role, value",
     [
-        param(Pair(dark="light", light="light"), "#ffffff", id="one-color"),
+        param(Pair(dark="dark", light="dark"), "#1a1a1a", id="one-color"),
         param(
-            Pair(dark="dark", light="light"),
-            "light-dark(#ffffff, #000000)",
+            Pair(dark="dark", light="ground"),
+            "light-dark(#f2f1ee, #1a1a1a)",
             id = "light-first"
         ),
         param(
             Mix(color="dark", dark=30, light=40),
-            "light-dark(color-mix(in srgb, #000000 40%, transparent), "
-            "color-mix(in srgb, #000000 30%, transparent))",
+            "light-dark(color-mix(in srgb, #1a1a1a 40%, transparent), "
+            "color-mix(in srgb, #1a1a1a 30%, transparent))",
             id = "mix-light-first"
         ),
         param(
             Mix(color="dark", dark=20, light=20),
-            "color-mix(in srgb, #000000 20%, transparent)",
+            "color-mix(in srgb, #1a1a1a 20%, transparent)",
             id = "one-mix"
+        ),
+        param(
+            Mix(color="raised", dark=75, light=75),
+            "light-dark(color-mix(in srgb, #f8f8f6 75%, transparent), "
+            "color-mix(in srgb, #232323 75%, transparent))",
+            id = "mix-of-a-role"
         )
     ]
 )
@@ -346,9 +365,10 @@ def test_a_role_is_switched_with_the_light_scheme_first(role: Role, value: str):
     """
     Asserts that a role is written as one value where both schemes agree,
     and as a `light-dark()` naming the light scheme's value first where they
-    differ, which is the order `light-dark()` reads its two values in.
+    differ, which is the order `light-dark()` reads its two values in. A mix
+    naming a role lays that role's own color under each scheme.
     """
-    assert role.switched({"dark": "#000000", "light": "#ffffff"}) == value
+    assert role.switched(Palette.shipped()) == value
 
 
 def test_the_palette_leads_with_toronto():
@@ -401,6 +421,18 @@ def test_the_title_letters_are_toronto_mid_at_half_its_chroma():
     assert (ramp["haze"].hex, ramp["haze"].chroma) == ("#8792ac", 0.5)
 
 
+def test_the_translucent_roles_gather_every_role_laid_over_its_ground():
+    """
+    Asserts `translucent` holds the rule and the surface the front page lays
+    over the water under the names their custom properties take, the surface
+    laying the raised role rather than one palette color.
+    """
+    translucent = Palette.shipped().roles.translucent
+
+    assert translucent.keys() == {"rule", "sheer"}
+    assert translucent["sheer"].color == "raised"
+
+
 @mark.parametrize("scheme", ["light", "dark"])
 def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
     scheme: str
@@ -430,7 +462,7 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
         name: tuple(
             share * channel + (1 - share) * under
             for share in [getattr(mix, scheme) / 100]
-            for channel, under in zip(to_rgb(palette.colors[mix.color]), page)
+            for channel, under in zip(to_rgb(palette.shade(mix.color, scheme)), page)
         )
         for name, mix in report.mixes.items()
     }

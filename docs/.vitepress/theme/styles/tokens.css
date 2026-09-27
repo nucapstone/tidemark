@@ -36,3 +36,10 @@
   --tm-hairline    : 1px solid var(--vp-c-divider);
   --tm-well-shadow : inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 1px 0 0 var(--vp-c-divider);
 }
+
+/* Where a reader asks for more contrast, or for less transparency in a browser that reports it,
+   the sheer surface is left unset, so each widget that lays it takes the opaque ground its own
+   rule names beside it. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root { --tm-sheer: initial; }
+}
