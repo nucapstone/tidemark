@@ -83,6 +83,16 @@
         "ube-lift"       : "color-mix(in oklch, #8a80cb, white 18%)"
     },
 
+    "groups": [
+        {
+            "label": "Series hues",
+            "colors": ["toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"]
+        },
+        {"label": "State hues", "colors": ["apricot", "eureka"]},
+        {"label": "Label hues", "colors": ["darkest-forest", "heath", "titan-white"]},
+        {"label": "Neutrals", "colors": ["ground", "muted", "grid", "dark"]}
+    ],
+
     "hues": {
         "apricot": {
             "hex"     : "#e8876f",
@@ -140,6 +150,43 @@
         }
     },
 
+    "inks": {
+        "apricot"        : "dark",
+        "apricot-deep"   : "ground",
+        "apricot-ink"    : "dark",
+        "cashmere"       : "dark",
+        "cashmere-deep"  : "ground",
+        "cashmere-ink"   : "ground",
+        "celadon"        : "dark",
+        "celadon-deep"   : "ground",
+        "celadon-ink"    : "ground",
+        "chambray"       : "dark",
+        "dark"           : "ground",
+        "dark-lift"      : "ground",
+        "dark-sink"      : "ground",
+        "darkest-forest" : "ground",
+        "eureka"         : "dark",
+        "grid"           : "ground",
+        "ground"         : "dark",
+        "ground-lift"    : "dark",
+        "heath"          : "dark",
+        "muted"          : "dark",
+        "muted-ink"      : "dark",
+        "muted-lift"     : "dark",
+        "seacaller"      : "dark",
+        "seacaller-lift" : "dark",
+        "titan-white"    : "dark",
+        "toronto"        : "ground",
+        "toronto-deep"   : "ground",
+        "toronto-haze"   : "dark",
+        "toronto-mid"    : "dark",
+        "toronto-night"  : "ground",
+        "toronto-pale"   : "dark",
+        "ube"            : "dark",
+        "ube-ink"        : "ground",
+        "ube-lift"       : "dark"
+    },
+
     "labels": {
         "darkest-forest": {
             "hex"     : "#233112",
@@ -154,6 +201,27 @@
             "name"    : null,
             "purpose" : "The white of a sail"
         }
+    },
+
+    "ladders": {
+        "apricot"        : ["apricot-deep", "apricot-ink", "apricot"],
+        "cashmere"       : ["cashmere-deep", "cashmere-ink", "cashmere"],
+        "celadon"        : ["celadon-deep", "celadon-ink", "celadon"],
+        "chambray"       : ["chambray"],
+        "dark"           : ["dark-sink", "dark", "dark-lift"],
+        "darkest-forest" : ["darkest-forest"],
+        "eureka"         : ["eureka"],
+        "grid"           : ["grid"],
+        "ground"         : ["ground", "ground-lift"],
+        "heath"          : ["heath"],
+        "muted"          : ["muted-ink", "muted", "muted-lift"],
+        "seacaller"      : ["seacaller", "seacaller-lift"],
+        "titan-white"    : ["titan-white"],
+        "toronto"        : [
+            "toronto-night", "toronto-deep", "toronto",
+            "toronto-mid", "toronto-haze", "toronto-pale"
+        ],
+        "ube"            : ["ube-ink", "ube", "ube-lift"]
     },
 
     "names": {
@@ -287,6 +355,47 @@
         "ube-lift"      : "#9e97d5",
         "ube-shown"     : "light-dark(var(--tm-ube-ink), var(--tm-ube-lift))",
         "ube-text"      : "light-dark(var(--tm-ube-ink), var(--tm-ube-lift))"
+    },
+
+    "purposes": {
+        "apricot":
+            "The critical state, and the water's height above the datum and the pass in every drawing",
+
+        "cashmere":
+            "The second color and the sand, on fills and washes under either scheme, on words under the dark one alone, and on the datum and the shore in every drawing",
+
+        "celadon":
+            "The cool complement and the success state, and the gauge and the distance it reads in every drawing",
+
+        "chambray": "A cool accent and a chart series",
+
+        "dark":
+            "The dark ground on the site and on every chart, and body text on the light ground",
+
+        "darkest-forest": "The forest night behind the sparkles",
+        "eureka": "The warning state, on a line a coverage report finds partly covered",
+
+        "grid":
+            "GMRI's dark gray, for the grid of every chart and quiet text on the light ground",
+
+        "ground":
+            "GMRI's warm white, the light ground, and body text on the dark ground",
+
+        "heath": "The shell's pink",
+
+        "muted":
+            "The rule dividing a page, a mark on the dark ground, and the base of quiet text there",
+
+        "seacaller":
+            "The deep teal, a chart series, and the moment a reading is taken in every drawing",
+
+        "titan-white": "The white of a sail",
+
+        "toronto":
+            "The lead color, on the monogram, the buttons, and the badges under both schemes, and on a link under the light one",
+
+        "ube":
+            "The violet below the lead, a chart series, the sensor's height in every drawing, and a cited study on every page"
     },
 
     "ramps": {
@@ -855,5 +964,42 @@
                 "toward" : "white"
             }
         }
+    },
+
+    "uses": {
+        "apricot"       : ["apricot-shown · dark", "apricot-text · dark"],
+        "apricot-deep"  : ["apricot-text · light"],
+        "apricot-ink"   : ["apricot-shown · light"],
+        "cashmere"      : ["cashmere-shown · dark", "cashmere-text · dark", "series 2"],
+        "cashmere-deep" : ["cashmere-text · light"],
+        "cashmere-ink"  : ["cashmere-shown · light"],
+        "celadon"       : ["celadon-shown · dark", "celadon-text · dark", "series 3"],
+        "celadon-deep"  : ["celadon-text · light"],
+        "celadon-ink"   : ["celadon-shown · light"],
+        "chambray"      : ["series 5"],
+        "dark"          : ["ink · light", "page · dark"],
+        "dark-lift"     : ["elevated · dark", "raised · dark"],
+        "dark-sink"     : ["sunken · dark"],
+        "darkest-forest" : [],
+        "eureka"         : [],
+        "grid"           : ["quiet · light"],
+        "ground": ["cited · dark", "elevated · light", "ink · dark", "page · light"],
+        "ground-lift"    : ["raised · light", "sunken · light"],
+        "heath"          : [],
+        "muted"          : ["muted-shown · dark", "rule · both"],
+        "muted-ink"      : ["muted-shown · light"],
+        "muted-lift"     : ["quiet · dark"],
+        "seacaller"      : ["seacaller-shown · light", "series 6"],
+        "seacaller-lift" : ["seacaller-shown · dark"],
+        "titan-white"    : [],
+        "toronto": ["link · light", "logo.svg", "title.svg", "favicon.svg", "series 1"],
+        "toronto-deep"  : ["deep · light", "toronto-shown · light"],
+        "toronto-haze"  : ["title.svg"],
+        "toronto-mid"   : ["link · dark", "toronto-shown · dark"],
+        "toronto-night" : ["cited · light"],
+        "toronto-pale"  : ["deep · dark"],
+        "ube"           : ["series 4"],
+        "ube-ink"       : ["ube-shown · light", "ube-text · light"],
+        "ube-lift"      : ["ube-shown · dark", "ube-text · dark"]
     }
 }

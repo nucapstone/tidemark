@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { markdownRules } from '../../lib/markdown/rules.ts'
 import { SWATCH_MARK }   from '../../lib/markdown/swatch.ts'
@@ -42,5 +42,18 @@ describe('the rules the site adds, against a page the site ships', () => {
   // The committed file paints itself by the desktop's scheme rather than by the theme's class.
   it('leaves the drawing to the sheet the site serves rather than giving it rules of its own', () => {
     expect(rendered('related-work/gauge.md').map(one => one.node.tag)).not.toContain('style')
+  })
+})
+
+describe('the order the rules walk a page in', () => {
+  it('marks words behind the inline pass, then keeps runs whole and places drawings last', async () => {
+    const built = await renderer()
+    const after = vi.spyOn(built.core.ruler, 'after')
+    const push  = vi.spyOn(built.core.ruler, 'push')
+    markdownRules(built)
+    expect(after.mock.calls.filter(([anchor]) => anchor === 'inline').map(([, name]) => name))
+      .toStrictEqual(['tidemark-glossary', 'tidemark-length', 'tidemark-name', 'tidemark-swatch'])
+    expect(push.mock.calls.map(([name]) => name).slice(-2))
+      .toStrictEqual(['tidemark-whole', 'tidemark-figures'])
   })
 })

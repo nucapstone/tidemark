@@ -6,38 +6,15 @@ reports take declares every role it reads and sets its text at the contrast
 the palette asks of text.
 """
 
-from matplotlib.colors import to_rgb
-from pydantic          import ValidationError
-from pytest            import mark, param, raises
-from re                import findall, search
+from pydantic import ValidationError
+from pytest   import mark, param, raises
+from re       import findall, search
 
 from tidemark.identity.schemas import (
-    Color, Emblem, Mix, Pair, Palette, Report, Role, Roles, Step
+    Color, Emblem, Mix, Pair, Palette, Report, Role, Roles, Step, channels, contrast
 )
 
 SHIPPED = Palette.shipped().model_dump(exclude_computed_fields=True)
-
-
-def contrast(first: tuple[float, ...], second: tuple[float, ...]) -> float:
-    """
-    Measures the contrast ratio WCAG 2.2 defines between two sRGB colors,
-    the lighter one's relative luminance over the darker one's, each raised
-    by 0.05.
-    """
-    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
-    return (lighter + 0.05) / (darker + 0.05)
-
-
-def luminance(color: tuple[float, ...]) -> float:
-    """
-    Measures the relative luminance WCAG 2.2 defines for an sRGB color whose
-    channels run from 0 to 1.
-    """
-    red, green, blue = (
-        channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
-        for channel in color
-    )
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
 
 @mark.parametrize(
@@ -347,6 +324,16 @@ def test_every_color_is_reachable_by_one_name():
     assert len(colors) == len(palette.declared) + sum(map(len, palette.ramps.values()))
 
 
+def test_the_contrast_runs_from_one_to_twenty_one_as_wcag_measures_it():
+    """
+    Asserts black on white reads at 21:1, a color against itself at 1:1, and
+    a hex reads as its three channels from 0 to 1.
+    """
+    assert contrast(channels("#000000"), channels("#ffffff")) == 21
+    assert contrast(channels("#5069ad"), channels("#5069ad")) == 1
+    assert channels("#ff8000") == (1.0, 128 / 255, 0.0)
+
+
 def test_the_coverage_sheet_declares_each_role_as_it_switches():
     """
     Asserts that each role the coverage stylesheet declares holds the
@@ -413,6 +400,82 @@ def test_the_dump_carries_each_name_mix_and_meaning_the_site_reads():
     )
 
 
+def test_the_groups_set_the_colors_out_in_the_rows_the_page_shows():
+    """
+    Asserts the series hues lead in the order a chart takes them, the state
+    hues follow as the hues the series leaves out, then the hues a label
+    alone wears, and the neutrals close from the lightest to the darkest.
+    """
+    palette = Palette.shipped()
+
+    assert [(group.label, group.colors) for group in palette.groups] == [
+        ("Series hues", palette.series),
+        ("State hues", ["apricot", "eureka"]),
+        ("Label hues", ["darkest-forest", "heath", "titan-white"]),
+        ("Neutrals", ["ground", "muted", "grid", "dark"])
+    ]
+
+
+@mark.parametrize(
+    "color, ladder",
+    [
+        param(
+            "toronto",
+            ["toronto-night", "toronto-deep", "toronto", "toronto-mid", "toronto-haze", "toronto-pale"],
+            id = "toronto"
+        ),
+        param("chambray", ["chambray"], id="no-ramp")
+    ]
+)
+def test_each_ladder_runs_a_color_and_its_steps_from_dark_to_light(
+    color  : str,
+    ladder : list[str]
+):
+    """
+    Asserts a color's ladder holds the color among its ramp's steps, from
+    the darkest to the lightest, and a color with no ramp stands alone on
+    it.
+    """
+    assert Palette.shipped().ladders[color] == ladder
+
+
+@mark.parametrize(
+    "color, ink",
+    [param("toronto", "ground", id="toronto"), param("cashmere", "dark", id="cashmere")]
+)
+def test_each_color_names_the_ink_that_reads_on_it(color: str, ink: str):
+    """
+    Asserts a color names whichever of body text's two colors reads on it
+    with the more contrast.
+    """
+    assert Palette.shipped().inks[color] == ink
+
+
+@mark.parametrize(
+    "color, uses",
+    [
+        param(
+            "muted",
+            ["muted-shown · dark", "rule · both"],
+            id = "role-and-translucent"
+        ),
+        param(
+            "toronto",
+            ["link · light", "logo.svg", "title.svg", "favicon.svg", "series 1"],
+            id = "marks"
+        ),
+        param("heath", [], id="none")
+    ]
+)
+def test_each_color_lists_where_the_palette_sets_it(color: str, uses: list[str]):
+    """
+    Asserts a color lists each role that takes it and under which scheme,
+    each translucent role that lays it, each mark, and each place in the
+    series, and a color nothing sets lists none.
+    """
+    assert Palette.shipped().uses[color] == uses
+
+
 def test_the_palette_leads_with_toronto():
     """
     Asserts the brand ramp mixes from Toronto, the lead color every surface
@@ -472,16 +535,16 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
     shade   = palette.shades[scheme] | {
         name: pair.under(palette.shade, scheme) for name, pair in report.pairs.items()
     }
-    page   = to_rgb(shade["page"])
+    page   = channels(shade["page"])
     washes = {
         name: tuple(
             share * channel + (1 - share) * under
             for share in [getattr(mix, scheme) / 100]
-            for channel, under in zip(to_rgb(palette.shade(mix.color, scheme)), page)
+            for channel, under in zip(channels(palette.shade(mix.color, scheme)), page)
         )
         for name, mix in report.mixes.items()
     }
-    grounds = {"page": page, "raised": to_rgb(shade["raised"])} | {
+    grounds = {"page": page, "raised": channels(shade["raised"])} | {
         name: wash for name, wash in washes.items() if name != "missed-fill"
     }
     links = {"page": "link", "raised": "link"} | dict.fromkeys(
@@ -489,16 +552,19 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
         "deep"
     )
     readings = {
-        f"{text} on {ground}": contrast(to_rgb(shade[text]), color)
+        f"{text} on {ground}": contrast(channels(shade[text]), color)
         for ground, color in grounds.items()
         for text in ("ink", "quiet", "string", Palette.token("ube", "text"))
     } | {
-        f"{link} on {ground}": contrast(to_rgb(shade[link]), grounds[ground])
+        f"{link} on {ground}": contrast(channels(shade[link]), grounds[ground])
         for ground, link in links.items()
     } | {
-        f"on-mark on {level}": contrast(to_rgb(shade["on-mark"]), to_rgb(shade[level]))
+        f"on-mark on {level}": contrast(
+            channels(shade["on-mark"]),
+            channels(shade[level])
+        )
         for level in ("missed", "partial")
-    } | {"ink on missed-fill": contrast(to_rgb(shade["ink"]), washes["missed-fill"])}
+    } | {"ink on missed-fill": contrast(channels(shade["ink"]), washes["missed-fill"])}
 
     assert {pair: ratio for pair, ratio in readings.items() if ratio < palette.contrasts["text"]} == {}
 

@@ -16,6 +16,7 @@ import './styles/glossary.css'
 import './styles/coast.css'
 import './styles/graph.css'
 import './styles/controls.css'
+import './styles/palette.css'
 
 import { CLOSING_KEY }  from '../lib/config/openings.ts'
 import { FIGURE }       from '../lib/config/placements.ts'

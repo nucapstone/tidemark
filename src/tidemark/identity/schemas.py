@@ -12,6 +12,7 @@ from abc                 import abstractmethod
 from collections.abc     import Callable, Collection
 from importlib.resources import read_text
 from more_itertools      import duplicates_everseen
+from pathlib             import PurePath
 from pydantic            import BaseModel, Field, SerializeAsAny, StringConstraints, computed_field, model_validator
 from re     import findall
 from typing import Annotated, Literal, Self
@@ -23,6 +24,36 @@ SCHEMES: tuple[Scheme, ...] = ("light", "dark")
 
 type Hex    = Annotated[str, StringConstraints(pattern=f"^#{DIGITS}$")]
 type Scheme = Literal["dark", "light"]
+
+
+def channels(color: str) -> tuple[float, ...]:
+    """
+    Reads a color written as a hex, such as `#5069ad`, as its red, green,
+    and blue channels, each running from 0 to 1.
+    """
+    return tuple(channel / 255 for channel in bytes.fromhex(color.removeprefix("#")))
+
+
+def contrast(first: tuple[float, ...], second: tuple[float, ...]) -> float:
+    """
+    Measures the contrast ratio WCAG 2.2 defines between two sRGB colors,
+    the lighter one's relative luminance over the darker one's, each raised
+    by 0.05.
+    """
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def luminance(color: tuple[float, ...]) -> float:
+    """
+    Measures the relative luminance WCAG 2.2 defines for an sRGB color whose
+    channels run from 0 to 1.
+    """
+    red, green, blue = (
+        channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+        for channel in color
+    )
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
 
 class Color(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -189,6 +220,23 @@ class Rung(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     step: Step
     """
     The step itself.
+    """
+
+
+class Group(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One row of colors the identity page sets out together, under the caption
+    the row takes.
+    """
+
+    colors: list[str]
+    """
+    The colors in the row, each by name, in the order the row takes them.
+    """
+
+    label: str
+    """
+    The caption the row takes.
     """
 
 
@@ -701,6 +749,71 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     @computed_field
     @property
+    def groups(self) -> list[Group]:
+        """
+        Sets the declared colors out in the rows the identity page shows
+        them in, meaning the series hues in the order a chart takes them,
+        the state hues the series leaves out, the hues a label alone
+        wears, and the neutrals from the lightest to the darkest. The dump
+        carries it as a list, which keeps this order where the file sorts a
+        dictionary's keys.
+        """
+        return [
+            Group(colors=self.series, label="Series hues"),
+            Group(
+                colors = [hue for hue in self.hues if hue not in self.series],
+                label  = "State hues"
+            ),
+            Group(colors=list(self.labels), label="Label hues"),
+            Group(
+                colors = sorted(self.neutrals, key=lambda name: -self.lightness(name)),
+                label  = "Neutrals"
+            )
+        ]
+
+    @computed_field
+    @property
+    def inks(self) -> dict[str, str]:
+        """
+        Names, for each color under its name, whichever of body text's two
+        colors reads on it with the more contrast, the light scheme's where
+        the two read alike, so a word set on a swatch of the color stays
+        legible.
+        """
+        ink = self.roles.ink
+        return {
+            name: max(
+                (ink.light, ink.dark),
+                key = lambda word: contrast(channels(hex), channels(self.colors[word]))
+            )
+            for name, hex in self.colors.items()
+        }
+
+    @computed_field
+    @property
+    def ladders(self) -> dict[str, list[str]]:
+        """
+        Lists each declared color beside its ramp's steps, from the darkest
+        to the lightest, under the color's name, which is the order a reader
+        meets a color's shades in.
+        """
+        return {
+            name: sorted(
+                [name, *(self.token(name, step) for step in self.ramps.get(name, {}))],
+                key = self.lightness
+            )
+            for name in self.declared
+        }
+
+    def lightness(self, name: str) -> float:
+        """
+        Measures the relative luminance WCAG 2.2 defines for the color the
+        palette files under `name`.
+        """
+        return luminance(channels(self.colors[name]))
+
+    @computed_field
+    @property
     def names(self) -> dict[str, str]:
         """
         Names each color the way a page does, in title case whatever case
@@ -753,6 +866,15 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             name: role.switched(lambda color, _: f"var(--tm-{color})")
             for name, role in self.roles.every.items()
         }
+
+    @computed_field
+    @property
+    def purposes(self) -> dict[str, str]:
+        """
+        Gathers what each declared color is for under its name, as its
+        declaration writes it.
+        """
+        return {name: color.purpose for name, color in self.declared.items()}
 
     @model_validator(mode="after")
     def ramps_mix_from_declared_colors(self) -> Self:
@@ -1060,6 +1182,36 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         `toronto-deep`, the one naming of a step every other name reads.
         """
         return f"{color}-{step}"
+
+    @computed_field
+    @property
+    def uses(self) -> dict[str, list[str]]:
+        """
+        Lists where the palette sets each color, under the color's name,
+        meaning each role that takes it under a scheme, or under both where
+        the role takes it under each, each translucent role that lays it,
+        each mark whose fills take it, and each place in the series, where a
+        color nothing sets takes an empty list.
+        """
+        roles = self.roles
+        held  = [
+            *(
+                (getattr(pair, scheme), f"{role} · {'both' if pair.light == pair.dark else scheme}")
+                for role, pair in roles.pairs.items()
+                for scheme in (SCHEMES[:1] if pair.light == pair.dark else SCHEMES)
+            ),
+            *((mix.color, f"{role} · both") for role, mix in roles.translucent.items()),
+            *(
+                (color, PurePath(path).name)
+                for path, emblem in self.emblems.items()
+                for color in emblem.colors
+            ),
+            *((color, f"series {place}") for place, color in enumerate(
+                self.series,
+                start = 1
+            ))
+        ]
+        return {name: [use for color, use in held if color == name] for name in self.colors}
 
     def written(self, name: str, scheme: Scheme | None = None) -> str:
         """

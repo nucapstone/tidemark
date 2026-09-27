@@ -12,21 +12,21 @@ Toronto leads, the deep periwinkle blue the monogram is drawn in, and Cashmere i
 
 | **Token** | **Hex** | **Name** | **Purpose** |
 |---|---|---|---|
-| `apricot` | `#e8876f` | Apricot | *The critical state, and the water's height above the datum and the pass in every drawing* |
+| `toronto` | `#5069ad` | Toronto | *The lead color, on the monogram, the buttons, and the badges under both schemes, and on a link under the light one* |
 | `cashmere` | `#e3c3a3` | Cashmere | *The second color and the sand, on fills and washes under either scheme, on words under the dark one alone, and on the datum and the shore in every drawing* |
 | `celadon` | `#8cc5a3` | Celadon | *The cool complement and the success state, and the gauge and the distance it reads in every drawing* |
-| `chambray` | `#7db3e0` | Chambray | *A cool accent and a chart series* |
-| `eureka` | `#e8c840` | Eureka | *The warning state, on a line a coverage report finds partly covered* |
-| `seacaller` | `#4b8488` | Seacaller | *The deep teal, a chart series, and the moment a reading is taken in every drawing* |
-| `toronto` | `#5069ad` | Toronto | *The lead color, on the monogram, the buttons, and the badges under both schemes, and on a link under the light one* |
 | `ube` | `#8a80cb` | Ube | *The violet below the lead, a chart series, the sensor's height in every drawing, and a cited study on every page* |
+| `chambray` | `#7db3e0` | Chambray | *A cool accent and a chart series* |
+| `seacaller` | `#4b8488` | Seacaller | *The deep teal, a chart series, and the moment a reading is taken in every drawing* |
+| `apricot` | `#e8876f` | Apricot | *The critical state, and the water's height above the datum and the pass in every drawing* |
+| `eureka` | `#e8c840` | Eureka | *The warning state, on a line a coverage report finds partly covered* |
 | `darkest-forest` | `#233112` | Darkest Forest | *The forest night behind the sparkles, which appears on a label alone* |
 | `heath` | `#c08597` | Heath | *The shell's pink, which appears on a label alone* |
 | `titan-white` | `#e6e6ff` | Titan White | *The white of a sail, which appears on a label alone* |
-| `dark` | `#1a1a1a` | Near Black | *The dark ground on the site and on every chart, and body text on the light ground* |
-| `grid` | `#535353` | Emperor | *GMRI's dark gray, for the grid of every chart and quiet text on the light ground* |
 | `ground` | `#f2f1ee` | Cararra | *GMRI's warm white, the light ground, and body text on the dark ground* |
 | `muted` | `#999999` | Mid Gray | *The rule dividing a page, a mark on the dark ground, and the base of quiet text there* |
+| `grid` | `#535353` | Emperor | *GMRI's dark gray, for the grid of every chart and quiet text on the light ground* |
+| `dark` | `#1a1a1a` | Near Black | *The dark ground on the site and on every chart, and body text on the light ground* |
 
 <!-- /tidemark-identity-palette -->
 

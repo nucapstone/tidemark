@@ -16,7 +16,7 @@ from typing         import ClassVar, Self
 from tidemark.docs.targets     import Region, Table
 from tidemark.figures.theme    import Faces
 from tidemark.gauges           import schemas
-from tidemark.identity.schemas import Color, Palette
+from tidemark.identity.schemas import Palette
 from tidemark.identity.title   import Title
 from tidemark.pipeline.schemas import DeclaredStep
 
@@ -164,16 +164,19 @@ class Identity(BaseModel, extra="forbid", frozen=True):
             for reading in self.title.readings
         )
 
-    def purposes(self, colors: dict[str, Color]) -> dict[str, str]:
+    def purposes(self) -> dict[str, str]:
         """
-        Writes what each of `colors` is for as its cell, where a hue only a
-        label wears says so.
+        Writes what each declared color is for as its cell, in the order the
+        palette's groups set the colors out, where a hue only a label wears
+        says so.
         """
+        palette = self.palette
         return {
-            key: f"*{color.purpose}, which appears on a label alone*"
-            if key in self.palette.labels
-            else f"*{color.purpose}*"
-            for key, color in colors.items()
+            name: f"*{palette.purposes[name]}, which appears on a label alone*"
+            if name in palette.labels
+            else f"*{palette.purposes[name]}*"
+            for group in palette.groups
+            for name in group.colors
         }
 
     def regions(self) -> list[Region]:
@@ -194,7 +197,7 @@ class Identity(BaseModel, extra="forbid", frozen=True):
 
                 "palette": partial(
                     self.colors,
-                    cells  = self.purposes(palette.declared),
+                    cells  = self.purposes(),
                     header = "Purpose"
                 ),
 

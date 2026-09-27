@@ -1,0 +1,182 @@
+/* The palette set out in its rows, one band per color, where the row holding the picked color
+   opens and the picked band widens to show the color's name, its hex, and its shades. The picker
+   stands at one height, one open row beside the closed ones, so nothing below it moves. */
+.tm-picker {
+  container-type : inline-size;
+  display        : grid;
+  align-content  : start;
+  gap            : 6px;
+  height         : calc(128px + (var(--tm-picker-rows) - 1) * 36px);
+}
+
+.tm-picker-row {
+  display               : grid;
+  grid-template-columns : 70px minmax(0, 1fr);
+  align-items           : start;
+  gap                   : 10px;
+}
+
+.tm-picker-label {
+  line-height : 1.3;
+  transition  : color var(--tm-time-settle) var(--tm-glide);
+
+  .tm-picker-open > & { color: var(--tm-link); }
+}
+
+.tm-picker-bands {
+  display       : flex;
+  height        : 30px;
+  border-radius : 6px;
+  overflow      : hidden;
+  box-shadow    : 0 0 0 1px var(--tm-rule);
+  transition    : height var(--tm-time-settle) var(--tm-glide);
+
+  .tm-picker-open > & { height: 128px; }
+}
+
+.tm-picker-band {
+  position   : relative;
+  flex       : 1 1 0;
+  min-width  : 0;
+  overflow   : hidden;
+  background : var(--tm-picker-fill);
+  transition : flex-grow var(--tm-time-settle) var(--tm-glide), filter var(--tm-time-hover) var(--tm-glide);
+
+  &.tm-picker-picked { flex-grow: 12; }
+
+  &:not(.tm-picker-picked):hover { filter: brightness(1.08) saturate(1.05); }
+}
+
+.tm-picker-color {
+  position   : absolute;
+  inset      : 0;
+  border     : 0;
+  padding    : 0;
+  background : none;
+  cursor     : pointer;
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-link);
+    outline-offset : -2px;
+  }
+}
+
+/* A band's words fade out before its row closes, and in halfway through the opening of the next. */
+.tm-picker-words {
+  position       : absolute;
+  inset          : 0;
+  display        : grid;
+  align-content  : end;
+  gap            : 2px;
+  min-width      : 170px;
+  padding        : 12px;
+  color          : var(--tm-picker-ink);
+  opacity        : 0;
+  pointer-events : none;
+  transition     : opacity var(--tm-time-fade) var(--tm-glide);
+
+  .tm-picker-picked > & {
+    opacity    : 1;
+    transition : opacity var(--tm-time-enter) var(--tm-glide) calc(var(--tm-time-settle) / 2);
+  }
+
+  > .tm-caps { opacity: 0.8; }
+
+  > strong { font: 400 20px/1.1 var(--tm-font-display); }
+}
+
+.tm-picker-hex {
+  font-family          : var(--vp-font-family-mono);
+  font-size            : 0.72rem;
+  font-variant-numeric : tabular-nums;
+}
+
+.tm-picker-shades {
+  display        : flex;
+  gap            : 3px;
+  margin-top     : 8px;
+  pointer-events : auto;
+}
+
+.tm-picker-shade {
+  display                    : grid;
+  place-items                : center;
+  flex                       : 1 1 0;
+  min-width                  : 0;
+  height                     : 24px;
+  overflow                   : hidden;
+  border                     : 0;
+  border-radius              : 4px;
+  padding                    : 0;
+  background                 : var(--tm-picker-fill);
+  box-shadow                 : 0 0 0 1px color-mix(in srgb, var(--tm-picker-ink) 30%, transparent);
+  color                      : var(--tm-picker-ink);
+  font                       : 0.55rem/1 var(--vp-font-family-mono);
+  letter-spacing             : 0.08em;
+  text-transform             : uppercase;
+  cursor                     : pointer;
+  transition-duration        : var(--tm-time-hover);
+  transition-property        : translate, box-shadow, flex-grow;
+  transition-timing-function : var(--tm-glide);
+
+  > span {
+    white-space : nowrap;
+    opacity     : 0;
+    transition  : opacity var(--tm-time-hover) var(--tm-glide);
+  }
+
+  &:is(:hover, [aria-checked='true']) {
+    flex-grow  : 3.4;
+    translate  : 0 -2px;
+    box-shadow : 0 0 0 2px var(--tm-picker-ink);
+
+    > span { opacity: 1; }
+  }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-link);
+    outline-offset : 2px;
+  }
+}
+
+@container (width < 460px) {
+  .tm-picker-words {
+    min-width : 0;
+    padding   : 10px;
+  }
+}
+
+/* The note beneath the palette, which names the picked color or shade beside its hex, says what a
+   declared color is for, and lists where the palette sets it. */
+.tm-palette {
+  display : grid;
+  gap     : 14px;
+}
+
+.tm-palette-note {
+  display : grid;
+  gap     : 6px;
+
+  p { margin: 0; }
+}
+
+.tm-palette-said {
+  display     : flex;
+  align-items : baseline;
+  gap         : 8px;
+
+  > strong { font: 400 15px/1.2 var(--tm-font-display); }
+}
+
+.tm-palette-uses {
+  display   : flex;
+  flex-wrap : wrap;
+  gap       : 4px 6px;
+  color     : var(--vp-c-text-2);
+}
+
+.tm-palette-use {
+  border        : var(--tm-hairline);
+  border-radius : 3px;
+  padding       : 1px 5px;
+}

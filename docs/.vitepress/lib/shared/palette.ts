@@ -6,6 +6,12 @@ import source from './palette.json' with { type: 'json' }
  */
 export type ColorName = PaletteName | RoleName
 
+/**
+ * A color the palette declares rather than mixes, as a hue, a label's hue, or a
+ * neutral.
+ */
+export type DeclaredName = keyof typeof source.ladders
+
 export type PaletteName = keyof typeof source.colors
 
 export type RoleName = keyof typeof source.roles.pairs
@@ -18,6 +24,15 @@ export type Scheme = keyof Pair
 type StepName = keyof typeof source.steps
 
 type TranslucentName = keyof typeof source.roles.translucent
+
+/**
+ * One row of colors the identity page sets out together, under the caption the
+ * row takes.
+ */
+interface Group {
+  colors : DeclaredName[]
+  label  : string
+}
 
 /**
  * A role holding one palette color per scheme, beside whether it is a ground,
@@ -70,6 +85,20 @@ export interface Step {
  * beneath it.
  */
 export const CONTRASTS   = source.contrasts
+/**
+ * The rows the identity page sets the declared colors out in, in its order.
+ */
+export const GROUPS      = source.groups as readonly Group[]
+/**
+ * Whichever of body text's two colors reads on each color, under the color.
+ */
+export const INKS        = source.inks as Record<PaletteName, PaletteName>
+/**
+ * Each declared color beside its ramp's steps, from the darkest to the
+ * lightest, under the color.
+ */
+export const LADDERS     = source.ladders as Record<DeclaredName, readonly PaletteName[]>
+export const NAMES       = source.names as Record<PaletteName, string>
 export const PALETTE     = source.colors as Record<PaletteName, string>
 /**
  * The value of every custom property the site declares on its root, a color's
@@ -77,6 +106,10 @@ export const PALETTE     = source.colors as Record<PaletteName, string>
  * `Palette.properties` in `tidemark.identity.schemas` writes each one.
  */
 const PROPERTIES         = source.properties as Record<string, string>
+/**
+ * What each declared color is for, under the color.
+ */
+export const PURPOSES    = source.purposes as Record<DeclaredName, string>
 export const ROLES       = source.roles.pairs as Record<RoleName, Kinded>
 /**
  * Each scheme a role holds a color for, the light one first as `light-dark()`
@@ -94,6 +127,11 @@ export const STEPS       = source.steps as Record<StepName, Rung>
  */
 export const TEXT        = source.roles.worded as Record<keyof typeof source.roles.worded, RoleName>
 export const TRANSLUCENT = source.roles.translucent as Record<TranslucentName, Mix>
+/**
+ * Where the palette sets each color, under the color, as each role and the
+ * scheme it takes the color under, each mark, and each place in the series.
+ */
+export const USES        = source.uses as Record<PaletteName, readonly string[]>
 
 const property = (name: string): string => `--tm-${name}`
 

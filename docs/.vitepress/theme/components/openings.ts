@@ -24,6 +24,11 @@ export interface Placed {
  * carries dagre.
  */
 const AnalysisGraph = defineAsyncComponent(async () => (await import('./analysis-graph.ts')).AnalysisGraph)
+/**
+ * The palette's widget, loaded only on the identity page, since its color math
+ * carries culori.
+ */
+const Palette = defineAsyncComponent(async () => (await import('./palette.ts')).Palette)
 const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   anchors         : anchors,
   cadence         : ways.cadence,
@@ -31,6 +36,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   graph           : () => h(AnalysisGraph),
   identity        : ways.identity,
   inputs          : ({ words }) => inputs(words),
+  palette         : () => h(Palette),
   'reading-order' : () => h(ReadingOrder),
   sources         : ({ at }) => sources(at),
   team            : ({ words }) => h(Team, null, { default: words }),

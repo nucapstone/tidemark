@@ -161,13 +161,13 @@ def test_the_identity_palette_table_names_every_color_beside_its_purpose(
     identity: Identity
 ):
     """
-    Asserts the palette table holds one row per declared color, the hues,
-    then the hues a label alone wears, then the neutrals, each giving its
-    token, its hex, its name, and its purpose.
+    Asserts the palette table holds one row per declared color in the order
+    the palette's groups set them out, each giving its token, its hex, its
+    name, and its purpose.
     """
     tabulated(
         headers  = "| **Token** | **Hex** | **Name** | **Purpose** |",
-        keys     = list(identity.palette.declared),
+        keys     = [name for group in identity.palette.groups for name in group.colors],
         rendered = tabled(identity, "palette")
     )
 
