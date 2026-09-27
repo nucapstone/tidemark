@@ -1,13 +1,13 @@
-import { useRafFn }                                                    from '@vueuse/core'
 import { type VNode, defineComponent, h, onMounted, ref, watchEffect } from 'vue'
 
-import * as orbit                from '../../lib/shared/orbit.ts'
-import { ORBIT, type Orbit }     from '../../lib/shared/orbit-schemas.ts'
-import { SECTIONS }              from '../../lib/shared/registries.ts'
-import * as svg                  from '../../lib/shared/svg.ts'
-import { Circuit, type Reached } from '../circuit.ts'
-import { useDriven }             from '../motion.ts'
-import { reaching }              from '../reaching.ts'
+import { Circuit, type Frame, type Reached } from '../../lib/shared/circuit.ts'
+import { ticking }                           from '../../lib/shared/frames.ts'
+import * as orbit                            from '../../lib/shared/orbit.ts'
+import { ORBIT, type Orbit }                 from '../../lib/shared/orbit-schemas.ts'
+import { SECTIONS }                          from '../../lib/shared/registries.ts'
+import * as svg                              from '../../lib/shared/svg.ts'
+import { useDriven }                         from '../motion.ts'
+import { reaching }                          from '../reaching.ts'
 
 const LABEL = 'The orbit, with a numbered station for each section of the site. Choose one, and the '
             + 'pass reads it.'
@@ -19,60 +19,64 @@ const STEPS: Readonly<Record<string, number>> = { ' ': 0, ArrowLeft: -1, ArrowRi
 
 /**
  * Lets a reader choose a station with a click or the keyboard, whose arrow keys
- * step round the stations and move the focus with them.
+ * step round the stations and move the focus with them, and hands the place of
+ * each station chosen to `chose`.
  */
-function choosing(face: HTMLElement, circuit: Circuit): void {
+function choosing(face: HTMLElement, chose: (index: number) => void): void {
+  const stations = [...face.querySelectorAll<SVGElement>('[data-station]')]
+  const choose   = (station: HTMLElement, step = 0): SVGElement => {
+    const index = (Number(station.dataset.station) + step + stations.length) % stations.length
+    chose(index)
+    return stations[index]!
+  }
   face.addEventListener('click', event => {
     const station = reaching(event.target, 'station')
-    if (station) circuit.choose(station)
+    if (station) choose(station)
   })
   face.addEventListener('keydown', event => {
     const station = reaching(event.target, 'station')
     const step    = STEPS[event.key]
     if (!station || step === undefined) return
     event.preventDefault()
-    circuit.choose(station, step).focus()
+    choose(station, step).focus()
   })
 }
 
 /**
- * Lets a reader steer the craft by dragging it round the orbit, from a press
- * anywhere on the plate but a station until they let go.
+ * Writes each frame of the flight onto the orbit, turning the swaths and the
+ * craft to where the craft stands, pinning and ringing each station the swaths
+ * reach, and at each lap's end clearing the pins and drawing the miss in on the
+ * mark standing for this address, from as near as the inner band's edge comes
+ * to it, then telling `read` what the pass reached. A ring leaves the page once
+ * it has run.
  */
-function dragging(face: HTMLElement, circuit: Circuit): void {
-  const { spec } = circuit
-  const angleOf  = (event: PointerEvent): number => {
-    const box = face.getBoundingClientRect()
-    return orbit.bearingOf([
-      (event.clientX - box.left) / box.width * spec.size,
-      (event.clientY - box.top) / box.height * spec.size
-    ], spec)
+function painting(
+  face : Element,
+  read : (reached: Reached) => void,
+  spec : Orbit = ORBIT
+): (frame: Frame) => void {
+  const craft    = face.querySelector('.tm-orbit-craft')!
+  const under    = face.querySelector('.tm-orbit-under')!
+  const rings    = face.querySelector('.tm-orbit-rings')!
+  const stations = [...face.querySelectorAll('[data-station]')]
+  const places   = orbit.stations(stations.length, spec)
+  const ring     = (at: svg.Point, radius: number, kind: string): void => {
+    rings.insertAdjacentHTML('beforeend', svg.circle(at, radius, { class: kind }))
   }
-  let held = false
-  face.addEventListener('pointerdown', event => {
-    if (reaching(event.target, 'station')) return
-    held = true
-    face.setPointerCapture(event.pointerId)
-    circuit.steer(angleOf(event))
-  })
-  face.addEventListener('pointermove', event => {
-    if (held) circuit.steer(angleOf(event))
-  })
-  face.addEventListener('pointerup', () => { held = false })
-  face.addEventListener('pointercancel', () => { held = false })
-}
-
-/**
- * Drives the circuit from the browser's clock.
- */
-function driving(circuit: Circuit): { start: () => void, stop: () => void } {
-  const frame = useRafFn(({ delta }) => {
-    circuit.advance(Math.min(circuit.spec.stall, delta / 1000))
-    circuit.paint()
-  }, { immediate: false })
-  return {
-    start : () => { circuit.moving = true; frame.resume() },
-    stop  : () => { circuit.moving = false; frame.pause() }
+  rings.addEventListener('animationend', event => { (event.target as Element).remove() })
+  return ({ angle, lapped, reached }) => {
+    const turn = orbit.rotation(angle, spec)
+    under.setAttribute('transform', turn)
+    craft.setAttribute('transform', turn)
+    if (lapped) {
+      stations.forEach(station => station.classList.remove('tm-read'))
+      ring(orbit.address(spec), orbit.bands(spec)[0] - spec.swath / 2 - spec.here, 'tm-orbit-miss')
+      read('here')
+    }
+    if (reached === null) return
+    stations[reached]!.classList.add('tm-read')
+    ring(places[reached]!, spec.halo, 'tm-orbit-pulse')
+    read(reached)
   }
 }
 
@@ -98,7 +102,8 @@ export function placeNumeral(face: Element, spec: Orbit = ORBIT): void {
  * The orbit a reader meets at an address the site carries no page for, whose
  * craft circles the 404 and reads each section's station as it passes, never
  * reaching the 404 in the middle, and which a reader steers to any station.
- * While `held`, the craft goes no further than where it was headed.
+ * While `held`, the craft goes no further than where it was headed, and where
+ * the clock is not running a station a reader chooses is read at once.
  */
 export const OrbitPlate = defineComponent({
   emits : { read: (reached: Reached) => reached === 'here' || Number.isInteger(reached) },
@@ -108,18 +113,26 @@ export const OrbitPlate = defineComponent({
   setup(props, { emit }) {
     const face   = ref<HTMLElement>()
     const markup = orbit.orbitPlate(SECTIONS.map(section => section.label), LABEL)
-    let circuit: Circuit | undefined
+    let drive: { start: () => void, stop: () => void } | undefined
     onMounted(() => {
-      const plate  = face.value!
-      const flying = new Circuit(plate, reached => emit('read', reached))
-      choosing(plate, flying)
-      dragging(plate, flying)
-      flying.paint()
-      watchEffect(() => { flying.held = props.held })
+      const plate   = face.value!
+      const circuit = new Circuit(SECTIONS.length)
+      const paint   = painting(plate, reached => emit('read', reached))
+      const clock   = ticking(seconds => paint(circuit.advance(seconds)))
+      let moving    = false
+      choosing(plate, index => {
+        circuit.aim(index)
+        if (!moving) paint(circuit.arrive())
+      })
+      paint(circuit.observe())
+      watchEffect(() => { circuit.held = props.held })
       void document.fonts?.ready.then(() => placeNumeral(plate))
-      circuit = flying
+      drive = {
+        start : () => { moving = true; clock.start() },
+        stop  : () => { moving = false; clock.stop() }
+      }
     })
-    useDriven(() => circuit && driving(circuit), face)
+    useDriven(() => drive, face)
     return (): VNode => h('div', { class: 'tm-orbit-face', innerHTML: markup, ref: face })
   }
 })

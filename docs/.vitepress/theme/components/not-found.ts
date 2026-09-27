@@ -2,9 +2,9 @@ import { useActiveElement }                                          from '@vueu
 import { withBase }                                                  from 'vitepress'
 import { type VNode, cloneVNode, computed, defineComponent, h, ref } from 'vue'
 
+import { type Reached } from '../../lib/shared/circuit.ts'
 import { SECTIONS }     from '../../lib/shared/registries.ts'
 import { sectionRoute } from '../../lib/shared/routes.ts'
-import { type Reached } from '../circuit.ts'
 import { OrbitPlate }   from './orbit.ts'
 
 /**

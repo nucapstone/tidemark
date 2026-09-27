@@ -3,7 +3,7 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { nextTick }             from 'vue'
 
-import { ORBIT }                     from '../../lib/shared/orbit-schemas.ts'
+import { FLIGHT }                    from '../../lib/shared/orbit-schemas.ts'
 import { SECTIONS }                  from '../../lib/shared/registries.ts'
 import { sectionPage, sectionRoute } from '../../lib/shared/routes.ts'
 import { NotFound }                  from '../../theme/components/not-found.ts'
@@ -87,7 +87,7 @@ describe('a reader on the page', () => {
     const link = shown.get<HTMLElement>('.tm-not-found-card a')
     link.element.focus()
     await nextTick()
-    frames(ORBIT.hold + 5)
+    frames(FLIGHT.hold + 5)
     await nextTick()
     expect(shown.get('.tm-not-found-card a').text()).toBe(`${SECTIONS[2]!.label} →`)
     expect(document.activeElement).toBe(link.element)
@@ -100,7 +100,7 @@ describe('a reader on the page', () => {
     vi.spyOn(station.element, 'matches').mockReturnValue(false)
     station.element.focus()
     await station.trigger('click')
-    frames(ORBIT.hold + ORBIT.lap / 4)
+    frames(FLIGHT.hold + FLIGHT.lap / 4)
     await nextTick()
     expect(shown.get('.tm-not-found-card a').text()).toBe(`${SECTIONS[3]!.label} →`)
     expect(shown.get('.tm-not-found-card').attributes('aria-live')).toBe('off')

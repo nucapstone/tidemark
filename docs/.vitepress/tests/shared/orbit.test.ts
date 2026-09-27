@@ -1,25 +1,25 @@
 import { describe, expect, it } from 'vitest'
 
-import * as orbit     from '../../lib/shared/orbit.ts'
-import { ORBIT }      from '../../lib/shared/orbit-schemas.ts'
-import type { Point } from '../../lib/shared/svg.ts'
-import * as markup    from '../common/markup.ts'
-import { INK }        from '../common/measure.ts'
+import * as orbit  from '../../lib/shared/orbit.ts'
+import { ORBIT }   from '../../lib/shared/orbit-schemas.ts'
+import * as svg    from '../../lib/shared/svg.ts'
+import * as markup from '../common/markup.ts'
+import { INK }     from '../common/measure.ts'
 
 const MIDDLE = orbit.middle()
 const NAMES  = ['Background', 'Sources', 'Related Work', 'Methods', 'Reference', 'Reproduce']
 const HELD   = markup.elementsIn(orbit.orbitPlate(NAMES, 'An orbit'))
 
 /**
- * How far a point stands from the middle, beside its bearing from it.
+ * How far a point stands from the middle, beside its bearing from it in degrees
+ * clockwise from three o'clock.
  */
-const polar = (point: Point): [radius: number, degrees: number] =>
-  [Math.hypot(point[0] - MIDDLE[0], point[1] - MIDDLE[1]), orbit.bearingOf(point)]
+const polar = ([x, y]: svg.Point): [radius: number, degrees: number] =>
+  [svg.distance([x, y], MIDDLE), Math.atan2(y - MIDDLE[1], x - MIDDLE[0]) / svg.DEGREE]
 
 describe('the orbit at rest', () => {
   it.each([
     { count: 2, part: 'tm-orbit-band'  },
-    { count: 2, part: 'tm-orbit-wake'  },
     { count: 2, part: 'tm-orbit-swath' },
     { count: 1, part: 'tr-track'       }
   ])('draws every $part round the one middle of its square', ({ count, part }) => {
@@ -42,7 +42,7 @@ describe('the orbit at rest', () => {
   })
 
   it('marks this address beneath the 404, clear of its ink and of every swath', () => {
-    const [ring, dot]    = ['tm-orbit-here-ring', 'tm-orbit-here-dot'].map(part => markup.partsOf(HELD, part)[0]!)
+    const [ring, dot]    = ['here-ring', 'here-dot'].map(part => markup.partsOf(HELD, `tm-orbit-${part}`)[0]!)
     const [, y]          = orbit.centered(INK, MIDDLE)
     const [inner]        = orbit.bands()
     const [across, down] = orbit.address()
@@ -66,12 +66,6 @@ describe('the parts a turn of the plate moves', () => {
     const [craft] = markup.partsOf(HELD, 'tr-craft')
     expect(markup.numbersOf(markup.attributeOf(craft!, 'transform')))
       .toStrictEqual([MIDDLE[0] + ORBIT.track, MIDDLE[1]])
-  })
-
-  it('starts each wake empty, turned to the gap where every lap begins', () => {
-    expect(markup.partsOf(HELD, 'tm-orbit-wake').map(wake => [
-      markup.attributeOf(wake, 'stroke-dasharray'), markup.numbersOf(markup.attributeOf(wake, 'transform'))[0]
-    ])).toStrictEqual(orbit.bands().map(() => ['0 360', orbit.resting(NAMES.length)]))
   })
 
   // Chromium notches a dash starting where its circle closes, at the join there.
@@ -142,16 +136,6 @@ describe('reading a station', () => {
 
   it('reads nothing in the gap where the craft rests', () => {
     expect(orbit.readAt(orbit.resting(NAMES.length), NAMES.length)).toBeNull()
-  })
-})
-
-describe('pointAt and bearingOf', () => {
-  it.each([-90, 0, 45, 179])('finds the bearing %i again from the point standing on it', degrees => {
-    expect(orbit.bearingOf(orbit.pointAt(degrees, ORBIT.track))).toBeCloseTo(degrees)
-  })
-
-  it('stands a point at three o’clock the radius to the right of the middle', () => {
-    expect(orbit.pointAt(0, ORBIT.track)).toStrictEqual([MIDDLE[0] + ORBIT.track, MIDDLE[1]])
   })
 })
 

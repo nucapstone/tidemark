@@ -89,6 +89,13 @@ export const level = (y: number, from: number, to: number): string => `M${xy([fr
 
 export const plumb = (x: number, from: number, to: number): string => `M${xy([x, from])} V${fmt(to)}`
 
+/**
+ * The point standing `radius` from `middle` at `degrees`, clockwise from three
+ * o'clock as a drawing's downward y turns them.
+ */
+export const polar = ([x, y]: Point, radius: number, degrees: number): Point =>
+  [x + radius * Math.cos(degrees * DEGREE), y + radius * Math.sin(degrees * DEGREE)]
+
 export const polygon = (points: readonly Point[]): string => `${trail(points)} Z`
 
 export function range(from: number, to: number, step: number): number[] {

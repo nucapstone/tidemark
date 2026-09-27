@@ -85,3 +85,17 @@ describe('the key', () => {
     expect(markup.attributeOf(pin, 'r')).toBe(String(STRIP.pin))
   })
 })
+
+describe('the numbered disc', () => {
+  it('sets its number on the middle of its disc, over a halo that parts it from what it stands on', () => {
+    const drawn               = marks.face(3, [40, 60], 16, 20)
+    const [halo, disc, digit] = markup.elementsIn(drawn.join('')).map(one => one.node)
+    const circles             = [halo!, disc!]
+    expect(circles.map(circle => markup.attributeOf(circle, 'class')))
+      .toStrictEqual([paint.of('halo'), paint.of('disc')])
+    expect(circles.map(circle => markup.placed(circle, 'cx', 'cy', 'r')))
+      .toStrictEqual([[40, 60, 20], [40, 60, 16]])
+    expect(markup.placed(digit!, 'x', 'y')).toStrictEqual([40, 60])
+    expect(drawn.at(-1)).toContain('>3</text>')
+  })
+})

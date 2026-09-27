@@ -76,12 +76,6 @@ export const depthWash = (middle: number, { wash: { above, stops }, zero }: Stri
   wash({ id: paint.GRADIENTS.depth, mark: 'wash-stop', span: [middle - above, zero], steps: stops })
 
 /**
- * A digit set on the middle of the disc it numbers, standing at `at`.
- */
-export const digit = (number: number, [x, y]: svg.Point): string =>
-  svg.words(String(number), { dy: '0.36em', x, y })
-
-/**
  * A length drawn between two heights, its line stopping short of the heads at
  * either end.
  *
@@ -106,6 +100,17 @@ export function dimension({ from, known = true, line = known ? 'known' : 'unknow
     head(from, -1)
   ]
 }
+
+/**
+ * A numbered disc standing at `at`, its digit set on the middle of a disc
+ * `disc` from its middle to its rim, over a halo `halo` from its middle that
+ * parts it from whatever it stands on.
+ */
+export const face = (number: number, at: svg.Point, disc: number, halo: number): string[] => [
+  svg.circle(at, halo, { class: paint.of('halo') }),
+  svg.circle(at, disc, { class: paint.of('disc') }),
+  svg.words(String(number), { dy: '0.36em', x: at[0], y: at[1] })
+]
 
 /**
  * The sensor on its pier and the cone it reads down through, which runs past
@@ -217,11 +222,7 @@ export function pip(number: number, at: svg.Point, to: svg.Point, share = 1): st
       svg.circle(to, 1.25 * share, { class: paint.of(mark) })
     ]),
     svg.el('g', { transform: scaledAbout(at, share) }, [
-      svg.el('g', { class: 'tm-pip-face' }, [
-        svg.circle(at, 13, { class: paint.of('halo') }),
-        svg.circle(at, 10.5, { class: paint.of('disc') }),
-        digit(number, at)
-      ])
+      svg.el('g', { class: 'tm-pip-face' }, face(number, at, 10.5, 13))
     ])
   ])
 }

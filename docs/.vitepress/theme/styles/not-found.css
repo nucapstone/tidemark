@@ -18,15 +18,12 @@
 /* The orbit is drawn at the size its box is written in wherever the column has room, so every
    circle lands on the pixels it was placed on. */
 .tm-orbit-face {
-  width        : min(100%, 560px);
-  touch-action : pan-y;
-  user-select  : none;
+  width : min(100%, 560px);
 
   svg { display: block; width: 100%; height: auto; overflow: visible; }
 }
 
 .tm-orbit-band  { stroke: color-mix(in srgb, var(--tr-accent) 9%, transparent); }
-.tm-orbit-wake  { stroke: color-mix(in srgb, var(--tr-accent) 16%, transparent); }
 .tm-orbit-swath { stroke: color-mix(in srgb, var(--tr-accent) 36%, transparent); }
 
 .tm-orbit-numeral {

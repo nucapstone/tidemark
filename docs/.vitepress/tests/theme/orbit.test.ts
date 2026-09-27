@@ -3,21 +3,16 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
 import * as orbit               from '../../lib/shared/orbit.ts'
-import { ORBIT }                from '../../lib/shared/orbit-schemas.ts'
+import { FLIGHT, ORBIT }        from '../../lib/shared/orbit-schemas.ts'
 import { SECTIONS }             from '../../lib/shared/registries.ts'
 import * as svg                 from '../../lib/shared/svg.ts'
 import * as orbiting            from '../../theme/components/orbit.ts'
-import { numbersOf }            from '../common/markup.ts'
 import { INK }                  from '../common/measure.ts'
 import { asking, frames, test } from '../common/mounting.ts'
 
 const COUNT  = SECTIONS.length
-const FRAME  = 1 / 60
 const LABELS = SECTIONS.map(section => section.label)
-const LEFT   = 40
 const MIDDLE = orbit.middle()
-const REST   = orbit.resting(COUNT)
-const TOP    = 100
 
 /**
  * The orbit written onto an empty page as the plate writes it, before any
@@ -41,30 +36,24 @@ const measuring = (): { font: string, fontKerning: string } => {
 }
 
 /**
- * The plate as the page mounts it, which tells the page every station it reads,
- * shown at half the size it was drawn at and away from the window's corner.
+ * The plate as the page mounts it, which tells the page every station it reads.
  */
 const plate = () => {
   const drawn = mount(orbiting.OrbitPlate, { attachTo: document.body })
-  const face  = drawn.get<HTMLElement>('.tm-orbit-face')
-  vi.spyOn(face.element, 'getBoundingClientRect')
-    .mockReturnValue(DOMRect.fromRect({ height: ORBIT.size / 2, width: ORBIT.size / 2, x: LEFT, y: TOP }))
   return {
     drawn   : drawn,
-    face    : face,
+    face    : drawn.get<HTMLElement>('.tm-orbit-face'),
     reached : (): unknown[] => (drawn.emitted('read') ?? []).map(([reached]) => reached),
     station : (index: number) => drawn.get(`[data-station="${index}"]`)
   }
 }
 
 /**
- * Where a pointer stands over the plate at `degrees` round the ground track, on
- * a plate the page shows at half the size it was drawn at.
+ * The circle each ring a station or the miss left on `face` is drawn as.
  */
-const pointerAt = (degrees: number) => {
-  const [x, y] = orbit.pointAt(degrees, ORBIT.track)
-  return { clientX: LEFT + x / 2, clientY: TOP + y / 2 }
-}
+const ringsOf = (face: Element, kind: string): number[][] =>
+  [...face.querySelectorAll(`.tm-orbit-${kind}`)].map(ring => ['cx', 'cy', 'r'].map(named =>
+    Number(ring.getAttribute(named))))
 
 /**
  * Presses `key` on `station`, as a reader's keyboard would.
@@ -75,12 +64,6 @@ const pressed = (station: Element, key: string): KeyboardEvent => {
 
   return press
 }
-
-/**
- * The bearing the swaths are turned to on `face`.
- */
-const turnOf = (face: Element): number =>
-  numbersOf(face.querySelector('.tm-orbit-under')!.getAttribute('transform') ?? '')[0]!
 
 describe('the plate on the page', () => {
   test('draws a station for every section, named for a screen reader', () => {
@@ -96,29 +79,58 @@ describe('the plate on the page', () => {
     expect(reached()).toStrictEqual([])
   })
 
-  test('counts a frame the browser held back as a stall at most', () => {
-    const { face } = plate()
-    frames(FRAME)
-    vi.mocked(requestAnimationFrame).mock.lastCall![0](10_000)
-    expect(Math.abs(turnOf(face.element) - REST)).toBeLessThanOrEqual(ORBIT.stall * 360 / ORBIT.lap)
-  })
-
   test('flies on the browser’s clock, reading every station and then this address', () => {
     const { reached } = plate()
-    frames(ORBIT.lap + 0.5)
+    frames(FLIGHT.lap + 0.5)
     expect(reached()).toStrictEqual([...SECTIONS.keys(), 'here'])
+  })
+
+  test('clears the pins at a lap’s end and draws the miss in on the mark for this address', () => {
+    const { face } = plate()
+    frames(FLIGHT.lap + 0.5)
+    expect(face.findAll('.tm-read')).toHaveLength(0)
+    expect(ringsOf(face.element, 'miss'))
+      .toStrictEqual([[...orbit.address(), orbit.bands()[0] - ORBIT.swath / 2 - ORBIT.here]])
   })
 
 })
 
 describe('choosing a station on the plate', () => {
-  test('reads the station a reader clicks', async () => {
+  test('reads the station a reader clicks, pins it, and rings it once from its halo', async () => {
     await asking('reduce')
-    const { reached, station } = plate()
+    const { face, reached, station } = plate()
     await station(3).trigger('click')
     expect(reached()).toStrictEqual([3])
+    expect(station(3).classes()).toContain('tm-read')
+    expect(ringsOf(face.element, 'pulse')).toStrictEqual([[...orbit.stations(COUNT)[3]!, ORBIT.halo]]
+      .map(circle => circle.map(value => Number(svg.fmt(value)))))
   })
 
+  test('turns the swaths and the craft together to the station a reader chooses', async () => {
+    await asking('reduce')
+    const { face, station } = plate()
+    await station(1).trigger('click')
+    expect(['.tm-orbit-under', '.tm-orbit-craft'].map(named => face.get(named).attributes('transform')))
+      .toStrictEqual(['under', 'craft'].map(() => orbit.rotation(orbit.bearing(1, COUNT))))
+  })
+
+  test('takes a ring off the page once it has run', async () => {
+    await asking('reduce')
+    const { face, station } = plate()
+    await station(0).trigger('click')
+    await face.get('.tm-orbit-pulse').trigger('animationend')
+    expect(face.find('.tm-orbit-pulse').exists()).toBe(false)
+  })
+
+  test('reads nothing where a click lands away from every station', async () => {
+    await asking('reduce')
+    const { drawn, reached } = plate()
+    await drawn.get('.tm-orbit-numeral').trigger('click')
+    expect(reached()).toStrictEqual([])
+  })
+})
+
+describe('stepping round the stations by key', () => {
   test.for([
     { from: 0,         key: 'ArrowRight', to: 1 },
     { from: 0,         key: 'ArrowLeft',  to: COUNT - 1 },
@@ -153,45 +165,6 @@ describe('choosing a station on the plate', () => {
     expect(reached()).toStrictEqual([])
   })
 
-  test('reads nothing where a click lands away from every station', async () => {
-    await asking('reduce')
-    const { drawn, reached } = plate()
-    await drawn.get('.tm-orbit-numeral').trigger('click')
-    expect(reached()).toStrictEqual([])
-  })
-
-})
-
-describe('dragging round the plate', () => {
-  test('turns the craft wherever a reader drags it round the orbit, until they let go', async () => {
-    await asking('reduce')
-    const { face, reached } = plate()
-    const capture           = vi.spyOn(face.element, 'setPointerCapture')
-    await face.trigger('pointerdown', { ...pointerAt(orbit.bearing(0, COUNT)), pointerId: 7 })
-    await face.trigger('pointermove', pointerAt(0))
-    await face.trigger('pointermove', pointerAt(orbit.bearing(2, COUNT)))
-    await face.trigger('pointerup')
-    await face.trigger('pointermove', pointerAt(orbit.bearing(4, COUNT)))
-    expect(reached()).toStrictEqual([0, 2])
-    expect(capture).toHaveBeenCalledWith(7)
-  })
-
-  test('lets go of the drag once the browser takes the pointer back', async () => {
-    await asking('reduce')
-    const { face, reached } = plate()
-    await face.trigger('pointerdown', pointerAt(orbit.bearing(0, COUNT)))
-    await face.trigger('pointercancel')
-    await face.trigger('pointermove', pointerAt(orbit.bearing(2, COUNT)))
-    expect(reached()).toStrictEqual([0])
-  })
-
-  test('leaves the dragging to the stations where a press lands on one', async () => {
-    await asking('reduce')
-    const { face, reached, station } = plate()
-    await station(1).trigger('pointerdown', pointerAt(orbit.bearing(1, COUNT)))
-    await face.trigger('pointermove', pointerAt(orbit.bearing(2, COUNT)))
-    expect(reached()).toStrictEqual([])
-  })
 })
 
 describe('setting the 404', () => {
