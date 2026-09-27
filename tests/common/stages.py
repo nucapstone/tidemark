@@ -64,8 +64,8 @@ class StageSchema(DataFrameModel):
 
 class SampleSchema(StageSchema):
     """
-    The samples table, one row per SWOT sample inside the search box, which
-    stands in for the table each later analysis step filters.
+    The samples table, one row per SWOT sample within reach of a gauge,
+    which stands in for the table each later analysis step filters.
     """
 
     height_m: float = Field(
@@ -136,7 +136,7 @@ def samples_path(config: PipelineConfig) -> str:
 def samples(granules: list[str]) -> DataFrame:
     """
     Returns one row per granule, standing in for the table of SWOT samples
-    inside the search box that each later analysis step filters.
+    within reach of a gauge that each later analysis step filters.
     """
     return Frame(
         {

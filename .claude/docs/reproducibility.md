@@ -118,11 +118,11 @@ Every stage after the fetch is an [Apache Hamilton](https://hamilton.apache.org/
 | **Layer** | **Form** | **Why** |
 |---|---|---|
 | The station catalog | A Parquet table the package ships, rebuilt by `mise run data:catalog` and checked for drift by the same task under `-- --check` | *One format across every table the project writes, with each column carrying its own type so a station id keeps its leading digits* |
-| Fetched SWOT passes | One NetCDF per pass, holding every variable on the lines of the swath within reach of a gauge, cut from the whole pass [PO.DAAC](https://podaac.jpl.nasa.gov/)'s archive serves | *The values exactly as NASA stored them, with every attribute and flag meaning intact* |
+| Fetched SWOT passes | One NetCDF per pass, holding every variable on the lines of the swath within reach of a gauge, cut from the whole pass [PO.DAAC](https://podaac.jpl.nasa.gov/)'s archive serves, beside the Parquet table of their samples within reach of a gauge that the fetch writes | *The values exactly as NASA stored them, with every attribute and flag meaning intact* |
 | Fetched gauge and reference series | Parquet per station and span | *The services stream CSV and JSON, so Parquet is the first binary form* |
-| Every derived frame | Parquet, beginning with the table of every SWOT sample within reach of a gauge | *Every later step filters a frame by station and flag rather than slicing a grid* |
+| Every derived frame | Parquet, like the samples table the SWOT fetch writes | *Every later step filters a frame by station and flag rather than slicing a grid* |
 
-Each fetched directory carries a `manifest.json` naming the request that produced it, so a changed box or variable list regenerates the directory rather than mixing two requests. A single Zarr store over the passes was weighed and set aside, because the consumers are point queries around gauges rather than array slices, and it would trade the per-pass provenance for a tenth of a second on an open that already takes two seconds.
+Each fetched directory carries a `manifest.json` naming the request that produced it, so a changed request, such as another reach around the gauges or another span of days, regenerates the directory rather than mixing two requests. A single Zarr store over the passes was weighed and set aside, because the consumers are point queries around gauges rather than array slices, and it would trade the per-pass provenance for a tenth of a second on an open that already takes two seconds.
 
 `Graph.shape` describes the declared steps, the steps each one reads, and what each one returns, which `docs:render` writes to `docs/.vitepress/lib/shared/graph.json` for the site to draw on the methods page. The drawing therefore follows the functions the same way the run order does, so a step added to a stage module reaches the page and a step removed leaves it, and `repo:audit` fails the row where the file has drifted from the package.
 

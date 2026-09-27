@@ -39,7 +39,7 @@ timeout     = "30s"
 [doctor.checks.podaac]
 description = "PO.DAAC's archive answers, so a fetch can download the SWOT passes near the gauges"
 hint        = "Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch."
-run         = "curl --fail --max-time 10 --output /dev/null --silent https://archive.podaac.earthdata.nasa.gov/"
+run         = "curl --fail --max-time 10 --output /dev/null --silent https://archive.swot.podaac.earthdata.nasa.gov/"
 timeout     = "15s"
 
 [doctor.checks.urs]

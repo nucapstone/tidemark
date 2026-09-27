@@ -304,12 +304,12 @@ class Reach(Request):
     """
 
     @property
-    def within(self) -> str:
+    def over(self) -> str:
         """
-        Names the reach the way a line `tidemark fetch swot` prints does,
-        such as `within 50 km of a gauge`.
+        Names the box the way a line `tidemark fetch swot` prints does, such
+        as `over the box around every gauge's 50 km reach`.
         """
-        return f"within {self.meters / 1000:g} km of a gauge"
+        return f"over the box around every gauge's {self.meters / 1000:g} km reach"
 
     @classmethod
     def around(cls, catalog: Catalog, meters: int) -> Self:
@@ -431,7 +431,7 @@ class Subset(Request):
     gauges it already holds leaves every file in place, since the samples
     within reach of it are already kept, whereas a gauge past them widens
     the box and, like a reach of another distance, empties the directory, so
-    the next fetch cuts every pass again.
+    the next fetch downloads and cuts every pass again.
     """
 
     reach: Reach
@@ -866,7 +866,7 @@ class Tally(BaseModel, frozen=True, use_attribute_docstrings=True):
         has written the table.
         """
         return (
-            f"Listed {self.listed:,} passes {self.reach.within}, downloading "
+            f"Listed {self.listed:,} passes {self.reach.over}, downloading "
             f"{self.downloaded:,} and keeping {self.kept:,} from an earlier fetch, "
             f"where {self.empty:,} hold no sample within reach, and wrote "
             f"{self.samples:,} samples to {self.table}"

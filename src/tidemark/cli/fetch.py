@@ -71,7 +71,7 @@ def swot(*, threads: int = 24) -> int | str:
     Prints how many passes it listed, downloaded, and kept from an earlier
     fetch, beside how many samples it wrote and where, and exits 1 when:
 
-    - Earthdata lists no pass within reach of a gauge
+    - Earthdata lists no pass over the box around every gauge's reach
     - A pass has to be downloaded, no login is saved, and no terminal is
       attached to type one at
     - Earthdata rejects the saved or the typed login
@@ -86,7 +86,7 @@ def swot(*, threads: int = 24) -> int | str:
 
     if not listing:
         cli().error_console.print(
-            f"NASA Earthdata lists no SWOT pass {subset.reach.within}"
+            f"NASA Earthdata lists no SWOT pass {subset.reach.over}"
         )
         return 1
 

@@ -23,10 +23,10 @@ run.
 │                          leaves out. [default: SWOT_L2_LR_SSH_D]             │
 │ --collection-variant     The file each pass is read from, among the four the │
 │                          collection holds for every pass. The default is the │
-│                          Expert file, which carries every variable the       │
-│                          mission publishes for a pass beside the terms of    │
-│                          each correction applied to it. [choices: basic,     │
-│                          expert, unsmoothed, windwave] [default: expert]     │
+│                          Expert file, which carries every variable the Basic │
+│                          and WindWave files hold beside the terms of each    │
+│                          correction applied to it. [choices: basic, expert,  │
+│                          unsmoothed, windwave] [default: expert]             │
 │ --collection-version     The version of the collection that Earthdata        │
 │                          publishes, which the granule search sends beside    │
 │                          the collection's name. PO.DAAC ends each Version D  │

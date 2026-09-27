@@ -130,7 +130,7 @@ name, and the gauges are every gauge in the station catalog.
 Prints how many passes it listed, downloaded, and kept from an earlier
 fetch, beside how many samples it wrote and where, and exits 1 when:
 
-- Earthdata lists no pass within reach of a gauge
+- Earthdata lists no pass over the box around every gauge's reach
 - A pass has to be downloaded, no login is saved, and no terminal is
   attached to type one at
 - Earthdata rejects the saved or the typed login
@@ -207,7 +207,7 @@ partway through a run.
     each file alone leaves out. *[default: SWOT_L2_LR_SSH_D]*
 * `--collection-variant`: The file each pass is read from, among the four the collection holds
     for every pass. The default is the Expert file, which carries every
-    variable the mission publishes for a pass beside the terms of each
+    variable the Basic and WindWave files hold beside the terms of each
     correction applied to it. *[choices: basic, expert, unsmoothed, windwave]* *[default: expert]*
 * `--collection-version`: The version of the collection that Earthdata publishes, which the granule
     search sends beside the collection's name. PO.DAAC ends each Version D

@@ -44,8 +44,8 @@ class Quality(StrEnum):
     on a KaRIn low rate product indicate good, suspect, degraded, and bad
     measurements, and that a good value is the one a reader would normally
     use. The Level 2 low rate sea surface height product this analysis reads
-    is a KaRIn low rate product, so these four are the whole set a sample's
-    flag names.
+    is a KaRIn low rate product, so these four are the whole set of bands a
+    sample's flag falls in.
     """
 
     BAD      = auto()
@@ -98,9 +98,9 @@ otherwise count positions.
 # Subclassing the functional form leaves the class body free to add `name`.
 class Span(NamedTuple("Span", [("start", date), ("end", date)])):
     """
-    The first and the last day a fetch covers, both counted in UTC, in the
-    order `earthaccess.search_data` reads a `temporal` range, which includes
-    the whole of both days, so the span passes to that call unchanged.
+    The first and the last day a fetch covers, both counted in UTC and both
+    taken whole, so the span runs from the start of the first day to the end
+    of the last.
 
     `name` gives the directory the fetch caches into, so a cache path and
     the task that fills it spell the span alike, `instants` gives the two
@@ -217,7 +217,7 @@ class PipelineConfig(
     use_attribute_docstrings    = True
 ):
     """
-    Holds the settings every analysis step after the fetch reads.
+    Holds the settings the SWOT fetch and every analysis step after it read.
 
     A value passed on the command line takes precedence over the same
     setting in `pyproject.toml`, so a single run can change one setting
@@ -238,7 +238,7 @@ class PipelineConfig(
     """
     The file each pass is read from, among the four the collection holds
     for every pass. The default is the Expert file, which carries every
-    variable the mission publishes for a pass beside the terms of each
+    variable the Basic and WindWave files hold beside the terms of each
     correction applied to it.
     """
 

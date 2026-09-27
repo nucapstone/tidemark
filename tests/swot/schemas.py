@@ -445,9 +445,9 @@ def test_a_tally_words_what_a_fetch_did(subset: Subset):
     )
 
     assert tally.line == (
-        "Listed 6 passes within 50 km of a gauge, downloading 2 and keeping 3 from an "
-        "earlier fetch, where 1 hold no sample within reach, and wrote 1,234 "
-        f"samples to {subset.table}"
+        "Listed 6 passes over the box around every gauge's 50 km reach, "
+        "downloading 2 and keeping 3 from an earlier fetch, where 1 hold no "
+        f"sample within reach, and wrote 1,234 samples to {subset.table}"
     )
     assert tally.shortfall == (
         "1 of the passes listed failed to download, and the next fetch downloads them "
@@ -663,16 +663,15 @@ def test_the_parts_a_listing_no_longer_names_are_pruned(
     assert subset.absent(newer) == list(newer)
 
 
-@mark.parametrize(
-    ("meters", "within"),
-    [(50_000, "within 50 km"), (2_500, "within 2.5 km")]
-)
-def test_a_reach_names_its_distance_in_kilometers(meters: int, within: str):
+@mark.parametrize(("meters", "distance"), [(50_000, "50 km"), (2_500, "2.5 km")])
+def test_a_reach_names_its_distance_in_kilometers(meters: int, distance: str):
     """
     Asserts that a reach names its distance in kilometers, keeping a
     fraction only where the distance carries one.
     """
-    assert Reach(gauges=(BAR_HARBOR,), meters=meters).within == f"{within} of a gauge"
+    assert Reach(gauges=(BAR_HARBOR,), meters=meters).over == (
+        f"over the box around every gauge's {distance} reach"
+    )
 
 
 def test_the_record_of_a_fetch_names_the_box_rather_than_each_gauge(subset: Subset):

@@ -10,17 +10,16 @@ Pins `PipelineConfig`'s contract and the `Span` a fetch covers, covering:
 - The order a list of names has to hold
 - The kebab-case spelling each field takes in the file
 - The name a span gives its cache, the order its days have to run in, and
-  the range the granule search reads it as
+  the instants that bound it
 """
 
-from contextlib  import chdir
-from datetime    import UTC, date, datetime
-from earthaccess import DataGranules
-from fnmatch     import fnmatch
-from pathlib     import Path
-from polars      import DataFrame, Int64
-from pydantic    import TypeAdapter, ValidationError
-from pytest      import mark, param, raises
+from contextlib import chdir
+from datetime   import UTC, date, datetime
+from fnmatch    import fnmatch
+from pathlib    import Path
+from polars     import DataFrame, Int64
+from pydantic   import TypeAdapter, ValidationError
+from pytest     import mark, param, raises
 
 from tidemark.pipeline.config import Box, Days, Names, PipelineConfig, Quality, Reference, Span, Variant, to_kebab
 from tidemark.storage.cache   import Store
@@ -179,19 +178,6 @@ def test_a_span_of_one_day_is_accepted():
     span = Span(date(2026, 3, 9), date(2026, 3, 9))
 
     assert TypeAdapter(Days).validate_python(span) == span
-
-
-def test_a_span_reaches_the_granule_search_as_both_whole_days():
-    """
-    Asserts that `earthaccess` reads a span handed over as its `temporal`
-    range from the start of the first day to the end of the last, so a fetch
-    passes the span to the search unchanged.
-    """
-    span = Span(date(2026, 1, 1), date(2026, 6, 30))
-
-    assert DataGranules().parameters(temporal=span).params["temporal"] == [
-        "2026-01-01T00:00:00Z,2026-06-30T23:59:59Z"
-    ]
 
 
 def test_a_typed_value_outranks_the_file(data: Store):

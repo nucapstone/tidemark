@@ -331,8 +331,9 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
 
     assert result.code == 0
     assert result.unwrapped.startswith(
-        "Listed 2 passes within 50 km of a gauge, downloading 2 and keeping 0 from an "
-        "earlier fetch, where 0 hold no sample within reach, and wrote 12 samples to"
+        "Listed 2 passes over the box around every gauge's 50 km reach, "
+        "downloading 2 and keeping 0 from an earlier fetch, where 0 hold no "
+        "sample within reach, and wrote 12 samples to"
     )
     assert sorted(path.name for path in fetched.iterdir()) == [
         *sorted(granule.name for granule in granules),
@@ -371,14 +372,14 @@ def test_fetching_refuses_when_earthdata_lists_no_pass(
     listing : Callable[..., None]
 ):
     """
-    Asserts that a search listing no pass within reach of a gauge writes
-    nothing and exits 1, naming the reach.
+    Asserts that a search listing no pass over the box around the gauges
+    writes nothing and exits 1, naming the reach.
     """
     listing([])
     result = invoke("fetch", "swot")
 
     assert result.code == 1
-    assert result.reported.startswith("NASA Earthdata lists no SWOT pass within 50 km")
+    assert result.reported.startswith("NASA Earthdata lists no SWOT pass over the box")
     assert not (data.root / "swot").exists()
 
 
