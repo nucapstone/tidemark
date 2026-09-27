@@ -1,63 +1,220 @@
 """
-Flags content a public-bound draft must not carry to GitHub.
-
-Checks a PR body or issue spec for local-only path citations beside the
-marks and words `drafts.rules` rules out, and a Key Changes bullet that only
-supports another. Prints one line per finding as `path:line: kind (token)
--> snippet` and exits nonzero when any fire, leaving a clean draft to print
-`clean` and exit zero. Pass one or more draft paths as arguments, or `-` to
-read a draft from stdin. The `drafts:lint` task runs it.
+Flags content a public-bound draft must not carry to GitHub, meaning a
+local-only path citation, a mark or a word `Line` rules out, and a Key
+Changes bullet that only supports another. The `drafts:lint` task runs it
+over each draft path it is given, or over a draft from stdin for `-`. It
+reads the draft as a `Body` and each Key Changes bullet that names a path
+as a `Bullet`, and records each finding as a `Violation`. It prints one line
+per finding as `path:line: kind (token) -> snippet` and exits nonzero where
+there is any finding.
 """
 
-from collections.abc import Iterator
-from pathlib         import Path
-from re              import compile
-from sys             import argv, exit, stderr, stdin
+from functools import cached_property
+from operator  import attrgetter
+from pathlib   import Path
+from pydantic  import BaseModel
+from re        import Pattern, compile
+from sys       import argv, exit, stderr, stdin
+from typing    import ClassVar
 
-from drafts.rules    import LOCAL_PATH, banned, outside_code, outside_links
-
-CODE     = compile(r"`([^`]+)`")
-PATHLIKE = compile(r"/|\.(css|json|md|py|toml|ts|ya?ml)$")
+from drafts.rules import Line
 
 
-def check(path: str) -> list[tuple[int, str, str, str]]:
+class Bullet(BaseModel, extra="forbid", frozen=True):
     """
-    Returns one finding per violation in the draft at `path`, each carrying
-    the line number, the kind, the token that fired, and the line it sits
-    on, in that order so a sort reads the findings down the page. Reading
-    `-` takes the draft from standard input.
+    One bullet of a draft's Key Changes section, beside the number of the
+    line it sits on.
     """
-    try:
-        text = stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        return [(0, "unreadable", str(error), path)]
 
-    # The path scan keeps code spans, since a backticked citation still ships.
-    findings = [
-        (number, "local-only path", match.group(1), line.strip())
-        for number, line in enumerate(text.splitlines(), 1)
-        for match in LOCAL_PATH.finditer(outside_links(line))
-    ]
-    findings += [
-        (number, kind, token, line.strip())
-        for number, line in prose(text)
-        for kind, token in banned(line)
-    ]
+    code     : ClassVar[Pattern[str]] = compile(r"`([^`]+)`")
+    pathlike : ClassVar[Pattern[str]] = compile(r"/|\.(css|json|md|py|toml|ts|ya?ml)$")
 
-    return sorted(findings + supporting(text))
+    number : int
+    text   : str
+
+    @property
+    def instructs(self) -> bool:
+        """
+        Tells whether every path the bullet names is a test or an
+        instruction file, meaning a Markdown file or anything under
+        `.claude/docs/` or `.claude/skills/`, rather than code a change
+        ships.
+        """
+        return all(
+            path.startswith(("tests/", ".claude/docs/", ".claude/skills/"))
+            or "/tests/" in path
+            or path.endswith(".md")
+            for path in self.paths
+        )
+
+    @property
+    def paths(self) -> list[str]:
+        """
+        Reads every code span in the bullet that names a path.
+        """
+        return list(filter(self.pathlike.search, self.code.findall(self.text)))
 
 
-def instructs(path: str) -> bool:
+class Violation(BaseModel, extra="forbid", frozen=True):
     """
-    Tells whether `path` names a test or an instruction file, meaning a
-    Markdown file or anything under `.claude/docs/` or `.claude/skills/`,
-    rather than code a change ships.
+    One thing a draft must not carry, at the number of the line it sits on,
+    naming its kind, the token that matched, and the text of that line.
     """
-    return (
-        path.startswith(("tests/", ".claude/docs/", ".claude/skills/"))
-        or "/tests/" in path
-        or path.endswith(".md")
-    )
+
+    kind    : str
+    number  : int
+    snippet : str
+    token   : str
+
+    def reported(self, label: str) -> str:
+        """
+        Formats the line the lint prints for the violation, prefixed with
+        `label`, the path of the draft or `stdin`.
+        """
+        # 120 characters keeps a finding on one line beside its location.
+        return (
+            f"{label}:{self.number}: {self.kind} ({self.token!r}) -> "
+            f"{self.snippet[:120]}"
+        )
+
+
+class Body(BaseModel, extra="forbid", frozen=True):
+    """
+    One draft bound for GitHub, such as a PR body or an issue spec.
+    """
+
+    text: str
+
+    @cached_property
+    def bullets(self) -> list[Bullet]:
+        """
+        Reads every Key Changes bullet that names at least one path.
+        """
+        bullets = []
+        section = False
+
+        for number, line in self.numbered:
+            if line.startswith("#"):
+                section = "Key Changes" in line
+            elif section and line.startswith("- "):
+                bullet = Bullet(number=number, text=line.strip())
+                if bullet.paths:
+                    bullets.append(bullet)
+
+        return bullets
+
+    @property
+    def findings(self) -> list[Violation]:
+        """
+        Names each violation in the draft, sorted by the line number, then
+        the kind, then the token that matched. For a banned mark or word,
+        the snippet is the line as `Line.outside_code` leaves it.
+        """
+        cited = [
+            Violation(
+                kind    = "local-only path",
+                number  = number,
+                snippet = line.strip(),
+                token   = path
+            )
+            for number, line in self.numbered
+            for path in Line(text=line).cited
+        ]
+        worded = [
+            Violation(
+                kind    = kind,
+                number  = number,
+                snippet = line.text,
+                token   = token
+            )
+            for number, line in self.prose
+            for kind, token in line.banned
+        ]
+        return sorted(
+            cited + worded + self.supporting,
+            key = attrgetter("number", "kind", "token")
+        )
+
+    @cached_property
+    def numbered(self) -> list[tuple[int, str]]:
+        """
+        Numbers each line of the draft from one, the way an editor does.
+        """
+        return list(enumerate(self.text.splitlines(), 1))
+
+    @property
+    def prose(self) -> list[tuple[int, Line]]:
+        """
+        Numbers each line of the draft, emptying every line of a fenced
+        block and reading every other line as `Line.outside_code` leaves it,
+        so a prose check reads only the draft's own prose.
+
+        A fence opens on three backticks or three tildes and closes on the
+        mark that opened it, so a block holding one mark inside the other
+        stays whole.
+        """
+        fence = ""
+        lines = []
+
+        for number, line in self.numbered:
+            head = line.lstrip()[:3]
+
+            if fence:
+                if head == fence:
+                    fence = ""
+                lines.append((number, Line(text="")))
+            elif head in {"```", "~~~"}:
+                fence = head
+                lines.append((number, Line(text="")))
+            else:
+                lines.append((number, Line(text=line).outside_code))
+
+        return lines
+
+    @property
+    def supporting(self) -> list[Violation]:
+        """
+        Names each Key Changes bullet whose every path is a test or an
+        instruction file, where another bullet names a path outside them,
+        and gives the bullet's first path as the token. Such a bullet lists
+        a step that the bullet for the change it supports can name instead.
+        """
+        if all(bullet.instructs for bullet in self.bullets):
+            return []
+
+        return [
+            Violation(
+                kind    = "supporting bullet",
+                number  = bullet.number,
+                snippet = bullet.text,
+                token   = bullet.paths[0]
+            )
+            for bullet in self.bullets
+            if bullet.instructs
+        ]
+
+    @classmethod
+    def checked(cls, path: str) -> list[Violation]:
+        """
+        Reads the draft at `path`, or from standard input for `-`, and names
+        each violation it carries, or the one error that kept it from being
+        read.
+        """
+        try:
+            text = stdin.read() if path == "-" else Path(path).read_text(
+                encoding = "utf-8"
+            )
+        except (OSError, UnicodeDecodeError) as error:
+            return [
+                Violation(
+                    kind    = "unreadable",
+                    number  = 0,
+                    snippet = path,
+                    token   = str(error)
+                )
+            ]
+
+        return cls(text=text).findings
 
 
 def main(arguments: list[str]) -> int:
@@ -74,78 +231,14 @@ def main(arguments: list[str]) -> int:
 
     for path in arguments:
         label = "stdin" if path == "-" else path
-        for number, kind, token, snippet in check(path):
+        for violation in Body.checked(path):
             failed = True
-            # 120 characters keeps a finding on one line beside its location.
-            print(f"{label}:{number}: {kind} ({token!r}) -> {snippet[:120]}")
+            print(violation.reported(label))
 
     if not failed:
         print("clean")
 
     return 1 if failed else 0
-
-
-def prose(text: str) -> Iterator[tuple[int, str]]:
-    """
-    Yields each line of `text` beside its number, with a fenced block, an
-    inline code span, and a link dropped, so a prose check reads only what
-    the draft says in its own voice.
-
-    A fence opens on three backticks or three tildes and closes on the
-    mark that opened it, so a block holding one mark inside the other stays
-    whole.
-    """
-    fence = ""
-
-    for number, line in enumerate(text.splitlines(), 1):
-        opener = next(
-            (mark for mark in ("```", "~~~") if line.lstrip().startswith(mark)),
-            ""
-        )
-
-        if fence:
-            if opener == fence:
-                fence = ""
-            yield number, ""
-        elif opener:
-            fence = opener
-            yield number, ""
-        else:
-            yield number, outside_code(line)
-
-
-def supporting(text: str) -> list[tuple[int, str, str, str]]:
-    """
-    Flags each Key Changes bullet whose every path `instructs` reads as a
-    test or an instruction file while another bullet names a path outside
-    them, since such a bullet lists a step the bullet of the change it
-    supports can name instead.
-
-    Returns:
-        One finding per such bullet, in the shape `check` reports, naming
-        the bullet's first path as the token.
-    """
-    bullets = []
-    section = False
-
-    for number, line in enumerate(text.splitlines(), 1):
-        if line.startswith("#"):
-            section = "Key Changes" in line
-        elif section and line.startswith("- "):
-            paths = [span for span in CODE.findall(line) if PATHLIKE.search(span)]
-            if paths:
-                bullets.append((number, line.strip(), paths))
-
-    supports = [all(map(instructs, paths)) for _, _, paths in bullets]
-
-    if all(supports):
-        return []
-
-    return [
-        (number, "supporting bullet", paths[0], line)
-        for (number, line, paths), only in zip(bullets, supports)
-        if only
-    ]
 
 
 if __name__ == "__main__":

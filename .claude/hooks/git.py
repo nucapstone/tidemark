@@ -99,6 +99,21 @@ class Git:
 
         return not {"--message", "-m"} & set(spread(self.args, frozenset("m")))
 
+    def denial(self, live: bool) -> str | None:
+        """
+        Names the `[deny]` key that matches this call, or returns `None`
+        where the project allows it. `live` tells whether the call runs
+        inside the tree holding the bare clone and the worktrees beside it,
+        the shared state a shallow fetch, a pathspec checkout, and a stash
+        reach.
+        """
+        match self.subcommand:
+            case "fetch" | "pull" if live and self.shallow : return "shallow"
+            case "checkout" if live and self.pathspec      : return "pathspec"
+            case "push" if self.forced             : return "push"
+            case "stash" if live and self.untagged : return "stash"
+        return None
+
     @classmethod
     def from_argv(cls, args: tuple[str, ...]) -> Self | None:
         """

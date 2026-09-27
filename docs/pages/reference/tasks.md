@@ -41,7 +41,7 @@ The `docs:` group rewrites every block a page renders from a declaration the rep
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise render` | `docs:render` | *Render each page's tables from the repository's declarations* |
+| `mise render` | `docs:render` | *Render each page's tables and footnotes from the declarations* |
 
 <!-- /tidemark-tasks-docs -->
 
@@ -135,6 +135,6 @@ The `workspace:` group reaches the directory that holds every worktree, which is
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise run workspace:link` | `workspace:link` | *Link this checkout's agents, settings, hooks, and skills into the directory holding every worktree* |
+| `mise run workspace:link` | `workspace:link` | *Link this checkout's agents, settings, hooks, and skills into the `.claude` directory above the worktrees* |
 
 <!-- /tidemark-tasks-workspace -->

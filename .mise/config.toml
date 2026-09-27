@@ -61,6 +61,7 @@ run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || { test -d 
 timeout     = "5s"
 
 [env]
+HAMILTON_AUTOLOAD_EXTENSIONS = "0"
 HOOKS_STATE_DIR              = "{{config_root}}/.cache/ledger"
 HYPOTHESIS_STORAGE_DIRECTORY = "{{config_root}}/.cache/hypothesis"
 NODE_COMPILE_CACHE           = "{{config_root}}/.cache/node"
@@ -84,29 +85,10 @@ quiet       = true
 raw         = true
 run         = "uv run --no-sync --quiet python -m hooks.route"
 
-[tasks."workspace:link"]
-description = "Link this checkout's agents, settings, hooks, and skills into the directory holding every worktree"
-run         = '''
-#!/usr/bin/env -S bash -euo pipefail
-trees=$(dirname "$MISE_PROJECT_ROOT")
-entry=$(dirname "$trees")/.claude
-
-test "$(basename "$trees")" = worktrees || {
-  echo "This checkout is not a worktree of a bare clone, so nothing sits above it to link into." >&2
-  exit 1
-}
-
-mkdir -p "$entry"
-for piece in agents hooks settings.json skills; do
-  test ! -d "$entry/$piece" || test -L "$entry/$piece" || {
-    echo "A $piece directory already sits in $entry, so move it aside before linking." >&2
-    exit 1
-  }
-
-  ln -sfn "$MISE_PROJECT_ROOT/.claude/$piece" "$entry/$piece"
-  echo "Linked $piece into $entry"
-done
-'''
+[tasks."hooks:sweep"]
+description = "Clear the scratch one issue left under /tmp, keeping what is busy or cited"
+hide        = true
+run         = "uv run --exact --locked python -m hooks.sweep"
 
 [tool_config]
 locked = true

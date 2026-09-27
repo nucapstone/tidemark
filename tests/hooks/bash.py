@@ -115,6 +115,19 @@ ADVISORIES = [
         id = "commit-beside-a-written-module"
     ),
     param(f"git -C {ROOT} commit -m x", ROOT, ("commit",), id="commit-through-C"),
+    param("git merge origin/main", ROOT, ("merge",), id="merge-main"),
+    param(
+        "git merge --no-ff --no-commit origin/main",
+        ROOT,
+        ("merge",),
+        id = "merge-main-held-for-the-sweep"
+    ),
+    param("git pull origin main", ROOT, ("merge",), id="pull-main"),
+    param("git rebase main", ROOT, ("merge",), id="rebase-onto-main"),
+    param("git merge --ff-only origin/main", ROOT, (), id="fast-forward-main"),
+    param("git pull --ff-only origin main", ROOT, (), id="fast-forward-pull"),
+    param("git merge 47/footnote-citations", ROOT, (), id="merge-another-branch"),
+    param("git merge --continue", ROOT, (), id="continue-with-no-merge-open"),
     param("gh pr create --body-file body.md", ROOT, ("pr",), id="pr-create"),
     param("gh pr edit 55 --body-file body.md", ROOT, ("pr",), id="pr-edit"),
     param("mise run drafts:lint body.md", ROOT, ("pr",), id="draft-lint"),
@@ -182,7 +195,22 @@ ADVISORIES = [
         ROOT,
         ("instructions",),
         id = "python-heredoc-writing"
-    )
+    ),
+    param("echo rm", ROOT, (), id="echo-naming-rm"),
+    param("grep -rn 'rm -rf' docs", ROOT, (), id="grep-for-rm"),
+    param("rmate notes.txt", ROOT, (), id="rmate"),
+    param("git rm notes.txt", ROOT, (), id="git-rm"),
+    param("git clean -n", ROOT, (), id="git-clean-dry-run"),
+    param("git clean --dry-run -d", ROOT, (), id="git-clean-long-dry-run"),
+    param("find . -name '*.pyc'", ROOT, (), id="find-without-delete"),
+    param("find . -exec grep rm {} +", ROOT, (), id="find-exec-naming-rm"),
+    param(
+        "mv notes.txt /tmp/tidemark-47-probe.abc123/",
+        ROOT,
+        (),
+        id = "mv-into-scratch"
+    ),
+    param("cat <<'EOF'\nrm notes.txt\nEOF", ROOT, (), id="rm-in-a-heredoc-to-cat")
 ]
 DENIALS = [
     param("git fetch --depth=1", ROOT, "shallow", id="shallow-fetch"),
@@ -418,7 +446,30 @@ DENIALS = [
         ROOT,
         "notebook",
         id = "notebook-redirected"
-    )
+    ),
+    param("rm notes.txt", ROOT, "remove", id="rm"),
+    param("rm -rf build/", ROOT, "remove", id="rm-recursive"),
+    param("rmdir empty", ROOT, "remove", id="rmdir"),
+    param("unlink notes.txt", ROOT, "remove", id="unlink"),
+    param("/bin/rm notes.txt", ROOT, "remove", id="rm-by-path"),
+    param("\\rm notes.txt", ROOT, "remove", id="rm-past-an-alias"),
+    param("sudo rm notes.txt", ROOT, "remove", id="rm-under-sudo"),
+    param("env FOO=1 rm notes.txt", ROOT, "remove", id="rm-under-env"),
+    param("command rm notes.txt", ROOT, "remove", id="rm-under-command"),
+    param("find . -name '*.pyc' | xargs rm", ROOT, "remove", id="rm-through-xargs"),
+    param("find . -name '*.pyc' -delete", ROOT, "remove", id="find-delete"),
+    param("find . -exec rm {} +", ROOT, "remove", id="find-exec-rm"),
+    param("find . -execdir /bin/rm -f {} ';'", ROOT, "remove", id="find-execdir-rm"),
+    param(
+        "find . -exec sh -c 'rm \"$1\"' _ {} \\;",
+        ROOT,
+        "remove",
+        id = "find-exec-shell-script"
+    ),
+    param("find . -exec sudo rm {} +", ROOT, "remove", id="find-exec-through-sudo"),
+    param("git clean -fdx", ROOT, "remove", id="git-clean"),
+    param("bash -c 'rm notes.txt'", ROOT, "remove", id="rm-in-bash-c"),
+    param("ls && rm notes.txt", ROOT, "remove", id="rm-after-another-command")
 ]
 WORKSPACE = [
     param(
@@ -457,14 +508,18 @@ def test_bash_denies_the_forbidden_forms(command: str, cwd: Path, deny: str):
 
 @mark.parametrize(("command", "cwd", "advice"), ADVISORIES)
 def test_bash_returns_the_advisories_the_command_calls_for(
-    command : str,
-    cwd     : Path,
-    advice  : tuple[str, ...]
+    command     : str,
+    cwd         : Path,
+    advice      : tuple[str, ...],
+    monkeypatch : MonkeyPatch
 ):
     """
     Pins the `[context]` keys each allowed command returns, in display
-    order.
+    order. `Checkout.merging` is patched to `False`, so the verdicts stay
+    the same when the suite runs in a checkout where a merge is in progress.
     """
+    monkeypatch.setattr(Checkout, "merging", False)
+
     assert Payload.bash(command, cwd).verdict() == Verdict(advice=advice)
 
 
@@ -512,3 +567,44 @@ def test_bash_denies_through_a_symlinked_working_directory(
     link.symlink_to(real)
     monkeypatch.setattr(Checkout, "repository", classmethod(lambda cls: real))
     assert Payload.bash("git stash pop", link).verdict() == Verdict(deny="stash")
+
+
+@mark.parametrize(
+    ("command", "advice"),
+    [
+        param("git commit -m x", ("commit", "merge"), id="commit"),
+        param("git merge --continue", ("merge",), id="merge-continue"),
+        param("git status", (), id="status")
+    ]
+)
+@mark.parametrize(
+    "named",
+    [None, "{gitdir}", "../.bare/worktrees/checkout"],
+    ids = ["plain-clone", "worktree", "worktree-with-a-relative-gitdir"]
+)
+def test_bash_returns_the_merge_advisory_while_a_merge_stands_open(
+    advice   : tuple[str, ...],
+    command  : str,
+    named    : str | None,
+    tmp_path : Path
+):
+    """
+    Asserts that a commit or a `merge --continue` in a checkout whose git
+    directory holds a `MERGE_HEAD` returns the merge advisory, whether the
+    checkout is a plain clone whose `.git` is that directory or a worktree
+    whose `.git` file names it, by an absolute path or by one relative to
+    the worktree, the form git writes under `worktree.useRelativePaths`.
+    """
+    checkout = tmp_path / "checkout"
+    gitdir   = tmp_path / ".bare/worktrees/checkout" if named else checkout / ".git"
+    gitdir.mkdir(parents=True)
+    (checkout / "src").mkdir(parents=True)
+    (gitdir / "MERGE_HEAD").write_text("abc123\n", encoding="utf-8")
+
+    if named:
+        (checkout / ".git").write_text(
+            f"gitdir: {named.format(gitdir=gitdir)}\n",
+            encoding = "utf-8"
+        )
+
+    assert Payload.bash(command, checkout / "src").verdict() == Verdict(advice=advice)

@@ -10,11 +10,15 @@ authors         = [
 ]
 dependencies    = [
     "apache-hamilton",
+    "bibtexparser",
     "cyclopts",
     "earthaccess",
     "erddapy",
     "loguru",
+    "markdown-it-py",
     "matplotlib",
+    "mdit-py-plugins",
+    "more-itertools",
     "packaging",
     "pandera[polars]",
     "polars",
@@ -22,6 +26,7 @@ dependencies    = [
     "pydantic",
     "pydantic-settings",
     "pyjwt",
+    "pyyaml",
     "requests",
     "rich",
     "tinynetrc"
@@ -48,14 +53,12 @@ dev = [
     "coverage",
     "hypothesis",
     "minijinja",
-    "more-itertools",
     "prose-formatter",
     "pytest",
     "pytest-cov",
     "pytest-randomly",
     "pytest-socket",
     "pytest-subprocess",
-    "pyyaml",
     "syrupy",
     "tree-sitter",
     "tree-sitter-bash"

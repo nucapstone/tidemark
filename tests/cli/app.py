@@ -19,12 +19,15 @@ from tidemark.cli import app
         (),
         ("cache", "--help"),
         ("catalog", "--help"),
+        ("cite", "--help"),
         ("fetch", "--help"),
         ("fetch", "gauges", "--help"),
         ("login", "--help"),
         ("run", "--help")
     ],
-    ids = ["tidemark", "cache", "catalog", "fetch", "fetch-gauges", "login", "run"]
+    ids = [
+        "tidemark", "cache", "catalog", "cite", "fetch", "fetch-gauges", "login", "run"
+    ]
 )
 def test_help_text(argv: tuple[str, ...], snapshot: SnapshotAssertion):
     """

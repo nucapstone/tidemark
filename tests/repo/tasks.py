@@ -1,0 +1,324 @@
+"""
+Pins that each check on the task tree can still fail, running it over a
+scratch copy of the files it reads with one file altered, and that the
+render check reports a page it cannot read differently from a page that
+has drifted.
+"""
+
+from common.audit      import Copy
+from json              import dumps as to_json
+from pathlib           import Path
+from pytest            import Config, MonkeyPatch, mark, param
+from pytest_subprocess import FakeProcess
+
+from tidemark.citations.schemas import Bibliography
+from tidemark.docs.inventory    import Targets
+from tidemark.docs.targets      import Footnotes, Region
+from tidemark.repo.checks       import Check
+from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
+
+
+@mark.parametrize(
+    "check, path, pattern, replacement, message",
+    [
+        param(
+            SyncCheck,
+            ".mise/tasks/py/test",
+            r"uv run --exact --locked",
+            "uv run --locked",
+            "runs uv without --exact --locked as its first arguments",
+            id = "syncs-inexact"
+        ),
+        param(
+            SyncCheck,
+            ".mise/tasks/gha/summarize.py",
+            r"uv run --exact --locked --script",
+            "uv run --exact --script",
+            "runs uv without --exact --locked as its first arguments",
+            id = "syncs-script-unlocked"
+        ),
+        param(
+            SyncCheck,
+            ".mise/config.toml",
+            r"uv run --exact --locked python -m drafts\.lint",
+            "uv run python -m drafts.lint",
+            "the drafts:lint task runs uv without --exact --locked",
+            id = "syncs-inline-task-inexact"
+        ),
+        param(
+            SyncCheck,
+            ".mise/tasks/site/install",
+            r"bun install --frozen-lockfile",
+            "bun install",
+            "installs through bun without --frozen-lockfile or --lockfile-only",
+            id = "syncs-bun-unfrozen"
+        ),
+        param(
+            SyncCheck,
+            ".mise/tasks/site/build",
+            r"node_modules/\.bin/vitepress",
+            "bunx --no-install vitepress",
+            "runs a tool through bunx rather than from node_modules/.bin",
+            id = "syncs-bunx"
+        ),
+        param(
+            SyncCheck,
+            ".mise/tasks/lock/check",
+            r" --frozen-lockfile",
+            "",
+            "installs through bun without --frozen-lockfile or --lockfile-only",
+            id = "syncs-bun-unfrozen-inside-a-substitution"
+        ),
+        param(
+            SyncCheck,
+            ".mise/tasks/site/test",
+            r"node_modules/\.bin/vitest",
+            "  exec bunx vitest",
+            "runs a tool through bunx rather than from node_modules/.bin",
+            id = "syncs-bunx-indented-behind-exec"
+        ),
+        param(
+            SyncCheck,
+            ".mise/tasks/site/install",
+            r"bun install --frozen-lockfile --ignore-scripts",
+            "cd docs && bun install",
+            "installs through bun without --frozen-lockfile or --lockfile-only",
+            id = "syncs-bun-chained-after-a-cd"
+        ),
+        param(
+            SyncCheck,
+            ".mise/tasks/py/test",
+            r"uv run --exact --locked",
+            "  uv run",
+            "runs uv without --exact --locked as its first arguments",
+            id = "syncs-indented"
+        ),
+        param(
+            SyncCheck,
+            ".mise/config.toml",
+            r'"uv run --exact --locked python -m drafts\.lint"',
+            (
+                '"""\nuv run --exact --locked python -m drafts.lint\n'
+                'uv run pip install x\n"""'
+            ),
+            "the drafts:lint task runs uv without --exact --locked",
+            id = "syncs-inline-task-body-inexact"
+        ),
+        param(
+            TaskCheck,
+            ".mise/tasks/py/check",
+            r'alias       = "check"',
+            'alias       = "test"',
+            "is used by multiple tasks",
+            id = "tasks-alias-shared"
+        )
+    ]
+)
+def test_drift_fails_its_check(
+    audited     : Copy,
+    check       : type[Check],
+    message     : str,
+    path        : str,
+    pattern     : str,
+    replacement : str
+):
+    """
+    Asserts that altering one file the `check` reads makes the check report
+    the message the case names.
+    """
+    audited.drift(path, pattern, replacement)
+
+    assert message in audited.scanned(check)
+
+
+@mark.parametrize(
+    "page, reported",
+    [
+        param(
+            "<!-- tidemark-stations -->\n\nstale\n\n<!-- /tidemark-stations -->\n",
+            "::error file={page}::the stations region has drifted",
+            id = "a-drifted-region"
+        ),
+        param(
+            "<!-- tidemark-stations -->\n\nfresh\n\n<!-- /tidemark-stations -->\n",
+            "",
+            id = "a-region-in-step"
+        ),
+        param(
+            "a page that lost its markers\n",
+            "::error file={page}::{page} carries no single ordered pair",
+            id = "a-page-without-its-markers"
+        )
+    ]
+)
+def test_the_render_check_tells_a_broken_page_apart_from_a_stale_one(
+    page     : str,
+    reported : str,
+    tmp_path : Path
+):
+    """
+    Asserts that the render check reports a drifted region with the
+    annotation the render task prints for it, a region in step with nothing,
+    and a page missing its markers with the error reading it raised, so a
+    broken page is never reported as drift.
+    """
+    written = tmp_path / "stations.md"
+    written.write_text(page, encoding="utf-8")
+    region = Region(name="stations", page=written, rendered=lambda: "fresh")
+
+    annotations = [finding.annotation for finding in RenderCheck(targets=[region]).scan()]
+
+    assert len(annotations) == bool(reported)
+    assert "".join(annotations).startswith(reported.format(page=written))
+
+
+def test_the_render_check_names_a_declaration_it_cannot_open(tmp_path: Path):
+    """
+    Asserts that a target whose declaration cannot be opened is reported
+    with the error opening it raised, as an annotation on the target's page.
+    """
+    page    = tmp_path / "stations.md"
+    missing = tmp_path / "absent.toml"
+    page.write_text(
+        "<!-- tidemark-stations -->\n\n<!-- /tidemark-stations -->\n",
+        encoding = "utf-8"
+    )
+    region = Region(name="stations", page=page, rendered=missing.read_text)
+
+    assert [finding.annotation for finding in RenderCheck(targets=[region]).scan()] == [
+        f"::error file={page}::[Errno 2] No such file or directory: '{missing}'"
+    ]
+
+
+def test_the_render_check_names_a_key_naming_no_entry_at_its_page(tmp_path: Path):
+    """
+    Asserts that a page citing a key with no entry is reported as an error
+    on that page naming the key and its line, rather than as drift the task
+    could rewrite.
+    """
+    page = tmp_path / "cited.md"
+    page.write_text("One[^zhu2099].\n", encoding="utf-8")
+    notes = Footnotes(bibliography=Bibliography.shipped(), name="footnotes", page=page)
+
+    assert [finding.annotation for finding in RenderCheck(targets=[notes]).scan()] == [
+        f"::error file={page}::line 1: zhu2099 names no entry in docs/references.bib"
+    ]
+
+
+def test_the_render_check_reads_every_target_the_task_writes(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config
+):
+    """
+    Asserts the check reads every target the render task writes unless a
+    case hands it others, so a target added to the listing is audited with
+    no second edit.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+
+    assert [target.name for target in RenderCheck().targets] == [
+        target.name for target in Targets.shipped()
+    ]
+
+
+def test_the_sync_check_passes_an_inline_task_that_invokes_no_uv(audited: Copy):
+    """
+    Asserts that an inline task whose body reaches uv nowhere clears the
+    check, since the rule holds every `uv run` to the arguments it opens on
+    rather than holding every task to being one.
+    """
+    audited.drift(
+        ".mise/config.toml",
+        r"\Z",
+        '\n[tasks."probe:echo"]\nrun = "echo probe"\n'
+    )
+
+    assert "probe:echo" not in audited.scanned(SyncCheck)
+
+
+@mark.parametrize(
+    "text, lines",
+    [
+        param("", [], id="empty-task"),
+        param(
+            "#!/usr/bin/env -S bash -euo pipefail\n\nuv run x\n",
+            [(1, "#!/usr/bin/env -S bash -euo pipefail"), (2, ""), (3, "uv run x")],
+            id = "bash-task"
+        ),
+        param(
+            '#!/usr/bin/env -S uv run --exact --locked\n"""\nuv run x\n"""\n',
+            [(1, "#!/usr/bin/env -S uv run --exact --locked")],
+            id = "python-task"
+        )
+    ]
+)
+def test_the_sync_check_reads_the_lines_a_shell_runs(
+    lines    : list[tuple[int, str]],
+    text     : str,
+    tmp_path : Path
+):
+    """
+    Asserts that `scripted` yields each line of a bash task with its line
+    number, only the shebang of a Python task, whose body no shell runs, and
+    nothing for an empty task.
+    """
+    task = tmp_path / "task"
+    task.write_text(text, encoding="utf-8")
+
+    assert list(SyncCheck().scripted(task)) == lines
+
+
+@mark.parametrize(
+    "stderr, message",
+    [
+        param("no config\n", "no config", id="error-on-stderr"),
+        param("", "mise tasks validate wrote no report", id="nothing-on-stderr")
+    ]
+)
+def test_the_task_check_names_a_validation_that_wrote_no_report(
+    fp      : FakeProcess,
+    message : str,
+    stderr  : str
+):
+    """
+    Asserts that where `mise tasks validate` prints nothing to standard
+    output, the task check reports what it printed to standard error, or a
+    line saying it wrote no report where standard error is empty too.
+    """
+    fp.register(["mise", "tasks", "validate", "--json"], returncode=1, stderr=stderr)
+
+    assert [finding.message for finding in TaskCheck().scan()] == [message]
+
+
+def test_the_task_check_passes_on_a_warning_and_fails_on_an_error(fp: FakeProcess):
+    """
+    Asserts that the task check reports an error `mise tasks validate`
+    finds as an error annotation and a warning as a warning annotation,
+    each naming its task, with the warning's details in parentheses after
+    its message.
+    """
+    fp.register(
+        ["mise", "tasks", "validate", "--json"],
+        stdout = to_json(
+            {
+                "issues": [
+                    {
+                        "message"  : "is used by multiple tasks",
+                        "severity" : "error",
+                        "task"     : "a"
+                    },
+                    {
+                        "details"  : "no such file",
+                        "message"  : "names a missing source",
+                        "severity" : "warning",
+                        "task"     : "b"
+                    }
+                ]
+            }
+        )
+    )
+
+    assert [finding.annotation for finding in TaskCheck().scan()] == [
+        "::error::a: is used by multiple tasks",
+        "::warning::b: names a missing source (no such file)"
+    ]

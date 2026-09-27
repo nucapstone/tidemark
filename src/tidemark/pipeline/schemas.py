@@ -1,0 +1,114 @@
+"""
+Holds the records the analysis graph reports about its steps, meaning
+`CachedStep`, what the cache records about one result, and `DeclaredStep`,
+one step as the site's drawing of the graph reads it.
+"""
+
+from collections.abc import Iterable
+from hamilton.driver import Variable
+from hamilton.htypes import custom_subclass_check
+from inspect         import cleandoc
+from pathlib         import Path
+from polars          import DataFrame
+from pydantic        import BaseModel, Field
+from typing          import Literal, Self
+
+type StepKind = Literal["object", "table"]
+
+
+class CachedStep(BaseModel, extra="ignore", frozen=True):
+    """
+    What the cache records about one step's result, meaning the step's name,
+    the fingerprint Hamilton filed the result under, the directory holding
+    it, and whether the most recent run computed the result again or reused
+    it.
+
+    Hamilton records the name and the fingerprint under its own spellings,
+    which the aliases read, and the remaining fields are what the report
+    adds around them.
+    """
+
+    directory   : Path
+    recomputed  : bool
+    fingerprint : str = Field(validation_alias="data_version")
+    step        : str = Field(validation_alias="node_name")
+
+    @property
+    def path(self) -> Path:
+        """
+        Finds the file holding the result.
+
+        For a step saved in a particular file format, such as Parquet,
+        Hamilton writes the result to a file named for the fingerprint
+        with that format's extension, and keeps in the file named for the
+        fingerprint alone only the instructions for reading it back. The
+        file with the extension is returned wherever one exists, and the
+        plain file otherwise.
+        """
+        return next(
+            self.directory.glob(f"{self.fingerprint}.*"),
+            self.directory / self.fingerprint
+        )
+
+
+class DeclaredStep(BaseModel, extra="forbid", frozen=True):
+    """
+    One step as the site's drawing of the analysis graph reads it, meaning
+    its name, what it returns, the steps it reads, and the sentence its
+    docstring opens on.
+    """
+
+    kind  : StepKind
+    name  : str
+    reads : tuple[str, ...]
+    says  : str
+
+    @classmethod
+    def of(cls, reads: Iterable[str], variable: Variable) -> Self:
+        """
+        Describes the step Hamilton holds as `variable`, beside the steps
+        it reads.
+
+        Args:
+            reads    : The steps it reads, in any order and with repeats.
+            variable : The node Hamilton holds for the step.
+        """
+        return cls(
+            kind  = cls.returned(variable),
+            name  = variable.name,
+            reads = tuple(sorted(set(reads))),
+            says  = cls.summarized(variable.documentation)
+        )
+
+    @staticmethod
+    def returned(variable: Variable) -> StepKind:
+        """
+        Reads what a step produces from its return annotation alone, where
+        a step annotated as a frame returns a table and a step returning
+        anything else returns an object. Hamilton's own type check finds
+        the frame inside a step computed once per item and inside a frame
+        annotated with its schema.
+
+        Args:
+            variable: The node Hamilton holds for the step.
+        """
+        return "table" if custom_subclass_check(variable.type, DataFrame) else "object"
+
+    @staticmethod
+    def summarized(docstring: str | None) -> str:
+        """
+        Joins the opening paragraph of `docstring` into one line without its
+        closing full stop, which the site's drawing shows for a step and the
+        records page opens each record's section on.
+
+        The split is on the blank line the formatter leaves after the
+        summary rather than on a full stop, which an abbreviation inside the
+        summary would otherwise cut the line at.
+
+        Returns:
+            That line, or an empty string where no author wrote a docstring,
+            as for a node Hamilton generated.
+        """
+        said = cleandoc(docstring or "").partition("\n\n")[0]
+
+        return " ".join(said.split()).removesuffix(".")
