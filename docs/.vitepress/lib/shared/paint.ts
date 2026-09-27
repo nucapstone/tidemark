@@ -47,8 +47,7 @@ const GRADED = { stroke: 'none' } as const satisfies Style
 export const GRADIENTS = { beam: 'tr-beam', cone: 'tr-cone', depth: 'tr-depth' } as const
 /**
  * The slot each length of `z = h + d` is painted in, its line, its heads, and
- * its letter alike, where words set the letter in the text step of the slot's
- * color.
+ * its drawn letter alike.
  */
 export const LENGTHS = { d: 'stand', h: 'accent', z: 'solve' } as const satisfies Record<string, Slot>
 /**
@@ -254,8 +253,6 @@ export const embedded = (drawing: Drawing, label: string): string =>
  * The fill a mark takes from one of the gradients, written on the mark itself.
  */
 export const filled = (gradient: keyof typeof GRADIENTS): string => `url(#${GRADIENTS[gradient]})`
-
-export const isLength = (text: string): text is Length => Object.hasOwn(LENGTHS, text)
 
 export const of = (mark: Mark): string => `tr-${mark}`
 

@@ -60,7 +60,7 @@ export const sum = (): VNode => h('p', { 'aria-label': 'z equals h plus d', clas
   term('d')
 ])
 
-const term = (letter: Length): VNode => h('i', { class: ['tm-sum-term', tone(letter)] }, letter)
+const term = (letter: Length): VNode => h('i', { class: tone(letter) }, letter)
 
 /**
  * The survey's wait beside the satellite's repeat, from the day a gauge is

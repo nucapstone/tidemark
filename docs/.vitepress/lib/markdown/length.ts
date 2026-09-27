@@ -1,8 +1,7 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { LETTER_TAG, lettered } from '../shared/letters.ts'
-import { isLength }             from '../shared/paint.ts'
-import * as tokens              from './tokens.ts'
+import { isLength, LETTER_TAG, lettered } from '../shared/letters.ts'
+import * as tokens                        from './tokens.ts'
 
 const JOINING = new RegExp(tokens.JOINER, 'u')
 
@@ -18,10 +17,9 @@ function inWord(children: readonly tokens.Piece[], index: number): boolean {
 
 /**
  * Sets each length of `z = h + d` a page writes as a lone italic letter, such
- * as `*h*`, in the face the drawings give that length and the text step of its
- * color, which VitePress runs over every page as it renders. The letter becomes
- * the `var` element HTML keeps for a symbol standing for a quantity, whereas a
- * letter inside code, a heading, or a longer word stays as the page wrote it.
+ * as `*h*`, as the letter `letters.ts` styles, which VitePress runs over every
+ * page as it renders. A letter inside code, a heading, or a longer word stays
+ * as the page wrote it.
  *
  * Args:
  *   md: The renderer VitePress builds for the site.

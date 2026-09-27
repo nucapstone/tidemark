@@ -73,14 +73,11 @@ describe('the beam', () => {
 
 describe('the key', () => {
   it('draws the unknown’s swatch from the very dimension the drawings carry', () => {
-    expect(marks.key('solve')).toContain(marks.dimension({ from: 31, known: false, to: 1, x: 15 }).join(''))
+    expect(marks.key('z')).toContain(marks.dimension({ from: 31, known: false, to: 1, x: 15 }).join(''))
   })
 
-  it.each([
-    { length: 'h', swatch: 'above' },
-    { length: 'd', swatch: 'below' }
-  ] as const)('sets the $swatch swatch in the tone of $length', ({ length, swatch }) => {
-    expect(carrying(elementsIn(marks.key(swatch)), 'class', paint.tone(length)).node.tag).toBe('g')
+  it.each(['h', 'd'] as const)('sets the %s swatch in the tone of its own length', length => {
+    expect(carrying(elementsIn(marks.key(length)), 'class', paint.tone(length)).node.tag).toBe('g')
   })
 
   it('sets the place swatch’s pin at the radius the strip draws its own', () => {

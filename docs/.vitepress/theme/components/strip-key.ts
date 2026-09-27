@@ -1,14 +1,17 @@
 import { type VNode, type VNodeArrayChildren, h } from 'vue'
 
-import { LETTER_TAG, lettered } from '../../lib/shared/letters.ts'
-import * as marks               from '../../lib/shared/marks.ts'
-import { type Length }          from '../../lib/shared/paint.ts'
+import { isLength, LETTER_TAG, lettered } from '../../lib/shared/letters.ts'
+import * as marks                         from '../../lib/shared/marks.ts'
+import { type Length }                    from '../../lib/shared/paint.ts'
 
+/**
+ * One entry of the strip's key, as the swatch it draws, where a length's
+ * swatch also sets that length's letter beside its name.
+ */
 interface Reading {
-  mark    : marks.Swatch
-  name    : string
-  says    : string
-  letter? : Length
+  mark : marks.Swatch
+  name : string
+  says : string
 }
 
 /**
@@ -24,25 +27,22 @@ export interface Row {
 
 export const READINGS: readonly Reading[] = [
   {
-    letter : 'h',
-    mark   : 'above',
-    name   : 'Above the datum',
-    says   : 'The water’s height above the datum, which the pass reads in the instant its track '
-           + 'comes over the dock and never between one crossing and the next.'
+    mark : 'h',
+    name : 'Above the datum',
+    says : 'The water’s height above the datum, which the pass reads in the instant its track '
+         + 'comes over the dock and never between one crossing and the next.'
   },
   {
-    letter : 'd',
-    mark   : 'below',
-    name   : 'Down to the water',
-    says   : 'The distance from the sensor down to the water, which is the whole of what the gauge '
-           + 'itself reports and the reason its record cannot be read as a height.'
+    mark : 'd',
+    name : 'Down to the water',
+    says : 'The distance from the sensor down to the water, which is the whole of what the gauge '
+         + 'itself reports and the reason its record cannot be read as a height.'
   },
   {
-    letter : 'z',
-    mark   : 'solve',
-    name   : 'The sum nobody has',
-    says   : 'The sensor’s own height above the datum, which is the two lengths above added '
-           + 'together and the figure a survey crew would otherwise have to come out and supply.'
+    mark : 'z',
+    name : 'The sum nobody has',
+    says : 'The sensor’s own height above the datum, which is the two lengths above added '
+         + 'together and the figure a survey crew would otherwise have to come out and supply.'
   },
   {
     mark : 'place',
@@ -58,7 +58,8 @@ export const READINGS: readonly Reading[] = [
   }
 ]
 
-const entry = (reading: Reading): VNode => keyRow({ ...reading, drawn: marks.key(reading.mark) })
+const entry = ({ mark, ...reading }: Reading): VNode =>
+  keyRow({ ...reading, drawn: marks.key(mark), ...isLength(mark) ? { letter: mark } : {} })
 
 export const keyRow = ({ drawn, letter, name, says }: Row): VNode => h('div', { class: 'tm-key' }, [
   h('i', { class: 'tm-key-mark', innerHTML: drawn }),
@@ -70,8 +71,8 @@ export const keyRow = ({ drawn, letter, name, says }: Row): VNode => h('div', { 
 ])
 
 /**
- * A length's letter where words set it rather than a drawing, which a key's
- * row, the identity's terms, and the sentence beneath them all write.
+ * A length's letter where words set it rather than a drawing, beside any class
+ * a component sizes it by.
  */
 export const spelled = (letter: Length, ...classes: string[]): VNode =>
   h(LETTER_TAG, { class: [...classes, lettered(letter)] }, letter)
@@ -79,8 +80,7 @@ export const spelled = (letter: Length, ...classes: string[]): VNode =>
 /**
  * The strip's key, which writes out what every mark on the drawing records. All
  * of them stand at once, since a reader meets the drawing and the words for it
- * together rather than reaching for one mark at a time. Each letter takes the
- * face and the color a page gives the length it names.
+ * together rather than reaching for one mark at a time.
  */
 export const StripKey = (): VNode =>
   h('div', { class: 'tm-key-rack' }, READINGS.map(entry))

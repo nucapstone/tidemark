@@ -76,8 +76,6 @@
   margin          : 0;
 }
 
-.tm-sum-term { font-style: italic; }
-
 /* An operator set on the letters' baseline sits low beside them, so it lifts to their middle. */
 .tm-sum-op {
   position  : relative;

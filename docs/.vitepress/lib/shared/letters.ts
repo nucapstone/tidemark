@@ -9,6 +9,11 @@ const LETTER = 'tm-length'
 export const LETTER_TAG = 'var'
 
 /**
+ * Whether `text` is the letter of one of the lengths of `z = h + d`.
+ */
+export const isLength = (text: string): text is paint.Length => Object.hasOwn(paint.LENGTHS, text)
+
+/**
  * The classes a length's letter carries wherever words set it rather than a
  * drawing.
  */
