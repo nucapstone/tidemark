@@ -3,7 +3,7 @@ import * as schemas          from './schemas.ts'
 import { STRIP, type Strip } from './strip-schemas.ts'
 import * as svg              from './svg.ts'
 
-export type Swatch = 'above' | 'band' | 'below' | 'bench' | 'gauge' | 'pass' | 'place' | 'solve'
+export type Swatch = paint.Length | 'band' | 'bench' | 'gauge' | 'pass' | 'place'
 
 export const CROWN    = 16
 const SENSOR          = 'h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z'
@@ -153,14 +153,14 @@ export function gauge({ deck, reach, water, x, hook = '', post = true }: {
 /**
  * The swatch a key sets beside its words, drawn from the very mark it names, so
  * a reader matches it against the drawing rather than against a shape built
- * again in CSS.
+ * again in CSS. A length's swatch goes by the length's own letter.
  */
 export function key(mark: Swatch): string {
   const [, , across, down]                          = SWATCH
   const swatches: Record<Swatch, readonly string[]> = {
-    above : [called('h')],
-    below : [called('d')],
-    solve : dimension({ from: 31, known: false, to: 1, x: 15 }),
+    d : [called('d')],
+    h : [called('h')],
+    z : dimension({ from: 31, known: false, to: 1, x: 15 }),
 
     band: [
       svg.el('rect', { class: paint.of('band'), height: 8, width: 18, x: 6, y: 1 }),

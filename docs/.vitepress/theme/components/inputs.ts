@@ -33,7 +33,7 @@ export const INPUTS: readonly Input[] = [
     adds   : 'd',
     links  : { GMRI: 'GMRI', NERACOOS: 'NERACOOS' },
     says   : 'Water level records from Maine’s low-cost tide gauges.',
-    shows  : [marks.key('below')],
+    shows  : [marks.key('d')],
     stamps : ['Public ERDDAP'],
     title  : 'The GMRI and NERACOOS gauges'
   },

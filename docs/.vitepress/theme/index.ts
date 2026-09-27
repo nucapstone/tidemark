@@ -9,6 +9,7 @@ import '@fontsource/young-serif'
 
 import 'virtual:tidemark-palette.css'
 import 'virtual:tidemark-recorder.css'
+import 'virtual:tidemark-letters.css'
 import './styles/tokens.css'
 import './styles/page.css'
 import './styles/depths.css'

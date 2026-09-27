@@ -34,12 +34,17 @@ export const elementsIn = (markup: string): Held[] =>
 export const figured = (one: Held): boolean => one.node.tag === 'img'
   && Object.hasOwn(FIGURES, path.basename(attributeOf(one.node, 'src') ?? '').split('.')[0]!)
 
+/**
+ * Every entry among `held` whose element carries the class `named`.
+ */
+export const marked = (held: readonly Held[], named: string): Held[] =>
+  held.filter(one => classesOf(one.node).includes(named))
+
 export const marksIn = (markup: string): Set<string> =>
   new Set(elementsIn(markup).flatMap(one => classesOf(one.node)))
 
 export const nested = (markup: string, outer: string, inner: string): boolean =>
-  elementsIn(markup).some(one => classesOf(one.node).includes(inner)
-    && one.above.some(above => classesOf(above).includes(outer)))
+  marked(elementsIn(markup), inner).some(one => one.above.some(above => classesOf(above).includes(outer)))
 
 /**
  * Every number a text carries, such as each one an attribute's list or its
@@ -52,7 +57,7 @@ export const numbersOf = (text = ''): number[] =>
  * Every element among `held` that carries the class `named`.
  */
 export const partsOf = (held: readonly Held[], named: string): ElementNode[] =>
-  held.filter(one => classesOf(one.node).includes(named)).map(one => one.node)
+  marked(held, named).map(one => one.node)
 
 /**
  * The numbers `part` writes under each of `names`.

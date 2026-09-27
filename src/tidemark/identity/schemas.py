@@ -24,21 +24,21 @@ class Role(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     """
 
     @abstractmethod
-    def shades(self, colors: dict[str, str]) -> tuple[str, str]:
+    def shades(self, palette: Palette) -> tuple[str, str]:
         """
-        Reads the value the role takes under each scheme out of `colors`.
+        Reads the value the role takes under each scheme out of `palette`.
 
         Returns:
             The light scheme's value, then the dark scheme's.
         """
 
-    def switched(self, colors: dict[str, str]) -> str:
+    def switched(self, palette: Palette) -> str:
         """
         Writes the role as its custom property holds it, one value where
         both schemes agree and a `light-dark()` naming the light scheme's
         value first where they differ.
         """
-        light, dark = self.shades(colors)
+        light, dark = self.shades(palette)
         return light if light == dark else f"light-dark({light}, {dark})"
 
 
@@ -69,12 +69,15 @@ class Step(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 class Mix(Role):
     """
     One color laid over whatever sits beneath it at a share of its strength
-    each scheme sets, which is how a rule reads the same on any ground.
+    each scheme sets, which is how a rule reads the same on any ground and
+    how a surface lets what lies behind it show through.
     """
 
     color: str
     """
-    The color laid over the ground, named as `Palette.colors` names it.
+    The color laid over the ground, named as `Palette.colors` names it, or
+    a role holding one color per scheme, named as `Roles.pairs` names it,
+    which lays that role's color under each scheme.
     """
 
     dark: int = Field(gt=0, lt=100)
@@ -87,17 +90,21 @@ class Mix(Role):
     The percentage of the color that shows on the light ground.
     """
 
-    def shades(self, colors: dict[str, str]) -> tuple[str, str]:
+    def shades(self, palette: Palette) -> tuple[str, str]:
         """
-        Writes the color as a `color-mix()` with `transparent` at each
-        scheme's share, so whatever sits beneath shows through the rest.
+        Writes the color each scheme lays as a `color-mix()` with
+        `transparent` at that scheme's share, so whatever sits beneath shows
+        through the rest.
 
         Returns:
             The light scheme's mix, then the dark scheme's.
         """
         return tuple(
-            f"color-mix(in srgb, {colors[self.color]} {share}%, transparent)"
-            for share in (self.light, self.dark)
+            f"color-mix(in srgb, {color} {share}%, transparent)"
+            for color, share in (
+                (palette.shade(self.color, "light"), self.light),
+                (palette.shade(self.color, "dark"), self.dark)
+            )
         )
 
 
@@ -117,14 +124,14 @@ class Pair(Role):
     The color the role takes on the light ground.
     """
 
-    def shades(self, colors: dict[str, str]) -> tuple[str, str]:
+    def shades(self, palette: Palette) -> tuple[str, str]:
         """
         Looks up the color each scheme names.
 
         Returns:
             The light scheme's color, then the dark scheme's.
         """
-        return colors[self.light], colors[self.dark]
+        return palette.colors[self.light], palette.colors[self.dark]
 
 
 class Report(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -164,7 +171,7 @@ class Report(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         report draws.
         """
         shared = self.palette.roles
-        return shared.pairs | self.pairs | self.mixes | {"rule": shared.rule}
+        return shared.pairs | self.pairs | self.mixes | shared.translucent
 
     @property
     def stylesheet(self) -> str:
@@ -176,7 +183,7 @@ class Report(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         rules   = read_text("tidemark.identity", "reports.css")
         read    = set(findall(r"var\(--tm-([a-z-]+)\)", rules))
         written = {
-            name: role.switched(self.palette.colors) for name, role in self.roles.items()
+            name: role.switched(self.palette) for name, role in self.roles.items()
         }
         declared = {
             name: value for name, value in (written | self.faces).items() if name in read
@@ -272,6 +279,12 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     A line dividing one part of a page from the next.
     """
 
+    sheer: Mix
+    """
+    The surface each widget on the front page lays over the water, which
+    lets the water show through beneath its words and marks.
+    """
+
     shown: dict[str, Pair]
     """
     The step of each color that reads as a mark on each scheme's own ground,
@@ -289,6 +302,23 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     at the 4.5:1 contrast WCAG asks of text, filed under the color's name.
     """
 
+    @property
+    def referenced(self) -> set[str]:
+        """
+        Collects every palette color the roles refer to, meaning each color
+        a pair takes under either scheme, each color a shown or text step
+        is filed under, and each color a mix lays that is not a role holding
+        one color per scheme.
+        """
+        return (
+            self.shown.keys()
+            | self.text.keys()
+            | {mix.color for mix in self.translucent.values()} - self.pairs.keys()
+            | {color for pair in self.pairs.values() for color in (
+                pair.dark, pair.light
+            )}
+        )
+
     @computed_field
     @property
     def pairs(self) -> dict[str, Pair]:
@@ -304,6 +334,17 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             | {f"{color}-shown": pair for color, pair in self.shown.items()}
             | {f"{color}-text": pair for color, pair in self.text.items()}
         )
+
+    @computed_field
+    @property
+    def translucent(self) -> dict[str, Mix]:
+        """
+        Gathers every role laid over whatever sits beneath it at a share
+        of its strength, under the name its custom property takes. The dump
+        carries it, so the site writes each one without naming them again
+        in TypeScript.
+        """
+        return {name: value for name, value in self if isinstance(value, Mix)}
 
 
 class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -379,20 +420,16 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @model_validator(mode="after")
     def roles_take_declared_colors(self) -> Self:
         """
-        Raises where a role names a color the palette does not hold, or
-        files a shown or text step under one, or takes a name a color
-        already carries, since its custom property would then replace that
-        color's.
+        Raises where a role names a color the palette does not hold, where
+        a mix names neither such a color nor a role holding one color per
+        scheme, where a shown or text step is filed under an unknown color,
+        or where a role takes a name a color already carries, since its
+        custom property would then replace that color's.
         """
-        steps = self.roles.shown.keys() | self.roles.text.keys()
-        named = steps | {self.roles.rule.color} | {
-            color for pair in self.roles.pairs.values() for color in (
-                pair.dark, pair.light
-            )
-        }
-        if unknown := named - self.colors.keys():
+        roles = self.roles
+        if unknown := roles.referenced - self.colors.keys():
             raise ValueError(f"no color is named {', '.join(sorted(unknown))}")
-        if taken := (self.roles.pairs.keys() | {"rule"}) & self.colors.keys():
+        if taken := {*roles.pairs, *roles.translucent} & self.colors.keys():
             raise ValueError(f"a color is already named {', '.join(sorted(taken))}")
         return self
 
@@ -420,6 +457,13 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         if unknown := set(self.series) - self.hues.keys():
             raise ValueError(f"no hue is named {', '.join(sorted(unknown))}")
         return self
+
+    def shade(self, name: str, scheme: Literal["dark", "light"]) -> str:
+        """
+        Looks up the hex a palette color, or a role holding one color per
+        scheme, takes under `scheme`.
+        """
+        return (self.colors | self.scheme(scheme))[name]
 
     @classmethod
     def shipped(cls) -> Self:
@@ -496,6 +540,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 quiet    = Pair(dark="muted-lift", light="grid"),
                 raised   = Pair(dark="dark-lift", light="ground-lift"),
                 rule     = Mix(color="muted", dark=30, light=40),
+                sheer    = Mix(color="raised", dark=75, light=75),
                 sunken   = Pair(dark="dark-sink", light="ground-lift"),
                 shown    = {
                     "apricot"   : Pair(dark="apricot", light="apricot-ink"),

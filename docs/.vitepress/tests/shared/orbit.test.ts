@@ -79,7 +79,8 @@ describe('the parts a turn of the plate moves', () => {
     const swath       = markup.partsOf(HELD, 'tm-orbit-swath')[index]!
     const [dash, gap] = markup.numbersOf(markup.attributeOf(swath, 'stroke-dasharray'))
     const [turn]      = markup.numbersOf(markup.attributeOf(swath, 'transform'))
-    const from        = 360 - Number(markup.attributeOf(swath, 'stroke-dashoffset'))
+    const [offset]    = markup.placed(swath, 'stroke-dashoffset')
+    const from        = 360 - offset!
     expect([dash! + gap!, dash]).toStrictEqual([360, ORBIT.sector])
     expect(from).toBeGreaterThan(0)
     expect(from + dash!).toBeLessThan(360)

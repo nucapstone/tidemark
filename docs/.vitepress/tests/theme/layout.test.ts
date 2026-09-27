@@ -90,6 +90,6 @@ describe('the front page', () => {
     expect(plate!.props!.innerHTML).toContain('<svg')
     expect(caption!.type).toBe('figcaption')
     const [rack] = caption!.children as VNode[]
-    expect(classOf(rack)).toBe('tr tm-key-rack')
+    expect(classOf(rack)).toBe('tm-key-rack')
   })
 })

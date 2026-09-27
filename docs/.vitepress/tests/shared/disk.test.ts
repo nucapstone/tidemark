@@ -80,7 +80,7 @@ describe('the stamping inside the rim', () => {
   it('nests the hero’s own wordmark 160 wide on the middle, without the sheet that colors the hero', () => {
     const mark               = partOf('tm-disk-mark')
     const box                = /viewBox="([^"]+)"/u.exec(title)![1]!
-    const [, , across, down] = box.split(' ').map(Number)
+    const [, , across, down] = markup.numbersOf(box)
     const scale              = 160 / across!
     expect(markup.attributeOf(mark, 'viewBox')).toBe(box)
     expect(markup.placed(mark, 'x', 'width')).toStrictEqual([80, 160])

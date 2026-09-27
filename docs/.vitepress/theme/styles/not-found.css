@@ -129,7 +129,7 @@
 
 .tm-not-found-idle .tm-not-found-mark,
 .tm-not-found-miss .tm-not-found-mark {
-  border-color : var(--vp-c-text-3);
+  border-color : currentColor;
   color        : var(--vp-c-text-2);
 }
 

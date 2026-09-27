@@ -76,13 +76,11 @@
   margin          : 0;
 }
 
-.tm-sum-term { font-style: italic; }
-
 /* An operator set on the letters' baseline sits low beside them, so it lifts to their middle. */
 .tm-sum-op {
   position  : relative;
   top       : -0.1em;
-  color     : var(--vp-c-text-3);
+  color     : var(--vp-c-text-2);
   font-size : 0.66em;
 }
 
@@ -94,11 +92,7 @@
   width                 : 100%;
 }
 
-.tm-terms-letter {
-  font-family : var(--tm-font-display);
-  font-style  : italic;
-  font-size   : 1.2rem;
-}
+.tm-terms-letter { font-size: 1.2rem; }
 
 .tm-terms > div {
   display        : flex;
@@ -117,11 +111,6 @@
   max-width  : 46rem;
   color      : var(--vp-c-text-2);
   margin     : 0;
-}
-
-.tm-sum-said .tm-sum-term {
-  font-size   : 1.1em;
-  line-height : 1;
 }
 
 @media (max-width: 640px) {
@@ -195,18 +184,18 @@
   @media (min-width: 640px) { padding-inline: 3rem; }
 }
 
-/* The words lay the page's own ground across the whole window, so the water passes under
-   them rather than through them and eases back in below their last line. */
+/* The words lay the sheer surface across the whole window, so the water shows through beneath
+   them and eases back to its full strength below their last line. */
 .tm-opening-strip > .tm-opening {
   position     : relative;
-  border-image : conic-gradient(var(--vp-c-bg) 0 0) fill 0 / / 0 100vw;
+  border-image : conic-gradient(var(--tm-sheer, var(--vp-c-bg)) 0 0) fill 0 / / 0 100vw;
 
   &::after {
     content        : '';
     position       : absolute;
     inset          : 100% 0 auto;
     height         : 1.5rem;
-    border-image   : linear-gradient(var(--vp-c-bg), transparent) fill 0 / / 0 100vw;
+    border-image   : linear-gradient(var(--tm-sheer, var(--vp-c-bg)), transparent) fill 0 / / 0 100vw;
     pointer-events : none;
   }
 }
