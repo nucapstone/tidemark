@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import * as circuit from '../../lib/shared/circuit.ts'
 import * as orbit   from '../../lib/shared/orbit.ts'
-import { ORBIT }    from '../../lib/shared/orbit-tuning.ts'
+import { ORBIT }    from '../../lib/shared/tuning.ts'
 import * as svg     from '../../lib/shared/svg.ts'
 import * as markup  from '../common/markup.ts'
 

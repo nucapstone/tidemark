@@ -1,4 +1,4 @@
-import * as tuning from './orbit-tuning.ts'
+import * as tuning from './tuning.ts'
 
 /**
  * What one frame of the flight shows, meaning where the craft stands, whether

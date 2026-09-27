@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 
 import * as circuit             from '../../lib/shared/circuit.ts'
 import * as orbit               from '../../lib/shared/orbit.ts'
-import { FLIGHT }               from '../../lib/shared/orbit-tuning.ts'
+import { FLIGHT }               from '../../lib/shared/tuning.ts'
 import { SECTIONS }             from '../../lib/shared/registries.ts'
 import { OrbitPlate }           from '../../theme/components/orbit.ts'
 import * as markup              from '../common/markup.ts'

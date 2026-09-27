@@ -3,7 +3,7 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { nextTick }             from 'vue'
 
-import { FLIGHT }                    from '../../lib/shared/orbit-tuning.ts'
+import { FLIGHT }                    from '../../lib/shared/tuning.ts'
 import { SECTIONS }                  from '../../lib/shared/registries.ts'
 import { sectionPage, sectionRoute } from '../../lib/shared/routes.ts'
 import { NotFound }                  from '../../theme/components/not-found.ts'
