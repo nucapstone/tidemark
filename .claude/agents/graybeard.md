@@ -37,7 +37,7 @@ mise trust && mise x -- uv sync
 - `git add -A` in the export stages it as the index, so `git diff` afterwards shows a mutation you made and nothing else, and `git show ":${file}" > "$file"` restores a file from that index with no commit and no pathspec checkout
 - A lens running a site task runs `mise run site:install` in the export first
 - Until `mise trust` and `uv sync` finish, the hooks cannot start inside the export and every call there reports a non-blocking error, so the setup runs before anything else
-- `rm -rf "$S"` runs once the report is written
+- Once the report is written, rename the scratch directory by its full path with `mv <that directory> <that directory>.junk`, so the sweep removes the mirror and the export when the turn ends, per `.claude/docs/git-workflow.md` → Clearing Scratch
 
 ## Step 2: Read the Context
 

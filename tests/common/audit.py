@@ -1,0 +1,65 @@
+"""
+Holds `Copy`, a scratch copy of every file the audit's checks read apart
+from the pages `docs:render` writes, in which a case edits one file before
+running the check that reads it.
+"""
+
+from pathlib  import Path
+from pydantic import BaseModel
+from re       import subn
+from typing   import ClassVar, Self
+
+from tidemark.repo.checks import Check
+
+
+class Copy(BaseModel, extra="forbid", frozen=True):
+    """
+    A scratch directory holding a copy of each file the audit's checks
+    read apart from the pages `docs:render` writes, which the case runs its
+    checks from.
+    """
+
+    files: ClassVar[tuple[str, ...]] = (
+        ".github", ".mise/config.toml", ".mise/mise.lock", ".mise/tasks",
+        "CITATION.cff", "LICENSE.md", "docs/.vitepress/lib/shared/paint.ts",
+        "docs/.vitepress/lib/shared/schemas.ts", "docs/package.json", "pyproject.toml"
+    )
+    """
+    The files and directories the checks read, relative to the checkout.
+    """
+
+    root: Path
+
+    def drift(self, path: str, pattern: str, replacement: str):
+        """
+        Replaces the first match of `pattern` in the copy of `path`, failing
+        where the file carries no match, so a case whose pattern has gone
+        stale fails rather than passing over an unchanged file.
+        """
+        target        = self.root / path
+        edited, count = subn(
+            pattern,
+            replacement,
+            target.read_text(encoding="utf-8"),
+            count = 1
+        )
+        assert count == 1
+        target.write_text(edited, encoding="utf-8")
+
+    @classmethod
+    def made(cls, checkout: Path, root: Path) -> Self:
+        """
+        Copies each of `files` from `checkout` into `root`, keeping the mode
+        of each so a task file stays executable.
+        """
+        for name in cls.files:
+            (root / name).parent.mkdir(exist_ok=True, parents=True)
+            (checkout / name).copy(root / name, preserve_metadata=True)
+        return cls(root=root)
+
+    def scanned(self, check: type[Check]) -> str:
+        """
+        Runs `check` over the copy and joins the message of each finding it
+        makes, one per line.
+        """
+        return "\n".join(finding.message for finding in check().scan())

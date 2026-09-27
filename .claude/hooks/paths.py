@@ -15,6 +15,7 @@ untracked material that sits beside those worktrees.
 from dataclasses import dataclass, field
 from os.path     import expandvars
 from pathlib     import Path
+from typing      import Self
 
 from hooks.protocol import Advice, Verdict
 
@@ -42,9 +43,22 @@ class Checkout:
         return self.workspace / ".claude" if self.workspace else None
 
     @property
+    def merging(self) -> bool:
+        """
+        Tells whether a merge is in progress in this checkout, meaning
+        its git directory holds a `MERGE_HEAD`. A worktree's `.git` is a
+        file naming that directory, whereas a plain clone's `.git` is the
+        directory.
+        """
+        dot = self.root / ".git"
+        if dot.is_file():
+            dot = self.root / dot.read_text(encoding="utf-8").partition(":")[2].strip()
+        return (dot / "MERGE_HEAD").exists()
+
+    @property
     def shared(self) -> Path:
         """
-        Returns the tree a git call has to stay inside to count as reaching
+        Locates the tree a git call has to stay inside to count as reaching
         shared state, the workspace where one sits above this checkout and
         the checkout itself otherwise.
         """
@@ -53,7 +67,7 @@ class Checkout:
     @property
     def skills(self) -> Path:
         """
-        Returns the directory holding one folder per project skill, each
+        Locates the directory holding one folder per project skill, each
         carrying the `SKILL.md` a session loads when the skill runs.
         """
         return self.root / ".claude" / "skills"
@@ -61,8 +75,8 @@ class Checkout:
     @property
     def trees(self) -> Path | None:
         """
-        Returns the directory holding every worktree of the bare clone, and
-        `None` for a checkout that is not one of them.
+        Locates the directory holding every worktree of the bare clone, or
+        returns `None` for a checkout that is not one of them.
         """
         return self.root.parent if self.root.parent.name == "worktrees" else None
 
@@ -80,16 +94,27 @@ class Checkout:
     @property
     def workspace(self) -> Path | None:
         """
-        Returns the directory that holds the bare clone, the worktrees, and
-        the untracked material a session reaches beside them, and `None` for
-        a checkout that is not one of those worktrees.
+        Locates the directory that holds the bare clone, the worktrees, and
+        the untracked material a session reaches beside them, or returns
+        `None` for a checkout that is not one of those worktrees.
         """
         return self.trees.parent if self.trees else None
 
     @classmethod
+    def holding(cls, path: Path) -> Self:
+        """
+        Finds the checkout holding `path`, the nearest directory at or above
+        it carrying a `.git` entry, the way `hook.sh` finds the checkout a
+        payload belongs to. A path outside every checkout is treated as a
+        checkout rooted at itself, where no merge is in progress.
+        """
+        roots = [each for each in (path, *path.parents) if (each / ".git").exists()]
+        return cls(root=roots[0] if roots else path)
+
+    @classmethod
     def repository(cls) -> Path:
         """
-        Returns the checkout this module sits in, two levels above the
+        Locates the checkout this module sits in, two levels above the
         package at `.claude/hooks/`, so a session launched in a worktree and
         one launched in a plain clone each resolve their own checkout.
         """
@@ -98,14 +123,14 @@ class Checkout:
     @staticmethod
     def resolve(cwd: Path, word: str | Path) -> Path:
         """
-        Returns the absolute, normalized path `word` names from `cwd`, with
-        a leading `~` and any `$VAR` expanded.
+        Resolves `word` from `cwd` into the absolute, normalized path it
+        names, expanding a leading `~` and any `$VAR` first.
         """
         return (cwd / Path(expandvars(str(word))).expanduser()).resolve()
 
     def rule(self, path: Path) -> Verdict:
         """
-        Returns the verdict for writing the resolved `path`, reading each
+        Decides the verdict for writing the resolved `path`, reading each
         set of rules in order and returning the first verdict one of them
         gives.
 
@@ -135,9 +160,9 @@ class Checkout:
 
     def sibling(self, path: Path) -> Path | None:
         """
-        Returns the worktree beside this checkout that holds `path`, and
-        `None` for a path outside the directory holding every worktree or
-        sitting directly in it rather than in one of them.
+        Finds the worktree beside this checkout that holds `path`, or
+        returns `None` for a path outside the directory holding every
+        worktree or sitting directly in it rather than in one of them.
         """
         if not (trees := self.trees) or not path.is_relative_to(trees):
             return None

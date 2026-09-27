@@ -9,12 +9,13 @@ other test stays green, which is the one way a change to the path rules or
 the routing table goes unnoticed.
 """
 
-from common.hooks import PACKAGE, Payload, ROOT
+from common.hooks import Payload, ROOT
 from pathlib      import Path
-from pytest       import mark, param
+from pytest       import MonkeyPatch, mark, param
 from re           import search, sub
+from types        import SimpleNamespace
 
-from drafts.rules   import banned, outside_code
+from drafts.rules   import Line
 from hooks.protocol import Advice
 
 ABOVE = {
@@ -26,21 +27,16 @@ DENIALS = {
     "notebook"       : Payload.edit(ROOT / "draft.ipynb"),
     "pathspec"       : Payload.bash("git checkout main -- README.md", ROOT),
     "push"           : Payload.bash("git push --force", ROOT),
+    "remove"         : Payload.bash("rm notes.txt", ROOT),
     "shallow"        : Payload.bash("git fetch --depth=1", ROOT),
     "stash"          : Payload.bash("git stash pop", ROOT)
-}
-MATCHED = {
-    rule.advice or rule.deny
-    for rule in
-        Advice.declared().anywhere
-        + Advice.declared().rules
-        + Advice.declared().workspace
 }
 REPOSITORY = {
     "commit"       : Payload.bash("git commit -m x", ROOT),
     "config"       : Payload.edit(ROOT / "pyproject.toml"),
     "hooks"        : Payload.edit(ROOT / ".claude/settings.json"),
     "instructions" : Payload.edit(ROOT / ".claude/CLAUDE.md"),
+    "merge"        : Payload.bash("git merge origin/main", ROOT),
     "pr"           : Payload.bash("gh pr edit 55 --body-file body.md", ROOT),
     "published"    : Payload.edit(ROOT / "docs/pages/index.md"),
     "python"       : Payload.edit(ROOT / "src/tidemark/storage/cache.py"),
@@ -50,13 +46,12 @@ REPOSITORY = {
     "typescript"   : Payload.edit(ROOT / "docs/.vitepress/config.ts"),
     "workflows"    : Payload.edit(ROOT / ".github/workflows/ci.yml")
 }
-SOURCE = "".join(map(Path.read_text, PACKAGE.glob("*.py")))
 TOKENS = r"\S/\S|\.(json|md|py|toml|ya?ml)\b|(?<![\w-])--?[A-Za-z]"
 
 
 def entries() -> list:
     """
-    Returns one test parameter per advisory, naming its table and its key.
+    Lists one test parameter per advisory, naming its table and its key.
     """
     return [
         param(table, key, id=f"{table}.{key}")
@@ -70,7 +65,7 @@ def test_every_advisory_and_denial_has_a_reachability_case():
     Pins that the cases below cover every key the table declares, so a new
     advisory cannot land without a payload proving something produces it.
     """
-    covered = set(REPOSITORY) | set(ABOVE) | set(DENIALS) | {"entry"}
+    covered = set(REPOSITORY) | set(ABOVE) | set(DENIALS) | {"disk", "entry"}
     assert covered == set(Advice.declared().context) | set(Advice.declared().deny)
 
 
@@ -109,16 +104,7 @@ def test_advice_carries_no_banned_mark_or_word(key: str, table: str):
     same rules the draft lint holds a PR body to. A word or a mark named as
     the thing a rule discusses sits in backticks and clears the check.
     """
-    assert banned(outside_code(getattr(Advice.declared(), table)[key])) == []
-
-
-@mark.parametrize(("table", "key"), entries())
-def test_advice_is_returned_by_a_hook(key: str, table: str):
-    """
-    Pins that each advisory key is either named by a hook module or matched
-    by a path rule, so none is left behind.
-    """
-    assert f'"{key}"' in SOURCE or key in MATCHED
+    assert Line(text=getattr(Advice.declared(), table)[key]).outside_code.banned == []
 
 
 @mark.parametrize(("key", "payload"), sorted(REPOSITORY.items()))
@@ -141,6 +127,20 @@ def test_every_parent_level_advisory_is_reachable(
     clone's worktrees still produces that place's advisory.
     """
     assert key in Payload.edit(workspace / relative).verdict().advice
+
+
+def test_the_disk_advisory_is_reachable(monkeypatch: MonkeyPatch, workspace: Path):
+    """
+    Pins that a session starting on a volume with no free space still
+    produces the advisory naming what to clear, the one advisory that reads
+    the machine rather than a path or a tool call.
+    """
+    monkeypatch.setattr(
+        "hooks.sweep.disk_usage",
+        lambda path: SimpleNamespace(free=0)
+    )
+
+    assert "disk" in Payload.session("startup").verdict().advice
 
 
 def test_the_entry_advisory_is_reachable(workspace: Path):

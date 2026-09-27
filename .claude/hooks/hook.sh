@@ -1,6 +1,6 @@
 #!/bin/sh
 payload=$(cat)
-named=$(printf '%s' "$payload" | jq --raw-output '.cwd // empty' 2>/dev/null)
+named=$(printf '%s' "$payload" | PATH=/usr/bin:$PATH jq --raw-output '.cwd // empty' 2>/dev/null)
 
 [ -n "$named" ] && root=$(
   cd -P "$named" 2>/dev/null || exit

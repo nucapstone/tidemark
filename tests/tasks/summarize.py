@@ -1,8 +1,8 @@
 """
 Pins the verdict each workflow gate exits with and the sentence its template
 renders. Each case sets the `needs` context a gate reads and the variables
-the runner sets for the workflow, then checks the status `gate` returns
-beside the line it prints.
+the runner sets for the workflow, then checks the status `Gate.summarize`
+returns beside the line it prints.
 """
 
 from collections.abc import Callable
@@ -252,7 +252,7 @@ def test_gate_renders_the_outcome_and_exits_with_the_verdict(
     running(monkeypatch, workflow)
     monkeypatch.setenv("NEEDS", dumps(needs))
 
-    assert summarize.gate() == code
+    assert summarize.Gate.running().summarize() == code
     assert sentence in capsys.readouterr().out
 
 
@@ -272,7 +272,7 @@ def test_a_pull_request_summary_names_its_branch_and_head(
     monkeypatch.setenv("GITHUB_REF_NAME", "46/merge")
     monkeypatch.setenv("NEEDS", dumps(jobs(check="success")))
 
-    assert summarize.gate() == 0
+    assert summarize.Gate.running().summarize() == 0
     assert (
         "✅ Run [`fedcba9`](https://github.com/nucapstone/tidemark/commit/"
         "fedcba9876543210) on `39/drawing-theme-order`."
@@ -294,7 +294,7 @@ def test_summary_appends_to_the_step_summary_file(
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
     monkeypatch.setenv("NEEDS", dumps(jobs(check="success")))
 
-    assert summarize.gate() == 0
+    assert summarize.Gate.running().summarize() == 0
     assert "✅ Run [`0123456`]" in page.read_text(encoding="utf-8")
 
 
@@ -330,5 +330,5 @@ def test_a_summary_leaves_out_what_its_run_did_not_publish(
     running(monkeypatch, workflow)
     monkeypatch.setenv("NEEDS", dumps(needs))
 
-    assert summarize.gate() == 1
+    assert summarize.Gate.running().summarize() == 1
     assert absent not in capsys.readouterr().out

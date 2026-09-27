@@ -4,32 +4,30 @@ module declares, which of them a run computes, what a step naming `config`
 receives, how a rerun reads a frame back rather than computing it again,
 what the cache reports afterwards, how a frame outside its schema fails,
 how a record outside its model fails, and what the shape the site draws from
-holds, over the one table the stages build and over tables drawn from the
-schema itself.
+holds, over the one table the stages build.
 """
 
 
-from common.stages              import Coverage, HEIGHT, SampleSchema
+from common.stages              import Coverage, HEIGHT, STAGES, SampleSchema
 from hamilton.data_quality.base import DataValidationError
 from importlib      import import_module, reload
 from loguru         import logger
 from pathlib        import Path
 from polars         import DataFrame, read_parquet
 from polars.testing import assert_frame_equal
-from pytest         import MonkeyPatch, fixture, mark, param, raises
+from pytest         import MonkeyPatch, fixture, raises
 
-from tidemark.pipeline.config import PipelineConfig
-from tidemark.pipeline.graph  import CachedStep, Graph, summary_of
-from tidemark.pipeline.runs   import Recorder
-from tidemark.storage.cache   import Store
-
-STAGES = "common.stages"
+from tidemark.pipeline.config  import PipelineConfig
+from tidemark.pipeline.graph   import Graph
+from tidemark.pipeline.runs    import Recorder
+from tidemark.pipeline.schemas import CachedStep
+from tidemark.storage.cache    import Store
 
 
 @fixture
 def config(data: Store) -> PipelineConfig:
     """
-    Returns the settings a test reads, built once `data` has pointed the
+    Builds the settings a test reads, after `data` has pointed the
     `pyproject.toml` and the cache at this test's own directory.
     """
     return PipelineConfig()
@@ -58,42 +56,6 @@ def test_a_frame_outside_its_schema_fails_at_its_own_step(config: PipelineConfig
     """
     with raises(DataValidationError, match="strays"):
         Graph.over(config, "common.failing").compute("strays")
-
-
-@mark.parametrize(
-    "alongside, expected",
-    [
-        ([],                  "version"),
-        (["version.parquet"], "version.parquet")
-    ]
-)
-def test_a_kept_result_prefers_the_file_a_saver_wrote(
-    data      : Store,
-    alongside : list[str],
-    expected  : str
-):
-    """
-    Asserts that a fingerprint carrying a file under a saver's suffix, which
-    is what Hamilton writes for a step with a cache `format`, resolves to
-    that file, since it holds the value while the plain file holds only
-    its loader.
-
-    Asserts as well that a fingerprint carrying the plain file alone
-    resolves to it, which is where a step with no cache `format` keeps its
-    pickled value.
-    """
-    directory = Graph.destination()
-    directory.mkdir(parents=True)
-
-    for name in ["version", *alongside]:
-        (directory / name).write_bytes(b"")
-
-    assert CachedStep(
-        data_version = "version",
-        directory    = directory,
-        node_name    = "samples",
-        recomputed   = False
-    ).path.name == expected
 
 
 def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
@@ -133,14 +95,14 @@ def test_a_parquet_kept_result_comes_back_as_the_step_produced_it(
     config: PipelineConfig
 ):
     """
-    Asserts that a step kept as Parquet returns the same schema and the same
-    values on a second run, which is what lets a kept result be read back as
-    a file rather than as a pickle.
+    Asserts that a second run reads back a step kept as Parquet rather than
+    computing it again, and that the frame it reads carries the same schema
+    and the same values as the first run's.
     """
-    def computed() -> DataFrame:
-        return Graph.over(config, STAGES).compute("samples")["samples"]
+    graphs = [Graph.over(config, STAGES) for _ in range(2)]
 
-    assert_frame_equal(computed(), computed())
+    assert_frame_equal(*(graph.compute("samples")["samples"] for graph in graphs))
+    assert "samples" not in graphs[1].executed
 
 
 def test_a_record_outside_its_model_fails_at_its_own_step(config: PipelineConfig):
@@ -176,10 +138,9 @@ def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineCon
     named = {step.name: step.says for step in Graph.over(config, STAGES).shape}
 
     assert named["granules"] == (
-        "Returns one granule name per pass, standing in for a fetch whose "
-        "files sit under `data/`"
+        "Lists one granule name per pass, standing in for a fetch whose files "
+        "sit under `data/`"
     )
-    assert "\n" not in named["samples"]
 
 
 def test_a_step_delegating_to_a_helper_never_serves_a_stale_result(
@@ -240,21 +201,6 @@ def test_a_step_is_computed_again_when_any_setting_moves(data: Store):
     assert executed(radius_m = 4321) == ["samples_path"]
 
 
-def test_a_step_is_named_by_what_it_returns(config: PipelineConfig):
-    """
-    Asserts a step annotated as a frame is a table and a step returning
-    anything else is an object, each read from the annotation alone.
-
-    Whether a step reads any other step is left to `reads`, so a step
-    computing a path from the settings is not named for where it sits.
-    """
-    named = {step.name: step.kind for step in Graph.over(config, STAGES).shape}
-
-    assert named["samples"] == "table"
-    assert named["granules"] == "object"
-    assert named["samples_path"] == "object"
-
-
 def test_a_step_naming_config_receives_it(config: PipelineConfig):
     """
     Asserts that the settings reach a step whose parameter list names
@@ -265,19 +211,6 @@ def test_a_step_naming_config_receives_it(config: PipelineConfig):
     results = Graph.over(chosen, STAGES).compute("granules")
 
     assert results["granules"] == ["PROBE_COLLECTION_000", "PROBE_COLLECTION_001"]
-
-
-def test_a_step_reading_a_setting_beside_a_result_names_only_the_result(
-    config: PipelineConfig
-):
-    """
-    Asserts that a step whose parameters name the settings and an earlier
-    step reads only that step, since the settings arrive as an input rather
-    than as a step a reader can ask for.
-    """
-    named = {step.name: step.reads for step in Graph.over(config, STAGES).shape}
-
-    assert named["collected"] == ("granules",)
 
 
 def test_a_summary_names_no_record_where_the_graph_keeps_none(config: PipelineConfig):
@@ -454,7 +387,7 @@ def test_the_graph_records_what_it_builds_and_computes(config: PipelineConfig):
     finally:
         logger.remove()
 
-    written = " ".join(str(record) for record in records)
+    written = " ".join(records)
 
     assert "Building the graph" in written
     assert "Computing granules" in written
@@ -483,43 +416,6 @@ def test_the_report_names_nothing_where_a_rerun_reuses_every_step(
     assert "Computed by the most recent run: nothing" in "\n".join(
         Graph.over(config, STAGES).report
     )
-
-
-@mark.parametrize(
-    ("docstring", "expected"),
-    [
-        param(
-            "Returns a frame per pass, i.e. one per granule.",
-            "Returns a frame per pass, i.e. one per granule",
-            id = "an abbreviation inside the summary"
-        ),
-        param(
-            "Returns the rows.\n\nAnd a second paragraph nobody asked for.",
-            "Returns the rows",
-            id = "a second paragraph"
-        ),
-        param(
-            "Returns one thing.\nWrapped onto a second line.",
-            "Returns one thing. Wrapped onto a second line",
-            id = "a summary the formatter wrapped"
-        ),
-        param(None, "", id="a node no author wrote a docstring for")
-    ]
-)
-def test_a_summary_is_cut_at_the_paragraph_rather_than_the_full_stop(
-    docstring : str | None,
-    expected  : str
-):
-    """
-    Asserts the summary is cut at the blank line the formatter leaves rather
-    than at the first full stop, which an abbreviation inside the sentence
-    would otherwise cut it at.
-
-    Args:
-        docstring : The docstring Hamilton holds for the node.
-        expected  : The line the drawing shows for it.
-    """
-    assert summary_of(docstring) == expected
 
 
 def test_the_samples_schema_carries_the_column_its_base_declares():

@@ -16,7 +16,7 @@ from subprocess        import CalledProcessError
 from syrupy.assertion  import SnapshotAssertion
 from types             import ModuleType
 
-type Loader = Callable[[list[dict]], ModuleType]
+type Loader = Callable[[list[dict]], object]
 
 
 @fixture
@@ -34,7 +34,8 @@ def cut(
     answers with the release's URL.
 
     Returns:
-        A loader that imports the cut task against those answers.
+        A loader that imports the cut task against those answers and builds
+        the draft of the manifest's version.
     """
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nversion = "0.2.0"\n',
@@ -42,10 +43,10 @@ def cut(
     )
     monkeypatch.chdir(tmp_path)
 
-    def load(releases: list[dict]) -> ModuleType:
+    def load(releases: list[dict]) -> object:
         """
         Registers the stdout each `gh` command returns, then imports the
-        task from the worktree root.
+        task from the worktree root and builds the draft.
         """
         defaults = {"body": "", "url": "https://example.invalid/r"}
         fp.register(
@@ -60,7 +61,7 @@ def cut(
             )
         )
         fp.register(["gh", "release", fp.any()], stdout="https://example.invalid/r\n")
-        return load_task(".mise/tasks/gha/cut.py")
+        return load_task(".mise/tasks/gha/cut.py").Draft.declared()
 
     return load
 
@@ -130,6 +131,24 @@ def test_each_path_runs_the_gh_commands_its_snapshot_holds(
     assert "".join(f"{join(command)}\n" for command in fp.calls) == snapshot
 
 
+def test_a_denial_emits_the_published_release_s_url(
+    capsys : CaptureFixture[str],
+    cut    : Loader
+):
+    """
+    Asserts that a denial emits the published release's URL rather than the
+    URL of a draft the listing returns ahead of it.
+    """
+    cut(
+        [
+            {"draft": True, "url": "https://example.invalid/draft"},
+            {"draft": False, "url": "https://example.invalid/published"}
+        ]
+    ).maintain()
+
+    assert "url=https://example.invalid/published" in capsys.readouterr().out
+
+
 def test_a_denial_names_the_version_bump_as_the_fix(
     capsys : CaptureFixture[str],
     cut    : Loader
@@ -157,3 +176,23 @@ def test_a_failed_listing_read_stops_the_run(cut: Loader, fp: FakeProcess):
 
     with raises(CalledProcessError):
         cut([]).maintain()
+
+
+def test_the_outputs_land_in_the_file_the_runner_names(
+    cut         : Loader,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that the version, the state the run ends in, and the release's
+    URL are written as `key=value` lines to the file `$GITHUB_OUTPUT` names,
+    which the draft workflow's summary reads.
+    """
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+
+    cut([]).maintain()
+
+    assert output.read_text(encoding="utf-8") == (
+        "version=0.2.0\nstate=created\nurl=https://example.invalid/r\n"
+    )

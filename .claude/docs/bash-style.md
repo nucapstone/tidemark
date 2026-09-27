@@ -63,7 +63,7 @@ docs/node_modules/.bin/oxlint \
 
 - A shape two task files share moves to a function under `.mise/lib/` and each task sources it through `$MISE_PROJECT_ROOT`, where no library exists yet and the first one lands when a second task needs a shape another already carries
 - A lib function called inside a command substitution runs with `errexit` switched off in bash 3.2, so a failure that must stop the caller returns explicitly (*`|| return`*) and the caller binds the result in a standalone assignment, where `errexit` still fires, rather than in a command's env prefix, where it does not
-- A task wrapping a tool a reader narrows or previews forwards `"$@"` to it, ahead of any fixed operands, since mise passes every token after the task name to the script. `mise test tests/cache.py -k prepare` and `mise format -- --diff` then run the tool under the task's environment rather than beside it
+- A task wrapping a tool a reader narrows or previews forwards `"$@"` to it, ahead of any fixed operands, since mise passes every token after the task name to the script. `mise test tests/storage/cache.py -k prepare` and `mise format -- --diff` then run the tool under the task's environment rather than beside it
 - A task file is executed as `./.mise/tasks/<group>/<name>` rather than through `bash <file>`, because the shebang `#!/usr/bin/env -S bash -euo pipefail` carries the shell flags and `bash <file>` drops them, testing a script that runs on past the failure mise would have stopped at
 - Config files carry zero comments, and a task file is config, so nothing in this guide adds one, the frontmatter being the file's documentation
 
