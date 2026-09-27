@@ -21,6 +21,12 @@ ADVISORIES = [
     ),
     param("git fetch --unshallow origin", ROOT, (), id="unshallow"),
     param(
+        "git fetch --unsh origin",
+        ROOT,
+        (),
+        id = "unshallow-by-a-unique-prefix"
+    ),
+    param(
         "git checkout main -- README.md",
         SCRATCH,
         (),
@@ -288,6 +294,48 @@ DENIALS = [
     param("git push --all origin", ROOT, "push", id="push-all"),
     param("git push --mirror origin", ROOT, "push", id="push-mirror"),
     param("git push --branches origin", ROOT, "push", id="push-branches"),
+    param(
+        "git push --mi origin",
+        ROOT,
+        "push",
+        id = "push-mirror-by-a-unique-prefix"
+    ),
+    param(
+        "git push --mirr origin",
+        ROOT,
+        "push",
+        id = "push-mirror-by-a-longer-prefix"
+    ),
+    param(
+        "git push --al origin",
+        ROOT,
+        "push",
+        id = "push-all-by-a-unique-prefix"
+    ),
+    param(
+        "git push --branche origin",
+        ROOT,
+        "push",
+        id = "push-branches-by-a-unique-prefix"
+    ),
+    param(
+        "git push --no-verify --mi origin",
+        ROOT,
+        "push",
+        id = "push-mirror-by-a-prefix-after-a-flag"
+    ),
+    param(
+        "git fetch --dept=1",
+        ROOT,
+        "shallow",
+        id = "shallow-fetch-by-a-unique-prefix"
+    ),
+    param(
+        "git pull --shallow-s=2026-01-01",
+        ROOT,
+        "shallow",
+        id = "shallow-since-pull-by-a-unique-prefix"
+    ),
     param("git push $'--force'", ROOT, "push", id="push-force-in-ansi-c-quotes"),
     param(
         "git 2>/dev/null push --force",
@@ -418,6 +466,91 @@ DENIALS = [
         ROOT,
         "push",
         id = "push-force-in-herestring-after-a-bash-c-with-no-string"
+    ),
+    param(
+        "zsh -cO 'git push --force' x",
+        ROOT,
+        "push",
+        id = "push-force-in-zsh-c-beside-its-O-flag"
+    ),
+    param(
+        "zsh -Oc 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-zsh-c-after-its-O-flag"
+    ),
+    param(
+        "bash +O extglob -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-after-a-plus-O-option"
+    ),
+    param(
+        "bash +o errexit -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-after-a-plus-o-option"
+    ),
+    param(
+        "zsh +o errexit -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-zsh-c-after-a-plus-o-option"
+    ),
+    param(
+        "bash +x -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-after-a-plus-flag"
+    ),
+    param(
+        "bash -c +x 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-before-a-plus-flag"
+    ),
+    param(
+        "bash -c +o errexit 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-before-a-plus-o-option"
+    ),
+    param(
+        "sh +o errexit -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-sh-c-after-a-plus-o-option"
+    ),
+    param("bash +c 'git push --force'", ROOT, "push", id="push-force-in-bash-plus-c"),
+    param(
+        "zsh -oerrexit -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-zsh-c-after-a-glued-o-value"
+    ),
+    param(
+        "zsh -c -oerrexit 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-zsh-c-before-a-glued-o-value"
+    ),
+    param(
+        "zsh -O -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-zsh-c-after-a-separate-O-flag"
+    ),
+    param(
+        "bash -posix -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-after-a-long-option-with-one-dash"
+    ),
+    param(
+        "bash -rcfile x -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-after-a-long-option-value-with-one-dash"
     ),
     param(
         "mise x -- git push origin main",
@@ -551,6 +684,24 @@ DENIALS = [
         ROOT,
         "push",
         id = "push-force-after-an-arch-unset-with-two-dashes"
+    ),
+    param(
+        "arch --e A=1 -arm64 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-arch-variable-with-two-dashes"
+    ),
+    param(
+        "env -S 'git push\\c' --force",
+        ROOT,
+        "push",
+        id = "push-force-finished-after-an-env-split-string-ended-by-c"
+    ),
+    param(
+        "env -S \"git push '\\c' --force\"",
+        ROOT,
+        "push",
+        id = "push-force-in-an-env-split-string-quoting-c"
     ),
     param(
         "env -S 'git push --force'",
@@ -690,6 +841,18 @@ DENIALS = [
         ROOT,
         "notebook",
         id = "notebook-in-python-c-after-a-glued-warning-filter"
+    ),
+    param(
+        "python3 -Werror -c \"open('x.ipynb', 'w')\"",
+        ROOT,
+        "notebook",
+        id = "notebook-in-python-c-after-a-glued-warning-action"
+    ),
+    param(
+        "python3.14 -c \"open('x.ipynb', 'w')\"",
+        ROOT,
+        "notebook",
+        id = "notebook-in-python-c-under-a-numbered-release"
     ),
     param(
         "python3 -c \"open('x.ipynb', 'w')\" -v",

@@ -33,12 +33,27 @@ class Git:
     def forced(self) -> bool:
         """
         Reports whether `git push` arguments force the push, push every ref,
-        or name `main` as a destination.
+        or name `main` as a destination, reading a unique prefix of a long
+        option as `git` does, so `--mi` reads as `--mirror`.
         """
-        flags = {arg.partition("=")[0] for arg in self.args if arg.startswith("-")}
-        push  = Usage(
-            valued = {"--exec", "--push-option", "--receive-pack", "--repo", "-o"}
+        push = Usage(
+            flags = {
+                "--all", "--atomic", "--branches", "--delete",
+                "--dry-run", "--follow-tags", "--force", "--force-if-includes",
+                "--force-with-lease", "--ipv4", "--ipv6", "--mirror",
+                "--no-verify", "--porcelain", "--progress", "--prune",
+                "--quiet", "--set-upstream", "--signed", "--tags",
+                "--thin", "--verbose", "--verify"
+            },
+            valued = {
+                "--exec", "--push-option", "--receive-pack",
+                "--recurse-submodules", "--repo", "-o"
+            }
         )
+        flags = {
+            push.named(arg)[0] if arg.startswith("--") else arg
+            for arg in self.args if arg.startswith("-")
+        }
         refs = push.operands(self.args)[1:]
 
         if flags & {"--all", "--branches", "--mirror"}:
@@ -71,10 +86,31 @@ class Git:
     def shallow(self) -> bool:
         """
         Reports whether `git fetch` or `git pull` arguments limit the
-        history depth, the forms that write `.bare/shallow`.
+        history depth, the forms that write `.bare/shallow`, reading a
+        unique prefix of a long option against the options `git fetch`
+        takes, which `git pull` passes on, so `--dept` reads as `--depth`.
         """
-        return any(
-            arg.startswith(("--deepen", "--depth", "--shallow-")) for arg in self.args
+        fetch = Usage(
+            flags = {
+                "--all", "--append", "--atomic", "--auto-gc",
+                "--auto-maintenance", "--dry-run", "--force", "--ipv4",
+                "--ipv6", "--keep", "--multiple", "--negotiate-only",
+                "--porcelain", "--prefetch", "--progress", "--prune",
+                "--prune-tags", "--quiet", "--recurse-submodules", "--refetch",
+                "--set-upstream", "--show-forced-updates", "--stdin", "--tags",
+                "--unshallow", "--update-head-ok", "--update-shallow",
+                "--verbose", "--write-commit-graph", "--write-fetch-head"
+            },
+            valued = {
+                "--deepen", "--depth", "--filter", "--jobs",
+                "--negotiation-tip", "--refmap", "--server-option", "--shallow-exclude",
+                "--shallow-since", "--upload-pack", "-j", "-o"
+            }
+        )
+        names = {fetch.named(arg)[0] for arg in self.args if arg.startswith("--")}
+
+        return bool(
+            names & {"--deepen", "--depth", "--shallow-exclude", "--shallow-since"}
         )
 
     @property

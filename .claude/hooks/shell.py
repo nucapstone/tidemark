@@ -106,14 +106,23 @@ class Script:
 @dataclass(frozen=True, kw_only=True)
 class Interpreter(Usage):
     """
-    A shell or a Python interpreter, which runs the script its `-c` hands
-    it or else the program it reads from standard input, where `shell` holds
-    for a shell, whose `-c` reads its script from the first operand and
-    whose `-s` reads standard input, and not for Python, whose `-c` takes
-    the script as its value.
+    A shell or a Python interpreter, which runs the script its `-c` hands it
+    or else the program it reads from standard input, reading its options as
+    `Usage` declares them beside these fields:
+
+    - `shell`, which holds for a shell, whose `-c` reads its script from the
+      first operand and whose `-s` reads standard input, and not for Python,
+      whose `-c` takes the script as its value
+    - `glued`, whether a letter in `valued` takes the rest of its cluster as
+      its value, as zsh reads `-o`, where bash and dash take the next word
+      and read on through the cluster
+    - `whole`, the long options a shell reads by their exact names with one
+      dash or two, ahead of its first cluster, as bash reads `-posix`
     """
 
-    shell: bool = False
+    glued : bool     = False
+    shell : bool     = False
+    whole : Set[str] = frozenset()
 
     @classmethod
     def from_head(cls, head: str) -> Self | None:
@@ -126,11 +135,9 @@ class Interpreter(Usage):
         release  = name.removeprefix("python")
         numbered = release.startswith("3.") and release[2:].isdigit()
 
-        if name in {"bash", "dash", "sh", "zsh"}:
-            return cls.known()["shell"]
         if name.startswith("python") and (release in {"", "3"} or numbered):
             return cls.known()["python"]
-        return None
+        return cls.known().get(name)
 
     def handed(self, args: Sequence[str], bodies: Sequence[str]) -> Sequence[str]:
         """
@@ -160,32 +167,61 @@ class Interpreter(Usage):
     @cache
     def known() -> dict[str, Interpreter]:
         """
-        Declares a shell and a Python interpreter, beside the options taking
-        a value that each reads ahead of its program.
+        Declares each POSIX shell by the name it runs under and Python by
+        its kind, beside the options each reads ahead of its program as its
+        source lists them, where bash reads `-O` as taking a shell option's
+        name and zsh reads it as a flag.
         """
+        bash = Interpreter(
+            shell  = True,
+            valued = {"--init-file", "--rcfile", "-O", "-o"},
+            whole  = {
+                "--debug", "--debugger", "--dump-po-strings", "--dump-strings",
+                "--help", "--init-file", "--login", "--noediting",
+                "--noprofile", "--norc", "--posix", "--pretty-print",
+                "--rcfile", "--restricted", "--verbose", "--version"
+            }
+        )
+
         return {
-            "python": Interpreter(valued={"--check-hash-based-pycs", "-W", "-X", "-c"}),
-            "shell": Interpreter(
-                shell  = True,
-                valued = {"--emulate", "--init-file", "--rcfile", "-O", "-o"}
-            )
+            "bash"   : bash,
+            "dash"   : Interpreter(shell=True, valued={"-o"}),
+            "python" : Interpreter(
+                valued = {"--check-hash-based-pycs", "-W", "-X", "-c"}
+            ),
+            "sh"     : bash,
+            "zsh"    : Interpreter(glued=True, shell=True, valued={"--emulate", "-o"})
         }
 
     def unclustered(self, args: Sequence[str]) -> list[str]:
         """
-        Rewrites each short option cluster at the front of a shell's `args`
-        as one word per letter, placing after each option in `valued` the
-        next word after its cluster, which is where bash and dash read the
-        value of `-o` and `-O` from wherever the letter sits in the cluster.
+        Rewrites the options at the front of a shell's `args` as one word
+        per option, each followed by the value it takes.
+
+        The long options in `whole` are read first, spelled with one dash
+        or two. Each short option cluster after them, whether it opens on
+        `-` or on the `+` that turns an option off, is read one letter per
+        word, where a letter in `valued` takes the rest of its cluster as
+        its value when `glued` holds and anything is left, and the next word
+        after the cluster otherwise.
         """
         words, rest = [], list(args)
-        while rest and rest[0].startswith("-") and rest[0] != "--":
+        while rest and {f"-{rest[0]}", rest[0]} & self.whole:
+            word = rest.pop(0)
+            words.append(word if word in self.whole else f"-{word}")
+            if words[-1] in self.valued and rest:
+                words.append(rest.pop(0))
+        while rest and rest[0][:1] in {"+", "-"} and rest[0] != "--":
             word    = rest.pop(0)
             cluster = word[1:].isalnum()
-            for option in [f"-{letter}" for letter in word[1:]] if cluster else [word]:
+            options = [f"-{letter}" for letter in word[1:]] if cluster else [word]
+            for position, option in enumerate(options, start=2):
+                glued = word[position:] if cluster and self.glued else ""
                 words.append(option)
-                if option in self.valued and rest:
-                    words.append(rest.pop(0))
+                if option in self.valued and (glued or rest):
+                    words.append(glued or rest.pop(0))
+                    if glued:
+                        break
         return [*words, *rest]
 
 
@@ -314,11 +350,13 @@ class Wrapper(Usage):
         read, rest = self.partition(args)
         for option in read:
             if option.name in self.splits:
-                # `env -S` reads `\_` as a blank between words or inside quotes.
-                words = option.value.replace("\\_", " ")
-                # `env` refuses a string whose quote never closes and runs nothing.
-                with suppress(ValueError):
-                    return self.runs((*split(words), *option.rest))
+                # `env -S` reads `\_` as a blank between words or inside double quotes.
+                spaced = option.value.replace("\\_", " ")
+                # `env` ends the string at a `\c` outside quotes and keeps one inside.
+                for words in (spaced.partition("\\c")[0], spaced):
+                    # `env` refuses a string whose quote never closes and runs nothing.
+                    with suppress(ValueError):
+                        return self.runs((*split(words), *option.rest))
         return tuple(dropwhile(lambda word: "=" in word, rest))[self.leading :]
 
 
