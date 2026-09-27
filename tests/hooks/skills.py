@@ -11,9 +11,20 @@ from hooks.protocol import Verdict
 
 OUTSIDE = [
     param("code-review", id="skill-from-outside-the-project"),
-    param("../docs", id="name-leaving-the-skills-folder")
+    param("../skills/tighten", id="name-leaving-the-skills-folder"),
+    param("plugin:pdf", id="plugin-skill")
 ]
 SKILLS = sorted(path.parent.name for path in Checkout().skills.glob("*/SKILL.md"))
+
+
+def test_a_directory_scoped_skill_gets_the_skill_advisory():
+    """
+    Pins the advisory for a project skill named with the directory prefix a
+    session started above the worktrees lists it under.
+    """
+    assert Payload.skill("worktrees/24-slug:tighten").verdict() == Verdict(
+        advice = ("skill",)
+    )
 
 
 def test_a_slash_command_name_keeps_its_leading_slash_out():

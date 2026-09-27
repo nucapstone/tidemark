@@ -211,7 +211,7 @@ The format a shared fact takes follows which surfaces have to read it, and three
 |---|---|---|---|
 | JSON | *`json`, in the standard library* | *Imported by the bundler with no plugin* | *`fromJSON`, or `jq` in a step* |
 | TOML | *`tomllib`, in the standard library, and mise reads its own* | *Only through a parser the manifest declares, since the config loader cannot import one* | *Only through a parser* |
-| YAML | *`pyyaml`, in the dev group* | *Only through a parser* | *The workflow's own syntax* |
+| YAML | *`pyyaml`, a runtime dependency* | *Only through a parser* | *The workflow's own syntax* |
 
 A fact that has to reach all three therefore lands in JSON. The coverage total does, in that the `🌊 Pages` workflow writes the total `repo:total` pools into `docs/public/coverage.json` and the badge reads it off the deployed site, and so does the palette, which `Palette.shipped()` in `tidemark.identity.schemas` declares once as a Pydantic record and `docs:render` writes to `lib/shared/palette.json` for `lib/shared/palette.ts` to import, with `repo:audit` failing where the file has drifted from the declaration. Vite also tracks an imported JSON file as a dependency of the configuration, so the dev server restarts on a palette edit with no watch code. A fact one manifest already owns is read from that manifest instead of being copied into a second file.
 

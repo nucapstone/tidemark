@@ -7,27 +7,26 @@ from.
 
 from collections.abc   import Iterator
 from contextlib        import AbstractContextManager, contextmanager
-from dataclasses       import dataclass, field
 from matplotlib        import rc_context
 from matplotlib.axes   import Axes
 from matplotlib.figure import Figure
 from matplotlib.pyplot import close
 from pathlib           import Path
+from pydantic          import BaseModel, Field
 from typing            import Any
 
 from tidemark.figures.theme import Theme
 from tidemark.storage.cache import Store
 
 
-@dataclass(frozen=True)
-class Chart:
+class Chart(BaseModel, extra="forbid", frozen=True):
     """
     One figure a page embeds, written to the file `name` under
     `docs/pages/figures/` and drawn under the theme it is given.
     """
 
     name  : str
-    theme : Theme = field(default_factory=Theme)
+    theme : Theme = Field(default_factory=Theme)
 
     @property
     def path(self) -> Path:

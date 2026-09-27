@@ -25,8 +25,8 @@ class CliRun:
     @property
     def reported(self) -> str:
         """
-        Returns the message written to the error console with every run of
-        whitespace, line breaks included, collapsed to one space.
+        Collapses every run of whitespace in the message written to the
+        error console, line breaks included, to one space.
         """
         return " ".join(self.errors.split())
 

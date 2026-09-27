@@ -14,6 +14,12 @@ export const CITED_AFTER = 'tm-cite-after'
  * counts the references, and each reference keeps the anchor of its own that
  * the back link at the foot of the page returns to.
  *
+ * Every anchor a footnote takes is named for its label rather than for its
+ * number, with the label HTML-escaped for use inside an attribute. A citation's
+ * anchor therefore reads `#footnote-lichtman2025`, and a link to it still
+ * reaches the note after the citations above it are reordered, whereas an
+ * inline note (written `^[...]`) carries no label and keeps its number.
+ *
  * Two studies cited together take a gap between their marks only where the
  * page writes one straight after the other, and every back link after a
  * study's first is joined to the one before it, so the arrows wrap together.
@@ -22,7 +28,12 @@ export const CITED_AFTER = 'tm-cite-after'
  *   md: The renderer VitePress builds for the site.
  */
 export function citeMark(md: MarkdownRenderer): void {
-  const { footnote_anchor: returned, footnote_ref: cited } = md.renderer.rules
+  const { footnote_anchor: returned, footnote_anchor_name: numbered, footnote_ref: cited } = md.renderer.rules
+
+  md.renderer.rules.footnote_anchor_name = (tokens, index, ...rest): string => {
+    const label: unknown = tokens[index]!.meta.label
+    return typeof label === 'string' ? `-${md.utils.escapeHtml(label)}` : numbered!(tokens, index, ...rest)
+  }
 
   md.renderer.rules.footnote_caption = (tokens, index): string => `[${Number(tokens[index]!.meta.id) + 1}]`
 
@@ -34,6 +45,6 @@ export function citeMark(md: MarkdownRenderer): void {
 
   md.renderer.rules.footnote_anchor = (tokens, index, ...rest): string => {
     const html = returned!(tokens, index, ...rest)
-    return Number(tokens[index]!.meta.subId) > 0 ? ` ${html.trimStart()}` : html
+    return Number(tokens[index]!.meta.subId) > 0 ? `\u00A0${html.trimStart()}` : html
   }
 }

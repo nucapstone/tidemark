@@ -27,12 +27,19 @@ SAMPLES = {
     ("PreToolUse", "EnterWorktree") : Payload.tool_call("EnterWorktree", {}),
     ("PreToolUse", "NotebookEdit")  : Payload.edit(ROOT / "nb.ipynb", "NotebookEdit"),
     ("PreToolUse", "Skill")         : Payload.skill("tighten", args="src/tidemark"),
-    ("PreToolUse", "Write")         : Payload.edit(
+
+    ("PreToolUse", "Write"): Payload.edit(
         ROOT / ".claude/docs/ci.md",
         "Write"
     ),
-    ("SessionStart", "")            : Payload.session("startup"),
-    ("UserPromptExpansion", "")     : Payload.slash("deliver", args="12")
+
+    ("SessionStart", ""): Payload.session("startup"),
+
+    ("Stop", ""): Payload(
+        {"hook_event_name": "Stop", "session_id": "s1"}
+    ),
+
+    ("UserPromptExpansion", ""): Payload.slash("deliver", args="12")
 }
 SCRIPT  = PACKAGE / "hook.sh"
 STUB    = "#!/bin/sh\npwd\nenv\n"
@@ -60,7 +67,7 @@ SHAPES  = [
 @fixture
 def stand_in(tmp_path: Path) -> Path:
     """
-    Returns a checkout inside `tmp_path` that `provisioned` fills, with a
+    Builds a checkout inside `tmp_path` that `provisioned` fills, with a
     package directory inside it, so a case reads which checkout the script
     names and what it hands over without starting the hooks.
     """
@@ -73,7 +80,7 @@ def stand_in(tmp_path: Path) -> Path:
 
 def groups() -> list[tuple[str, dict]]:
     """
-    Returns each hook group in `.claude/settings.json` beside its event.
+    Lists each hook group in `.claude/settings.json` beside its event.
     """
     wiring = loads((ROOT / ".claude" / "settings.json").read_text())["hooks"]
     return [(event, group) for event, entries in wiring.items() for group in entries]
@@ -85,14 +92,15 @@ def hook(payload: Payload, *, launch: Path = ROOT) -> tuple[int, dict | None]:
     launched in `launch`, and returns its exit status beside the reply it
     printed, if any.
 
-    It takes `HOOKS_STATE_DIR` from the live environment, so the ledger it
-    writes is the one the fixture owns rather than the repository's cache.
+    It hands the script the scratch directory the `environment` fixture
+    owns, so the `Stop` and `SessionStart` routes sweep that directory and
+    never the machine's own `/tmp`.
     """
     result = spawned(
         ["/bin/sh", "-c", COMMAND],
         payload,
         CLAUDE_PROJECT_DIR = str(launch),
-        HOOKS_STATE_DIR    = environ["HOOKS_STATE_DIR"]
+        HOOKS_SCRATCH_DIR  = environ["HOOKS_SCRATCH_DIR"]
     )
 
     return result.returncode, loads(result.stdout) if result.stdout.strip() else None
@@ -100,7 +108,7 @@ def hook(payload: Payload, *, launch: Path = ROOT) -> tuple[int, dict | None]:
 
 def launched(payload: Payload, holder: Path, /, **env: str) -> list[str]:
     """
-    Returns what the stand-in interpreter printed when the routing script
+    Captures what the stand-in interpreter printed when the routing script
     copied into `holder` started it for `payload`, meaning the directory it
     started in and then one line per variable in its environment.
 
@@ -116,11 +124,14 @@ def launched(payload: Payload, holder: Path, /, **env: str) -> list[str]:
 
 def provisioned(checkout: Path) -> Path:
     """
-    Returns `checkout` after giving it a copy of the routing script, a link
-    to the repository's `.mise` config, and a stand-in for its interpreter
-    at `.venv/bin/python`, which prints the directory it starts in and then
+    Provisions `checkout` with a copy of the routing script, a link to
+    the repository's `.mise` config, and a stand-in for its interpreter at
+    `.venv/bin/python`, which prints the directory it starts in and then
     its environment, so a case reads what the script hands over without the
     hooks behind it.
+
+    Returns:
+        `checkout`, once provisioned.
     """
     hooks       = checkout / ".claude" / "hooks"
     interpreter = checkout / ".venv" / "bin" / "python"
@@ -138,7 +149,7 @@ def provisioned(checkout: Path) -> Path:
 
 def resolved(payload: Payload, holder: Path, /) -> str:
     """
-    Returns the directory the routing script copied into `holder` starts the
+    Reads the directory the routing script copied into `holder` starts the
     interpreter in for `payload`, which is the checkout it names.
     """
     return launched(payload, holder)[0]
@@ -152,8 +163,9 @@ def spawned(argv: list[str], payload: Payload, /, **env: str) -> CompletedProces
 
     That environment is the one captured before the autouse isolation
     fixture replaces `HOME`, since a tool the script reaches through a mise
-    shim, such as `jq`, resolves under the developer's own home, and Claude
-    Code runs a hook command in that same environment.
+    shim, such as `jq` on a machine whose `/usr/bin` holds none, resolves
+    under the developer's own home, and Claude Code runs a hook command in
+    that same environment.
     """
     return spawn(
         argv,

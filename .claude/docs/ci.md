@@ -36,11 +36,13 @@ The CI rows, each a `mise run` of one task:
 - The `🪚 Build` row is what runs VitePress's dead-link check before a merge, since `🌊 Pages` builds only on a push to `main`, and the `⛓️ Links` row covers what that check leaves out, per `.claude/docs/docs-site.md` → The Build’s Own Checks
 - The `🪟 Served` row reads what the build wrote rather than what a module returns, which is the only place a drawing that reaches a page through an image, or a rule keyed on an address Vite rewrites, can be seen at all, since such a rule matches under `mise dev` and matches nothing in the deployed site. Every other site row reads a module on its own, so a rewrite that keys on something Vite rewrites passes all of them
 - The `⛓️ Links` row runs with no network, so its verdict depends on the change under review rather than on whether another site is up that day. An external address is therefore checked by no row, except that a link to the site's own homepage in the README or in CONTRIBUTING is mapped onto the built site and checked there. `ONLINE=1 mise links` checks every one by hand, through a variable rather than a forwarded flag, because lychee refuses `--offline` given twice and the task already passes it
-- The rows and `repo:ci` list the same tasks in two homes, which the audit's `rows` check holds in step
+- The rows and `repo:ci` list the same tasks in two homes, which the audit's `RowCheck` holds in step
 - `site:lint` and `site:coverage` take no alias, since `mise check` and `mise coverage` already name the package's, so each surfaces as `mise run site:<verb>`, per `.claude/docs/taxonomy.md` → Mise Tasks
 - A lint finding from the `🪻 Prose` row is fixed in the source or held out with a `# prose: skip` trailing the construct where its shape carries meaning the tool cannot detect, per `.claude/docs/python-style.md`
 
 ### The Audit Row's Checks
+
+Each check is a class under `tidemark.repo` that extends `Check`, and its `scan` method yields one `Finding` for each divergence. The task prints every finding as an annotation and fails the row on any error, whereas a warning that `mise tasks validate` reports is printed as a warning and fails nothing. The row fails where:
 
 - The README's Python badge, the formatter's `target-version`, the `requires-python` the summary task declares, or the minor of the `python` mise pins diverges from the manifest's `requires-python`
 - The `CITATION.cff` version, authors, license, or repository address diverges from the manifest's
@@ -88,7 +90,7 @@ A pull request that touches only the site's content starts no `🌊 CI` run, and
 
 - The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, and `docs/package.json`, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason
 - Every pull request fires at least one of them, because `ci.yml` excludes only paths `site.yml` names, which is what keeps a required check from stranding on a pull request no workflow ran
-- The gate name is shared rather than distinct, so the ruleset carries one context instead of one per workflow, and the audit's `gate` check reads the gate names as a set and holds that set to the contexts the ruleset requires
+- The gate name is shared rather than distinct, so the ruleset carries one context instead of one per workflow, and the audit's `GateCheck` reads the gate names as a set and holds that set to the contexts the ruleset requires
 - A `workflow_dispatch` run carries no filter and runs every row of the workflow it names
 - No workflow runs the rows on a push to `main`, so a row a filter wrongly skipped is not run again after the merge, although `🌊 Pages` runs the suite and the site build on every such push and would fail on either
 

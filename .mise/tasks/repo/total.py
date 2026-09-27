@@ -4,21 +4,14 @@
 """
 Pools the coverage of the Python suite and the site's suite into the one
 total the README badge reads, as the `repo:total` task, from the JSON
-summary each suite's last coverage run left.
-
-coverage.py's FAQ defines its total as the statements and branches the suite
-executed over every statement and branch it could have, and the task extends
-that total to the statements and branches Vitest counts by adding both
-suites as coverage.py's own `Numbers`, so the pooled total rounds exactly
-as coverage.py rounds its own. Each suite fails below 95% on its own, so the
-pooled total never can.
-
-With `--publish-to`, the task also writes the whole number into
-`coverage.json` in the directory it names, reads the history of recent
-totals back from the deployed site, puts this run's total for the
-commit `COMMIT` names ahead of them, and writes the most recent into
-`coverage-history.json` beside it, emitting that history to `$GITHUB_OUTPUT`
-for the gate's summary.
+summary each suite's last coverage run left. The task adds both suites as
+coverage.py's own `Numbers`, whose total the coverage.py FAQ defines as the
+statements and branches executed divided by every statement and branch the
+suite could have executed, so the pooled total rounds exactly as coverage.py
+rounds its own. Each suite fails below 95% on its own, so the pooled total
+never falls below 95% either. With `--publish-to`, `History.publish` writes
+the total into that directory beside the history of recent totals, extended
+with this run's.
 """
 
 from contextlib       import nullcontext
@@ -30,7 +23,7 @@ from os               import environ
 from pathlib          import Path
 from pydantic         import BaseModel, RootModel
 from tomllib          import loads as from_toml
-from typing           import Self
+from typing           import ClassVar, Self
 from urllib.parse     import urljoin
 
 from tidemark.gauges.schemas import Fetched
@@ -120,7 +113,8 @@ class History(RootModel[list[Total]]):
     the session every service record reads through.
     """
 
-    connection = staticmethod(Fetched.connection)
+    connection          = staticmethod(Fetched.connection)
+    file: ClassVar[str] = "coverage-history.json"
 
     @classmethod
     def from_site(cls, address: str) -> Self:
@@ -128,8 +122,8 @@ class History(RootModel[list[Total]]):
         Fetches the history the site holds at `address`, taking the site's
         answer that it holds no history yet as an empty one.
 
-        Any other failure to read it raises, which stops `publish` before
-        either file is written.
+        Any other failure to read it raises, which stops the task before
+        `publish` runs, so neither file is written.
         """
         response = cls.connection().get(address, timeout=30)
         if response.status_code == 404:
@@ -147,6 +141,25 @@ class History(RootModel[list[Total]]):
         """
         kept = [run for run in self.root if run.commit != latest.commit]
         return type(self)([latest, *kept][:20])
+
+    def publish(self, directory: Path, numbers: Numbers):
+        """
+        Writes `numbers` as a whole number into `coverage.json` in
+        `directory`, and writes this history, led by this run's total,
+        into `coverage-history.json` beside it. It also emits that extended
+        history as `history=` to `$GITHUB_OUTPUT` when the variable is set,
+        and to stdout otherwise.
+        """
+        totals = self.led_by(Total.measured(numbers)).model_dump_json()
+        (directory / "coverage.json").write_text(
+            f"{numbers.pc_covered_str}\n",
+            encoding = "utf-8"
+        )
+        (directory / self.file).write_text(f"{totals}\n", encoding="utf-8")
+
+        path = environ.get("GITHUB_OUTPUT")
+        with open(path, "a", encoding="utf-8") if path else nullcontext() as output:
+            print(f"history={totals}", file=output)
 
 
 class VitestSummary(BaseModel, extra="ignore"):
@@ -182,27 +195,6 @@ class VitestSummary(BaseModel, extra="ignore"):
         return cls.model_validate(from_json(summary.read_bytes())["total"])
 
 
-def publish(address: str, directory: Path, total: Numbers):
-    """
-    Writes `total` as a whole number into `coverage.json` in `directory`,
-    and ahead of the most recent totals the site at `address` holds into
-    `coverage-history.json` beside it, emitting that history as `history=`
-    to `$GITHUB_OUTPUT` when it is set and to stdout otherwise.
-    """
-    history = "coverage-history.json"
-    totals  = (
-        History.from_site(urljoin(address, history))
-               .led_by(Total.measured(total))
-               .model_dump_json()
-    )
-    for name, text in {"coverage.json": total.pc_covered_str, history: totals}.items():
-        (directory / name).write_text(f"{text}\n", encoding="utf-8")
-
-    path = environ.get("GITHUB_OUTPUT")
-    with open(path, "a", encoding="utf-8") if path else nullcontext() as output:
-        print(f"history={totals}", file=output)
-
-
 @app.default
 def main(*, publish_to: Path | None = None):
     """
@@ -213,12 +205,14 @@ def main(*, publish_to: Path | None = None):
                     total and the extended history of recent totals are
                     written.
     """
-    total = CoverageSummary.read().numbers + VitestSummary.read().numbers
+    numbers = CoverageSummary.read().numbers + VitestSummary.read().numbers
     if publish_to:
         manifest = from_toml(Path("pyproject.toml").read_text(encoding="utf-8"))
-        publish(manifest["project"]["urls"]["Homepage"], publish_to, total)
+        History.from_site(
+            urljoin(manifest["project"]["urls"]["Homepage"], History.file)
+        ).publish(publish_to, numbers)
 
-    print(total.pc_covered_str)
+    print(numbers.pc_covered_str)
 
 
 if __name__ == "__main__":

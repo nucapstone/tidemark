@@ -28,6 +28,11 @@ from hooks.git import Git
             id = "absolute-C"
         ),
         param(
+            ("git", "--git-dir=x", "-Ca", "status"),
+            Git(args=(), directory=Path("a"), subcommand="status"),
+            id = "glued-C-after-git-dir"
+        ),
+        param(
             ("/usr/bin/git", "stash"),
             Git(args=(), directory=None, subcommand="stash"),
             id = "git-by-path"
