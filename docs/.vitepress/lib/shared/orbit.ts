@@ -37,6 +37,12 @@ export const bands = ({ gap, swath, track }: Orbit = ORBIT): readonly [number, n
   [track - gap - swath / 2, track + gap + swath / 2]
 
 /**
+ * Where the mark standing for this address sits, `here` below the middle, in
+ * the empty middle no swath or craft ever passes over.
+ */
+export const address = ({ here, size }: Orbit = ORBIT): svg.Point => [size / 2, size / 2 + here]
+
+/**
  * The bearing of the `index`th of `count` stations, in degrees clockwise from
  * three o'clock, spread evenly round the orbit from twelve o'clock.
  */
@@ -71,9 +77,10 @@ export const middle = ({ size }: Orbit = ORBIT): svg.Point => [size / 2, size / 
 /**
  * The orbit at rest, where every circle shares the one middle: the two bands
  * the swaths cover, the wake each lap lays along them from where it began, the
- * swaths under the craft, the ground track, the 404, a station for each of
- * `names`, and the craft. Each band and swath is a stroked circle, and a swath
- * or a wake is that circle dashed, measured in degrees round it.
+ * swaths under the craft, the ground track, the 404 and the mark beneath it
+ * standing for this address, a station for each of `names`, and the craft. Each
+ * band and swath is a stroked circle, and a swath or a wake is that circle
+ * dashed, measured in degrees round it.
  *
  * Args:
  *   names : The sections the stations stand for, in reading order.
@@ -109,6 +116,10 @@ export function orbitPlate(names: readonly string[], label: string, spec: Orbit 
       x             : x,
       y             : y
     }),
+    svg.el('g', { class: 'tm-orbit-here' }, [
+      svg.circle(address(spec), spec.mark, { class: 'tm-orbit-here-ring', pathLength: 24 }),
+      svg.circle(address(spec), 2.5, { class: 'tm-orbit-here-dot' })
+    ]),
     svg.el('g', { class: 'tm-orbit-rings' }),
     ...stations(names.length, spec).map((point, index) => station(point, index, names[index]!, spec)),
     svg.el('g', { class: 'tm-orbit-craft' }, [marks.craft(pointAt(0, track, spec))])

@@ -164,7 +164,7 @@ The modules under `docs/.vitepress/lib/shared/` divide by concern, and a new dra
 | `coast.ts`, `stations.ts` | The gauge map, projected through d3-geo, with the gauges at one place gathered under one pin |
 | `analysis.ts` and the modules beside it | The analysis graph, laid out, routed, and drawn from the steps `graph.json` lists |
 | `contours.ts` | The backdrop’s moving contour lines |
-| `orbit.ts` | The orbit the page at a missing address draws, whose bands, wakes, swaths, and ground track are each a circle round the one middle of a square drawn at its own size, a swath or a wake being that circle dashed in degrees, beside a station for each section and the 404 set by its measured ink rather than its type |
+| `orbit.ts` | The orbit the page at a missing address draws, whose bands, wakes, swaths, and ground track are each a circle round the one middle of a square drawn at its own size, a swath or a wake being that circle dashed in degrees, beside a station for each section, the 404 set by its measured ink rather than its type, and a dashed mark for this address beneath it, where the miss draws in |
 
 - A coordinate follows from a record rather than being typed in, so the passes space themselves from their count and each error’s frame is a window fitted around that source’s own marks at the one shape every frame shares
 - A dimension whose exact value changes nothing a reader sees takes a round number, since a figure such as 17.3 in a record reads as measured when it was only chosen

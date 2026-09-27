@@ -11,7 +11,6 @@ import { test }                  from '../common/mounting.ts'
 const COUNT  = SECTIONS.length
 const FRAME  = 1 / 60
 const LABELS = SECTIONS.map(section => section.label)
-const MIDDLE = orbit.middle()
 const REST   = orbit.resting(COUNT)
 
 /**
@@ -131,7 +130,7 @@ describe('the circuit on its own clock', () => {
     const miss = face.querySelector('.tm-orbit-miss')!
     expect(face.querySelectorAll('.tm-read')).toHaveLength(0)
     expect(['cx', 'cy', 'r'].map(named => Number(miss.getAttribute(named))))
-      .toStrictEqual([...MIDDLE, orbit.bands()[0] - ORBIT.swath / 2])
+      .toStrictEqual([...orbit.address(), orbit.bands()[0] - ORBIT.swath / 2 - ORBIT.here])
     expect(wakeOf(face)).toBe(`${svg.fixed(circuit.angle - REST - 360, 2)} 360`)
   })
 

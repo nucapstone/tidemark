@@ -126,14 +126,15 @@ export class Circuit {
 
   /**
    * Ends a lap, clearing every reading, holding the craft in the gap a while,
-   * and drawing the one miss in on the 404, which no swath on this orbit
-   * crosses.
+   * and drawing the one miss in on the mark standing for this address, from as
+   * near as the inner band's edge comes to it.
    */
   #lapped(): void {
     this.hold = Math.max(this.hold, this.spec.dwell)
     this.lap  = Math.floor(this.flown / 360)
     this.stations.forEach(station => station.classList.remove('tm-read'))
-    this.#pulse(orbit.middle(this.spec), orbit.bands(this.spec)[0] - this.spec.swath / 2, 'tm-orbit-miss')
+    const edge = orbit.bands(this.spec)[0] - this.spec.swath / 2
+    this.#pulse(orbit.address(this.spec), edge - this.spec.here, 'tm-orbit-miss')
     this.read('here')
   }
 

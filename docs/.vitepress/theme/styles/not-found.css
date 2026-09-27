@@ -47,7 +47,19 @@
   &:focus-visible .tr-disc { stroke: var(--vp-c-brand-1); stroke-width: 3; }
 }
 
-/* A reading spreads out from a station in the moment's color, and the miss draws in on the 404. */
+/* The mark standing for this address, a ring of twelve dashes round a dot, none crossing where its
+   circle closes. */
+.tm-orbit-here-ring {
+  fill              : none;
+  stroke            : var(--tr-ink);
+  stroke-width      : 1.5;
+  stroke-dasharray  : 1 1;
+  stroke-dashoffset : -0.5;
+}
+
+.tm-orbit-here-dot { fill: var(--tr-ink); }
+
+/* A reading spreads out from a station in the moment's color, and the miss draws in on the mark. */
 .tm-orbit-pulse,
 .tm-orbit-miss {
   fill             : none;

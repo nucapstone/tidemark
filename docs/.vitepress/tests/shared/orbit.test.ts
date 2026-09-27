@@ -41,6 +41,18 @@ describe('the orbit at rest', () => {
       .toStrictEqual(orbit.bands().map(radius => [radius, ORBIT.swath]))
   })
 
+  it('marks this address beneath the 404, clear of its ink and of every swath', () => {
+    const [ring, dot]    = ['tm-orbit-here-ring', 'tm-orbit-here-dot'].map(part => markup.partsOf(HELD, part)[0]!)
+    const [, y]          = orbit.centered(INK, MIDDLE)
+    const [inner]        = orbit.bands()
+    const [across, down] = orbit.address()
+    expect(markup.placed(ring!, 'cx', 'cy', 'r')).toStrictEqual([across, down, ORBIT.mark])
+    expect(markup.placed(dot!, 'cx', 'cy')).toStrictEqual([across, down])
+    expect([across, down, ORBIT.mark].every(Number.isInteger)).toBe(true)
+    expect(down - ORBIT.mark).toBeGreaterThan(y + INK.actualBoundingBoxDescent)
+    expect(down + ORBIT.mark).toBeLessThan(MIDDLE[1] + inner! - ORBIT.swath / 2)
+  })
+
   it('writes the 404 on the middle, until its face loads and it is set by its ink', () => {
     const [numeral] = markup.partsOf(HELD, 'tm-orbit-numeral')
     expect(markup.placed(numeral!, 'x', 'y')).toStrictEqual([...MIDDLE])
