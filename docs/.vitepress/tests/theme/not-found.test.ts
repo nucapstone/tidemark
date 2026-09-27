@@ -63,7 +63,8 @@ describe('the page a reader meets at an address the site carries no page for', (
     expect(PAGES.filter(file => !sectioned(file))).toStrictEqual([pageFile('/')])
   })
 
-  // The build checks Markdown links alone, and `404.html` ships an empty app root, so no check reads these.
+  // The build checks Markdown links alone, and `404.html` ships an empty app root, so neither link
+  // check reads these.
   test.for(routes)('links %s to a page that exists', route => {
     expect(route).toLeadToAPage()
   })
@@ -73,7 +74,7 @@ describe('the page a reader meets at an address the site carries no page for', (
     expect(routes.slice(1).map(pageFile)).toStrictEqual(overviews)
   })
 
-  test('refuses a link to an address the site carries no page for', () => {
+  test('holds its links to a check that refuses an address the site carries no page for', () => {
     expect(`/${ADDED.slug}/`).not.toLeadToAPage()
   })
 })
