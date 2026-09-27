@@ -532,6 +532,21 @@ def login(*, check: bool = False) -> int | str:
                does not decode, or carries no readable expiry, or when
                Earthdata cannot be reached at all. The `earthdata` check in
                `mise doctor project` runs this mode.
+
+    Examples:
+        Save a NASA Earthdata username and password to `~/.netrc` once, so
+        every later fetch authenticates without a prompt:
+
+        ```bash
+        mise run data:login
+        ```
+
+        Ask which source already supplies the login, without prompting and
+        without writing anything:
+
+        ```bash
+        uv run tidemark login --check
+        ```
     """
     try:
         return report_source() if check else log_in()

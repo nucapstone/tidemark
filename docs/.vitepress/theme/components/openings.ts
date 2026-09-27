@@ -24,10 +24,16 @@ export interface Placed {
  * carries dagre.
  */
 const AnalysisGraph = defineAsyncComponent(async () => (await import('./analysis-graph.ts')).AnalysisGraph)
+/**
+ * The command panel, loaded only on the page that carries it, since it reads
+ * every subcommand the command reference holds.
+ */
+const CommandLine = defineAsyncComponent(async () => (await import('./command-line.ts')).CommandLine)
 const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   anchors         : anchors,
   cadence         : ways.cadence,
   coast           : () => h(CoastMap),
+  'command-line'  : () => h(CommandLine),
   graph           : () => h(AnalysisGraph),
   identity        : ways.identity,
   inputs          : ({ words }) => inputs(words),

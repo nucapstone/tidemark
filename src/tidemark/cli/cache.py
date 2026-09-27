@@ -16,6 +16,14 @@ def cache(*, verbose: Verbose = False) -> str:
     """
     Lists the file under `.cache/hamilton/` holding each step's kept result,
     and the steps the most recent run computed.
+
+    Examples:
+        Name the file holding each step's kept result, beside the steps the
+        most recent run computed:
+
+        ```bash
+        uv run tidemark cache
+        ```
     """
     listen(verbose)
 

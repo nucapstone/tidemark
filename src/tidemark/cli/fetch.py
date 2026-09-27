@@ -36,6 +36,19 @@ def gauges(
     Args:
         stations: The catalog keys of the gauges to fetch, or none for every
                   gauge whose series the NERACOOS ERDDAP publishes.
+
+    Examples:
+        Fetch every gauge's series over the days the task names:
+
+        ```bash
+        mise run data:gauges
+        ```
+
+        Name gauges after `--` to fetch those alone:
+
+        ```bash
+        mise run data:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
+        ```
     """
     catalog = Catalog.shipped()
 

@@ -53,5 +53,6 @@ export interface Source {
 
 export const FRONT_KEY = 'front'
 export const OPENINGS  = [
-  'two-ways', 'identity', 'coast', 'graph', 'sources', 'reading-order', 'inputs', 'team', 'cadence', 'anchors'
+  'two-ways', 'identity', 'coast', 'graph', 'sources', 'reading-order', 'inputs', 'team', 'cadence', 'anchors',
+  'command-line'
 ] as const

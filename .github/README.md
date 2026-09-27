@@ -67,7 +67,7 @@ Each source's files go into a directory of their own under `data/`, which git ig
 | `mise build` | *Renders the site exactly as the deployment serves it* |
 | `mise audit` | *Reports every place two files state one value differently, and every install a task runs without its lockfile* |
 
-`mise check`, `mise coverage`, `mise build`, and `mise audit` are also checks GitHub Actions runs on a pull request, so a pull request fails on the same command that fails locally. **[The Task Reference](https://tidemark.fyi/reference/tasks)** names every task beside the aliases above, and **[The Command Line](https://tidemark.fyi/reference/commands)** names each `tidemark` subcommand and what its parameters accept. [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release, and it lists every check a pull request runs.
+`mise check`, `mise coverage`, `mise build`, and `mise audit` are also checks GitHub Actions runs on a pull request, so a pull request fails on the same command that fails locally. **[The Task Reference](https://tidemark.fyi/reference/tasks)** names every task beside the aliases above, and **[The Command Line](https://tidemark.fyi/reference/commands)** names each `tidemark` subcommand and what its options accept. [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release, and it lists every check a pull request runs.
 
 
 ---

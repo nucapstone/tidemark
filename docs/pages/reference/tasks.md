@@ -11,7 +11,7 @@ The tasks run most often answer to a one-word alias, so `mise audit` is the whol
 | `mise audit` | *A task by the one-word alias the most-used tasks carry* |
 | `mise run data:catalog` | *A task carrying no alias, by its full `<group>:<name>` name* |
 
-Whatever follows the task name reaches the tool the task wraps, so `mise test -k prepare` hands `-k prepare` to `pytest`.
+Whatever follows the task name reaches the tool the task wraps wherever the task's file passes it on, so `mise test -k prepare` hands `-k prepare` to `pytest`.
 
 ## The Groups
 
@@ -35,7 +35,7 @@ The `data:` group reaches the services the project reads and clears what a fetch
 
 ### Docs
 
-The `docs:` group rewrites every block a page renders from a declaration the repository already carries. That covers the block on [The Command Line](commands.md), which reads each subcommand out of the package, and the tables on this page, which read each task out of the listing `mise` keeps from the frontmatter every task declares.
+The `docs:` group rewrites every block a page renders from a declaration the repository already carries. That covers the block on [The Command Line](commands.md), which reads each subcommand out of the package and the task that runs it out of that task's own file, and the tables on this page, which read each task out of the listing `mise` keeps from the frontmatter every task declares.
 
 <!-- tidemark-tasks-docs -->
 

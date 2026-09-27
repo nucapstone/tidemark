@@ -1,0 +1,259 @@
+{
+  "runner": "uv run",
+  "subcommands": [
+    {
+      "name": "tidemark cache",
+      "options": [
+        {
+          "accepts": "No value",
+          "choices": [],
+          "default": null,
+          "flag": true,
+          "help": "Print the records the analysis steps write to standard error.",
+          "name": "--verbose",
+          "positional": false,
+          "required": false
+        }
+      ],
+      "summary": "Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.",
+      "task": null,
+      "usage": "tidemark cache [OPTIONS]"
+    },
+    {
+      "name": "tidemark catalog",
+      "options": [
+        {
+          "accepts": "No value",
+          "choices": [],
+          "default": null,
+          "flag": true,
+          "help": "Reads the same services without writing the table, prints every station the live answer adds, drops, or changes, and exits 1 where anything differs.",
+          "name": "--check",
+          "positional": false,
+          "required": false
+        }
+      ],
+      "summary": "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.",
+      "task": {
+        "name": "data:catalog",
+        "passes": true,
+        "sets": {}
+      },
+      "usage": "tidemark catalog [OPTIONS]"
+    },
+    {
+      "name": "tidemark clean",
+      "options": [],
+      "summary": "Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.",
+      "task": {
+        "name": "data:clean",
+        "passes": false,
+        "sets": {}
+      },
+      "usage": "tidemark clean"
+    },
+    {
+      "name": "tidemark fetch gauges",
+      "options": [
+        {
+          "accepts": "Text, any number of times",
+          "choices": [],
+          "default": null,
+          "flag": false,
+          "help": "The catalog keys of the gauges to fetch, or none for every gauge whose series the NERACOOS ERDDAP publishes.",
+          "name": "STATIONS",
+          "positional": true,
+          "required": false
+        },
+        {
+          "accepts": "A date, as `YYYY-MM-DD`",
+          "choices": [],
+          "default": null,
+          "flag": false,
+          "help": "The first and the last day to fetch, both whole and in UTC.",
+          "name": "--start",
+          "positional": false,
+          "required": true
+        },
+        {
+          "accepts": "A date, as `YYYY-MM-DD`",
+          "choices": [],
+          "default": null,
+          "flag": false,
+          "help": "The first and the last day to fetch, both whole and in UTC.",
+          "name": "--end",
+          "positional": false,
+          "required": true
+        }
+      ],
+      "summary": "Fetches each gauge's water level series over the span's days from the NERACOOS ERDDAP into `data/gauges/`.",
+      "task": {
+        "name": "data:gauges",
+        "passes": true,
+        "sets": {
+          "--end": "2026-08-31",
+          "--start": "2023-03-27"
+        }
+      },
+      "usage": "tidemark fetch gauges --start DATE --end DATE [ARGS...]"
+    },
+    {
+      "name": "tidemark login",
+      "options": [
+        {
+          "accepts": "No value",
+          "choices": [],
+          "default": null,
+          "flag": true,
+          "help": "Reads the same sources without prompting and without writing `~/.netrc`, names the one that supplies the login, and exits 1 when none of them does, when Earthdata rejects the one it found, when the token from `EARTHDATA_TOKEN` has expired, does not decode, or carries no readable expiry, or when Earthdata cannot be reached at all. The `earthdata` check in `mise doctor project` runs this mode.",
+          "name": "--check",
+          "positional": false,
+          "required": false
+        }
+      ],
+      "summary": "Logs in to NASA Earthdata, or names the source that already supplies a login.",
+      "task": {
+        "name": "data:login",
+        "passes": false,
+        "sets": {}
+      },
+      "usage": "tidemark login [OPTIONS]"
+    },
+    {
+      "name": "tidemark run",
+      "options": [
+        {
+          "accepts": "Text, any number of times",
+          "choices": [],
+          "default": null,
+          "flag": false,
+          "help": "The names of the steps to compute, or none for every step.",
+          "name": "STEPS",
+          "positional": true,
+          "required": false
+        },
+        {
+          "accepts": "A number",
+          "choices": [],
+          "default": null,
+          "flag": false,
+          "help": "The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells.",
+          "name": "--bounding-box.west",
+          "positional": false,
+          "required": false
+        },
+        {
+          "accepts": "A number",
+          "choices": [],
+          "default": null,
+          "flag": false,
+          "help": "The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells.",
+          "name": "--bounding-box.south",
+          "positional": false,
+          "required": false
+        },
+        {
+          "accepts": "A number",
+          "choices": [],
+          "default": null,
+          "flag": false,
+          "help": "The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells.",
+          "name": "--bounding-box.east",
+          "positional": false,
+          "required": false
+        },
+        {
+          "accepts": "A number",
+          "choices": [],
+          "default": null,
+          "flag": false,
+          "help": "The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells.",
+          "name": "--bounding-box.north",
+          "positional": false,
+          "required": false
+        },
+        {
+          "accepts": "Text",
+          "choices": [],
+          "default": "SWOT_L2_LR_SSH_EXPERT_D",
+          "flag": false,
+          "help": "The Earthdata name of the SWOT data collection every granule is taken from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product - Expert, Version D`, which carries every variable the mission publishes for a pass beside the corrections applied to it.",
+          "name": "--collection-short-name",
+          "positional": false,
+          "required": false
+        },
+        {
+          "accepts": "Text",
+          "choices": [],
+          "default": "D",
+          "flag": false,
+          "help": "The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries, so moving to a later version changes both this setting and the name above.",
+          "name": "--collection-version",
+          "positional": false,
+          "required": false
+        },
+        {
+          "accepts": "A whole number",
+          "choices": [],
+          "default": "0",
+          "flag": false,
+          "help": "The distance in meters from the nearest coast that a SWOT sample has to exceed to be compared against a gauge. The default of zero admits every sample.",
+          "name": "--min-coast-distance-m",
+          "positional": false,
+          "required": false
+        },
+        {
+          "accepts": "One of `bad`, `degraded`, `good`, `suspect`",
+          "choices": [
+            "bad",
+            "degraded",
+            "good",
+            "suspect"
+          ],
+          "default": "good",
+          "flag": false,
+          "help": "The quality a SWOT sample has to carry to be compared against a gauge, named as the SWOT product's own quality flag names it. The default admits the good samples alone, which the handbook names as the ones a reader would normally use.",
+          "name": "--quality-flag",
+          "positional": false,
+          "required": false
+        },
+        {
+          "accepts": "A whole number",
+          "choices": [],
+          "default": "5000",
+          "flag": false,
+          "help": "The distance in meters from a gauge within which a SWOT sample is compared against that gauge. The default is 5,000 meters.",
+          "name": "--radius-m",
+          "positional": false,
+          "required": false
+        },
+        {
+          "accepts": "One of `ellipsoid`, `navd88`",
+          "choices": [
+            "ellipsoid",
+            "navd88"
+          ],
+          "default": "navd88",
+          "flag": false,
+          "help": "The height reference both readings are converted to before they are compared. The default is NAVD 88, the datum the gauge records already use.",
+          "name": "--reference",
+          "positional": false,
+          "required": false
+        },
+        {
+          "accepts": "No value",
+          "choices": [],
+          "default": null,
+          "flag": true,
+          "help": "Print the records the analysis steps write to standard error.",
+          "name": "--verbose",
+          "positional": false,
+          "required": false
+        }
+      ],
+      "summary": "Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again, and records the settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens.",
+      "task": null,
+      "usage": "tidemark run [OPTIONS] [ARGS...]"
+    }
+  ]
+}

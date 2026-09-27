@@ -1,0 +1,286 @@
+"""
+Pins that the reference reads each subcommand out of a cyclopts app, meaning
+its summary, the line its help opens on, what each option accepts, the
+worked examples its docstring closes on, and the task whose command line
+runs it.
+"""
+
+from cyclopts import App, Group, Parameter
+from datetime import date
+from enum     import StrEnum, auto
+from pytest   import fixture, mark, param, raises
+from typing   import Annotated
+
+from tidemark.cli           import app as command_line
+from tidemark.cli.reference import Option, Reference, Subcommand, Task
+
+
+class Shade(StrEnum):
+    """
+    The shades the toy app paints in.
+    """
+
+    DARK  = auto()
+    LIGHT = auto()
+
+
+def sweep(*, broom: str = "wide"):
+    """
+    Sweeps every room.
+
+    Args:
+        broom: The broom to sweep every room with, from the wide one kept by
+               the door to the narrow one kept under the stairs.
+    """
+
+
+def test_a_reference_lists_every_subcommand_a_reader_can_run(reference: Reference):
+    """
+    Asserts the reference descends into a group, names each subcommand
+    from the command on, and leaves out the help and version flags cyclopts
+    answers itself and the command it hides from the help, since a reader
+    never meets one there.
+    """
+    assert [one.name for one in reference.subcommands] == [
+        "paint rooms plan", "paint sweep"
+    ]
+
+
+@fixture
+def reference() -> Reference:
+    """
+    Reads the reference of a toy app carrying a group of its own, a command
+    it hides from the help, and a task for each subcommand it shows, one
+    setting options and passing on what follows it, and one setting nothing.
+    """
+    rooms = App(help="Works on the rooms.", name="rooms")
+    rooms.command(plan)
+    toy = App(default_parameter=Parameter(negative=()), name="paint")
+    toy.command(rooms)
+    toy.command(sweep)
+    toy.command(sweep, name="dust", show=False)
+
+    return Reference.read(
+        toy,
+        {
+            "house:plan"  : (
+                "rooms", "plan", "--coats", "3", "--dry", "--shade=dark", "$@"
+            ),
+            "house:sweep" : ("sweep",)
+        }
+    )
+
+
+@fixture
+def planned(reference: Reference) -> Subcommand:
+    """
+    Picks out the toy app's subcommand that takes an option of every kind.
+    """
+    return reference.subcommands[0]
+
+
+@fixture
+def options(planned: Subcommand) -> dict[str, Option]:
+    """
+    Keys the toy subcommand's options by their own names.
+    """
+    return {option.name: option for option in planned.options}
+
+
+def test_a_subcommand_no_task_runs_says_so(reference: Reference):
+    """
+    Asserts a subcommand whose task passes on nothing still names the task,
+    and one with no task says that none runs it.
+    """
+    swept = reference.subcommands[1]
+
+    assert swept.ran == swept.task.said
+    assert swept.model_copy(update={"task": None}).ran == "No `mise` task runs it."
+
+
+def test_a_subcommand_reads_its_help_as_the_help_screen_does(planned: Subcommand):
+    """
+    Asserts a summary written across two lines reads as one sentence, the
+    paragraphs beneath it and the worked examples each join onto one line
+    per paragraph with the code block kept whole, and the usage names the
+    required option before marking where the rest go.
+    """
+    assert planned.summary == (
+        "Plans a coat of paint for each room named, starting on the day the span "
+        "opens and going room by room."
+    )
+    assert planned.description == (
+        "Prints each room as it is planned, beside the coats it takes and the "
+        "shade they go on in."
+    )
+    assert planned.examples == (
+        "Plan the hall, waiting for each coat to dry:\n\n"
+        "```bash\nmise run house:plan -- hall\n```"
+    )
+    assert planned.usage == "paint rooms plan --start DATE [OPTIONS] [ARGS...]"
+
+
+@mark.parametrize(
+    "name, accepts, left",
+    [
+        param("ROOMS", "Text, any number of times", "*Optional*", id="variadic"),
+        param("--coats", "A whole number", "`2`", id="whole"),
+        param("--dry", "No value", "*Off*", id="flag"),
+        param("--label", "Text", "`wall`", id="text"),
+        param("--shade", "One of `dark`, `light`", "`light`", id="choices"),
+        param("--start", "A date, as `YYYY-MM-DD`", "*Required*", id="date"),
+        param("--width", "A number", "`1.5`", id="number")
+    ]
+)
+def test_an_option_names_what_it_accepts_and_its_default(
+    accepts : str,
+    left    : str,
+    name    : str,
+    options : dict[str, Option]
+):
+    """
+    Asserts each kind of option reads in plain words, a closed set naming
+    every value it takes, and its default cell reads as the help prints it,
+    a flag as off, and a required option as required.
+    """
+    assert options[name].accepts == accepts
+    assert options[name].cells[1:3] == [accepts, left]
+
+
+def test_a_task_reads_what_its_command_line_sets(planned: Subcommand):
+    """
+    Asserts a task's options read whether written apart or joined by an
+    equals sign, a flag taking no value, and that a line closing on the
+    shell's own arguments passes on what a reader types.
+    """
+    assert planned.task == Task(
+        name   = "house:plan",
+        passes = True,
+        sets   = {"--coats": "3", "--dry": "", "--shade": "dark"}
+    )
+
+
+def test_a_task_setting_a_word_no_option_names_is_refused():
+    """
+    Asserts a task line passing an argument by its position is refused
+    rather than read as an option's value, since the reference names only
+    the options a line sets.
+    """
+    with raises(KeyError, match="hall"):
+        Task.read(name="house:plan", options=[], words=["hall"])
+
+
+@mark.parametrize(
+    "task, said",
+    [
+        param(
+            Task(name="house:plan", passes=True, sets={"--coats": "3", "--dry": ""}),
+            "`mise run house:plan` runs it with `--coats 3 --dry`, passing on "
+            "whatever follows `--`.",
+            id = "sets-and-passes"
+        ),
+        param(
+            Task(name="house:sweep", passes=False, sets={}),
+            "`mise run house:sweep` runs it, passing on nothing typed after it.",
+            id = "bare"
+        )
+    ]
+)
+def test_a_task_says_what_it_runs(said: str, task: Task):
+    """
+    Asserts the sentence naming a task names each option its line sets and
+    whether a reader's own words reach the subcommand.
+    """
+    assert task.said == said
+
+
+def test_an_option_reads_its_help_on_one_line(reference: Reference):
+    """
+    Asserts an option's help written across several lines of its docstring
+    reads on one, the form a table cell and the site's panel both hold it
+    in.
+    """
+    broom, = reference.subcommands[1].options
+
+    assert broom.help == (
+        "The broom to sweep every room with, from the wide one kept by the door "
+        "to the narrow one kept under the stairs."
+    )
+
+
+def test_an_option_with_no_help_of_its_own_takes_its_groups(options: dict[str, Option]):
+    """
+    Asserts an option documented only through the group it sits in carries
+    that group's description, since an empty cell reads as an omission.
+    """
+    assert options["--start"].help == "The days to cover."
+    assert options["--start"].cells[3] == "*The days to cover*"
+
+
+def test_every_subcommand_the_app_carries_works_an_example():
+    """
+    Asserts every subcommand of the `tidemark` command closes its docstring
+    on a worked example, so a subcommand added later reaches the page's
+    examples rather than only its table.
+    """
+    read = Reference.read(command_line, {})
+
+    assert read.subcommands
+    assert [one.name for one in read.subcommands if "```bash" not in one.examples] == []
+
+
+@mark.parametrize(
+    "text, unwrapped",
+    [
+        param("one\ntwo", "one two", id="paragraph"),
+        param("- one\n  more\n- two", "- one more\n- two", id="continued"),
+        param("lead:\n\n- one\n- two", "lead:\n\n- one\n- two", id="list"),
+        param("```bash\none\ntwo\n```", "```bash\none\ntwo\n```", id="code")
+    ]
+)
+def test_a_docstring_paragraph_joins_onto_one_line(text: str, unwrapped: str):
+    """
+    Asserts a paragraph wrapped at a docstring's width joins onto one line,
+    whereas each item of a list and each line of a code block keeps its own.
+    """
+    assert Subcommand.unwrapped(text) == unwrapped
+
+
+def test_the_site_reads_neither_the_description_nor_the_examples(reference: Reference):
+    """
+    Asserts the file the site reads carries each subcommand's summary,
+    usage, options, and task alone, since only the page sets out the
+    paragraphs beneath a summary and the worked examples.
+    """
+    dumped = reference.model_dump()
+
+    assert set(dumped) == {"runner", "subcommands"}
+    assert set(dumped["subcommands"][0]) == {
+        "name", "options", "summary", "task", "usage"
+    }
+
+
+def plan(
+    *rooms : str,
+    start  : Annotated[date, Parameter(group=Group("Span", help="The days to cover."))],
+    coats  : int   = 2,
+    dry    : bool  = False,
+    label  : str   = "wall",
+    shade  : Shade = Shade.LIGHT,
+    width  : float = 1.5
+):
+    """
+    Plans a coat of paint for each room named, starting on the day the span
+    opens and going room by room.
+
+    Prints each room as it is planned, beside the coats it takes and the
+    shade they go on in.
+
+    Examples:
+        Plan the hall, waiting for
+        each coat to dry:
+
+        ```bash
+        mise run house:plan -- hall
+        ```
+    """

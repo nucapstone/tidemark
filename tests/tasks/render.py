@@ -13,11 +13,10 @@ from matplotlib.colors import to_rgb
 from pathlib           import Path
 from pydantic          import BaseModel
 from pytest            import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
-from re                import findall, search
+from re                import MULTILINE, findall, search
 from tomllib           import loads as from_toml
 from types             import ModuleType
 
-from tidemark.cli              import app
 from tidemark.gauges           import schemas
 from tidemark.gauges.frames    import StationSchema
 from tidemark.identity.schemas import Mix, Pair, Palette
@@ -305,6 +304,50 @@ def test_code_inside_a_coverage_mark_takes_the_marks_ink(render: ModuleType):
     }
 
 
+def test_each_command_section_sets_out_what_the_page_promises(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    render       : ModuleType
+):
+    """
+    Asserts each section the task writes opens on its subcommand's heading,
+    sets the line `--help` opens on above the sentence naming the task that
+    runs it, carries a table of options wherever the subcommand takes one,
+    and closes on the worked examples its docstring carries.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+
+    header = "| **Option** | **Accepts** | **Default** | **Meaning** |"
+
+    for section, subcommand in zip(
+        render.commands().split("### ")[1:],
+        render.reference().subcommands,
+        strict = True
+    ):
+        assert section.startswith(f"`{subcommand.name}`")
+        assert f"```console\n{subcommand.usage}\n```\n\n{subcommand.ran}" in section
+        assert (header in section) == bool(subcommand.options)
+        assert section.rstrip().endswith(subcommand.examples)
+
+
+def test_each_task_hands_tidemark_the_line_its_file_runs(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    render       : ModuleType
+):
+    """
+    Asserts a task's file is read as bash, so a task running a subcommand
+    hands on the words after `tidemark`, and a task that only names a
+    subcommand inside a message it prints runs none.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+
+    invocations = render.Tasks().invocations
+
+    assert invocations["data:catalog"] == ("catalog", "$@")
+    assert "data:browse" not in invocations
+
+
 def test_every_record_no_other_extends_reaches_the_page_with_its_fields(
     render: ModuleType
 ):
@@ -358,25 +401,23 @@ def test_the_checks_table_names_every_check_with_its_hint(
     )
 
 
-def test_the_commands_page_works_an_example_for_every_subcommand(
+def test_the_commands_page_heads_every_subcommand_and_states_it_once(
     monkeypatch  : MonkeyPatch,
     pytestconfig : Config,
     render       : ModuleType
 ):
     """
-    Asserts the hand-written half of the command page works an example for
-    every subcommand the app registers, so a subcommand added later reaches
-    the page's prose rather than only the block the task renders.
+    Asserts every subcommand the app carries sits under a heading of its own
+    at the level the page's outline lists, and that its summary appears on
+    the page once, rather than again in a list above the sections.
     """
     monkeypatch.chdir(pytestconfig.rootpath)
 
-    examples = named(name="commands", render=render).committed.partition(
-        "## Worked Examples"
-    )[2]
-    registered = [name for name in app if not name.startswith("-")]
+    page = named(name="commands", render=render).committed
+    read = render.reference().subcommands
 
-    assert registered
-    assert [name for name in registered if f"`tidemark {name}`" not in examples] == []
+    assert findall(r"^### `(.+)`$", page, MULTILINE) == [one.name for one in read]
+    assert [one.name for one in read if page.count(one.summary) != 1] == []
 
 
 def test_the_coverage_sheet_declares_each_role_as_switched_writes_it(
@@ -640,14 +681,15 @@ def test_the_palette_file_carries_every_color_the_record_declares(render: Module
 
 def test_the_regions_carry_the_files_the_site_reads(render: ModuleType):
     """
-    Asserts the task writes the graph and the records' fields to the paths
-    the site imports them from, so a typo in either one fails the suite
-    rather than the site build.
+    Asserts the task writes the graph, the records' fields, and the
+    subcommands to the paths the site imports them from, so a typo in any
+    one of them fails the suite rather than the site build.
     """
     pages = {region.name: region.page for region in render.regions()}
 
     assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
     assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
+    assert pages["subcommands"] == Path("docs/.vitepress/lib/shared/commands.json")
 
 
 def test_the_station_table_names_every_column_with_its_prose(render: ModuleType):
@@ -677,7 +719,7 @@ def test_the_tasks_page_opens_a_section_on_every_group_it_tables(
 
     regions = tabling(render)
     written = regions[0].committed
-    reading = render.Tasks(page=regions[0].page)
+    reading = render.Tasks()
     tabled  = [region.name.removeprefix("tasks-") for region in regions]
 
     assert tabled

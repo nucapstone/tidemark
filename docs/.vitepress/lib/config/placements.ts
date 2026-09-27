@@ -9,8 +9,9 @@ export const FIGURE = 'TidemarkFigure'
  * suite. Two drawings in one section follow each other in the order listed.
  */
 export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
-  [sectionPage('methods', 'graph')]    : [{ after: 'Declaring a Step', draw: 'graph' }],
-  [sectionPage('sources', 'coverage')] : [{ after: 'The Two Filters', draw: 'coast' }],
+  [sectionPage('methods', 'graph')]      : [{ after: 'Declaring a Step', draw: 'graph' }],
+  [sectionPage('reference', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
+  [sectionPage('sources', 'coverage')]   : [{ after: 'The Two Filters', draw: 'coast' }],
 
   [sectionPage('background', 'network')]: [
     { after: 'Distance and Survey',   draw: 'identity' },

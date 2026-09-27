@@ -36,6 +36,21 @@ def run(
     line naming the steps it does declare, and exits 1 without computing or
     recording anything, so a mistyped name is reported rather than raising
     partway through a run.
+
+    Examples:
+        Compute every step the analysis graph declares, reading back each
+        result Hamilton already kept rather than computing it again:
+
+        ```bash
+        uv run tidemark run
+        ```
+
+        Name a step to compute that step and whatever it reads, and set a
+        flag to change one setting for a single run:
+
+        ```bash
+        uv run tidemark run targets --radius-m 50000
+        ```
     """
     listen(verbose)
     graph = Graph.over(config, recorded=True)

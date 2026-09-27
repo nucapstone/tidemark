@@ -15,35 +15,37 @@ the service records from every record in `tidemark.gauges.schemas`
 that no other record extends, the checks `mise doctor project`
 runs from the `[doctor.checks]` tables of `.mise/config.toml`, the
 label table `.github/CONTRIBUTING.md` carries from the registry at
-`.github/labels.toml`, every `tidemark` subcommand from the docstring each
-one carries, and every `mise` task from the frontmatter each one declares.
-The files written whole are the palette from `Palette.shipped()`, the
-stylesheet both coverage reports take from that same palette, at the path
-coverage.py's own configuration names for it, the gauge positions from
-the catalog, the analysis graph the site draws from `Graph.shape`, and
-the fields of those same service records, which the front page sets out as
-a thumbnail.
+`.github/labels.toml`, every `tidemark` subcommand from the docstring
+each one carries and the task that runs it, and every `mise` task from the
+frontmatter each one declares. The files written whole are the palette from
+`Palette.shipped()`, the stylesheet both coverage reports take from that
+same palette, at the path coverage.py's own configuration names for it, the
+gauge positions from the catalog, the analysis graph the site draws from
+`Graph.shape`, the fields of those same service records, which the front
+page sets out as a thumbnail, and the subcommands the command page's panel
+builds a command line from.
 """
 
 from collections.abc import Callable, Iterable, Sequence
 from coverage        import Coverage
 from cyclopts        import App, Parameter
-from cyclopts.docs   import generate_markdown_docs
 from dataclasses     import dataclass
 from difflib         import unified_diff
-from functools       import partial
+from functools       import cache, cached_property, partial
 from inspect         import getmembers, isclass
 from json            import dumps as to_json, loads as from_json
 from operator        import itemgetter
 from pathlib         import Path
 from polars          import col, when
 from pydantic        import BaseModel
-from re              import MULTILINE, findall, sub
+from re              import findall
 from subprocess      import check_output
 from tomllib         import loads as from_toml
 from typing          import Self
 
+from hooks.shell               import Script
 from tidemark.cli              import app as command_line
+from tidemark.cli.reference    import Reference
 from tidemark.gauges           import schemas
 from tidemark.gauges.catalog   import Catalog
 from tidemark.gauges.frames    import StationSchema
@@ -247,29 +249,33 @@ def checks() -> str:
 
 def commands() -> str:
     """
-    Returns the reference cyclopts renders for the package's own app and
-    each subcommand beneath it, one heading level below the heading the
-    region sits under, without the table of contents that heading stands in
-    for, and with each heading's invocation in backticks the way the task
-    reference writes a task's own name.
-
-    cyclopts decides whether to render an app's own usage block from how
-    deep `app_stack` is, so a render asked for while a subcommand runs
-    describes that app as a subcommand and drops the block, whereas reading
-    from the root frame alone renders one text either way.
+    Sets out one section per subcommand, each under a heading the page's
+    outline lists, holding the summary and the paragraphs its help sets
+    beneath it, the line `--help` opens on beside the task that runs it, a
+    table of what each option accepts and takes when it is left out, and the
+    worked examples its docstring closes on.
     """
-    running = command_line.app_stack.stack
-    command_line.app_stack.stack = running[:1]
-    try:
-        rendered = generate_markdown_docs(
-            command_line,
-            generate_toc  = False,
-            heading_level = 3
-        ).strip()
-    finally:
-        command_line.app_stack.stack = running
-
-    return sub(r"^(#+) (.+)$", r"\1 `\2`", rendered, flags=MULTILINE)
+    return "\n\n".join(
+        "\n\n".join(
+            filter(
+                None,
+                [
+                    f"{'#' * 3} `{subcommand.name}`",
+                    subcommand.summary, subcommand.description,
+                    f"```console\n{subcommand.usage}\n```",
+                    subcommand.ran,
+                    table(
+                        headers = ["Option", "Accepts", "Default", "Meaning"],
+                        rows    = [option.cells for option in subcommand.options]
+                    )
+                    if subcommand.options
+                    else "It takes no options.",
+                    subcommand.examples
+                ]
+            )
+        )
+        for subcommand in reference().subcommands
+    )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -279,9 +285,9 @@ class Tasks:
     reference mise renders, so this task decides the shape the page takes.
     """
 
-    page: Path
+    page: Path = Path("docs/pages/reference/tasks.md")
 
-    @property
+    @cached_property
     def declared(self) -> list[dict]:
         """
         Reads every task mise carries.
@@ -310,6 +316,25 @@ class Tasks:
         return [
             name.removeprefix("tasks-") for name in Region.named(self.page, "tasks-")
         ]
+
+    @property
+    def invocations(self) -> dict[str, tuple[str, ...]]:
+        """
+        Reads each task's file for the command line it hands `tidemark`,
+        parsing the file as bash, so a line that only names the command
+        inside a message is not taken for running it.
+
+        Returns:
+            Each task that runs a `tidemark` subcommand, beside the words its
+            command line writes after `tidemark`.
+        """
+        return {
+            task["name"]: command[1:]
+            for task in self.declared
+            if task["file"]
+            for command in Script.parsed(read(Path(task["file"]))).commands
+            if command[0] == "tidemark"
+        }
 
     def regions(self) -> list[Region]:
         """
@@ -767,6 +792,16 @@ def records() -> str:
     )
 
 
+@cache
+def reference() -> Reference:
+    """
+    Reads every subcommand the package's own app carries, beside the task
+    whose command line runs each one, once for the page and the file the
+    site reads alike.
+    """
+    return Reference.read(command_line, Tasks().invocations)
+
+
 def stations() -> str:
     """
     Returns the table naming each column of the station table, what it
@@ -785,6 +820,15 @@ def stations() -> str:
             for column in (schema.columns[name] for name in StationSchema.columns())
         ]
     )
+
+
+def subcommands() -> str:
+    """
+    Writes every subcommand out as the JSON the site's panel builds a
+    command line from, holding each one's summary, the line `--help` opens
+    on, its options, and the task that runs it.
+    """
+    return as_json(reference().model_dump())
 
 
 def switched(colors: dict[str, str], role: Mix | Pair) -> str:
@@ -853,6 +897,11 @@ def regions() -> list[Region]:
             page     = Path("docs/.vitepress/lib/shared/stations.json"),
             rendered = positions
         ),
+        Document(
+            name     = "subcommands",
+            page     = Path("docs/.vitepress/lib/shared/commands.json"),
+            rendered = subcommands
+        ),
         Region(
             name     = "checks",
             page     = Path("docs/pages/reproduce/clone.md"),
@@ -878,7 +927,7 @@ def regions() -> list[Region]:
             page     = Path("docs/pages/sources/stations.md"),
             rendered = stations
         ),
-        *Tasks(page=Path("docs/pages/reference/tasks.md")).regions()
+        *Tasks().regions()
     ]
 
 
