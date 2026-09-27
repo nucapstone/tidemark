@@ -7,6 +7,7 @@ import { facesCss }             from '../../lib/shared/faces.ts'
 import { lettersCss }           from '../../lib/shared/letters.ts'
 import { themedCss }            from '../../lib/shared/paint.ts'
 import { paletteCss }           from '../../lib/shared/palette.ts'
+import { timingCss }            from '../../lib/shared/timing.ts'
 import { declaredFor, readsIn } from '../common/sheet.ts'
 
 const THEME               = readFileSync(new URL('../../theme/index.ts', import.meta.url), 'utf8')
@@ -18,7 +19,8 @@ describe('stylesheets', () => {
     { sheet: facesCss,   virtual: 'virtual:tidemark-faces.css'    },
     { sheet: lettersCss, virtual: 'virtual:tidemark-letters.css'  },
     { sheet: paletteCss, virtual: 'virtual:tidemark-palette.css'  },
-    { sheet: themedCss,  virtual: 'virtual:tidemark-recorder.css' }
+    { sheet: themedCss,  virtual: 'virtual:tidemark-recorder.css' },
+    { sheet: timingCss,  virtual: 'virtual:tidemark-timing.css'   }
   ])('serves $virtual under its own module id, which the theme imports', ({ sheet, virtual }) => {
     expect(load(resolveId(virtual)!)).toBe(sheet())
     expect(THEME.split('\n')).toContain(`import '${virtual}'`)

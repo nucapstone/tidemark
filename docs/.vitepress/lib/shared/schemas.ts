@@ -26,14 +26,6 @@ interface Callout {
 }
 
 /**
- * How long each card stays up once a reader leaves it, in milliseconds.
- */
-export interface Cards {
-  glossary : number
-  station  : number
-}
-
-/**
  * The lengths the chain stacks, where `apart` is how far the sum stands
  * outboard of the two it adds up, `letter` how far each name sits beside its
  * length, and `lengths` which of the three the chain dimensions, each beside
@@ -154,7 +146,6 @@ export interface Wave {
 
 export const ARROW: Arrow = { half: 2.6, length: 9, overrun: 7 }
 export const BEAM: Swath  = { nadir: 35, reach: 85 }
-export const CARDS: Cards = { glossary: 250, station: 200 }
 export const CHART: Chart = {
   fanned : 10,
   height : 494,

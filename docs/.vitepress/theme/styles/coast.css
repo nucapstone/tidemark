@@ -76,7 +76,7 @@
   opacity        : 0;
   pointer-events : none;
   box-shadow     : 0 16px 34px -24px rgb(0 0 0 / 0.55);
-  transition     : opacity 200ms var(--tm-glide);
+  transition     : opacity var(--tm-time-fade) var(--tm-glide);
 }
 
 .tm-chart-key-sea {
@@ -84,7 +84,7 @@
   inset      : auto 0 0 0;
   height     : 0;
   background : color-mix(in oklch, var(--tm-stand) 9%, var(--vp-c-bg-elv));
-  transition : height 700ms var(--tm-glide);
+  transition : height var(--tm-time-fill) var(--tm-glide);
 }
 
 /* The crest follows the waterline up, scalloped so the level reads as water rather than as a fill. */
@@ -105,7 +105,7 @@
   line-height : 1.5;
   color       : var(--vp-c-text-1);
   clip-path   : inset(100% 0 0 0);
-  transition  : clip-path 700ms var(--tm-glide);
+  transition  : clip-path var(--tm-time-fill) var(--tm-glide);
 }
 
 .tm-chart-key-row:is(:hover, :focus-within) {
@@ -113,7 +113,7 @@
   .tm-chart-key-sea   { height: 100%; }
   .tm-chart-key-said  { clip-path: inset(0); }
 
-  :is(.tm-chart-key-panel, .tm-chart-key-sea, .tm-chart-key-said) { transition-delay: 130ms; }
+  :is(.tm-chart-key-panel, .tm-chart-key-sea, .tm-chart-key-said) { transition-delay: var(--tm-pause-key); }
 }
 
 .tm-coast-plate svg {
@@ -144,7 +144,7 @@
   fill                       : var(--vp-c-bg);
   stroke                     : color-mix(in srgb, var(--tm-stand) 45%, transparent);
   stroke-width               : 1;
-  transition-duration        : 160ms;
+  transition-duration        : var(--tm-time-hover);
   transition-property        : fill, stroke, stroke-width;
   transition-timing-function : var(--tm-glide);
 }
@@ -169,19 +169,12 @@
   > :not(.tr-reach) {
     transform-box    : fill-box;
     transform-origin : center;
-    transition       : transform 180ms var(--tm-glide);
+    transition       : transform var(--tm-time-move) var(--tm-glide);
   }
 
   &:is(:hover, :focus-visible, [data-open]) > :not(.tr-reach) { transform: scale(1.32); }
 
   &[data-open] .tm-pin-seat { stroke-width: 1.6; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tm-chart-key-panel,
-  .tm-chart-key-sea,
-  .tm-chart-key-said,
-  .tm-coast-plate .tm-pin > * { transition-duration: 1ms; }
 }
 
 .tm-coast-rest {
@@ -192,22 +185,12 @@
 }
 
 .tm-station {
-  position       : fixed;
-  z-index        : 60;
-  border-radius  : 6px;
-  overflow       : hidden;
-  box-shadow     : var(--tm-card-shadow);
+  --tm-card-hue  : var(--tm-stand);
   pointer-events : none;
   width          : min(20rem, calc(100vw - 1.5rem));
 }
 
-.tm-station-one { background: var(--vp-c-bg-elv); }
-
-.tm-station-name,
-.tm-station-where {
-  display    : block;
-  background : color-mix(in srgb, var(--tm-stand) 16%, var(--vp-c-bg-elv));
-}
+:is(.tm-station-name, .tm-station-where) { display: block; }
 
 .tm-station-name {
   padding     : 0.5rem 0.8rem 0.4rem;
@@ -239,7 +222,6 @@
   gap                   : 0.15rem 0.6rem;
   margin                : 0;
   padding               : 0.6rem 0.8rem;
-  background            : var(--vp-c-bg-elv);
   font-size             : 0.72rem;
 
   /* A label sits on the first baseline of the value beside it, since the two are set in
@@ -254,10 +236,8 @@
 }
 
 .tm-station-says {
-  margin     : 0;
-  padding    : 0.55rem 0.8rem;
-  background : var(--vp-c-bg);
-  box-shadow : var(--tm-well-shadow);
-  font-size  : 0.76rem;
-  color      : var(--vp-c-text-2);
+  margin    : 0;
+  padding   : 0.55rem 0.8rem;
+  font-size : 0.76rem;
+  color     : var(--vp-c-text-2);
 }

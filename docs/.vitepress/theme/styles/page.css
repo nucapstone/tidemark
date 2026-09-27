@@ -6,11 +6,33 @@
 
 .NotFound .quote { text-wrap: balance; }
 
+/* One card, which the glossary and the map lay alike: a face on the elevated ground under a
+   hairline ring and a lift, a band washed in the card's own hue, and a well its foot sinks into. */
+.tm-card {
+  border-radius : 6px;
+  overflow      : hidden;
+  background    : var(--vp-c-bg-elv);
+  box-shadow    : 0 0 0 1px var(--vp-c-divider), 0 18px 38px -22px rgb(0 0 0 / 0.55);
+}
+
+.tm-card-band { background: color-mix(in srgb, var(--tm-card-hue) 16%, var(--vp-c-bg-elv)); }
+
+.tm-card-well {
+  background : var(--vp-c-bg);
+  box-shadow : inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 1px 0 0 var(--vp-c-divider);
+}
+
+/* A card seated beside its mark stands in the window over everything else the page lays. */
+.tm-card-seated {
+  position : fixed;
+  z-index  : 100;
+}
+
 /* A card eases in beside its mark and out again rather than appearing whole, rising from the
    side its mark is on. It moves rather than scales, since its seat is worked out from its size. */
 .tm-card-enter-active,
 .tm-card-leave-active {
-  transition : opacity 180ms var(--tm-glide), translate 180ms var(--tm-glide);
+  transition : opacity var(--tm-time-move) var(--tm-glide), translate var(--tm-time-move) var(--tm-glide);
 }
 
 .tm-card-enter-from,
@@ -19,11 +41,6 @@
   translate : 0 -4px;
 
   &[data-above] { translate: 0 4px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tm-card-enter-active,
-  .tm-card-leave-active { transition-duration: 1ms; }
 }
 
 /* The small capitals every caption, label, and key name is set in, which the default
@@ -67,7 +84,7 @@
     display : table;
     width   : 100%;
 
-    @media (max-width: 640px) {
+    @media (width < 40rem) {
       display    : block;
       overflow-x : auto;
 
@@ -78,7 +95,7 @@
   /* A record's table follows its name and the sentence under it, and every one of them sets its
      first two columns at one width, so the tables line up with each other down the page. */
   h3:has(> code) + p + table :is(th, td) {
-    @media (min-width: 641px) {
+    @media (width >= 40rem) {
       &:nth-child(1) { width: 9rem; }
       &:nth-child(2) { width: 9.5rem; }
     }
@@ -115,7 +132,7 @@
     font-weight     : 500;
     color           : var(--tm-cite);
     text-decoration : none;
-    transition      : color 140ms var(--tm-glide);
+    transition      : color var(--tm-time-hover) var(--tm-glide);
 
     &:hover,
     &:focus-visible { color: var(--tm-cited); }
@@ -193,7 +210,7 @@
     transform-box    : fill-box;
     transform-origin : center;
 
-    @media (max-width: 640px) { scale: 1.8; }
+    @media (width < 40rem) { scale: 1.8; }
   }
 }
 

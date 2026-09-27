@@ -1,0 +1,39 @@
+/**
+ * How long each kind of motion on the site runs, in milliseconds. A citation
+ * mark or a gauge's seat takes its color under the pointer over `hover`. A
+ * panel, a step of the analysis graph, or a card's edge fades over `fade`,
+ * while a card, a gauge, or a key's name moves or grows into place over
+ * `move`. Water rises through a key panel over `fill`, uncovering the words
+ * beneath it, and the dashes along a lit path of the analysis graph make one
+ * pass every `travel`, over and over.
+ */
+export const DURATIONS = { fade: 200, fill: 700, hover: 150, move: 180, travel: 900 } as const
+/**
+ * The curve every motion on the site eases along.
+ */
+const GLIDE            = 'cubic-bezier(0.32, 0.72, 0, 1)'
+/**
+ * How long the site waits before it acts on a pointer, in milliseconds, which
+ * a reader's wish for less motion leaves whole, since a wait moves nothing. A
+ * key panel opens once the pointer has rested on its row for `key`, so a
+ * pointer crossing the key opens nothing, and a glossary card or a gauge's card
+ * stays up for `glossary` or `station` once the reader leaves it, so a pointer
+ * crossing the gap onto the card keeps it open.
+ */
+export const PAUSES    = { glossary: 250, key: 150, station: 200 } as const
+
+/**
+ * Writes the curve onto the root as `--tm-glide`, each duration as
+ * `--tm-time-<name>`, and each pause as `--tm-pause-<name>`. A reader who
+ * prefers reduced motion takes every duration as one millisecond, so each
+ * transition a sheet times from here lands at once whatever selector sets it,
+ * while every pause holds.
+ */
+export function timingCss(): string {
+  const durations = Object.entries(DURATIONS)
+  const timed     = durations.map(([name, ms]) => `  --tm-time-${name}: ${ms}ms;`)
+  const paused    = Object.entries(PAUSES).map(([name, ms]) => `  --tm-pause-${name}: ${ms}ms;`)
+  const reduced   = durations.map(([name]) => `    --tm-time-${name}: 1ms;`)
+  return `:root {\n  --tm-glide: ${GLIDE};\n${[...timed, ...paused].join('\n')}\n}\n\n`
+       + `@media (prefers-reduced-motion: reduce) {\n  :root {\n${reduced.join('\n')}\n  }\n}\n`
+}

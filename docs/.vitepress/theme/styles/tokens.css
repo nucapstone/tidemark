@@ -22,12 +22,8 @@
 
   --vp-nav-logo-height: 1.75rem;
 
-  --tm-glide: cubic-bezier(0.32, 0.72, 0, 1);
-
-  /* The edge a frame or a card draws, the lift a card floats on, and the well its foot sinks into. */
-  --tm-card-shadow : 0 0 0 1px var(--vp-c-divider), 0 18px 38px -22px rgb(0 0 0 / 0.55);
-  --tm-hairline    : 1px solid var(--vp-c-divider);
-  --tm-well-shadow : inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 1px 0 0 var(--vp-c-divider);
+  /* The edge a frame draws. */
+  --tm-hairline: 1px solid var(--vp-c-divider);
 }
 
 /* Where a reader asks for more contrast, or for less transparency in a browser that reports it,
