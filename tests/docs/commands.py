@@ -14,7 +14,7 @@ from re       import MULTILINE, findall
 from typing   import Annotated
 
 from tidemark.cli             import app as command_line
-from tidemark.docs.commands   import Commands, Invocation, Option, Subcommand, Wrapper
+from tidemark.docs.commands   import CommandOption, Commands, Invocation, Subcommand, TaskWrapper
 from tidemark.docs.inventory  import Targets
 from tidemark.docs.repository import Tasks
 
@@ -86,7 +86,7 @@ def planned(commands: Commands) -> Subcommand:
 
 
 @fixture
-def options(planned: Subcommand) -> dict[str, Option]:
+def options(planned: Subcommand) -> dict[str, CommandOption]:
     """
     Keys the toy subcommand's options by their own names.
     """
@@ -144,7 +144,7 @@ def test_an_option_names_what_it_accepts_and_its_default(
     accepts : str,
     left    : str,
     name    : str,
-    options : dict[str, Option]
+    options : dict[str, CommandOption]
 ):
     """
     Asserts each kind of option reads in plain words, a closed set naming
@@ -167,7 +167,7 @@ def test_a_task_reads_what_its_command_line_sets(planned: Subcommand):
     equals sign, a flag taking no value, and that a line closing on the
     shell's own arguments passes on what a reader types.
     """
-    assert planned.task == Wrapper(
+    assert planned.task == TaskWrapper(
         name   = "house:plan",
         passes = True,
         sets   = {"--coats": "3", "--dry": "", "--shade": "dark"}
@@ -181,7 +181,7 @@ def test_a_task_setting_a_word_no_option_names_is_refused():
     the options a line sets.
     """
     with raises(KeyError, match="hall"):
-        Wrapper.read(
+        TaskWrapper.read(
             Invocation(path=("rooms", "plan"), task="house:plan", words=("hall",)),
             []
         )
@@ -191,19 +191,23 @@ def test_a_task_setting_a_word_no_option_names_is_refused():
     "task, said",
     [
         param(
-            Wrapper(name="house:plan", passes=True, sets={"--coats": "3", "--dry": ""}),
+            TaskWrapper(
+                name   = "house:plan",
+                passes = True,
+                sets   = {"--coats": "3", "--dry": ""}
+            ),
             "`mise run house:plan` runs it with `--coats 3 --dry`, passing on "
             "whatever follows `--`.",
             id = "sets-and-passes"
         ),
         param(
-            Wrapper(name="house:sweep", passes=False, sets={}),
+            TaskWrapper(name="house:sweep", passes=False, sets={}),
             "`mise run house:sweep` runs it, passing on nothing typed after it.",
             id = "bare"
         )
     ]
 )
-def test_a_task_says_what_it_runs(said: str, task: Wrapper):
+def test_a_task_says_what_it_runs(said: str, task: TaskWrapper):
     """
     Asserts the sentence naming a task names each option its line sets and
     whether a reader's own words reach the subcommand.
@@ -225,7 +229,9 @@ def test_an_option_reads_its_help_on_one_line(commands: Commands):
     )
 
 
-def test_an_option_with_no_help_of_its_own_takes_its_groups(options: dict[str, Option]):
+def test_an_option_with_no_help_of_its_own_takes_its_groups(
+    options: dict[str, CommandOption]
+):
     """
     Asserts an option documented only through the group it sits in carries
     that group's description, since an empty cell reads as an omission.

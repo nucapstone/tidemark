@@ -70,10 +70,11 @@ class SyncCheck(Check):
         Reads the argument vector of every command `line` runs.
 
         A shebang is a comment to the shell, so the words it hands its
-        interpreter are read as a command of their own.
+        interpreter are read as a command of their own, with `stripped`
+        reading an `env -S` there as it does anywhere else.
         """
         return [stripped(argv(node)) for node in captures(
-            line.strip().removeprefix("#!/usr/bin/env -S ")
+            line.strip().removeprefix("#!")
         )["command"]]
 
     def scan(self) -> Iterator[Finding]:

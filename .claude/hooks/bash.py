@@ -15,7 +15,7 @@ from pathlib         import Path
 from shlex           import join
 
 from hooks.git      import Git
-from hooks.options  import program, short
+from hooks.options  import program
 from hooks.paths    import Checkout
 from hooks.protocol import Request, Verdict
 from hooks.shell    import Script
@@ -30,7 +30,7 @@ def executed(args: tuple[str, ...]) -> Iterator[tuple[str, ...]]:
     for index, flag in enumerate(args):
         if flag in {"-exec", "-execdir", "-ok", "-okdir"}:
             words = takewhile(
-                lambda word: word not in {"+", ";", "\\;"},
+                lambda word: word not in {"+", ";"},
                 args[index + 1 :]
             )
             yield from Script.parsed(join(words)).commands
@@ -59,22 +59,19 @@ def merges(calls: list[tuple[Git, Path]]) -> bool:
 
 def removes(args: tuple[str, ...]) -> bool:
     """
-    Tells whether a command removes a file, meaning any of the following,
-    where a name written with a leading backslash, which skips a shell
-    alias, reads as the name itself:
+    Tells whether a command removes a file, meaning any of the following:
 
     - An `rm`, an `rmdir`, or an `unlink`
     - A `find` carrying `-delete`, or running a command that removes a
       file through `-exec`, `-execdir`, `-ok`, or `-okdir`
     - A `git clean` that is not a dry run
     """
-    name = program(args[0]).removeprefix("\\")
+    name = program(args[0])
 
     match name, Git.from_argv(args):
         case _, _ if name in {"rm", "rmdir", "unlink"}: return True
         case "find", _: return "-delete" in args or any(map(removes, executed(args)))
-        case _, Git(subcommand="clean", args=rest):
-            return not any(arg == "--dry-run" or short(arg, "n") for arg in rest)
+        case _, Git(subcommand="clean") as call: return call.cleans
 
     return False
 

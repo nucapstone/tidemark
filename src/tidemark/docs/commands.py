@@ -6,8 +6,8 @@ panel reads:
 
 - `Commands`, every subcommand the command carries
 - `Subcommand`, one subcommand beside the task wrapping it
-- `Option`, one option a subcommand takes
-- `Wrapper`, the `mise` task wrapping a subcommand
+- `CommandOption`, one option a subcommand takes
+- `TaskWrapper`, the `mise` task wrapping a subcommand
 - `Invocation`, the command line a task's file runs a subcommand with
 """
 
@@ -24,43 +24,12 @@ from typing             import Self
 from tidemark.docs.targets import Table
 
 
-class Invocation(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    The command line a `mise` task's file runs one `tidemark` subcommand
-    with.
-    """
-
-    path: tuple[str, ...]
-    """
-    The names that reach the subcommand from `tidemark`.
-    """
-
-    task: str
-    """
-    The task's name, which `mise run` takes.
-    """
-
-    words: tuple[str, ...]
-    """
-    The words the line writes after the subcommand's name.
-    """
-
-    @classmethod
-    def read(cls, app: App, *, task: str, words: Sequence[str]) -> Self:
-        """
-        Reads the line the task named `task` hands `app`, separating the
-        subcommand it runs from the words it passes that subcommand.
-
-        Args:
-            app   : The `tidemark` command.
-            task  : The task's name.
-            words : The words the task's line writes after `tidemark`.
-        """
-        path, _, rest = app.parse_commands(words)
-        return cls(path=path, task=task, words=rest)
-
-
-class Option(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+class CommandOption(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
     """
     One option or argument a subcommand takes, as its help describes it.
     """
@@ -181,7 +150,48 @@ class Option(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         )
 
 
-class Wrapper(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+class Invocation(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The command line a `mise` task's file runs one `tidemark` subcommand
+    with.
+    """
+
+    path: tuple[str, ...]
+    """
+    The names that reach the subcommand from `tidemark`.
+    """
+
+    task: str
+    """
+    The task's name, which `mise run` takes.
+    """
+
+    words: tuple[str, ...]
+    """
+    The words the line writes after the subcommand's name.
+    """
+
+    @classmethod
+    def read(cls, app: App, *, task: str, words: Sequence[str]) -> Self:
+        """
+        Reads the line the task named `task` hands `app`, separating the
+        subcommand it runs from the words it passes that subcommand.
+
+        Args:
+            app   : The `tidemark` command.
+            task  : The task's name.
+            words : The words the task's line writes after `tidemark`.
+        """
+        path, _, rest = app.parse_commands(words)
+        return cls(path=path, task=task, words=rest)
+
+
+class TaskWrapper(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
     """
     The `mise` task that runs a subcommand, read from the command line its
     file hands `tidemark`.
@@ -224,7 +234,7 @@ class Wrapper(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
 
     @classmethod
-    def read(cls, invocation: Invocation, options: Sequence[Option]) -> Self:
+    def read(cls, invocation: Invocation, options: Sequence[CommandOption]) -> Self:
         """
         Reads the task from the words its command line hands the subcommand.
 
@@ -259,7 +269,7 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
     The words that run the subcommand, from `tidemark` on.
     """
 
-    options: list[Option]
+    options: list[CommandOption]
     """
     Every option the subcommand takes, in the order its signature declares
     them.
@@ -270,7 +280,7 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
     The sentence the subcommand's help opens on.
     """
 
-    task: Wrapper | None
+    task: TaskWrapper | None
     """
     The `mise` task that runs the subcommand, where one does.
     """
@@ -355,7 +365,7 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
         invocation    = invocations.get(path)
         with app.app_stack(list(apps)):
             options = [
-                Option.read(argument)
+                CommandOption.read(argument)
                 for argument in app.assemble_argument_collection(
                     parse_docstring = True
                 ).filter_by(show=True)
@@ -369,7 +379,7 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
             name    = " ".join([root.name[0], *path]),
             options = options,
             summary = parsed.short_description,
-            task    = Wrapper.read(invocation, options) if invocation else None,
+            task    = TaskWrapper.read(invocation, options) if invocation else None,
             usage   = format_usage(root, path).plain.strip()
         )
 
