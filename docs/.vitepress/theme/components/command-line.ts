@@ -60,36 +60,15 @@ function control(
 }
 
 /**
- * What an option comes to when a reader leaves it out, in the words the
- * command page's table uses.
- */
-function defaulted(option: commands.Option): (VNode | string)[] {
-  if (option.required) return ['Required']
-  if (option.flag) return ['Off']
-  return option.default === null ? ['Optional'] : ['Default ', h('code', {}, option.default)]
-}
-
-/**
  * One option as the panel lists it, its name beside the control that sets it,
  * then what it accepts, what it comes to when left out, and what it sets.
  */
 const row = (option: commands.Option, value: commands.Setting, set: (to: commands.Setting) => void): VNode =>
   h('li', { class: 'tm-command-option' }, [
     h('label', { class: 'tm-command-name' }, [h('code', {}, option.name), control(option, value, set)]),
-    h('p', { class: 'tm-command-takes' }, [...inline(option.accepts), ' · ', ...defaulted(option)]),
+    h('p', { class: 'tm-command-takes' }, [...inline(option.accepts), ' · ', ...inline(option.left)]),
     h('p', { class: 'tm-command-help' }, inline(option.help))
   ])
-
-/**
- * What the panel says in place of a task line, which is why the subcommand's
- * task no longer runs what the reader has set, or that no task runs it.
- */
-function untasked(subcommand: commands.Subcommand): VNode {
-  const { task } = subcommand
-  const reason   = task?.passes ? 'sets these options otherwise' : 'passes on nothing typed after it'
-  const said     = task ? `\`mise run ${task.name}\` ${reason}.` : 'No `mise` task runs this subcommand.'
-  return h('p', { class: 'tm-command-untasked' }, inline(said))
-}
 
 /**
  * A panel where a reader picks a subcommand and sets its options, and reads
@@ -124,7 +103,7 @@ export const CommandLine = defineComponent({
           h('p', { class: 'tm-caps' }, 'The line to type'),
           block(commands.line(subcommand, chosen.value)),
           h('p', { class: 'tm-caps' }, 'The task that runs it'),
-          tasked ? block(tasked) : untasked(subcommand)
+          tasked ? block(tasked) : h('p', { class: 'tm-command-untasked' }, inline(subcommand.ran))
         ]),
         subcommand.options.length === 0
           ? h('p', { class: 'tm-command-help' }, 'It takes no options.')

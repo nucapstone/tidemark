@@ -18,12 +18,14 @@ async function picked(name: string): Promise<VueWrapper> {
 
 const lines = (panel: VueWrapper): string[] => panel.findAll('pre').map(block => block.text())
 
+const named = (name: string): commands.Subcommand =>
+  commands.SUBCOMMANDS.find(subcommand => subcommand.name === name)!
+
 /**
  * The options the task running `tidemark fetch gauges` sets, beside the value
  * its command line gives each.
  */
-const { sets: pinned } = commands.SUBCOMMANDS
-  .find(subcommand => subcommand.name === 'tidemark fetch gauges')!.task!
+const { sets: pinned } = named('tidemark fetch gauges').task!
 
 describe('the picks', () => {
   test('offer one button per subcommand, naming it without the command, the first one pressed', () => {
@@ -47,9 +49,7 @@ describe('the picks', () => {
 
   test('set the picked subcommand’s summary above its lines', async () => {
     const panel = await picked('tidemark catalog')
-    expect(panel.find('.tm-command-says').text()).toBe(
-      commands.SUBCOMMANDS.find(subcommand => subcommand.name === 'tidemark catalog')!.summary
-    )
+    expect(panel.find('.tm-command-says').text()).toBe(named('tidemark catalog').summary)
   })
 })
 
@@ -88,29 +88,19 @@ describe('the lines', () => {
 
 describe('the note in place of a task line', () => {
   test.for([
-    {
-      name   : 'tidemark fetch gauges',
-      option : '--start',
-      said   : 'mise run data:gauges sets these options otherwise.',
-      to     : '2024-01-01'
-    },
-    {
-      name   : 'tidemark login',
-      option : '--check',
-      said   : 'mise run data:login passes on nothing typed after it.',
-      to     : true
-    }
-  ])('name no task line once the reader sets $option, and say why', async ({ name, option, said, to }) => {
+    { name: 'tidemark fetch gauges', option: '--start', to: '2024-01-01' },
+    { name: 'tidemark login',        option: '--check', to: true         }
+  ])('name no task line once the reader sets $option, and say why', async ({ name, option, to }) => {
     const panel = await picked(name)
     await panel.find(`input[aria-label="${option}"]`).setValue(to)
     expect(lines(panel)).toHaveLength(1)
-    expect(panel.find('.tm-command-untasked').text()).toBe(said)
+    expect(panel.find('.tm-command-untasked').text()).toBe(named(name).ran.replaceAll('`', ''))
   })
 
   test('say so where no task runs the subcommand', async () => {
     const panel = await picked('tidemark run')
     expect(lines(panel)).toStrictEqual([`${commands.RUNNER} tidemark run`])
-    expect(panel.find('.tm-command-untasked').text()).toBe('No mise task runs this subcommand.')
+    expect(panel.find('.tm-command-untasked').text()).toBe('No mise task runs it.')
   })
 })
 

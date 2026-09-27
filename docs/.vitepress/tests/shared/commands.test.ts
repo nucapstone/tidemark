@@ -8,6 +8,7 @@ const OPTION = {
   default    : null,
   flag       : false,
   help       : '',
+  left       : 'Optional',
   positional : false,
   required   : false
 }
@@ -17,16 +18,18 @@ const OPTION = {
  */
 const PLAN: commands.Subcommand = {
   name    : 'paint rooms plan',
+  ran     : '`mise run house:plan` runs it with `--dry --start 2026-01-01`, passing on '
+    + 'whatever follows `--`.',
   summary : 'Plans a coat of paint for each room named.',
   task    : { name: 'house:plan', passes: true, sets: { '--dry': '', '--start': '2026-01-01' } },
   usage   : 'paint rooms plan --start DATE [OPTIONS] [ARGS...]',
 
   options: [
     { ...OPTION, name: 'ROOMS', positional: true },
-    { ...OPTION, default: '2', name: '--coats' },
-    { ...OPTION, flag: true, name: '--dry' },
-    { ...OPTION, choices: ['dark', 'light'], default: 'light', name: '--shade' },
-    { ...OPTION, name: '--start', required: true }
+    { ...OPTION, default: '2', left: 'Default `2`', name: '--coats' },
+    { ...OPTION, flag: true, left: 'Off', name: '--dry' },
+    { ...OPTION, choices: ['dark', 'light'], default: 'light', left: 'Default `light`', name: '--shade' },
+    { ...OPTION, left: 'Required', name: '--start', required: true }
   ]
 }
 const STARTED = commands.started(PLAN)

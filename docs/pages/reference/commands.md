@@ -36,9 +36,9 @@ tidemark cache [OPTIONS]
 
 No `mise` task runs it.
 
-| **Option** | **Accepts** | **Default** | **Meaning** |
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--verbose` | No value | *Off* | *Print the records the analysis steps write to standard error* |
+| `--verbose` | No value | Off | *Print the records the analysis steps write to standard error* |
 
 Name the file holding each step's kept result, beside the steps the most recent run computed:
 
@@ -58,9 +58,9 @@ tidemark catalog [OPTIONS]
 
 `mise run data:catalog` runs it, passing on whatever follows `--`.
 
-| **Option** | **Accepts** | **Default** | **Meaning** |
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | *Off* | *Reads the same services without writing the table, prints every station the live answer adds, drops, or changes, and exits 1 where anything differs* |
+| `--check` | No value | Off | *Reads the same services without writing the table, prints every station the live answer adds, drops, or changes, and exits 1 where anything differs* |
 
 Rebuild the table the package ships from the services that publish the gauge metadata:
 
@@ -104,11 +104,11 @@ tidemark fetch gauges --start DATE --end DATE [ARGS...]
 
 `mise run data:gauges` runs it with `--end 2026-08-31 --start 2023-03-27`, passing on whatever follows `--`.
 
-| **Option** | **Accepts** | **Default** | **Meaning** |
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `STATIONS` | Text, any number of times | *Optional* | *The catalog keys of the gauges to fetch, or none for every gauge whose series the NERACOOS ERDDAP publishes* |
-| `--start` | A date, as `YYYY-MM-DD` | *Required* | *The first and the last day to fetch, both whole and in UTC* |
-| `--end` | A date, as `YYYY-MM-DD` | *Required* | *The first and the last day to fetch, both whole and in UTC* |
+| `STATIONS` | Text, any number of times | Optional | *The catalog keys of the gauges to fetch, or none for every gauge whose series the NERACOOS ERDDAP publishes* |
+| `--start` | A date, as `YYYY-MM-DD` | Required | *The first and the last day to fetch, both whole and in UTC* |
+| `--end` | A date, as `YYYY-MM-DD` | Required | *The first and the last day to fetch, both whole and in UTC* |
 
 Fetch every gauge's series over the days the task names:
 
@@ -150,9 +150,9 @@ tidemark login [OPTIONS]
 
 `mise run data:login` runs it, passing on nothing typed after it.
 
-| **Option** | **Accepts** | **Default** | **Meaning** |
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | *Off* | *Reads the same sources without prompting and without writing `~/.netrc`, names the one that supplies the login, and exits 1 when none of them does, when Earthdata rejects the one it found, when the token from `EARTHDATA_TOKEN` has expired, does not decode, or carries no readable expiry, or when Earthdata cannot be reached at all. The `earthdata` check in `mise doctor project` runs this mode* |
+| `--check` | No value | Off | *Reads the same sources without prompting and without writing `~/.netrc`, names the one that supplies the login, and exits 1 when none of them does, when Earthdata rejects the one it found, when the token from `EARTHDATA_TOKEN` has expired, does not decode, or carries no readable expiry, or when Earthdata cannot be reached at all. The `earthdata` check in `mise doctor project` runs this mode* |
 
 Save a NASA Earthdata username and password to `~/.netrc` once, so every later fetch authenticates without a prompt:
 
@@ -178,20 +178,20 @@ tidemark run [OPTIONS] [ARGS...]
 
 No `mise` task runs it.
 
-| **Option** | **Accepts** | **Default** | **Meaning** |
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `STEPS` | Text, any number of times | *Optional* | *The names of the steps to compute, or none for every step* |
-| `--bounding-box.west` | A number | *Optional* | *The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells* |
-| `--bounding-box.south` | A number | *Optional* | *The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells* |
-| `--bounding-box.east` | A number | *Optional* | *The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells* |
-| `--bounding-box.north` | A number | *Optional* | *The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells* |
-| `--collection-short-name` | Text | `SWOT_L2_LR_SSH_EXPERT_D` | *The Earthdata name of the SWOT data collection every granule is taken from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product - Expert, Version D`, which carries every variable the mission publishes for a pass beside the corrections applied to it* |
-| `--collection-version` | Text | `D` | *The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries, so moving to a later version changes both this setting and the name above* |
-| `--min-coast-distance-m` | A whole number | `0` | *The distance in meters from the nearest coast that a SWOT sample has to exceed to be compared against a gauge. The default of zero admits every sample* |
-| `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | `good` | *The quality a SWOT sample has to carry to be compared against a gauge, named as the SWOT product's own quality flag names it. The default admits the good samples alone, which the handbook names as the ones a reader would normally use* |
-| `--radius-m` | A whole number | `5000` | *The distance in meters from a gauge within which a SWOT sample is compared against that gauge. The default is 5,000 meters* |
-| `--reference` | One of `ellipsoid`, `navd88` | `navd88` | *The height reference both readings are converted to before they are compared. The default is NAVD 88, the datum the gauge records already use* |
-| `--verbose` | No value | *Off* | *Print the records the analysis steps write to standard error* |
+| `STEPS` | Text, any number of times | Optional | *The names of the steps to compute, or none for every step* |
+| `--bounding-box.west` | A number | Optional | *The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells* |
+| `--bounding-box.south` | A number | Optional | *The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells* |
+| `--bounding-box.east` | A number | Optional | *The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells* |
+| `--bounding-box.north` | A number | Optional | *The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells* |
+| `--collection-short-name` | Text | Default `SWOT_L2_LR_SSH_EXPERT_D` | *The Earthdata name of the SWOT data collection every granule is taken from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product - Expert, Version D`, which carries every variable the mission publishes for a pass beside the corrections applied to it* |
+| `--collection-version` | Text | Default `D` | *The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries, so moving to a later version changes both this setting and the name above* |
+| `--min-coast-distance-m` | A whole number | Default `0` | *The distance in meters from the nearest coast that a SWOT sample has to exceed to be compared against a gauge. The default of zero admits every sample* |
+| `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | Default `good` | *The quality a SWOT sample has to carry to be compared against a gauge, named as the SWOT product's own quality flag names it. The default admits the good samples alone, which the handbook names as the ones a reader would normally use* |
+| `--radius-m` | A whole number | Default `5000` | *The distance in meters from a gauge within which a SWOT sample is compared against that gauge. The default is 5,000 meters* |
+| `--reference` | One of `ellipsoid`, `navd88` | Default `navd88` | *The height reference both readings are converted to before they are compared. The default is NAVD 88, the datum the gauge records already use* |
+| `--verbose` | No value | Off | *Print the records the analysis steps write to standard error* |
 
 Compute every step the analysis graph declares, reading back each result Hamilton already kept rather than computing it again:
 

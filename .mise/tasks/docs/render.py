@@ -45,7 +45,7 @@ from typing          import Self
 
 from hooks.shell               import Script
 from tidemark.cli              import app as command_line
-from tidemark.cli.reference    import Reference
+from tidemark.cli.reference    import Invocation, Reference
 from tidemark.gauges           import schemas
 from tidemark.gauges.catalog   import Catalog
 from tidemark.gauges.frames    import StationSchema
@@ -265,7 +265,7 @@ def commands() -> str:
                     f"```console\n{subcommand.usage}\n```",
                     subcommand.ran,
                     table(
-                        headers = ["Option", "Accepts", "Default", "Meaning"],
+                        headers = ["Option", "Accepts", "Left Out", "Meaning"],
                         rows    = [option.cells for option in subcommand.options]
                     )
                     if subcommand.options
@@ -318,23 +318,19 @@ class Tasks:
         ]
 
     @property
-    def invocations(self) -> dict[str, tuple[str, ...]]:
+    def invocations(self) -> list[Invocation]:
         """
-        Reads each bash task's file for the command line it hands
-        `tidemark`, parsing the file as bash, so a line that only names the
+        Reads each bash task's file for the command line it runs `tidemark`
+        with, parsing the file as bash, so a line that only names the
         command inside a message is not taken for running it.
-
-        Returns:
-            Each task that runs a `tidemark` subcommand, beside the words its
-            command line writes after `tidemark`.
         """
-        return {
-            task["name"]: command[1:]
+        return [
+            Invocation.read(command_line, task=task["name"], words=command[1:])
             for task in self.declared
             if task["file"] and not task["file"].endswith(".py")
             for command in Script.parsed(read(Path(task["file"]))).commands
             if command[0] == "tidemark"
-        }
+        ]
 
     def regions(self) -> list[Region]:
         """

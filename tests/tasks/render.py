@@ -17,6 +17,7 @@ from re                import MULTILINE, findall, search
 from tomllib           import loads as from_toml
 from types             import ModuleType
 
+from tidemark.cli.reference    import Invocation
 from tidemark.gauges           import schemas
 from tidemark.gauges.frames    import StationSchema
 from tidemark.identity.schemas import Mix, Pair, Palette
@@ -319,7 +320,7 @@ def test_each_command_section_sets_out_what_the_page_promises(
     """
     monkeypatch.chdir(pytestconfig.rootpath)
 
-    header = "| **Option** | **Accepts** | **Default** | **Meaning** |"
+    header = "| **Option** | **Accepts** | **Left Out** | **Meaning** |"
 
     for section, subcommand in zip(
         render.commands().split("### ")[1:],
@@ -349,9 +350,12 @@ def test_each_task_hands_tidemark_the_line_its_file_runs(
 
     invocations = render.Tasks().invocations
 
-    assert invocations["data:catalog"] == ("catalog", "$@")
-    assert "data:browse" not in invocations
-    assert "repo:bump" not in invocations
+    assert Invocation(
+        path  = ("catalog",),
+        task  = "data:catalog",
+        words = ("$@",)
+    ) in invocations
+    assert {"data:browse", "repo:bump"}.isdisjoint(one.task for one in invocations)
 
 
 def test_every_record_no_other_extends_reaches_the_page_with_its_fields(

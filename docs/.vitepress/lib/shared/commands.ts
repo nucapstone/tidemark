@@ -17,6 +17,7 @@ export interface Option {
   default    : string | null
   flag       : boolean
   help       : string
+  left       : string
   name       : string
   positional : boolean
   required   : boolean
@@ -27,9 +28,14 @@ export interface Option {
  */
 export type Setting = boolean | string
 
+/**
+ * One subcommand a reader can run, as the render task writes it, where `ran`
+ * says which task runs it or that none does.
+ */
 export interface Subcommand {
   name    : string
   options : readonly Option[]
+  ran     : string
   summary : string
   task    : Task | null
   usage   : string

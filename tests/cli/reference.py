@@ -12,7 +12,7 @@ from pytest   import fixture, mark, param, raises
 from typing   import Annotated
 
 from tidemark.cli           import app as command_line
-from tidemark.cli.reference import Option, Reference, Subcommand, Task
+from tidemark.cli.reference import Invocation, Option, Reference, Subcommand, Task
 
 
 class Shade(StrEnum):
@@ -62,12 +62,14 @@ def reference() -> Reference:
 
     return Reference.read(
         toy,
-        {
-            "house:plan"  : (
-                "rooms", "plan", "--coats", "3", "--dry", "--shade=dark", "$@"
+        [
+            Invocation.read(
+                toy,
+                task  = "house:plan",
+                words = ["rooms", "plan", "--coats", "3", "--dry", "--shade=dark", "$@"]
             ),
-            "house:sweep" : ("sweep",)
-        }
+            Invocation.read(toy, task="house:sweep", words=["sweep"])
+        ]
     )
 
 
@@ -125,13 +127,13 @@ def test_a_subcommand_reads_its_help_as_the_help_screen_does(planned: Subcommand
 @mark.parametrize(
     "name, accepts, left",
     [
-        param("ROOMS", "Text, any number of times", "*Optional*", id="variadic"),
-        param("--coats", "A whole number", "`2`", id="whole"),
-        param("--dry", "No value", "*Off*", id="flag"),
-        param("--label", "Text", "`wall`", id="text"),
-        param("--shade", "One of `dark`, `light`", "`light`", id="choices"),
-        param("--start", "A date, as `YYYY-MM-DD`", "*Required*", id="date"),
-        param("--width", "A number", "`1.5`", id="number")
+        param("ROOMS", "Text, any number of times", "Optional", id="variadic"),
+        param("--coats", "A whole number", "Default `2`", id="whole"),
+        param("--dry", "No value", "Off", id="flag"),
+        param("--label", "Text", "Default `wall`", id="text"),
+        param("--shade", "One of `dark`, `light`", "Default `light`", id="choices"),
+        param("--start", "A date, as `YYYY-MM-DD`", "Required", id="date"),
+        param("--width", "A number", "Default `1.5`", id="number")
     ]
 )
 def test_an_option_names_what_it_accepts_and_its_default(
@@ -142,12 +144,14 @@ def test_an_option_names_what_it_accepts_and_its_default(
 ):
     """
     Asserts each kind of option reads in plain words, a closed set naming
-    every value it takes, and its default cell reads as the help prints
-    it, a flag as off, and a required option as required. Only the variadic
+    every value it takes, and what it comes to when left out names the
+    default the help prints, a flag as off, and a required option as
+    required, the same words its table row carries. Only the variadic
     argument is marked as read by its position, and it, the flag, and the
     required option each carry no default.
     """
     assert options[name].accepts == accepts
+    assert options[name].left == left
     assert options[name].cells[1:3] == [accepts, left]
     assert options[name].positional == (name == "ROOMS")
     assert (options[name].default is None) == (name in {"--dry", "--start", "ROOMS"})
@@ -173,7 +177,10 @@ def test_a_task_setting_a_word_no_option_names_is_refused():
     the options a line sets.
     """
     with raises(KeyError, match="hall"):
-        Task.read(name="house:plan", options=[], words=["hall"])
+        Task.read(
+            Invocation(path=("rooms", "plan"), task="house:plan", words=("hall",)),
+            []
+        )
 
 
 @mark.parametrize(
@@ -229,7 +236,7 @@ def test_every_subcommand_the_app_carries_works_an_example():
     on a worked example, so a subcommand added later reaches the page's
     examples rather than only its table.
     """
-    read = Reference.read(command_line, {})
+    read = Reference.read(command_line, [])
 
     assert read.subcommands
     assert [one.name for one in read.subcommands if "```bash" not in one.examples] == []
@@ -270,15 +277,17 @@ def test_a_docstring_paragraph_joins_onto_one_line(text: str, unwrapped: str):
 def test_the_site_reads_neither_the_description_nor_the_examples(reference: Reference):
     """
     Asserts the file the site reads carries each subcommand's summary,
-    usage, options, and task alone, since only the page sets out the
-    paragraphs beneath a summary and the worked examples.
+    usage, options, and task beside the sentence naming that task, and each
+    option beside what it comes to when left out, since only the page sets
+    out the paragraphs beneath a summary and the worked examples.
     """
     dumped = reference.model_dump()
 
     assert set(dumped) == {"runner", "subcommands"}
     assert set(dumped["subcommands"][0]) == {
-        "name", "options", "summary", "task", "usage"
+        "name", "options", "ran", "summary", "task", "usage"
     }
+    assert "left" in dumped["subcommands"][0]["options"][0]
 
 
 def plan(

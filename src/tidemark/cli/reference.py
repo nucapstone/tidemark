@@ -8,15 +8,51 @@ cyclopts leaves out of it, and each task setting from the task's own command
 line, so a reworded docstring or task reaches the page and the site alike.
 """
 
-from collections.abc    import Iterator, Mapping, Sequence
+from collections.abc    import Iterable, Iterator, Mapping, Sequence
 from cyclopts           import App, Argument, ArgumentCollection
 from cyclopts.docs.base import iterate_commands
 from cyclopts.help      import create_parameter_help_panel, format_usage
 from cyclopts.help.help import docstring_parse
 from datetime           import date
-from pydantic           import BaseModel, Field
+from pydantic           import BaseModel, Field, computed_field
 from re                 import DOTALL, split, sub
 from typing             import Self
+
+
+class Invocation(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The command line a `mise` task's file runs one `tidemark` subcommand
+    with.
+    """
+
+    path: tuple[str, ...]
+    """
+    The names that reach the subcommand from `tidemark`.
+    """
+
+    task: str
+    """
+    The task's name, which `mise run` takes.
+    """
+
+    words: tuple[str, ...]
+    """
+    The words the line writes after the subcommand's name.
+    """
+
+    @classmethod
+    def read(cls, app: App, *, task: str, words: Sequence[str]) -> Self:
+        """
+        Reads the line the task named `task` hands `app`, separating the
+        subcommand it runs from the words it passes that subcommand.
+
+        Args:
+            app   : The `tidemark` command.
+            task  : The task's name.
+            words : The words the task's line writes after `tidemark`.
+        """
+        path, _, rest = app.parse_commands(words)
+        return cls(path=path, task=task, words=rest)
 
 
 class Option(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -70,22 +106,29 @@ class Option(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @property
     def cells(self) -> list[str]:
         """
-        Lays the option out as a row of the command page's table, naming it
-        beside what it accepts, what it takes when a reader leaves it out,
-        and what it sets.
+        Lays the option out as a row of the command page's table, naming
+        it beside what it accepts, what it comes to when a reader leaves it
+        out, and what it sets.
         """
-        if self.required:
-            left = "*Required*"
-        elif self.flag:
-            left = "*Off*"
-        else:
-            left = f"`{self.default}`" if self.default else "*Optional*"
-
         return [
             f"`{self.name}`",
-            self.accepts, left,
+            self.accepts, self.left,
             f"*{self.help.removesuffix('.')}*"
         ]
+
+    @computed_field
+    @property
+    def left(self) -> str:
+        """
+        What the option comes to when a reader leaves it out, which the
+        command page's table and the site's panel both set beside what it
+        accepts.
+        """
+        if self.required:
+            return "Required"
+        if self.flag:
+            return "Off"
+        return f"Default `{self.default}`" if self.default else "Optional"
 
     @classmethod
     def read(cls, argument: Argument) -> Self:
@@ -176,31 +219,28 @@ class Task(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         )
 
     @classmethod
-    def read(cls, *, name: str, options: Sequence[Option], words: Sequence[str]) -> Self:
+    def read(cls, invocation: Invocation, options: Sequence[Option]) -> Self:
         """
-        Reads the task named `name` from the words its command line hands
-        the subcommand after the subcommand's own name.
+        Reads the task from the words its command line hands the subcommand.
 
         Args:
-            name    : The task's name.
-            options : Every option the subcommand takes, which says whether
-                      a word the line sets takes the word after it as its
-                      value.
-            words   : The words the task's command line writes after the
-                      subcommand's name.
+            invocation : The task's command line.
+            options    : Every option the subcommand takes, which says
+                         whether a word the line sets takes the word after
+                         it as its value.
 
         Raises:
             KeyError: The line sets a word no option of the subcommand
                       names, such as an argument read by its position.
         """
         named  = {option.name: option for option in options}
-        pinned = iter(word for word in words if word != "$@")
+        pinned = iter(word for word in invocation.words if word != "$@")
         sets   = {}
         for word in pinned:
             key, _, value = word.partition("=")
             sets[key]     = "" if named[key].flag else value or next(pinned)
 
-        return cls(name=name, passes="$@" in words, sets=sets)
+        return cls(name=invocation.task, passes="$@" in invocation.words, sets=sets)
 
 
 class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -247,34 +287,37 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
     The worked examples the subcommand's docstring closes on, as Markdown.
     """
 
+    @computed_field
     @property
     def ran(self) -> str:
         """
-        Says which `mise` task runs the subcommand, or that none does.
+        Says which `mise` task runs the subcommand, or that none does, which
+        the command page sets beneath the subcommand's usage and the site's
+        panel sets wherever no task runs what a reader has set.
         """
         return self.task.said if self.task else "No `mise` task runs it."
 
     @classmethod
     def read(
         cls,
-        apps  : Sequence[App],
-        tasks : Mapping[tuple[str, ...], tuple[str, Sequence[str]]]
+        apps        : Sequence[App],
+        invocations : Mapping[tuple[str, ...], Invocation]
     ) -> Self:
         """
         Reads the subcommand the last of `apps` runs.
 
         Args:
-            apps  : Every app from the `tidemark` command down to the
-                    one running the subcommand, which cyclopts reads a
-                    subcommand's defaults through.
-            tasks : Each subcommand a task runs, as the names that reach it
-                    from `tidemark`, beside that task's name and the words
-                    its command line hands the subcommand.
+            apps        : Every app from the `tidemark` command down to the
+                          one running the subcommand, which cyclopts reads a
+                          subcommand's defaults through.
+            invocations : The command line of each task running a
+                          subcommand, keyed by the names that reach that
+                          subcommand from `tidemark`.
         """
-        root, *_, app    = apps
-        parsed           = docstring_parse(app.help, "markdown")
-        path             = tuple(one.name[0] for one in apps[1:])
-        task_name, words = tasks.get(path, (None, ()))
+        root, *_, app = apps
+        parsed        = docstring_parse(app.help, "markdown")
+        path          = tuple(one.name[0] for one in apps[1:])
+        invocation    = invocations.get(path)
         with app.app_stack(list(apps)):
             options = [
                 Option.read(argument)
@@ -291,12 +334,8 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
             name    = " ".join([root.name[0], *path]),
             options = options,
             summary = parsed.short_description,
-            task    = Task.read(
-                name    = task_name,
-                options = options,
-                words   = words
-            ) if task_name else None,
-            usage = format_usage(root, path).plain.strip()
+            task    = Task.read(invocation, options) if invocation else None,
+            usage   = format_usage(root, path).plain.strip()
         )
 
     @staticmethod
@@ -337,23 +376,19 @@ class Reference(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     """
 
     @classmethod
-    def read(cls, app: App, invocations: Mapping[str, Sequence[str]]) -> Self:
+    def read(cls, app: App, invocations: Iterable[Invocation]) -> Self:
         """
         Reads every subcommand `app` carries, beside the task whose command
         line runs each one.
 
         Args:
             app         : The `tidemark` command.
-            invocations : Each task's name beside the words its command line
-                          hands `tidemark`.
+            invocations : The command line of each task running a
+                          subcommand.
         """
-        tasks = {
-            path: (name, rest)
-            for name, words in invocations.items()
-            for path, _, rest in [app.parse_commands(words)]
-        }
+        keyed = {invocation.path: invocation for invocation in invocations}
         return cls(
-            subcommands = [Subcommand.read(apps, tasks) for apps in cls.walked(app)]
+            subcommands = [Subcommand.read(apps, keyed) for apps in cls.walked(app)]
         )
 
     @staticmethod

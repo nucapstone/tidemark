@@ -10,11 +10,13 @@
           "default": null,
           "flag": true,
           "help": "Print the records the analysis steps write to standard error.",
+          "left": "Off",
           "name": "--verbose",
           "positional": false,
           "required": false
         }
       ],
+      "ran": "No `mise` task runs it.",
       "summary": "Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.",
       "task": null,
       "usage": "tidemark cache [OPTIONS]"
@@ -28,11 +30,13 @@
           "default": null,
           "flag": true,
           "help": "Reads the same services without writing the table, prints every station the live answer adds, drops, or changes, and exits 1 where anything differs.",
+          "left": "Off",
           "name": "--check",
           "positional": false,
           "required": false
         }
       ],
+      "ran": "`mise run data:catalog` runs it, passing on whatever follows `--`.",
       "summary": "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.",
       "task": {
         "name": "data:catalog",
@@ -44,6 +48,7 @@
     {
       "name": "tidemark clean",
       "options": [],
+      "ran": "`mise run data:clean` runs it, passing on nothing typed after it.",
       "summary": "Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.",
       "task": {
         "name": "data:clean",
@@ -61,6 +66,7 @@
           "default": null,
           "flag": false,
           "help": "The catalog keys of the gauges to fetch, or none for every gauge whose series the NERACOOS ERDDAP publishes.",
+          "left": "Optional",
           "name": "STATIONS",
           "positional": true,
           "required": false
@@ -71,6 +77,7 @@
           "default": null,
           "flag": false,
           "help": "The first and the last day to fetch, both whole and in UTC.",
+          "left": "Required",
           "name": "--start",
           "positional": false,
           "required": true
@@ -81,11 +88,13 @@
           "default": null,
           "flag": false,
           "help": "The first and the last day to fetch, both whole and in UTC.",
+          "left": "Required",
           "name": "--end",
           "positional": false,
           "required": true
         }
       ],
+      "ran": "`mise run data:gauges` runs it with `--end 2026-08-31 --start 2023-03-27`, passing on whatever follows `--`.",
       "summary": "Fetches each gauge's water level series over the span's days from the NERACOOS ERDDAP into `data/gauges/`.",
       "task": {
         "name": "data:gauges",
@@ -106,11 +115,13 @@
           "default": null,
           "flag": true,
           "help": "Reads the same sources without prompting and without writing `~/.netrc`, names the one that supplies the login, and exits 1 when none of them does, when Earthdata rejects the one it found, when the token from `EARTHDATA_TOKEN` has expired, does not decode, or carries no readable expiry, or when Earthdata cannot be reached at all. The `earthdata` check in `mise doctor project` runs this mode.",
+          "left": "Off",
           "name": "--check",
           "positional": false,
           "required": false
         }
       ],
+      "ran": "`mise run data:login` runs it, passing on nothing typed after it.",
       "summary": "Logs in to NASA Earthdata, or names the source that already supplies a login.",
       "task": {
         "name": "data:login",
@@ -128,6 +139,7 @@
           "default": null,
           "flag": false,
           "help": "The names of the steps to compute, or none for every step.",
+          "left": "Optional",
           "name": "STEPS",
           "positional": true,
           "required": false
@@ -138,6 +150,7 @@
           "default": null,
           "flag": false,
           "help": "The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells.",
+          "left": "Optional",
           "name": "--bounding-box.west",
           "positional": false,
           "required": false
@@ -148,6 +161,7 @@
           "default": null,
           "flag": false,
           "help": "The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells.",
+          "left": "Optional",
           "name": "--bounding-box.south",
           "positional": false,
           "required": false
@@ -158,6 +172,7 @@
           "default": null,
           "flag": false,
           "help": "The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells.",
+          "left": "Optional",
           "name": "--bounding-box.east",
           "positional": false,
           "required": false
@@ -168,6 +183,7 @@
           "default": null,
           "flag": false,
           "help": "The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells.",
+          "left": "Optional",
           "name": "--bounding-box.north",
           "positional": false,
           "required": false
@@ -178,6 +194,7 @@
           "default": "SWOT_L2_LR_SSH_EXPERT_D",
           "flag": false,
           "help": "The Earthdata name of the SWOT data collection every granule is taken from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product - Expert, Version D`, which carries every variable the mission publishes for a pass beside the corrections applied to it.",
+          "left": "Default `SWOT_L2_LR_SSH_EXPERT_D`",
           "name": "--collection-short-name",
           "positional": false,
           "required": false
@@ -188,6 +205,7 @@
           "default": "D",
           "flag": false,
           "help": "The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries, so moving to a later version changes both this setting and the name above.",
+          "left": "Default `D`",
           "name": "--collection-version",
           "positional": false,
           "required": false
@@ -198,6 +216,7 @@
           "default": "0",
           "flag": false,
           "help": "The distance in meters from the nearest coast that a SWOT sample has to exceed to be compared against a gauge. The default of zero admits every sample.",
+          "left": "Default `0`",
           "name": "--min-coast-distance-m",
           "positional": false,
           "required": false
@@ -213,6 +232,7 @@
           "default": "good",
           "flag": false,
           "help": "The quality a SWOT sample has to carry to be compared against a gauge, named as the SWOT product's own quality flag names it. The default admits the good samples alone, which the handbook names as the ones a reader would normally use.",
+          "left": "Default `good`",
           "name": "--quality-flag",
           "positional": false,
           "required": false
@@ -223,6 +243,7 @@
           "default": "5000",
           "flag": false,
           "help": "The distance in meters from a gauge within which a SWOT sample is compared against that gauge. The default is 5,000 meters.",
+          "left": "Default `5000`",
           "name": "--radius-m",
           "positional": false,
           "required": false
@@ -236,6 +257,7 @@
           "default": "navd88",
           "flag": false,
           "help": "The height reference both readings are converted to before they are compared. The default is NAVD 88, the datum the gauge records already use.",
+          "left": "Default `navd88`",
           "name": "--reference",
           "positional": false,
           "required": false
@@ -246,11 +268,13 @@
           "default": null,
           "flag": true,
           "help": "Print the records the analysis steps write to standard error.",
+          "left": "Off",
           "name": "--verbose",
           "positional": false,
           "required": false
         }
       ],
+      "ran": "No `mise` task runs it.",
       "summary": "Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again, and records the settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens.",
       "task": null,
       "usage": "tidemark run [OPTIONS] [ARGS...]"
