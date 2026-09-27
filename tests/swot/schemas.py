@@ -534,7 +534,9 @@ def test_every_pass_lands_even_when_one_download_fails(
         (49, 0, True),
         (51, 0, False),
         (0, -49, True),
-        (0, 51, False)
+        (0, 51, False),
+        (30, 30, True),
+        (40, 40, False)
     ]
 )
 def test_the_samples_within_reach_are_marked(
@@ -545,8 +547,10 @@ def test_the_samples_within_reach_are_marked(
 ):
     """
     Asserts that a position a kilometer inside the reach of the gauge is
-    marked, that one a kilometer beyond it is not, and that a longitude
-    written from 0 to 360 degrees reads the same as from -180 to 180.
+    marked, that one a kilometer beyond it is not, that a position on the
+    diagonal inside the box but beyond the reach is not either, and that a
+    longitude written from 0 to 360 degrees reads the same as from -180 to
+    180.
     """
     latitude  = BAR_HARBOR[0] + degrees(north_km * 1000 / Reach.RADIUS)
     longitude = BAR_HARBOR[1] + degrees(east_km * 1000 / Reach.RADIUS) / cos(
@@ -612,6 +616,19 @@ def test_the_box_holds_every_point_within_reach_of_a_gauge(subset: Subset):
     assert BAR_HARBOR[1] - box.west == approx(box.east - BAR_HARBOR[1])
 
 
+def test_the_box_widens_at_the_gauge_furthest_from_the_equator():
+    """
+    Asserts that a point 49 km due east of the northernmost gauge stays
+    within reach, which holds only because the box widens each longitude
+    edge at the latitude where a degree of longitude is shortest.
+    """
+    reach     = Reach(gauges=((43.0, -70.0), (45.0, -67.0)), meters=50_000)
+    longitude = -67.0 + degrees(49_000 / Reach.RADIUS) / cos(radians(45.0))
+
+    assert reach.box.east > longitude
+    assert reach.near(array([45.0]), array([longitude])).tolist() == [True]
+
+
 def test_the_listing_keeps_passes_in_the_order_they_were_measured(
     search : Search,
     subset : Subset
@@ -646,14 +663,6 @@ def test_the_parts_a_listing_no_longer_names_are_pruned(
     assert subset.absent(newer) == list(newer)
 
 
-def test_the_record_of_a_fetch_names_the_box_rather_than_each_gauge(subset: Subset):
-    """
-    Asserts that the record a fetch writes as its manifest carries the box
-    and the distance, and no gauge's position.
-    """
-    assert subset.model_dump()["reach"] == {"box": subset.reach.box, "meters": 50_000}
-
-
 @mark.parametrize(
     ("meters", "within"),
     [(50_000, "within 50 km"), (2_500, "within 2.5 km")]
@@ -664,6 +673,14 @@ def test_a_reach_names_its_distance_in_kilometers(meters: int, within: str):
     fraction only where the distance carries one.
     """
     assert Reach(gauges=(BAR_HARBOR,), meters=meters).within == f"{within} of a gauge"
+
+
+def test_the_record_of_a_fetch_names_the_box_rather_than_each_gauge(subset: Subset):
+    """
+    Asserts that the record a fetch writes as its manifest carries the box
+    and the distance, and no gauge's position.
+    """
+    assert subset.model_dump()["reach"] == {"box": subset.reach.box, "meters": 50_000}
 
 
 def test_the_samples_table_holds_every_pass_the_directory_holds(

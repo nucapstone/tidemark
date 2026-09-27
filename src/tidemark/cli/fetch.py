@@ -99,29 +99,27 @@ def swot(*, threads: int = 24) -> int | str:
     console               = cli().console
     failed: list[Granule] = []
 
-    with (
-        ProcessPoolExecutor() as cores,
-        Progress(
+    with ProcessPoolExecutor() as cores:
+        with Progress(
             TextColumn("{task.description}"),
             BarColumn(),
             DownloadColumn(binary_units=False),
             TransferSpeedColumn(),
             TimeRemainingColumn(),
             console   = console,
-            disable   = not console.is_terminal,
+            disable   = not (absent and console.is_terminal),
             transient = True
-        ) as progress
-    ):
-        task = progress.add_task(
-            "Downloading passes",
-            total = sum(granule.size for granule in absent)
-        )
+        ) as progress:
+            task = progress.add_task(
+                "Downloading passes",
+                total = sum(granule.size for granule in absent)
+            )
 
-        for granule, error in subset.fetched(cores, absent, threads):
-            if error is not None:
-                failed.append(granule)
+            for granule, error in subset.fetched(cores, absent, threads):
+                if error is not None:
+                    failed.append(granule)
 
-            progress.advance(task, granule.size)
+                progress.advance(task, granule.size)
 
         subset.prune(listing)
 
