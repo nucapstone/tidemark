@@ -1,0 +1,129 @@
+"""
+Holds `Tree`, which reads the checkout in the working directory for the
+repository audit, opening each file and parsing each document once however
+many checks read it. Every path it reads is relative to the working
+directory, so the audit runs from the root of a clone.
+"""
+
+from functools import cached_property
+from json      import loads as from_json
+from pathlib   import Path
+from pydantic  import BaseModel, PrivateAttr
+from tomllib   import loads as from_toml
+from yaml      import safe_load
+
+from tidemark.repo.schemas import Job, Task
+
+
+class Tree(BaseModel, extra="forbid", frozen=True):
+    """
+    The checkout the audit reads, holding each file it opens and each
+    document it parses, so a file two checks read is read once.
+    """
+
+    _documents : dict[Path, dict] = PrivateAttr(default_factory=dict)
+    _texts     : dict[Path, str]  = PrivateAttr(default_factory=dict)
+
+    @cached_property
+    def jobs(self) -> dict[Path, dict[str, Job]]:
+        """
+        Reads every job of every workflow through `Job`, each under the name
+        its workflow gives it and the path of the file declaring it.
+        """
+        return {
+            path: {name: Job.model_validate(job) for name, job in jobs.items()}
+            for path, jobs in self.workflows.items()
+        }
+
+    @cached_property
+    def manifests(self) -> list[Path]:
+        """
+        Finds every composite action manifest under `.github/actions/`,
+        under either spelling of the suffix, since the runner accepts both.
+        """
+        return sorted(
+            path
+            for path in Path(".github/actions").rglob("action.*")
+            if path.suffix in {".yaml", ".yml"}
+        )
+
+    @cached_property
+    def steps(self) -> list[tuple[Path, dict]]:
+        """
+        Gathers every step of every workflow job and every composite action,
+        each beside the path of the file declaring it.
+        """
+        return [
+            (path, step)
+            for path, jobs in self.workflows.items()
+            for job in jobs.values()
+            for step in job.get("steps", [])
+        ] + [
+            (path, step)
+            for path in self.manifests
+            for step in self.parsed(path)["runs"]["steps"]
+        ]
+
+    @cached_property
+    def tasks(self) -> dict[str, Task]:
+        """
+        Indexes every task the checkout declares by its own name, hidden
+        ones included and global ones left out.
+        """
+        return {task.name: task for task in Task.listed()}
+
+    @cached_property
+    def workflows(self) -> dict[Path, dict]:
+        """
+        Reads the `jobs` mapping of every workflow, reading a file with
+        either the `.yml` or the `.yaml` suffix, since GitHub runs both.
+
+        Returns:
+            Those mappings, under the path of the file each was read from.
+        """
+        return {
+            path: self.parsed(path)["jobs"]
+            for path in sorted(Path(".github/workflows").iterdir())
+            if path.suffix in {".yaml", ".yml"}
+        }
+
+    def parsed(self, path: str | Path) -> dict:
+        """
+        Parses the document at `path` on the first call for it, as TOML for
+        a `.toml` or a `.lock` file, as JSON for a `.json` one, and as YAML
+        otherwise. A later call returns the same parse.
+        """
+        path = Path(path)
+        if path not in self._documents:
+            self._documents[path] = {
+                ".json" : from_json,
+                ".lock" : from_toml,
+                ".toml" : from_toml
+            }.get(path.suffix, safe_load)(self.read(path))
+        return self._documents[path]
+
+    def read(self, path: str | Path) -> str:
+        """
+        Reads the file at `path` on the first call for it and returns the
+        same text on every later call.
+        """
+        path = Path(path)
+        if path not in self._texts:
+            self._texts[path] = path.read_text(encoding="utf-8")
+        return self._texts[path]
+
+    def shell(self, path: str | Path) -> bool:
+        """
+        Reads whether a shell runs the file at `path`, which its shebang
+        decides, since Python reads a Python task's body rather than a
+        shell, so a command its docstring mentions is not a command it runs.
+        """
+        return "bash" in self.read(path).partition("\n")[0]
+
+    def triggers(self, path: Path) -> dict:
+        """
+        Reads the events the workflow at `path` runs on, which PyYAML files
+        under the boolean `True`, since YAML 1.1 reads the bare key `on`
+        as one.
+        """
+        return self.parsed(path)[True]

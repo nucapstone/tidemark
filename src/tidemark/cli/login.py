@@ -14,6 +14,7 @@ records and discards them.
 """
 
 from collections.abc        import Mapping
+from contextlib             import suppress
 from datetime               import UTC, date, datetime, timedelta
 from earthaccess            import Auth, login as authenticate
 from earthaccess.auth       import netrc_path
@@ -28,6 +29,7 @@ from pathlib       import Path
 from pydantic      import BaseModel, Field, SecretStr
 from requests      import RequestException
 from rich.prompt   import InvalidResponse, Prompt
+from sys           import stdin
 from tinynetrc     import Netrc
 from typing        import ClassVar, Protocol, Self, TYPE_CHECKING, runtime_checkable
 from unittest.mock import patch
@@ -407,6 +409,40 @@ class Strategy(StrEnum):
                 return "the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair"
             case Strategy.NETRC: return "the urs.earthdata.nasa.gov entry in ~/.netrc"
 
+    @classmethod
+    def obtained(cls) -> int | None:
+        """
+        Logs in to NASA Earthdata from the first source that supplies a
+        login, and where none does, opens the prompt `tidemark login` opens,
+        so a command run at a terminal asks for a login once rather than
+        stopping.
+
+        Returns:
+            `None` once logged in, or 1 where Earthdata rejects the login or
+            no terminal is attached to answer the prompt, after printing why.
+        """
+        try:
+            if cls.supplied() is not None:
+                return None
+        except LoginAttemptFailure as error:
+            return refuse(
+                problem = f"NASA Earthdata rejected the saved login ({reason(error)}), "
+                "so nothing was downloaded."
+            )
+
+        if not stdin.isatty():
+            return refuse(
+                problem = "No NASA Earthdata login is saved, so nothing was downloaded."
+            )
+
+        answer = login()
+
+        if answer == 1:
+            return 1
+
+        cli().console.print(answer)
+        return None
+
     def rejected(self, error: LoginAttemptFailure) -> str:
         """
         Returns the opening of the line reporting that Earthdata turned down
@@ -419,6 +455,26 @@ class Strategy(StrEnum):
             f"NASA Earthdata rejected the login {self.supplier} supplies "
             f"({reason(error)})"
         )
+
+    @classmethod
+    def supplied(cls) -> Auth | None:
+        """
+        Logs in to NASA Earthdata from the first source that supplies
+        a login, reading each in the order the members declare, without
+        prompting.
+
+        Returns:
+            That login, or `None` where no source supplies one.
+
+        Raises:
+            LoginAttemptFailure: When Earthdata rejects the login a source
+                                 supplies.
+        """
+        for strategy in cls:
+            with suppress(LoginStrategyUnavailable):
+                return authenticate(strategy=strategy)
+
+        return None
 
 
 class Unsaved(Exception):

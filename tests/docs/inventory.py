@@ -1,0 +1,96 @@
+"""
+Pins the files `docs:render` writes, meaning the footnotes of every tracked
+Markdown file, the paths the site imports each document from, and the
+documents written from the package's own records.
+"""
+
+from json       import loads as from_json
+from pathlib    import Path
+from pytest     import Config
+from subprocess import check_output
+
+from tidemark.citations.schemas import Bibliography
+from tidemark.docs.inventory    import Targets
+from tidemark.docs.targets      import Footnotes, Target
+from tidemark.identity.schemas  import Palette
+from tidemark.pipeline.graph    import Graph
+from tidemark.pipeline.schemas  import DeclaredStep
+from tidemark.storage.cache     import Store
+
+
+def named(name: str) -> Target:
+    """
+    Finds the target the task writes under `name`, so a test reaches a page
+    through that listing rather than by naming the path a second time.
+    """
+    return next(target for target in Targets.shipped() if target.name == name)
+
+
+def test_every_tracked_markdown_file_takes_its_footnotes():
+    """
+    Asserts the task reads the footnotes of every Markdown file git tracks,
+    so a page added under any directory is held to the bibliography with no
+    edit to the task.
+    """
+    tracked = check_output(["git", "ls-files", "*.md"], encoding="utf-8").splitlines()
+    notes   = [target for target in Targets.shipped() if isinstance(target, Footnotes)]
+
+    assert [note.page for note in notes] == list(map(Path, tracked))
+
+
+def test_the_graph_document_writes_the_steps_the_package_declares(
+    data         : Store,
+    pytestconfig : Config
+):
+    """
+    Asserts the graph document writes every step the package declares,
+    each with the steps it reads and what it returns, so the site's drawing
+    follows a step being added or removed without anything else changing.
+
+    Args:
+        data: Points the cache and the manifest at this test's own
+              directory, which takes a copy of the bibliography the task's
+              footnotes read.
+    """
+    held = Store.repository() / Bibliography.file
+    held.parent.mkdir(parents=True)
+    (pytestconfig.rootpath / Bibliography.file).copy(held)
+
+    written  = from_json(named("graph").rendered())
+    declared = [step.name for step in Graph.over().shape]
+
+    assert [step["name"] for step in written] == declared
+    assert all(step.keys() == set(DeclaredStep.model_fields) for step in written)
+    assert all(read in declared for step in written for read in step["reads"])
+
+
+def test_the_palette_file_carries_every_color_the_record_declares():
+    """
+    Asserts the file the site imports holds the declared palette in full,
+    each ramp step with its color beside its mix, so the site reads a color
+    and never computes one.
+    """
+    written = from_json(named("palette").rendered())
+
+    assert written == Palette.shipped().model_dump()
+    assert written["ramps"]["toronto"]["deep"] == {
+        "hex"    : "#37497b",
+        "share"  : 22,
+        "toward" : "black"
+    }
+
+
+def test_the_targets_carry_the_files_the_site_reads():
+    """
+    Asserts that the task writes the records' fields, the graph, the
+    palette, the station positions, and the subcommands to the paths the
+    site imports them from, so a mistyped path fails the suite rather than
+    the site build.
+    """
+    pages = {target.name: target.page for target in Targets.shipped()}
+
+    assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
+    assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
+    assert pages["palette"] == Path("docs/.vitepress/lib/shared/palette.json")
+    assert pages["positions"] == Path("docs/.vitepress/lib/shared/stations.json")
+    assert pages["subcommands"] == Path("docs/.vitepress/lib/shared/commands.json")

@@ -1,11 +1,14 @@
 """
-Reads the `tidemark` command into the reference the `docs:render` task
-writes, meaning each subcommand's summary, the line `--help` opens on, what
-each of its options accepts, the worked examples its docstring closes on,
-and the `mise` task that runs it. Each summary, option, and default comes
-from the help cyclopts renders, each example from the `Examples` section
-cyclopts leaves out of it, and each task setting from the task's own command
-line, so a reworded docstring or task reaches the page and the site alike.
+Holds the records `docs:render` reads the `tidemark` command into, from
+the help cyclopts renders and the file of each task wrapping a subcommand,
+and writes out as the command page's sections and the file the site's
+panel reads:
+
+- `Commands`, every subcommand the command carries
+- `Subcommand`, one subcommand beside the task wrapping it
+- `Option`, one option a subcommand takes
+- `Wrapper`, the `mise` task wrapping a subcommand
+- `Invocation`, the command line a task's file runs a subcommand with
 """
 
 from collections.abc    import Iterable, Iterator, Mapping, Sequence
@@ -17,6 +20,8 @@ from datetime           import date
 from pydantic           import BaseModel, Field, computed_field
 from re                 import DOTALL, split, sub
 from typing             import Self
+
+from tidemark.docs.targets import Table
 
 
 class Invocation(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -113,7 +118,7 @@ class Option(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return [
             f"`{self.name}`",
             self.accepts, self.left,
-            f"*{self.help.removesuffix('.')}*"
+            f"*{Table.cell(self.help)}*"
         ]
 
     @computed_field
@@ -176,7 +181,7 @@ class Option(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         )
 
 
-class Task(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+class Wrapper(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The `mise` task that runs a subcommand, read from the command line its
     file hands `tidemark`.
@@ -265,7 +270,7 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
     The sentence the subcommand's help opens on.
     """
 
-    task: Task | None
+    task: Wrapper | None
     """
     The `mise` task that runs the subcommand, where one does.
     """
@@ -286,6 +291,36 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
     """
     The worked examples the subcommand's docstring closes on, as Markdown.
     """
+
+    @property
+    def section(self) -> str:
+        """
+        Sets the subcommand out under a heading the page's outline lists,
+        holding the summary and the paragraphs its help sets beneath it,
+        the line `--help` opens on beside the task that runs it, a table of
+        what each option accepts and comes to when left out, and the worked
+        examples its docstring closes on.
+        """
+        return "\n\n".join(
+            filter(
+                None,
+                [
+                    f"{'#' * 3} `{self.name}`",
+                    self.summary, self.description,
+                    f"```console\n{self.usage}\n```",
+                    self.ran,
+                    str(
+                        Table(
+                            headers = ["Option", "Accepts", "Left Out", "Meaning"],
+                            rows    = [option.cells for option in self.options]
+                        )
+                    )
+                    if self.options
+                    else "It takes no options.",
+                    self.examples
+                ]
+            )
+        )
 
     @computed_field
     @property
@@ -334,7 +369,7 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
             name    = " ".join([root.name[0], *path]),
             options = options,
             summary = parsed.short_description,
-            task    = Task.read(invocation, options) if invocation else None,
+            task    = Wrapper.read(invocation, options) if invocation else None,
             usage   = format_usage(root, path).plain.strip()
         )
 
@@ -358,7 +393,7 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
         )
 
 
-class Reference(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+class Commands(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     Every subcommand the `tidemark` command carries, as the command page
     sets them out and the site's panel builds a command line from them.
@@ -374,6 +409,14 @@ class Reference(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     The words typed ahead of every subcommand, which build the environment
     from `uv.lock` before running it.
     """
+
+    @property
+    def sections(self) -> str:
+        """
+        Sets out the section of every subcommand, in the order `--help`
+        lists them.
+        """
+        return "\n\n".join(subcommand.section for subcommand in self.subcommands)
 
     @classmethod
     def read(cls, app: App, invocations: Iterable[Invocation]) -> Self:
@@ -405,4 +448,4 @@ class Reference(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         for _, app in iterate_commands(apps[-1]):
             if app.default_command:
                 yield (*apps, app)
-            yield from Reference.walked(*apps, app)
+            yield from Commands.walked(*apps, app)

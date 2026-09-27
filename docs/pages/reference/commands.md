@@ -22,7 +22,7 @@ The subcommands that reach a service or clear what a fetch wrote also have a [`m
 
 ## Every Subcommand
 
-[Inside the Station Catalog](../sources/stations.md), [The Gauge Records](../sources/series.md#fetching-the-records), and [The Analysis Graph](../methods/graph.md) each describe what one subcommand reads and writes in full. Each section below is written from the subcommand's own docstring, whose summary and options [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, also prints as its `--help`, and from the file of the `mise` task that runs it. A reworded option or example therefore reaches this page through `mise run docs:render`.
+[Inside the Station Catalog](../sources/stations.md), [The Gauge Records](../sources/series.md#fetching-the-records), [The Satellite Passes](../sources/swot.md#fetching-the-passes), and [The Analysis Graph](../methods/graph.md) each describe what one subcommand reads and writes in full. Each section below is written from the subcommand's own docstring, whose summary and options [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, also prints as its `--help`, and from the file of the `mise` task that runs it. A reworded option or example therefore reaches this page through `mise run docs:render`.
 
 <!-- tidemark-commands -->
 
@@ -74,6 +74,28 @@ Read those same services without writing anything, which is what to run before a
 mise run data:catalog -- --check
 ```
 
+### `tidemark cite`
+
+Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
+
+Prints one line for each key no entry in the file holds, and exits 1 without printing any definition, as it does when no key is named.
+
+```console
+tidemark cite KEYS...
+```
+
+No `mise` task runs it.
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `KEYS` | Text, any number of times | Required | *The key of each study to cite, such as `lichtman2025`* |
+
+Print the definition of each of two studies for a pull request or an issue, since a page takes its own from `mise run docs:render`:
+
+```bash
+uv run tidemark cite lichtman2025 hay2025
+```
+
 ### `tidemark clean`
 
 Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
@@ -102,7 +124,7 @@ Prints one line for each gauge as its series lands, naming how many readings it 
 tidemark fetch gauges --start DATE --end DATE [ARGS...]
 ```
 
-`mise run data:gauges` runs it with `--end 2026-08-31 --start 2023-03-27`, passing on whatever follows `--`.
+`mise run data:gauges` runs it with `--end 2026-08-31 --start 2023-01-19`, passing on whatever follows `--`.
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
@@ -120,6 +142,41 @@ Name gauges after `--` to fetch those alone:
 
 ```bash
 mise run data:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
+```
+
+### `tidemark fetch swot`
+
+Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.
+
+Downloads each pass `data/swot/` does not hold yet from PO.DAAC's archive, several at once, with the login `tidemark login` saved, or opens that command's prompt where none is saved. The collection, the file each pass is read from, and the reach are the ones the settings name.
+
+Prints how many passes it listed, downloaded, and kept, and how many samples it wrote and where, and exits 1 when:
+
+- Earthdata lists no pass over the box around every gauge's reach
+- A pass has to be downloaded, no login is saved, and no terminal is attached to type one at
+- Earthdata rejects the saved or the typed login
+- A pass fails to download, after the table is written from the rest
+
+```console
+tidemark fetch swot [OPTIONS]
+```
+
+`mise run data:swot` runs it, passing on whatever follows `--`.
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--threads` | A whole number | Default `24` | *How many passes download at once* |
+
+Fetch every pass within reach of a gauge, beside the table of their samples:
+
+```bash
+mise run data:swot
+```
+
+Pass `--threads` after `--` to change how many passes download at once:
+
+```bash
+mise run data:swot -- --threads 8
 ```
 
 ### `tidemark login`
@@ -181,15 +238,13 @@ No `mise` task runs it.
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
 | `STEPS` | Text, any number of times | Optional | *The names of the steps to compute, or none for every step* |
-| `--bounding-box.west` | A number | Optional | *The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells* |
-| `--bounding-box.south` | A number | Optional | *The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells* |
-| `--bounding-box.east` | A number | Optional | *The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells* |
-| `--bounding-box.north` | A number | Optional | *The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells* |
-| `--collection-short-name` | Text | Default `SWOT_L2_LR_SSH_EXPERT_D` | *The Earthdata name of the SWOT data collection every granule is taken from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product - Expert, Version D`, which carries every variable the mission publishes for a pass beside the corrections applied to it* |
+| `--collection-short-name` | Text | Default `SWOT_L2_LR_SSH_D` | *The Earthdata name of the SWOT data collection every pass is taken from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product, Version D`, which holds all four files the mission writes for each pass and lists passes that the collection of each file alone leaves out* |
+| `--collection-variant` | One of `basic`, `expert`, `unsmoothed`, `windwave` | Default `expert` | *The file each pass is read from, among the four the collection holds for every pass. The default is the Expert file, which carries every variable the Basic and WindWave files hold beside the terms of each correction applied to it* |
 | `--collection-version` | Text | Default `D` | *The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries, so moving to a later version changes both this setting and the name above* |
 | `--min-coast-distance-m` | A whole number | Default `0` | *The distance in meters from the nearest coast that a SWOT sample has to exceed to be compared against a gauge. The default of zero admits every sample* |
-| `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | Default `good` | *The quality a SWOT sample has to carry to be compared against a gauge, named as the SWOT product's own quality flag names it. The default admits the good samples alone, which the handbook names as the ones a reader would normally use* |
+| `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | Default `good` | *The quality band a SWOT sample has to fall in to be compared against a gauge, read from the integer of its height's quality flag. The default admits the good samples alone, which the handbook names as the ones a reader would normally use* |
 | `--radius-m` | A whole number | Default `5000` | *The distance in meters from a gauge within which a SWOT sample is compared against that gauge. The default is 5,000 meters* |
+| `--reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps a SWOT sample, which bounds every radius the comparison can test. The default of 50,000 meters is the radius Vega-Gimenez and colleagues settled on after testing radii out to 100 km, since the smallest differences from the gauges fell between 40 and 60 km* |
 | `--reference` | One of `ellipsoid`, `navd88` | Default `navd88` | *The height reference both readings are converted to before they are compared. The default is NAVD 88, the datum the gauge records already use* |
 | `--verbose` | No value | Off | *Print the records the analysis steps write to standard error* |
 

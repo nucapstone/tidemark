@@ -46,6 +46,26 @@
       "usage": "tidemark catalog [OPTIONS]"
     },
     {
+      "name": "tidemark cite",
+      "options": [
+        {
+          "accepts": "Text, any number of times",
+          "choices": [],
+          "default": null,
+          "flag": false,
+          "help": "The key of each study to cite, such as `lichtman2025`.",
+          "left": "Required",
+          "name": "KEYS",
+          "positional": true,
+          "required": true
+        }
+      ],
+      "ran": "No `mise` task runs it.",
+      "summary": "Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` \u2192 Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.",
+      "task": null,
+      "usage": "tidemark cite KEYS..."
+    },
+    {
       "name": "tidemark clean",
       "options": [],
       "ran": "`mise run data:clean` runs it, passing on nothing typed after it.",
@@ -94,17 +114,41 @@
           "required": true
         }
       ],
-      "ran": "`mise run data:gauges` runs it with `--end 2026-08-31 --start 2023-03-27`, passing on whatever follows `--`.",
+      "ran": "`mise run data:gauges` runs it with `--end 2026-08-31 --start 2023-01-19`, passing on whatever follows `--`.",
       "summary": "Fetches each gauge's water level series over the span's days from the NERACOOS ERDDAP into `data/gauges/`.",
       "task": {
         "name": "data:gauges",
         "passes": true,
         "sets": {
           "--end": "2026-08-31",
-          "--start": "2023-03-27"
+          "--start": "2023-01-19"
         }
       },
       "usage": "tidemark fetch gauges --start DATE --end DATE [ARGS...]"
+    },
+    {
+      "name": "tidemark fetch swot",
+      "options": [
+        {
+          "accepts": "A whole number",
+          "choices": [],
+          "default": "24",
+          "flag": false,
+          "help": "How many passes download at once.",
+          "left": "Default `24`",
+          "name": "--threads",
+          "positional": false,
+          "required": false
+        }
+      ],
+      "ran": "`mise run data:swot` runs it, passing on whatever follows `--`.",
+      "summary": "Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.",
+      "task": {
+        "name": "data:swot",
+        "passes": true,
+        "sets": {}
+      },
+      "usage": "tidemark fetch swot [OPTIONS]"
     },
     {
       "name": "tidemark login",
@@ -145,57 +189,29 @@
           "required": false
         },
         {
-          "accepts": "A number",
-          "choices": [],
-          "default": null,
-          "flag": false,
-          "help": "The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells.",
-          "left": "Optional",
-          "name": "--bounding-box.west",
-          "positional": false,
-          "required": false
-        },
-        {
-          "accepts": "A number",
-          "choices": [],
-          "default": null,
-          "flag": false,
-          "help": "The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells.",
-          "left": "Optional",
-          "name": "--bounding-box.south",
-          "positional": false,
-          "required": false
-        },
-        {
-          "accepts": "A number",
-          "choices": [],
-          "default": null,
-          "flag": false,
-          "help": "The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells.",
-          "left": "Optional",
-          "name": "--bounding-box.east",
-          "positional": false,
-          "required": false
-        },
-        {
-          "accepts": "A number",
-          "choices": [],
-          "default": null,
-          "flag": false,
-          "help": "The box the SWOT search covers, in decimal degrees, which by default spans the Maine coast from Eastport to Wells.",
-          "left": "Optional",
-          "name": "--bounding-box.north",
-          "positional": false,
-          "required": false
-        },
-        {
           "accepts": "Text",
           "choices": [],
-          "default": "SWOT_L2_LR_SSH_EXPERT_D",
+          "default": "SWOT_L2_LR_SSH_D",
           "flag": false,
-          "help": "The Earthdata name of the SWOT data collection every granule is taken from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product - Expert, Version D`, which carries every variable the mission publishes for a pass beside the corrections applied to it.",
-          "left": "Default `SWOT_L2_LR_SSH_EXPERT_D`",
+          "help": "The Earthdata name of the SWOT data collection every pass is taken from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product, Version D`, which holds all four files the mission writes for each pass and lists passes that the collection of each file alone leaves out.",
+          "left": "Default `SWOT_L2_LR_SSH_D`",
           "name": "--collection-short-name",
+          "positional": false,
+          "required": false
+        },
+        {
+          "accepts": "One of `basic`, `expert`, `unsmoothed`, `windwave`",
+          "choices": [
+            "basic",
+            "expert",
+            "unsmoothed",
+            "windwave"
+          ],
+          "default": "expert",
+          "flag": false,
+          "help": "The file each pass is read from, among the four the collection holds for every pass. The default is the Expert file, which carries every variable the Basic and WindWave files hold beside the terms of each correction applied to it.",
+          "left": "Default `expert`",
+          "name": "--collection-variant",
           "positional": false,
           "required": false
         },
@@ -231,7 +247,7 @@
           ],
           "default": "good",
           "flag": false,
-          "help": "The quality a SWOT sample has to carry to be compared against a gauge, named as the SWOT product's own quality flag names it. The default admits the good samples alone, which the handbook names as the ones a reader would normally use.",
+          "help": "The quality band a SWOT sample has to fall in to be compared against a gauge, read from the integer of its height's quality flag. The default admits the good samples alone, which the handbook names as the ones a reader would normally use.",
           "left": "Default `good`",
           "name": "--quality-flag",
           "positional": false,
@@ -245,6 +261,17 @@
           "help": "The distance in meters from a gauge within which a SWOT sample is compared against that gauge. The default is 5,000 meters.",
           "left": "Default `5000`",
           "name": "--radius-m",
+          "positional": false,
+          "required": false
+        },
+        {
+          "accepts": "A whole number",
+          "choices": [],
+          "default": "50000",
+          "flag": false,
+          "help": "The distance in meters from a gauge within which a fetch keeps a SWOT sample, which bounds every radius the comparison can test. The default of 50,000 meters is the radius Vega-Gimenez and colleagues settled on after testing radii out to 100 km, since the smallest differences from the gauges fell between 40 and 60 km.",
+          "left": "Default `50000`",
+          "name": "--reach-m",
           "positional": false,
           "required": false
         },

@@ -1,6 +1,6 @@
 # PR Body Template
 
-A PR body takes the structure and the register below and passes the lint described here before it reaches GitHub through `gh pr create --body-file` from a scratch file that is deleted the moment `gh` returns. `.github/PULL_REQUEST_TEMPLATE.md` carries the same sections for a teammate opening a pull request in the browser, naming Implementation Notes in a comment rather than pre-filling it, where GitHub pre-fills the body from it and drops every author-only comment. The route and the reason for it live at `.claude/docs/git-workflow.md`, and a PR body is published prose that takes the full conventions at `.claude/docs/writing-style.md`, never the shorter set that governs conversation with the user. The class's LLM policy binds it too, in that the user and their teammates have to be able to explain every line the PR carries, so the body describes what the code does in words either of them would say aloud.
+A PR body takes the structure and the register below and passes the lint described here before it reaches GitHub through `gh pr create --body-file` from a scratch file under `/tmp`. That file is renamed to end in `.junk` once `gh` returns, so the sweep removes it, per `.claude/docs/git-workflow.md` → Clearing Scratch. `.github/PULL_REQUEST_TEMPLATE.md` carries the same sections for a teammate opening a pull request in the browser, naming Implementation Notes in a comment rather than pre-filling it, where GitHub pre-fills the body from it and drops every author-only comment. The route and the reason for it live at `.claude/docs/git-workflow.md`, and a PR body is published prose that takes the full conventions at `.claude/docs/writing-style.md`, never the shorter set that governs conversation with the user. The class's LLM policy binds it too, in that the user and their teammates have to be able to explain every line the PR carries, so the body describes what the code does in words either of them would say aloud.
 
 ## The Template
 
@@ -141,7 +141,7 @@ Section sub-headers at every depth (*`##`, `###`, `####`, `#####`*) use title ca
 
 ## The Lint
 
-Before the draft is presented, `mise run drafts:lint` scans it and prints `clean` with a zero exit on a clean draft, or one `path:line: kind -> snippet` line per finding with a nonzero exit otherwise.
+Before the draft is presented, `mise run drafts:lint` scans it and prints `clean` with a zero exit on a clean draft, or one `path:line: kind (token) -> snippet` line per finding with a nonzero exit otherwise.
 
 | **Check** | **Catches** |
 |---|---|

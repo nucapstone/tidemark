@@ -20,9 +20,9 @@ The gauge at Scarborough and the USGS gauges publish no flags at all.
 
 ## Fetching the Records
 
-`mise run data:gauges` fetches every gauge's record from 2023-03-27, the date of the first pass in the Surface Water and Ocean Topography (*SWOT*) [collection](https://doi.org/10.5067/SWOT-SSH-D) the project reads, through 2026-08-31, asking the ERDDAP for its [Parquet response](https://data.neracoos.org/erddap/tabledap/documentation.html) through [erddapy](https://ioos.github.io/erddapy/). Naming gauges after `--` fetches those alone.
+`mise run data:gauges` fetches every gauge's record from 2023-01-19, the date of the first pass in the Surface Water and Ocean Topography (*SWOT*) [collection](https://doi.org/10.5067/SWOT-SSH-D) the project reads, through 2026-08-31, asking the ERDDAP for its [Parquet response](https://data.neracoos.org/erddap/tabledap/documentation.html) through [erddapy](https://ioos.github.io/erddapy/). Naming gauges after `--` fetches those alone.
 
-- Each gauge and span lands in a directory of its own under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/2023-03-27--2026-08-31/`*), holding the file the server answered with beside a `manifest.json` recording the request, so fetching a second span of a gauge leaves the first in place.
+- Each gauge and span lands in a directory of its own under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/2023-01-19--2026-08-31/`*), holding the file the server answered with beside a `manifest.json` recording the request, so fetching a second span of a gauge leaves the first in place.
 - A rerun asks the ERDDAP which columns each gauge publishes and keeps every directory whose request is unchanged, so only a gauge or a span no earlier fetch finished is downloaded.
 - A span the ERDDAP holds no reading for, such as the months before a gauge joined the network, is kept as an empty table, since the server answers such a query with an error naming it rather than with a file.
 

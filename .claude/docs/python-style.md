@@ -77,13 +77,16 @@ The code is a namespace package under `src/tidemark/`, installed into the enviro
 
 ```
 src/tidemark/
+├── citations/      The studies in docs/references.bib and the footnote each one takes
 ├── cli/            The cyclopts App and one module per subcommand
+├── docs/           The kinds of file docs:render writes and the tables it builds from the repository's declarations
 ├── figures/        The chart theme and the figure builders
 ├── gauges/         Station catalog, gauge records, NOAA reference gauges
 ├── geodesy/        Vertical datums and the transforms between them
 ├── identity/       The palette, declared once for the figures and the site alike
 ├── matchup/        Pass-to-gauge pairing, comparison statistics, the error budget
 ├── pipeline/       The typed config, the Hamilton driver, and the record of each run
+├── repo/           The checks repo:audit runs and the checkout they read
 ├── storage/        The data/ directory per source and the manifest each fetch writes
 └── swot/           SWOT product search, download, pass geometry, pixel selection
 ```
@@ -91,6 +94,8 @@ src/tidemark/
 - **Nothing sits at the package root.** Every module lives inside a subpackage, and a concern that would otherwise land beside them takes a subpackage of its own, the way `storage/` holds the `data/` layout every stage shares
 - **A subpackage is named for its subject.** The modules inside it are named for the role each plays, so the role names recur across subpackages (*`schemas.py`, `loaders.py`*) while the class names inside them do not
 - **`schemas.py` holds the typed records a subpackage reads or writes.** Those are the field declarations, the validators, the properties that derive one value from another, and the `from_*` constructor that fetches one, with anything carrying analysis state living in a module beside it
+- **A class that does the subject's work sits in a module named for its role.** A check, a render target, and the list of what a task writes each live beside `schemas.py` under a name for what they do (*`checks.py` and `workflows.py` in `tidemark.repo`, `targets.py` and `inventory.py` in `tidemark.docs`*), so `schemas.py` keeps the records the others read and report
+- **A file holds one language.** CSS, HTML, JSON, and prose longer than a message a command prints ship as files of their own type beside the module that reads them, reached through `importlib.resources` where the package ships them (*`identity/reports.css`, which `Report.stylesheet` reads*). A script longer than one command likewise lives in a task file under `.mise/tasks/` rather than as a string in `.mise/config.toml`, so each file is read, linted, and diffed in its own language
 - **`frames.py` holds the pandera schema for each table the subpackage writes.** It sits beside `schemas.py` rather than inside it, since a frame schema carries no `from_*` constructor and owns a nested `Config`, and keeping them apart also stops pandera's `Field` and `DataFrame` colliding with Pydantic's and polars's
 - No empty directory, so each subpackage above lands with its first module
 - No `__init__.py`, because Python 3.14 resolves `tidemark` and each subpackage as a namespace package, the one exception being a package that must itself be an object at import time, which is why `cli/__init__.py` exists to hold the `App` the entry point names
@@ -125,6 +130,8 @@ A subpackage's work belongs on its objects, so a module holds class definitions 
 
 - **A record fetches itself.** Where a record describes one service's response, the request that returns it is a `from_*` classmethod on that record (*`CoopsStation.from_identifier`, `HohonuStation.from_station`*), so a caller names a station rather than a URL, and construction from raw input never becomes a free `build_x()` function
 - **A derivation is a property.** Any value read out of a record's own fields is a property on it rather than a helper beside it, covering a key composed from two fields, a subset of a table, and a unit conversion, so no caller works the same derivation out twice
+- **Behavior sits on the record whose data it reads.** A function reading one record's fields becomes a property or a method on it, and a parsed input becomes a record with a `read` or `from_*` constructor. The rule holds for a Python task under `.mise/tasks/` as much as for the package, so a script's `main` or its `__main__` block is left as the entry that builds the record and calls its method (*`Release.next().apply()` in `repo/bump.py`, `Draft.declared().maintain()` in `gha/cut.py`*)
+- **A class holds data.** A class whose only member is one function stays that function, and a base class never exists only to share a helper, so `text()` in `.claude/hooks/protocol.py` stays the function both payload records call and `checking` in `tidemark.pipeline.graph` stays the decorator factory a step applies
 - **Module-level work is the thing to avoid.** A value a module would otherwise compute at import time moves onto a field with a `default_factory` or onto a classmethod, and nothing runs until a caller reads it
 - **A classmethod earns its place as an alternative constructor** and little else, so a run of them on one class is a sign that the work belongs on a different object, the way reading the ERDDAP belongs on the record that describes an ERDDAP dataset rather than on the catalog that stores it
 - **A shared base carries only what genuinely repeats.** Where several records reach their service the same way, the request lives once on a base, and each record either names its own address or inherits one from an intermediate base carrying the address a whole service answers at, naming as well how to read the values out of the response where they do not arrive as plain JSON. A service with its own client library stays outside that base rather than being forced into it
@@ -156,6 +163,12 @@ The judgment calls beyond the casing:
 - A quantity carries its unit in its name where the unit is not the obvious one (*`radius_m`, `window_minutes`*), and a height carries its reference where two are in play (*`height_ellipsoid`, `height_navd88`*), because a bare `height` is the mistake this project exists to catch
 - One-letter names stay in clear math contexts only, where `x` and `y` for axes, `i` for a tight loop index, and `n` for a count are fine
 - **Avoid constants as much as possible.** Most numeric thresholds sit inline at the point of use (*`radius_m=500`*) and most run settings are fields of `PipelineConfig`, read as `config.field`, the surviving case being a cross-module single source whose keys carry meaning a literal would lose (*`PALETTE["toronto"]`, `STATIONS["portland"]`*), where a constant earns its place only once two or more modules read it
+- **A name is distinct across the repository.** A class, a function, and a module-level name each read as one clear word where one reads clearly and as a compound otherwise, and no two modules define the same top-level name, so the drafts lint names its record `Body` because `gha/cut.py` already defines `Draft`, and each audit check takes a `Check` suffix because `tidemark.docs` already defines `Labels` and `Tasks`. A name that a contract outside the module fixes stays as that contract spells it:
+
+   - A CLI subcommand, which cyclopts names from its function
+   - A Hamilton node, whose function name is the node's name
+   - A script's `main`
+   - A hook module's `run`, which `hooks.route` calls by name
 - **An instance never takes `SCREAMING_CASE`**, so `config = PipelineConfig()` rather than `CFG = PipelineConfig()`, and a `miscased-constants` finding on a lowercase module binding is a question about whether the binding should exist at all
 
 ---
@@ -184,17 +197,17 @@ The choice among the record kinds follows what the data is rather than taste, an
 
 | **Kind** | **Reach for It When** | **Example** |
 |---|---|---|
-| A Pydantic `BaseModel` | Untrusted data crosses a boundary and has to be validated, meaning a TOML or YAML read, a settings table, or a payload from a subprocess | `PipelineConfig`, a parsed label registry row |
-| A `TypedDict` | The keys are a wire contract read back from a tool and never constructed by hand, so the external spelling is load-bearing | The record a `gh --json` listing returns |
-| A `NamedTuple` | The value has to stay a tuple for positional unpacking into a library call, while still naming its parts | A bounding box passed to `harmony.BBox` |
-| A frozen `dataclass` | An internal record assembled in code, carrying derived values as properties, taking `kw_only=True` wherever several fields share a type | A finding, a parity pin, a runner's environment |
+| A Pydantic `BaseModel` | Any record the package or a Python task builds, whether untrusted data crosses a boundary (*a TOML or YAML read, a settings table, a payload from a subprocess*) or the record is assembled in code, since a frozen model behaves as a frozen dataclass does and validates its fields as well | `PipelineConfig`, `Registry`, `Finding`, `Theme` |
+| A `TypedDict` | The keys are a wire contract read back from a tool, never constructed by hand, and passed along without any code acting on them, since a row the code acts on becomes a record with that behavior as its methods (*`Entry` in `gha/prune.py`*) | A `gh --json` row passed straight through |
+| A `NamedTuple` | The value has to stay a tuple for positional unpacking into a library call, while still naming its parts | A bounding box passed to `earthaccess.search_data` |
+| A frozen `dataclass` | A field's type validates only under `arbitrary_types_allowed`, the module runs on the standard library alone, or importing Pydantic costs more than the module's own work, and the record takes `kw_only=True` wherever several fields share a type | `Draft` in `gha/cut.py`, which runs on the runner's own `python3`, `Gate` in `gha/summarize.py`, whose only dependency is minijinja, and the hook records |
 | A `StrEnum` or `IntEnum` | The values are a closed set, `StrEnum` with `auto()` where the member's lowercase name is the wire value and `IntEnum` where the source publishes numeric codes | A data source directory, a QARTOD flag |
 
 - A Pydantic model expresses a per-field rule as a constraint or a field validator, and a rule reading more than one field as a model validator running after construction, since a field validator cannot see its siblings
 - A value derived from other fields becomes a computed field rather than a plain property wherever the dump has a reader, because `tidemark.pipeline` hands the config's dump to the Hamilton driver and a computed field travels with it
 - Validation that must report rather than raise runs inside a `try`, through a `TypeAdapter` over the rows alone or through a model's `model_validate` where a model declares the shape the file wraps them in, so a malformed row becomes a finding instead of ending the run
 
-The hook package under `.claude/hooks/` is the one exception to the first row, because Claude Code starts it in a fresh interpreter on every hook event, where importing Pydantic would cost more than the hook's own work. Its records are frozen dataclasses instead, and the two read at a boundary validate by hand what the hooks rely on, with `Request.parsed` rejecting a payload field of the wrong type and `Advice.parsed` rejecting a key `advice.toml` adds or leaves out.
+The hook package under `.claude/hooks/` meets the last of those conditions, because Claude Code starts it in a fresh interpreter on every hook event, where importing Pydantic would cost more than the hook's own work. Its records are therefore frozen dataclasses, and the two read at a boundary validate by hand what the hooks rely on, with `Request.parsed` rejecting a payload field of the wrong type and `Advice.parsed` rejecting a key `advice.toml` adds or leaves out.
 
 
 ### Descriptions Are Written Once
@@ -237,7 +250,7 @@ Every comment and docstring rule lives at `code-comments.md`, and after a change
 | A ternary | Short value selection inside an expression | The branches need re-reading |
 | An f-string | Every formatting need, with the format-spec mini-language (*`:.3f`, `:,`*) | Never a string-manipulation workaround |
 | `pathlib.Path` | Every path | Never `os.path` |
-| A `dataclass` | A record with named fields (*a `Station` with its id, position, and datum offset*), frozen where nothing mutates it | A dict whose keys a reader has to remember |
+| A record | A value with named fields (*a `Station` with its id, position, and datum offset*), of the kind Choosing a Record Kind names, frozen where nothing mutates it | A dict whose keys a reader has to remember |
 | `functools.cached_property` | A record's derived value reads a file or parses a document, and more than one caller reads it | The value is cheap, where a plain property reads better |
 
 ---
@@ -266,22 +279,20 @@ Verify every call named below against the installed version rather than from mem
 
 | **Library** | **Reads** | **Conventions** |
 |---|---|---|
-| xarray | *A SWOT granule, a NetCDF file `xr.open_dataset` reads lazily* | Select the variables and dimension slices needed before pulling values into memory, keep the coordinate variables the product ships (*latitude, longitude, time*) beside any height extracted, carry the product's quality flags through the selection, open a grouped product with `group=`, and keep a height variable's product name until the geodesy stage renames it for the reference it moves it onto |
+| xarray | *A SWOT granule, a NetCDF file `xr.open_dataset` reads lazily through the `h5netcdf` engine* | Select the variables and dimension slices needed before pulling values into memory, keep the coordinate variables the product ships (*latitude, longitude, time*) beside any height extracted, carry the product's quality flags through the selection, open a grouped product with `group=`, and keep a height variable's product name until the geodesy stage renames it for the reference it moves it onto. A file that has to decode to exactly the values the product stored is opened with `mask_and_scale=False` and `decode_times=False`, so each value stays the whole number the product wrote beside the scale and the fill value that decode it. A read needing a few of the many variables a file holds goes through `h5netcdf.File` and `xarray.decode_cf`, because `open_dataset` prepares every variable the file holds before reading any, and work calling into HDF5 on many files at once runs on a pool of processes rather than threads, because h5py holds one lock for the whole of a Python process while it runs |
 | polars | *A gauge record, a time series in meters above a datum* | Hold it in a `pl.DataFrame` carrying a UTC `Datetime` column beside the height, with a loader under `gauges/` returning one shape whatever layout it read, and the station id, the datum, and the sampling interval on a `Station` record beside the frame rather than attached to it, since polars carries no frame-level metadata |
 | pyproj | *A height above the ellipsoid against a height above NAVD88* | `pyproj.Transformer.from_crs` with `always_xy=True` carries a point between compound coordinate reference systems when the geoid grid is installed, with the EPSG codes on both sides and the geoid model in a `#` comment, and the geodesy stage is the one place a reference changes |
-| earthaccess | *The granule listing and the Earthdata login* | `earthaccess.login()` reads `~/.netrc` and prompts otherwise, and `earthaccess.search_data` takes a product short name, a bounding box, and a temporal range and returns the listing the download reads, whereas the files themselves come through `harmony-py` so that only the pixels inside the bounding box reach disk |
-| harmony-py | *A SWOT pass cut to the box and the variable list by PO.DAAC's L2 Cloud Subsetter* | `harmony.Client` under the same Earthdata login takes a `harmony.Request` built from a `Collection`, a `BBox` as `spatial`, a `temporal` mapping, a `variables` list, and the granule names from the listing, and `submit`, `wait_for_processing`, and `download_all` write one NetCDF per pass into `data/swot/`, with the manifest recording the request |
+| earthaccess | *The granule listing, the files it names, and the Earthdata login* | `earthaccess.login()` reads the environment, then `~/.netrc`, and prompts otherwise, `earthaccess.search_data` takes a collection's short name and version, a granule name pattern, and a bounding box and returns the listing, and `earthaccess.download` takes the addresses that listing names and writes each file under a temporary name before renaming it, on as many threads as it is given and trying each file up to three times |
 | erddapy | *Gauge records from the NERACOOS ERDDAP* | `erddapy.ERDDAP` takes the server and a protocol, then a dataset id, a variable list, and constraints, and with `parquet` as the response the server returns a typed Parquet file the loader caches as it arrived and reads back with `pl.read_parquet`, since erddapy itself offers `.to_pandas()` and `.to_xarray()` and no polars reader |
 | searvey | *The CO-OPS reference series* | `searvey.fetch_coops_station` takes a station id, a start and an end, a `product`, a `datum`, and units, splits a longer span across the Data API's one-month cap itself, and returns a pandas frame the reference loader converts with `pl.from_pandas` before caching |
 | utide | *A gauge series with gaps, fitted as a sum of tidal constituents* | `utide.solve` takes the UTC times, the heights, and the station's latitude, with `method="robust"` and the default `constit="auto"`, and returns a coefficient `Bunch` that `utide.reconstruct` evaluates at any set of instants, such as the pass instants |
-| cf_xarray | *The flag meanings a SWOT variable carries* | `da.cf == "good"` compares a flag variable against its `flag_meanings` by name, so the samples table stores the name rather than the integer |
-| pandera | *The columns, units, and ranges the next node requires of a frame* | A `pandera.polars.DataFrameModel` per derived frame, the class-based form, each column a plain annotated attribute with its unit and reference in the field description, its ranges declared through the check decorators, its strictness and coercion on the inner `Config`, and the columns every frame shares on a base model the per-stage models subclass. Checked at the node through `tidemark.pipeline.checks.checking`, which stands in for the schema so Hamilton's own `inplace` flag never reaches pandera's polars backend. The backend synthesizes no data, so a property test draws its own tables rather than reading a schema `strategy()` |
+| pandera | *The columns, units, and ranges the next node requires of a frame* | A `pandera.polars.DataFrameModel` per derived frame, the class-based form, each column a plain annotated attribute with its unit and reference in the field description, its ranges declared through the check decorators, its strictness and coercion on the inner `Config`, and the columns every frame shares on a base model the per-stage models subclass. Checked at the node through `tidemark.pipeline.graph.checking`, which hands Hamilton the schema through `Unflagged`, a stand-in that drops Hamilton's own `inplace` flag before it reaches pandera's polars backend. The backend synthesizes no data, so a property test draws its own tables rather than reading a schema `strategy()` |
 
 Access calls live inside the fetch tasks and the loaders, never inside an analysis function, so a stage reads from `data/` and a reader sees every download in the task tree.
 
 ### Conventions Every Stage Keeps
 
-- A bounding box is a `(west, south, east, north)` tuple in decimal degrees, the order `earthaccess` and `harmony.BBox` both take, and a position is `(longitude, latitude)` wherever a pair is passed, matching `always_xy=True`
+- A bounding box is a `(west, south, east, north)` tuple in decimal degrees, the order `earthaccess` takes, and a position is `(longitude, latitude)` wherever a pair is passed, matching `always_xy=True`
 - Every height is in meters, every distance in meters, and every time in UTC, with the unit in the variable name wherever the surrounding code carries a second unit
 - A file read from `data/` is read once per stage and the frame passed along, rather than re-read by each function that needs a column
 

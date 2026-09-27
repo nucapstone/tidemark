@@ -1,55 +1,45 @@
 """
-Holds the typed record of the project's palette beside the one palette it
-declares, which `Palette.shipped()` returns, together with the `Roles` every
-surface reads it through. A figure reads that palette directly, and the task
-behind `docs:render` writes it out as the file the site under `docs/` reads
-and as the stylesheet both coverage reports take, so a color and the role it
-plays are each declared once and no surface keeps a copy of its own.
+Holds the project's palette, which `Palette.shipped()` declares, the
+`Roles` every surface reads it through, and the `Report` holding what the
+two coverage reports draw beyond those roles. A figure reads the palette
+directly, and `docs:render` writes it out for the site. The same task writes
+the stylesheet both coverage reports take, which opens on a declaration of
+each role and face the rules in `reports.css` read, so each color and the
+role it plays are declared once.
 """
 
-from pydantic import BaseModel, Field, StringConstraints, computed_field, model_validator
-from typing   import Annotated, Literal, Self
+from abc                 import abstractmethod
+from importlib.resources import read_text
+from pydantic            import BaseModel, Field, StringConstraints, computed_field, model_validator
+from re     import findall
+from typing import Annotated, Literal, Self
 
 type Hex = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
 
 
-class Mix(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+class Role(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One color laid over whatever sits beneath it at a share of its strength
-    each scheme sets, which is how a rule reads the same on any ground.
-    """
-
-    color: str
-    """
-    The color laid over the ground, named as `Palette.colors` names it.
+    The value one CSS custom property, such as `--tm-rule`, holds under each
+    color scheme.
     """
 
-    dark: int = Field(gt=0, lt=100)
-    """
-    The percentage of the color that shows on the dark ground.
-    """
+    @abstractmethod
+    def shades(self, colors: dict[str, str]) -> tuple[str, str]:
+        """
+        Reads the value the role takes under each scheme out of `colors`.
 
-    light: int = Field(gt=0, lt=100)
-    """
-    The percentage of the color that shows on the light ground.
-    """
+        Returns:
+            The light scheme's value, then the dark scheme's.
+        """
 
-
-class Pair(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    The color one role takes under each scheme, each named as
-    `Palette.colors` names it.
-    """
-
-    dark: str
-    """
-    The color the role takes on the dark ground.
-    """
-
-    light: str
-    """
-    The color the role takes on the light ground.
-    """
+    def switched(self, colors: dict[str, str]) -> str:
+        """
+        Writes the role as its custom property holds it, one value where
+        both schemes agree and a `light-dark()` naming the light scheme's
+        value first where they differ.
+        """
+        light, dark = self.shades(colors)
+        return light if light == dark else f"light-dark({light}, {dark})"
 
 
 class Step(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -74,6 +64,163 @@ class Step(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     The percentage of the mix that the end color takes in the oklch color
     space, so a larger share moves the color further toward black or white.
     """
+
+
+class Mix(Role):
+    """
+    One color laid over whatever sits beneath it at a share of its strength
+    each scheme sets, which is how a rule reads the same on any ground.
+    """
+
+    color: str
+    """
+    The color laid over the ground, named as `Palette.colors` names it.
+    """
+
+    dark: int = Field(gt=0, lt=100)
+    """
+    The percentage of the color that shows on the dark ground.
+    """
+
+    light: int = Field(gt=0, lt=100)
+    """
+    The percentage of the color that shows on the light ground.
+    """
+
+    def shades(self, colors: dict[str, str]) -> tuple[str, str]:
+        """
+        Writes the color as a `color-mix()` with `transparent` at each
+        scheme's share, so whatever sits beneath shows through the rest.
+
+        Returns:
+            The light scheme's mix, then the dark scheme's.
+        """
+        return tuple(
+            f"color-mix(in srgb, {colors[self.color]} {share}%, transparent)"
+            for share in (self.light, self.dark)
+        )
+
+
+class Pair(Role):
+    """
+    The color one role takes under each scheme, each named as
+    `Palette.colors` names it.
+    """
+
+    dark: str
+    """
+    The color the role takes on the dark ground.
+    """
+
+    light: str
+    """
+    The color the role takes on the light ground.
+    """
+
+    def shades(self, colors: dict[str, str]) -> tuple[str, str]:
+        """
+        Looks up the color each scheme names.
+
+        Returns:
+            The light scheme's color, then the dark scheme's.
+        """
+        return colors[self.light], colors[self.dark]
+
+
+class Report(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    What a coverage report draws beyond the roles every surface shares,
+    written out as the stylesheet both reports take.
+    """
+
+    faces: dict[str, str]
+    """
+    The type stack each report sets its prose and its code in, under the
+    name its custom property takes.
+    """
+
+    mixes: dict[str, Mix]
+    """
+    The wash each level of coverage lays over a marked line, the wash a
+    skipped or excluded line takes, and the fill on a missed statement.
+    """
+
+    pairs: dict[str, Pair]
+    """
+    The color each level of coverage is marked in, the ink on a solid mark,
+    and the color of a string in the report's code.
+    """
+
+    palette: Palette = Field(default_factory=lambda: Palette.shipped())
+    """
+    The palette every role the report draws takes its colors from.
+    """
+
+    @property
+    def roles(self) -> dict[str, Role]:
+        """
+        Gathers every role the report can draw under each role's name,
+        meaning the `Roles` every surface shares and the colors only this
+        report draws.
+        """
+        shared = self.palette.roles
+        return shared.pairs | self.pairs | self.mixes | {"rule": shared.rule}
+
+    @property
+    def stylesheet(self) -> str:
+        """
+        Writes out the stylesheet both coverage reports take, a `:root`
+        block declaring each entry of `roles` and `faces` that the rules in
+        `reports.css` read, followed by those rules.
+        """
+        rules   = read_text("tidemark.identity", "reports.css")
+        read    = set(findall(r"var\(--tm-([a-z-]+)\)", rules))
+        written = {
+            name: role.switched(self.palette.colors) for name, role in self.roles.items()
+        }
+        declared = {
+            name: value for name, value in (written | self.faces).items() if name in read
+        }
+        width = max(map(len, declared))
+        return (
+            ":root {\n  color-scheme: light dark;\n\n"
+            + "".join(
+                f"  --tm-{name:<{width}} : {value};\n"
+                for name, value in sorted(declared.items())
+            )
+            + "}\n\n"
+            + rules
+        )
+
+    @classmethod
+    def shipped(cls) -> Self:
+        """
+        Builds the report both coverage reports take, marking a covered line
+        in celadon, a partial one in eureka, and a missed one in apricot,
+        the colors the palette gives success, a warning, and a critical
+        state.
+        """
+        levels = {"covered": "celadon", "missed": "apricot", "partial": "eureka"}
+        return cls(
+            faces = {
+                "mono" : "SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+                "sans" : (
+                    '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, '
+                    '"Helvetica Neue", sans-serif'
+                )
+            },
+            mixes = {
+                f"{level}-wash": Mix(color=hue, dark=15, light=25)
+                for level, hue in levels.items()
+            } | {
+                "missed-fill" : Mix(color="apricot", dark=50, light=50),
+                "skipped"     : Mix(color="muted", dark=20, light=30)
+            },
+            pairs = {level: Pair(dark=hue, light=hue) for level, hue in levels.items()} | {
+                "on-mark" : Pair(dark="dark", light="dark"),
+                "string"  : Pair(dark="chambray", light="toronto-deep")
+            }
+        )
 
 
 class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -206,8 +353,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def colors(self) -> dict[str, str]:
         """
-        Returns every color by name, a ramp step under its color's name
-        joined to its own by a hyphen, as in `toronto-deep`. The dump
+        Gathers every color under its name, a ramp step under its color's
+        name joined to its own by a hyphen, as in `toronto-deep`. The dump
         carries it, so the site reads this one naming of a step rather than
         working the same rule out again in TypeScript.
         """
@@ -277,7 +424,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @classmethod
     def shipped(cls) -> Self:
         """
-        Returns the project's palette, the one place a color is written
+        Declares the project's palette, the one place a color is written
         down. Each ramp step carries its color beside the mix that produces
         it, and the site's suite holds the two together.
         """
