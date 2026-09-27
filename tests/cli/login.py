@@ -11,6 +11,7 @@ from earthaccess            import Auth
 from earthaccess.auth       import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from earthaccess.system     import PROD
+from importlib              import import_module
 from jwt           import encode
 from logging       import getLogger
 from os            import environ
@@ -141,22 +142,28 @@ def typed() -> Iterator[MagicMock]:
         yield ask
 
 
-def test_a_login_leaves_another_machine_alone(
-    machine  : Callable[[], dict[str, str]],
-    prompted : MagicMock
+def test_a_command_at_a_terminal_opens_the_login_prompt_where_none_is_saved(
+    authenticate : MagicMock,
+    monkeypatch  : MonkeyPatch
 ):
     """
-    Asserts that writing the `urs.earthdata.nasa.gov` entry keeps the login
-    and password another machine holds in the same file, since `~/.netrc` is
-    a file a reader shares with every other service they log in to.
+    Asserts that `Strategy.obtained`, finding no login saved at a terminal,
+    runs the prompt `tidemark login` opens and goes on once it logs in,
+    whereas a prompt ending on a login Earthdata rejects stops the command.
     """
-    assert invoke("login").code == 0
+    authenticate.side_effect = unavailable()
+    module = import_module("tidemark.cli.login")
+    monkeypatch.setattr(module, "stdin", SimpleNamespace(isatty=lambda: True))
 
-    kept = machine()
+    monkeypatch.setattr(
+        module,
+        "login",
+        lambda: "Logged in to NASA Earthdata as someone"
+    )
+    assert Strategy.obtained() is None
 
-    assert kept["login"]    == "someone"
-    assert kept["password"] == "elsewhere"
-    assert netrc_path().stat().st_mode & 0o777 == 0o600
+    monkeypatch.setattr(module, "login", lambda: 1)
+    assert Strategy.obtained() == 1
 
 
 def unavailable() -> LoginStrategyUnavailable:
@@ -240,25 +247,14 @@ def test_login_check_names_the_source_of_an_available_login(
     assert result.unwrapped == line.format(day=f"{upcoming(days):%Y-%m-%d}")
 
 
-def test_a_malformed_netrc_ends_the_login_before_the_prompt(
-    authenticate : MagicMock,
-    typed        : MagicMock
-):
+def test_a_command_goes_on_once_a_source_supplies_a_login(authenticate: MagicMock):
     """
-    Asserts that a `~/.netrc` the standard library cannot read ends the
-    run naming the file and the line it broke on, rather than asking for a
-    password the command could not save afterwards.
+    Asserts that `Strategy.obtained` returns nothing, and prompts for
+    nothing, once a source already supplies a login.
     """
-    netrc_path().write_text("machine\n", encoding="utf-8")
+    authenticate.return_value = account(username="someone")
 
-    authenticate.side_effect = unavailable()
-    result = invoke("login")
-
-    assert result.code == 1
-    typed.assert_not_called()
-    assert "does not parse at line 2, so correct or remove that file." in (
-        result.reported
-    )
+    assert Strategy.obtained() is None
 
 
 @mark.parametrize(
@@ -294,6 +290,84 @@ def test_login_check_reports_a_rejected_login(
     assert result.reported.startswith(line)
 
 
+def test_a_command_stops_on_a_saved_login_earthdata_rejects(
+    authenticate : MagicMock,
+    capsys       : CaptureFixture
+):
+    """
+    Asserts that `Strategy.obtained` exits 1 naming what Earthdata answered
+    where the saved login is rejected.
+    """
+    authenticate.side_effect = rejection()
+
+    assert Strategy.obtained() == 1
+    assert (
+        "NASA Earthdata rejected the saved login (rejected), so nothing was downloaded."
+        in " ".join(capsys.readouterr().err.split())
+    )
+
+
+def test_a_command_stops_without_a_login_where_no_terminal_can_answer(
+    authenticate : MagicMock,
+    capsys       : CaptureFixture,
+    monkeypatch  : MonkeyPatch
+):
+    """
+    Asserts that `Strategy.obtained` exits 1 naming the missing login where
+    no source supplies one and no terminal is attached to type one at.
+    """
+    authenticate.side_effect = unavailable()
+    monkeypatch.setattr(
+        import_module("tidemark.cli.login"),
+        "stdin",
+        SimpleNamespace(isatty=lambda: False)
+    )
+
+    assert Strategy.obtained() == 1
+    assert "No NASA Earthdata login is saved, so nothing was downloaded." in " ".join(
+        capsys.readouterr().err.split()
+    )
+
+
+def test_a_login_leaves_another_machine_alone(
+    machine  : Callable[[], dict[str, str]],
+    prompted : MagicMock
+):
+    """
+    Asserts that writing the `urs.earthdata.nasa.gov` entry keeps the login
+    and password another machine holds in the same file, since `~/.netrc` is
+    a file a reader shares with every other service they log in to.
+    """
+    assert invoke("login").code == 0
+
+    kept = machine()
+
+    assert kept["login"]    == "someone"
+    assert kept["password"] == "elsewhere"
+    assert netrc_path().stat().st_mode & 0o777 == 0o600
+
+
+def test_a_malformed_netrc_ends_the_login_before_the_prompt(
+    authenticate : MagicMock,
+    typed        : MagicMock
+):
+    """
+    Asserts that a `~/.netrc` the standard library cannot read ends the
+    run naming the file and the line it broke on, rather than asking for a
+    password the command could not save afterwards.
+    """
+    netrc_path().write_text("machine\n", encoding="utf-8")
+
+    authenticate.side_effect = unavailable()
+    result = invoke("login")
+
+    assert result.code == 1
+    typed.assert_not_called()
+    assert "does not parse at line 2, so correct or remove that file." in (
+        result.reported
+    )
+
+
 def test_a_password_the_file_cannot_carry_leaves_it_as_it_was(
     authenticate : MagicMock,
     machine      : Callable[[], dict[str, str]]
@@ -323,73 +397,6 @@ def test_a_password_the_file_cannot_carry_leaves_no_file_behind(
     with raises(Unsaved):
         Credential(password="two words", username="jybbs").accepted()
 
-    assert not netrc_path().exists()
-
-
-def test_a_read_back_earthdata_rejects_leaves_the_file_as_it_was(
-    authenticate : MagicMock,
-    reads        : MagicMock
-):
-    """
-    Asserts that a credential Earthdata accepts at the check and then turns
-    down on the read-back raises `Unsaved` and restores the file, which is
-    the arm of the guard a missing `~/.netrc` entry does not reach.
-    """
-    netrc_path().touch()
-
-    with Netrc(netrc_path()) as entry:
-        entry["github.com"] = {"login": "someone", "password": "elsewhere"}
-
-    reads.return_value.login.side_effect = rejection()
-
-    with raises(Unsaved):
-        Credential(password="secret", username="jybbs").accepted()
-
-    assert Netrc(netrc_path())["github.com"]["password"] == "elsewhere"
-
-
-def test_a_rejected_credential_leaves_no_password_behind(authenticate: MagicMock):
-    """
-    Asserts that the environment is put back even where Earthdata rejects
-    the credential, so a password never outlives the check that a later
-    process could read it from.
-    """
-    authenticate.side_effect = rejection()
-
-    with raises(LoginAttemptFailure):
-        Credential(password="secret", username="jybbs").check()
-
-    assert "EARTHDATA_PASSWORD" not in environ
-    assert "EARTHDATA_USERNAME" not in environ
-
-
-def test_a_rejected_credential_never_reaches_the_file(authenticate: MagicMock):
-    """
-    Asserts that a credential Earthdata rejects leaves no
-    `urs.earthdata.nasa.gov` entry behind, since `accepted` checks the
-    credential before it writes anything.
-    """
-    authenticate.side_effect = rejection()
-
-    with raises(LoginAttemptFailure):
-        Credential(password="secret", username="jybbs").accepted()
-
-    assert not netrc_path().exists()
-
-
-def test_login_check_never_prompts_or_writes_netrc(authenticate: MagicMock):
-    """
-    Asserts that `tidemark login --check` reads the environment and the
-    `~/.netrc` strategies alone, never the interactive one that prompts, and
-    passes no `persist`, so it leaves the `~/.netrc` entry as it found it.
-    """
-    authenticate.side_effect = unavailable()
-    invoke("login", "--check")
-
-    assert authenticate.call_args_list == [
-        call(strategy="environment"),
-        call(strategy="netrc")
-    ]
     assert not netrc_path().exists()
 
 
@@ -435,20 +442,26 @@ def test_login_names_the_account_or_the_token_expiry(
     assert result.unwrapped == line.format(day=f"{upcoming(days):%Y-%m-%d}")
 
 
-def test_login_check_reports_no_available_login(authenticate: MagicMock):
+def test_a_read_back_earthdata_rejects_leaves_the_file_as_it_was(
+    authenticate : MagicMock,
+    reads        : MagicMock
+):
     """
-    Asserts that `tidemark login --check` exits 1 naming every source it
-    read and the task that saves a login when none of them is set.
+    Asserts that a credential Earthdata accepts at the check and then turns
+    down on the read-back raises `Unsaved` and restores the file, which is
+    the arm of the guard a missing `~/.netrc` entry does not reach.
     """
-    authenticate.side_effect = unavailable()
-    result = invoke("login", "--check")
+    netrc_path().touch()
 
-    assert result.code == 1
-    assert result.reported.startswith(
-        "No NASA Earthdata login is set in EARTHDATA_TOKEN, in the "
-        "EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair, or in the "
-        "urs.earthdata.nasa.gov entry in ~/.netrc."
-    )
+    with Netrc(netrc_path()) as entry:
+        entry["github.com"] = {"login": "someone", "password": "elsewhere"}
+
+    reads.return_value.login.side_effect = rejection()
+
+    with raises(Unsaved):
+        Credential(password="secret", username="jybbs").accepted()
+
+    assert Netrc(netrc_path())["github.com"]["password"] == "elsewhere"
 
 
 @mark.parametrize("flags", [(), ("--check",)], ids=["login", "check"])
@@ -476,6 +489,97 @@ def test_login_refuses_an_unusable_token(
 
     assert result.code == 1
     assert result.reported.startswith("The token in EARTHDATA_TOKEN is unusable")
+
+
+def test_a_rejected_credential_leaves_no_password_behind(authenticate: MagicMock):
+    """
+    Asserts that the environment is put back even where Earthdata rejects
+    the credential, so a password never outlives the check that a later
+    process could read it from.
+    """
+    authenticate.side_effect = rejection()
+
+    with raises(LoginAttemptFailure):
+        Credential(password="secret", username="jybbs").check()
+
+    assert "EARTHDATA_PASSWORD" not in environ
+    assert "EARTHDATA_USERNAME" not in environ
+
+
+def test_a_rejected_credential_never_reaches_the_file(authenticate: MagicMock):
+    """
+    Asserts that a credential Earthdata rejects leaves no
+    `urs.earthdata.nasa.gov` entry behind, since `accepted` checks the
+    credential before it writes anything.
+    """
+    authenticate.side_effect = rejection()
+
+    with raises(LoginAttemptFailure):
+        Credential(password="secret", username="jybbs").accepted()
+
+    assert not netrc_path().exists()
+
+
+@mark.parametrize(
+    "days, closing",
+    [
+        (60, "in 60 days"),
+        (8,  "in 8 days"),
+        (7,  "in 7 days, so do something about it"),
+        (1,  "in 1 day, so do something about it"),
+        (0,  "in 0 days, so do something about it")
+    ],
+    ids = ["fresh", "outside", "inside", "last", "today"]
+)
+def test_the_expiry_phrase_names_the_day_and_what_is_left(closing: str, days: int):
+    """
+    Asserts that the phrase names the day a token stops working beside the
+    whole days left, reads one day as a day rather than as days, and closes
+    on the task that saves a new login once a week or less remains.
+
+    Poses the day it measures against rather than reading the clock, so a
+    run straddling UTC midnight reads the same as any other.
+    """
+    anchor = date(2026, 9, 20)
+    ending = anchor + timedelta(days=days)
+
+    assert Expiry(
+        day     = ending,
+        renewal = "so do something about it",
+        today   = anchor
+    ).stated == f"expires on {ending:%Y-%m-%d}, {closing}"
+
+
+def test_login_check_never_prompts_or_writes_netrc(authenticate: MagicMock):
+    """
+    Asserts that `tidemark login --check` reads the environment and the
+    `~/.netrc` strategies alone, never the interactive one that prompts, and
+    passes no `persist`, so it leaves the `~/.netrc` entry as it found it.
+    """
+    authenticate.side_effect = unavailable()
+    invoke("login", "--check")
+
+    assert authenticate.call_args_list == [
+        call(strategy="environment"),
+        call(strategy="netrc")
+    ]
+    assert not netrc_path().exists()
+
+
+def test_login_check_reports_no_available_login(authenticate: MagicMock):
+    """
+    Asserts that `tidemark login --check` exits 1 naming every source it
+    read and the task that saves a login when none of them is set.
+    """
+    authenticate.side_effect = unavailable()
+    result = invoke("login", "--check")
+
+    assert result.code == 1
+    assert result.reported.startswith(
+        "No NASA Earthdata login is set in EARTHDATA_TOKEN, in the "
+        "EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair, or in the "
+        "urs.earthdata.nasa.gov entry in ~/.netrc."
+    )
 
 
 def test_login_ends_on_a_rejected_variable_pair(
@@ -513,34 +617,15 @@ def test_login_keeps_a_bracketed_answer_in_the_line_it_reports(authenticate: Mag
     assert "([bold] 401 Unauthorized)" in result.reported
 
 
-@mark.parametrize(
-    "days, closing",
-    [
-        (60, "in 60 days"),
-        (8,  "in 8 days"),
-        (7,  "in 7 days, so do something about it"),
-        (1,  "in 1 day, so do something about it"),
-        (0,  "in 0 days, so do something about it")
-    ],
-    ids = ["fresh", "outside", "inside", "last", "today"]
-)
-def test_the_expiry_phrase_names_the_day_and_what_is_left(closing: str, days: int):
+@mark.parametrize("entry", ["", "   "], ids=["empty", "spaces"])
+def test_the_prompt_refuses_an_entry_holding_only_whitespace(entry: str):
     """
-    Asserts that the phrase names the day a token stops working beside the
-    whole days left, reads one day as a day rather than as days, and closes
-    on the task that saves a new login once a week or less remains.
-
-    Poses the day it measures against rather than reading the clock, so a
-    run straddling UTC midnight reads the same as any other.
+    Asserts that the prompt raises the response `PromptBase.__call__`
+    catches to ask again, rather than accepting a field Earthdata would
+    reject.
     """
-    anchor = date(2026, 9, 20)
-    ending = anchor + timedelta(days=days)
-
-    assert Expiry(
-        day     = ending,
-        renewal = "so do something about it",
-        today   = anchor
-    ).stated == f"expires on {ending:%Y-%m-%d}, {closing}"
+    with raises(InvalidResponse):
+        Entered("Username").process_response(entry)
 
 
 def test_login_keeps_the_library_log_off_standard_error(
@@ -621,17 +706,6 @@ def test_login_names_what_a_token_running_short_needs(authenticate: MagicMock):
     )
 
 
-@mark.parametrize("entry", ["", "   "], ids=["empty", "spaces"])
-def test_the_prompt_refuses_an_entry_holding_only_whitespace(entry: str):
-    """
-    Asserts that the prompt raises the response `PromptBase.__call__`
-    catches to ask again, rather than accepting a field Earthdata would
-    reject.
-    """
-    with raises(InvalidResponse):
-        Entered("Username").process_response(entry)
-
-
 def test_login_prompts_after_a_rejected_netrc_entry(
     prompted : MagicMock,
     typed    : MagicMock
@@ -702,6 +776,34 @@ def test_login_reports_a_password_the_entry_cannot_carry(authenticate: MagicMock
     assert "so set EARTHDATA_TOKEN to a token instead" in result.reported
 
 
+@mark.parametrize(
+    "held, offered",
+    [
+        ({}, ""),
+        ({"github.com": {"login": "someone", "password": "elsewhere"}}, ""),
+        ({PROD.edl_hostname: {"login": "jybbs", "password": "secret"}}, "jybbs")
+    ],
+    ids = ["absent", "other-machine", "held"]
+)
+def test_the_prompt_offers_the_username_the_entry_already_holds(
+    held    : dict[str, dict[str, str]],
+    offered : str
+):
+    """
+    Asserts that the credential reads back the username the
+    `urs.earthdata.nasa.gov` entry holds, which the prompt offers as its
+    default, and reports an empty string where no file, and where no entry
+    of its own, is there to read.
+    """
+    if held:
+        netrc_path().touch()
+
+        with Netrc(netrc_path()) as entry:
+            entry.update(held)
+
+    assert Credential.remembered() == offered
+
+
 def test_login_reports_a_typed_credential_earthdata_rejects(
     authenticate : MagicMock,
     typed        : MagicMock
@@ -724,6 +826,31 @@ def test_login_reports_a_typed_credential_earthdata_rejects(
         "NASA Earthdata rejected the login typed at the prompt (rejected), so "
         "nothing was written."
     )
+
+
+@mark.parametrize(
+    "token",
+    [
+        unsigned({"exp": 4102444800000}),
+        unsigned({"exp": 10**18}),
+        unsigned({"exp": 2**63}),
+        unsigned({"exp": float("inf")}),
+        unsigned({"exp": [1]})
+    ],
+    ids = ["milliseconds", "unreadable", "overflowing", "infinite", "wrong-type"]
+)
+def test_login_says_why_a_token_expiry_cannot_be_read(
+    authenticate : MagicMock,
+    token        : str
+):
+    """
+    Asserts that a token whose `exp` claim no date can be read from reports
+    that reason, whether the claim overflows the range a date covers or
+    carries a value that is not a time at all.
+    """
+    authenticate.return_value = account(token=token)
+
+    assert "carries no time a date can be read from" in invoke("login").reported
 
 
 def test_login_saves_a_prompted_login(prompted: MagicMock, reads: MagicMock):
@@ -805,34 +932,6 @@ def test_the_library_reads_back_the_entry_the_command_wrote(authenticate: MagicM
     assert read.password == "secret"
 
 
-@mark.parametrize(
-    "held, offered",
-    [
-        ({}, ""),
-        ({"github.com": {"login": "someone", "password": "elsewhere"}}, ""),
-        ({PROD.edl_hostname: {"login": "jybbs", "password": "secret"}}, "jybbs")
-    ],
-    ids = ["absent", "other-machine", "held"]
-)
-def test_the_prompt_offers_the_username_the_entry_already_holds(
-    held    : dict[str, dict[str, str]],
-    offered : str
-):
-    """
-    Asserts that the credential reads back the username the
-    `urs.earthdata.nasa.gov` entry holds, which the prompt offers as its
-    default, and reports an empty string where no file, and where no entry
-    of its own, is there to read.
-    """
-    if held:
-        netrc_path().touch()
-
-        with Netrc(netrc_path()) as entry:
-            entry.update(held)
-
-    assert Credential.remembered() == offered
-
-
 def test_the_prompt_keeps_an_entry_typed_with_spaces_around_it():
     """
     Asserts that the prompt returns what was typed without the whitespace
@@ -840,100 +939,6 @@ def test_the_prompt_keeps_an_entry_typed_with_spaces_around_it():
     Earthdata as the account name.
     """
     assert Entered("Username").process_response("  jybbs  ") == "jybbs"
-
-
-@mark.parametrize(
-    "token",
-    [
-        unsigned({"exp": 4102444800000}),
-        unsigned({"exp": 10**18}),
-        unsigned({"exp": 2**63}),
-        unsigned({"exp": float("inf")}),
-        unsigned({"exp": [1]})
-    ],
-    ids = ["milliseconds", "unreadable", "overflowing", "infinite", "wrong-type"]
-)
-def test_login_says_why_a_token_expiry_cannot_be_read(
-    authenticate : MagicMock,
-    token        : str
-):
-    """
-    Asserts that a token whose `exp` claim no date can be read from reports
-    that reason, whether the claim overflows the range a date covers or
-    carries a value that is not a time at all.
-    """
-    authenticate.return_value = account(token=token)
-
-    assert "carries no time a date can be read from" in invoke("login").reported
-
-
-def test_the_prompt_keeps_the_password_off_the_screen(
-    prompted : MagicMock,
-    typed    : MagicMock
-):
-    """
-    Asserts that the prompt reads the username with no password flag and
-    the password with `password=True`, and that a first login offers rich's
-    no-default sentinel rather than a username it does not have.
-    """
-    assert invoke("login").code == 0
-
-    username, password = typed.call_args_list
-
-    assert username.args               == ("Username",)
-    assert username.kwargs["default"]  is ...
-    assert "password" not in username.kwargs
-    assert password.args               == ("Password",)
-    assert password.kwargs["password"] is True
-
-
-def test_the_prompt_offers_the_remembered_username_as_its_default(
-    prompted : MagicMock,
-    typed    : MagicMock
-):
-    """
-    Asserts that a `urs.earthdata.nasa.gov` entry already naming an account
-    reaches the prompt as its default, so someone whose password alone has
-    changed fills in one field rather than two.
-    """
-    netrc_path().touch()
-
-    with Netrc(netrc_path()) as entry:
-        entry[PROD.edl_hostname] = {"login": "jybbs", "password": "stale"}
-
-    assert invoke("login").code == 0
-
-    assert typed.call_args_list[0].kwargs["default"] == "jybbs"
-
-
-def test_the_prompt_opens_on_where_to_register(prompted: MagicMock):
-    """
-    Asserts that the prompt opens on the page a free account is registered
-    on, above the two fields it then asks for.
-    """
-    result = invoke("login")
-
-    assert result.code == 0
-    assert "registering a free account at https://urs.earthdata.nasa.gov" in (
-        result.unwrapped
-    )
-
-
-def test_the_sources_are_read_in_order_until_one_supplies_a_login(
-    authenticate: MagicMock
-):
-    """
-    Asserts that `Strategy.supplied` tries the variable pair before
-    `~/.netrc` and returns the login the first source holding one supplies.
-    """
-    supplied                 = account(username="someone")
-    authenticate.side_effect = [unavailable(), supplied]
-
-    assert Strategy.supplied() is supplied
-    assert authenticate.call_args_list == [
-        call(strategy=Strategy.ENVIRONMENT),
-        call(strategy=Strategy.NETRC)
-    ]
 
 
 @mark.parametrize(
@@ -1019,6 +1024,75 @@ def test_the_login_contract_names_what_the_command_reads(
     attribute is present and never what it holds.
     """
     assert isinstance(carried, Login) is satisfies
+
+
+def test_the_prompt_keeps_the_password_off_the_screen(
+    prompted : MagicMock,
+    typed    : MagicMock
+):
+    """
+    Asserts that the prompt reads the username with no password flag and
+    the password with `password=True`, and that a first login offers rich's
+    no-default sentinel rather than a username it does not have.
+    """
+    assert invoke("login").code == 0
+
+    username, password = typed.call_args_list
+
+    assert username.args               == ("Username",)
+    assert username.kwargs["default"]  is ...
+    assert "password" not in username.kwargs
+    assert password.args               == ("Password",)
+    assert password.kwargs["password"] is True
+
+
+def test_the_prompt_offers_the_remembered_username_as_its_default(
+    prompted : MagicMock,
+    typed    : MagicMock
+):
+    """
+    Asserts that a `urs.earthdata.nasa.gov` entry already naming an account
+    reaches the prompt as its default, so someone whose password alone has
+    changed fills in one field rather than two.
+    """
+    netrc_path().touch()
+
+    with Netrc(netrc_path()) as entry:
+        entry[PROD.edl_hostname] = {"login": "jybbs", "password": "stale"}
+
+    assert invoke("login").code == 0
+
+    assert typed.call_args_list[0].kwargs["default"] == "jybbs"
+
+
+def test_the_prompt_opens_on_where_to_register(prompted: MagicMock):
+    """
+    Asserts that the prompt opens on the page a free account is registered
+    on, above the two fields it then asks for.
+    """
+    result = invoke("login")
+
+    assert result.code == 0
+    assert "registering a free account at https://urs.earthdata.nasa.gov" in (
+        result.unwrapped
+    )
+
+
+def test_the_sources_are_read_in_order_until_one_supplies_a_login(
+    authenticate: MagicMock
+):
+    """
+    Asserts that `Strategy.supplied` tries the variable pair before
+    `~/.netrc` and returns the login the first source holding one supplies.
+    """
+    supplied                 = account(username="someone")
+    authenticate.side_effect = [unavailable(), supplied]
+
+    assert Strategy.supplied() is supplied
+    assert authenticate.call_args_list == [
+        call(strategy=Strategy.ENVIRONMENT),
+        call(strategy=Strategy.NETRC)
+    ]
 
 
 def upcoming(days: int) -> date:

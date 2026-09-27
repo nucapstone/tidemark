@@ -293,16 +293,23 @@ class Reach(Request):
     RADIUS: ClassVar[float] = 6_371_008.8
 
     meters: Meters
+    """
+    The distance in meters from a gauge within which a sample is kept.
+    """
 
+    gauges: tuple[tuple[Latitude, Longitude], ...] = Field(exclude=True)
     """
     The latitude and the longitude in decimal degrees of every gauge, in the
     order the station catalog lists them.
     """
 
-    gauges: tuple[tuple[Latitude, Longitude], ...] = Field(exclude=True)
-    """
-    The distance in meters from a gauge within which a sample is kept.
-    """
+    @property
+    def within(self) -> str:
+        """
+        Names the reach the way a line `tidemark fetch swot` prints does,
+        such as `within 50 km of a gauge`.
+        """
+        return f"within {self.meters / 1000:g} km of a gauge"
 
     @classmethod
     def around(cls, catalog: Catalog, meters: int) -> Self:
@@ -323,9 +330,8 @@ class Reach(Request):
     @property
     def box(self) -> Box:
         """
-        Draws the smallest box holding every point within `meters` of a
-        gauge, which is the box a search sends and the box each line a fetch
-        keeps crosses.
+        Draws a box holding every point within `meters` of a gauge, which is
+        the box a search sends and the box each line a fetch keeps crosses.
 
         A degree of latitude spans the same distance everywhere on a
         sphere, whereas a degree of longitude shrinks with the cosine of the
@@ -483,7 +489,7 @@ class Subset(Request):
         """
         return {
             "bounding_box" : self.reach.box,
-            "granule_name" : f"SWOT_L2_LR_SSH_{self.variant}_*",
+            "granule_name" : self.variant.granules,
             "short_name"   : self.short_name,
             "version"      : self.version
         }
@@ -804,3 +810,107 @@ class Subset(Request):
         samples.write_parquet(self.table)
 
         return samples
+
+
+class Tally(BaseModel, frozen=True, use_attribute_docstrings=True):
+    """
+    What one fetch did, counted pass by pass, which `tidemark fetch swot`
+    prints as its last line.
+    """
+
+    downloaded: int
+    """
+    The passes the fetch downloaded and cut.
+    """
+
+    empty: int
+    """
+    The passes present afterward that hold no sample within reach.
+    """
+
+    failed: int
+    """
+    The passes whose download or cut failed, which the next fetch downloads
+    again.
+    """
+
+    kept: int
+    """
+    The passes an earlier fetch had already kept.
+    """
+
+    listed: int
+    """
+    The passes the search listed.
+    """
+
+    reach: Reach
+    """
+    The reach the passes were listed within.
+    """
+
+    samples: int
+    """
+    The samples the table holds.
+    """
+
+    table: Path
+    """
+    Where the table was written.
+    """
+
+    @property
+    def line(self) -> str:
+        """
+        Words the counts as the line `tidemark fetch swot` prints once it
+        has written the table.
+        """
+        return (
+            f"Listed {self.listed:,} passes {self.reach.within}, downloading "
+            f"{self.downloaded:,} and keeping {self.kept:,} from an earlier fetch, "
+            f"where {self.empty:,} hold no sample within reach, and wrote "
+            f"{self.samples:,} samples to {self.table}"
+        )
+
+    @property
+    def shortfall(self) -> str:
+        """
+        Words the passes that failed as the message `tidemark fetch swot`
+        prints beside `line` before it exits 1.
+        """
+        return (
+            f"{self.failed:,} of the passes listed failed to download, and the next "
+            "fetch downloads them again"
+        )
+
+    @classmethod
+    def counted(
+        cls,
+        *,
+        absent  : Sequence[Granule],
+        failed  : Sequence[Granule],
+        listing : Listing,
+        samples : SampleFrame,
+        subset  : Subset
+    ) -> Self:
+        """
+        Counts what a fetch of `subset` did, from the passes `listing`
+        named, the ones it found `absent`, the ones that `failed`, and the
+        `samples` it wrote.
+
+        Returns:
+            The tally, where a listed pass that failed counts toward neither
+            the empty passes nor the kept ones.
+        """
+        passes = samples.select("cycle_number", "pass_number").n_unique()
+
+        return cls(
+            downloaded = len(absent) - len(failed),
+            empty      = len(listing) - len(failed) - passes,
+            failed     = len(failed),
+            kept       = len(listing) - len(absent),
+            listed     = len(listing),
+            reach      = subset.reach,
+            samples    = samples.height,
+            table      = subset.table
+        )

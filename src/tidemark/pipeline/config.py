@@ -197,6 +197,15 @@ class Variant(StrEnum):
     UNSMOOTHED = "Unsmoothed"
     WINDWAVE   = "WindWave"
 
+    @property
+    def granules(self) -> str:
+        """
+        Spells the pattern the name of every file of this kind matches,
+        which opens on `SWOT_L2_LR_SSH_` and this kind's own spelling, so a
+        search of a collection holding all four kinds lists this one alone.
+        """
+        return f"SWOT_L2_LR_SSH_{self}_*"
+
 
 class PipelineConfig(
     BaseSettings,

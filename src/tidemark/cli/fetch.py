@@ -4,18 +4,15 @@ per source. The `data:gauges` task runs `tidemark fetch gauges`, and the
 `data:swot` task runs `tidemark fetch swot`.
 """
 
-from concurrent.futures     import ProcessPoolExecutor
-from cyclopts               import Group, Parameter
-from earthaccess.exceptions import LoginAttemptFailure
-from rich.progress          import BarColumn, DownloadColumn, Progress, TextColumn, TimeRemainingColumn
-from rich.progress          import TransferSpeedColumn
-from sys    import stdin
-from typing import Annotated
+from concurrent.futures import ProcessPoolExecutor
+from cyclopts           import Group, Parameter
+from rich.progress      import BarColumn, DownloadColumn, Progress, TextColumn, TimeRemainingColumn, TransferSpeedColumn
+from typing             import Annotated
 
-from tidemark.cli.login       import Strategy, cli, login, reason, refuse
+from tidemark.cli.login       import Strategy, cli
 from tidemark.gauges.catalog  import Catalog
 from tidemark.pipeline.config import Days, PipelineConfig
-from tidemark.swot.schemas    import Granule, Listing, Subset
+from tidemark.swot.schemas    import Granule, Listing, Subset, Tally
 
 
 def gauges(
@@ -55,39 +52,6 @@ def gauges(
         print(series.fetch())
 
 
-def logged_in() -> int | None:
-    """
-    Logs in to NASA Earthdata from the first source that supplies a login,
-    and where none does, opens the prompt `tidemark login` opens, so a fetch
-    run at a terminal asks for a login once rather than stopping.
-
-    Returns:
-        `None` once logged in, or 1 where Earthdata rejects the login or no
-        terminal is attached to answer the prompt, after printing why.
-    """
-    try:
-        if Strategy.supplied() is not None:
-            return None
-    except LoginAttemptFailure as error:
-        return refuse(
-            problem = f"NASA Earthdata rejected the saved login ({reason(error)}), "
-            "so no pass was downloaded."
-        )
-
-    if not stdin.isatty():
-        return refuse(
-            problem = "No NASA Earthdata login is saved, so no pass was downloaded."
-        )
-
-    answer = login()
-
-    if answer == 1:
-        return 1
-
-    cli().console.print(answer)
-    return None
-
-
 def swot(*, threads: int = 24) -> int | str:
     """
     Fetches every SWOT pass that comes within reach of a gauge, meaning
@@ -119,45 +83,45 @@ def swot(*, threads: int = 24) -> int | str:
     """
     subset  = Subset.over(Catalog.shipped(), PipelineConfig())
     listing = Listing.searched(subset)
-    reach   = f"{subset.reach.meters / 1000:g} km"
 
     if not listing:
         cli().error_console.print(
-            f"NASA Earthdata lists no SWOT pass within {reach} of a gauge"
+            f"NASA Earthdata lists no SWOT pass {subset.reach.within}"
         )
         return 1
 
     subset.prepare()
-    absent                = subset.absent(listing)
+    absent = subset.absent(listing)
+
+    if absent and (refused := Strategy.obtained()) is not None:
+        return refused
+
+    console               = cli().console
     failed: list[Granule] = []
 
-    with ProcessPoolExecutor() as cores:
-        if absent:
-            if (refused := logged_in()) is not None:
-                return refused
+    with (
+        ProcessPoolExecutor() as cores,
+        Progress(
+            TextColumn("{task.description}"),
+            BarColumn(),
+            DownloadColumn(binary_units=False),
+            TransferSpeedColumn(),
+            TimeRemainingColumn(),
+            console   = console,
+            disable   = not console.is_terminal,
+            transient = True
+        ) as progress
+    ):
+        task = progress.add_task(
+            "Downloading passes",
+            total = sum(granule.size for granule in absent)
+        )
 
-            console = cli().console
+        for granule, error in subset.fetched(cores, absent, threads):
+            if error is not None:
+                failed.append(granule)
 
-            with Progress(
-                TextColumn("{task.description}"),
-                BarColumn(),
-                DownloadColumn(binary_units=False),
-                TransferSpeedColumn(),
-                TimeRemainingColumn(),
-                console   = console,
-                disable   = not console.is_terminal,
-                transient = True
-            ) as progress:
-                task = progress.add_task(
-                    "Downloading passes",
-                    total = sum(granule.size for granule in absent)
-                )
-
-                for granule, error in subset.fetched(cores, absent, threads):
-                    if error is not None:
-                        failed.append(granule)
-
-                    progress.advance(task, granule.size)
+            progress.advance(task, granule.size)
 
         subset.prune(listing)
 
@@ -167,24 +131,17 @@ def swot(*, threads: int = 24) -> int | str:
             )
             return 1
 
-        samples = subset.write(cores)
-    empty = len(listing) - len(failed) - (
-        samples.select("cycle_number", "pass_number")
-               .n_unique()
-    )
-    line = (
-        f"Listed {len(listing):,} passes within {reach} of a gauge, downloading "
-        f"{len(absent) - len(failed):,} and keeping {len(listing) - len(absent):,} "
-        f"from an earlier fetch, where {empty:,} hold no sample within reach, and "
-        f"wrote {samples.height:,} samples to {subset.table}"
-    )
-
-    if failed:
-        cli().console.print(line)
-        cli().error_console.print(
-            f"{len(failed):,} of the passes listed failed to download, and the next "
-            "fetch downloads them again"
+        tally = Tally.counted(
+            absent  = absent,
+            failed  = failed,
+            listing = listing,
+            samples = subset.write(cores),
+            subset  = subset
         )
+
+    if tally.failed:
+        console.print(tally.line)
+        cli().error_console.print(tally.shortfall)
         return 1
 
-    return line
+    return tally.line

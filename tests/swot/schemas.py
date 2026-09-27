@@ -24,7 +24,7 @@ from tidemark.gauges.catalog  import Catalog
 from tidemark.pipeline.config import PipelineConfig, Quality
 from tidemark.storage.cache   import Store
 from tidemark.swot.frames     import SampleSchema
-from tidemark.swot.schemas    import Granule, Listing, Reach, Subset
+from tidemark.swot.schemas    import Granule, Listing, Reach, Subset, Tally
 
 
 class Held(Executor):
@@ -428,23 +428,31 @@ def test_a_search_sends_the_box_around_the_gauges_and_the_file_it_reads(
     }
 
 
-def test_every_pass_lands_even_when_one_cut_fails(
-    archive  : Archive,
-    cores    : ThreadPoolExecutor,
-    granules : list[Granule],
-    subset   : Subset
-):
+def test_a_tally_words_what_a_fetch_did(subset: Subset):
     """
-    Asserts that a cut failing on a whole pass no NetCDF reader opens is
-    handed back beside its pass, as a failed download is, while every other
-    pass still lands.
+    Asserts that a tally words its counts as the line the command prints and
+    the passes that failed as the message beside it.
     """
-    archive.broken = {granules[1].name}
-    outcomes       = dict(subset.fetched(cores, granules, threads=2))
+    tally = Tally(
+        downloaded = 2,
+        empty      = 1,
+        failed     = 1,
+        kept       = 3,
+        listed     = 6,
+        reach      = subset.reach,
+        samples    = 1234,
+        table      = subset.table
+    )
 
-    assert outcomes[granules[0]] is None
-    assert isinstance(outcomes[granules[1]], OSError)
-    assert subset.absent(Listing(granules)) == [granules[1]]
+    assert tally.line == (
+        "Listed 6 passes within 50 km of a gauge, downloading 2 and keeping 3 from an "
+        "earlier fetch, where 1 hold no sample within reach, and wrote 1,234 "
+        f"samples to {subset.table}"
+    )
+    assert tally.shortfall == (
+        "1 of the passes listed failed to download, and the next fetch downloads them "
+        "again"
+    )
 
 
 @mark.parametrize(
@@ -479,6 +487,25 @@ def test_the_listing_keeps_the_file_to_read_for_each_pass(
     assert (granule.crid, granule.counter) == kept
 
 
+def test_every_pass_lands_even_when_one_cut_fails(
+    archive  : Archive,
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset
+):
+    """
+    Asserts that a cut failing on a whole pass no NetCDF reader opens is
+    handed back beside its pass, as a failed download is, while every other
+    pass still lands.
+    """
+    archive.broken = {granules[1].name}
+    outcomes       = dict(subset.fetched(cores, granules, threads=2))
+
+    assert outcomes[granules[0]] is None
+    assert isinstance(outcomes[granules[1]], OSError)
+    assert subset.absent(Listing(granules)) == [granules[1]]
+
+
 def test_every_pass_lands_even_when_one_download_fails(
     archive  : Archive,
     cores    : ThreadPoolExecutor,
@@ -497,30 +524,6 @@ def test_every_pass_lands_even_when_one_download_fails(
     assert outcomes[granules[0]] is None
     assert isinstance(outcomes[granules[1]], ConnectionError)
     assert subset.absent(Listing(granules)) == [granules[1]]
-    assert not (subset.directory / ".partial").exists()
-
-
-def test_stopping_a_fetch_partway_cancels_every_cut_not_yet_started(
-    archive  : Archive,
-    granules : list[Granule],
-    subset   : Subset
-):
-    """
-    Asserts that closing a fetch while its cuts still wait cancels each of
-    them, keeps no part of their passes, and removes the directory the whole
-    passes were downloaded into.
-    """
-    held            = Held()
-    archive.failing = {granules[-1].name}
-    fetching        = subset.fetched(held, granules, threads=1)
-    granule, error  = next(fetching)
-    fetching.close()
-
-    assert granule == granules[-1]
-    assert isinstance(error, ConnectionError)
-    assert held.waiting
-    assert all(future.cancelled() for future in held.waiting)
-    assert subset.passes == []
     assert not (subset.directory / ".partial").exists()
 
 
@@ -554,19 +557,28 @@ def test_the_samples_within_reach_are_marked(
     assert subset.reach.near(array([latitude]), array([longitude + 360])).tolist() == [within]
 
 
-def test_the_box_holds_every_point_within_reach_of_a_gauge(subset: Subset):
+def test_stopping_a_fetch_partway_cancels_every_cut_not_yet_started(
+    archive  : Archive,
+    granules : list[Granule],
+    subset   : Subset
+):
     """
-    Asserts that the box reaches the reach north and south of the gauge,
-    and further east and west, since a degree of longitude spans less than a
-    degree of latitude away from the equator.
+    Asserts that closing a fetch while its cuts still wait cancels each of
+    them, keeps no part of their passes, and removes the directory the whole
+    passes were downloaded into.
     """
-    box     = subset.reach.box
-    widened = degrees(50_000 / Reach.RADIUS)
+    held            = Held()
+    archive.failing = {granules[-1].name}
+    fetching        = subset.fetched(held, granules, threads=1)
+    granule, error  = next(fetching)
+    fetching.close()
 
-    assert box.north - BAR_HARBOR[0] == approx(widened)
-    assert BAR_HARBOR[0] - box.south == approx(widened)
-    assert box.east - BAR_HARBOR[1] > widened
-    assert BAR_HARBOR[1] - box.west == approx(box.east - BAR_HARBOR[1])
+    assert granule == granules[-1]
+    assert isinstance(error, ConnectionError)
+    assert held.waiting
+    assert all(future.cancelled() for future in held.waiting)
+    assert subset.passes == []
+    assert not (subset.directory / ".partial").exists()
 
 
 @mark.network
@@ -583,6 +595,21 @@ def test_earthdata_lists_one_file_for_each_pass_within_reach_of_a_gauge(data: St
     assert ("PGD0", 29, 214) in {
         (granule.crid, granule.cycle_number, granule.pass_number) for granule in listing
     }
+
+
+def test_the_box_holds_every_point_within_reach_of_a_gauge(subset: Subset):
+    """
+    Asserts that the box reaches the reach north and south of the gauge,
+    and further east and west, since a degree of longitude spans less than a
+    degree of latitude away from the equator.
+    """
+    box     = subset.reach.box
+    widened = degrees(50_000 / Reach.RADIUS)
+
+    assert box.north - BAR_HARBOR[0] == approx(widened)
+    assert BAR_HARBOR[0] - box.south == approx(widened)
+    assert box.east - BAR_HARBOR[1] > widened
+    assert BAR_HARBOR[1] - box.west == approx(box.east - BAR_HARBOR[1])
 
 
 def test_the_listing_keeps_passes_in_the_order_they_were_measured(
@@ -625,6 +652,18 @@ def test_the_record_of_a_fetch_names_the_box_rather_than_each_gauge(subset: Subs
     and the distance, and no gauge's position.
     """
     assert subset.model_dump()["reach"] == {"box": subset.reach.box, "meters": 50_000}
+
+
+@mark.parametrize(
+    ("meters", "within"),
+    [(50_000, "within 50 km"), (2_500, "within 2.5 km")]
+)
+def test_a_reach_names_its_distance_in_kilometers(meters: int, within: str):
+    """
+    Asserts that a reach names its distance in kilometers, keeping a
+    fraction only where the distance carries one.
+    """
+    assert Reach(gauges=(BAR_HARBOR,), meters=meters).within == f"{within} of a gauge"
 
 
 def test_the_samples_table_holds_every_pass_the_directory_holds(

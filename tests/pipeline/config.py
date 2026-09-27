@@ -16,6 +16,7 @@ Pins `PipelineConfig`'s contract and the `Span` a fetch covers, covering:
 from contextlib  import chdir
 from datetime    import UTC, date, datetime
 from earthaccess import DataGranules
+from fnmatch     import fnmatch
 from pathlib     import Path
 from polars      import DataFrame, Int64
 from pydantic    import TypeAdapter, ValidationError
@@ -329,3 +330,23 @@ def test_a_quality_flag_falls_in_the_band_its_integer_names(
     flag = DataFrame({"flag": [value]}, schema={"flag": Int64})
 
     assert flag.select(Quality.banded("flag")).item() == band
+
+
+@mark.parametrize("variant", list(Variant))
+def test_each_kind_of_file_matches_only_its_own_names(variant: Variant):
+    """
+    Asserts that the pattern a kind of file spells matches that kind's own
+    file names and none of the other three kinds'.
+    """
+    names = {
+        kind: (
+            f"SWOT_L2_LR_SSH_{kind}_039_214_20250928T164500_"
+            "20250928T173545_PID0_01.nc"
+        )
+        for kind in Variant
+    }
+
+    assert [kind for kind, name in names.items() if fnmatch(
+        name,
+        variant.granules
+    )] == [variant]

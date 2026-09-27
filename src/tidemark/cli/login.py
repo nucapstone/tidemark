@@ -29,6 +29,7 @@ from pathlib       import Path
 from pydantic      import BaseModel, Field, SecretStr
 from requests      import RequestException
 from rich.prompt   import InvalidResponse, Prompt
+from sys           import stdin
 from tinynetrc     import Netrc
 from typing        import ClassVar, Protocol, Self, TYPE_CHECKING, runtime_checkable
 from unittest.mock import patch
@@ -407,6 +408,40 @@ class Strategy(StrEnum):
             case Strategy.ENVIRONMENT:
                 return "the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair"
             case Strategy.NETRC: return "the urs.earthdata.nasa.gov entry in ~/.netrc"
+
+    @classmethod
+    def obtained(cls) -> int | None:
+        """
+        Logs in to NASA Earthdata from the first source that supplies a
+        login, and where none does, opens the prompt `tidemark login` opens,
+        so a command run at a terminal asks for a login once rather than
+        stopping.
+
+        Returns:
+            `None` once logged in, or 1 where Earthdata rejects the login or
+            no terminal is attached to answer the prompt, after printing why.
+        """
+        try:
+            if cls.supplied() is not None:
+                return None
+        except LoginAttemptFailure as error:
+            return refuse(
+                problem = f"NASA Earthdata rejected the saved login ({reason(error)}), "
+                "so nothing was downloaded."
+            )
+
+        if not stdin.isatty():
+            return refuse(
+                problem = "No NASA Earthdata login is saved, so nothing was downloaded."
+            )
+
+        answer = login()
+
+        if answer == 1:
+            return 1
+
+        cli().console.print(answer)
+        return None
 
     def rejected(self, error: LoginAttemptFailure) -> str:
         """

@@ -259,7 +259,7 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     goes on to download every pass.
     """
     supplying(unavailable)
-    command = import_module("tidemark.cli.fetch")
+    command = import_module("tidemark.cli.login")
     monkeypatch.setattr(command, "stdin", SimpleNamespace(isatty=lambda: True))
     monkeypatch.setattr(
         command,
@@ -288,7 +288,7 @@ def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     rejects.
     """
     supplying(unavailable)
-    command = import_module("tidemark.cli.fetch")
+    command = import_module("tidemark.cli.login")
     monkeypatch.setattr(command, "stdin", SimpleNamespace(isatty=lambda: True))
     monkeypatch.setattr(command, "login", lambda: 1)
 
@@ -361,7 +361,7 @@ def test_fetching_refuses_a_login_earthdata_rejects(
 
     assert result.code == 1
     assert result.reported.startswith(
-        "NASA Earthdata rejected the saved login (invalid_credentials), so no pass was "
+        "NASA Earthdata rejected the saved login (invalid_credentials), so nothing was "
         "downloaded."
     )
 
@@ -413,7 +413,7 @@ def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
 
     assert result.code == 1
     assert result.reported.startswith(
-        "No NASA Earthdata login is saved, so no pass was downloaded. Run `mise run "
+        "No NASA Earthdata login is saved, so nothing was downloaded. Run `mise run "
         "data:login`"
     )
 
