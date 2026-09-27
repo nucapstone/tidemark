@@ -32,6 +32,7 @@ class Gh:
             "-H" : "--header",
             "-X" : "--method",
             "-f" : "--raw-field",
+            "-h" : "--help",
             "-i" : "--include",
             "-p" : "--preview",
             "-q" : "--jq",
@@ -45,6 +46,7 @@ class Gh:
             "-a" : "--assignee",
             "-b" : "--body",
             "-e" : "--editor",
+            "-h" : "--help",
             "-l" : "--label",
             "-m" : "--milestone",
             "-p" : "--project",
@@ -56,6 +58,7 @@ class Gh:
             "-F" : "--body-file",
             "-R" : "--repo",
             "-b" : "--body",
+            "-h" : "--help",
             "-m" : "--milestone",
             "-t" : "--title"
         }
@@ -80,9 +83,9 @@ class Gh:
 
     switches: ClassVar[frozenset[str]] = frozenset(
         {
-            "--allow-escape-sequences", "--editor", "--include", "--paginate",
-            "--remove-milestone", "--remove-parent", "--remove-type", "--silent",
-            "--slurp", "--verbose", "--web"
+            "--allow-escape-sequences", "--editor", "--help", "--include",
+            "--paginate", "--remove-milestone", "--remove-parent", "--remove-type",
+            "--silent", "--slurp", "--verbose", "--web"
         }
     )
     """
@@ -113,14 +116,14 @@ class Gh:
         match self.command:
             case "create":
                 inline = {"--body", "--editor", "--recover", "--template", "--web"}
-                return bool(inline & self.options.keys()) or self.body_file in {
-                    "",
-                    *self.piped
-                }
+                return (
+                    bool(inline & self.options.keys())
+                    or not self.body_file
+                    or self.stdin(self.body_file)
+                )
             case "edit":
-                piped   = self.body_file in self.piped
                 prompts = not self.options.keys() - {"--repo"}
-                return "--body" in self.options or piped or prompts
+                return "--body" in self.options or self.stdin(self.body_file) or prompts
         return self.rewrites
 
     @property
@@ -128,11 +131,15 @@ class Gh:
         """
         Reads the path the first operand of a `gh api` call names, whether
         it is written bare, as a full address, or with a query string,
-        without the slashes at either end or the `api/v3/` a GitHub
-        Enterprise address opens on.
+        without the slashes at either end or the `api/v3/` or `api/` a
+        GitHub Enterprise address opens on.
         """
-        path = urlsplit(self.operands[0] if self.operands else "").path
-        return path.strip("/").removeprefix("api/v3/")
+        return (
+            urlsplit(self.operands[0] if self.operands else "")
+            .path.strip("/")
+            .removeprefix("api/v3/")
+            .removeprefix("api/")
+        )
 
     @property
     def fields(self) -> dict[str, object]:
@@ -240,20 +247,28 @@ class Gh:
         """
         Splits a `gh issue create`, `gh issue new`, `gh issue edit`, or
         `gh api` argument vector run from `directory` into its options and
-        operands, reading a `-R` or `--repo` written ahead of the command
-        or of its subcommand as one of them, or returns `None` for any other
-        command or a request for help.
+        operands, reading any option written ahead of the command or of its
+        subcommand as one of them, or returns `None` for any other command
+        or a request for help. Ahead of a subcommand, an option carrying
+        no `=` takes the next word as its value, the way `gh` finds the
+        subcommand.
         """
-        if program(args[0]) != "gh" or not {"--help", "-h"}.isdisjoint(args):
+        if program(args[0]) != "gh":
             return None
 
-        words       = spread(args[1:], frozenset("R"))
-        tail        = operands(words, {"--repo", "-R"})
+        words = list(args[1:])
+        leads = {
+            word
+            for word in words
+            if word.startswith("-")
+            and (len(word) == 2 or word.startswith("--") and "=" not in word)
+        }
+        tail        = operands(words, leads)
         leading     = words[: len(words) - len(tail)]
         head, *rest = tail or [""]
 
         if head == "issue":
-            after    = operands(rest, {"--repo", "-R"})
+            after    = operands(rest, leads)
             leading += rest[: len(rest) - len(after)]
             head     = f"issue {after[0]}" if after else head
             rest     = after[1:]
@@ -285,6 +300,9 @@ class Gh:
             else:
                 options[word] = (*options.get(word, ()), value)
 
+        if "--help" in options:
+            return None
+
         return cls(
             command   = command,
             directory = directory,
@@ -302,11 +320,21 @@ class Gh:
     def read(self, name: str) -> str:
         """
         Reads the file `name` names from the directory the command runs in,
-        raising an `OSError` for `-`, which `gh` reads as standard input.
+        raising an `OSError` where `name` spells standard input, which `gh`
+        reads for it.
         """
-        if name == "-":
+        if self.stdin(name):
             raise OSError("standard input")
         return Checkout.resolve(self.directory, name).read_text(encoding="utf-8")
+
+    def stdin(self, name: str) -> bool:
+        """
+        Tells whether `name` spells standard input, meaning it resolves from
+        the directory the command runs in to where one of `piped` does.
+        """
+        return Checkout.resolve(self.directory, name) in {
+            Checkout.resolve(self.directory, pipe) for pipe in self.piped
+        }
 
     def values(self, *names: str) -> list[str]:
         """

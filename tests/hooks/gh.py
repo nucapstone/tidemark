@@ -40,6 +40,36 @@ BYPASSES = [
         id = "create-from-dev-stdin"
     ),
     param(
+        "gh issue create --title x --body-file /proc/self/fd/0",
+        True,
+        id = "create-from-proc-descriptor-zero"
+    ),
+    param(
+        "gh issue create --title x --body-file /dev/./stdin",
+        True,
+        id = "create-from-a-respelled-dev-stdin"
+    ),
+    param(
+        "gh issue create --title -h --body x",
+        True,
+        id = "create-titled-like-a-help-flag"
+    ),
+    param(
+        "gh issue --title x create --body y",
+        True,
+        id = "create-behind-an-option-before-the-subcommand"
+    ),
+    param(
+        "gh --body y issue create --title x",
+        True,
+        id = "create-behind-an-option-before-issue"
+    ),
+    param(
+        "gh -X PATCH -f body=x api repos/o/r/issues/1",
+        True,
+        id = "api-patch-behind-options-before-api"
+    ),
+    param(
         "gh issue edit 12 --body-file /dev/fd/0",
         True,
         id = "edit-from-descriptor-zero"
@@ -87,6 +117,11 @@ BYPASSES = [
         "gh api graphql -f query='mutation { createIssue(input: {}) { x } }'",
         True,
         id = "api-create-issue"
+    ),
+    param(
+        "gh api https://ghe.example/api/graphql -f query='mutation { createIssue }'",
+        True,
+        id = "api-enterprise-graphql"
     ),
     param(
         "gh issue -R nucapstone/tidemark create --title x --body y",
@@ -327,7 +362,20 @@ def test_the_denial_reads_the_draft_a_filing_names(
             "not json",
             True,
             id = "input-file-unreadable"
-        )
+        ),
+        param(
+            ("--input", "query.graphql"),
+            '{"variables": {}}',
+            True,
+            id = "input-file-without-a-query"
+        ),
+        param(
+            ("--input", "query.graphql"),
+            '["query"]',
+            True,
+            id = "input-file-not-an-object"
+        ),
+        param(("-F", "query=@/dev/stdin"), "unread", True, id="query-from-dev-stdin")
     ]
 )
 def test_a_graphql_document_is_read_from_the_file_a_call_names(
