@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { markdownRules } from '../../lib/markdown/rules.ts'
-import { lettered }      from '../../lib/shared/letters.ts'
-import { PLATE_MARK }    from '../../lib/shared/paint.ts'
-import * as markup       from '../common/markup.ts'
-import { markdownOf }    from '../common/pages.ts'
-import { renderer }      from '../common/renderer.ts'
+import { markdownRules }          from '../../lib/markdown/rules.ts'
+import { LENGTH_ORDER, lettered } from '../../lib/shared/letters.ts'
+import { PLATE_MARK }             from '../../lib/shared/paint.ts'
+import * as markup                from '../common/markup.ts'
+import { markdownOf }             from '../common/pages.ts'
+import { renderer }               from '../common/renderer.ts'
 
 const site = await renderer(markdownRules)
 
@@ -29,7 +29,7 @@ describe('the rules the site adds, against a page the site ships', () => {
   it('sets each length the network page names beneath its drawing as that length’s letter', () => {
     const set = rendered('background/network.md').filter(one => one.node.tag === 'var')
     expect(new Set(set.map(one => markup.classesOf(one.node).join(' '))))
-      .toStrictEqual(new Set((['h', 'd', 'z'] as const).map(lettered)))
+      .toStrictEqual(new Set(LENGTH_ORDER.map(lettered)))
   })
 
   // The committed file paints itself by the desktop's scheme rather than by the theme's class.

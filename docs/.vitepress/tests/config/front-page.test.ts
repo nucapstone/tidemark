@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import { frontPage, setupBlock, withFrontPage } from '../../lib/config/front-page.ts'
-import { FRONT_KEY, type Front }                 from '../../lib/shared/content-schemas.ts'
-import { projectFacts }                          from '../../lib/shared/manifest.ts'
-import { pagesDir }                              from '../../lib/shared/paths.ts'
-import { sectionPage }                           from '../../lib/shared/routes.ts'
-import { test }                                  from '../common/checkout.ts'
-import { setup as block }                        from '../common/front.ts'
-import { PAGES, markdownOf, pageFile }           from '../common/pages.ts'
-import { renderer }                              from '../common/renderer.ts'
+import { FRONT_KEY, type Front }                from '../../lib/shared/content-schemas.ts'
+import { projectFacts }                         from '../../lib/shared/manifest.ts'
+import { pagesDir }                             from '../../lib/shared/paths.ts'
+import { sectionPage }                          from '../../lib/shared/routes.ts'
+import { test }                                 from '../common/checkout.ts'
+import { setup as block }                       from '../common/front.ts'
+import { markdownOf }                           from '../common/pages.ts'
+import { renderer }                             from '../common/renderer.ts'
 
 interface Linked { link: string }
 
@@ -18,8 +18,8 @@ interface Linked { link: string }
  */
 const COPYABLE = /^<div class="language-\w+"><button [^>]*class="copy"><\/button><span class="lang">/u
 
-const front                          = frontPage(import.meta.url, block)
-const { hero, layout }               = front as { hero: { actions: Linked[] }, layout: string }
+const front                       = frontPage(import.meta.url, block)
+const { hero, layout }            = front as { hero: { actions: Linked[] }, layout: string }
 const { address, authors, setup } = front[FRONT_KEY] as Front
 
 const added = (relativePath: string, frontmatter: Record<string, unknown> = {}) =>
@@ -40,7 +40,7 @@ describe('withFrontPage', () => {
 describe('the front page', () => {
   // The build checks a link written in Markdown and never one the configuration sets.
   it.each(hero.actions)('links $link to a page that exists', ({ link }) => {
-    expect(PAGES).toContain(pageFile(link))
+    expect(link).toLeadToAPage()
   })
 
   it('carries no cards of its own, so the strip’s key runs straight into the reading order', () => {

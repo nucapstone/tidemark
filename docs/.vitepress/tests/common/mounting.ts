@@ -35,6 +35,17 @@ export async function after(milliseconds: number): Promise<void> {
 }
 
 /**
+ * Runs the browser's clock for `seconds` at sixty frames a second, on a page
+ * whose frames never fire of themselves, handing each frame to the callback
+ * the page asked for last.
+ */
+export function frames(seconds: number): void {
+  for (let at = 1; at <= seconds * 60; at += 1) {
+    vi.mocked(requestAnimationFrame).mock.lastCall![0](at * 1000 / 60)
+  }
+}
+
+/**
  * Sets whether the reader prefers reduced motion, and waits for the page to
  * answer.
  *

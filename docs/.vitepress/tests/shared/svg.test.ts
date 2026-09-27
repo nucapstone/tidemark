@@ -73,6 +73,15 @@ describe('the measures a drawing is laid out by', () => {
     expect(svg.distance([0, 0], [3, 4])).toBe(5)
   })
 
+  it.each([
+    { degrees: 0,   expected: [13, 5] },
+    { degrees: 90,  expected: [5, 13] },
+    { degrees: 180, expected: [-3, 5] },
+    { degrees: -90, expected: [5, -3] }
+  ])('stands a point $degrees degrees clockwise from three o’clock', ({ degrees, expected }) => {
+    expect(svg.polar([5, 5], 8, degrees).map(value => Math.round(value * 1e9) / 1e9)).toStrictEqual(expected)
+  })
+
   it('samples a curve at every step of its span', () => {
     expect(svg.sampled(0, 4, 2, x => x * 10)).toStrictEqual([[0, 0], [2, 20], [4, 40]])
   })

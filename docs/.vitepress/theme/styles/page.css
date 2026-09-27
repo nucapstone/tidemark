@@ -1,10 +1,7 @@
-.vp-doc :is(h1, h2, h3, h4, h5, h6),
-.NotFound :is(.code, .title) {
+.vp-doc :is(h1, h2, h3, h4, h5, h6) {
   font-family : var(--tm-font-display);
   font-weight : 400;
 }
-
-.NotFound .quote { text-wrap: balance; }
 
 /* A card eases in beside its mark and out again rather than appearing whole, rising from the
    side its mark is on. It moves rather than scales, since its seat is worked out from its size. */
