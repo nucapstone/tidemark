@@ -10,8 +10,6 @@ import { Layout }        from '../../theme/layout.ts'
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
 
-vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
-
 type Setup = (props: { name: string }, context: { slots: { default?: () => VNode[] } }) => () => VNode | null
 
 function registered(name: string, words?: () => VNode[]): VNode | null {

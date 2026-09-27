@@ -37,7 +37,7 @@ describe('the layout', () => {
     expect(isVNode(mark)).toBe(true)
     expect(mark.type).toBe('img')
     expect(mark.props).toMatchObject({ alt: 'tidemark' })
-    // Vite inlines an asset this small, so the source is the drawing itself rather than a path.
+    // Vite inlines the monogram and serves the larger wordmark from a path, so both sources name an SVG.
     expect(mark.props?.src).toContain('svg')
   })
 

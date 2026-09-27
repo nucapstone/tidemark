@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "links"
 #MISE depends     = ["site:build"]
-#MISE description = "Check every link and fragment written into the built pages and the README against what exists"
+#MISE description = "Check every link and fragment written into the built site, the README, and the contributing guide against what exists"
 #MISE dir         = "docs"
 
 dist="$PWD/.vitepress/dist"

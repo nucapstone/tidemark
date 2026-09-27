@@ -3,6 +3,7 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
 import { SECTIONS }        from '../../lib/shared/registries.ts'
+import { sectionPage }     from '../../lib/shared/routes.ts'
 import { notFound }        from '../../theme/components/not-found.ts'
 import { test }            from '../common/mounting.ts'
 import { PAGES, pageFile } from '../common/pages.ts'
@@ -58,11 +59,21 @@ describe('the page a reader meets at an address the site carries no page for', (
   })
 
   test('stands by what it says of the sections, that they hold every other page the site builds', () => {
+    expect(page.text()).toContain('the sections below, which hold every other page on the site')
     expect(PAGES.filter(file => !sectioned(file))).toStrictEqual([pageFile('/')])
   })
 
-  // The build writes this page with an empty app root, so neither link check reads an address it prints.
+  // The build checks Markdown links alone, and `404.html` ships an empty app root, so no check reads these.
   test.for(routes)('links %s to a page that exists', route => {
     expect(route).toLeadToAPage()
+  })
+
+  test('links each section to its own overview', () => {
+    const overviews = SECTIONS.map(({ slug }) => sectionPage(slug, 'index'))
+    expect(routes.slice(1).map(pageFile)).toStrictEqual(overviews)
+  })
+
+  test('refuses a link to an address the site carries no page for', () => {
+    expect(`/${ADDED.slug}/`).not.toLeadToAPage()
   })
 })
