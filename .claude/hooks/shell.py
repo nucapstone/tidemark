@@ -24,7 +24,7 @@ from tree_sitter      import Language, Node, Parser, Query, QueryCursor
 from tree_sitter_bash import language
 from typing           import Self
 
-from hooks.options import Usage, program, short
+from hooks.options import Usage, program
 from hooks.writes  import edits, python_writes
 
 
@@ -144,14 +144,15 @@ class Interpreter(Usage):
             `bodies` where it reads standard input, or nothing where it runs a
             file.
         """
-        read, rest = self.partition(args[1:])
+        words      = self.unclustered(args[1:]) if self.shell else args[1:]
+        read, rest = self.partition(words)
         names      = [option.name for option in read]
 
-        if not self.shell and "-c" in names:
+        if "-c" in names and not self.shell:
             return [read[names.index("-c")].value]
-        if self.shell and rest and any(short(name, "c") for name in names):
+        if "-c" in names and rest:
             return rest[:1]
-        if not rest or self.shell and any(short(name, "s") for name in names):
+        if not rest or self.shell and "-s" in names:
             return bodies
         return ()
 
@@ -169,6 +170,23 @@ class Interpreter(Usage):
                 valued = {"--emulate", "--init-file", "--rcfile", "-O", "-o"}
             )
         }
+
+    def unclustered(self, args: Sequence[str]) -> list[str]:
+        """
+        Rewrites each short option cluster at the front of a shell's `args`
+        as one word per letter, placing after each option in `valued` the
+        next word after its cluster, which is where bash and dash read the
+        value of `-o` and `-O` from wherever the letter sits in the cluster.
+        """
+        words, rest = [], list(args)
+        while rest and rest[0].startswith("-") and rest[0] != "--":
+            word    = rest.pop(0)
+            cluster = word[1:].isalnum()
+            for option in [f"-{letter}" for letter in word[1:]] if cluster else [word]:
+                words.append(option)
+                if option in self.valued and rest:
+                    words.append(rest.pop(0))
+        return [*words, *rest]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -191,11 +209,17 @@ class Wrapper(Usage):
     def known() -> dict[str, Wrapper]:
         """
         Declares each wrapper by the name it runs under, beside the options
-        taking a value that its manual page lists for GNU and for macOS.
+        taking a value that its manual page or its source lists for GNU and
+        for macOS.
         """
         return {
-            "-"          : Wrapper(),
-            "arch"       : Wrapper(clusters=False, valued={"-arch", "-d", "-e"}),
+            "-": Wrapper(),
+
+            "arch": Wrapper(
+                clusters = False,
+                valued   = {"--arch", "--d", "--e", "-arch", "-d", "-e"}
+            ),
+
             "caffeinate" : Wrapper(valued={"-t", "-w"}),
             "command"    : Wrapper(),
 
@@ -290,9 +314,11 @@ class Wrapper(Usage):
         read, rest = self.partition(args)
         for option in read:
             if option.name in self.splits:
+                # `env -S` reads `\_` as a blank between words or inside quotes.
+                words = option.value.replace("\\_", " ")
                 # `env` refuses a string whose quote never closes and runs nothing.
                 with suppress(ValueError):
-                    return self.runs((*split(option.value), *option.rest))
+                    return self.runs((*split(words), *option.rest))
         return tuple(dropwhile(lambda word: "=" in word, rest))[self.leading :]
 
 

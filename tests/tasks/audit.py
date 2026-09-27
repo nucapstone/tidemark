@@ -422,6 +422,14 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         ),
         param(
             "syncs",
+            ".mise/tasks/gha/summarize.py",
+            r"-S uv run --exact --locked --script",
+            "-S -u HOME uv run --script",
+            "runs uv without --exact --locked as its first arguments",
+            id = "syncs-script-behind-an-env-option"
+        ),
+        param(
+            "syncs",
             ".mise/config.toml",
             r"uv run --exact --locked python -m drafts\.lint",
             "uv run python -m drafts.lint",

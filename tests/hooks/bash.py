@@ -97,6 +97,12 @@ ADVISORIES = [
         id = "stash-named-in-the-arguments-of-a-script"
     ),
     param(
+        "bash -c 'echo \"$0\"' 'git stash pop'",
+        ROOT,
+        (),
+        id = "stash-named-as-the-name-a-shell-script-runs-under"
+    ),
+    param(
         f"cat > {SCRATCH}/notes.md <<'EOF'\ngit stash\ngit push --force\nEOF",
         ROOT,
         (),
@@ -384,6 +390,36 @@ DENIALS = [
         id = "push-force-in-bash-c-before-a-further-option"
     ),
     param(
+        "bash -co posix 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-clustered-before-a-shell-option"
+    ),
+    param(
+        "bash -oc posix 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-clustered-after-a-shell-option"
+    ),
+    param(
+        "bash -so errexit x <<< 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-herestring-read-through-s-beside-a-shell-option"
+    ),
+    param(
+        "bash -os posix <<'EOF'\ngit push --force\nEOF",
+        ROOT,
+        "push",
+        id = "push-force-in-heredoc-read-through-s-after-a-shell-option"
+    ),
+    param(
+        "bash -c <<< 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-herestring-after-a-bash-c-with-no-string"
+    ),
+    param(
         "mise x -- git push origin main",
         ROOT,
         "push",
@@ -485,6 +521,36 @@ DENIALS = [
         ROOT,
         "push",
         id = "push-force-after-an-xargs-optional-value"
+    ),
+    param(
+        "xargs -eI git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-xargs-eof-value"
+    ),
+    param(
+        "xargs -lI git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-xargs-lines-value"
+    ),
+    param(
+        "env -S 'git push\\_--force'",
+        ROOT,
+        "push",
+        id = "push-force-split-at-an-env-s-separator"
+    ),
+    param(
+        "arch --arch arm64 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-arch-option-with-two-dashes"
+    ),
+    param(
+        "arch -arm64 --d HOME git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-arch-unset-with-two-dashes"
     ),
     param(
         "env -S 'git push --force'",
@@ -624,6 +690,18 @@ DENIALS = [
         ROOT,
         "notebook",
         id = "notebook-in-python-c-after-a-glued-warning-filter"
+    ),
+    param(
+        "python3 -c \"open('x.ipynb', 'w')\" -v",
+        ROOT,
+        "notebook",
+        id = "notebook-in-python-c-before-an-argument-it-passes-on"
+    ),
+    param(
+        "perl -pi -e1 x.ipynb",
+        ROOT,
+        "notebook",
+        id = "notebook-edited-in-place-by-perl-code-glued-to-e"
     ),
     param(
         "python3 -W ignore <<< \"open('x.ipynb', 'w')\"",

@@ -51,7 +51,10 @@ def edits(args: tuple[str, ...]) -> list[str]:
             kept    = [arg for arg in named if arg not in scripts]
             return kept if scripts else kept[1:]
         case "perl" if any(map(in_place, rest)):
-            code = {value for flag, value in pairwise(rest) if short(flag, "e")}
+            code = {
+                value for flag, value in pairwise(rest)
+                if short(flag, "e") and flag.endswith("e")
+            }
             return [arg for arg in named if arg not in code]
     return []
 
