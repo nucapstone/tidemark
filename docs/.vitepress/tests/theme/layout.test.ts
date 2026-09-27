@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { type VNode, isVNode }      from 'vue'
 
 import { Contours } from '../../theme/components/contours.ts'
-import { notFound } from '../../theme/components/not-found.ts'
+import { NotFound } from '../../theme/components/not-found.ts'
 import { Layout }   from '../../theme/layout.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
@@ -50,7 +50,7 @@ describe('the layout', () => {
   })
 
   it('fills the page a missing address reaches with the site’s own, in place of the default theme’s', () => {
-    expect(slots()['not-found']).toBe(notFound)
+    expect(slots()['not-found']!().type).toBe(NotFound)
   })
 })
 

@@ -76,6 +76,12 @@ export const depthWash = (middle: number, { wash: { above, stops }, zero }: Stri
   wash({ id: paint.GRADIENTS.depth, mark: 'wash-stop', span: [middle - above, zero], steps: stops })
 
 /**
+ * A digit set on the middle of the disc it numbers, standing at `at`.
+ */
+export const digit = (number: number, [x, y]: svg.Point): string =>
+  svg.words(String(number), { dy: '0.36em', x, y })
+
+/**
  * A length drawn between two heights, its line stopping short of the heads at
  * either end.
  *
@@ -214,7 +220,7 @@ export function pip(number: number, at: svg.Point, to: svg.Point, share = 1): st
       svg.el('g', { class: 'tm-pip-face' }, [
         svg.circle(at, 13, { class: paint.of('halo') }),
         svg.circle(at, 10.5, { class: paint.of('disc') }),
-        svg.words(String(number), { dy: '0.36em', x: at[0], y: at[1] })
+        digit(number, at)
       ])
     ])
   ])

@@ -1,13 +1,124 @@
-/* The text runs as wide as the default theme sets a page's prose, 43rem, with the padding outside that
-   width. */
+/* One centered column, the orbit and its 404 first. */
 .tm-not-found {
-  box-sizing    : content-box;
+  display       : grid;
+  justify-items : center;
+  gap           : 1rem;
   max-width     : 43rem;
   margin-inline : auto;
-  padding       : 3rem 1.5rem 6rem;
+  padding       : 2rem 1.5rem 6rem;
+  text-align    : center;
+
+  h1 { margin: 0.5rem 0 0; border: 0; padding: 0; }
+
+  > p { margin: 0; max-width: 34rem; text-wrap: pretty; }
 }
 
-.tm-not-found-asks {
-  display : block;
-  color   : var(--vp-c-text-2);
+.tm-not-found-note { color: var(--vp-c-text-2); font-size: 0.95rem; }
+
+/* The orbit is drawn at the size its box is written in wherever the column has room, so every
+   circle lands on the pixels it was placed on. */
+.tm-orbit-face {
+  width        : min(100%, 560px);
+  touch-action : pan-y;
+  user-select  : none;
+
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
 }
+
+.tm-orbit-band  { stroke: color-mix(in srgb, var(--tr-accent) 9%, transparent); }
+.tm-orbit-wake  { stroke: color-mix(in srgb, var(--tr-accent) 16%, transparent); }
+.tm-orbit-swath { stroke: color-mix(in srgb, var(--tr-accent) 36%, transparent); }
+
+.tm-orbit-numeral {
+  font-family  : var(--tm-font-display);
+  font-kerning : normal;
+  fill         : var(--vp-c-text-1);
+}
+
+.tm-orbit-station {
+  cursor  : pointer;
+  outline : none;
+
+  .tr-pin { visibility: hidden; }
+
+  &.tm-read .tr-disc { stroke: var(--tr-accent); stroke-width: 2.5; }
+  &.tm-read .tr-pin  { visibility: visible; }
+  &:hover .tr-halo, &:focus-visible .tr-halo { fill: var(--vp-c-bg-soft); }
+  &:focus-visible .tr-disc { stroke: var(--vp-c-brand-1); stroke-width: 3; }
+}
+
+/* A reading spreads out from a station in the moment's color, and the miss draws in on the 404. */
+.tm-orbit-pulse,
+.tm-orbit-miss {
+  fill             : none;
+  transform-box    : fill-box;
+  transform-origin : center;
+  vector-effect    : non-scaling-stroke;
+}
+
+.tm-orbit-pulse {
+  stroke       : var(--tr-pulse);
+  stroke-width : 2;
+  animation    : tm-orbit-spread 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.tm-orbit-miss {
+  stroke           : var(--tr-ink);
+  stroke-width     : 1.5;
+  stroke-dasharray : 4 4;
+  animation        : tm-orbit-close 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tm-orbit-spread {
+  from { opacity: 1; scale: 1; }
+  to   { opacity: 0; scale: 2.4; }
+}
+
+@keyframes tm-orbit-close {
+  from { opacity: 1; scale: 1; }
+  to   { opacity: 0; scale: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-orbit-pulse, .tm-orbit-miss { animation-duration: 1ms; }
+}
+
+/* The card names the section the pass last read and leads to it. */
+.tm-not-found-card {
+  display               : grid;
+  grid-template-columns : auto minmax(0, 1fr);
+  gap                   : 0.15rem 0.85rem;
+  align-items           : center;
+  width                 : min(100%, 30rem);
+  min-height            : 4.75rem;
+  padding               : 0.8rem 1rem;
+  border                : 1px solid var(--vp-c-divider);
+  border-radius         : 10px;
+  background            : var(--vp-c-bg-soft);
+  text-align            : left;
+
+  a { font-weight: 600; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  strong { font-weight: 400; font-style: italic; color: var(--vp-c-text-2); }
+  p { grid-column: 2; margin: 0; font-size: 0.9rem; line-height: 1.45; color: var(--vp-c-text-2); }
+}
+
+.tm-not-found-mark {
+  display       : grid;
+  place-items   : center;
+  grid-row      : span 2;
+  width         : 2.25rem;
+  height        : 2.25rem;
+  border        : 2px solid var(--tm-apricot-shown);
+  border-radius : 50%;
+  font-family   : var(--vp-font-family-mono);
+  font-size     : 0.9rem;
+}
+
+.tm-not-found-idle .tm-not-found-mark,
+.tm-not-found-miss .tm-not-found-mark {
+  border-color : var(--vp-c-text-3);
+  color        : var(--vp-c-text-2);
+}
+
+.tm-not-found-miss .tm-not-found-mark { border-style: dashed; }

@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
+import { nextTick }             from 'vue'
 
-import { SECTIONS }        from '../../lib/shared/registries.ts'
-import { sectionPage }     from '../../lib/shared/routes.ts'
-import { notFound }        from '../../theme/components/not-found.ts'
-import { test }            from '../common/mounting.ts'
-import { PAGES, pageFile } from '../common/pages.ts'
+import { SECTIONS }                  from '../../lib/shared/registries.ts'
+import { sectionPage, sectionRoute } from '../../lib/shared/routes.ts'
+import { NotFound }                  from '../../theme/components/not-found.ts'
+import { OrbitPlate }                from '../../theme/components/orbit.ts'
+import { asking, test }              from '../common/mounting.ts'
+import { PAGES, pageFile }           from '../common/pages.ts'
 
 /**
  * A section the registry might gain later, which no page answers to.
@@ -20,13 +22,20 @@ const BASE  = vi.hoisted(() => '/under')
 vi.mock('vitepress', () => ({ withBase: (path: string) => `${BASE}${path}` }))
 
 /**
- * The page as a reader meets it, which takes no props and holds no state.
+ * The page as a reader meets it, on a page whose reader prefers reduced motion,
+ * so the pass reads whichever station they choose at once.
  */
-const page = mount(notFound)
-/**
- * Every address the page links, as the route it names beneath the site's base.
- */
-const routes = page.findAll('a').map(link => link.attributes('href')!.slice(BASE.length))
+const page = async () => {
+  await asking('reduce')
+  const shown = mount(NotFound, { attachTo: document.body })
+  const card  = () => shown.get('.tm-not-found-card')
+
+  return {
+    card   : card,
+    choose : async (index: number) => { await shown.get(`[data-station="${index}"]`).trigger('click') },
+    shown  : shown
+  }
+}
 
 /**
  * Whether a page the site builds sits in one of the sections the registry
@@ -35,46 +44,79 @@ const routes = page.findAll('a').map(link => link.attributes('href')!.slice(BASE
 const sectioned = (file: string): boolean => SECTIONS.some(({ slug }) => file.startsWith(`${slug}/`))
 
 describe('the page a reader meets at an address the site carries no page for', () => {
-  test('says plainly that the site has no page at the address', () => {
-    expect(page.get('h1').text()).toBe('Page Not Found')
-    expect(page.get('p').text()).toMatch(/^This site has no page at the address you reached\./u)
+  test('says plainly that the site has no page at the address', async () => {
+    const { shown } = await page()
+    expect(shown.get('h1').text()).toBe('Page Not Found')
+    expect(shown.get('h1 + p').text()).toMatch(/^This site has no page at the address you reached\./u)
   })
 
-  test('leads back to the front page first', () => {
-    expect(routes[0]).toBe('/')
+  test('asks a reader to choose a number before the pass has read anything', async () => {
+    const { card } = await page()
+    expect(card().classes()).toContain('tm-not-found-idle')
+    expect(card().get('strong').text()).toBe('Choose a number')
   })
 
-  test('names every section the registry declares, in reading order, beside what it answers', () => {
-    const rows = page.findAll('li').map(row => [row.get('a').text(), row.get('span').text()])
-    expect(rows).toStrictEqual(SECTIONS.map(({ asks, label }) => [label, asks]))
+  test.for(SECTIONS.map(({ asks, label, slug }, index) => ({ asks, index, label, slug })))(
+    'names $label once the pass reads its station, and leads to it beside what it answers',
+    async ({ asks, index, label, slug }) => {
+      const { card, choose } = await page()
+      await choose(index)
+      expect(card().get('.tm-not-found-mark').text()).toBe(`${index + 1}`)
+      expect(card().get('a').text()).toBe(`${label} →`)
+      expect(card().get('p').text()).toBe(asks)
+      expect(card().get('a').attributes('href')).toBe(`${BASE}${sectionRoute(slug)}`)
+    })
+
+  test('says the pass never reads this address once a lap ends on it', async () => {
+    const { card, shown } = await page()
+    shown.getComponent(OrbitPlate).vm.$emit('read', 'here')
+    await nextTick()
+    expect(card().classes()).toContain('tm-not-found-miss')
+    expect(card().get('strong').text()).toBe('This address')
   })
 
-  test('lists a section the registry gains later, with no edit to the page', async () => {
-    vi.doMock('../../lib/shared/registries.ts', async original =>
-      ({ SECTIONS: [...(await original<{ SECTIONS: readonly object[] }>()).SECTIONS, ADDED] }))
-    vi.resetModules()
-    const later = mount((await import('../../theme/components/not-found.ts')).notFound)
-    expect(later.findAll('li').at(-1)!.get('a').text()).toBe(ADDED.label)
-    vi.doUnmock('../../lib/shared/registries.ts')
-  })
+})
 
-  test('stands by what it says of the sections, that they hold every other page the site builds', () => {
-    expect(page.text()).toContain('the sections below, which hold every other page on the site')
-    expect(PAGES.filter(file => !sectioned(file))).toStrictEqual([pageFile('/')])
+describe('the links the page carries', () => {
+  test('leads back to the front page', async () => {
+    const { shown } = await page()
+    const home = shown.findAll('a').find(one => one.text() === 'the front page')!
+    expect(home.attributes('href')).toBe(`${BASE}/`)
+    expect('/').toLeadToAPage()
   })
 
   // The build checks Markdown links alone, and `404.html` ships an empty app root, so neither link
   // check reads these.
-  test.for(routes)('links %s to a page that exists', route => {
+  test.for(SECTIONS.map(({ slug }) => sectionRoute(slug)))('links %s to a page that exists', route => {
     expect(route).toLeadToAPage()
   })
 
   test('links each section to its own overview', () => {
-    const overviews = SECTIONS.map(({ slug }) => sectionPage(slug, 'index'))
-    expect(routes.slice(1).map(pageFile)).toStrictEqual(overviews)
+    expect(SECTIONS.map(({ slug }) => pageFile(sectionRoute(slug))))
+      .toStrictEqual(SECTIONS.map(({ slug }) => sectionPage(slug, 'index')))
   })
 
   test('holds its links to a check that refuses an address the site carries no page for', () => {
     expect(`/${ADDED.slug}/`).not.toLeadToAPage()
+  })
+
+})
+
+describe('the sections the page stands on the orbit', () => {
+  test('stands a station for a section the registry gains later, with no edit to the page', async () => {
+    vi.doMock('../../lib/shared/registries.ts', async original =>
+      ({ SECTIONS: [...(await original<{ SECTIONS: readonly object[] }>()).SECTIONS, ADDED] }))
+    vi.resetModules()
+    const later = mount((await import('../../theme/components/not-found.ts')).NotFound)
+    expect(later.findAll('[data-station]').at(-1)!.attributes('aria-label'))
+      .toBe(`${SECTIONS.length + 1}, ${ADDED.label}`)
+    vi.doUnmock('../../lib/shared/registries.ts')
+  })
+
+  test('stands by what it says of the sections, that they hold every other page the site has', async () => {
+    const { shown } = await page()
+    expect(shown.text())
+      .toContain('Every page on the site but the front page sits in one of the sections on the orbit')
+    expect(PAGES.filter(file => !sectioned(file))).toStrictEqual([pageFile('/')])
   })
 })

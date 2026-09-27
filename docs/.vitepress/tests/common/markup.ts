@@ -42,6 +42,25 @@ export const nested = (markup: string, outer: string, inner: string): boolean =>
     && one.above.some(above => classesOf(above).includes(outer)))
 
 /**
+ * Every number a text carries, such as each one an attribute's list or its
+ * transform writes.
+ */
+export const numbersOf = (text = ''): number[] =>
+  [...text.matchAll(/-?[\d.]+/gu)].map(([number]) => Number(number))
+
+/**
+ * Every element among `held` that carries the class `named`.
+ */
+export const partsOf = (held: readonly Held[], named: string): ElementNode[] =>
+  held.filter(one => classesOf(one.node).includes(named)).map(one => one.node)
+
+/**
+ * The numbers `part` writes under each of `names`.
+ */
+export const placed = (part: ElementNode, ...names: string[]): number[] =>
+  names.map(name => Number(attributeOf(part, name)))
+
+/**
  * The text of every `<style>` the markup carries, which is a sheet of its own.
  */
 export const stylesIn = (markup: string): string[] => elementsIn(markup)

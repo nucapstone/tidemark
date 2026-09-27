@@ -6,6 +6,7 @@ export type Point = readonly [x: number, y: number]
 
 type Value = number | string
 
+export const DEGREE                   = Math.PI / 180
 const ESCAPES: Record<string, string> = { '"': '&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }
 /**
  * An id a drawing declares, or a reference to one, split into what leads it

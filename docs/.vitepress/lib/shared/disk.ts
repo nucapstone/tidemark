@@ -38,7 +38,7 @@ type Around = (radius: number, degrees: number) => svg.Point
  * top.
  */
 const aroundOf = (middle: number): Around => (radius, degrees) => {
-  const turned = degrees * Math.PI / 180
+  const turned = degrees * svg.DEGREE
   return [middle + radius * Math.sin(turned), middle - radius * Math.cos(turned)]
 }
 

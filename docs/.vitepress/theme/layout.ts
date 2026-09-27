@@ -5,7 +5,7 @@ import { type VNode, h } from 'vue'
 import { CLOSING_KEY } from '../lib/config/openings.ts'
 import { Contours }    from './components/contours.ts'
 import { marquee }     from './components/marquee.ts'
-import { notFound }    from './components/not-found.ts'
+import { NotFound }    from './components/not-found.ts'
 import { opening }     from './components/openings.ts'
 import { MARKS }       from './marks.ts'
 
@@ -28,5 +28,5 @@ export const Layout = (): VNode => h(DefaultTheme.Layout, null, {
   'home-hero-before'      : () => h(Contours),
   'home-hero-info-before' : brand('tm-wordmark', MARKS.wordmark),
   'nav-bar-title-before'  : brand('logo', MARKS.monogram),
-  'not-found'             : notFound
+  'not-found'             : () => h(NotFound)
 })
