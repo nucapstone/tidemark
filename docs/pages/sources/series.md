@@ -20,21 +20,33 @@ The gauge at Scarborough and the USGS gauges publish no flags at all.
 
 ## Fetching the Records
 
-`mise run data:gauges` fetches every gauge's record from 2023-01-19, the date of the first pass in the Surface Water and Ocean Topography (*SWOT*) [collection](https://doi.org/10.5067/SWOT-SSH-D) the project reads, through 2026-08-31, asking the ERDDAP for its [Parquet response](https://data.neracoos.org/erddap/tabledap/documentation.html) through [erddapy](https://ioos.github.io/erddapy/). Naming gauges after `--` fetches those alone.
+`mise run data:gauges` fetches every gauge's whole record from the NERACOOS ERDDAP, from its first reading to now, asking for its [Parquet response](https://data.neracoos.org/erddap/tabledap/documentation.html) through [erddapy](https://ioos.github.io/erddapy/). Naming gauges after `--` fetches those alone, `-- --start 2025-01-01` starts each record on that day in place of its first reading, and `-- --refresh` fetches each gauge's whole record again.
 
-- Each gauge and span lands in a directory of its own under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/2023-01-19--2026-08-31/`*), holding the file the server answered with beside a `manifest.json` recording the request, so fetching a second span of a gauge leaves the first in place.
-- A rerun asks the ERDDAP which columns each gauge publishes and keeps every directory whose request is unchanged, so only a gauge or a span no earlier fetch finished is downloaded.
-- A span the ERDDAP holds no reading for, such as the months before a gauge joined the network, is kept as an empty table, since the server answers such a query with an error naming it rather than with a file.
+Each gauge keeps one directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one file for each range of its record the ERDDAP answered with, named for the instant the range starts and the instant it ends, beside a `manifest.json` recording the columns every range carries. A gauge's first fetch saves its whole record as one range, starting at 1970-01-01, the instant ERDDAP counts time from, and a rerun asks only for what the gauge lacks:
+
+- The newest range, from three hours before the newest reading the gauge holds to now, since a reading reaches the ERDDAP some minutes after it is taken
+- An earlier range, only where `--start` reaches before the first instant the gauge's ranges cover
+
+A rerun asks for the newest range again from its first instant and replaces its file, until the range's readings span 30 days, after which it is kept as it stands and the next rerun begins a new one, so a gauge keeps one file for its record up to its first fetch and about one for each month after.
+
+- A gauge publishing other columns than its `manifest.json` records, such as one that starts publishing a flag, is fetched whole again, so every range carries the same columns.
+- A fetch that stops partway leaves no file under a range's name, so the next fetch asks for that range again.
+- A range the ERDDAP holds no reading for, such as the months before a gauge joined the network that `--start` reaches back to, is kept as an empty table, since the server answers such a query with an error naming it rather than with a file.
+
+The USGS gauges publish their readings as [provisional](https://waterdata.usgs.gov/provisional-data-statement/), subject to revision until the agency approves them. A rerun reads again only the newest range, so a revised reading older than that range reaches `data/gauges/` when `-- --refresh` fetches the gauge's whole record again.
+
+A fetch runs two gauges at a time, the number of requests the ERDDAP [processes at once from one address](https://erddap.github.io/docs/server-admin/datasets#ipaddressmaxrequestsactive) by default, and where the server refuses a request past its [limit on the requests it accepts](https://erddap.github.io/docs/server-admin/datasets#ipaddressmaxrequests), the fetch sends it again after waiting as long as the server's `Retry-After` header asks, or longer on each try where the server names no wait.
 
 ## One Table Whatever the Gauge
 
-`load_series` reads one gauge's record over a span into a table whose columns run the station key, the instant, the elevation, then every flag column, the same columns in the same order for every gauge.
+`load_series` reads every range of one gauge's record that overlaps a span into a table whose columns run the station key, the instant, the elevation, then every flag column, the same columns in the same order for every gauge.
 
+- Where two ranges hold readings at one instant, the readings of the range fetched later are kept, so a reading the server revised between the two fetches appears once.
 - A flag column a gauge never published stays empty rather than absent.
 - The ERDDAP sometimes repeats the first reading of a month, every column alike, and the table keeps one.
 - An elevation the server wrote as its fill value, which marks a missing reading, reads as empty, so an average over the series skips it.
-- Every reading and every flag stay, including two readings at one instant that differ.
+- Every reading and every flag of one range stay, including two readings at one instant that differ.
 
 ## A Record the Stakeholder Provides
 
-The stakeholder may provide a gauge's record as a file, above all for the months before the gauge joined the ERDDAP. Place it at `data/provided/gauges/<station>.parquet`, named for the gauge's key in the [station catalog](stations.md), carrying `time` in UTC and `navd88_meters` under the names the ERDDAP uses, with any flag column beside them under its ERDDAP name and no other column. Across each stretch of its readings, meaning readings no more than an hour apart, the file's readings replace the ERDDAP's, and the ERDDAP's readings outside every stretch stay. A fetch still has to run for the span, since the loader reads the provided file beside what the ERDDAP answered.
+The stakeholder may provide a gauge's record as a file, above all for the months before the gauge joined the ERDDAP. Place it at `data/provided/gauges/<station>.parquet`, named for the gauge's key in the [station catalog](stations.md), carrying `time` in UTC and `navd88_meters` under the names the ERDDAP uses, with any flag column beside them under its ERDDAP name and no other column. Across each stretch of its readings, meaning readings no more than an hour apart, the file's readings replace the ERDDAP's, and the ERDDAP's readings outside every stretch stay. A fetch of the gauge still has to run, since the loader reads the provided file beside what the ERDDAP answered.

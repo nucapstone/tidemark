@@ -107,7 +107,7 @@ Each source's files, and the record of each run, sit in their own directory unde
 | The stakeholder | `data/provided/` | *Requested from the authors and placed by hand* |
 | The record of each run | `data/runs/` | *Written by every `tidemark run`, as [The Record of Each Run](../methods/graph.md#the-record-of-each-run) explains* |
 
-- Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas a changed request empties the directory before the fetch writes.
+- Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun keeps what an earlier fetch of the same request wrote and fetches only what it lacks, whereas a changed request empties the directory before the fetch writes.
 - `mise run data:clean` removes everything under `data/` except `data/provided/` and `data/runs/`, after a confirmation prompt.
 - `mise run data:catalog -- --check` reads the services behind the station catalog and reports how far their live answer has drifted from the committed table without writing anything, and [The Service Records](../reference/records.md) lists what each of those services returns.
 - `mise run data:gauges` fetches every gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, as [The Gauge Records](../sources/series.md) sets out.

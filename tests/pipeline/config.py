@@ -1,5 +1,6 @@
 """
-Pins `PipelineConfig`'s contract and the `Span` a fetch covers, covering:
+Pins `PipelineConfig`'s contract and the `Span` a series is read
+over, covering:
 
 - The `pyproject.toml` table it reads, and the precedence a typed value
   takes over that table
@@ -9,8 +10,7 @@ Pins `PipelineConfig`'s contract and the `Span` a fetch covers, covering:
 - The order a box names its edges in
 - The order a list of names has to hold
 - The kebab-case spelling each field takes in the file
-- The name a span gives its cache, the order its days have to run in, and
-  the instants that bound it
+- The order a span's days have to run in, and the instants that bound it
 """
 
 from contextlib import chdir
@@ -228,29 +228,6 @@ def test_refuses_a_key_the_model_does_not_declare(data: Store):
 
     with raises(ValidationError, match="radius-km"):
         PipelineConfig()
-
-
-@mark.parametrize(
-    "span, name",
-    [
-        param(
-            Span(date(2026, 1, 1), date(2026, 6, 30)),
-            "2026-01-01--2026-06-30",
-            id = "months"
-        ),
-        param(
-            Span(date(2026, 3, 9), date(2026, 3, 9)),
-            "2026-03-09--2026-03-09",
-            id = "day"
-        )
-    ]
-)
-def test_a_span_names_its_cache_as_an_iso_interval(name: str, span: Span):
-    """
-    Asserts that a span names its directory as its first and last day in ISO
-    8601 joined by a double hyphen, a span of one day naming that day twice.
-    """
-    assert span.name == name
 
 
 def test_the_box_stays_a_tuple_that_names_its_edges():

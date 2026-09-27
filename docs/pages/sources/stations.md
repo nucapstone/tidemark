@@ -10,7 +10,7 @@ The reference stations NOAA operates come from its Center for Operational Oceano
 
 Neither service publishes whether a gauge measures the water by ultrasound or by radar, so the catalog reads that from the [Hohonu dashboard](https://dashboard.hohonu.io/), which renders a page per station naming the sensors installed there.
 
-Every request goes through one session, which names this project in its `User-Agent` and retries a request the service never answered and one it answered with a server error, waiting longer between attempts each time. A refusal the service meant is never retried, since no number of attempts changes it.
+Every request a thread sends goes through that thread's one session, which names this project in its `User-Agent` and retries a request the service never answered, one it answered with a server error, and one it refused as too many requests from one address, waiting as long as the service's `Retry-After` header asks or else longer between attempts each time. Any other refusal is never retried, since no number of attempts changes it.
 
 ## The Columns
 

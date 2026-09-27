@@ -1,7 +1,8 @@
 """
 Pins the record each service answers with, covering the request it sends,
-the values it reads back, and what it does with an answer it cannot read,
-beside the codes each flag column pairs with a name.
+the session each thread sends it through and the refusals that session
+retries, the values it reads back, and what it does with an answer it cannot
+read, beside the codes each flag column pairs with a name.
 """
 
 from collections.abc     import Callable
@@ -13,10 +14,11 @@ from common.services     import (
     erddap_info,
     hohonu_page
 )
-from inspect  import getmembers, isclass
-from pydantic import BaseModel, ValidationError
-from pytest   import mark, param, raises
-from requests import HTTPError
+from concurrent.futures import ThreadPoolExecutor
+from inspect            import getmembers, isclass
+from pydantic           import BaseModel, ValidationError
+from pytest             import mark, param, raises
+from requests           import HTTPError
 
 from tidemark.gauges         import schemas
 from tidemark.gauges.catalog import Catalog
@@ -27,6 +29,7 @@ from tidemark.gauges.schemas import (
     CoopsStation,
     ErddapCatalog,
     ErddapDataset,
+    ErddapRecord,
     ErddapVariables,
     HohonuStation
 )
@@ -475,13 +478,41 @@ def test_each_description_sits_on_the_field_it_documents(
 
 def test_the_session_carries_this_project_in_its_user_agent():
     """
-    Asserts that the session every record's requests share identifies
-    this project, which the Hohonu dashboard needs, since it refuses the
-    `User-Agent` a bare Python client sends, and that every record reads the
-    same session rather than opening one of its own.
+    Asserts that the session every record's requests share on one thread
+    identifies this project, which the Hohonu dashboard needs, since it
+    refuses the `User-Agent` a bare Python client sends, and that every
+    record reads the same session rather than opening one of its own.
     """
     assert CoopsRoster.connection() is HohonuStation.connection()
     assert "tidemark" in HohonuStation.connection().headers["User-Agent"]
+
+
+def test_the_session_is_one_per_thread():
+    """
+    Asserts that each thread reads a session of its own, so two workers of
+    a fetch never share one, while one thread reads the same session each
+    time.
+    """
+    with ThreadPoolExecutor(2) as workers:
+        threaded = workers.submit(ErddapRecord.connection).result()
+
+    assert ErddapRecord.connection() is ErddapRecord.connection()
+    assert threaded is not ErddapRecord.connection()
+
+
+def test_the_session_retries_a_429_as_long_as_the_server_asks():
+    """
+    Asserts that the session retries a request the server refuses with a
+    429, the status ERDDAP answers past the requests it accepts from one
+    address, waiting as long as the server's `Retry-After` header asks.
+    """
+    retry = (
+        ErddapRecord.connection()
+                    .get_adapter("https://data.neracoos.org").max_retries
+    )
+
+    assert retry.is_retry("GET", 429)
+    assert retry.respect_retry_after_header
 
 
 @mark.network

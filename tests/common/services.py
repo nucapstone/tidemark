@@ -234,6 +234,16 @@ def erddap_info(
     )
 
 
+def erddap_nothing() -> Answered:
+    """
+    Builds the 404 an ERDDAP answers a query no reading matches with.
+
+    Returns:
+        That refusal, carrying the message the server writes for it.
+    """
+    return erddap_refusal("Your query produced no matching results. (nRows = 0)")
+
+
 def erddap_refusal(message: str) -> Answered:
     """
     Builds the error an ERDDAP answers a tabledap query with.

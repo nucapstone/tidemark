@@ -231,12 +231,17 @@ def test_prepare_refuses_a_set_nested_in_the_request(data: Store, tmp_path: Path
 def test_prepare_writes_a_span_as_its_two_days(data: Store, tmp_path: Path):
     """
     Asserts that `prepare` writes a span as its first and last day, into the
-    directory the span names.
+    directory it prepares.
     """
-    span      = Span(date(2026, 1, 1), date(2026, 6, 30))
-    directory = tmp_path / span.name
+    directory = tmp_path / "series"
 
-    data.prepare(directory, Series(span=span, station="Hohonu_tide_Bath_ME"))
+    data.prepare(
+        directory,
+        Series(
+            span    = Span(date(2026, 1, 1), date(2026, 6, 30)),
+            station = "Hohonu_tide_Bath_ME"
+        )
+    )
 
     assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
         "station" : "Hohonu_tide_Bath_ME",

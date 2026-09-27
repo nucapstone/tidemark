@@ -18,9 +18,9 @@ from shutil             import rmtree
 
 class Request(BaseModel, extra="forbid", frozen=True, strict=True):
     """
-    The parameters a fetch sends, which `Store.prepare` records as the
-    `manifest.json` of the directory the fetch fills, with each fetch
-    declaring a subclass that names its own fields.
+    The parameters every file a fetch writes into one directory shares,
+    which `Store.prepare` records as the `manifest.json` of that directory,
+    with each fetch declaring a subclass that names its own fields.
 
     The record is strict, so a field typed as a list or a tuple refuses a
     `set` rather than converting it into a list in the set's own order. Two

@@ -4,43 +4,61 @@ per source. The `data:gauges` task runs `tidemark fetch gauges`, and the
 `data:swot` task runs `tidemark fetch swot`.
 """
 
-from concurrent.futures import ProcessPoolExecutor
-from cyclopts           import Group, Parameter
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from cyclopts           import Parameter
+from datetime           import date
+from functools          import partial
 from rich.progress      import BarColumn, DownloadColumn, Progress, TextColumn, TimeRemainingColumn, TransferSpeedColumn
 from typing             import Annotated
 
 from tidemark.cli.login       import Strategy, cli
 from tidemark.gauges.catalog  import Catalog
-from tidemark.pipeline.config import Days, PipelineConfig
+from tidemark.gauges.series   import Series
+from tidemark.pipeline.config import PipelineConfig
 from tidemark.swot.schemas    import Granule, Listing, Subset, Tally
 
 
 def gauges(
-    *stations : str,
-    span      : Annotated[
-        Days,
+    *stations : Annotated[
+        str,
         Parameter(
-            group = Group(
-                "Span",
-                help = "The first and the last day to fetch, both whole and in UTC."
-            ),
-            name = "*"
+            help = (
+                "The catalog keys of the gauges to fetch, or none for every gauge "
+                "whose series the NERACOOS ERDDAP publishes."
+            )
         )
-    ]
+    ],
+    refresh   : Annotated[
+        bool,
+        Parameter(
+            help = (
+                "Fetch each gauge's whole record again, replacing every range it "
+                "holds."
+            )
+        )
+    ] = False,
+    start     : Annotated[
+        date | None,
+        Parameter(
+            help = (
+                "The first day to fetch, in UTC, in place of each gauge's first "
+                "reading."
+            )
+        )
+    ] = None
 ) -> int | None:
     """
-    Fetches each gauge's water level series over the span's days from the
-    NERACOOS ERDDAP into `data/gauges/`.
+    Fetches each gauge's water level series from the NERACOOS ERDDAP into
+    `data/gauges/`, from its first reading to now, two gauges at a time.
+
+    For a gauge already holding part of its record, it fetches only what the
+    record lacks, meaning the newest readings and, where `--start` reaches
+    before what the gauge holds, the earlier ones.
 
     Prints one line for each gauge as its series lands, naming how many
-    readings it fetched or kept from an earlier fetch of the same days.
-    Prints one line for each name the station catalog lists no ERDDAP series
-    under, beside a line naming the gauges it does, and exits 1 without
-    fetching anything.
-
-    Args:
-        stations: The catalog keys of the gauges to fetch, or none for every
-                  gauge whose series the NERACOOS ERDDAP publishes.
+    readings it fetched and the days its record now spans. Prints one line
+    for each name the station catalog lists no ERDDAP series under, beside a
+    line naming the gauges it does, and exits 1 without fetching anything.
     """
     catalog = Catalog.shipped()
 
@@ -48,8 +66,13 @@ def gauges(
         print("\n".join(unpublished))
         return 1
 
-    for series in catalog.series(span, *stations):
-        print(series.fetch())
+    # The NERACOOS ERDDAP processes two requests at once from one address by default.
+    with ThreadPoolExecutor(2) as workers:
+        for line in workers.map(
+            partial(Series.fetch, refresh=refresh, start=start),
+            catalog.series(*stations)
+        ):
+            print(line)
 
 
 def swot(*, threads: int = 24) -> int | str:

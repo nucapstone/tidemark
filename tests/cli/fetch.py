@@ -1,16 +1,19 @@
 """
-Pins the `tidemark fetch` commands, covering which gauges `gauges` fetches
-and what it prints for each, the passes `swot` lists, downloads, and keeps,
-the login it reads or asks for and the table it writes, and the names, the
-span, and the answers each refuses.
+Pins the `tidemark fetch` commands, covering which gauges `gauges` fetches,
+the flags it passes each one, how many it fetches at once, and what it
+prints for each, the passes `swot` lists, downloads, and keeps, the login
+it reads or asks for and the table it writes, and the names and the answers
+each refuses.
 """
 
 from collections.abc        import Callable
 from common.cli             import invoke
 from common.granules        import Archive, listed
+from datetime               import date
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from importlib              import import_module
 from pytest                 import CaptureFixture, MonkeyPatch, fixture
+from threading              import Barrier, Lock
 from types import SimpleNamespace
 
 from tidemark.gauges.catalog import Catalog
@@ -18,6 +21,8 @@ from tidemark.gauges.frames  import KEY
 from tidemark.gauges.series  import Series
 from tidemark.storage.cache  import Store
 from tidemark.swot.schemas   import Granule, Listing
+
+type Asked = tuple[str, bool, date | None]
 
 
 @fixture
@@ -41,21 +46,23 @@ def archive(
 
 
 @fixture
-def fetching(monkeypatch: MonkeyPatch) -> list[Series]:
+def fetching(monkeypatch: MonkeyPatch) -> list[Asked]:
     """
     Stands in for each series' fetch, so the command runs without a request
     reaching the ERDDAP.
 
     Returns:
-        The series the command fetched, in the order it fetched them.
+        The station, the refresh, and the start each fetch was given, in the
+        order the fetches ran.
     """
-    asked: list[Series] = []
+    asked: list[Asked] = []
 
-    def fetch(series: Series) -> str:
+    def fetch(series: Series, *, refresh: bool, start: date | None) -> str:
         """
-        Records `series` and returns the line a fetch of it prints.
+        Records what `series` was fetched with and returns the line a fetch
+        of it prints.
         """
-        asked.append(series)
+        asked.append((series.station, refresh, start))
         return f"Fetched {series.station}"
 
     monkeypatch.setattr(Series, "fetch", fetch)
@@ -121,82 +128,98 @@ def supplying(monkeypatch: MonkeyPatch) -> Callable[[Callable], None]:
     return point
 
 
-def test_fetch_fetches_each_named_gauge_over_the_span_in_turn(
+def test_fetch_fetches_each_named_gauge_and_prints_its_line_in_turn(
     capsys   : CaptureFixture,
-    fetching : list[Series]
+    fetching : list[Asked]
 ):
     """
-    Asserts that each gauge named on the command line is fetched over the
-    days `--start` and `--end` name, in the order given, with the line each
-    fetch returns printed as it lands.
+    Asserts that each gauge named on the command line is fetched with the
+    refresh and the start day the flags give, and that the line each fetch
+    returns is printed in the order the gauges were named.
     """
     result = invoke(
         "fetch",
         "gauges",
         "USGS_tide_Saco_ME",
         "Hohonu_tide_Bath_ME",
+        "--refresh",
         "--start",
-        "2025-06-01",
-        "--end",
-        "2025-06-02"
+        "2025-06-01"
     )
 
     assert result.code == 0
     assert capsys.readouterr().out.splitlines() == [
         "Fetched USGS_tide_Saco_ME", "Fetched Hohonu_tide_Bath_ME"
     ]
-    assert {series.span.name for series in fetching} == {"2025-06-01--2025-06-02"}
+    assert sorted(fetching) == [
+        ("Hohonu_tide_Bath_ME", True, date(2025, 6, 1)),
+        ("USGS_tide_Saco_ME", True, date(2025, 6, 1))
+    ]
+
+
+def test_fetch_fetches_two_gauges_at_a_time(monkeypatch: MonkeyPatch):
+    """
+    Asserts that four gauges are fetched two at a time, each pair waiting
+    for the other to start before either finishes, so no third fetch runs
+    beside them.
+    """
+    active  = []
+    peak    = []
+    guarded = Lock()
+    paired  = Barrier(2, timeout=10)
+
+    def fetch(series: Series, **_) -> str:
+        """
+        Counts the fetches running beside this one, then waits for a second
+        to join it.
+        """
+        with guarded:
+            active.append(series.station)
+            peak.append(len(active))
+
+        paired.wait()
+
+        with guarded:
+            active.remove(series.station)
+
+        return f"Fetched {series.station}"
+
+    monkeypatch.setattr(Series, "fetch", fetch)
+    assert invoke("fetch", "gauges", *Catalog.shipped().erddap[KEY][:4]).code == 0
+    assert max(peak) == 2
 
 
 def test_fetch_refuses_a_gauge_the_erddap_publishes_no_series_for(
     capsys   : CaptureFixture,
-    fetching : list[Series]
+    fetching : list[Asked]
 ):
     """
     Asserts that a name the catalog files no ERDDAP series under, a NOAA
     station among them, exits 1 naming it beside the gauges the ERDDAP does
     publish, and that nothing is fetched, not even the names it knows.
     """
-    result = invoke(
-        "fetch",
-        "gauges",
-        "Hohonu_tide_Bath_ME",
-        "NWLON_8418150",
-        "--start",
-        "2025-06-01",
-        "--end",
-        "2025-06-02"
-    )
+    assert invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_8418150").code == 1
+
     printed = capsys.readouterr().out.splitlines()
 
-    assert result.code == 1
     assert printed[0] == "NWLON_8418150 has no series on the ERDDAP"
     assert printed[1].startswith("The ERDDAP publishes Greenstream_tide_ME_BKS, ")
     assert fetching == []
 
 
-def test_fetch_refuses_a_span_ending_before_it_starts(fetching: list[Series]):
-    """
-    Asserts that a span whose last day falls before its first exits 1 naming
-    the rule it breaks, before any gauge is fetched.
-    """
-    result = invoke("fetch", "gauges", "--start", "2025-06-02", "--end", "2025-06-01")
-
-    assert result.code == 1
-    assert "a span ends on or after the day it starts" in result.reported
-    assert fetching == []
-
-
-def test_fetch_without_a_name_fetches_every_gauge_the_erddap_publishes(
-    fetching: list[Series]
+def test_fetch_without_a_name_fetches_every_gauge_the_erddap_publishes_whole(
+    fetching: list[Asked]
 ):
     """
     Asserts that naming no gauge fetches every gauge whose series the
-    NERACOOS ERDDAP publishes, in the catalog's order.
+    NERACOOS ERDDAP publishes, each from its first reading and without
+    a refresh.
     """
-    invoke("fetch", "gauges", "--start", "2025-06-01", "--end", "2025-06-02")
+    invoke("fetch", "gauges")
 
-    assert [each.station for each in fetching] == list(Catalog.shipped().erddap[KEY])
+    assert sorted(fetching) == [
+        (station, False, None) for station in sorted(Catalog.shipped().erddap[KEY])
+    ]
 
 
 def test_fetching_again_downloads_only_the_passes_that_failed(
