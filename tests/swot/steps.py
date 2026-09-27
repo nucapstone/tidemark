@@ -8,7 +8,7 @@ reads out of the passes a fetch kept.
 from common.granules import whole
 from datetime        import UTC, datetime, timedelta
 from hamilton.function_modifiers import cache
-from math   import asin, cos, radians, sin
+from math   import asin, atan2, cos, degrees, radians, sin
 from polars import DataFrame, duration, int_range, lit, select
 from pytest import approx, mark
 
@@ -54,6 +54,23 @@ def crossing(
         "station"              : station,
         "time"                 : STARTED + timedelta(days=21 * cycle_number)
     }
+
+
+def destination(heading: float, meters: float) -> tuple[float, float]:
+    """
+    Finds the latitude and longitude `meters` from the point at `LATITUDE`
+    on the meridian, along the great circle leaving it at `heading` degrees
+    from true north.
+    """
+    apart, bearing, start = meters / Reach.RADIUS, radians(heading), radians(LATITUDE)
+    reached = asin(sin(start) * cos(apart) + cos(start) * sin(apart) * cos(bearing))
+
+    return degrees(reached), MERIDIAN + degrees(
+        atan2(
+            sin(bearing) * sin(apart) * cos(start),
+            cos(apart) - sin(start) * sin(reached)
+        )
+    )
 
 
 def distance(offset: float, latitude: float = LATITUDE) -> float:
@@ -150,6 +167,43 @@ def test_a_gauge_falls_in_the_half_swath_on_its_side_of_the_way_the_pass_flies(
     )
 
 
+@mark.parametrize("heading", [14.5, 165.5])
+@mark.parametrize(("side", "half"), [(90.0, Half.RIGHT), (-90.0, Half.LEFT)])
+def test_a_gauge_beside_a_pass_flying_at_an_angle_sits_across_its_heading(
+    half    : Half,
+    heading : float,
+    side    : float
+):
+    """
+    Asserts that a gauge 30 km square to the heading of a pass flying at the
+    angle SWOT flies over Maine sits 30 km across the swath on that side, on
+    the line through the point it was measured from.
+    """
+    latitude, longitude = destination(heading + side, 30_000.0)
+    tracks              = DataFrame(
+        [destination(heading, 2_000.0 * step) for step in range(-25, 26)],
+        orient = "row",
+        schema = ["latitude_nadir", "longitude_nadir"]
+    ).with_columns(
+        cycle_number     = lit(1),
+        pass_number      = lit(7),
+        time             = lit(STARTED) + duration(milliseconds=310 * int_range(51)),
+        velocity_heading = lit(heading)
+    )
+    (row,) = steps.crossings(
+        DataFrame(
+            {"latitude": [latitude], "longitude": [longitude], "station": ["beside"]}
+        ),
+        tracks
+    ).to_dicts()
+
+    assert row["half_swath"] == half
+    assert row["cross_track_distance"] == approx(
+        30_000.0 if half == Half.RIGHT else -30_000.0
+    )
+    assert row["time"] == STARTED + timedelta(milliseconds=310 * 25)
+
+
 @mark.parametrize("offset", [0.05, -0.05, 1.0, -1.0])
 def test_a_gauge_in_the_gap_beside_the_track_or_past_the_swath_is_not_covered(
     offset: float
@@ -179,12 +233,13 @@ def test_a_gauge_one_pass_number_alone_covers_is_flagged():
     assert schedule["single_pass_number"].to_list() == [False, True, False]
 
 
-def test_a_gauge_the_lines_stop_short_of_is_not_covered():
+@mark.parametrize("latitude", [43.0, 45.0])
+def test_a_gauge_the_lines_stop_short_of_is_not_covered(latitude: float):
     """
-    Asserts that a gauge north of the last line a pass kept counts as no
-    crossing, since no line of the part runs across it.
+    Asserts that a gauge beyond the first or the last line a pass kept
+    counts as no crossing, since no line of the part runs across it.
     """
-    assert crossed(0.4, latitude=45.0).is_empty()
+    assert crossed(0.4, latitude=latitude).is_empty()
 
 
 def test_a_pass_of_the_1_day_orbit_counts_toward_no_gauge():

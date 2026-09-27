@@ -177,6 +177,9 @@ class Graph(BaseModel, extra="forbid"):
         a step when any setting moves rather than only the ones it reads,
         since one input carries one fingerprint over every field. Building
         the driver opens the metadata store, so it is built once and reused.
+        Hamilton's store closes only the connection of the thread that
+        frees it, so the connection the store opened here is closed once the
+        driver is released, whichever thread releases it.
         """
         logger.debug(
             "Building the graph over {} against the cache at {}",
@@ -189,10 +192,6 @@ class Graph(BaseModel, extra="forbid"):
             .with_adapters(*self.adapters)
             .build()
         )
-        # Hamilton's SQLite metadata store closes its connection only in its own
-        # `__del__`, and the cache adapter holds the store in a reference cycle.
-        # Collecting that cycle can clear the thread-local holding the connection
-        # first, so the connection is closed here once the driver is released.
         finalize(driver, driver.cache.metadata_store.connection.close)
 
         return driver

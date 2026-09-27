@@ -397,7 +397,7 @@ class CrossingSchema(TableSchema):
         Matches a crossing from the 21-day orbit, which JPL's `SWOT Science
         Data Products User Handbook`, JPL D-109532, numbers from cycle
         001 to 399, whereas the orbit SWOT flew in its first months, which
-        repeated every day, runs from 400 up.
+        repeated every day, runs from 400 to 578.
         """
         return col("cycle_number") < 400
 
