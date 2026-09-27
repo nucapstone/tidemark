@@ -98,7 +98,7 @@ Every label takes its hex from the palette or from a label-only hue that keeps t
 | 9 | `⛵ tooling` | `#e6e6ff` | Titan White | The white sail, a label-only hue |
 | 10 | `🐟 classroom` | `#8a80cb` | Ube | The violet of a fish underwater |
 | 11 | `🦞 bug` | `#e8876f` | Apricot | The lobster's red, the critical state |
-| 12 | `🌒 discovery` | `#1f2a4b` | Toronto Night | The crescent moon's unlit navy, the darkest step of the brand ramp |
+| 12 | `✨ discovery` | `#233112` | Darkest Forest | The forest night behind the sparkles, a label-only hue whose text in GitHub's dark theme stays clear of every other label's |
 
 🌊 anchors the project marks and is never a label. The registry at `.github/labels.toml` is the source of truth for the live set, and `.claude/docs/taxonomy.md` → Labels carries the naming rules a new label follows.
 
@@ -179,7 +179,7 @@ The modules under `docs/.vitepress/lib/shared/` divide by concern, and a new dra
 - The sand settled as Cashmere `#e3c3a3`, picked over Whiskey from the eight neighbors on the identity page, and the user then named it the secondary, so its token is `secondary` and Celadon's is `success`, with the README carrying no tagline beneath the title by the same decision
 - Celadon and Monte Carlo read as too close for the user, sitting 4 apart in OKLab, so Monte Carlo gave way to Seacaller `#4b8488`, which is Monte Carlo taken 28% toward black and 20° toward cyan and named Seacaller, one word at the user's ask, for the nearest entry in the color.pizza list, Sea Caller `#45868b` at a distance of 1.25, once the Name That Color match Smalt Blue read as flat, putting the pair 21 apart with Celadon untouched
 - The wordmark's letter color settled as Toronto Mid with its chroma halved, `#8792ac`, which is `CHROMA = 0.5` in `docs/identity/render.py` with `LETTERS` at 27% and `TURN` at 0, picked from the greens and grays on the identity page after the violet turns were dropped
-- The label set settled after two adversarial reviews and the user's notes, and its colors follow the order in Label Colors above, with `🧭 model` added later for the estimator work in Cashmere, `🌒 discovery` added later still in Toronto Night for work that ends in a finding, and `🌗 analysis` narrowed to the matchup, the error budget, and the figures
+- The label set settled after two adversarial reviews and the user's notes, and its colors follow the order in Label Colors above, with `🧭 model` added later for the estimator work in Cashmere, `✨ discovery` added later still in Darkest Forest for work that ends in a finding, and `🌗 analysis` narrowed to the matchup, the error budget, and the figures
 - The marks settled with the user keeping the first pass except the shark on `🦈 Audit`, the mask on `🤿 Suite` and the testing header, the full moon on the releasing header, and the gate renamed `⚓ All Clear` in the workflow, the ruleset context, and every doc, with `gha:brief` renamed `gha:summarize` alongside them because a step summary is what both of its subcommands render
 - The site rows' marks settled with the user picking the boatbuilder's saw on `🪚 Build`, the sponge on `🧽 Lint`, the signal flag on `🚩 Types`, the goggles on `🥽 Vitest` beside the mask on `🤿 Suite`, the bailer on `🪣 Cruft`, and the anchor chain on `⛓️ Links` ahead of `⚓ All Clear`, after a first set of reef animals read as too tropical and a second set of general programming glyphs read as unrelated to the rows' names, and the backpack of `🎒 Setting Up` went to the two Kit jobs of `🌊 Warm` alongside them, since both install the toolchain
 
