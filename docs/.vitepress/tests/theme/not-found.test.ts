@@ -96,12 +96,16 @@ describe('a reader whose focus is on the page', () => {
   test('hears the card only while their focus is on the page', async () => {
     const shown = mount(NotFound, { attachTo: document.body })
     const live  = () => shown.get('.tm-not-found-card').attributes('aria-live')
-    const quiet = live()
+    const home  = shown.findAll<HTMLElement>('a').find(link => link.text() === 'the front page')!.element
+    const heard = [live()]
     // The page starts listening for focus on the tick after it mounts.
     await nextTick()
-    shown.findAll<HTMLElement>('a').find(link => link.text() === 'the front page')!.element.focus()
+    home.focus()
     await nextTick()
-    expect([quiet, live()]).toStrictEqual(['off', 'polite'])
+    heard.push(live())
+    home.blur()
+    await nextTick()
+    expect([...heard, live()]).toStrictEqual(['off', 'polite', 'off'])
   })
 })
 

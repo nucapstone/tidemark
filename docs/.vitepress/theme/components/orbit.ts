@@ -98,7 +98,7 @@ export function placeNumeral(face: Element, spec: Orbit = ORBIT): void {
  * The orbit a reader meets at an address the site carries no page for, whose
  * craft circles the 404 and reads each section's station as it passes, never
  * reaching the 404 in the middle, and which a reader steers to any station.
- * While `held`, the craft stays where it stands.
+ * While `held`, the craft goes no further than where it was headed.
  */
 export const OrbitPlate = defineComponent({
   emits : { read: (reached: Reached) => reached === 'here' || Number.isInteger(reached) },

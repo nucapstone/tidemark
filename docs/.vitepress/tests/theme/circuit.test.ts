@@ -80,7 +80,23 @@ describe('the circuit', () => {
 })
 
 describe('steering the circuit', () => {
-  test('holds the craft where it stands while held, and lets it go on round once it is not', () => {
+  test('closes a share of the way each frame, at the chase in flight and the settle in a hold', () => {
+    const { circuit } = circling()
+    circuit.moving = true
+    const closed = (): number => {
+      const from = circuit.angle
+      circuit.advance(FRAME)
+      return Math.round((circuit.angle - from) / (circuit.target - from) / FRAME * 100) / 100
+    }
+    const flying  = closed()
+    circuit.aim(3)
+    const steered = closed()
+    circuit.hold = 0
+    circuit.held = true
+    expect([flying, steered, closed()]).toStrictEqual([ORBIT.chase, ORBIT.settle, ORBIT.settle])
+  })
+
+  test('takes the craft no further while held, and lets it go on round once it is not', () => {
     const { circuit, reached } = circling()
     circuit.moving = true
     circuit.held   = true
