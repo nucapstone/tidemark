@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { GLOSSARY }        from '../../lib/glossary/entries.ts'
-import { phrases }         from '../../lib/glossary/phrases.ts'
-import { PAGES, pageFile } from '../common/pages.ts'
+import { GLOSSARY } from '../../lib/glossary/entries.ts'
+import { phrases }  from '../../lib/glossary/phrases.ts'
 
 const entries = Object.entries(GLOSSARY)
 
@@ -14,7 +13,7 @@ describe('every entry', () => {
   })
 
   it.each(entries.filter(([, entry]) => entry.href))('%s points at a page the site builds', (_, entry) => {
-    expect(PAGES).toContain(pageFile(entry.href!))
+    expect(entry.href!).toLeadToAPage()
   })
 
   it.each(entries)('%s names itself among the spellings it answers to', term => {

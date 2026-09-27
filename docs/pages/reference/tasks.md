@@ -120,7 +120,7 @@ The `site:` group builds, serves, and checks the VitePress site under `docs/`, c
 | `mise dev` | `site:dev` | *Serve docs/ with hot reloading for local editing* |
 | `mise figures` | `site:figures` | *Write each drawing a page embeds to docs/pages/figures/ from the module that draws it* |
 | `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
-| `mise links` | `site:links` | *Check every link and fragment in the built site and in the README against what exists* |
+| `mise links` | `site:links` | *Check every link and fragment written into the built pages and the README against what exists* |
 | `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint`, as annotations under GitHub Actions* |
 | `mise served` | `site:served` | *Check every drawing in the built site against the sheet the build serves beside it* |
 | `mise run site:test` | `site:test` | *Run the site suite with `vitest`, forwarding any further arguments* |

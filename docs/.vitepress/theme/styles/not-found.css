@@ -1,0 +1,13 @@
+/* The text runs as wide as the default theme sets a page's prose, 43rem, with the padding outside that
+   width. */
+.tm-not-found {
+  box-sizing    : content-box;
+  max-width     : 43rem;
+  margin-inline : auto;
+  padding       : 3rem 1.5rem 6rem;
+}
+
+.tm-not-found-asks {
+  display : block;
+  color   : var(--vp-c-text-2);
+}
