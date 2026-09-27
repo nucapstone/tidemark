@@ -3,6 +3,7 @@ import type { MarkdownRenderer } from 'vitepress'
 import { citeMark }      from './citing.ts'
 import { embedDrawings } from './embedding.ts'
 import { glossaryMark }  from './glossary.ts'
+import { lengthMark }    from './length.ts'
 import { nameMark }      from './name.ts'
 import { placeFigures }  from './placing.ts'
 import { wholeMark }     from './whole.ts'
@@ -23,6 +24,7 @@ export function markdownRules(md: MarkdownRenderer): void {
   citeMark(md)
   embedDrawings(md)
   glossaryMark(md)
+  lengthMark(md)
   nameMark(md)
   wholeMark(md)
   placeFigures(md)

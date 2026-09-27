@@ -104,3 +104,13 @@ describe('embedded', () => {
     expect(attributeOf(rootOf(paint.embedded(drawing, given)), 'aria-label')).toBe(heard)
   })
 })
+
+describe('the lengths', () => {
+  it.each(Object.keys(paint.LENGTHS))('reads %s as a length', length => {
+    expect(paint.isLength(length)).toBe(true)
+  })
+
+  it.each(['x', 'hd', 'H', '', 'toString'])('reads %j as no length', text => {
+    expect(paint.isLength(text)).toBe(false)
+  })
+})

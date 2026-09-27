@@ -91,9 +91,13 @@ function parsed(css: string): { media: Queried[], style: Styled[] } {
   return found
 }
 
+// lightningcss parses a standard property's `light-dark()` as an unresolved color holding both schemes.
 const readsOf = (tokens: TokenOrValue[]): string[] => tokens.flatMap(token => {
   if (token.type === 'var') return [token.value.name.ident, ...readsOf(token.value.fallback ?? [])]
   if (token.type === 'function') return readsOf(token.value.arguments)
+  if (token.type === 'unresolved-color' && token.value.type === 'light-dark') {
+    return [...readsOf(token.value.light), ...readsOf(token.value.dark)]
+  }
   return []
 })
 

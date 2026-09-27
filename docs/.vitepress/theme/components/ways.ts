@@ -1,8 +1,9 @@
 import { type VNode, h } from 'vue'
 
-import * as marks  from '../../lib/shared/marks.ts'
-import { tone }    from '../../lib/shared/paint.ts'
-import { CADENCE } from '../../lib/shared/network-schemas.ts'
+import { lettered } from '../../lib/shared/letters.ts'
+import * as marks   from '../../lib/shared/marks.ts'
+import { CADENCE }  from '../../lib/shared/network-schemas.ts'
+import { tone }     from '../../lib/shared/paint.ts'
 
 type Letter = (typeof TERMS)[number]['letter']
 
@@ -53,6 +54,12 @@ const pass = (late: boolean): VNode =>
   h('span', { class: ['tm-cadence-pass', { 'tm-cadence-late': late }], innerHTML: marks.key('pass') })
 
 /**
+ * A length's letter where words set it rather than the sum.
+ */
+const spelled = (letter: Letter, ...classes: string[]): VNode =>
+  h('var', { class: [...classes, lettered(letter)] }, letter)
+
+/**
  * The sum in the display face, each letter in the hue its length is drawn in.
  */
 export const sum = (): VNode => h('p', { 'aria-label': 'z equals h plus d', class: 'tm-sum', role: 'img' }, [
@@ -96,17 +103,17 @@ export function identity(): VNode {
   return h('div', { class: 'tr tm-opening tm-identity' }, [
     sum(),
     h('div', { class: 'tm-terms' }, TERMS.map(({ letter, says, who }) => h('div', {}, [
-      h('div', { class: ['tm-terms-letter', tone(letter)] }, letter),
+      spelled(letter, 'tm-terms-letter'),
       h('div', { class: 'tm-terms-says' }, says),
       h('div', { class: 'tm-caps tm-terms-who' }, who)
     ]))),
     h('p', { class: 'tm-sum-said' }, [
       'Only one of the three has to be surveyed. A gauge reports ',
-      term('d'),
+      spelled('d'),
       ' from the day it is installed and a satellite pass supplies ',
-      term('h'),
+      spelled('h'),
       ', which leaves ',
-      term('z'),
+      spelled('z'),
       ' as the one length this page is about.'
     ])
   ])

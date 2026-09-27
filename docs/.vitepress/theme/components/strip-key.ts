@@ -1,7 +1,8 @@
 import { type VNode, h } from 'vue'
 
-import * as marks            from '../../lib/shared/marks.ts'
-import { type Length, tone } from '../../lib/shared/paint.ts'
+import { lettered }    from '../../lib/shared/letters.ts'
+import * as marks      from '../../lib/shared/marks.ts'
+import { type Length } from '../../lib/shared/paint.ts'
 
 interface Reading {
   mark    : marks.Swatch
@@ -62,7 +63,7 @@ const entry = (reading: Reading): VNode => keyRow({ ...reading, drawn: marks.key
 export const keyRow = ({ drawn, letter, name, says }: Row): VNode => h('div', { class: 'tm-key' }, [
   h('i', { class: 'tm-key-mark', innerHTML: drawn }),
   h('p', { class: 'tm-key-head' }, [
-    letter ? h('em', { class: ['tm-key-letter', tone(letter)] }, letter) : null,
+    letter ? h('var', { class: ['tm-key-letter', lettered(letter)] }, letter) : null,
     h('span', { class: 'tm-caps tm-key-name' }, name)
   ]),
   h('p', { class: 'tm-key-says' }, says)
@@ -72,7 +73,7 @@ export const keyRow = ({ drawn, letter, name, says }: Row): VNode => h('div', { 
  * The strip's key, which writes out what every mark on the drawing records. All
  * of them stand at once, since a reader meets the drawing and the words for it
  * together rather than reaching for one mark at a time. Each letter takes the
- * hue its length is drawn in, which the drawings' slots supply.
+ * face and the color a page gives the length it names.
  */
 export const StripKey = (): VNode =>
-  h('div', { class: 'tr tm-key-rack' }, READINGS.map(entry))
+  h('div', { class: 'tm-key-rack' }, READINGS.map(entry))
