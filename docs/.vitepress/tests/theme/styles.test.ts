@@ -10,6 +10,13 @@ import { stylesIn }         from '../common/markup.ts'
 import * as sheet           from '../common/sheet.ts'
 
 const STYLES = new URL('../../theme/styles/', import.meta.url)
+/**
+ * Every widget the front page sets over the water, by the class its surface
+ * rule names.
+ */
+const WIDGETS = [
+  'tm-input', 'tm-opening', 'tm-reading-record', 'tm-reading-sketch', 'tm-reading-terminal', 'tm-strip'
+] as const
 const SHEETS = fs.globSync('*.css', { cwd: STYLES })
   .map(name => fs.readFileSync(new URL(name, STYLES), 'utf8'))
   .join('\n')
@@ -68,6 +75,36 @@ describe('the stylesheets the theme serves', () => {
   })
 })
 
+describe('the sheer surface', () => {
+  const laid = sheet.readersOf(SHEETS, '--tm-sheer')
+
+  it.each(WIDGETS)('lays the sheer surface under %s', widget => {
+    expect(laid).toContain(widget)
+  })
+
+  it('names the opaque ground each widget falls back on wherever it reads the sheer surface', () => {
+    const grounds = sheet.fallbacksOf(SHEETS, '--tm-sheer')
+    expect(grounds.filter(ground => ground.length !== 1)).toStrictEqual([])
+    expect(new Set(grounds.flat()))
+      .toStrictEqual(new Set(['--tr-ground', '--vp-c-bg', '--vp-c-bg-soft', '--vp-code-block-bg']))
+  })
+
+  it('leaves the sheer surface unset where a reader asks for less transparency or more contrast', () => {
+    expect(sheet.unsetIn(SHEETS)).toContainEqual({
+      features : ['prefers-reduced-transparency', 'prefers-contrast'],
+      names    : ['--tm-sheer']
+    })
+  })
+
+  it.each([
+    { mark: 'tm-input-title', reads: '--vp-c-brand-2'     },
+    { mark: 'tm-stamp',       reads: '--tm-cashmere-text' },
+    { mark: 'tm-sum-op',      reads: '--vp-c-text-2'      }
+  ])('sets the words $mark marks on the sheer surface in $reads', ({ mark, reads }) => {
+    expect(sheet.declaredFor(SHEETS, mark).color?.reads).toStrictEqual([reads])
+  })
+})
+
 describe('the classes a sheet reads', () => {
   it('takes no class a selector asks an element to lack', () => {
     expect(sheet.declaredFor(':not(.dark) .tr { --tr-ground: red }', 'dark', 'tr')).toStrictEqual({})
@@ -75,5 +112,15 @@ describe('the classes a sheet reads', () => {
 
   it('reads a percentage as the round figure the sheet wrote', () => {
     expect(sheet.declaredFor('.tr-plate { width: 2% }', 'tr-plate').width?.percent).toBe(2)
+  })
+
+  it('reads what each reading of a property falls back on, one list per reading', () => {
+    expect(sheet.fallbacksOf('.a { color: var(--x, var(--y)); background: var(--x) }', '--x'))
+      .toStrictEqual([['--y'], []])
+  })
+
+  it('reads a property a query leaves unset beside the features it asks about, and no other value', () => {
+    expect(sheet.unsetIn('@media (prefers-contrast: more) { :root { --x: initial; --y: red } }'))
+      .toStrictEqual([{ features: ['prefers-contrast'], names: ['--x'] }])
   })
 })

@@ -16,12 +16,15 @@ type Hex = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
 class Mix(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     One color laid over whatever sits beneath it at a share of its strength
-    each scheme sets, which is how a rule reads the same on any ground.
+    each scheme sets, which is how a rule reads the same on any ground and
+    how a surface lets what lies behind it show through.
     """
 
     color: str
     """
-    The color laid over the ground, named as `Palette.colors` names it.
+    The color laid over the ground, named as `Palette.colors` names it, or
+    a role holding one color per scheme, named as `Roles.pairs` names it,
+    which lays that role's color under each scheme.
     """
 
     dark: int = Field(gt=0, lt=100)
@@ -125,6 +128,12 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     A line dividing one part of a page from the next.
     """
 
+    sheer: Mix
+    """
+    The surface each widget on the front page lays over the water, which
+    lets the water show through beneath its words and marks.
+    """
+
     shown: dict[str, Pair]
     """
     The step of each color that reads as a mark on each scheme's own ground,
@@ -141,6 +150,32 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     The step of each color that reads as words on each scheme's own ground,
     at the 4.5:1 contrast WCAG asks of text, filed under the color's name.
     """
+
+    @property
+    def referenced(self) -> set[str]:
+        """
+        Collects every palette color the roles refer to, meaning each color
+        a pair takes under either scheme, each color a shown or text step is
+        filed under, and each color a mix lays that is not itself a role.
+        """
+        return (
+            self.shown.keys()
+            | self.text.keys()
+            | {mix.color for mix in self.mixes.values()} - self.pairs.keys()
+            | {color for pair in self.pairs.values() for color in (
+                pair.dark, pair.light
+            )}
+        )
+
+    @computed_field
+    @property
+    def mixes(self) -> dict[str, Mix]:
+        """
+        Gathers every role laid over whatever sits beneath it under the name
+        its custom property takes. The dump carries it, so the site writes
+        each one without naming them again in TypeScript.
+        """
+        return {name: value for name, value in self if isinstance(value, Mix)}
 
     @computed_field
     @property
@@ -206,7 +241,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def colors(self) -> dict[str, str]:
         """
-        Returns every color by name, a ramp step under its color's name
+        Gathers every color by name, a ramp step under its color's name
         joined to its own by a hyphen, as in `toronto-deep`. The dump
         carries it, so the site reads this one naming of a step rather than
         working the same rule out again in TypeScript.
@@ -232,20 +267,16 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @model_validator(mode="after")
     def roles_take_declared_colors(self) -> Self:
         """
-        Raises where a role names a color the palette does not hold, or
-        files a shown or text step under one, or takes a name a color
-        already carries, since its custom property would then replace that
-        color's.
+        Raises where a role names a color the palette does not hold, where
+        a mix names neither such a color nor a role holding one color per
+        scheme, where a shown or text step is filed under an unknown color,
+        or where a role takes a name a color already carries, since its
+        custom property would then replace that color's.
         """
-        steps = self.roles.shown.keys() | self.roles.text.keys()
-        named = steps | {self.roles.rule.color} | {
-            color for pair in self.roles.pairs.values() for color in (
-                pair.dark, pair.light
-            )
-        }
-        if unknown := named - self.colors.keys():
+        roles = self.roles
+        if unknown := roles.referenced - self.colors.keys():
             raise ValueError(f"no color is named {', '.join(sorted(unknown))}")
-        if taken := (self.roles.pairs.keys() | {"rule"}) & self.colors.keys():
+        if taken := (roles.pairs.keys() | roles.mixes.keys()) & self.colors.keys():
             raise ValueError(f"a color is already named {', '.join(sorted(taken))}")
         return self
 
@@ -277,7 +308,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @classmethod
     def shipped(cls) -> Self:
         """
-        Returns the project's palette, the one place a color is written
+        Declares the project's palette, the one place a color is written
         down. Each ramp step carries its color beside the mix that produces
         it, and the site's suite holds the two together.
         """
@@ -349,6 +380,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 quiet    = Pair(dark="muted-lift", light="grid"),
                 raised   = Pair(dark="dark-lift", light="ground-lift"),
                 rule     = Mix(color="muted", dark=30, light=40),
+                sheer    = Mix(color="raised", dark=75, light=75),
                 sunken   = Pair(dark="dark-sink", light="ground-lift"),
                 shown    = {
                     "apricot"   : Pair(dark="apricot", light="apricot-ink"),

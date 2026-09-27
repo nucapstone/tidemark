@@ -40,11 +40,11 @@
   justify-content: center;
 }
 
-/* The strip lays the page's ground over the water behind it, which eases out above the plate
+/* The strip lays the sheer surface over the water behind it, which eases out above the plate
    rather than stopping at its edge. */
 .tm-strip {
   position       : relative;
-  background     : var(--vp-c-bg);
+  background     : var(--tm-sheer, var(--vp-c-bg));
   margin         : 5rem 0 3.5rem;
   padding        : 0;
   display        : flex;
@@ -58,7 +58,7 @@
     position       : absolute;
     inset          : auto 0 100%;
     height         : 1.5rem;
-    background     : linear-gradient(transparent, var(--vp-c-bg));
+    background     : linear-gradient(transparent, var(--tm-sheer, var(--vp-c-bg)));
     pointer-events : none;
   }
 }
@@ -241,7 +241,7 @@
   border        : var(--tm-hairline);
   border-radius : 8px;
   overflow      : hidden;
-  background    : var(--tr-ground);
+  background    : var(--tm-sheer, var(--tr-ground));
 }
 
 .tm-reading-sketch {
@@ -262,13 +262,15 @@
   .tm-sum { font-size: 17cqi; }
 }
 
+/* A drawing cut to the plate takes the plate's own ground beneath its marks. */
 .vp-doc .tm-reading-sketch .tr-plate {
   margin        : 0;
   border        : 0;
   border-radius : 0;
-}
+  background    : none;
 
-.tm-reading-methods { background: var(--vp-c-bg-soft); }
+  .tr-paper { fill: none; }
+}
 
 .tm-reading-record {
   display         : flex;
@@ -277,7 +279,6 @@
   gap             : 3.5cqi;
   padding         : 5cqi 8cqi;
   font-family     : var(--vp-font-family-mono);
-  background      : var(--vp-c-bg-soft);
 
   b {
     font-weight : 500;
@@ -300,7 +301,7 @@
 
   dd {
     margin : 0;
-    color  : var(--vp-c-text-3);
+    color  : var(--vp-c-text-2);
   }
 }
 
@@ -310,7 +311,7 @@
    off its edge, which leaves the text a reader copies as one line. */
 .vp-doc .tm-reading-terminal {
   display    : flex;
-  background : var(--vp-code-block-bg);
+  background : var(--tm-sheer, var(--vp-code-block-bg));
 
   > [class*='language-'] {
     display         : flex;
@@ -321,6 +322,7 @@
     margin          : 0;
     border-radius   : 0;
     overflow        : visible;
+    background      : none;
   }
 
   [class*='language-'] code {
@@ -381,7 +383,7 @@
   margin         : 0;
   padding        : 24px;
   border-radius  : 12px;
-  background     : var(--vp-c-bg-soft);
+  background     : var(--tm-sheer, var(--vp-c-bg-soft));
 }
 
 .vp-doc .tm-input-adds { grid-column: span 3; }
@@ -412,6 +414,9 @@
   color : var(--vp-c-text-1);
 }
 
+/* A link on the sheer surface takes the deeper link, since the water tints the ground beneath it. */
+.vp-doc .tm-input-title a { color: var(--vp-c-brand-2); }
+
 .vp-doc .tm-input-says {
   flex-grow   : 1;
   margin      : 8px 0 16px;
@@ -432,7 +437,7 @@
   font           : 500 10.5px/1 var(--vp-font-family-mono);
   letter-spacing : 0.14em;
   text-transform : uppercase;
-  color          : var(--tm-said);
+  color          : var(--tm-cashmere-text);
   border         : 1.5px solid currentColor;
   border-radius  : 3px;
   padding        : 5px 7px 4px;

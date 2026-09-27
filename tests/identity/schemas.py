@@ -9,10 +9,7 @@ from pytest   import mark, param, raises
 
 from tidemark.identity.schemas import Palette, Roles, Step
 
-SHIPPED = (
-    Palette.shipped()
-           .model_dump(exclude={"colors": True, "roles": {"pairs": True}})
-)
+SHIPPED = Palette.shipped().model_dump(exclude_computed_fields=True)
 
 
 def test_each_step_description_sits_on_its_own_field():
@@ -30,6 +27,7 @@ def test_each_step_description_sits_on_its_own_field():
     assert "darkens" in described["toward"]
     assert "deeper link" in roles["deep"]
     assert "set back from the body" in roles["quiet"]
+    assert "show through" in roles["sheer"]
     assert "as words" in roles["text"]
 
 
@@ -93,6 +91,21 @@ def test_each_step_description_sits_on_its_own_field():
             id = "rule-of-an-unknown-color"
         ),
         param(
+            {"roles": SHIPPED["roles"] | {"sheer": {"color": "slate", "dark": 75, "light": 75}}},
+            "no color is named slate",
+            id = "surface-of-an-unknown-color"
+        ),
+        param(
+            {"roles": SHIPPED["roles"] | {"sheer": {"color": "rule", "dark": 75, "light": 75}}},
+            "no color is named rule",
+            id = "surface-laying-another-mix"
+        ),
+        param(
+            {"neutrals": SHIPPED["neutrals"] | {"sheer": "#123456"}},
+            "a color is already named sheer",
+            id = "color-taking-the-surface-name"
+        ),
+        param(
             {
                 "roles": SHIPPED["roles"] | {
                     "text": SHIPPED["roles"]["text"] | {"indigo": {"dark": "ube-lift", "light": "ube-ink"}}
@@ -106,9 +119,9 @@ def test_each_step_description_sits_on_its_own_field():
 def test_a_malformed_palette_is_refused(edit: dict[str, object], message: str):
     """
     Asserts that one drifted field makes the palette refuse to validate,
-    naming the rule the field broke. The dump carries `colors` and the
-    roles' `pairs` for the site to read, and a computed field is written
-    rather than accepted, so the round trip leaves both out.
+    naming the rule the field broke. The dump carries its computed fields
+    for the site to read, and a computed field is written rather than
+    accepted, so the round trip leaves every one out.
     """
     with raises(ValidationError, match=message):
         Palette.model_validate(SHIPPED | edit)
@@ -138,6 +151,18 @@ def test_the_cycle_takes_each_series_hue_in_order():
     palette = Palette.shipped()
 
     assert palette.cycle == [palette.hues[name] for name in palette.series]
+
+
+def test_the_mixes_gather_every_role_laid_over_its_ground():
+    """
+    Asserts `mixes` holds the rule and the surface the front page lays over
+    the water under the names their custom properties take, the surface
+    laying the raised role rather than one palette color.
+    """
+    mixes = Palette.shipped().roles.mixes
+
+    assert mixes.keys() == {"rule", "sheer"}
+    assert mixes["sheer"].color == "raised"
 
 
 def test_the_palette_leads_with_toronto():
