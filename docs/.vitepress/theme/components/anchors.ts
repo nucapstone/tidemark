@@ -7,7 +7,7 @@ import { ANCHORED, SURVEYED } from '../../lib/shared/network-schemas.ts'
 import { embedded }           from '../../lib/shared/paint.ts'
 import type { Chain }         from '../../lib/shared/schemas.ts'
 import { scoped }             from '../../lib/shared/svg.ts'
-import * as key               from './strip-key.ts'
+import * as stripKey          from './strip-key.ts'
 
 /**
  * One panel of the pair, as the chain it draws, what a reader hears in place
@@ -16,7 +16,7 @@ import * as key               from './strip-key.ts'
 interface Panel {
   chain : Chain
   label : string
-  row   : key.Row
+  row   : stripKey.Row
   scope : string
 }
 
@@ -36,8 +36,8 @@ const PANELS: readonly Panel[] = [
       drawn : coast.keyMark('anchor'),
       name  : 'Where a pass crosses an anchor',
       says  : [
-        'Its vertical reference is already established, so the sensor’s elevation ', key.spelled('z'),
-        ' is known. The pass’s ', key.spelled('h'), ' and the gauge’s ', key.spelled('d'),
+        'Its vertical reference is already established, so the sensor’s elevation ', stripKey.spelled('z'),
+        ' is known. The pass’s ', stripKey.spelled('h'), ' and the gauge’s ', stripKey.spelled('d'),
         ' have to add up to it, and whatever the two miss by shows how far that pass’s own height is '
       + 'off there.'
       ]
@@ -64,5 +64,5 @@ const PANELS: readonly Panel[] = [
 export const anchors = (): VNode => h('div', { class: 'tr tm-opening tm-anchors' }, PANELS.map(panel =>
   h('div', { class: 'tm-anchors-panel' }, [
     h('div', { innerHTML: scoped(embedded(measurementChain(panel.chain), panel.label), panel.scope) }),
-    key.keyRow(panel.row)
+    stripKey.keyRow(panel.row)
   ])))

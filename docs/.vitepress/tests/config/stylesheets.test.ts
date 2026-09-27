@@ -19,7 +19,7 @@ describe('stylesheets', () => {
     { sheet: themedCss,  virtual: 'virtual:tidemark-recorder.css' }
   ])('serves $virtual under its own module id, which the theme imports', ({ sheet, virtual }) => {
     expect(load(resolveId(virtual)!)).toBe(sheet())
-    expect(THEME).toContain(`import '${virtual}'`)
+    expect(THEME.split('\n')).toContain(`import '${virtual}'`)
   })
 
   it.each(['./styles/tokens.css', 'virtual:other.css'])('leaves %s to the next resolver', id => {
