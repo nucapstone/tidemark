@@ -102,7 +102,7 @@ describe('what the panel says', () => {
   })
 
   test('offers no such link where no page treats the word at length', async () => {
-    await opened('granule')
+    await opened('geoid')
     expect(panel()!.querySelector('.tm-term-more:not(.tm-term-source)')).toBeNull()
   })
 

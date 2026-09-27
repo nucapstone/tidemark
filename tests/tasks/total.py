@@ -193,8 +193,8 @@ def test_two_suites_at_the_gate_never_pool_below_it(
 )
 def test_a_failed_read_of_the_history_writes_nothing(
     answer    : Answered,
-    error     : type[Exception],
     answering : Callable[..., Recorded],
+    error     : type[Exception],
     tmp_path  : Path,
     total     : ModuleType
 ):
@@ -207,7 +207,10 @@ def test_a_failed_read_of_the_history_writes_nothing(
     answering(total.History, answer)
 
     with raises(error):
-        total.publish("https://tidemark.fyi/", tmp_path, pooled(total=total, **TODAY))
+        total.History.from_site("https://tidemark.fyi/coverage-history.json").publish(
+            tmp_path,
+            pooled(total=total, **TODAY)
+        )
 
     assert list(tmp_path.iterdir()) == []
 
@@ -260,9 +263,9 @@ def test_the_task_prints_the_total_of_each_suite_s_last_run(
 )
 def test_publishing_puts_the_run_ahead_of_the_history_the_site_holds(
     answer      : Answered,
+    answering   : Callable[..., Recorded],
     kept        : list[dict],
     monkeypatch : MonkeyPatch,
-    answering   : Callable[..., Recorded],
     tmp_path    : Path,
     total       : ModuleType
 ):
@@ -277,7 +280,10 @@ def test_publishing_puts_the_run_ahead_of_the_history_the_site_holds(
     output  = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
 
-    total.publish("https://tidemark.fyi/", tmp_path, pooled(total=total, **TODAY))
+    total.History.from_site("https://tidemark.fyi/coverage-history.json").publish(
+        tmp_path,
+        pooled(total=total, **TODAY)
+    )
     written = (tmp_path / "coverage-history.json").read_text(encoding="utf-8")
 
     assert session.calls[0]["url"] == "https://tidemark.fyi/coverage-history.json"

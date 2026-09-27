@@ -21,11 +21,35 @@ def test_a_rule_key_the_table_lacks_is_rejected():
         "deny"      : {},
         "routes"    : [],
         "rules"     : [{"advice": "absent", "patterns": ["a"]}],
+        "scratch"   : {
+            "busy_minutes" : 1,
+            "floor_gib"    : 1,
+            "idle_days"    : 1,
+            "builds"       : []
+        },
         "workspace" : []
     }
 
     with raises(ValueError):
         Advice.parsed(declared)
+
+
+def test_reply_appends_an_advisorys_details_after_its_own_text():
+    """
+    Pins that the text a verdict holds under an advisory's key follows that
+    advisory's own text in the reply, while an advisory holding none reads
+    alone.
+    """
+    context = Advice.declared().context
+    verdict = Verdict(
+        advice  = ("disk", "commit"),
+        details = {"disk": "The largest are `x`."}
+    )
+    reply = Payload.from_agent().reply(verdict)
+
+    assert reply["hookSpecificOutput"]["additionalContext"] == (
+        f"{context['disk']} The largest are `x`. {context['commit']}"
+    )
 
 
 def test_reply_denies_with_the_reason_from_advice():
@@ -124,7 +148,8 @@ def test_a_rule_names_exactly_one_outcome(outcomes: dict):
     "body",
     [
         param({"tool_name": 1}, id="a-top-level-field"),
-        param({"tool_input": {"command": ["git", "stash"]}}, id="a-tool-input-field")
+        param({"tool_input": {"command": ["git", "stash"]}}, id="a-tool-input-field"),
+        param({"cwd": 1}, id="the-working-directory")
     ]
 )
 def test_a_payload_field_that_is_not_a_string_is_rejected(body: dict):

@@ -6,7 +6,7 @@ the schema itself generates.
 
 from common.strategies           import drawn
 from hamilton.function_modifiers import cache
-from hypothesis     import given, settings
+from hypothesis     import given
 from pathlib        import Path
 from polars         import DataFrame, read_parquet
 from polars.testing import assert_frame_equal
@@ -116,7 +116,6 @@ def test_the_catalog_step_reads_the_shipped_table():
 
 
 @given(stations=drawn())
-@settings(deadline=None)
 def test_the_two_kinds_of_gauge_partition_any_table(stations: DataFrame):
     """
     Asserts that every gauge is either an anchor or a target and never both,

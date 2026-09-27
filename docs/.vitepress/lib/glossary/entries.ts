@@ -89,8 +89,10 @@ export const GLOSSARY: Record<string, Entry> = {
   granule: {
     aliases    : ['granules'],
     definition : 'One file of a mission archive, covering one stretch of one pass over one window '
-               + 'of time. A fetch requests the granules that cover a place and a period rather '
-               + 'than for a whole archive.'
+               + 'of time, which for the SWOT product this project reads is the whole of a pass, '
+               + 'half an orbit. A fetch requests the granules that cover a place rather than the '
+               + 'whole archive.',
+    href       : pageRoute('sources', 'swot')
   },
 
   Greenstream: {
@@ -98,12 +100,6 @@ export const GLOSSARY: Record<string, Entry> = {
                + 'Hohonu. The catalog records which maker a gauge came from, read from the prefix '
                + 'of its dataset id.',
     href       : pageRoute('sources', 'stations')
-  },
-
-  Harmony: {
-    definition : 'The NASA service that subsets a product before it is downloaded, so a request '
-               + 'returns the part of a granule that covers a place rather than the whole of it.',
-    href       : pageRoute('reproduce', 'clone')
   },
 
   Hohonu: {
@@ -175,8 +171,8 @@ export const GLOSSARY: Record<string, Entry> = {
 
   'PO.DAAC': {
     aliases    : ['Physical Oceanography Distributed Active Archive Center'],
-    definition : 'The NASA archive that distributes the SWOT products and runs the service which '
-               + 'cuts a granule down to a place before it is downloaded.',
+    definition : 'The NASA archive that distributes the SWOT products, from which a fetch '
+               + 'downloads each pass whole before keeping the part of it near the gauges.',
     source     : { said: 'Visit PO.DAAC', url: 'https://podaac.jpl.nasa.gov/' }
   },
 

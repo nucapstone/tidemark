@@ -1,13 +1,17 @@
 """
 Pins what the palette's record guarantees, meaning that each description
-documents its own field, that a malformed palette is refused, and that every
-color is reachable by one name.
+documents its own field, that a malformed palette is refused, that every
+color is reachable by one name, and that the stylesheet both coverage
+reports take declares every role it reads and sets its text at the 4.5:1
+contrast WCAG asks of text.
 """
 
-from pydantic import ValidationError
-from pytest   import mark, param, raises
+from matplotlib.colors import to_rgb
+from pydantic          import ValidationError
+from pytest            import mark, param, raises
+from re                import findall, search
 
-from tidemark.identity.schemas import Palette, Roles, Step
+from tidemark.identity.schemas import Mix, Pair, Palette, Report, Role, Roles, Step
 
 SHIPPED = (
     Palette.shipped()
@@ -15,22 +19,14 @@ SHIPPED = (
 )
 
 
-def test_each_step_description_sits_on_its_own_field():
+def contrast(first: tuple[float, ...], second: tuple[float, ...]) -> float:
     """
-    Asserts each description names the field it documents, because the
-    formatter reorders a record's fields without moving the attribute
-    docstrings beneath them, which would publish each description under
-    another field's name.
+    Measures the contrast ratio WCAG 2.2 defines between two sRGB colors,
+    the lighter one's relative luminance over the darker one's, each raised
+    by 0.05.
     """
-    described = {name: field.description for name, field in Step.model_fields.items()}
-    roles     = {name: field.description for name, field in Roles.model_fields.items()}
-
-    assert "color of the step" in described["hex"]
-    assert "percentage" in described["share"]
-    assert "darkens" in described["toward"]
-    assert "deeper link" in roles["deep"]
-    assert "set back from the body" in roles["quiet"]
-    assert "as words" in roles["text"]
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
 
 
 @mark.parametrize(
@@ -114,6 +110,51 @@ def test_a_malformed_palette_is_refused(edit: dict[str, object], message: str):
         Palette.model_validate(SHIPPED | edit)
 
 
+def luminance(color: tuple[float, ...]) -> float:
+    """
+    Measures the relative luminance WCAG 2.2 defines for an sRGB color whose
+    channels run from 0 to 1.
+    """
+    red, green, blue = (
+        channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+        for channel in color
+    )
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def test_code_inside_a_coverage_mark_takes_the_marks_ink():
+    """
+    Asserts every token inside a statement, function, or branch the site's
+    report marks takes the mark's own ink rather than its syntax color.
+    """
+    rule = search(
+        r":is\(([^)]+)\) \* \{\s*color\s*: inherit !important;\s*\}",
+        Report.shipped().stylesheet
+    )
+
+    assert rule and set(rule.group(1).split(", ")) == {
+        ".cbranch-no", ".cstat-no", ".fstat-no"
+    }
+
+
+def test_each_step_description_sits_on_its_own_field():
+    """
+    Asserts each description names the field it documents, because the
+    formatter reorders a record's fields without moving the attribute
+    docstrings beneath them, which would publish each description under
+    another field's name.
+    """
+    described = {name: field.description for name, field in Step.model_fields.items()}
+    roles     = {name: field.description for name, field in Roles.model_fields.items()}
+
+    assert "color of the step" in described["hex"]
+    assert "percentage" in described["share"]
+    assert "darkens" in described["toward"]
+    assert "deeper link" in roles["deep"]
+    assert "set back from the body" in roles["quiet"]
+    assert "as words" in roles["text"]
+
+
 def test_every_color_is_reachable_by_one_name():
     """
     Asserts `colors` holds each hue and neutral under its own name and each
@@ -130,6 +171,39 @@ def test_every_color_is_reachable_by_one_name():
     )
 
 
+def test_the_coverage_sheet_declares_each_role_as_it_switches():
+    """
+    Asserts that each role the coverage stylesheet declares holds the
+    value `switched` writes for it, whether the role is a shared one or the
+    report's own, so the sheet and the contrast test read the same records.
+    """
+    colors   = Palette.shipped().colors
+    report   = Report.shipped()
+    declared = dict(findall(r"--tm-([a-z-]+)\s*:\s*([^;]+);", report.stylesheet))
+    written  = {
+        name: report.roles[name].switched(colors)
+        for name in declared.keys() & report.roles.keys()
+    }
+
+    assert written
+    assert {name: declared[name] for name in written} == written
+
+
+def test_the_coverage_stylesheet_declares_every_property_its_rules_read():
+    """
+    Asserts that every custom property the coverage stylesheet reads through
+    `var()` is one the sheet declares, whether a palette color or a role
+    such as the page or the ink. A color renamed in the palette or a role
+    the sheet never declares then fails here rather than falling back unseen
+    in a report.
+    """
+    sheet = Report.shipped().stylesheet
+
+    assert set(findall(r"var\(--tm-([a-z-]+)\)", sheet)) <= set(
+        findall(r"--tm-([a-z-]+)\s*:", sheet)
+    )
+
+
 def test_the_cycle_takes_each_series_hue_in_order():
     """
     Asserts `cycle` holds the hex of each hue the series names, in the
@@ -138,6 +212,37 @@ def test_the_cycle_takes_each_series_hue_in_order():
     palette = Palette.shipped()
 
     assert palette.cycle == [palette.hues[name] for name in palette.series]
+
+
+@mark.parametrize(
+    "role, value",
+    [
+        param(Pair(dark="light", light="light"), "#ffffff", id="one-color"),
+        param(
+            Pair(dark="dark", light="light"),
+            "light-dark(#ffffff, #000000)",
+            id = "light-first"
+        ),
+        param(
+            Mix(color="dark", dark=30, light=40),
+            "light-dark(color-mix(in srgb, #000000 40%, transparent), "
+            "color-mix(in srgb, #000000 30%, transparent))",
+            id = "mix-light-first"
+        ),
+        param(
+            Mix(color="dark", dark=20, light=20),
+            "color-mix(in srgb, #000000 20%, transparent)",
+            id = "one-mix"
+        )
+    ]
+)
+def test_a_role_is_switched_with_the_light_scheme_first(role: Role, value: str):
+    """
+    Asserts that a role is written as one value where both schemes agree,
+    and as a `light-dark()` naming the light scheme's value first where they
+    differ, which is the order `light-dark()` reads its two values in.
+    """
+    assert role.switched({"dark": "#000000", "light": "#ffffff"}) == value
 
 
 def test_the_palette_leads_with_toronto():
@@ -161,3 +266,60 @@ def test_the_series_leave_out_the_state_colors():
 
     assert series[0] == "toronto"
     assert {"apricot", "eureka"}.isdisjoint(series)
+
+
+@mark.parametrize("scheme", ["light", "dark"])
+def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
+    scheme: str
+):
+    """
+    Asserts that every color a coverage report sets text in reaches at least
+    the 4.5:1 contrast WCAG asks of body text, under either color scheme,
+    against each ground it sits on:
+
+    - The ink, the quiet text, the strings, and the numbers on the page, on
+      a raised surface, on each level's wash, and on a skipped line's wash
+    - A link on the page and on a raised surface, and the deeper link color
+      on each level's wash
+    - The text on a solid mark against the missed and the partial marks,
+      and the ink on the fill of a missed statement
+    """
+    palette = Palette.shipped()
+    report  = Report.shipped()
+    shade   = palette.scheme(scheme) | {
+        name: palette.colors[getattr(
+            pair,
+            scheme
+        )] for name, pair in report.pairs.items()
+    }
+    page   = to_rgb(shade["page"])
+    washes = {
+        name: tuple(
+            share * channel + (1 - share) * under
+            for share in [getattr(mix, scheme) / 100]
+            for channel, under in zip(to_rgb(palette.colors[mix.color]), page)
+        )
+        for name, mix in report.mixes.items()
+    }
+    grounds = {"page": page, "raised": to_rgb(shade["raised"])} | {
+        name: washes[name] for name in (
+            "covered-wash", "missed-wash", "partial-wash", "skipped"
+        )
+    }
+    links = {"page": "link", "raised": "link"} | dict.fromkeys(
+        ("covered-wash", "missed-wash", "partial-wash"),
+        "deep"
+    )
+    readings = {
+        f"{text} on {ground}": contrast(to_rgb(shade[text]), color)
+        for ground, color in grounds.items()
+        for text in ("ink", "quiet", "string", "ube-text")
+    } | {
+        f"{link} on {ground}": contrast(to_rgb(shade[link]), grounds[ground])
+        for ground, link in links.items()
+    } | {
+        f"on-mark on {level}": contrast(to_rgb(shade["on-mark"]), to_rgb(shade[level]))
+        for level in ("missed", "partial")
+    } | {"ink on missed-fill": contrast(to_rgb(shade["ink"]), washes["missed-fill"])}
+
+    assert {pair: ratio for pair, ratio in readings.items() if ratio < 4.5} == {}

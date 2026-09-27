@@ -1,23 +1,17 @@
 """
-Defines `PipelineConfig`, which holds every setting the analysis reads as
-a field with a default, a note on where that default comes from, and the
-bound or the closed set of values it accepts. Every analysis step that lists
-`config` among its arguments receives the same `PipelineConfig`.
-
-`tidemark run` takes the settings as an argument, which cyclopts renders as
-one command-line flag per field, reading each field's constraints and its
-description to check a typed value and to write its help. A setting is also
-read from a `[tool.tidemark]` table in the repository's `pyproject.toml`
-where that table sets it, and keeps its own default otherwise.
-
-`Span` holds the first and the last day a fetch covers, and names the
-directory that fetch caches into. A field typed `Days` holds a span and
-refuses one that ends before it starts.
+Defines `PipelineConfig`, which holds every setting the analysis and the
+SWOT fetch read as a field with a default, a note on where that default
+comes from, and the values it accepts. `tidemark run` renders each field
+as a command-line flag, and a `[tool.tidemark]` table in the repository's
+`pyproject.toml` sets a field for every run. `Span` holds the first and the
+last day a fetch covers, and a field typed `Days` refuses a span that ends
+before it starts.
 """
 
 from datetime          import UTC, date, datetime, time, timedelta
 from enum              import StrEnum, auto
-from pydantic          import AfterValidator, Field, StringConstraints, computed_field, field_validator, model_validator
+from polars            import Expr, String, col
+from pydantic          import AfterValidator, Field, StringConstraints, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
 from typing import Annotated, NamedTuple, Self
@@ -34,16 +28,14 @@ type Names      = Annotated[list[Identifier], AfterValidator(ordered)]
 
 class Quality(StrEnum):
     """
-    The quality a SWOT sample carries, which is the name the product's own
-    quality flag gives it rather than the number stored beneath that name.
+    The quality band a SWOT sample falls in, which JPL D-56407 reads from
+    the integer of the sample's quality flag, whose bits name what lowered
+    the quality rather than the quality itself.
 
-    JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, states
-    in Good, Suspect, Degraded, and Bad Quality that the quality flags
-    on a KaRIn low rate product indicate good, suspect, degraded, and bad
-    measurements, and that a good value is the one a reader would normally
-    use. The Level 2 low rate sea surface height product this analysis reads
-    is a KaRIn low rate product, so these four are the whole set a sample's
-    flag names.
+    JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, names
+    good, suspect, degraded, and bad as the bands the quality flags of a
+    KaRIn low rate product mark, and a good value as the one a reader would
+    normally use.
     """
 
     BAD      = auto()
@@ -51,11 +43,26 @@ class Quality(StrEnum):
     GOOD     = auto()
     SUSPECT  = auto()
 
+    @classmethod
+    def banded(cls, flag: str) -> Expr:
+        """
+        Reads the quality band each value of the bit mask in `flag` falls
+        in, where JPL D-56407 reads 0 as good, a value below 2**30 as
+        suspect, one below 2**31 as degraded, and any larger one as bad.
+
+        Returns:
+            The band as text, empty wherever the flag holds nothing.
+        """
+        return col(flag).cut(
+            [0, 2**30 - 1, 2**31 - 1],
+            labels = [cls.GOOD, cls.SUSPECT, cls.DEGRADED, cls.BAD]
+        ).cast(String)
+
 
 def to_kebab(field: str) -> str:
     """
-    Returns `field` with each underscore replaced by a hyphen, which is how
-    every key in the `[tool.tidemark]` table is spelled.
+    Replaces each underscore in `field` with a hyphen, which is how every
+    key in the `[tool.tidemark]` table is spelled.
     """
     return field.replace("_", "-")
 
@@ -70,10 +77,10 @@ Box = NamedTuple(
 )
 Box.__doc__ = """
 The edges of the box a granule search covers, in decimal degrees and in the
-order `earthaccess.search_data` and `harmony.BBox` both read them.
+order `earthaccess.search_data` reads them.
 
 A `NamedTuple` names each edge while staying a tuple, so the box unpacks
-positionally into either call and names its own edges wherever a reader would
+positionally into that call and names its own edges wherever a reader would
 otherwise count positions.
 """
 
@@ -81,9 +88,9 @@ otherwise count positions.
 # Subclassing the functional form leaves the class body free to add `name`.
 class Span(NamedTuple("Span", [("start", date), ("end", date)])):
     """
-    The first and the last day a fetch covers, both counted in UTC, in the
-    order `earthaccess.search_data` reads a `temporal` range, which includes
-    the whole of both days, so the span passes to that call unchanged.
+    The first and the last day a fetch covers, both counted in UTC and both
+    taken whole, so the span runs from the start of the first day to the end
+    of the last.
 
     `name` gives the directory the fetch caches into, so a cache path and
     the task that fills it spell the span alike, `instants` gives the two
@@ -162,6 +169,34 @@ class Reference(StrEnum):
     NAVD88    = auto()
 
 
+class Variant(StrEnum):
+    """
+    Names the file a SWOT Level 2 low rate sea surface height collection
+    holds for each pass, spelled as the file's own name spells it after
+    `SWOT_L2_LR_SSH_`.
+
+    JPL's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Product
+    Description`, JPL D-56407, describes four files for every pass, meaning
+    Basic and WindWave on a grid of 2 km, Expert on the same grid holding
+    everything the other two hold beside the terms of each correction, and
+    Unsmoothed on a grid of about 250 meters.
+    """
+
+    BASIC      = "Basic"
+    EXPERT     = "Expert"
+    UNSMOOTHED = "Unsmoothed"
+    WINDWAVE   = "WindWave"
+
+    @property
+    def granules(self) -> str:
+        """
+        Spells the pattern the name of every file of this kind matches,
+        which opens on `SWOT_L2_LR_SSH_` and this kind's own spelling, so a
+        search of a collection holding all four kinds lists this one alone.
+        """
+        return f"SWOT_L2_LR_SSH_{self}_*"
+
+
 class PipelineConfig(
     BaseSettings,
     alias_generator             = to_kebab,
@@ -172,7 +207,7 @@ class PipelineConfig(
     use_attribute_docstrings    = True
 ):
     """
-    Holds the settings every analysis step after the fetch reads.
+    Holds the settings the SWOT fetch and every analysis step after it read.
 
     A value passed on the command line takes precedence over the same
     setting in `pyproject.toml`, so a single run can change one setting
@@ -180,19 +215,21 @@ class PipelineConfig(
     settings cannot move a value another step has already read.
     """
 
-    bounding_box: Box = Box(-71.2, 43.0, -66.8, 45.2)
+    collection_short_name: Identifier = "SWOT_L2_LR_SSH_D"
     """
-    The box the SWOT search covers, in decimal degrees, which by default
-    spans the Maine coast from Eastport to Wells.
+    The Earthdata name of the SWOT data collection every pass is taken
+    from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea
+    Surface Height Data Product, Version D`, which holds all four files the
+    mission writes for each pass and lists passes that the collection of
+    each file alone leaves out.
     """
 
-    collection_short_name: Identifier = "SWOT_L2_LR_SSH_EXPERT_D"
+    collection_variant: Variant = Variant.EXPERT
     """
-    The Earthdata name of the SWOT data collection every granule is taken
-    from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea
-    Surface Height Data Product - Expert, Version D`, which carries every
-    variable the mission publishes for a pass beside the corrections
-    applied to it.
+    The file each pass is read from, among the four the collection holds
+    for every pass. The default is the Expert file, which carries every
+    variable the Basic and WindWave files hold beside the terms of each
+    correction applied to it.
     """
 
     collection_version: Identifier = "D"
@@ -212,8 +249,8 @@ class PipelineConfig(
 
     quality_flag: Quality = Quality.GOOD
     """
-    The quality a SWOT sample has to carry to be compared against a gauge,
-    named as the SWOT product's own quality flag names it. The default
+    The quality band a SWOT sample has to fall in to be compared against a
+    gauge, read from the integer of its height's quality flag. The default
     admits the good samples alone, which the handbook names as the ones a
     reader would normally use.
     """
@@ -224,6 +261,15 @@ class PipelineConfig(
     against that gauge. The default is 5,000 meters.
     """
 
+    reach_m: Meters = 50_000
+    """
+    The distance in meters from a gauge within which a fetch keeps a SWOT
+    sample, which bounds every radius the comparison can test. The default
+    of 50,000 meters is the radius Vega-Gimenez and colleagues settled on
+    after testing radii out to 100 km, since the smallest differences from
+    the gauges fell between 40 and 60 km.
+    """
+
     reference: Reference = Reference.NAVD88
     """
     The height reference both readings are converted to before they are
@@ -231,43 +277,33 @@ class PipelineConfig(
     use.
     """
 
-    @computed_field
-    @property
-    def search(self) -> dict[str, object]:
-        """
-        Returns the arguments a granule search sends, which are the
-        collection's name and version beside the box every granule has to
-        overlap, each under the keyword `earthaccess.search_data` reads it
-        by. The dump carries it, so the search reads one naming of those
-        three settings rather than assembling them again at the call.
-        """
-        return {
-            "bounding_box" : self.bounding_box,
-            "short_name"   : self.collection_short_name,
-            "version"      : self.collection_version
-        }
-
-    @field_validator("bounding_box")
     @classmethod
-    def edges_run_west_to_east_and_south_to_north(cls, box: Box) -> Box:
+    def settings_customise_sources(
+        cls,
+        settings_cls  : type[BaseSettings],
+        *,
+        init_settings : PydanticBaseSettingsSource,
+        **_
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
         """
-        Raises where an edge sits on the wrong side of the one it is
-        measured against, since a search reading such a box covers no ground
-        and returns nothing rather than reporting the swap.
+        Orders the places a setting is read from, the command line first and
+        `pyproject.toml` second, leaving out the environment variables and
+        `.env` file that pydantic-settings reads by default.
 
-        A box crossing the antimeridian has its east edge west of its west
-        edge and is refused here, which no box on this coast does.
-
-        Args:
-            box: The edges as they were set.
+        The `pyproject.toml` this reads is the one in the clone the package
+        was installed from, which `Store.repository` resolves through the
+        same install record that locates `data/`, rather than one in the
+        current working directory, which is where pydantic-settings looks by
+        default. A path carrying no `pyproject.toml` leaves every setting on
+        its own default.
         """
-        if box.east <= box.west:
-            raise ValueError("the east edge has to sit east of the west edge")
-
-        if box.north <= box.south:
-            raise ValueError("the north edge has to sit north of the south edge")
-
-        return box
+        return (
+            init_settings,
+            PyprojectTomlConfigSettingsSource(
+                settings_cls,
+                Store.repository() / "pyproject.toml"
+            )
+        )
 
     @model_validator(mode="after")
     def the_coast_distance_sits_inside_the_radius(self) -> Self:
@@ -288,33 +324,20 @@ class PipelineConfig(
 
         return self
 
-    @classmethod
-    def settings_customise_sources(
-        cls,
-        settings_cls  : type[BaseSettings],
-        *,
-        init_settings : PydanticBaseSettingsSource,
-        **_
-    ) -> tuple[PydanticBaseSettingsSource, ...]:
+    @model_validator(mode="after")
+    def the_radius_sits_inside_the_reach(self) -> Self:
         """
-        Returns the places a setting is read from, the command line first
-        and `pyproject.toml` second, leaving out the environment variables
-        and `.env` file that pydantic-settings reads by default.
-
-        The `pyproject.toml` this reads is the one in the clone the package
-        was installed from, which `Store.repository` resolves through the
-        same install record that locates `data/`, rather than one in the
-        current working directory, which is where pydantic-settings looks by
-        default. A path carrying no `pyproject.toml` leaves every setting on
-        its own default.
+        Raises where the search radius reaches past the distance the fetch
+        keeps a sample within, since no sample beyond that distance is kept,
+        so a wider radius would compare fewer samples than it names.
         """
-        return (
-            init_settings,
-            PyprojectTomlConfigSettingsSource(
-                settings_cls,
-                Store.repository() / "pyproject.toml"
+        if self.radius_m > self.reach_m:
+            raise ValueError(
+                f"a search radius of {self.radius_m} m reaches past the "
+                f"{self.reach_m} m a fetch keeps around each gauge"
             )
-        )
+
+        return self
 
 
 def ordered(names: list[str]) -> list[str]:

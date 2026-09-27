@@ -137,7 +137,13 @@ No formatter reads the sheets under `theme/styles/` either, so their form is kep
 
 ## Citing a Study
 
-A claim resting on published research cites the study with a Markdown footnote, which GitHub renders in a file view, an issue, and a pull request. VitePress renders one with no plugin of its own, so a citation needs no framework. `.github/CONTRIBUTING.md` → Citing a Study owns the form and the steps for adding a study. A study read and set aside, or never read, is documented nowhere here, and a paper's PDF stays in the parent-level `docs/papers/` under its key rather than in the repository.
+A claim resting on published research cites the study with a Markdown footnote, which GitHub renders in a file view, an issue, and a pull request. VitePress renders one with no plugin of its own, so a citation needs no framework. `.github/CONTRIBUTING.md` → Citing a Study owns the form and the steps for adding a study.
+
+- A page carries the marker alone, since `docs:render` writes every definition from the study's entry through `tidemark.citations`. That package parses a page with markdown-it-py and mdit-py-plugins, the Python ports of the markdown-it parser and the footnote plugin VitePress renders the site with, so a marker inside a code span or a fenced block cites nothing
+- A label in the form of a study's key (*lowercase letters and four digits, with an optional letter after them, such as `lichtman2025`*) cites that study, and the task fails where such a label names no entry, whereas any other label stays as the page writes it
+- `citeMark` in `lib/markdown/citing.ts` replaces markdown-it's `footnote_anchor_name` rule so each note's anchor is named for its key, as GitHub names its own, whereas an inline note (*written `^[...]`, with no label*) keeps its number
+
+A study read and set aside, or never read, is documented nowhere here, and a paper's PDF stays in the parent-level `docs/papers/` under its key rather than in the repository.
 
 ## Structure Before Labels
 

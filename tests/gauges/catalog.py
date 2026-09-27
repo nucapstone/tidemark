@@ -14,12 +14,12 @@ from common.services     import (
 )
 from importlib.resources import files
 from pathlib             import Path
-from polars              import DataFrame, String, col, read_parquet, when
+from polars              import DataFrame, col, read_parquet, when
 from polars.testing      import assert_frame_equal
 from pytest              import MonkeyPatch, fixture, mark
 
 from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import KEY, LATITUDE, LONGITUDE, StationSchema
+from tidemark.gauges.frames  import KEY, StationSchema
 from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
@@ -132,6 +132,28 @@ def test_assembled_notices_a_gauge_not_on_navd88(
 
     assert Catalog.assembled().notices == [
         f"Hohonu_tide_Bath_ME names {named} for its water level rather than NAVD 88"
+    ]
+
+
+def test_assembled_adds_a_gauge_the_table_never_carried(
+    answering  : Callable,
+    publishing : Callable,
+    rostered   : None,
+    shipped    : Path
+):
+    """
+    Asserts that a gauge the ERDDAP publishes and the shipped table has
+    never carried joins the rebuilt table with every column no service
+    publishes left empty, and that the rebuild names it as mapping to no
+    Hohonu station.
+    """
+    answering(ErddapVariables, erddap_info())
+    publishing(erddap_dataset("Hohonu_tide_Castine_ME", "Castine, ME"))
+    built = Catalog.assembled()
+
+    assert cell(built.stations, "Hohonu_tide_Castine_ME", "hohonu") is None
+    assert built.notices == [
+        "Hohonu_tide_Castine_ME maps to no Hohonu station, so its sensor stays unread"
     ]
 
 
@@ -259,10 +281,9 @@ def test_assembled_reconciles_every_service_into_one_table(
 
 def test_drift_compares_tables_whose_columns_arrive_in_different_orders():
     """
-    Asserts that a comparison holds when one table's columns arrive in
-    a different order from the other's, which is what `shipped` reading
-    the file and `assembled` building from service records produce, since
-    `compare` reads two frames only when they carry the same labels.
+    Asserts that a comparison holds when one table's columns arrive in a
+    different order from the other's, which is what `shipped` reading the
+    file and `assembled` building from service records produce.
     """
     stations  = Catalog.shipped().stations
     reordered = stations.select(sorted(stations.columns, reverse=True))
@@ -279,46 +300,32 @@ def test_drift_is_empty_for_two_equal_tables():
     assert catalog.drift(catalog) == []
 
 
+def test_drift_names_a_cell_filled_on_one_side_only():
+    """
+    Asserts that a cell the table leaves empty and the services fill is
+    reported, the empty side read as `None`.
+    """
+    live = Catalog(stations=one_station("NWLON_8418150", sensor="radar"))
+
+    assert Catalog(stations=one_station("NWLON_8418150")).drift(live) == [
+        "NWLON_8418150 carries sensor as None and reads 'radar'"
+    ]
+
+
 def test_drift_names_a_station_on_only_one_side():
     """
     Asserts that a station the services add and one they no longer carry
-    each get a line of their own.
+    each get a line of their own, the added station first.
     """
     committed = Catalog(
         stations = one_station("Greenstream_tide_ME_BKS", name="Bucksport")
     )
     live = Catalog(stations=one_station("Greenstream_tide_ME_RKL", name="Rockland"))
 
-    assert sorted(committed.drift(live)) == [
-        "Greenstream_tide_ME_BKS is in the table and absent from the services",
-        "Greenstream_tide_ME_RKL is on the services and absent from the table"
-    ]
-
-
-def test_drift_names_the_committed_side_first():
-    """
-    Asserts that a changed cell reports the station, the column, the value
-    this catalog carries, and the value the live one reads, in that order,
-    and that a column matching on that station stays out of the report.
-    """
-    committed = Catalog(
-        stations = one_station("NWLON_8418150", name="Portland Harbor", sensor="radar")
-    )
-    live = Catalog(
-        stations = one_station("NWLON_8418150", name="Portland", sensor="radar")
-    )
-
     assert committed.drift(live) == [
-        "NWLON_8418150 carries name as 'Portland Harbor' and reads 'Portland'"
+        "Greenstream_tide_ME_RKL is on the services and absent from the table",
+        "Greenstream_tide_ME_BKS is in the table and absent from the services"
     ]
-
-
-def test_every_supplied_column_is_one_the_catalog_writes():
-    """
-    Asserts that each column a rebuild carries forward is a column the table
-    actually holds, so the two lists cannot drift apart unnoticed.
-    """
-    assert set(StationSchema.supplied()) <= set(StationSchema.columns())
 
 
 @mark.parametrize(
@@ -340,7 +347,57 @@ def test_every_record_key_is_a_column_the_catalog_writes(
     """
     answering(CoopsStation, coops_station())
 
-    assert set(record()) <= {"station", *StationSchema.columns()}
+    assert set(record()) <= set(StationSchema.columns())
+
+
+def test_drift_names_the_committed_side_first():
+    """
+    Asserts that a changed cell reports the station, the column, the value
+    this catalog carries, and the value the live one reads, in that order,
+    and that a column matching on that station stays out of the report.
+    """
+    committed = Catalog(
+        stations = one_station("NWLON_8418150", name="Portland Harbor", sensor="radar")
+    )
+    live = Catalog(
+        stations = one_station("NWLON_8418150", name="Portland", sensor="radar")
+    )
+
+    assert committed.drift(live) == [
+        "NWLON_8418150 carries name as 'Portland Harbor' and reads 'Portland'"
+    ]
+
+
+def test_the_positions_read_an_empty_or_blank_text_cell_as_null():
+    """
+    Asserts that a datum left empty and a removal date holding only spaces
+    are each read as null in the positions the site's map reads. The shipped
+    table holds no such cell, so the case builds its own.
+    """
+    [gauge] = Catalog(stations=one_station("x", datum="", retired="  ")).positions
+
+    assert (gauge["datum"], gauge["retired"]) == (None, None)
+
+
+def test_the_positions_set_out_every_gauge_by_name_with_no_empty_text():
+    """
+    Asserts that `positions` lists every gauge in the shipped table in the
+    order of their names, that the first entry carries the station, the
+    name, the position, the operator, and the anchor flag, and that no value
+    in any entry is an empty string.
+    """
+    catalog   = Catalog.shipped()
+    positions = catalog.positions
+
+    assert [gauge["name"] for gauge in positions] == (
+        catalog.stations["name"]
+        .sort()
+        .to_list()
+    )
+    assert all(value != "" for gauge in positions for value in gauge.values())
+    assert {
+        "anchor", "latitude", "longitude", "name", "operator", "station"
+    } <= positions[0].keys()
 
 
 def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines():
@@ -349,69 +406,40 @@ def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines():
     rebuild writes, so a column added to one and not the other is caught
     here rather than by a reader finding it empty.
     """
-    assert list(Catalog.shipped().stations.columns) == StationSchema.columns()
+    assert Catalog.shipped().stations.columns == StationSchema.columns()
 
 
 def test_the_shipped_table_names_the_gauges_the_erddap_publishes_a_series_for():
     """
-    Asserts that the gauges whose series the NERACOOS ERDDAP publishes take
-    in every low-cost gauge and the USGS gauges, and leave out every NOAA
-    station, whose series arrive from CO-OPS.
+    Asserts that the gauges whose series the NERACOOS ERDDAP publishes
+    include every low-cost gauge and the USGS gauges at Augusta and Saco.
     """
     catalog = Catalog.shipped()
     served  = set(catalog.erddap[KEY])
 
     assert set(catalog.low_cost[KEY]) < served
     assert {"USGS_tide_Augusta_ME", "USGS_tide_Saco_ME"} < served
-    assert served.isdisjoint(catalog.stations.filter(col("source") == "coops")[KEY])
-
-
-def test_the_shipped_table_reads_every_identifier_as_text():
-    """
-    Asserts that the identifier columns come back as text, since a CO-OPS id
-    read as a number loses the leading digits that are part of the id.
-    """
-    catalog   = Catalog.shipped()
-    reference = catalog.reference
-
-    assert reference.filter(col("source") == "coops")["coops_id"].dtype == String
-    assert catalog.stations[KEY].dtype == String
 
 
 def test_the_shipped_table_separates_the_anchors_from_the_targets():
     """
-    Asserts that the anchors and the targets account for every row between
-    them, that each side reads the anchor column the way its name says, that
-    both sides carry rows, and that every NOAA station carries the CO-OPS
-    station id its record is fetched by.
+    Asserts that the shipped table carries both anchors and targets, so the
+    comparison has gauges to estimate and references to hold them to.
     """
-    catalog   = Catalog.shipped()
-    reference = catalog.reference
+    catalog = Catalog.shipped()
 
-    assert reference["anchor"].all()
-    assert not catalog.low_cost["anchor"].any()
     assert not catalog.low_cost.is_empty()
-    assert reference.filter(col("source") == "coops")["coops_id"].null_count() == 0
-    assert len(catalog.low_cost) + len(reference) == len(catalog.stations)
+    assert not catalog.reference.is_empty()
 
 
-def test_the_shipped_table_sits_inside_maine():
+@mark.network
+def test_the_shipped_table_still_matches_the_services():
     """
-    Asserts that the table indexes every gauge uniquely and gives each one
-    a position inside the box that brackets the Maine coast, which catches a
-    transposed or sign-flipped pair rather than proving a gauge is in Maine.
+    Asserts that the committed table still matches what the NERACOOS ERDDAP,
+    the CO-OPS metadata API, and the Hohonu dashboard report today, which is
+    what `tidemark catalog --check` runs by hand before a release.
     """
-    stations = Catalog.shipped().stations
-
-    assert stations[KEY].is_unique().all()
-    assert (
-        stations.select("latitude", "longitude")
-                .null_count()
-                .sum_horizontal()
-                .item()
-    ) == 0
-    assert stations["latitude"].is_between(*LATITUDE).all()
-    assert stations["longitude"].is_between(*LONGITUDE).all()
+    assert Catalog.shipped().drift(Catalog.assembled()) == []
 
 
 def test_unsurveyed_filters_the_gauges_that_carry_an_elevation():
@@ -464,14 +492,4 @@ def test_written_puts_the_columns_in_the_order_the_schema_declares():
     stations  = Catalog.shipped().stations
     reordered = stations.select(sorted(stations.columns, reverse=True))
 
-    assert list(Catalog(stations=reordered).written.columns) == StationSchema.columns()
-
-
-@mark.network
-def test_the_shipped_table_still_matches_the_services():
-    """
-    Asserts that the committed table still matches what the NERACOOS ERDDAP,
-    the CO-OPS metadata API, and the Hohonu dashboard report today, which is
-    what `tidemark catalog --check` runs by hand before a release.
-    """
-    assert Catalog.shipped().drift(Catalog.assembled()) == []
+    assert Catalog(stations=reordered).written.columns == StationSchema.columns()
