@@ -53,8 +53,9 @@ export function bearingOf([x, y]: svg.Point, spec: Orbit = ORBIT): number {
 
 /**
  * Where a text's origin stands so its measured ink, rather than its type, is
- * centered on the point `[x, y]`, since a numeral's ink sits above its baseline
- * and inside its side bearings.
+ * centered on the point `[x, y]`, since the ink of the display face's hanging
+ * figures runs below the baseline as well as above it and stops inside the side
+ * bearings.
  */
 export const centered = (ink: Ink, [x, y]: svg.Point): svg.Point => [
   x - (ink.actualBoundingBoxRight - ink.actualBoundingBoxLeft) / 2,
@@ -95,7 +96,7 @@ export function orbitPlate(names: readonly string[], label: string, spec: Orbit 
       ...arc,
       class               : 'tm-orbit-swath',
       'stroke-dasharray'  : `${sector} ${360 - sector}`,
-      // A dash starting where its circle closes is notched by the join, so this one starts half a turn on.
+      // Chromium notches a dash starting where its circle closes, so this one is centered half a turn on.
       'stroke-dashoffset' : 180 + sector / 2,
       transform           : rotation(180, spec)
     }))),

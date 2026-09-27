@@ -62,7 +62,7 @@ describe('the parts a turn of the plate moves', () => {
     ])).toStrictEqual(orbit.bands().map(() => ['0 360', orbit.resting(NAMES.length)]))
   })
 
-  // A dash starting where its circle closes is notched by the join there.
+  // Chromium notches a dash starting where its circle closes, at the join there.
   it.each([0, 1])('stands swath %i under the craft, clear of where its circle closes', index => {
     const swath       = markup.partsOf(HELD, 'tm-orbit-swath')[index]!
     const [dash, gap] = markup.numbersOf(markup.attributeOf(swath, 'stroke-dasharray'))
@@ -79,9 +79,10 @@ describe('the stations', () => {
   it.each(NAMES.map((name, index) => ({ index, name })))(
     'stands $name round the orbit in reading order, on the band its turn falls to', ({ index, name }) => {
       const station           = markup.partsOf(HELD, 'tm-orbit-station')[index]!
-      const [radius, degrees] = polar(orbit.stations(NAMES.length)[index]!)
-      expect(radius).toBeCloseTo(orbit.bands()[index % 2]!)
-      expect(orbit.turned(degrees - orbit.bearing(index, NAMES.length))).toBeCloseTo(0)
+      const drawnAt           = markup.numbersOf(markup.attributeOf(station, 'transform')) as [number, number]
+      const [radius, degrees] = polar(drawnAt)
+      expect(radius).toBeCloseTo(orbit.bands()[index % 2]!, 0)
+      expect(orbit.turned(degrees - orbit.bearing(index, NAMES.length))).toBeCloseTo(0, 1)
       expect(markup.attributeOf(station, 'data-station')).toBe(`${index}`)
       expect(markup.attributeOf(station, 'aria-label')).toBe(`${index + 1}, ${name}`)
       expect(['role', 'tabindex'].map(named => markup.attributeOf(station, named)))
@@ -98,6 +99,11 @@ describe('the stations', () => {
       .toStrictEqual([-90, -30, 30, 90, 150, 210])
   })
 
+  it('reaches a screen reader as a labeled group that keeps its stations', () => {
+    expect(['role', 'aria-label', 'aria-hidden'].map(named => markup.attributeOf(HELD[0]!.node, named)))
+      .toStrictEqual(['group', 'An orbit', undefined])
+  })
+
   it('stands one for every section it is given, however many there are', () => {
     const more = markup.elementsIn(orbit.orbitPlate([...NAMES, 'Later'], 'An orbit'))
     expect(markup.partsOf(more, 'tm-orbit-station')).toHaveLength(NAMES.length + 1)
@@ -111,8 +117,8 @@ describe('the stations', () => {
 describe('reading a station', () => {
   it.each(NAMES.map((_, index) => index))('reads station %i under the craft, a turn on or back', index => {
     const bearing = orbit.bearing(index, NAMES.length)
-    expect([bearing, bearing + 360, bearing - 720].map(angle => orbit.readAt(angle, NAMES.length)))
-      .toStrictEqual([index, index, index])
+    const angles  = [bearing, bearing + 360, bearing + 720, bearing - 720]
+    expect(angles.map(angle => orbit.readAt(angle, NAMES.length))).toStrictEqual(angles.map(() => index))
   })
 
   it('reads a station only while it stands inside the sector under the craft', () => {
@@ -152,6 +158,7 @@ describe('turned', () => {
     { degrees: 190,  expected: -170 },
     { degrees: -190, expected: 170  },
     { degrees: 730,  expected: 10   },
+    { degrees: -730, expected: -10  },
     { degrees: 180,  expected: -180 }
   ])('brings $degrees into the half turn either side, as $expected', ({ degrees, expected }) => {
     expect(orbit.turned(degrees)).toBe(expected)

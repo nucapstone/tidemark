@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { benchmarkDisk } from '../../lib/shared/disk.ts'
 import { DISK }          from '../../lib/shared/front-schemas.ts'
+import * as svg          from '../../lib/shared/svg.ts'
 import * as markup       from '../common/markup.ts'
 
 const STAMPING = {
@@ -18,7 +19,7 @@ const HELD  = markup.elementsIn(DRAWN)
  * from the top it stands, clockwise.
  */
 const polar = (x: number, y: number): [radius: number, degrees: number] =>
-  [Math.hypot(x - 160, y - 160), Math.atan2(x - 160, 160 - y) * 180 / Math.PI]
+  [Math.hypot(x - 160, y - 160), Math.atan2(x - 160, 160 - y) / svg.DEGREE]
 
 const partOf = (named: string) => markup.partsOf(HELD, named)[0]!
 

@@ -3,11 +3,12 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { nextTick }             from 'vue'
 
+import { ORBIT }                     from '../../lib/shared/orbit-schemas.ts'
 import { SECTIONS }                  from '../../lib/shared/registries.ts'
 import { sectionPage, sectionRoute } from '../../lib/shared/routes.ts'
 import { NotFound }                  from '../../theme/components/not-found.ts'
 import { OrbitPlate }                from '../../theme/components/orbit.ts'
-import { asking, test }              from '../common/mounting.ts'
+import { asking, frames, test }      from '../common/mounting.ts'
 import { PAGES, pageFile }           from '../common/pages.ts'
 
 /**
@@ -75,6 +76,33 @@ describe('the page a reader meets at an address the site carries no page for', (
     expect(card().get('strong').text()).toBe('This address')
   })
 
+})
+
+describe('a reader whose focus is on the page', () => {
+  test('keeps the section they reached on the card for as long as they stay', async () => {
+    const shown = mount(NotFound, { attachTo: document.body })
+    await shown.get('[data-station="2"]').trigger('click')
+    frames(2)
+    await nextTick()
+    const link = shown.get<HTMLElement>('.tm-not-found-card a')
+    link.element.focus()
+    await nextTick()
+    frames(ORBIT.hold + 5)
+    await nextTick()
+    expect(shown.get('.tm-not-found-card a').text()).toBe(`${SECTIONS[2]!.label} →`)
+    expect(document.activeElement).toBe(link.element)
+  })
+
+  test('hears the card only while their focus is on the page', async () => {
+    const shown = mount(NotFound, { attachTo: document.body })
+    const live  = () => shown.get('.tm-not-found-card').attributes('aria-live')
+    const quiet = live()
+    // The page starts listening for focus on the tick after it mounts.
+    await nextTick()
+    shown.findAll<HTMLElement>('a').find(link => link.text() === 'the front page')!.element.focus()
+    await nextTick()
+    expect([quiet, live()]).toStrictEqual(['off', 'polite'])
+  })
 })
 
 describe('the links the page carries', () => {

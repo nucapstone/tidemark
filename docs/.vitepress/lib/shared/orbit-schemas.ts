@@ -4,13 +4,13 @@
  * middle, and its two swaths cover the bands that stand `gap` either side of
  * the track and `swath` wide, over `sector` degrees under the craft, and each
  * section's station stands `halo` from its middle to its rim. The 404 stands in
- * the middle at `numeral` across its type. Left to itself, the craft goes round
+ * the middle at a font size of `numeral`. Left to itself, the craft goes round
  * once every `lap` seconds and holds for `dwell` seconds at the end of each
  * lap, and once a reader steers it, it holds where it was steered for `hold`
- * seconds. Each second it closes `chase` of the way to where it is headed while
- * it flies, and `settle` of it while it holds, and a frame the browser held
- * back, such as one in a tab left in the background, counts as `stall` seconds
- * at most.
+ * seconds. Each frame it closes a share of the way to where it is headed, the
+ * frame's length in seconds times `chase` while it flies and times `settle`
+ * while it holds. A frame the browser held back, such as one in a tab left in
+ * the background, counts as `stall` seconds at most.
  */
 export interface Orbit {
   chase   : number

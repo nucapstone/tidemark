@@ -1,15 +1,17 @@
-import { withBase }                            from 'vitepress'
-import { type VNode, defineComponent, h, ref } from 'vue'
+import { useFocusWithin }                                  from '@vueuse/core'
+import { withBase }                                        from 'vitepress'
+import { type VNode, cloneVNode, defineComponent, h, ref } from 'vue'
 
-import { SECTIONS }                 from '../../lib/shared/registries.ts'
-import { sectionRoute }             from '../../lib/shared/routes.ts'
-import { OrbitPlate, type Reached } from './orbit.ts'
+import { SECTIONS }     from '../../lib/shared/registries.ts'
+import { sectionRoute } from '../../lib/shared/routes.ts'
+import { type Reached } from '../circuit.ts'
+import { OrbitPlate }   from './orbit.ts'
 
 /**
  * One state of the card, its mark, what leads it, and what it says beneath.
  */
 const shown = (kind: string, mark: string, lead: VNode, says: string): VNode =>
-  h('div', { 'aria-live': 'polite', class: ['tm-not-found-card', kind] }, [
+  h('div', { class: ['tm-not-found-card', kind] }, [
     h('span', { class: 'tm-not-found-mark' }, mark),
     lead,
     h('p', {}, says)
@@ -43,15 +45,17 @@ export const NotFound = defineComponent({
   name: 'NotFound',
 
   setup() {
-    const reached = ref<Reached | null>(null)
-    return (): VNode => h('div', { class: 'tm-not-found vp-doc' }, [
-      h(OrbitPlate, { onRead: (at: Reached) => { reached.value = at } }),
+    const page        = ref<HTMLElement>()
+    const reached     = ref<Reached | null>(null)
+    const { focused } = useFocusWithin(page)
+    return (): VNode => h('div', { class: 'tm-not-found vp-doc', ref: page }, [
+      h(OrbitPlate, { held: focused.value, onRead: (at: Reached) => { reached.value = at } }),
       h('h1', {}, 'Page Not Found'),
       h('p', {}, 'This site has no page at the address you reached. If you typed it, check that it is '
                + 'spelled correctly, and if you pasted it, check that you copied all of it.'),
       h('p', { class: 'tm-not-found-note' }, 'Every page on the site but the front page sits in one of '
                                             + 'the sections on the orbit, numbered in reading order.'),
-      card(reached.value),
+      cloneVNode(card(reached.value), { 'aria-live': focused.value ? 'polite' : 'off' }),
       h('p', { class: 'tm-not-found-note' }, [
         'Or start again from ',
         h('a', { href: withBase('/') }, 'the front page'),
