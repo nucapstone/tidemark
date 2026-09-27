@@ -1,21 +1,39 @@
+import { bearing, resting }  from './circuit.ts'
 import * as marks            from './marks.ts'
-import { ORBIT, type Orbit } from './orbit-schemas.ts'
+import { ORBIT, type Orbit } from './orbit-tuning.ts'
 import { of }                from './paint.ts'
 import * as svg              from './svg.ts'
 
 /**
- * The part of a text's measured ink the numeral is centered by.
+ * The parts of the orbit the page turns and rings, which the drawing writes
+ * each under and the page finds it by.
  */
-export type Ink = Pick<
-  TextMetrics,
-  'actualBoundingBoxAscent' | 'actualBoundingBoxDescent' | 'actualBoundingBoxLeft' | 'actualBoundingBoxRight'
->
+const HOOKS = ['craft', 'rings', 'under'] as const
+
+export type Hook = (typeof HOOKS)[number]
+
+/**
+ * The one point every circle on the orbit is drawn round, at the middle of its
+ * square.
+ */
+const middle = ({ size }: Orbit): svg.Point => [size / 2, size / 2]
+
+/**
+ * Where the 404's origin stands so its ink, rather than its type, is centered
+ * on the middle, since the ink of the display face's hanging figures runs below
+ * the baseline as well as above it and stops inside the side bearings.
+ */
+function inked(spec: Orbit): svg.Point {
+  const [x, y]                           = middle(spec)
+  const { ascent, descent, left, right } = spec.ink
+  return [x - (right - left) / 2, y + (ascent - descent) / 2]
+}
 
 /**
  * One section's station, a numbered disc a reader chooses, with the pin a
  * reading leaves on it.
  */
-const station = (at: svg.Point, index: number, name: string, { halo }: Orbit = ORBIT): string =>
+const station = (at: svg.Point, index: number, name: string, { halo }: Orbit): string =>
   svg.el('g', {
     'aria-label'   : `${index + 1}, ${name}`,
     class          : 'tr-pip tm-orbit-station',
@@ -29,46 +47,33 @@ const station = (at: svg.Point, index: number, name: string, { halo }: Orbit = O
   ])
 
 /**
- * The radius each band's middle stands at, the inner band first.
- */
-export const bands = ({ gap, swath, track }: Orbit = ORBIT): readonly [number, number] =>
-  [track - gap - swath / 2, track + gap + swath / 2]
-
-/**
  * Where the mark standing for this address sits, `here` below the middle, in
  * the empty middle no swath or craft ever passes over.
  */
 export const address = ({ here, size }: Orbit = ORBIT): svg.Point => [size / 2, size / 2 + here]
 
 /**
- * The bearing of the `index`th of `count` stations, in degrees clockwise from
- * three o'clock, spread evenly round the orbit from twelve o'clock.
+ * The radius each band's middle stands at, the inner band first.
  */
-export const bearing = (index: number, count: number): number => -90 + index * 360 / count
+export const bands = ({ gap, swath, track }: Orbit = ORBIT): readonly [number, number] =>
+  [track - gap - swath / 2, track + gap + swath / 2]
+
+export const hook = (name: Hook): string => `tm-orbit-${name}`
 
 /**
- * Where a text's origin stands so its measured ink, rather than its type, is
- * centered on the point `[x, y]`, since the ink of the display face's hanging
- * figures runs below the baseline as well as above it and stops inside the side
- * bearings.
+ * The ring each lap's miss draws in on the mark standing for this address, from
+ * as near as the inner band's edge comes to it.
  */
-export const centered = (ink: Ink, [x, y]: svg.Point): svg.Point => [
-  x - (ink.actualBoundingBoxRight - ink.actualBoundingBoxLeft) / 2,
-  y + (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2
-]
-
-/**
- * The one point every circle on the orbit is drawn round, at the middle of its
- * square.
- */
-export const middle = ({ size }: Orbit = ORBIT): svg.Point => [size / 2, size / 2]
+export const miss = (spec: Orbit = ORBIT): string =>
+  svg.circle(address(spec), bands(spec)[0] - spec.swath / 2 - spec.here, { class: 'tm-orbit-miss' })
 
 /**
  * The orbit at rest, where every circle shares the one middle: the two bands
  * the swaths cover, the swaths under the craft, the ground track, the 404 and
  * the mark beneath it standing for this address, a station for each of `names`,
- * and the craft. Each band and swath is a stroked circle, and a swath is that
- * circle dashed, measured in degrees round it.
+ * and the craft, turned with its swaths to the gap it rests in. Each band and
+ * swath is a stroked circle, and a swath is that circle dashed, measured in
+ * degrees round it.
  *
  * Args:
  *   names : The sections the stations stand for, in reading order.
@@ -76,12 +81,14 @@ export const middle = ({ size }: Orbit = ORBIT): svg.Point => [size / 2, size / 
  */
 export function orbitPlate(names: readonly string[], label: string, spec: Orbit = ORBIT): string {
   const { numeral, sector, size, swath, track } = spec
-  const [x, y] = middle(spec)
-  const arc    = { fill: 'none', pathLength: 360, 'stroke-width': swath }
-  const radii  = bands(spec)
-  return svg.root([0, 0, size, size], { 'aria-label': label, class: 'tr tm-orbit', role: 'group' }, [
+  const [x, y]         = middle(spec)
+  const [across, down] = inked(spec)
+  const arc            = { fill: 'none', pathLength: 360, 'stroke-width': swath }
+  const radii          = bands(spec)
+  const rest           = rotation(resting(names.length), spec)
+  return svg.root([0, 0, size, size], { 'aria-label': label, class: 'tr', role: 'group' }, [
     ...radii.map(radius => svg.circle([x, y], radius, { ...arc, class: 'tm-orbit-band' })),
-    svg.el('g', { class: 'tm-orbit-under' }, radii.map(radius => svg.circle([x, y], radius, {
+    svg.el('g', { class: hook('under'), transform: rest }, radii.map(radius => svg.circle([x, y], radius, {
       ...arc,
       class               : 'tm-orbit-swath',
       'stroke-dasharray'  : `${sector} ${360 - sector}`,
@@ -91,36 +98,25 @@ export function orbitPlate(names: readonly string[], label: string, spec: Orbit 
     }))),
     svg.circle([x, y], track, { class: of('track') }),
     svg.words('404', {
-      class         : 'tm-orbit-numeral',
-      dy            : '0.3em',
-      'font-size'   : numeral,
-      'text-anchor' : 'middle',
-      x             : x,
-      y             : y
+      class       : 'tm-orbit-numeral',
+      'font-size' : numeral,
+      x           : svg.fixed(across, 2),
+      y           : svg.fixed(down, 2)
     }),
-    svg.el('g', { class: 'tm-orbit-here' }, [
-      svg.circle(address(spec), spec.mark, { class: 'tm-orbit-here-ring', pathLength: 24 }),
-      svg.circle(address(spec), 2.5, { class: 'tm-orbit-here-dot' })
-    ]),
-    svg.el('g', { class: 'tm-orbit-rings' }),
+    svg.circle(address(spec), spec.mark, { class: 'tm-orbit-here-ring', pathLength: 24 }),
+    svg.circle(address(spec), 2.5, { class: 'tm-orbit-here-dot' }),
+    svg.el('g', { class: hook('rings') }),
     ...stations(names.length, spec).map((point, index) => station(point, index, names[index]!, spec)),
-    svg.el('g', { class: 'tm-orbit-craft' }, [marks.craft([x + track, y])])
+    svg.el('g', { class: hook('craft'), transform: rest }, [marks.craft([x + track, y])])
   ])
 }
 
 /**
- * The station the swaths reach with the craft at `angle`, where one of `count`
- * stands inside the sector under the craft.
+ * The ring a reading spreads out from, round the halo of station `index` of
+ * `count`.
  */
-export const readAt = (angle: number, count: number, { sector }: Orbit = ORBIT): number | null =>
-  Array.from({ length: count }, (_, at) => at)
-    .find(at => Math.abs(turned(bearing(at, count) - angle)) < sector / 2) ?? null
-
-/**
- * The bearing the craft rests at and every lap ends on, halfway between the
- * last of `count` stations and the first, where no station stands.
- */
-export const resting = (count: number): number => bearing(-0.5, count)
+export const pulse = (index: number, count: number, spec: Orbit = ORBIT): string =>
+  svg.circle(stations(count, spec)[index]!, spec.halo, { class: 'tm-orbit-pulse' })
 
 /**
  * The turn of `degrees` about the middle, as a transform writes it.
@@ -137,8 +133,3 @@ export function stations(count: number, spec: Orbit = ORBIT): svg.Point[] {
   return Array.from({ length: count }, (_, index) =>
     svg.polar(middle(spec), radii[index % 2]!, bearing(index, count)))
 }
-
-/**
- * `degrees` brought into the turn that runs from -180 up to 180.
- */
-export const turned = (degrees: number): number => ((degrees % 360) + 540) % 360 - 180

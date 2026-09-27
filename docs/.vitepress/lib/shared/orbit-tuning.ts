@@ -3,15 +3,13 @@
  * `lap` seconds and holds for `dwell` seconds at the end of each lap, and once
  * a reader steers it, it holds where it was steered for `hold` seconds, or for
  * as long as the page shows their focus. Each frame it closes a share of the
- * way to where it is headed, the frame's length in seconds times `chase` while
- * it flies and times `settle` while it holds.
+ * way to where it is headed, the frame's length in seconds times `ease`.
  */
 export interface Flight {
-  chase  : number
-  dwell  : number
-  hold   : number
-  lap    : number
-  settle : number
+  dwell : number
+  ease  : number
+  hold  : number
+  lap   : number
 }
 
 /**
@@ -20,14 +18,17 @@ export interface Flight {
  * middle, and its two swaths cover the bands that stand `gap` either side of
  * the track and `swath` wide, over `sector` degrees under the craft, and each
  * section's station stands `halo` from its middle to its rim. The 404 stands in
- * the middle at a font size of `numeral`, and the mark standing for this
- * address, a dashed ring `mark` from its middle to its rim, stands `here` below
- * it.
+ * the middle at a font size of `numeral`, centered by its ink, which a browser
+ * measures in the display face at that size as reaching `ascent` above the
+ * baseline, `descent` below it, `left` back from the text's start, and `right`
+ * on from it. The mark standing for this address, a dashed ring `mark` from its
+ * middle to its rim, stands `here` below the middle.
  */
 export interface Orbit {
   gap     : number
   halo    : number
   here    : number
+  ink     : { ascent: number, descent: number, left: number, right: number }
   mark    : number
   numeral : number
   sector  : number
@@ -37,17 +38,17 @@ export interface Orbit {
 }
 
 export const FLIGHT: Flight = {
-  chase  : 6,
-  dwell  : 2.5,
-  hold   : 8,
-  lap    : 14,
-  settle : 3.5
+  dwell : 2.5,
+  ease  : 6,
+  hold  : 8,
+  lap   : 14
 }
 
 export const ORBIT: Orbit = {
   gap     : 20,
   halo    : 20,
   here    : 76,
+  ink     : { ascent: 60.94, descent: 22, left: -1.1, right: 184.47 },
   mark    : 14,
   numeral : 110,
   sector  : 16,

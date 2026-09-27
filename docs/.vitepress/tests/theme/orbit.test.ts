@@ -1,45 +1,23 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { mount }            from '@vue/test-utils'
+import { describe, expect } from 'vitest'
 
+import * as circuit             from '../../lib/shared/circuit.ts'
 import * as orbit               from '../../lib/shared/orbit.ts'
-import { FLIGHT, ORBIT }        from '../../lib/shared/orbit-schemas.ts'
+import { FLIGHT }               from '../../lib/shared/orbit-tuning.ts'
 import { SECTIONS }             from '../../lib/shared/registries.ts'
-import * as svg                 from '../../lib/shared/svg.ts'
-import * as orbiting            from '../../theme/components/orbit.ts'
-import { INK }                  from '../common/measure.ts'
+import { OrbitPlate }           from '../../theme/components/orbit.ts'
+import * as markup              from '../common/markup.ts'
 import { asking, frames, test } from '../common/mounting.ts'
 
-const COUNT  = SECTIONS.length
-const LABELS = SECTIONS.map(section => section.label)
-const MIDDLE = orbit.middle()
-
-/**
- * The orbit written onto an empty page as the plate writes it, before any
- * clock or reader moves it.
- */
-const written = (): Element => {
-  document.body.innerHTML = `<div>${orbit.orbitPlate(LABELS, 'An orbit')}</div>`
-  return document.body.firstElementChild!
-}
-
-/**
- * Hands every canvas the page makes a context that measures any text as the
- * 404's ink, and returns it so a test reads the font it was set in.
- */
-const measuring = (): { font: string, fontKerning: string } => {
-  const context = { font: '', fontKerning: '', measureText: () => INK }
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
-    .mockReturnValue(context as unknown as CanvasRenderingContext2D)
-
-  return context
-}
+const COUNT = SECTIONS.length
+const PLACE = ['class', 'cx', 'cy', 'r']
 
 /**
  * The plate as the page mounts it, which tells the page every station it reads.
  */
 const plate = () => {
-  const drawn = mount(orbiting.OrbitPlate, { attachTo: document.body })
+  const drawn = mount(OrbitPlate, { attachTo: document.body })
   return {
     drawn   : drawn,
     face    : drawn.get<HTMLElement>('.tm-orbit-face'),
@@ -49,13 +27,6 @@ const plate = () => {
 }
 
 /**
- * The circle each ring a station or the miss left on `face` is drawn as.
- */
-const ringsOf = (face: Element, kind: string): number[][] =>
-  [...face.querySelectorAll(`.tm-orbit-${kind}`)].map(ring => ['cx', 'cy', 'r'].map(named =>
-    Number(ring.getAttribute(named))))
-
-/**
  * Presses `key` on `station`, as a reader's keyboard would.
  */
 const pressed = (station: Element, key: string): KeyboardEvent => {
@@ -63,6 +34,21 @@ const pressed = (station: Element, key: string): KeyboardEvent => {
   station.dispatchEvent(press)
 
   return press
+}
+
+/**
+ * Each ring `drawn` writes, as the attributes that place it.
+ */
+const ringsIn = (drawn: string): (string | null)[][] =>
+  markup.elementsIn(drawn).map(({ node }) => PLACE.map(named => markup.attributeOf(node, named) ?? null))
+
+/**
+ * Each ring a reading or a lap's miss has left on `face`, as the attributes
+ * that place it.
+ */
+const ringsOn = (face: Element): (string | null)[][] => {
+  const rings = face.querySelector(`.${orbit.hook('rings')}`)!
+  return [...rings.children].map(ring => PLACE.map(named => ring.getAttribute(named)))
 }
 
 describe('the plate on the page', () => {
@@ -89,10 +75,8 @@ describe('the plate on the page', () => {
     const { face } = plate()
     frames(FLIGHT.lap + 0.5)
     expect(face.findAll('.tm-read')).toHaveLength(0)
-    expect(ringsOf(face.element, 'miss'))
-      .toStrictEqual([[...orbit.address(), orbit.bands()[0] - ORBIT.swath / 2 - ORBIT.here]])
+    expect(ringsOn(face.element)).toContainEqual(ringsIn(orbit.miss())[0])
   })
-
 })
 
 describe('choosing a station on the plate', () => {
@@ -102,16 +86,16 @@ describe('choosing a station on the plate', () => {
     await station(3).trigger('click')
     expect(reached()).toStrictEqual([3])
     expect(station(3).classes()).toContain('tm-read')
-    expect(ringsOf(face.element, 'pulse')).toStrictEqual([[...orbit.stations(COUNT)[3]!, ORBIT.halo]]
-      .map(circle => circle.map(value => Number(svg.fmt(value)))))
+    expect(ringsOn(face.element)).toStrictEqual(ringsIn(orbit.pulse(3, COUNT)))
   })
 
   test('turns the swaths and the craft together to the station a reader chooses', async () => {
     await asking('reduce')
     const { face, station } = plate()
     await station(1).trigger('click')
-    expect(['.tm-orbit-under', '.tm-orbit-craft'].map(named => face.get(named).attributes('transform')))
-      .toStrictEqual(['under', 'craft'].map(() => orbit.rotation(orbit.bearing(1, COUNT))))
+    const turned = (['under', 'craft'] as const).map(part => face.get(`.${orbit.hook(part)}`))
+    expect(turned.map(part => part.attributes('transform')))
+      .toStrictEqual(turned.map(() => orbit.rotation(circuit.bearing(1, COUNT))))
   })
 
   test('takes a ring off the page once it has run', async () => {
@@ -119,7 +103,7 @@ describe('choosing a station on the plate', () => {
     const { face, station } = plate()
     await station(0).trigger('click')
     await face.get('.tm-orbit-pulse').trigger('animationend')
-    expect(face.find('.tm-orbit-pulse').exists()).toBe(false)
+    expect(ringsOn(face.element)).toStrictEqual([])
   })
 
   test('reads nothing where a click lands away from every station', async () => {
@@ -163,37 +147,5 @@ describe('stepping round the stations by key', () => {
     const { reached, station } = plate()
     await station(0).trigger('keydown', { key: 'a' })
     expect(reached()).toStrictEqual([])
-  })
-
-})
-
-describe('setting the 404', () => {
-  test('stands the 404’s measured ink on the middle every circle shares', () => {
-    const face    = written()
-    const context = measuring()
-    orbiting.placeNumeral(face)
-    const numeral                              = face.querySelector('.tm-orbit-numeral')!
-    const { fontFamily, fontSize, fontWeight } = getComputedStyle(numeral)
-    expect(['x', 'y'].map(named => numeral.getAttribute(named)))
-      .toStrictEqual(orbit.centered(INK, MIDDLE).map(value => svg.fixed(value, 2)))
-    expect([numeral.getAttribute('text-anchor'), numeral.hasAttribute('dy')]).toStrictEqual(['start', false])
-    expect([context.font, context.fontKerning])
-      .toStrictEqual([`${fontWeight} ${fontSize} ${fontFamily}`, 'normal'])
-  })
-
-  test('sets the 404 by its ink once the faces it is set in have loaded', async ({ onTestFinished }) => {
-    Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: Promise.resolve() } })
-    onTestFinished(() => { Reflect.deleteProperty(document, 'fonts') })
-    measuring()
-    const { drawn } = plate()
-    await flushPromises()
-    expect(drawn.get('.tm-orbit-numeral').attributes('text-anchor')).toBe('start')
-  })
-
-  test('leaves the 404 on the middle by its type where the page can measure no text', () => {
-    const face = written()
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-    orbiting.placeNumeral(face)
-    expect(face.querySelector('.tm-orbit-numeral')!.getAttribute('text-anchor')).toBe('middle')
   })
 })

@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
-import * as orbit  from '../../lib/shared/orbit.ts'
-import { ORBIT }   from '../../lib/shared/orbit-schemas.ts'
-import * as svg    from '../../lib/shared/svg.ts'
-import * as markup from '../common/markup.ts'
-import { INK }     from '../common/measure.ts'
+import * as circuit from '../../lib/shared/circuit.ts'
+import * as orbit   from '../../lib/shared/orbit.ts'
+import { ORBIT }    from '../../lib/shared/orbit-tuning.ts'
+import * as svg     from '../../lib/shared/svg.ts'
+import * as markup  from '../common/markup.ts'
 
-const MIDDLE = orbit.middle()
-const NAMES  = ['Background', 'Sources', 'Related Work', 'Methods', 'Reference', 'Reproduce']
-const HELD   = markup.elementsIn(orbit.orbitPlate(NAMES, 'An orbit'))
+const MIDDLE: svg.Point = [ORBIT.size / 2, ORBIT.size / 2]
+const NAMES             = ['Background', 'Sources', 'Related Work', 'Methods', 'Reference', 'Reproduce']
+const COUNT             = NAMES.length
+const HELD              = markup.elementsIn(orbit.orbitPlate(NAMES, 'An orbit'))
+
+/**
+ * The one element the plate draws under the class `named`.
+ */
+const partOf = (named: string) => markup.partsOf(HELD, named)[0]!
 
 /**
  * How far a point stands from the middle, beside its bearing from it in degrees
@@ -16,6 +22,11 @@ const HELD   = markup.elementsIn(orbit.orbitPlate(NAMES, 'An orbit'))
  */
 const polar = ([x, y]: svg.Point): [radius: number, degrees: number] =>
   [svg.distance([x, y], MIDDLE), Math.atan2(y - MIDDLE[1], x - MIDDLE[0]) / svg.DEGREE]
+
+/**
+ * The one circle a ring's markup draws.
+ */
+const ringOf = (drawn: string) => markup.elementsIn(drawn)[0]!.node
 
 describe('the orbit at rest', () => {
   it.each([
@@ -41,27 +52,33 @@ describe('the orbit at rest', () => {
       .toStrictEqual(orbit.bands().map(radius => [radius, ORBIT.swath]))
   })
 
+  it('stands the 404’s ink, rather than its type, on the middle every circle shares', () => {
+    const [x, y]                           = markup.placed(partOf('tm-orbit-numeral'), 'x', 'y')
+    const { ascent, descent, left, right } = ORBIT.ink
+    expect((x! - left + x! + right) / 2).toBeCloseTo(MIDDLE[0], 1)
+    expect((y! - ascent + y! + descent) / 2).toBeCloseTo(MIDDLE[1], 1)
+  })
+
   it('marks this address beneath the 404, clear of its ink and of every swath', () => {
-    const [ring, dot]    = ['here-ring', 'here-dot'].map(part => markup.partsOf(HELD, `tm-orbit-${part}`)[0]!)
-    const [, y]          = orbit.centered(INK, MIDDLE)
+    const [ring, dot]    = ['here-ring', 'here-dot'].map(part => partOf(`tm-orbit-${part}`))
+    const [, y]          = markup.placed(partOf('tm-orbit-numeral'), 'x', 'y')
     const [inner]        = orbit.bands()
     const [across, down] = orbit.address()
     expect(markup.placed(ring!, 'cx', 'cy', 'r')).toStrictEqual([across, down, ORBIT.mark])
     expect(markup.placed(dot!, 'cx', 'cy')).toStrictEqual([across, down])
     expect([across, down, ORBIT.mark].every(Number.isInteger)).toBe(true)
-    expect(down - ORBIT.mark).toBeGreaterThan(y + INK.actualBoundingBoxDescent)
-    expect(down + ORBIT.mark).toBeLessThan(MIDDLE[1] + inner! - ORBIT.swath / 2)
+    expect(down - ORBIT.mark).toBeGreaterThan(y! + ORBIT.ink.descent)
+    expect(down + ORBIT.mark).toBeLessThan(MIDDLE[1] + inner - ORBIT.swath / 2)
   })
-
-  it('writes the 404 on the middle, until its face loads and it is set by its ink', () => {
-    const [numeral] = markup.partsOf(HELD, 'tm-orbit-numeral')
-    expect(markup.placed(numeral!, 'x', 'y')).toStrictEqual([...MIDDLE])
-    expect(markup.attributeOf(numeral!, 'text-anchor')).toBe('middle')
-  })
-
 })
 
 describe('the parts a turn of the plate moves', () => {
+  it('turns the swaths and the craft to the gap the craft rests in', () => {
+    const turned = (['under', 'craft'] as const).map(part => partOf(orbit.hook(part)))
+    expect(turned.map(part => markup.attributeOf(part, 'transform')))
+      .toStrictEqual(turned.map(() => orbit.rotation(circuit.resting(COUNT))))
+  })
+
   it('sets the craft on its track at three o’clock, where a turn of the plate carries it round', () => {
     const [craft] = markup.partsOf(HELD, 'tr-craft')
     expect(markup.numbersOf(markup.attributeOf(craft!, 'transform')))
@@ -78,7 +95,15 @@ describe('the parts a turn of the plate moves', () => {
     expect([dash! + gap!, dash]).toStrictEqual([360, ORBIT.sector])
     expect(from).toBeGreaterThan(0)
     expect(from + dash!).toBeLessThan(360)
-    expect(orbit.turned(turn! + from + dash! / 2)).toBe(0)
+    expect(circuit.turned(turn! + from + dash! / 2)).toBe(0)
+  })
+
+  it.each([
+    { degrees: -30,     written: 'rotate(-30 280 280)'    },
+    { degrees: 12.3456, written: 'rotate(12.35 280 280)'  },
+    { degrees: -0.001,  written: 'rotate(0 280 280)'      }
+  ])('turns $degrees about the middle, to a hundredth of a degree', ({ degrees, written }) => {
+    expect(orbit.rotation(degrees)).toBe(written)
   })
 })
 
@@ -89,7 +114,7 @@ describe('the stations', () => {
       const drawnAt           = markup.numbersOf(markup.attributeOf(station, 'transform')) as [number, number]
       const [radius, degrees] = polar(drawnAt)
       expect(radius).toBeCloseTo(orbit.bands()[index % 2]!, 0)
-      expect(orbit.turned(degrees - orbit.bearing(index, NAMES.length))).toBeCloseTo(0, 1)
+      expect(circuit.turned(degrees - circuit.bearing(index, COUNT))).toBeCloseTo(0, 1)
       expect(markup.attributeOf(station, 'data-station')).toBe(`${index}`)
       expect(markup.attributeOf(station, 'aria-label')).toBe(`${index + 1}, ${name}`)
       expect(['role', 'tabindex'].map(named => markup.attributeOf(station, named)))
@@ -101,11 +126,6 @@ describe('the stations', () => {
       .toStrictEqual(NAMES.map(() => ORBIT.halo))
   })
 
-  it('stands the first at twelve o’clock and spreads the rest evenly round', () => {
-    expect(NAMES.map((_, index) => orbit.bearing(index, NAMES.length)))
-      .toStrictEqual([-90, -30, 30, 90, 150, 210])
-  })
-
   it('reaches a screen reader as a labeled group that keeps its stations', () => {
     expect(['role', 'aria-label', 'aria-hidden'].map(named => markup.attributeOf(HELD[0]!.node, named)))
       .toStrictEqual(['group', 'An orbit', undefined])
@@ -113,61 +133,22 @@ describe('the stations', () => {
 
   it('stands one for every section it is given, however many there are', () => {
     const more = markup.elementsIn(orbit.orbitPlate([...NAMES, 'Later'], 'An orbit'))
-    expect(markup.partsOf(more, 'tm-orbit-station')).toHaveLength(NAMES.length + 1)
-  })
-
-  it('rests the craft halfway between the last station and the first', () => {
-    expect(orbit.resting(NAMES.length)).toBe(-120)
+    expect(markup.partsOf(more, 'tm-orbit-station')).toHaveLength(COUNT + 1)
   })
 })
 
-describe('reading a station', () => {
-  it.each(NAMES.map((_, index) => index))('reads station %i under the craft, a turn on or back', index => {
-    const bearing = orbit.bearing(index, NAMES.length)
-    const angles  = [bearing, bearing + 360, bearing + 720, bearing - 720]
-    expect(angles.map(angle => orbit.readAt(angle, NAMES.length))).toStrictEqual(angles.map(() => index))
+describe('the rings the page draws on the plate', () => {
+  it('spreads a reading from the halo of the station it read', () => {
+    const ring   = ringOf(orbit.pulse(2, COUNT))
+    const [x, y] = orbit.stations(COUNT)[2]!
+    expect(markup.placed(ring, 'cx', 'cy', 'r'))
+      .toStrictEqual([x, y, ORBIT.halo].map(value => Number(svg.fmt(value))))
+    expect(markup.classesOf(ring)).toStrictEqual(['tm-orbit-pulse'])
   })
 
-  it('reads a station only while it stands inside the sector under the craft', () => {
-    const edge = orbit.bearing(0, NAMES.length) + ORBIT.sector / 2
-    expect([orbit.readAt(edge - 0.01, NAMES.length), orbit.readAt(edge + 0.01, NAMES.length)])
-      .toStrictEqual([0, null])
-  })
-
-  it('reads nothing in the gap where the craft rests', () => {
-    expect(orbit.readAt(orbit.resting(NAMES.length), NAMES.length)).toBeNull()
-  })
-})
-
-describe('rotation', () => {
-  it.each([
-    { degrees: -30,     written: 'rotate(-30 280 280)'    },
-    { degrees: 12.3456, written: 'rotate(12.35 280 280)'  },
-    { degrees: -0.001,  written: 'rotate(0 280 280)'      }
-  ])('turns $degrees about the middle, to a hundredth of a degree', ({ degrees, written }) => {
-    expect(orbit.rotation(degrees)).toBe(written)
-  })
-})
-
-describe('turned', () => {
-  it.each([
-    { degrees: 10,   expected: 10   },
-    { degrees: 190,  expected: -170 },
-    { degrees: -190, expected: 170  },
-    { degrees: 730,  expected: 10   },
-    { degrees: -730, expected: -10  },
-    { degrees: 180,  expected: -180 }
-  ])('brings $degrees into the half turn either side, as $expected', ({ degrees, expected }) => {
-    expect(orbit.turned(degrees)).toBe(expected)
-  })
-})
-
-describe('centered', () => {
-  it('stands a text’s measured ink, rather than its type, on the point it is given', () => {
-    const [x, y] = orbit.centered(INK, MIDDLE)
-    const across = [x - INK.actualBoundingBoxLeft, x + INK.actualBoundingBoxRight]
-    const down   = [y - INK.actualBoundingBoxAscent, y + INK.actualBoundingBoxDescent]
-    expect((across[0]! + across[1]!) / 2).toBeCloseTo(MIDDLE[0], 9)
-    expect((down[0]! + down[1]!) / 2).toBeCloseTo(MIDDLE[1], 9)
+  it('draws the miss in on the mark for this address from the inner band’s nearest edge', () => {
+    const [across, down, radius] = markup.placed(ringOf(orbit.miss()), 'cx', 'cy', 'r')
+    expect([across, down]).toStrictEqual([...orbit.address()])
+    expect(down! + radius!).toBe(MIDDLE[1] + orbit.bands()[0] - ORBIT.swath / 2)
   })
 })

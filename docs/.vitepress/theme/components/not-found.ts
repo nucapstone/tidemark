@@ -2,10 +2,9 @@ import { useActiveElement }                                          from '@vueu
 import { withBase }                                                  from 'vitepress'
 import { type VNode, cloneVNode, computed, defineComponent, h, ref } from 'vue'
 
-import { type Reached } from '../../lib/shared/circuit.ts'
-import { SECTIONS }     from '../../lib/shared/registries.ts'
-import { sectionRoute } from '../../lib/shared/routes.ts'
-import { OrbitPlate }   from './orbit.ts'
+import { SECTIONS }                 from '../../lib/shared/registries.ts'
+import { sectionRoute }             from '../../lib/shared/routes.ts'
+import { OrbitPlate, type Reached } from './orbit.ts'
 
 /**
  * One state of the card, its mark, what leads it, and what it says beneath.
