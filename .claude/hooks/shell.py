@@ -49,9 +49,9 @@ class Script:
     @cache
     def grammar() -> tuple[Parser, Query]:
         """
-        Returns the bash parser and the query in `command.scm`, which
-        captures every command, the file each writing redirection names, and
-        each heredoc body and here-string, both built once per process.
+        Builds the bash parser and the query in `command.scm` once per
+        process, the query capturing every command, the file each writing
+        redirection names, and each heredoc body and here-string.
         """
         bash  = Language(language())
         query = Path(__file__).with_name("command.scm").read_text(encoding="utf-8")
@@ -61,7 +61,7 @@ class Script:
     @classmethod
     def parsed(cls, command: str, nesting: int = 0) -> Self:
         """
-        Returns the commands `command` runs and the files it writes, parsing
+        Reads the commands `command` runs and the files it writes, parsing
         any script it hands to a shell, to `eval`, or to Python, down to
         three levels of nesting.
         """
@@ -362,7 +362,7 @@ class Wrapper(Usage):
 
 def argv(node: Node) -> tuple[str, ...]:
     """
-    Returns the argument vector of a `command` node, its name first.
+    Reads the argument vector of a `command` node, its name first.
 
     The bash grammar reads every word after a redirection in the middle of a
     command as a further destination of that redirection, so those words are
@@ -377,7 +377,7 @@ def argv(node: Node) -> tuple[str, ...]:
 
 def captures(command: str) -> dict[str, list[Node]]:
     """
-    Returns the `command`, `redirect`, and `body` nodes the query captures
+    Collects the `command`, `redirect`, and `body` nodes the query captures
     from `command`, each list in source order.
     """
     parser, query = Script.grammar()
@@ -390,8 +390,8 @@ def captures(command: str) -> dict[str, list[Node]]:
 
 def enclosing(node: Node) -> int:
     """
-    Returns how many subshells a command sits inside, which is the depth of
-    the directory scope a `cd` in it belongs to.
+    Counts the subshells a command sits inside, which is the depth of the
+    directory scope a `cd` in it belongs to.
     """
     depth, parent = 0, node.parent
     while parent is not None:
@@ -422,8 +422,8 @@ def stripped(args: Sequence[str]) -> tuple[str, ...]:
 
 def unwrap(args: Sequence[str]) -> Sequence[str]:
     """
-    Returns `args` with every wrapper `stripped` removes taken off, and a
-    `uv run` with its options as well.
+    Takes every wrapper `stripped` removes off `args`, and a `uv run` with
+    its options as well.
     """
     match stripped(args):
         case (head, "run", *rest) if program(head) == "uv":

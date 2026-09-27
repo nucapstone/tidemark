@@ -15,7 +15,7 @@ TIMES = frozenset({"-A", "-d", "-r", "-t"})
 
 def destinations(names: list[str], values: dict[str, str]) -> list[str]:
     """
-    Returns the paths a `cp`, `mv`, `install`, or `ln` writes, meaning each
+    Lists the paths a `cp`, `mv`, `install`, or `ln` writes, meaning each
     source's name inside the destination folder when `-t` names one, the
     destination is `.` or `..` or ends in `/`, or several sources share it,
     and otherwise the destination itself.
@@ -33,10 +33,10 @@ def destinations(names: list[str], values: dict[str, str]) -> list[str]:
 
 def edits(args: tuple[str, ...]) -> list[str]:
     """
-    Returns the files a file-writing command targets, meaning the operands
-    of `tee` and `touch` past any option that takes a value, what `cp`,
-    `mv`, `install`, and `ln` write, and the files `sed -i` and `perl -i`
-    rewrite in place.
+    Lists the files a file-writing command targets, meaning the operands of
+    `tee` and `touch` past any option that takes a value, what `cp`, `mv`,
+    `install`, and `ln` write, and the files `sed -i` and `perl -i` rewrite
+    in place.
     """
     name, rest = program(args[0]), args[1:]
     named      = [arg for arg in rest if arg and not arg.startswith("-")]
@@ -95,8 +95,9 @@ def opens_for_writing(call: Call) -> bool:
 
 def python_writes(code: str) -> list[str]:
     """
-    Returns the path-like string constants in Python `code` that writes a
-    file, or an empty list for code that writes nothing or does not parse.
+    Finds the path-like string constants in Python `code` that writes a
+    file, returning an empty list for code that writes nothing or does not
+    parse.
     """
     try:
         nodes = list(walk(parse_python(code)))

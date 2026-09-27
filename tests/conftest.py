@@ -1,8 +1,9 @@
 """
 Sets the example count on Hypothesis's built-in profiles, two hundred under
 the `ci` profile Hypothesis loads on a CI runner and twenty-five under
-`default`, and defines the fixtures the suite shares, each described where
-it is defined.
+`default`, which also drops the deadline the `ci` profile already drops, so
+a heavily loaded machine fails no test a runner passes. It also defines the
+fixtures the suite shares, each described where it is defined.
 
 The autouse `environment` fixture isolates every test from the machine
 running it, and the collection hook lets a test open a network connection
@@ -10,6 +11,7 @@ only when it carries the `network` mark.
 """
 
 from collections.abc   import Callable, Iterator
+from common.audit      import Copy
 from common.hooks      import SCRATCH
 from common.services   import Answered, Recorded
 from functools         import partial
@@ -24,7 +26,7 @@ from pytest            import Config, Item, MonkeyPatch, TempPathFactory, fixtur
 from subprocess        import run
 from syrupy.assertion  import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 from hooks.paths             import Checkout
 from tidemark.figures.theme  import Theme
@@ -40,7 +42,12 @@ CLEARED = (
 )
 
 settings.register_profile("ci", settings.get_profile("ci"), max_examples=200)
-settings.register_profile("default", settings.get_profile("default"), max_examples=25)
+settings.register_profile(
+    "default",
+    settings.get_profile("default"),
+    deadline     = None,
+    max_examples = 25
+)
 
 
 class PlainFile(SingleFileSnapshotExtension):
@@ -78,6 +85,20 @@ def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
 
 
 @fixture
+def audited(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Copy:
+    """
+    Copies into `tmp_path` every file the audit's checks read apart from
+    the pages `docs:render` writes, then trusts that directory for mise and
+    enters it. A check the case runs builds its `Tree` from that copy, which
+    the case edits first.
+    """
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
+
+    return Copy.made(pytestconfig.rootpath, tmp_path)
+
+
+@fixture
 def axes() -> Iterator[Axes]:
     """
     Yields the empty axes of a chart with the shipped theme in force until
@@ -91,9 +112,8 @@ def axes() -> Iterator[Axes]:
 @fixture
 def checkout() -> Checkout:
     """
-    Returns the checkout the hooks resolve a written file against, so a
-    hook case joins a relative path against one root rather than each module
-    deriving its own.
+    Builds the checkout the hooks resolve a written file against, the one
+    root every hook case joins a relative path to.
     """
     return Checkout()
 
@@ -154,10 +174,13 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     data, and state, which the XDG convention defines.
 
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
-    from choosing a color system, then points `HOME` and `HOOKS_STATE_DIR`
-    at empty directories the test owns, so a tool that falls back to `~`
-    finds none of the developer's files there and no test reads or writes
-    the advisory ledger a real session keeps.
+    from choosing a color system, then points `HOME`, `HOOKS_STATE_DIR`,
+    and `HOOKS_SCRATCH_DIR` at empty directories the test owns, so a tool
+    that falls back to `~` finds none of the developer's files there, no
+    test reads or writes the advisory ledger a real session keeps, and no
+    test sweeps the machine's own `/tmp`. The free space the disk advisory
+    reads is set well above its floor, so a runner's small disk leaves every
+    session verdict unchanged, and a case posing a full disk sets its own.
 
     mise reads a configuration file out of every directory above the one it
     runs in, as well as the file at `HOME`. Moving `HOME` therefore leaves
@@ -173,11 +196,30 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     settled = Path.home() / ".config" / "mise" / "config.toml"
 
     # `mktemp` puts the directory beside `tmp_path`, which stays empty for the test.
+    monkeypatch.setenv("HOOKS_SCRATCH_DIR", str(tmp_path_factory.mktemp("scratch")))
     monkeypatch.setenv("HOOKS_STATE_DIR", str(tmp_path_factory.mktemp("ledger")))
     monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
+    monkeypatch.setattr(
+        "hooks.sweep.disk_usage",
+        lambda path: SimpleNamespace(free=2**50)
+    )
     monkeypatch.setenv("MISE_IGNORED_CONFIG_PATHS", str(settled))
     monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(Path(__file__).parent.parent))
     monkeypatch.setenv("TERM", "dumb")
+
+
+@fixture
+def linked(workspace: Path) -> Path:
+    """
+    Lays out a workspace carrying the `.claude` directory a session started
+    there reads its agents, settings, hooks, and skills from. A case starts
+    in this state unless it poses a workspace with no linked agents or
+    skills, or a checkout with no workspace above it.
+    """
+    for piece in ("agents", "skills"):
+        (workspace / ".claude" / piece).mkdir(parents=True)
+
+    return workspace
 
 
 @fixture(scope="session")
@@ -217,7 +259,7 @@ def pytest_collection_modifyitems(items: list[Item]):
 @fixture
 def scratch() -> Path:
     """
-    Returns a directory outside every checkout, so a case can pose a file
+    Supplies a directory outside every checkout, so a case can pose a file
     that no repository rule and no parent-level rule matches.
     """
     return SCRATCH

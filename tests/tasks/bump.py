@@ -87,7 +87,7 @@ def test_a_bump_that_reads_no_due_date_leaves_every_file_as_it_was(
     cited = (tmp_path / "CITATION.cff").read_text(encoding="utf-8")
 
     with raises(failure, match=match):
-        bump("").bump()
+        bump("").Release.next().apply()
 
     assert (tmp_path / "CITATION.cff").read_text(encoding="utf-8") == cited
     assert fp.call_count(["uv", "version", "0.3.0", "--no-locked"]) == 0
@@ -115,7 +115,7 @@ def test_a_citation_missing_a_line_the_bump_rewrites_leaves_every_file_as_it_was
     path.write_text(cited, encoding="utf-8")
 
     with raises(SystemExit, match="CITATION.cff must hold"):
-        bump("2026-10-08T00:00:00Z\n").bump()
+        bump("2026-10-08T00:00:00Z\n").Release.next().apply()
 
     assert path.read_text(encoding="utf-8") == cited
     assert fp.call_count(["uv", "version", "0.3.0", "--no-locked"]) == 0
@@ -135,7 +135,7 @@ def test_a_failed_version_write_leaves_the_citation_on_the_new_version(
     fp.register(["uv", "version", "0.3.0", "--no-locked"], returncode=1)
 
     with raises(CalledProcessError):
-        bump("2026-10-08T00:00:00Z\n").bump()
+        bump("2026-10-08T00:00:00Z\n").Release.next().apply()
 
     assert "version         : 0.3.0\n" in (tmp_path / "CITATION.cff").read_text(
         encoding = "utf-8"
@@ -153,7 +153,7 @@ def test_the_bump_runs_the_commands_its_snapshot_holds(
     the read of that release's milestone, and the write of that version into
     the manifest with `--no-locked`, which lets `uv.lock` change.
     """
-    bump("2026-10-08T00:00:00Z\n").bump()
+    bump("2026-10-08T00:00:00Z\n").Release.next().apply()
 
     assert "".join(f"{join(command)}\n" for command in fp.calls) == snapshot
 
@@ -167,7 +167,7 @@ def test_the_citation_takes_the_version_and_the_day_its_release_ships(
     due date of the milestone named for its line, with every other line left
     as it stood.
     """
-    bump("2026-10-08T00:00:00Z\n").bump()
+    bump("2026-10-08T00:00:00Z\n").Release.next().apply()
 
     assert (tmp_path / "CITATION.cff").read_text(encoding="utf-8") == (
         'cff-version     : 1.2.0\ndate-released   : "2026-10-08"\n'

@@ -30,6 +30,22 @@ class Git:
     subcommand : str
 
     @property
+    def cleans(self) -> bool:
+        """
+        Reports whether `git clean` arguments remove files, meaning any run
+        that is not a dry run, reading its options as `git` does, so `-nd`
+        and `--dry` read as a dry run while the `nx` in `-enx` reads as the
+        pattern `-e` takes.
+        """
+        clean = Usage(
+            flags  = {"--dry-run", "--force", "--interactive", "--quiet"},
+            valued = {"--exclude", "-e"}
+        )
+        names = [option.name for option in clean.options(self.args)]
+
+        return not any(name == "--dry-run" or short(name, "n") for name in names)
+
+    @property
     def forced(self) -> bool:
         """
         Reports whether `git push` arguments force the push, push every ref,
@@ -136,6 +152,21 @@ class Git:
         given   = {message.named(arg)[0] for arg in self.args if arg.startswith("-")}
 
         return not given & message.valued
+
+    def denial(self, live: bool) -> str | None:
+        """
+        Names the `[deny]` key that matches this call, or returns `None`
+        where the project allows it. `live` tells whether the call runs
+        inside the tree holding the bare clone and the worktrees beside it,
+        the shared state a shallow fetch, a pathspec checkout, and a stash
+        reach.
+        """
+        match self.subcommand:
+            case "fetch" | "pull" if live and self.shallow : return "shallow"
+            case "checkout" if live and self.pathspec      : return "pathspec"
+            case "push" if self.forced             : return "push"
+            case "stash" if live and self.untagged : return "stash"
+        return None
 
     @classmethod
     def from_argv(cls, args: tuple[str, ...]) -> Self | None:

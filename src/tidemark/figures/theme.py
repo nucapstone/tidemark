@@ -11,18 +11,17 @@ The faces are Young Serif, Literata, and JetBrains Mono, each shipped under
 any machine.
 """
 
-from dataclasses             import asdict, dataclass, field
 from functools               import cache
 from importlib.resources     import files
 from matplotlib              import RcParams, cycler
 from matplotlib.font_manager import fontManager
 from pathlib                 import Path
+from pydantic                import BaseModel, Field
 
 from tidemark.identity.schemas import Palette
 
 
-@dataclass(frozen=True, kw_only=True)
-class Chrome:
+class Chrome(BaseModel, extra="forbid", frozen=True):
     """
     The width of each mark the site's drawings set, in points on a chart one
     plate wide, which is one unit on a drawing. Each field is named for the
@@ -31,10 +30,10 @@ class Chrome:
     and the long tick of the ladder, and the trace a line draws.
     """
 
-    rail     : float = 1
+    rail     : float = 1.0
     ring     : float = 1.5
     tick     : float = 0.75
-    tick_top : float = 1
+    tick_top : float = 1.0
     trace    : float = 2.5
 
     @property
@@ -47,11 +46,10 @@ class Chrome:
         Returns:
             Each width under its mark's name, as in `tick-top`.
         """
-        return {name.replace("_", "-"): width for name, width in asdict(self).items()}
+        return {name.replace("_", "-"): width for name, width in self}
 
 
-@dataclass(frozen=True, kw_only=True)
-class Faces:
+class Faces(BaseModel, extra="forbid", frozen=True):
     """
     The family a chart sets each kind of text in, meaning the numerals its
     ticks carry, the words of its axis labels and legend, and its title,
@@ -89,18 +87,17 @@ class Faces:
         fontManager.ttflist.sort(key=lambda entry: entry.fname not in shipped)
 
 
-@dataclass(frozen=True)
-class Theme:
+class Theme(BaseModel, extra="forbid", frozen=True):
     """
     The settings every chart the site embeds is drawn under, gathered from
     the chrome, the faces, and the palette it is given, on a figure `plate`
     points wide and tall, the width of a drawing's plate.
     """
 
-    chrome  : Chrome              = field(default_factory=Chrome)
-    faces   : Faces               = field(default_factory=Faces)
-    palette : Palette             = field(default_factory=Palette.shipped)
-    plate   : tuple[float, float] = (960, 540)
+    chrome  : Chrome              = Field(default_factory=Chrome)
+    faces   : Faces               = Field(default_factory=Faces)
+    palette : Palette             = Field(default_factory=Palette.shipped)
+    plate   : tuple[float, float] = (960.0, 540.0)
 
     @property
     def params(self) -> RcParams:
