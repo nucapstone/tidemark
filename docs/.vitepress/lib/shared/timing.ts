@@ -10,7 +10,9 @@ export const CURVE: [number, number, number, number] = [0.32, 0.72, 0, 1]
  * panel, a step of the analysis graph, or a card's edge fades over `fade`,
  * while a card, a gauge, or a key's name moves or grows into place over
  * `move`, and a value a widget shows, such as a meter's fill and the ratio it
- * reads, glides to its new place over `settle`. Where a widget trades one
+ * reads, glides to its new place over `settle`. On the orbit a missing address
+ * shows, a reading's ring spreads from its station over `pulse`, and the miss
+ * draws in on the mark over `miss`. Where a widget trades one
  * layer for another, the old one fades over `fade` while the new one fades in
  * over `enter`, starting `lag` later, so the old words clear before the new
  * ones settle. Water rises through a key panel over `fill`, uncovering the
@@ -23,7 +25,9 @@ export const DURATIONS = {
   fill   : 700,
   hover  : 150,
   lag    : 60,
+  miss   : 1300,
   move   : 180,
+  pulse  : 1100,
   settle : 480,
   travel : 900
 } as const

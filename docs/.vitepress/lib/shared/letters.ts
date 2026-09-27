@@ -3,6 +3,11 @@ import { TEXT, swatch } from './palette.ts'
 
 const LETTER = 'tm-length'
 /**
+ * Each length in the order the drawings and the pages set them out, the two
+ * `z = h + d` adds and then their sum.
+ */
+export const LENGTH_ORDER = ['h', 'd', 'z'] as const satisfies readonly paint.Length[]
+/**
  * The element a length's letter is set as, the one HTML keeps for a symbol
  * standing for a quantity.
  */

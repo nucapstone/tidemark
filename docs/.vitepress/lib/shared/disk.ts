@@ -37,10 +37,8 @@ type Around = (radius: number, degrees: number) => svg.Point
  * Where a point stands `radius` from the middle, `degrees` clockwise from the
  * top.
  */
-const aroundOf = (middle: number): Around => (radius, degrees) => {
-  const turned = degrees * Math.PI / 180
-  return [middle + radius * Math.sin(turned), middle - radius * Math.cos(turned)]
-}
+const aroundOf = (middle: number): Around => (radius, degrees) =>
+  svg.polar([middle, middle], radius, degrees - 90)
 
 /**
  * A path `radius` from the middle running from `from` degrees round to `to`,

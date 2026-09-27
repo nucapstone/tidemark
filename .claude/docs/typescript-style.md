@@ -199,7 +199,7 @@ No pair of parentheses wraps a whole arrow body, returned value, initializer, ar
 
 ## Structured Config
 
-A value that tunes an operation lives inside a record the function receives as an argument rather than as a module-scope constant the function reads out of its closure, so a test can pass its own record. The parameter defaults to a module-private record, which leaves every existing call site unchanged, and a function handing the tuning on to a helper passes the record whole rather than the fields it unpacked, so the helper reads the same record its caller was given. The test to apply is whether a test could legitimately patch the value to reach a branch, and a genuinely fixed invariant stays a banded constant.
+A value that tunes an operation lives inside a record the function receives as an argument rather than as a module-scope constant the function reads out of its closure, so a test can pass its own record. The parameter defaults to the record its module declares, or to the one a drawing’s tuning file exports, which leaves every existing call site unchanged, and a function handing the tuning on to a helper passes the record whole rather than the fields it unpacked, so the helper reads the same record its caller was given. The test to apply is whether a test could legitimately patch the value to reach a branch, and a genuinely fixed invariant stays a banded constant.
 
 ---
 

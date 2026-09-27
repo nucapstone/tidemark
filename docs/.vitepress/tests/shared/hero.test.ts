@@ -16,9 +16,6 @@ const FRAMES = TIMES.map(strip.sweeping())
 const jumpsIn = (values: readonly number[]): number[] =>
   values.slice(1).map((value, index) => Math.abs(value - values[index]!))
 
-const marked = (name: string): markup.Held[] =>
-  DRAWN.filter(one => markup.classesOf(one.node).includes(name))
-
 const swingAcross = (from: number, to: number): number =>
   spread(range(from, to, 8).flatMap(x => range(0, 6, 0.5).map(time => recorder.surfaceAt(x, time))))
 
@@ -31,11 +28,11 @@ describe('the strip', () => {
   })
 
   it('draws a pin for each crossing', () => {
-    expect(marked(of('pin'))).toHaveLength(recorder.passesAt().length)
+    expect(markup.marked(DRAWN, of('pin'))).toHaveLength(recorder.passesAt().length)
   })
 
   it('writes every mark the page moves under the name the page finds it by', () => {
-    expect(strip.HOOKS.filter(name => marked(strip.hook(name)).length === 0)).toStrictEqual([])
+    expect(strip.HOOKS.filter(name => markup.marked(DRAWN, strip.hook(name)).length === 0)).toStrictEqual([])
   })
 
   it('rises and falls rather than running flat', () => {
@@ -68,7 +65,7 @@ describe('where the strip lays its marks', () => {
   })
 
   it('stands the dock on no piling, since the strip draws the lengths alone', () => {
-    expect(marked(of('built')).map(one => markup.attributeOf(one.node, 'd'))).toStrictEqual([
+    expect(markup.partsOf(DRAWN, of('built')).map(node => markup.attributeOf(node, 'd'))).toStrictEqual([
       expect.not.stringContaining('V')
     ])
   })
@@ -109,7 +106,7 @@ describe('the strip in motion', () => {
 
   it('opens on a drawing that already carries a reading at every pass', () => {
     expect(DRAWN.map(one => markup.attributeOf(one.node, 'cy'))).not.toContain('0')
-    expect(marked(strip.hook('leg'))).toHaveLength(SEA.passes)
+    expect(markup.marked(DRAWN, strip.hook('leg'))).toHaveLength(SEA.passes)
   })
 })
 

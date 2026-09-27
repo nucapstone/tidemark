@@ -102,6 +102,17 @@ export function dimension({ from, known = true, line = known ? 'known' : 'unknow
 }
 
 /**
+ * A numbered disc standing at `at`, its digit set on the middle of a disc
+ * `disc` from its middle to its rim, over a halo `halo` from its middle that
+ * parts it from whatever it stands on.
+ */
+export const face = (number: number, at: svg.Point, disc: number, halo: number): string[] => [
+  svg.circle(at, halo, { class: paint.of('halo') }),
+  svg.circle(at, disc, { class: paint.of('disc') }),
+  svg.words(String(number), { dy: '0.36em', x: at[0], y: at[1] })
+]
+
+/**
  * The sensor on its pier and the cone it reads down through, which runs past
  * the surface and fades out there.
  *
@@ -211,11 +222,7 @@ export function pip(number: number, at: svg.Point, to: svg.Point, share = 1): st
       svg.circle(to, 1.25 * share, { class: paint.of(mark) })
     ]),
     svg.el('g', { transform: scaledAbout(at, share) }, [
-      svg.el('g', { class: 'tm-pip-face' }, [
-        svg.circle(at, 13, { class: paint.of('halo') }),
-        svg.circle(at, 10.5, { class: paint.of('disc') }),
-        svg.words(String(number), { dy: '0.36em', x: at[0], y: at[1] })
-      ])
+      svg.el('g', { class: 'tm-pip-face' }, face(number, at, 10.5, 13))
     ])
   ])
 }

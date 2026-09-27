@@ -93,7 +93,7 @@ The TypeScript under `docs/.vitepress/` has a suite of its own, because coverage
 | Coverage | The same file | Vitest's v8 provider over `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, failing below **95%** on statements, branches, functions, or lines, with the JSON summary `repo:total` pools and the HTML report under `.cache/coverage/site`, written whether or not a test failed, and titled and colored by the reporter in `lib/config/coverage.ts` |
 | `tests/common/checkout.ts` | The suite's shared helpers | The `checkout` fixture, a scratch repository a case fills with the files it names, which a module under `lib/` then reads through the `import.meta.url` it is handed |
 | `tests/common/pages.ts` | The same helpers | Every page the site builds, listed through Node's own `fs.globSync`, with `markdownOf` reading a page's Markdown and `pageFile` naming the file a route is built from |
-| `tests/common/matchers.ts` | The same helpers | The `toBeHouseSentence` matcher, which `vitest.config.ts` registers through `setupFiles` |
+| `tests/common/matchers.ts` | The same helpers | The `toBeHouseSentence` and `toLeadToAPage` matchers, which `vitest.config.ts` registers through `setupFiles` |
 | `tests/common/measure.ts` | The same helpers | `spread`, how far apart the largest and the smallest of a set of values stand |
 | `tests/common/front.ts` | The same helpers | `built`, the front page's frontmatter and the site's sidebar as the configuration's own functions build them, which a test hands a component through a mocked `useData` |
 | The stylesheets plugin | The same configuration | Serves every `virtual:tidemark-*.css` sheet to the suite as it does to the build, so a test importing the theme resolves the stylesheets the theme imports |

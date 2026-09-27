@@ -2,7 +2,7 @@
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
-import { lettered }                from '../../lib/shared/letters.ts'
+import { LENGTH_ORDER, lettered }  from '../../lib/shared/letters.ts'
 import * as paint                  from '../../lib/shared/paint.ts'
 import { anchors }                 from '../../theme/components/anchors.ts'
 import { attributeOf, elementsIn } from '../common/markup.ts'
@@ -27,7 +27,7 @@ describe('the anchors', () => {
   test('draws the chain at an anchor with all three lengths solid, and no pin, leg, or offset', () => {
     const anchored = panels[0]!
     expect(anchored.findAll('.tr-unknown')).toHaveLength(0)
-    expect(['h', 'd', 'z'].map(letter => anchored.findAll(`.${paint.tone(letter as paint.Length)}`).length))
+    expect(LENGTH_ORDER.map(letter => anchored.findAll(`.${paint.tone(letter)}`).length))
       .toStrictEqual([1, 1, 1])
     expect(anchored.findAll('.tr-pin, .tr-leg')).toHaveLength(0)
   })

@@ -2,12 +2,12 @@
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
-import { lettered }           from '../../lib/shared/letters.ts'
-import * as marks             from '../../lib/shared/marks.ts'
-import { CoastMap }           from '../../theme/components/coast-map.ts'
-import { READINGS, StripKey } from '../../theme/components/strip-key.ts'
-import { marksIn }            from '../common/markup.ts'
-import { test }               from '../common/mounting.ts'
+import { LENGTH_ORDER, lettered } from '../../lib/shared/letters.ts'
+import * as marks                 from '../../lib/shared/marks.ts'
+import { CoastMap }               from '../../theme/components/coast-map.ts'
+import { READINGS, StripKey }     from '../../theme/components/strip-key.ts'
+import { marksIn }                from '../common/markup.ts'
+import { test }                   from '../common/mounting.ts'
 
 /**
  * Every class the drawn key carries that names a key, which is how two keys
@@ -45,7 +45,7 @@ describe('the key', () => {
   test('sets a letter beside the three lengths alone, as a page sets the length it names', () => {
     const set = rack().findAll('.tm-key-letter')
     expect(set.map(letter => [letter.element.tagName, letter.classes().join(' ')]))
-      .toStrictEqual((['h', 'd', 'z'] as const).map(letter => ['VAR', `tm-key-letter ${lettered(letter)}`]))
+      .toStrictEqual(LENGTH_ORDER.map(letter => ['VAR', `tm-key-letter ${lettered(letter)}`]))
   })
 })
 
