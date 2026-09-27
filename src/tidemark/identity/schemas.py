@@ -155,8 +155,9 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def referenced(self) -> set[str]:
         """
         Collects every palette color the roles refer to, meaning each color
-        a pair takes under either scheme, each color a shown or text step is
-        filed under, and each color a mix lays that is not itself a role.
+        a pair takes under either scheme, each color a shown or text step
+        is filed under, and each color a mix lays that is not a role holding
+        one color per scheme.
         """
         return (
             self.shown.keys()

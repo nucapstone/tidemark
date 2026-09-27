@@ -72,7 +72,7 @@ describe('the sheer surface over the water', () => {
     }
   )
 
-  it('reads the highlighting of every word the setup block sets under both schemes', () => {
+  it('finds a highlighted color in the setup block under both schemes', () => {
     expect(shades.SCHEMES.map(scheme => highlighted(scheme).length)).not.toContain(0)
   })
 

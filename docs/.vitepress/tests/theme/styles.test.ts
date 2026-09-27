@@ -12,11 +12,16 @@ import * as sheet           from '../common/sheet.ts'
 const STYLES = new URL('../../theme/styles/', import.meta.url)
 /**
  * Every widget the front page sets over the water, by the class its surface
- * rule names.
+ * rule names, beside the opaque ground it carried before the sheer surface.
  */
-const WIDGETS = [
-  'tm-input', 'tm-opening', 'tm-reading-record', 'tm-reading-sketch', 'tm-reading-terminal', 'tm-strip'
-] as const
+const WIDGETS = {
+  'tm-input'            : ['--vp-c-bg-soft'],
+  'tm-opening'          : ['--vp-c-bg'],
+  'tm-reading-record'   : ['--tr-ground'],
+  'tm-reading-sketch'   : ['--tr-ground'],
+  'tm-reading-terminal' : ['--vp-code-block-bg'],
+  'tm-strip'            : ['--vp-c-bg']
+} as const
 const SHEETS = fs.globSync('*.css', { cwd: STYLES })
   .map(name => fs.readFileSync(new URL(name, STYLES), 'utf8'))
   .join('\n')
@@ -78,22 +83,39 @@ describe('the stylesheets the theme serves', () => {
 describe('the sheer surface', () => {
   const laid = sheet.readersOf(SHEETS, '--tm-sheer')
 
-  it.each(WIDGETS)('lays the sheer surface under %s', widget => {
+  it.each(Object.keys(WIDGETS))('lays the sheer surface under %s', widget => {
     expect(laid).toContain(widget)
   })
 
-  it('names the opaque ground each widget falls back on wherever it reads the sheer surface', () => {
-    const grounds = sheet.fallbacksOf(SHEETS, '--tm-sheer')
-    expect(grounds.filter(ground => ground.length !== 1)).toStrictEqual([])
-    expect(new Set(grounds.flat()))
-      .toStrictEqual(new Set(['--tr-ground', '--vp-c-bg', '--vp-c-bg-soft', '--vp-code-block-bg']))
+  it.each(Object.entries(WIDGETS))(
+    'falls back under %s on the opaque ground it carried before',
+    (widget, ground) => {
+      expect(sheet.fallbacksOf(SHEETS, '--tm-sheer')[widget]).toStrictEqual(ground)
+    }
+  )
+
+  it('names one opaque ground wherever a rule reads the sheer surface', () => {
+    expect(Object.values(sheet.fallbacksOf(SHEETS, '--tm-sheer')).filter(ground => ground.length !== 1))
+      .toStrictEqual([])
   })
 
   it('leaves the sheer surface unset where a reader asks for less transparency or more contrast', () => {
     expect(sheet.unsetIn(SHEETS)).toContainEqual({
-      features : ['prefers-reduced-transparency', 'prefers-contrast'],
-      names    : ['--tm-sheer']
+      names   : ['--tm-sheer'],
+      queries : [['prefers-reduced-transparency: reduce'], ['prefers-contrast: more']]
     })
+  })
+
+  it.each(Object.keys(WIDGETS))('sets nothing under %s in the default theme’s faintest gray', widget => {
+    expect(sheet.readersOf(SHEETS, '--vp-c-text-3')).not.toContain(widget)
+  })
+
+  it.each([
+    { names: ['tm-reading-sketch', 'tr-plate'], sets: 'background' },
+    { names: ['tm-reading-sketch', 'tr-paper'], sets: 'fill'       },
+    { names: ['tm-reading-terminal'],           sets: 'background' }
+  ])('clears the ground laid last under $names', ({ names, sets }) => {
+    expect(sheet.declaredFor(SHEETS, ...names)[sets]?.reads).toStrictEqual([])
   })
 
   it.each([
@@ -114,13 +136,13 @@ describe('the classes a sheet reads', () => {
     expect(sheet.declaredFor('.tr-plate { width: 2% }', 'tr-plate').width?.percent).toBe(2)
   })
 
-  it('reads what each reading of a property falls back on, one list per reading', () => {
-    expect(sheet.fallbacksOf('.a { color: var(--x, var(--y)); background: var(--x) }', '--x'))
-      .toStrictEqual([['--y'], []])
+  it('reads what each class a rule reading a property names falls back on, the later rule winning', () => {
+    expect(sheet.fallbacksOf('.a, .b { color: var(--x, var(--y)) } .a { background: var(--x) }', '--x'))
+      .toStrictEqual({ a: [], b: ['--y'] })
   })
 
   it('reads a property a query leaves unset beside the features it asks about, and no other value', () => {
     expect(sheet.unsetIn('@media (prefers-contrast: more) { :root { --x: initial; --y: red } }'))
-      .toStrictEqual([{ features: ['prefers-contrast'], names: ['--x'] }])
+      .toStrictEqual([{ names: ['--x'], queries: [['prefers-contrast: more']] }])
   })
 })

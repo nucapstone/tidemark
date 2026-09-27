@@ -1,4 +1,4 @@
-import { transform } from 'lightningcss'
+import { Features, transform } from 'lightningcss'
 import type {
   Declaration,
   MediaCondition,
@@ -59,18 +59,16 @@ function declaredBy(setting: Declaration): Declared {
 }
 
 /**
- * Every feature a media rule's queries ask about, in the order the rule writes
- * them.
- */
-const featuresIn = (rule: Queried): string[] =>
-  rule.query.mediaQueries.flatMap(query => featuresOf(query.condition))
-
-/**
- * Every feature a media condition asks about, however deep in `and`, `or`, and
- * `not` it sits.
+ * Every feature a media condition asks about, beside the value it asks for
+ * where it names one, however deep in `and`, `or`, and `not` it sits.
  */
 const featuresOf = (condition: MediaCondition | null | undefined): string[] => {
-  if (condition?.type === 'feature') return [String(condition.value.name)]
+  if (condition?.type === 'feature') {
+    const { value: feature } = condition
+    return [feature.type === 'plain' && feature.value.type === 'ident'
+      ? `${String(feature.name)}: ${feature.value.value}`
+      : String(feature.name)]
+  }
   if (condition?.type === 'not') return featuresOf(condition.value)
   return condition?.type === 'operation' ? condition.conditions.flatMap(featuresOf) : []
 }
@@ -85,12 +83,14 @@ const nestedIn = (part: SelectorComponent): Selector[] =>
   'selectors' in part ? (part.selectors as Selector[] | null) ?? [] : []
 
 /**
- * Every style rule and every media rule a sheet sets, at any depth of nesting.
+ * Every style rule and every media rule a sheet sets, at any depth of nesting,
+ * each nested rule read under the whole selector it resolves to.
  */
 function parsed(css: string): { media: Queried[], style: Styled[] } {
   const found = { media: [] as Queried[], style: [] as Styled[] }
+  const flat  = transform({ code: Buffer.from(css), filename: 'sheet.css', include: Features.Nesting }).code
   transform({
-    code     : Buffer.from(css),
+    code     : flat,
     filename : 'sheet.css',
     visitor  : {
       Rule: {
@@ -104,7 +104,15 @@ function parsed(css: string): { media: Queried[], style: Styled[] } {
 
 const readsOf = (tokens: TokenOrValue[]): string[] => varsIn(tokens).map(read => read.name.ident)
 
-const schemed = (rule: Queried): boolean => featuresIn(rule).includes('prefers-color-scheme')
+/**
+ * Each query a media rule lists, apart from the rest, as the features it asks
+ * about, so two queries a comma lists read apart from one query joining both.
+ */
+const queriesIn = (rule: Queried): string[][] =>
+  rule.query.mediaQueries.map(query => featuresOf(query.condition))
+
+const schemed = (rule: Queried): boolean =>
+  queriesIn(rule).flat().some(feature => feature.startsWith('prefers-color-scheme'))
 
 /**
  * Every declaration one rule makes, the parser holding the `!important` ones
@@ -177,12 +185,14 @@ export const declaredFor = (css: string, ...names: string[]): Record<string, Dec
     .map(declared => [declared.name, declared]))
 
 /**
- * What each reading of the custom property `name` falls back on, as the
- * properties that fallback reads, one list per reading.
+ * What each class a rule reading the custom property `name` names falls back
+ * on, as the properties that fallback reads, where a later rule naming the
+ * same class replaces an earlier one.
  */
-export const fallbacksOf = (css: string, name: string): string[][] => varsIn(styled(css).flatMap(tokensIn))
-  .filter(read => read.name.ident === name)
-  .map(read => readsOf(read.fallback ?? []))
+export const fallbacksOf = (css: string, name: string): Record<string, string[]> =>
+  Object.fromEntries(styled(css).flatMap(rule => varsIn(tokensIn(rule))
+    .filter(read => read.name.ident === name)
+    .flatMap(read => classesNamedBy(rule).map(named => [named, readsOf(read.fallback ?? [])]))))
 
 /**
  * Every class named by the rules whose declarations read the custom property
@@ -203,11 +213,11 @@ export const schemedIn = (css: string): Set<string> => new Set(parsed(css).media
 
 /**
  * Every custom property a sheet leaves unset through `initial` inside a media
- * query, beside the features that query asks about.
+ * rule, beside the features each query the rule lists asks about.
  */
-export const unsetIn = (css: string): { features: string[], names: string[] }[] => parsed(css).media
+export const unsetIn = (css: string): { names: string[], queries: string[][] }[] => parsed(css).media
   .map(rule => ({
-    features : featuresIn(rule),
-    names    : stylesUnder(rule).flatMap(unset)
+    names   : stylesUnder(rule).flatMap(unset),
+    queries : queriesIn(rule)
   }))
   .filter(({ names }) => names.length)
