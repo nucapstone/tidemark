@@ -23,6 +23,7 @@ from pathlib        import Path
 from polars         import DataFrame
 from pydantic       import BaseModel
 from typing         import Any, Self
+from weakref        import finalize
 
 from tidemark.pipeline.config  import PipelineConfig
 from tidemark.pipeline.runs    import Recorder, Run
@@ -79,7 +80,7 @@ class Graph(BaseModel, extra="forbid"):
 
     config   : PipelineConfig
     recorded : bool            = False
-    stages   : tuple[str, ...] = ("tidemark.gauges.steps",)
+    stages   : tuple[str, ...] = ("tidemark.gauges.steps", "tidemark.swot.steps")
 
     @property
     def adapters(self) -> list[Recorder]:
@@ -182,12 +183,19 @@ class Graph(BaseModel, extra="forbid"):
             ", ".join(self.stages) or "no stage module",
             self.destination()
         )
-        return (
+        driver = (
             self.builder
             .with_cache(path=self.destination())
             .with_adapters(*self.adapters)
             .build()
         )
+        # Hamilton's SQLite metadata store closes its connection only in its own
+        # `__del__`, and the cache adapter holds the store in a reference cycle.
+        # Collecting that cycle can clear the thread-local holding the connection
+        # first, so the connection is closed here once the driver is released.
+        finalize(driver, driver.cache.metadata_store.connection.close)
+
+        return driver
 
     @property
     def executed(self) -> list[str]:

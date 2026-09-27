@@ -15,6 +15,24 @@
   },
   {
     "kind": "table",
+    "name": "crossings",
+    "reads": [
+      "stations",
+      "tracks"
+    ],
+    "says": "Finds, for every pass and every gauge, how far the gauge sits from the pass's nadir track, which half swath holds it, and when the swath crossed it, keeping each pass whose swath covers the gauge"
+  },
+  {
+    "kind": "table",
+    "name": "schedule",
+    "reads": [
+      "crossings",
+      "stations"
+    ],
+    "says": "Counts, for every gauge, the passes of the 21-day orbit whose swath covers it, the pass numbers among them, and the passes in an average repeat cycle, flagging a gauge that one pass number alone covers"
+  },
+  {
+    "kind": "table",
     "name": "stations",
     "reads": [
       "catalog"
@@ -28,5 +46,13 @@
       "catalog"
     ],
     "says": "Narrows the catalog to the low-cost gauges whose sensor elevation this project exists to estimate without a survey, some of which already have a GNSS survey to judge an estimate against. `Catalog.low_cost` defines them"
+  },
+  {
+    "kind": "table",
+    "name": "tracks",
+    "reads": [
+      "catalog"
+    ],
+    "says": "Reads the nadir track of every pass `tidemark fetch swot` kept, from the collection and the file the settings name, one row per line of each pass, reading the passes on every processor core at once"
   }
 ]

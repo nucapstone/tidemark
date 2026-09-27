@@ -46,8 +46,9 @@ describe('the layers a graph falls into', () => {
   })
 
   it('keeps steps reading and read by the same steps in the order the package declares them', () => {
-    const [, tables] = analysis.laid().bands
-    expect(tables!.map(step => step.name)).toEqual(['anchors', 'stations', 'targets'])
+    const read    = new Set(analysis.STEPS.flatMap(step => step.reads))
+    const [, row] = analysis.laid().bands
+    expect(row!.filter(step => !read.has(step.name)).map(step => step.name)).toEqual(['anchors', 'targets'])
     expect(analysis.laid(graphs.CHAIN).bands[1]!.map(step => step.name)).toEqual(['left', 'right'])
   })
 
@@ -95,9 +96,11 @@ describe('the plate the steps are laid on', () => {
     expect(empty.height).toBeGreaterThan(0)
   })
 
-  it('sets a step over the middle of a row it alone feeds, so a row of one sits over a row of three', () => {
-    const plan = analysis.laid()
-    expect(plan.at.get('catalog')!.x).toBe(plan.at.get('stations')!.x)
+  it('sets a step over the middle of the row it alone feeds', () => {
+    const plan    = analysis.laid()
+    const [, row] = plan.bands
+    const centers = row!.map(step => plan.at.get(step.name)!.x)
+    expect(plan.at.get('catalog')!.x).toBe((Math.min(...centers) + Math.max(...centers)) / 2)
   })
 })
 

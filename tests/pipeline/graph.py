@@ -16,6 +16,7 @@ from pathlib        import Path
 from polars         import DataFrame, read_parquet
 from polars.testing import assert_frame_equal
 from pytest         import MonkeyPatch, fixture, raises
+from sqlite3        import ProgrammingError
 
 from tidemark.pipeline.config  import PipelineConfig
 from tidemark.pipeline.graph   import Graph
@@ -64,6 +65,22 @@ def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
     the graph every stage joins as it lands.
     """
     assert Graph(config=config, stages=()).declared == []
+
+
+def test_a_graph_released_closes_its_cache_connection(data: Store):
+    """
+    Asserts that releasing a graph closes the connection its cache opened,
+    rather than leaving it to a later collection of the cycle Hamilton's
+    cache adapter holds it in, which can run in another test entirely.
+    """
+    graph = Graph.over(None, STAGES)
+    graph.compute()
+    connection = graph.driver.cache.metadata_store.connection
+
+    del graph
+
+    with raises(ProgrammingError, match="closed database"):
+        connection.execute("select 1")
 
 
 def test_a_moved_setting_recomputes_the_step_that_reads_it(data: Store):
@@ -488,10 +505,12 @@ def test_the_shipped_graph_draws_its_own_steps(data: Store):
         data: Points the cache and the manifest at this test's own
               directory.
     """
-    shape = Graph.over().shape
-
-    assert [step.name for step in shape] == [
-        "anchors", "catalog", "stations", "targets"
-    ]
-    assert {step.name for step in shape if not step.reads} == {"catalog"}
-    assert all(step.reads == ("catalog",) for step in shape if step.name != "catalog")
+    assert {step.name: step.reads for step in Graph.over().shape} == {
+        "anchors"   : ("catalog",),
+        "catalog"   : (),
+        "crossings" : ("stations", "tracks"),
+        "schedule"  : ("crossings", "stations"),
+        "stations"  : ("catalog",),
+        "targets"   : ("catalog",),
+        "tracks"    : ("catalog",)
+    }

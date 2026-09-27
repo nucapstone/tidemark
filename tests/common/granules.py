@@ -11,7 +11,7 @@ from pathlib  import Path
 from xarray   import DataArray, Dataset
 
 from tidemark.pipeline.config import Variant
-from tidemark.swot.frames     import Held, SampleSchema
+from tidemark.swot.frames     import Held, SampleSchema, TrackSchema
 from tidemark.swot.schemas    import Granule, Reach, Subset
 
 BAR_HARBOR = (44.392193, -68.20428)
@@ -26,8 +26,13 @@ FLAGS      = {
 }
 LATITUDE  = [[41.0] * 5, [44.39] * 5, [44.45] * 5, [41.5] * 5]
 LONGITUDE = [[291.8, 291.9, 291.7, 298.0, nan]] * 4
-PACKED    = {"_FillValue": 2147483647, "dtype": "int32"}
-QUALITY   = [
+NADIR     = {
+    "longitude_nadir"  : [291.5] * 4,
+    "velocity_heading" : [17.0] * 4,
+    "latitude_nadir"   : [44.3, 44.4, 44.5, 44.6]
+}
+PACKED  = {"_FillValue": 2147483647, "dtype": "int32"}
+QUALITY = [
     [0, 0, 0, 0, 0],
     [0, 1, 2**30 - 1, 0, 0],
     [2**30, 2**31 - 1, 2**31, 0, 0],
@@ -229,8 +234,8 @@ def whole(
 ) -> Path:
     """
     Writes a whole pass to `path`, holding every variable `SampleSchema`
-    reads beside one it does not, with every line moved 14 degrees south
-    where `remote` is set.
+    and `TrackSchema` read beside one neither does, with every line moved 14
+    degrees south where `remote` is set.
 
     The pass is four lines by five pixels over the Bar Harbor gauge. On the
     second and third lines the first three pixels sit within 50 km of it,
@@ -239,7 +244,9 @@ def whole(
     are packed as whole numbers, longitudes run from 0 to 360, and the six
     samples within reach read good, suspect, suspect, degraded, degraded,
     and bad. Each height holds its pixel's index and each flag its line's
-    code, so a test can tell which samples a read kept.
+    code, so a test can tell which samples a read kept. The point beneath
+    the satellite runs north a tenth of a degree a line, 0.3 degrees west of
+    the gauge, on a heading of 17 degrees.
 
     Returns:
         `path`, once the file is written.
@@ -274,9 +281,20 @@ def whole(
         if name.endswith("_qual"):
             return DataArray(array(QUALITY, dtype="uint32"), dims=grid)
 
+        if name in NADIR:
+            return DataArray(
+                array(NADIR[name]) - 14 * remote * (name == "latitude_nadir"),
+                dims = ("num_lines",)
+            )
+
         return DataArray(position, dims=grid)
 
-    variables = {name: variable(name) for name in SampleSchema.held(Held.VARIABLE)}
+    variables = {
+        name: variable(name)
+        for name in sorted(
+            {*SampleSchema.held(Held.VARIABLE), *TrackSchema.held(Held.VARIABLE)}
+        )
+    }
     variables["sig0_karin"] = DataArray(position * 2, dims=grid)
 
     Dataset(
@@ -295,9 +313,11 @@ def whole(
     ).to_netcdf(
         path,
         encoding = {
-            "latitude"    : PACKED | {"scale_factor": 1e-06},
-            "longitude"   : PACKED | {"scale_factor": 1e-06},
-            "ssh_karin_2" : PACKED | {"scale_factor": 0.0001}
+            "ssh_karin_2": PACKED | {"scale_factor": 0.0001},
+            **dict.fromkeys(
+                ["latitude", "longitude", *NADIR],
+                PACKED | {"scale_factor": 1e-06}
+            )
         },
         engine = "h5netcdf"
     )

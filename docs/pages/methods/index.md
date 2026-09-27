@@ -12,4 +12,6 @@ A page in this section sets out how ***Tidemark*** computes its comparison and w
 | [The Record of Each Run](graph.md#the-record-of-each-run) | *What each run records beside its results, and where to browse the runs recorded so far* |
 | [Checking Each Table](graph.md#checking-each-table) | *How a table breaking its schema stops the run where it was produced* |
 
+[The Pass Schedule](schedule.md) sets out which SWOT passes cover each gauge, where across the swath each gauge sits, and which gauges one pass number alone covers.
+
 The [Reproduce](../reproduce/index.md) section covers running any of this on a fresh machine, and the [Reference](../reference/index.md) section holds the field-by-field tables these pages refer to.

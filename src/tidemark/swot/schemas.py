@@ -2,27 +2,29 @@
 Holds `Granule`, `Listing`, `Reach`, `Subset`, and `Tally`, the records a
 SWOT fetch reads and keeps. `tidemark fetch swot`, which the `data:swot`
 task runs, lists the passes through `Listing`, fetches the ones not yet
-present through `Subset`, and writes the table of their samples beside them.
+present through `Subset`, and writes the table of their samples beside them,
+whereas the pass schedule reads the nadir track of each pass back through
+`Subset`.
 """
 
-from collections.abc    import Iterator, Sequence
+from collections.abc    import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import Executor, FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime           import datetime
 from earthaccess        import download, search_data
 from h5netcdf           import File
-from numpy              import arcsin, array, cos, degrees, ndarray, radians, sin, sqrt, zeros
+from numpy              import arcsin, arctan2, array, cos, degrees, ndarray, radians, sin, sqrt, zeros
 from operator           import attrgetter
 from pathlib            import Path
-from polars             import DataFrame, Series, String, col, concat, lit
+from polars             import DataFrame, Expr, Series, String, col, concat
 from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
 from shutil             import rmtree
-from typing             import ClassVar, Self
+from typing             import ClassVar, NamedTuple, Self
 from xarray             import Dataset, decode_cf, open_dataset
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.pipeline.config import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
 from tidemark.storage.cache   import Request, Source, Store
-from tidemark.swot.frames     import Held, SampleFrame, SampleSchema
+from tidemark.swot.frames     import Held, PartSchema, SampleFrame, SampleSchema, TrackFrame, TrackSchema
 
 
 class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
@@ -268,6 +270,16 @@ class Listing(RootModel[list[Granule]]):
         return cls(sorted(newest.values(), key=attrgetter("start")))
 
 
+class Position(NamedTuple):
+    """
+    A latitude and a longitude in decimal degrees, each an array or a polars
+    column, naming one end of an angle or a bearing `Reach` measures.
+    """
+
+    latitude  : ndarray | Expr
+    longitude : ndarray | Expr
+
+
 class Reach(Request):
     """
     The gauges a SWOT fetch keeps samples around and the distance it keeps
@@ -318,6 +330,22 @@ class Reach(Request):
             meters = meters
         )
 
+    @staticmethod
+    def bearing(first: Position, second: Position) -> ndarray | Expr:
+        """
+        Measures the direction from each position in `first` toward the one
+        in `second`, clockwise from true north.
+
+        Returns:
+            The initial bearing in radians, from -π to π.
+        """
+        (phi, lam), (psi, mu) = map(radians, first), map(radians, second)
+
+        return arctan2(
+            sin(mu - lam) * cos(psi),
+            cos(phi) * sin(psi) - sin(phi) * cos(psi) * cos(mu - lam)
+        )
+
     @computed_field
     @property
     def box(self) -> Box:
@@ -343,11 +371,12 @@ class Reach(Request):
         return Box(*map(float, edges))
 
     @staticmethod
-    def centered(longitude: ndarray) -> ndarray:
+    def centered(longitude: ndarray | Expr) -> ndarray | Expr:
         """
-        Reads a longitude written from 0 to 360 degrees, as the product
-        writes it, as the -180 to 180 a gauge's takes, leaving one already
-        written that way as it was.
+        Reads each longitude in `longitude`, an array or a polars column,
+        written from 0 to 360 degrees, as the product writes it, as the
+        -180 to 180 a gauge's takes, leaving one already written that way as
+        it was.
         """
         return (longitude + 180) % 360 - 180
 
@@ -382,9 +411,7 @@ class Reach(Request):
 
         The distance is measured only for a position `covers` marks, since
         no position outside the box can sit within reach of a gauge, and it
-        is read through the haversine formula, which gives the great-circle
-        distance between two positions from the haversine of the angle
-        between them.
+        is the angle `separation` gives, taken on the sphere's radius.
 
         Args:
             latitude  : Latitudes in decimal degrees, in any shape.
@@ -395,19 +422,39 @@ class Reach(Request):
         """
         inside = self.covers(latitude, longitude)
         near   = zeros(latitude.shape, dtype=bool)
-        gauges = radians(array(self.gauges))
-        phi    = radians(latitude[inside])[:, None]
-        lam    = radians(self.centered(longitude)[inside])[:, None]
-        angle  = (
-            sin((gauges[:, 0] - phi) / 2) ** 2
-            + cos(phi) * cos(gauges[:, 0]) * sin((gauges[:, 1] - lam) / 2) ** 2
+        apart  = self.separation(
+            Position(
+                latitude[inside][:, None],
+                self.centered(longitude)[inside][:, None]
+            ),
+            Position(*array(self.gauges).T)
         )
 
-        near[inside] = (2 * self.RADIUS * arcsin(sqrt(angle))).min(
-            axis = 1
-        ) <= self.meters
+        near[inside] = (self.RADIUS * apart).min(axis=1) <= self.meters
 
         return near
+
+    @staticmethod
+    def separation(first: Position, second: Position) -> ndarray | Expr:
+        """
+        Measures the angle between each position in `first` and the one
+        in `second`, through the haversine formula, which reads the angle
+        between two positions from the haversines of their differences in
+        latitude and longitude.
+
+        A `Position` may hold arrays or polars columns, since numpy's
+        functions return a polars expression when handed one.
+
+        Returns:
+            The angle in radians, which the sphere's radius turns into a
+            distance in meters.
+        """
+        (phi, lam), (psi, mu) = map(radians, first), map(radians, second)
+        haversine             = (
+            sin((psi - phi) / 2) ** 2 + cos(phi) * cos(psi) * sin((mu - lam) / 2) ** 2
+        )
+
+        return 2 * arcsin(sqrt(haversine))
 
 
 class Subset(Request):
@@ -552,6 +599,30 @@ class Subset(Request):
 
         return part
 
+    @staticmethod
+    def decoded(names: Iterable[str], path: Path) -> Dataset:
+        """
+        Reads the variables `names` lists out of one part a fetch kept,
+        beside the part's own global attributes, through `h5netcdf`, and
+        decodes each one through `xarray.decode_cf` as the product describes
+        it, so a fill value reads as missing and a packed integer as the
+        value it stands for.
+        """
+        with File(path, "r") as part:
+            stored = Dataset(
+                {
+                    name: (
+                        part.variables[name].dimensions,
+                        part.variables[name][...],
+                        dict(part.variables[name].attrs)
+                    )
+                    for name in names
+                },
+                attrs = dict(part.attrs)
+            )
+
+        return decode_cf(stored)
+
     def fetched(
         self,
         cores    : Executor,
@@ -617,6 +688,26 @@ class Subset(Request):
                 future.cancel()
 
             rmtree(scratch, ignore_errors=True)
+
+    def gathered(
+        self,
+        cores  : Executor,
+        read   : Callable[[Path], DataFrame],
+        schema : type[PartSchema]
+    ) -> DataFrame:
+        """
+        Reads every part the directory holds through `read`, reading the
+        parts on `cores` at once, into one table checked against `schema`.
+
+        Returns:
+            The table, holding no row where the directory holds no part.
+        """
+        return schema.validate(
+            concat(
+                [schema.empty(), *cores.map(read, self.passes, chunksize=16)],
+                how = "vertical_relaxed"
+            )
+        )
 
     def keep(self, granule: Granule, part: Path) -> Path:
         """
@@ -690,21 +781,7 @@ class Subset(Request):
             from the file's own global attributes.
         """
         names = [*SampleSchema.held(Held.COORDINATE), *SampleSchema.held(Held.VARIABLE)]
-
-        with File(path, "r") as part:
-            stored = Dataset(
-                {
-                    name: (
-                        part.variables[name].dimensions,
-                        part.variables[name][...],
-                        dict(part.variables[name].attrs)
-                    )
-                    for name in names
-                },
-                attrs = dict(part.attrs)
-            )
-
-        decoded = decode_cf(stored)
+        decoded = self.decoded(names, path)
         stacked = decoded.stack(create_index=False, sample=("num_lines", "num_pixels"))
         samples = DataFrame(
             {name: stacked[name].values for name in names},
@@ -715,10 +792,6 @@ class Subset(Request):
             for name in names
             if "flag_values" in decoded[name].attrs
         }
-        attributes = [
-            lit(decoded.attrs[name]).alias(name)
-            for name in SampleSchema.held(Held.ATTRIBUTE)
-        ]
 
         within = self.reach.near(
             samples["latitude"].to_numpy(),
@@ -726,7 +799,7 @@ class Subset(Request):
         )
 
         return samples.filter(Series(within), col("time").is_not_null()).with_columns(
-            *attributes,
+            *SampleSchema.stamped(decoded.attrs),
             *(
                 Quality.banded(flag).alias(band)
                 for band, flag in SampleSchema.bands().items()
@@ -739,9 +812,48 @@ class Subset(Request):
                 )
                 for name, attrs in flags.items()
             ),
-            longitude = (col("longitude") + 180) % 360 - 180,
+            longitude = Reach.centered(col("longitude")),
             time      = col("time").dt.replace_time_zone("UTC")
         ).select(SampleSchema.columns())
+
+    def track(self, path: Path) -> DataFrame:
+        """
+        Reads the nadir track out of one part the fetch kept, one row per
+        line, naming where the point beneath the satellite sat, which way it
+        flew, and when the line was measured.
+
+        A line carrying no instant is left out, and longitude is read from 0
+        to 360 degrees as -180 to 180.
+
+        Args:
+            path: A part `cut` wrote.
+
+        Returns:
+            The lines in the columns `TrackSchema` declares, beside the pass's
+            cycle and pass, each read from the file's own global attributes.
+        """
+        names   = TrackSchema.held(Held.VARIABLE)
+        decoded = self.decoded(names, path)
+
+        return DataFrame(
+            {name: decoded[name].values for name in names},
+            nan_to_null = True
+        ).filter(col("time").is_not_null()).with_columns(
+            *TrackSchema.stamped(decoded.attrs),
+            longitude_nadir = Reach.centered(col("longitude_nadir")),
+            time            = col("time").dt.replace_time_zone("UTC")
+        ).select(TrackSchema.columns())
+
+    def tracks(self, cores: Executor) -> TrackFrame:
+        """
+        Reads the nadir track of every part the directory holds into one
+        table, reading the parts on `cores` at once.
+
+        Returns:
+            One row per line of every pass, checked against `TrackSchema`,
+            and a table holding no line where the directory holds no part.
+        """
+        return self.gathered(cores, self.track, TrackSchema)
 
     def whole(self, granule: Granule, scratch: Path) -> Path:
         """
@@ -771,9 +883,7 @@ class Subset(Request):
             One row per sample within reach of a gauge across every pass,
             checked against `SampleSchema`.
         """
-        samples = SampleSchema.validate(
-            concat(cores.map(self.read, self.passes, chunksize=16))
-        )
+        samples = self.gathered(cores, self.read, SampleSchema)
         samples.write_parquet(self.table)
 
         return samples

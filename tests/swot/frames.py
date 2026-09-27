@@ -1,11 +1,14 @@
 """
-Pins what the samples table declares about its own columns, meaning where a
-granule holds each one and which flag each quality band is read from.
+Pins what the SWOT tables declare about their own columns, meaning where a
+granule holds each one, which flag each quality band is read from, and the
+half swath each cross-track distance falls in.
 """
 
-from pytest import mark
+from pandera.polars import DataFrameModel
+from polars         import DataFrame
+from pytest         import mark
 
-from tidemark.swot.frames import Held, SampleSchema
+from tidemark.swot.frames import CrossingSchema, Half, Held, PartSchema, SampleSchema, ScheduleSchema, TrackSchema
 
 
 @mark.parametrize(("band", "flag"), SampleSchema.bands().items())
@@ -21,35 +24,87 @@ def test_each_band_reads_a_quality_flag_the_table_keeps_as_its_integer(
     assert band == flag.replace("_qual", "_quality")
 
 
+@mark.parametrize(
+    ("cycle_number", "nominal"),
+    [(1, True), (399, True), (400, False), (578, False)]
+)
+def test_a_crossing_from_cycle_400_on_falls_outside_the_21_day_orbit(
+    cycle_number : int,
+    nominal      : bool
+):
+    """
+    Asserts that a crossing counts toward the 21-day orbit up to cycle 399
+    and no further, since cycles 400 to 578 belong to the 1-day orbit SWOT
+    flew first.
+    """
+    assert DataFrame({"cycle_number": [cycle_number]}).select(
+        CrossingSchema.nominal()
+    ).item() == nominal
+
+
+@mark.parametrize(
+    ("distance", "half"),
+    [
+        (-60_000.0, Half.LEFT),
+        (-35_000.0, Half.LEFT),
+        (-10_000.0, Half.LEFT),
+        (-9_999.0, None),
+        (0.0, None),
+        (9_999.0, None),
+        (10_000.0, Half.RIGHT),
+        (35_000.0, Half.RIGHT),
+        (60_000.0, Half.RIGHT),
+        (60_001.0, None)
+    ]
+)
+def test_a_distance_falls_in_the_half_swath_from_10_to_60_km_on_its_side(
+    distance : float,
+    half     : Half | None
+):
+    """
+    Asserts that a cross-track distance from 10 to 60 km falls in the half
+    swath on its side of the nadir track, both edges included, and one
+    nearer the track or further from it falls in none.
+    """
+    assert DataFrame({"x": [distance]}).select(Half.of("x")).item() == half
+
+
+@mark.parametrize("schema", [SampleSchema, TrackSchema])
 @mark.parametrize("kind", list(Held))
-def test_the_columns_of_each_kind_come_back_sorted(kind: Held):
+def test_the_columns_of_each_kind_come_back_sorted(
+    kind   : Held,
+    schema : type[PartSchema]
+):
     """
     Asserts that each kind's columns come back in sorted order, so a read
     selects the variables of a part in the same order on every run.
     """
-    held = SampleSchema.held(kind)
+    held = schema.held(kind)
 
     assert held == sorted(held)
 
 
-def test_every_column_carries_a_description():
+@mark.parametrize("schema", [CrossingSchema, SampleSchema, ScheduleSchema, TrackSchema])
+def test_every_column_carries_a_description(schema: type[DataFrameModel]):
     """
-    Asserts that no column leaves its description empty, since the table is
+    Asserts that no column leaves its description empty, since each table is
     read through them.
     """
-    assert all(
-        column.description for column in SampleSchema.to_schema().columns.values()
-    )
+    assert all(column.description for column in schema.to_schema().columns.values())
 
 
-def test_every_column_names_where_a_granule_holds_it():
+@mark.parametrize(
+    ("schema", "bands"),
+    [(SampleSchema, SampleSchema.bands()), (TrackSchema, {})]
+)
+def test_every_column_names_where_a_granule_holds_it(
+    bands  : dict[str, str],
+    schema : type[PartSchema]
+):
     """
     Asserts that each column is read from a variable, a coordinate, or an
     attribute, or holds the band of a flag, and never more than one.
     """
-    sources = [
-        *(name for kind in Held for name in SampleSchema.held(kind)),
-        *SampleSchema.bands()
-    ]
+    sources = [*(name for kind in Held for name in schema.held(kind)), *bands]
 
-    assert sorted(sources) == sorted(SampleSchema.columns())
+    assert sorted(sources) == sorted(schema.columns())

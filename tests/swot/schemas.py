@@ -10,9 +10,10 @@ from collections.abc    import Callable, Iterator
 from common.granules    import Archive, BAR_HARBOR, Search, around, listed, result, whole
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from datetime           import UTC, datetime
+from math               import pi
 from numpy              import array, cos, datetime64, degrees, nan, radians
 from pathlib            import Path
-from polars             import DataFrame, col, read_parquet
+from polars             import DataFrame, col, lit, read_parquet, select
 from polars.exceptions  import InvalidOperationError
 from polars.testing     import assert_frame_equal
 from pydantic           import ValidationError
@@ -23,8 +24,8 @@ from xarray.testing     import assert_identical
 from tidemark.gauges.catalog  import Catalog
 from tidemark.pipeline.config import PipelineConfig, Quality
 from tidemark.storage.cache   import Store
-from tidemark.swot.frames     import SampleSchema
-from tidemark.swot.schemas    import Granule, Listing, Reach, Subset, Tally
+from tidemark.swot.frames     import SampleSchema, TrackSchema
+from tidemark.swot.schemas    import Granule, Listing, Position, Reach, Subset, Tally
 
 
 class Held(Executor):
@@ -71,6 +72,22 @@ def cores() -> Iterator[ThreadPoolExecutor]:
     """
     with ThreadPoolExecutor(2) as pool:
         yield pool
+
+
+@fixture
+def emptied(archive: Archive, granules: list[Granule], subset: Subset) -> Path:
+    """
+    Writes the part a fetch keeps of the first pass with its second line's
+    instant filled with nothing, as the product fills a line carrying no
+    measurement.
+    """
+    with open_dataset(landed(granules[0], subset), engine="h5netcdf") as kept:
+        emptied = kept.load()
+
+    emptied["time"].values[1] = datetime64("NaT", "ns")
+    emptied.to_netcdf(subset.directory / "emptied.nc", engine="h5netcdf")
+
+    return subset.directory / "emptied.nc"
 
 
 @fixture
@@ -132,6 +149,44 @@ def search(monkeypatch: MonkeyPatch) -> Search:
     monkeypatch.setattr("tidemark.swot.schemas.search_data", stand_in)
 
     return stand_in
+
+
+@mark.parametrize(
+    ("second", "bearing"),
+    [((45.0, -68.0), 0.0), ((44.0, -67.0), 1.5647), ((43.0, -68.0), pi)]
+)
+def test_a_bearing_turns_clockwise_from_true_north(
+    bearing : float,
+    second  : tuple[float, float]
+):
+    """
+    Asserts that a position due north of another bears 0 from it, one on the
+    same parallel to the east a little under a quarter turn, since the great
+    circle toward it leaves heading slightly north of east, and one due
+    south half a turn.
+    """
+    assert Reach.bearing(Position(44.0, -68.0), Position(*second)) == approx(
+        bearing,
+        abs = 1e-4
+    )
+
+
+def test_a_degree_of_latitude_spans_the_radius_times_pi_over_180():
+    """
+    Asserts that the angle between two positions one degree of latitude
+    apart on a meridian is one degree, whether the positions are arrays or
+    polars columns, so a reach and a crossing measure distance alike.
+    """
+    first  = Position(array([44.0]), array([-68.0]))
+    second = Position(array([45.0]), array([-68.0]))
+
+    assert Reach.separation(first, second).tolist() == approx([pi / 180])
+    assert select(
+        Reach.separation(
+            Position(lit(44.0), lit(-68.0)),
+            Position(lit(45.0), lit(-68.0))
+        )
+    ).item() == approx(pi / 180)
 
 
 def test_a_fetch_fills_a_directory_per_collection_and_file(data: Store):
@@ -297,25 +352,27 @@ def test_a_granule_reads_its_pass_out_of_the_listing():
     assert granule.end > granule.start
 
 
+def test_a_line_carrying_no_instant_is_left_out_of_the_track(
+    emptied : Path,
+    subset  : Subset
+):
+    """
+    Asserts that a line whose instant the product filled with nothing is
+    left out of a part's track, while the other line keeps its row.
+    """
+    assert subset.track(emptied)["latitude_nadir"].to_list() == approx([44.4])
+
+
 def test_a_line_the_product_filled_with_nothing_is_left_out(
-    archive  : Archive,
-    granules : list[Granule],
-    subset   : Subset
+    emptied : Path,
+    subset  : Subset
 ):
     """
     Asserts that the samples on a line within reach whose instant the
     product filled with nothing are left out of the table, since such a line
     carries no measurement, while the other line keeps its samples.
     """
-    with open_dataset(landed(granules[0], subset), engine="h5netcdf") as kept:
-        emptied = kept.load()
-
-    emptied["time"].values[1] = datetime64("NaT", "ns")
-    emptied.to_netcdf(subset.directory / "emptied.nc", engine="h5netcdf")
-
-    assert subset.read(subset.directory / "emptied.nc")["ssh_karin"].to_list() == [
-        5.0, 6.0, 7.0
-    ]
+    assert subset.read(emptied)["ssh_karin"].to_list() == [5.0, 6.0, 7.0]
 
 
 def test_a_part_names_each_flag_and_bands_each_quality(samples: DataFrame):
@@ -358,6 +415,32 @@ def test_a_part_names_its_pass_and_ellipsoid_on_every_row(
     assert samples["ellipsoid_semi_major_axis"].unique().to_list() == [6378137.0]
     assert samples["time"].dtype.time_zone == "UTC"
     assert samples["time"].dt.second().to_list() == [1] * 3 + [2] * 3
+
+
+def test_a_part_reads_its_nadir_track_one_row_per_line(
+    archive  : Archive,
+    granules : list[Granule],
+    subset   : Subset
+):
+    """
+    Asserts that the track of a part holds one row for each line the part
+    kept, naming its pass, where the point beneath the satellite sat, and
+    which way it flew, with the longitude read from -180 to 180 degrees and
+    the instant in UTC.
+    """
+    track = subset.track(landed(granules[0], subset))
+
+    assert track.columns == TrackSchema.columns()
+    assert (
+        track.select("cycle_number", "pass_number")
+             .unique()
+             .rows()
+    ) == [(29, 214)]
+    assert track["latitude_nadir"].to_list() == approx([44.4, 44.5])
+    assert track["longitude_nadir"].to_list() == approx([-68.5, -68.5])
+    assert track["velocity_heading"].to_list() == approx([17.0, 17.0])
+    assert track["time"].dtype.time_zone == "UTC"
+    assert track["time"].dt.second().to_list() == [1, 2]
 
 
 def test_a_part_reads_only_the_samples_within_reach(samples: DataFrame):
@@ -704,3 +787,38 @@ def test_the_samples_table_holds_every_pass_the_directory_holds(
     assert written.height == 12
     assert written.filter(col("ssh_karin_2_quality") == Quality.BAD).height == 2
     assert_frame_equal(read_parquet(subset.table), written)
+
+
+def test_the_tracks_hold_every_part_the_directory_holds(
+    archive  : Archive,
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset
+):
+    """
+    Asserts that the tracks table holds the lines of every part in the
+    fetch's directory, in the columns `TrackSchema` declares.
+    """
+    for granule in granules[:2]:
+        landed(granule, subset)
+
+    tracks = subset.tracks(cores)
+
+    assert tracks.columns == TrackSchema.columns()
+    assert tracks.height == 4
+    assert sorted(tracks["pass_number"].unique().to_list()) == [214, 242]
+
+
+def test_the_tracks_of_a_directory_holding_no_part_hold_no_line(
+    cores  : ThreadPoolExecutor,
+    subset : Subset
+):
+    """
+    Asserts that a directory holding no part yields a tracks table with no
+    row in the columns and types `TrackSchema` declares, rather than failing
+    on nothing to join.
+    """
+    tracks = subset.tracks(cores)
+
+    assert tracks.is_empty()
+    assert tracks.schema == TrackSchema.empty().schema
