@@ -274,10 +274,13 @@ class Catalog(BaseModel, extra="forbid"):
         whose series the NERACOOS ERDDAP publishes where it names none.
 
         Returns:
-            One series per gauge, in the order the names were given or in
-            the table's own order.
+            One series per gauge, however often `stations` names it, in the
+            order the names were first given or in the table's own order.
         """
-        return [Series(station=station) for station in stations or self.erddap[KEY]]
+        return [
+            Series(station=station)
+            for station in dict.fromkeys(stations) or self.erddap[KEY]
+        ]
 
     @classmethod
     def shipped(cls) -> Self:

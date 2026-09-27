@@ -10,10 +10,11 @@ from collections.abc        import Callable
 from common.cli             import invoke
 from common.granules        import Archive, listed
 from concurrent.futures     import ThreadPoolExecutor
-from datetime               import date
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from importlib              import import_module
-from pytest                 import CaptureFixture, MonkeyPatch, fixture
+from pyarrow                import ArrowInvalid
+from pytest                 import CaptureFixture, MonkeyPatch, fixture, mark
+from requests               import HTTPError
 from threading              import Barrier
 from types import SimpleNamespace
 
@@ -23,7 +24,7 @@ from tidemark.gauges.series  import Series
 from tidemark.storage.cache  import Store
 from tidemark.swot.schemas   import Granule, Listing
 
-type Asked = tuple[str, bool, date | None]
+type Asked = tuple[str, bool]
 
 
 @fixture
@@ -53,17 +54,17 @@ def fetching(monkeypatch: MonkeyPatch) -> list[Asked]:
     reaching the ERDDAP.
 
     Returns:
-        The station, the refresh, and the start each fetch was given, in the
-        order the fetches ran.
+        The station and the refresh each fetch was given, in the order the
+        fetches ran.
     """
     asked: list[Asked] = []
 
-    def fetch(series: Series, *, refresh: bool, start: date | None) -> str:
+    def fetch(series: Series, *, refresh: bool) -> str:
         """
         Records what `series` was fetched with and returns the line a fetch
         of it prints.
         """
-        asked.append((series.station, refresh, start))
+        asked.append((series.station, refresh))
         return f"Fetched {series.station}"
 
     monkeypatch.setattr(Series, "fetch", fetch)
@@ -134,18 +135,18 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_line_in_turn(
     fetching : list[Asked]
 ):
     """
-    Asserts that each gauge named on the command line is fetched with the
-    refresh and the start day the flags give, and that the line each fetch
-    returns is printed in the order the gauges were named.
+    Asserts that each gauge named on the command line is fetched once,
+    however often it is named, with the refresh the flag gives, and that the
+    line each fetch returns is printed in the order the gauges were first
+    named.
     """
     result = invoke(
         "fetch",
         "gauges",
         "USGS_tide_Saco_ME",
         "Hohonu_tide_Bath_ME",
-        "--refresh",
-        "--start",
-        "2025-06-01"
+        "USGS_tide_Saco_ME",
+        "--refresh"
     )
 
     assert result.code == 0
@@ -153,8 +154,8 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_line_in_turn(
         "Fetched USGS_tide_Saco_ME", "Fetched Hohonu_tide_Bath_ME"
     ]
     assert sorted(fetching) == [
-        ("Hohonu_tide_Bath_ME", True, date(2025, 6, 1)),
-        ("USGS_tide_Saco_ME", True, date(2025, 6, 1))
+        ("Hohonu_tide_Bath_ME", True),
+        ("USGS_tide_Saco_ME", True)
     ]
 
 
@@ -193,6 +194,41 @@ def test_fetch_fetches_two_gauges_at_a_time(monkeypatch: MonkeyPatch):
     assert sizes == [2]
 
 
+@mark.parametrize(
+    "failure",
+    [
+        ArrowInvalid("Parquet magic bytes not found in footer"),
+        HTTPError("502 Server Error: Bad Gateway")
+    ],
+    ids = ["not parquet", "refused"]
+)
+def test_fetch_names_a_gauge_that_failed_and_fetches_every_other(
+    capsys      : CaptureFixture,
+    failure     : Exception,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a gauge whose fetch the server refused, or answered with
+    a file that is not Parquet, is named on a line of its own while every
+    gauge after it is still fetched and printed, and that the command then
+    exits 1.
+    """
+    def fetch(series: Series, *, refresh: bool) -> str:
+        """
+        Fails the Saco gauge and fetches any other.
+        """
+        if series.station == "USGS_tide_Saco_ME":
+            raise failure
+        return f"Fetched {series.station}"
+
+    monkeypatch.setattr(Series, "fetch", fetch)
+    result = invoke("fetch", "gauges", "USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME")
+
+    assert result.code == 1
+    assert result.reported == f"USGS_tide_Saco_ME failed to fetch: {failure}"
+    assert capsys.readouterr().out.splitlines() == ["Fetched Hohonu_tide_Bath_ME"]
+
+
 def test_fetch_refuses_a_gauge_the_erddap_publishes_no_series_for(
     capsys   : CaptureFixture,
     fetching : list[Asked]
@@ -222,7 +258,7 @@ def test_fetch_without_a_name_fetches_every_gauge_the_erddap_publishes_whole(
     invoke("fetch", "gauges")
 
     assert sorted(fetching) == [
-        (station, False, None) for station in sorted(Catalog.shipped().erddap[KEY])
+        (station, False) for station in sorted(Catalog.shipped().erddap[KEY])
     ]
 
 

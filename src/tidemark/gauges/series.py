@@ -7,14 +7,18 @@ the `data:gauges` task runs, fetches what each gauge's record lacks, and
 """
 
 from collections.abc import Sequence
-from datetime        import UTC, date, datetime, time, timedelta
+from contextlib      import suppress
+from datetime        import UTC, datetime, timedelta
+from functools       import cached_property
+from itertools       import takewhile
 from operator        import attrgetter
 from pathlib         import Path
-from polars          import DataFrame, Datetime, LazyFrame, any_horizontal, col, concat, len as len_, lit, read_parquet
+from polars          import DataFrame, Datetime, Expr, LazyFrame, any_horizontal, col, concat, lit, read_parquet
 from polars          import scan_parquet
-from pydantic        import AwareDatetime, BaseModel
+from pyarrow.parquet import read_metadata
+from pydantic        import AwareDatetime, BaseModel, model_validator
 from requests        import HTTPError
-from typing          import Self
+from typing          import ClassVar, Self
 
 from tidemark.gauges.frames   import KEY, SeriesFrame, SeriesSchema
 from tidemark.gauges.schemas  import ErddapRecord, ErddapVariables
@@ -90,6 +94,66 @@ class ErddapRequest(Request):
         )
 
 
+class Extent(BaseModel, extra="forbid", frozen=True):
+    """
+    How many readings one or more saved files hold and the instants of
+    the first and the newest, read from the footer each Parquet file ends
+    on, which records the count of rows and, for each group of rows, the
+    smallest and the largest value of every column, so no reading is read.
+    """
+
+    first : AwareDatetime | None
+    last  : AwareDatetime | None
+    rows  : int
+
+    @property
+    def holding(self) -> str:
+        """
+        Names the days the files hold readings over.
+
+        Returns:
+            The days of the first and the newest reading, or `none` where the
+            files hold no reading.
+        """
+        return (
+            "none" if self.first is None else
+            f"readings from {self.first:%Y-%m-%d} to {self.last:%Y-%m-%d}"
+        )
+
+    @classmethod
+    def read(cls, *paths: Path) -> Self:
+        """
+        Reads the footer of each of `paths`, where a group of rows whose
+        footer records no smallest or largest `time` adds its rows but no
+        instant.
+
+        Returns:
+            The extent of every reading the files hold together, with no
+            first or newest instant where they hold none.
+
+        Raises:
+            ArrowInvalid: When a file is not Parquet, such as an answer the
+                          server cut short.
+        """
+        footers = list(map(read_metadata, paths))
+        times   = [
+            footer.row_group(group).column(footer.schema.names.index("time"))
+            for footer in footers
+            for group in range(footer.num_row_groups)
+        ]
+        bounds = [
+            column.statistics
+            for column in times
+            if column.is_stats_set and column.statistics.has_min_max
+        ]
+
+        return cls(
+            first = min((bound.min for bound in bounds), default=None),
+            last  = max((bound.max for bound in bounds), default=None),
+            rows  = sum(footer.num_rows for footer in footers)
+        )
+
+
 class Range(BaseModel, extra="forbid", frozen=True):
     """
     The instants one query of a gauge's record covers, from its first
@@ -97,8 +161,18 @@ class Range(BaseModel, extra="forbid", frozen=True):
     ERDDAP's answer is saved in.
     """
 
+    # The basic format of ISO 8601, in UTC to the second.
+    stamp: ClassVar[str] = "%Y%m%dT%H%M%SZ"
+
     end   : AwareDatetime
     start : AwareDatetime
+
+    @property
+    def long(self) -> bool:
+        """
+        Reads whether the range spans 30 days or more.
+        """
+        return self.end - self.start >= timedelta(days=30)
 
     @property
     def name(self) -> str:
@@ -111,19 +185,40 @@ class Range(BaseModel, extra="forbid", frozen=True):
             The name of the file the answer is saved in, such as
             `20260826T103000Z--20260927T134500Z.parquet`.
         """
-        return f"{self.start:%Y%m%dT%H%M%SZ}--{self.end:%Y%m%dT%H%M%SZ}.parquet"
+        return f"{self.start:{self.stamp}}--{self.end:{self.stamp}}.parquet"
+
+    @property
+    def within(self) -> Expr:
+        """
+        Tests whether the time of each reading falls inside the range.
+        """
+        return col("time").is_between(self.start, self.end, closed="left")
+
+    def covers(self, other: Range) -> bool:
+        """
+        Reads whether this range covers every instant `other` covers.
+        """
+        return self.start <= other.start and other.end <= self.end
 
     @classmethod
-    def from_path(cls, path: Path) -> Self:
+    def from_path(cls, path: Path) -> Self | None:
         """
         Reads the range a saved answer's file name records.
 
         Returns:
-            The range the name joins.
+            The range the name joins, or `None` where the name is not one a
+            fetch writes, such as the copy of a file macOS writes under a
+            name opening on `._`, a duplicate named with a trailing number,
+            or a name whose end falls at or before its start.
         """
-        start, end = map(datetime.fromisoformat, path.stem.split("--"))
-
-        return cls(end=end, start=start)
+        try:
+            start, end = (
+                datetime.strptime(instant, cls.stamp).replace(tzinfo=UTC)
+                for instant in path.stem.split("--")
+            )
+            return cls(end=end, start=start)
+        except ValueError:
+            return None
 
     def overlaps(self, other: Range) -> bool:
         """
@@ -131,17 +226,16 @@ class Range(BaseModel, extra="forbid", frozen=True):
         """
         return self.start < other.end and other.start < self.end
 
-    def superseded(self, asked: Sequence[Range]) -> bool:
+    @model_validator(mode="after")
+    def the_range_ends_after_it_starts(self) -> Self:
         """
-        Reads whether another of `asked` covers every instant this range
-        covers, which leaves out a range equal to this one, since a fetch
-        landing in the same second as the one before it saves its newest
-        range under the name that range already takes.
+        Raises where the range ends at or before the instant it starts,
+        since such a range covers no instant.
         """
-        return any(
-            covered != self and covered.start <= self.start and self.end <= covered.end
-            for covered in asked
-        )
+        if self.end <= self.start:
+            raise ValueError("a range ends after the instant it starts")
+
+        return self
 
     @classmethod
     def whole(cls, end: datetime) -> Self:
@@ -169,7 +263,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
 
     station: Identifier
 
-    @property
+    @cached_property
     def directory(self) -> Path:
         """
         Places the gauge's ranges under `data/gauges/`, in a directory named
@@ -178,41 +272,17 @@ class Series(BaseModel, extra="forbid", frozen=True):
         Returns:
             That directory, whether or not a fetch has created it yet.
         """
-        return Store().directory(Source.GAUGES) / self.station
+        return self.store.directory(Source.GAUGES) / self.station
 
     @property
-    def extent(self) -> tuple[datetime | None, datetime | None]:
+    def extent(self) -> Extent:
         """
-        Finds the first and the newest reading the gauge's ranges hold.
-
-        Returns:
-            Both instants, or `None` for both where the ranges hold no
-            reading.
+        Reads how many readings the gauge's ranges hold and the instants of
+        the first and the newest.
         """
-        return (
-            self.scanned(self.ranges)
-                .select(first=col("time").min(), last=col("time").max())
-                .collect()
-                .row(0)
-        )
+        return Extent.read(*(self.directory / covered.name for covered in self.ranges))
 
-    @property
-    def holding(self) -> str:
-        """
-        Names the days the gauge's ranges hold readings over.
-
-        Returns:
-            The days of the first and the newest reading, or `none` where the
-            ranges hold no reading.
-        """
-        first, last = self.extent
-
-        return (
-            "none" if first is None else
-            f"readings from {first:%Y-%m-%d} to {last:%Y-%m-%d}"
-        )
-
-    @property
+    @cached_property
     def provided(self) -> Path:
         """
         Locates the file the stakeholder may provide for this gauge, which
@@ -222,96 +292,149 @@ class Series(BaseModel, extra="forbid", frozen=True):
             `data/provided/gauges/<station>.parquet`, whether or not the
             stakeholder has provided it.
         """
-        return Store().provided / Source.GAUGES / f"{self.station}.parquet"
+        return self.store.provided / Source.GAUGES / f"{self.station}.parquet"
 
     @property
     def ranges(self) -> list[Range]:
         """
         Reads which ranges of its record the gauge holds from the names
-        of the files in its directory, leaving out any file an interrupted
-        fetch left under a temporary name.
+        of the files in its directory, leaving out every file whose name a
+        fetch does not write, including one an interrupted fetch left under
+        a temporary name.
 
         Returns:
             Those ranges in the order of the instants they end on, which is
-            the order they were fetched in wherever two of them overlap.
+            the order they were fetched in, and then of those they start on.
         """
         return sorted(
-            map(Range.from_path, self.directory.glob("*.parquet")),
-            key = attrgetter("end")
+            (
+                covered
+                for path in self.directory.glob("*.parquet")
+                if (covered := Range.from_path(path)) is not None
+            ),
+            key = attrgetter("end", "start")
         )
 
-    def fetch(self, *, refresh: bool = False, start: date | None = None) -> str:
+    @cached_property
+    def store(self) -> Store:
         """
-        Fetches what the gauge's record lacks from the NERACOOS ERDDAP
-        into its directory, asking for each range through the request
-        `ErddapRequest.from_dataset` builds, and saves each answer as its
-        own file.
+        Resolves the repository's `data/` directory once for this series,
+        which every path the series reads or writes sits under.
+        """
+        return Store()
 
-        A fetch of a gauge holding no range, or of any gauge under
-        `refresh`, asks for the whole record from `start` to now. Any other
-        fetch asks for:
+    @property
+    def supplied(self) -> DataFrame:
+        """
+        Reads every reading a provided file carries.
 
-        - Its newest range again, from that range's first instant to now,
-          while the newest reading the gauge holds falls less than 30 days
-          after that instant
-        - A new newest range once that reading falls 30 days or more after
-          it, from three hours before that reading to now, since a reading
-          can reach the ERDDAP more than an hour after it is taken
-        - An earlier range, from `start` to the first instant its ranges
-          cover, only where `start` falls before that instant
+        Each time is read as UTC, so a time the file writes with no zone
+        counts as UTC and a time in another zone is converted. An empty
+        series forms no stretch in `frame`, so it replaces nothing.
 
-        A range whose every instant a range fetched here covers is removed
-        once the new answer is saved, which bounds how many files a gauge
-        keeps. A dataset publishing other columns than its `manifest.json`
-        records empties the directory first, so the whole record is fetched
-        again. Each file is written under a temporary name and then renamed,
-        so an interrupted fetch never leaves a partial file under a name a
-        later fetch reads as a range the gauge holds, and the next fetch of
-        the gauge removes the partial file.
+        Returns:
+            Those readings, or an empty series where the stakeholder has
+            provided no file for this gauge.
+        """
+        if not self.provided.is_file():
+            return SeriesSchema.empty()
 
-        Args:
-            refresh : Whether to fetch the record again from `start`, or
-                      from the gauge's first reading, replacing every range
-                      that fetch covers.
-            start   : The first day to fetch, in UTC, or `None` for the
-                      gauge's first reading.
+        return read_parquet(self.provided).with_columns(
+            col("time").cast(Datetime("us", "UTC"))
+        )
+
+    def answered(self, asked: Range, request: ErddapRequest) -> str:
+        """
+        Saves the ERDDAP's answer to `asked`, which `request` asks for, as
+        a range the gauge holds, and removes each range that a range fetched
+        after it covers entirely, since `frame` reads none of its readings.
+
+        The directory is readied for `request` first, which empties it where
+        its `manifest.json` records another request. The answer is written
+        under a temporary name and renamed once its footer reads as Parquet,
+        so neither an interrupted fetch nor an answer cut short leaves a
+        file under a name a later fetch reads as a range, and the next fetch
+        removes the temporary file. An answer holding no reading is set
+        aside where the gauge holds readings, since the readings it covers
+        would otherwise read as removed.
 
         Returns:
             The line `tidemark fetch gauges` prints for this gauge, naming
-            how many readings it fetched and the days its ranges now hold.
+            how many readings the answer holds and the days the gauge's
+            ranges now hold readings over.
+
+        Raises:
+            ArrowInvalid : When the answer is not Parquet.
+            HTTPError    : When the server refuses the query, as
+                           `ErddapRequest.save` sets out.
+            RetryError   : When the server still answers a status the
+                           session retries once its last retry has run.
         """
-        request = ErddapRequest.from_dataset(self.station)
-        Store().prepare(self.directory, request)
+        self.store.prepare(self.directory, request)
 
         for stale in self.directory.glob("*.part"):
             stale.unlink()
 
-        held  = self.ranges
-        first = None if start is None else datetime.combine(start, time(tzinfo=UTC))
-        asked = self.lacking(
-            first = first,
-            held  = [] if refresh else held,
-            now   = datetime.now(UTC).replace(microsecond=0)
-        )
+        partial = self.directory / f"{asked.name}.part"
+        request.save(asked, partial)
+        answer = Extent.read(partial)
 
-        for covered in asked:
-            partial = self.directory / f"{covered.name}.part"
-            request.save(covered, partial)
-            partial.replace(self.directory / covered.name)
+        if not answer.rows and self.extent.rows:
+            partial.unlink()
+            return (
+                f"Kept the readings of {self.station} in place, since the ERDDAP "
+                f"answered with none from {asked.start:%Y-%m-%d %H:%M} UTC on, "
+                f"holding {self.extent.holding}"
+            )
 
-        for older in held:
-            if older.superseded(asked):
+        partial.replace(self.directory / asked.name)
+        ranges = self.ranges
+
+        for order, older in enumerate(ranges):
+            if any(later.covers(older) for later in ranges[order + 1:]):
                 (self.directory / older.name).unlink()
 
-        size = (
-            self.scanned(asked)
-                .select(len_())
-                .collect()
-                .item()
-        )
         return (
-            f"Fetched {size:,} {'reading' if size == 1 else 'readings'} of "
-            f"{self.station}, holding {self.holding}"
+            f"Fetched {answer.rows:,} {'reading' if answer.rows == 1 else 'readings'} "
+            f"of {self.station}, holding {self.extent.holding}"
+        )
+
+    def fetch(self, *, refresh: bool = False) -> str:
+        """
+        Fetches the range `lacking` names from the NERACOOS ERDDAP into the
+        gauge's directory, saving the answer as a file of its own.
+
+        A fetch asking for 30 days or more at once, or of a gauge whose
+        directory holds no `manifest.json`, asks for the columns the
+        dataset's information table names. Any other fetch asks for the
+        columns `manifest.json` records, and turns to the information table
+        where the server refuses them. Where the information table names
+        other columns than `manifest.json` records, the fetch empties the
+        directory first and asks for the whole record in place of the range
+        `lacking` names.
+
+        Args:
+            refresh: Whether to fetch the whole record again, replacing
+                     every range the gauge holds.
+
+        Returns:
+            The line `tidemark fetch gauges` prints for this gauge, as
+            `answered` writes it.
+        """
+        now      = datetime.now(UTC).replace(microsecond=0)
+        asked    = self.lacking(now=now, refresh=refresh)
+        recorded = ErddapRequest.recorded(self.directory)
+
+        if recorded is not None and not asked.long:
+            # A dataset that stops publishing a column refuses every query naming it.
+            with suppress(HTTPError):
+                return self.answered(asked, recorded)
+
+        request = ErddapRequest.from_dataset(self.station)
+
+        return self.answered(
+            asked if request == recorded else Range.whole(now),
+            request
         )
 
     def frame(self, span: Days) -> SeriesFrame:
@@ -319,16 +442,17 @@ class Series(BaseModel, extra="forbid", frozen=True):
         Reads the series over `span` into one frame, one row per reading,
         ordered by time.
 
-        Every range overlapping the span is read, and wherever two ranges
-        hold readings at one instant, those of the range fetched later are
-        kept, since a reading the server revised between the two fetches
-        would otherwise appear twice.
+        Each reading is kept only where no range fetched after its own
+        covers its instant, so a reading the server revised or removed
+        between two fetches reads as the later fetch answered.
 
         A provided file's readings fall into stretches, a new stretch
         starting wherever two of them sit more than an hour apart. Across
         each stretch, from its first reading to its last, the readings the
         file carries replace the ones the ERDDAP answered with, and every
-        reading outside every stretch comes from the ERDDAP.
+        reading outside every stretch comes from the ERDDAP. The stretches
+        are read from the whole file, so one reaching past either end of the
+        span replaces the ERDDAP's readings up to that end.
 
         Returns:
             The series, checked against `SeriesSchema` and carrying its
@@ -348,14 +472,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
                 f"{self.station} fetches"
             )
 
-        opening, after = span.ordered().instants
-        wanted         = Range(end=after, start=opening)
-        fetched        = (
-            self.scanned([covered for covered in ranges if covered.overlaps(wanted)])
-                .filter(col("time").is_between(opening, after, closed="left"))
-                .collect()
-        )
-        supplied = self.supplied(span)
+        supplied = self.supplied
         # An hour spans four fifteen-minute steps, the coarsest step a gauge reads at.
         stretches = (
             supplied.sort("time")
@@ -376,7 +493,14 @@ class Series(BaseModel, extra="forbid", frozen=True):
                 for first, last in stretches.select("first", "last").iter_rows()
             )
         )
-        readings = concat([supplied, fetched.remove(replaced)], how="diagonal_relaxed")
+        readings = (
+            concat(
+                [supplied.lazy(), self.scanned(ranges).remove(replaced)],
+                how = "diagonal_relaxed"
+            )
+            .filter(col("time").is_between(*span.ordered().instants, closed="left"))
+            .collect()
+        )
 
         # The ERDDAP sometimes repeats the first reading of a month, every column alike.
         return SeriesSchema.validate(
@@ -390,52 +514,45 @@ class Series(BaseModel, extra="forbid", frozen=True):
             )
         ).select(SeriesSchema.columns())
 
-    def lacking(
-        self,
-        *,
-        first : datetime | None,
-        held  : Sequence[Range],
-        now   : datetime
-    ) -> list[Range]:
+    def lacking(self, *, now: datetime, refresh: bool) -> Range:
         """
-        Decides which ranges a fetch asks for, from what the gauge holds and
-        the first instant the fetch reaches back to.
+        Decides which range a fetch asks for, from the ranges the gauge
+        holds and the newest reading they hold.
+
+        The range covers the whole record of a gauge holding no reading, or
+        of any gauge under `refresh`. For any other gauge it runs from three
+        hours before the newest reading, unless the ranges shorter than 30
+        days saved since the newest one spanning 30 days or more would span
+        30 days together or number 30, in which case it runs from the first
+        instant those ranges cover and replaces them, which bounds how many
+        files a gauge keeps however often it is fetched.
 
         Args:
-            first : The first instant to fetch, or `None` for the gauge's
-                    first reading.
-            held  : The ranges the gauge holds, in the order `ranges` gives,
-                    or none where the whole record is fetched again.
-            now   : The instant the fetch runs at, which ends the newest
-                    range it asks for.
+            now     : The instant the fetch runs at, which ends the range.
+            refresh : Whether to ask for the whole record whatever the gauge
+                      holds.
 
         Returns:
-            The whole record where the gauge holds no range, and otherwise
-            its newest range beside any earlier one, as `fetch` sets out.
+            That range, ending at `now`.
         """
-        if not held:
-            return [Range.whole(now) if first is None else Range(end=now, start=first)]
+        if refresh or (last := self.extent.last) is None:
+            return Range.whole(now)
 
-        earliest = min(covered.start for covered in held)
-        newest   = held[-1]
-        _, last  = self.extent
-        full     = last is not None and last - newest.start >= timedelta(days=30)
+        if recent := list(
+            takewhile(lambda covered: not covered.long, reversed(self.ranges))
+        ):
+            joined = Range(end=now, start=min(covered.start for covered in recent))
+
+            if joined.long or len(recent) >= 30:
+                return joined
+
         # Three hours outlasts the hour and more a reading can take to reach the ERDDAP.
-        renewed = Range(
-            end   = now,
-            start = (last - timedelta(hours=3)).replace(microsecond=0)
-                    if full else newest.start
-        )
-
-        return (
-            [Range(end=earliest, start=first), renewed]
-            if first is not None and first < earliest else [renewed]
-        )
+        return Range(end=now, start=(last - timedelta(hours=3)).replace(microsecond=0))
 
     def scanned(self, ranges: Sequence[Range]) -> LazyFrame:
         """
-        Reads the files `ranges` names as one table, keeping at each instant
-        only the readings of the range latest among them.
+        Reads the files `ranges` names as one table, keeping each reading
+        only where no range after its own in `ranges` covers its instant.
 
         An empty series leads the table, so every column the schema declares
         is present and an empty list of ranges reads as no reading at all.
@@ -446,48 +563,25 @@ class Series(BaseModel, extra="forbid", frozen=True):
         Returns:
             The readings, not yet read from disk.
         """
-        return (
-            concat(
-                [
-                    (
-                        SeriesSchema.empty()
-                                    .lazy()
-                                    .with_columns(fetched=lit(0))
-                    ),
-                    *(
-                        scan_parquet(self.directory / covered.name).with_columns(
-                            fetched = lit(order)
+        return concat(
+            [
+                SeriesSchema.empty().lazy(),
+                *(
+                    scan_parquet(self.directory / covered.name).remove(
+                        any_horizontal(
+                            lit(False),
+                            *(
+                                later.within
+                                for later in ranges[order + 1:]
+                                if later.overlaps(covered)
+                            )
                         )
-                        for order, covered in enumerate(ranges)
                     )
-                ],
-                how = "diagonal_relaxed"
-            )
-            .filter(col("fetched") == col("fetched").max().over("time"))
-            .drop("fetched", KEY)
-        )
-
-    def supplied(self, span: Days) -> DataFrame:
-        """
-        Reads the readings a provided file carries inside `span`.
-
-        Each time is read as UTC, so a time the file writes with no zone
-        counts as UTC and a time in another zone is converted. An empty
-        series forms no stretch in `frame`, so it replaces nothing.
-
-        Returns:
-            Those readings, none where the file holds no reading inside
-            the span, or an empty series where the stakeholder has
-            provided no file for this gauge.
-        """
-        if not self.provided.is_file():
-            return SeriesSchema.empty()
-
-        return (
-            read_parquet(self.provided)
-            .with_columns(col("time").cast(Datetime("us", "UTC")))
-            .filter(col("time").is_between(*span.instants, closed="left"))
-        )
+                    for order, covered in enumerate(ranges)
+                )
+            ],
+            how = "diagonal_relaxed"
+        ).drop(KEY)
 
 
 def load_series(*, span: Days, station: str) -> SeriesFrame:

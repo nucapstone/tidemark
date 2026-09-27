@@ -92,6 +92,15 @@ def test_directories_resolve_under_the_repository_data_root(
     assert Store().directory(source) == pytestconfig.rootpath / "data" / source
 
 
+def test_a_request_reads_back_the_manifest_prepare_wrote(data: Store, tmp_path: Path):
+    """
+    Asserts that the request `prepare` recorded reads back equal to itself.
+    """
+    data.prepare(tmp_path, Named(variables=["navd88_meters", "time"]))
+
+    assert Named.recorded(tmp_path) == Named(variables=["navd88_meters", "time"])
+
+
 def test_a_request_refuses_a_set_for_a_list_of_names():
     """
     Asserts that a request refuses a `set` for a field typed as a list,
@@ -167,23 +176,6 @@ def test_prepare_empties_a_directory_without_a_manifest(data: Store, tmp_path: P
     assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
 
 
-def test_prepare_keeps_files_for_a_reordered_request(data: Store, tmp_path: Path):
-    """
-    Asserts that `prepare` treats a request whose mapping holds its keys
-    in another order as the same request, keeping the files an earlier run
-    wrote.
-    """
-    temporal = {"start": "2024-01-01", "stop": "2024-02-01"}
-    data.prepare(tmp_path, Window(station="8418150", temporal=temporal))
-    (tmp_path / "pass.nc").touch()
-    data.prepare(
-        tmp_path,
-        Window(station="8418150", temporal=dict(reversed(temporal.items())))
-    )
-
-    assert (tmp_path / "pass.nc").exists()
-
-
 @mark.parametrize(
     "value",
     [
@@ -207,6 +199,23 @@ def test_prepare_refuses_a_value_json_has_no_type_for(
 
     with raises(TypeError, match="dict item 'variables'"):
         data.prepare(tmp_path, Loose(variables=value))
+
+    assert (tmp_path / "pass.nc").exists()
+
+
+def test_prepare_keeps_files_for_a_reordered_request(data: Store, tmp_path: Path):
+    """
+    Asserts that `prepare` treats a request whose mapping holds its keys
+    in another order as the same request, keeping the files an earlier run
+    wrote.
+    """
+    temporal = {"start": "2024-01-01", "stop": "2024-02-01"}
+    data.prepare(tmp_path, Window(station="8418150", temporal=temporal))
+    (tmp_path / "pass.nc").touch()
+    data.prepare(
+        tmp_path,
+        Window(station="8418150", temporal=dict(reversed(temporal.items())))
+    )
 
     assert (tmp_path / "pass.nc").exists()
 
@@ -272,15 +281,6 @@ def test_prepare_writes_the_request_as_the_manifest(data: Store, tmp_path: Path)
     }
 
 
-def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):
-    """
-    Asserts that a store names the stakeholder's directory and the record of
-    each run as the directories `clean` leaves behind.
-    """
-    assert data.provided == data.root / "provided"
-    assert data.runs     == data.root / "runs"
-
-
 @example(first={"start": "2024-01-01"}, second={"start": "2024-01-01"})
 @example(first={"start": "2024-01-01"}, second={"start": "2024-02-01"})
 @given(first=dictionaries(text(), text()), second=dictionaries(text(), text()))
@@ -300,3 +300,32 @@ def test_a_fetched_file_survives_only_a_repeated_request(
     store.prepare(directory, Window(station="8418150", temporal=second))
 
     assert (directory / "pass.nc").exists() == (first == second)
+
+
+@mark.parametrize(
+    "manifest",
+    [None, "not json", '{"variables": "navd88_meters"}'],
+    ids = ["missing", "unparsed", "another request"]
+)
+def test_a_request_reads_no_manifest_it_cannot_read(
+    manifest : str | None,
+    tmp_path : Path
+):
+    """
+    Asserts that a directory holding no `manifest.json`, or one that is not
+    JSON or records a request of another shape, reads as holding no request,
+    which `prepare` then treats as a different one.
+    """
+    if manifest is not None:
+        (tmp_path / "manifest.json").write_text(manifest, encoding="utf-8")
+
+    assert Named.recorded(tmp_path) is None
+
+
+def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):
+    """
+    Asserts that a store names the stakeholder's directory and the record of
+    each run as the directories `clean` leaves behind.
+    """
+    assert data.provided == data.root / "provided"
+    assert data.runs     == data.root / "runs"
