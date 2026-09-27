@@ -153,27 +153,6 @@ class Identity(BaseModel, extra="forbid", frozen=True):
             )
         )
 
-    def faces_table(self) -> str:
-        """
-        Renders the table of faces, each row naming the face beside the page
-        that shows it whole, what it sets, and the Fontsource package the
-        site loads it from, from the title face down to the numerals.
-        """
-        return str(
-            Table(
-                headers = ["Face", "Sets", "Site Package"],
-                rows    = [
-                    [
-                        f"[{face.family}]({face.specimen})",
-                        f"*{face.sets}*",
-                        f"[`{face.package}`](https://fontsource.org/fonts/"
-                        f"{face.package.rpartition('/')[2]})"
-                    ]
-                    for face in (self.faces.title, self.faces.text, self.faces.numerals)
-                ]
-            )
-        )
-
     def lengths(self) -> str:
         """
         Renders the lengths the title is built from as a list, each naming
@@ -210,7 +189,7 @@ class Identity(BaseModel, extra="forbid", frozen=True):
             self.prefix,
             {
                 "emblems" : self.emblems,
-                "faces"   : self.faces_table,
+                "faces"   : self.typefaces,
 
                 "hues": partial(
                     self.colors,
@@ -285,6 +264,26 @@ class Identity(BaseModel, extra="forbid", frozen=True):
                 rows    = [
                     [f"`{color}`", *pair.written(self.palette)]
                     for color, pair in pairs.items()
+                ]
+            )
+        )
+
+    def typefaces(self) -> str:
+        """
+        Renders the table of faces, each row naming the face beside the page
+        that shows it whole, what it sets, and the Fontsource package the
+        site loads it from, from the title face down to the numerals.
+        """
+        return str(
+            Table(
+                headers = ["Face", "Sets", "Site Package"],
+                rows    = [
+                    [
+                        f"[{face.family}]({face.specimen})",
+                        f"*{face.sets}*",
+                        f"[`{face.package}`]({face.listing})"
+                    ]
+                    for face in (self.faces.title, self.faces.text, self.faces.numerals)
                 ]
             )
         )

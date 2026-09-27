@@ -75,7 +75,7 @@
         {
             "key"   : "margin",
             "label" : "Margin",
-            "says"  : "The word sits inside this margin on every side of the file.",
+            "says"  : "The word sits this far inside the file's left and top edges.",
             "value" : "24.0"
         },
         {

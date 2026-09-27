@@ -14,11 +14,9 @@ from tidemark.cli               import app
 from tidemark.docs.records      import Columns, Identity, Records
 from tidemark.docs.repository   import Commands, Doctor, Labels, Tasks
 from tidemark.docs.targets      import Document, Footnotes, Layout, Region, Target
-from tidemark.figures.theme     import Faces
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import StationSchema
-from tidemark.identity.schemas  import Palette, Report
-from tidemark.identity.title    import Title
+from tidemark.identity.schemas  import Report
 from tidemark.pipeline.graph    import Graph
 from tidemark.repo.tree         import Tree
 
@@ -51,6 +49,7 @@ class Targets(RootModel[list[Target]]):
             tree: The checkout the task reference reads its listing through,
                   where the caller already holds one.
         """
+        identity = Identity()
         records  = Records.documented()
         rendered = [
             Document(
@@ -66,7 +65,7 @@ class Targets(RootModel[list[Target]]):
             Document.json(
                 name  = "faces",
                 page  = SHARED / "faces.json",
-                value = lambda: Faces().model_dump(mode="json")
+                value = lambda: identity.faces.model_dump(mode="json")
             ),
             Document.json(
                 name  = "graph",
@@ -76,7 +75,7 @@ class Targets(RootModel[list[Target]]):
             Document.json(
                 name  = "palette",
                 page  = SHARED / "palette.json",
-                value = lambda: Palette.shipped().model_dump()
+                value = lambda: identity.palette.model_dump()
             ),
             Document.json(
                 name  = "positions",
@@ -86,7 +85,7 @@ class Targets(RootModel[list[Target]]):
             Document.json(
                 name  = "title",
                 page  = SHARED / "title.json",
-                value = lambda: Title.measured().model_dump()
+                value = lambda: identity.title.model_dump()
             ),
             Region(
                 name     = "checks",
@@ -98,7 +97,7 @@ class Targets(RootModel[list[Target]]):
                 page     = Path("docs/pages/reference/commands.md"),
                 rendered = lambda: Commands(app).reference
             ),
-            *Identity().regions(),
+            *identity.regions(),
             Region(
                 name     = "labels",
                 page     = Path(".github/CONTRIBUTING.md"),

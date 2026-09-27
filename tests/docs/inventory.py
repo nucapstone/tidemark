@@ -13,7 +13,7 @@ from subprocess import check_output
 from tidemark.citations.schemas import Bibliography
 from tidemark.docs.inventory    import Targets
 from tidemark.docs.records      import Identity
-from tidemark.docs.targets      import Document, Layout, Target
+from tidemark.docs.targets      import Document, Footnotes, Layout, Target
 from tidemark.identity.schemas  import Palette
 from tidemark.pipeline.graph    import Graph
 from tidemark.pipeline.schemas  import DeclaredStep
@@ -44,6 +44,18 @@ def test_every_tracked_json_file_is_rendered_or_laid_out_once():
     assert [target.page for target in targets if isinstance(target, Layout)] == [
         page for page in map(Path, tracked) if page not in rendered
     ]
+
+
+def test_every_tracked_markdown_file_takes_its_footnotes():
+    """
+    Asserts the task reads the footnotes of every Markdown file git tracks,
+    so a page added under any directory is held to the bibliography with no
+    edit to the task.
+    """
+    tracked = check_output(["git", "ls-files", "*.md"], encoding="utf-8").splitlines()
+    notes   = [target for target in Targets.shipped() if isinstance(target, Footnotes)]
+
+    assert [note.page for note in notes] == list(map(Path, tracked))
 
 
 def test_the_graph_document_writes_the_steps_the_package_declares(

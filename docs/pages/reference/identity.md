@@ -179,7 +179,7 @@ The title sets the word *Tidemark* in Young Serif and puts the monogram, the low
 - **Entry wedge, 42.0 units.** The monogram's entry wedge and its left tail reach this far left of its stems, beneath the e.
 - **Letters move left, 18.8 units.** The letters after the monogram move this far left, the width the face's m spans beyond the monogram's stems.
 - **Face's m span, 165.2 units.** The face's own m spans its stems and the distance the letters after it move left together.
-- **Margin, 24.0 units.** The word sits inside this margin on every side of the file.
+- **Margin, 24.0 units.** The word sits this far inside the file's left and top edges.
 - **The file, 1023 × 211 units.** The file's own box holds the word and the margin around it.
 
 <!-- /tidemark-identity-title -->

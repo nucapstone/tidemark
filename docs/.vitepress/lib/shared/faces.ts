@@ -59,5 +59,6 @@ export function facesCss(faces: Readonly<Record<Kind, Face>> = FACES): string {
  */
 export function preloaded(faces: Readonly<Record<Kind, Face>> = FACES): RegExp {
   const named = Object.values(faces).filter(face => face.preloaded).map(latinOf)
-  return new RegExp(`(?:${named.join('|')})\\.[\\w-]+\\.woff2$`, 'u')
+  // An empty alternation matches every file, so a site preloading no face matches none.
+  return named.length > 0 ? new RegExp(`(?:${named.join('|')})\\.[\\w-]+\\.woff2$`, 'u') : /(?!)/u
 }

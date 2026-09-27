@@ -2,8 +2,8 @@
 Pins what the palette's record guarantees, meaning that each description
 documents its own field, that a malformed palette is refused, that every
 color is reachable by one name, and that the stylesheet both coverage
-reports take declares every role it reads and sets its text at the 4.5:1
-contrast WCAG asks of text.
+reports take declares every role it reads and sets its text at the contrast
+the palette asks of text.
 """
 
 from matplotlib.colors import to_rgb
@@ -107,6 +107,11 @@ def luminance(color: tuple[float, ...]) -> float:
             {"roles": SHIPPED["roles"] | {"quiet": {"dark": "muted", "light": "slate"}}},
             "no color is named slate",
             id = "role-of-an-unknown-color"
+        ),
+        param(
+            {"roles": SHIPPED["roles"] | {"page": {"dark": "dark", "kind": "text", "light": "ground"}}},
+            "Input should be 'ground'",
+            id = "ground-declared-as-text"
         ),
         param(
             {"hues": SHIPPED["hues"] | {"ink": {"hex": "#123456", "purpose": ""}}},
@@ -378,14 +383,29 @@ def test_the_coverage_stylesheet_declares_every_property_its_rules_read():
 def test_the_dump_carries_each_name_mix_and_meaning_the_site_reads():
     """
     Asserts the dump the site reads carries every color's name, every step's
-    expression, and every role's meaning on one line, so the site reads each
-    rather than working it out again.
+    expression and the color it mixes from, every role's kind, its color
+    under each scheme, and its meaning on one line, and the schemes in the
+    order `light-dark()` takes them, so the site reads each rather than
+    working it out again.
     """
     dumped = Palette.shipped().model_dump()
     mix    = "color-mix(in oklch, #5069ad, black 22%)"
 
     assert dumped["names"]["toronto-haze"] == "Toronto Haze"
     assert dumped["expressions"]["toronto-deep"] == mix
+    assert (
+        dumped["steps"]["toronto-deep"]["color"],
+        dumped["steps"]["toronto-deep"]["name"]
+    ) == (
+        "toronto", "deep"
+    )
+    assert [dumped["roles"]["pairs"][role]["kind"] for role in (
+        "page", "ink", "celadon-shown"
+    )] == [
+        "ground", "text", "mark"
+    ]
+    assert dumped["shades"]["dark"]["link"] == dumped["colors"]["toronto-mid"]
+    assert dumped["schemes"] == ["light", "dark"]
     assert dumped["roles"]["meanings"].keys() == Roles.model_fields.keys()
     assert dumped["roles"]["meanings"]["deep"] == (
         "The color a link takes while the pointer rests on it, and the color "
@@ -436,8 +456,8 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
     scheme: str
 ):
     """
-    Asserts that every color a coverage report sets text in reaches at least
-    the 4.5:1 contrast WCAG asks of body text, under either color scheme,
+    Asserts that every color a coverage report sets text in reaches at
+    least the contrast the palette asks of text, under either color scheme,
     against each ground it sits on:
 
     - The ink, the quiet text, the strings, and the numbers on the page, on
@@ -449,7 +469,7 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
     """
     palette = Palette.shipped()
     report  = Report.shipped()
-    shade   = palette.scheme(scheme) | {
+    shade   = palette.shades[scheme] | {
         name: pair.under(palette.shade, scheme) for name, pair in report.pairs.items()
     }
     page   = to_rgb(shade["page"])
@@ -480,7 +500,7 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
         for level in ("missed", "partial")
     } | {"ink on missed-fill": contrast(to_rgb(shade["ink"]), washes["missed-fill"])}
 
-    assert {pair: ratio for pair, ratio in readings.items() if ratio < 4.5} == {}
+    assert {pair: ratio for pair, ratio in readings.items() if ratio < palette.contrasts["text"]} == {}
 
 
 def test_the_translucent_roles_gather_every_role_laid_over_its_ground():

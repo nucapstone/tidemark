@@ -5,9 +5,10 @@ document written whole, the footnotes of a Markdown file, and the form every
 table the task writes shares.
 """
 
-from json    import loads as from_json
-from pathlib import Path
-from pytest  import fixture, mark, param, raises
+from json       import loads as from_json
+from pathlib    import Path
+from pytest     import fixture, mark, param, raises
+from subprocess import CalledProcessError
 
 from tidemark.citations.schemas import Bibliography
 from tidemark.docs.targets      import Document, Footnotes, Layout, Region, Table
@@ -78,6 +79,28 @@ def test_a_hand_written_json_file_is_laid_out_in_place(tmp_path: Path):
     assert layout.write() is True
     assert layout.page.read_text(encoding="utf-8") == '{"a": 2, "b": 1}\n'
     assert layout.drift == []
+
+
+def test_a_hand_written_json_file_removed_from_the_tree_has_not_drifted(tmp_path: Path):
+    """
+    Asserts a tracked JSON file missing from the working tree reads as no
+    drift, so the task passes over it rather than laying out nothing.
+    """
+    assert Layout(name="layout", page=tmp_path / "removed.json").drift == []
+
+
+def test_a_json_file_prose_cannot_read_is_named_in_the_error(tmp_path: Path):
+    """
+    Asserts a JSON file carrying a comment, which Prose cannot read as a
+    literal, stops the task with a note naming the file.
+    """
+    layout = Layout(name="layout", page=tmp_path / "tsconfig.json")
+    layout.page.write_text('{\n  // strict\n  "a": 1\n}\n', encoding="utf-8")
+
+    with raises(CalledProcessError) as error:
+        layout.drift
+
+    assert error.value.__notes__[0].startswith(f"in {layout.page}: ")
 
 
 @mark.parametrize(

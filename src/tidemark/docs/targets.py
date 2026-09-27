@@ -16,7 +16,8 @@ from difflib         import unified_diff
 from json            import dumps as to_json
 from pathlib         import Path
 from pydantic        import BaseModel
-from subprocess      import check_output, run
+from subprocess      import CalledProcessError, check_output, run
+from sysconfig       import get_path
 from typing          import Self
 
 from tidemark.citations.pages   import Page
@@ -214,9 +215,18 @@ class Layout(Target):
 
     def spliced(self, text: str) -> str:
         """
-        Lays out `text` afresh.
+        Lays out `text` afresh, leaving a file removed from the working tree
+        empty. Where Prose cannot read it as a literal, as it cannot a file
+        carrying comments, the error gains a note naming this file and what
+        Prose reported.
         """
-        return Document.laid(text)
+        if not text:
+            return text
+        try:
+            return Document.laid(text)
+        except CalledProcessError as error:
+            error.add_note(f"in {self.page}: {error.stderr.strip()}")
+            raise
 
     @classmethod
     def tracked(cls, rendered: Iterable[Target]) -> list[Self]:
@@ -363,7 +373,8 @@ class Document(Region):
         """
         return run(
             [
-                "prose",
+                # The Prose the environment pins, however the interpreter was started
+                Path(get_path("scripts"), "prose"),
                 "format",
                 "--stdin",
                 "--stdin-filename",

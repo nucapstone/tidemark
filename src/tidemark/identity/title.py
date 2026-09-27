@@ -63,14 +63,15 @@ class Glyph(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True
         """
         Reads one path element of the file into its outline, following its
         absolute commands, where `H` and `V` hold one coordinate each and
-        every other command holds pairs.
+        every other command holds pairs. A command other than `M`, `L`, `C`,
+        `Q`, `H`, `V`, and `Z`, or a transform other than one translation,
+        raises `ValueError`.
         """
+        transform = element.get("transform", "translate(0 0)")
         # Captures the offsets of a path's translation, as in translate(23.0 184.0)
-        moved = fullmatch(
-            r"translate\(([-\d.]+) ([-\d.]+)\)",
-            element.get("transform", "")
-        )
-        dx, dy = (float(moved[1]), float(moved[2])) if moved else (0.0, 0.0)
+        if not (moved := fullmatch(r"translate\(([-\d.]+) ([-\d.]+)\)", transform)):
+            raise ValueError(f"the transform {transform} is not one translation")
+        dx, dy = float(moved[1]), float(moved[2])
         codes  = {
             "C" : Outline.CURVE4,
             "L" : Outline.LINETO,
@@ -78,7 +79,9 @@ class Glyph(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True
             "Q" : Outline.CURVE3
         }
         verts, kinds, at, start = [], [], (0.0, 0.0), (0.0, 0.0)
-        for command, argued in findall(r"([MLCQHVZ])([^MLCQHVZ]*)", element.get("d")):
+        for command, argued in findall(r"([A-Za-z])([^A-Za-z]*)", element.get("d")):
+            if command not in "CHLMQVZ":
+                raise ValueError(f"the path command {command} is not one this reads")
             numbers = [float(number) for number in findall(r"-?[\d.]+", argued)]
             if command == "Z":
                 verts.append(start)
@@ -282,7 +285,7 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             (
                 "margin", "Margin",
                 min(self.ink.x0, self.ink.y0),
-                "The word sits inside this margin on every side of the file."
+                "The word sits this far inside the file's left and top edges."
             )
         ]
         return [

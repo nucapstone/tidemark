@@ -124,7 +124,7 @@ def test_each_axis_carries_the_ladder_of_ticks(axes: Axes, axis: str):
     ) == (1, 0.75)
     assert (major.tick1line.get_color(), major.label1.get_color()) == (
         palette.colors["cashmere"],
-        palette.scheme("dark")["quiet"]
+        palette.shades["dark"]["quiet"]
     )
 
 

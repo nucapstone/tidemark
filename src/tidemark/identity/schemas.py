@@ -12,7 +12,7 @@ from abc                 import abstractmethod
 from collections.abc     import Callable, Collection
 from importlib.resources import read_text
 from more_itertools      import duplicates_everseen
-from pydantic            import BaseModel, Field, StringConstraints, computed_field, model_validator
+from pydantic            import BaseModel, Field, SerializeAsAny, StringConstraints, computed_field, model_validator
 from re     import findall
 from typing import Annotated, Literal, Self
 
@@ -170,6 +170,28 @@ class Step(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         return f"oklch(from {mix} l calc(c * {self.chroma:g}) h)"
 
 
+class Rung(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One ramp step beside the color it mixes from and its own name, which
+    `Palette.steps` files under the step's token.
+    """
+
+    color: str
+    """
+    The hue or neutral the ramp is filed under.
+    """
+
+    name: str
+    """
+    The step's own name, as in `deep`.
+    """
+
+    step: Step
+    """
+    The step itself.
+    """
+
+
 class Mix(Role):
     """
     One color laid over whatever sits beneath it at a share of its strength
@@ -234,6 +256,45 @@ class Pair(Role):
         Writes the color the scheme names.
         """
         return color(getattr(self, scheme), scheme)
+
+
+class Ground(Pair):
+    """
+    A role holding the surface words and marks sit on, such as the page or
+    a card.
+    """
+
+    kind: Literal["ground"] = "ground"
+    """
+    The kind of role, which the dump carries so the site tells the kinds
+    apart.
+    """
+
+
+class Mark(Pair):
+    """
+    A role holding a color that reads as a line, a pin, or a fill on each
+    scheme's own ground, at the contrast `Palette.contrasts` asks of a mark.
+    """
+
+    kind: Literal["mark"] = "mark"
+    """
+    The kind of role, which the dump carries so the site tells the kinds
+    apart.
+    """
+
+
+class Text(Pair):
+    """
+    A role holding a color that reads as words on every ground, at the
+    contrast `Palette.contrasts` asks of text.
+    """
+
+    kind: Literal["text"] = "text"
+    """
+    The kind of role, which the dump carries so the site tells the kinds
+    apart.
+    """
 
 
 class Report(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -356,44 +417,44 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     read, so no surface decides a role for itself.
     """
 
-    cited: Pair
+    cited: Text
     """
     The color a study's citation mark takes while the pointer rests on it.
     """
 
-    deep: Pair
+    deep: Text
     """
     The color a link takes while the pointer rests on it, and the color of
     a link on a tinted ground.
     """
 
-    elevated: Pair
+    elevated: Ground
     """
     A surface floating above the page, such as a card or a menu.
     """
 
-    ink: Pair
+    ink: Text
     """
     Body text.
     """
 
-    link: Pair
+    link: Text
     """
     A link at rest.
     """
 
-    page: Pair
+    page: Ground
     """
     The page's own ground.
     """
 
-    quiet: Pair
+    quiet: Text
     """
     Text set back from the body, such as a caption, a comment, or a line
     number.
     """
 
-    raised: Pair
+    raised: Ground
     """
     A surface set one step off the page, such as a header band or a card's
     face.
@@ -410,21 +471,21 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     lets the water show through beneath its words and marks.
     """
 
-    shown: dict[str, Pair]
+    shown: dict[str, Mark]
     """
     The step of each color that reads as a mark on each scheme's own ground,
-    at the 3:1 contrast WCAG asks of a mark, filed under the color's name.
+    filed under the color's name.
     """
 
-    sunken: Pair
+    sunken: Ground
     """
     A surface set below the page, such as the sidebar.
     """
 
-    text: dict[str, Pair]
+    text: dict[str, Text]
     """
-    The step of each color that reads as words on each scheme's own ground,
-    at the 4.5:1 contrast WCAG asks of text, filed under the color's name.
+    The step of each color that reads as words on every ground, filed under
+    the color's name.
     """
 
     tint: Mix
@@ -481,7 +542,7 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     @computed_field
     @property
-    def pairs(self) -> dict[str, Pair]:
+    def pairs(self) -> dict[str, SerializeAsAny[Pair]]:
         """
         Gathers every role holding one color per scheme under the name its
         custom property takes, a shown or a text step under its color's
@@ -524,6 +585,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     """
     Every color the project sets, on a figure, on the site, on a label, and
     in each mark.
+    """
+
+    contrasts: dict[Literal["mark", "text"], float]
+    """
+    The least contrast WCAG asks of a mark and of text against the ground
+    beneath it, under the kind of role each applies to.
     """
 
     emblems: dict[str, Emblem]
@@ -594,18 +661,6 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return {path: emblem.hexes(self.colors) for path, emblem in self.emblems.items()}
 
-    @property
-    def steps(self) -> dict[str, tuple[str, str, Step]]:
-        """
-        Gathers every ramp step under the token `token` gives it, beside the
-        color it is filed under and its own name.
-        """
-        return {
-            self.token(color, name): (color, name, step)
-            for color, ramp in self.ramps.items()
-            for name, step in ramp.items()
-        }
-
     @computed_field
     @property
     def colors(self) -> dict[str, str]:
@@ -616,7 +671,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         TypeScript.
         """
         return {name: color.hex for name, color in self.declared.items()} | {
-            token: step.hex for token, (_, _, step) in self.steps.items()
+            token: rung.step.hex for token, rung in self.steps.items()
         }
 
     @model_validator(mode="after")
@@ -640,8 +695,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             Each step's expression under the name `colors` gives the step.
         """
         return {
-            token: step.expression(self.colors[color])
-            for token, (color, _, step) in self.steps.items()
+            token: rung.step.expression(self.colors[rung.color])
+            for token, rung in self.steps.items()
         }
 
     @computed_field
@@ -655,9 +710,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         declared = {key: color.called(key) for key, color in self.declared.items()}
         named    = declared | {
-            token: f"{declared[color]} {name}" for token, (
-                color, name, _
-            ) in self.steps.items()
+            token: f"{declared[rung.color]} {rung.name}" for token, rung in self.steps.items()
         }
         return {token: name.title() for token, name in named.items()}
 
@@ -737,18 +790,15 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         self.require(known=self.colors, names=self.roles.referenced)
         return self
 
-    def scheme(self, name: Scheme) -> dict[str, str]:
+    @computed_field
+    @property
+    def schemes(self) -> list[Scheme]:
         """
-        Resolves every role holding one color per scheme to the color it
-        takes under the scheme `name` names.
-
-        Returns:
-            Each role's hex under the name its custom property takes.
+        Lists each scheme a role holds a value for, the light one first. The
+        dump carries it, since the file sorts a dictionary's keys and only a
+        list keeps this order for the site.
         """
-        return {role: pair.under(
-            self.shade,
-            name
-        ) for role, pair in self.roles.pairs.items()}
+        return list(SCHEMES)
 
     @model_validator(mode="after")
     def series_take_declared_hues(self) -> Self:
@@ -769,6 +819,20 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             return self.colors[name]
         return self.roles.pairs[name].under(self.shade, scheme)
 
+    @computed_field
+    @property
+    def shades(self) -> dict[Scheme, dict[str, str]]:
+        """
+        Resolves every role holding one color per scheme to the hex it takes
+        under each scheme, under the name its custom property takes. The
+        dump carries it, so the site looks a role's color up rather than
+        resolving it again in TypeScript.
+        """
+        return {
+            scheme: {role: self.shade(role, scheme) for role in self.roles.pairs}
+            for scheme in SCHEMES
+        }
+
     @classmethod
     def shipped(cls) -> Self:
         """
@@ -777,7 +841,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         it, and the site's suite holds the two together.
         """
         return cls(
-            hues = {
+            contrasts = {"mark": 3, "text": 4.5},
+            hues      = {
                 "apricot": Color(
                     hex     = "#e8876f",
                     purpose = "The critical state, and the water's height above the "
@@ -942,36 +1007,51 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 }
             },
             roles = Roles(
-                cited    = Pair(dark="ground", light="toronto-night"),
-                deep     = Pair(dark="toronto-pale", light="toronto-deep"),
-                elevated = Pair(dark="dark-lift", light="ground"),
-                ink      = Pair(dark="ground", light="dark"),
-                link     = Pair(dark="toronto-mid", light="toronto"),
-                page     = Pair(dark="dark", light="ground"),
-                quiet    = Pair(dark="muted-lift", light="grid"),
-                raised   = Pair(dark="dark-lift", light="ground-lift"),
+                cited    = Text(dark="ground", light="toronto-night"),
+                deep     = Text(dark="toronto-pale", light="toronto-deep"),
+                elevated = Ground(dark="dark-lift", light="ground"),
+                ink      = Text(dark="ground", light="dark"),
+                link     = Text(dark="toronto-mid", light="toronto"),
+                page     = Ground(dark="dark", light="ground"),
+                quiet    = Text(dark="muted-lift", light="grid"),
+                raised   = Ground(dark="dark-lift", light="ground-lift"),
                 rule     = Mix(color="muted", dark=30, light=40),
                 sheer    = Mix(color="raised", dark=75, light=75),
-                sunken   = Pair(dark="dark-sink", light="ground-lift"),
+                sunken   = Ground(dark="dark-sink", light="ground-lift"),
                 tint     = Mix(color="link", dark=16, light=14),
                 shown    = {
-                    "apricot"   : Pair(dark="apricot", light="apricot-ink"),
-                    "cashmere"  : Pair(dark="cashmere", light="cashmere-ink"),
-                    "celadon"   : Pair(dark="celadon", light="celadon-ink"),
-                    "muted"     : Pair(dark="muted", light="muted-ink"),
-                    "seacaller" : Pair(dark="seacaller-lift", light="seacaller"),
-                    "toronto"   : Pair(dark="toronto-mid", light="toronto-deep"),
-                    "ube"       : Pair(dark="ube-lift", light="ube-ink")
+                    "apricot"   : Mark(dark="apricot", light="apricot-ink"),
+                    "cashmere"  : Mark(dark="cashmere", light="cashmere-ink"),
+                    "celadon"   : Mark(dark="celadon", light="celadon-ink"),
+                    "muted"     : Mark(dark="muted", light="muted-ink"),
+                    "seacaller" : Mark(dark="seacaller-lift", light="seacaller"),
+                    "toronto"   : Mark(dark="toronto-mid", light="toronto-deep"),
+                    "ube"       : Mark(dark="ube-lift", light="ube-ink")
                 },
                 text = {
-                    "apricot"  : Pair(dark="apricot", light="apricot-deep"),
-                    "cashmere" : Pair(dark="cashmere", light="cashmere-deep"),
-                    "celadon"  : Pair(dark="celadon", light="celadon-deep"),
-                    "ube"      : Pair(dark="ube-lift", light="ube-ink")
+                    "apricot"  : Text(dark="apricot", light="apricot-deep"),
+                    "cashmere" : Text(dark="cashmere", light="cashmere-deep"),
+                    "celadon"  : Text(dark="celadon", light="celadon-deep"),
+                    "ube"      : Text(dark="ube-lift", light="ube-ink")
                 }
             ),
             series = ["toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"]
         )
+
+    @computed_field
+    @property
+    def steps(self) -> dict[str, Rung]:
+        """
+        Gathers every ramp step under the token `token` gives it, beside
+        the color it is filed under and its own name. The dump carries it,
+        so the site reads a step's color and name rather than parsing its
+        token.
+        """
+        return {
+            self.token(color, name): Rung(color=color, name=name, step=step)
+            for color, ramp in self.ramps.items()
+            for name, step in ramp.items()
+        }
 
     @staticmethod
     def token(color: str, step: str) -> str:

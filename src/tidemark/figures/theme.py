@@ -94,6 +94,22 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     The page that shows the face whole.
     """
 
+    @property
+    def listing(self) -> str:
+        """
+        Links the page Fontsource keeps for the face, named after its
+        package without the package's scope.
+        """
+        return f"https://fontsource.org/fonts/{self.package.rpartition('/')[2]}"
+
+    @property
+    def variable(self) -> bool:
+        """
+        Tells whether the package serves the face as a variable font, as
+        each package under `@fontsource-variable` does.
+        """
+        return self.package.startswith("@fontsource-variable/")
+
     @computed_field
     @property
     def css(self) -> str:
@@ -102,8 +118,7 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         serves as a variable font carrying `Variable` after its name, as in
         `Literata Variable`.
         """
-        variable = self.package.startswith("@fontsource-variable/")
-        return f"{self.family} Variable" if variable else self.family
+        return f"{self.family} Variable" if self.variable else self.family
 
 
 class Faces(BaseModel, extra="forbid", frozen=True):
@@ -213,7 +228,7 @@ class Theme(BaseModel, extra="forbid", frozen=True):
             The settings a chart is drawn under, as `rc_context` takes them.
         """
         self.faces.register()
-        dark  = self.palette.scheme("dark")
+        dark  = self.palette.shades["dark"]
         ink   = dark["ink"]
         ticks = {
             "color"         : dark[self.palette.token("cashmere", "shown")],

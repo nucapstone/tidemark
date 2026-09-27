@@ -6,7 +6,8 @@ import * as faces      from '../../lib/shared/faces.ts'
 import { declaredFor } from '../common/sheet.ts'
 
 const required = createRequire(import.meta.url)
-const ENTRIES  = Object.values(faces.FACES).flatMap(face => face.entries.map(entry => `${face.package}/${entry}`))
+const ENTRIES  = Object.values(faces.FACES).flatMap(face =>
+  face.entries.map(entry => `${face.package}/${entry}`))
 
 describe('facesCss', () => {
   it('imports every entry of every face’s package ahead of the rule setting the faces', () => {
@@ -39,5 +40,11 @@ describe('preloaded', () => {
     { file: 'jetbrains-mono-latin-wght-normal.C0ffee56.woff2', matched: false }
   ])('matches $file as the latin file of a face set above the fold: $matched', ({ file, matched }) => {
     expect(faces.preloaded().test(`/tidemark/assets/${file}`)).toBe(matched)
+  })
+
+  it('matches no file where no face is set above the fold', () => {
+    const mono = faces.FACES.numerals
+    expect(faces.preloaded({ numerals: mono, text: mono, title: mono })
+      .test('/tidemark/assets/literata-latin-opsz-normal.BHZsWIlc.woff2')).toBe(false)
   })
 })

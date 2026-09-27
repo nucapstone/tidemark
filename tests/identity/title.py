@@ -5,7 +5,7 @@ and how one path element becomes an outline where the file has moved it.
 """
 
 from matplotlib.path       import Path as Outline
-from pytest                import fixture, mark, param
+from pytest                import fixture, mark, param, raises
 from xml.etree.ElementTree import Element
 
 from tidemark.identity.title import Box, Glyph, Title
@@ -43,6 +43,18 @@ def test_each_length_the_page_states_is_read_off_the_file(
     value the page states.
     """
     assert {reading.key: reading.value for reading in title.readings}[key] == value
+
+
+def test_a_move_holding_further_pairs_draws_lines_to_them():
+    """
+    Asserts the pairs after a move's first are read as lines, as SVG reads
+    them, which is how the shipped file writes its letters.
+    """
+    glyph = Glyph.read(Element("path", {"d": "M0 0 4 0 4 3Z"}))
+
+    assert glyph.outline.codes.tolist() == [
+        Outline.MOVETO, Outline.LINETO, Outline.LINETO, Outline.CLOSEPOLY
+    ]
 
 
 def test_a_path_reads_each_command_into_its_moved_outline():
@@ -89,6 +101,32 @@ def test_a_path_without_a_translation_stays_where_it_is_drawn():
         y1 = 5
     )
     assert Box.around([glyph.outline]).height == 4
+
+
+@mark.parametrize(
+    "attributes, message",
+    [
+        param({"d": "m0 0l4 0z"}, "path command m", id="relative-command"),
+        param({"d": "M0 0S1 1 2 2"}, "path command S", id="smooth-curve"),
+        param(
+            {"d": "M0 0L4 0Z", "transform": "translate(23,184)"},
+            "not one translation",
+            id = "comma-translation"
+        ),
+        param(
+            {"d": "M0 0L4 0Z", "transform": "translate(23 184) scale(2)"},
+            "not one translation",
+            id = "scaled-translation"
+        )
+    ]
+)
+def test_a_path_this_does_not_read_is_refused(attributes: dict[str, str], message: str):
+    """
+    Asserts a path written with a command or a transform the reading does
+    not follow raises rather than reading as some other outline.
+    """
+    with raises(ValueError, match=message):
+        Glyph.read(Element("path", attributes))
 
 
 def test_each_outline_is_assigned_the_part_of_the_title_it_draws(title: Title):
