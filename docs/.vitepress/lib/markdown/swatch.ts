@@ -25,16 +25,13 @@ export const SWATCH_MARK  = 'tm-swatch'
  *   md: The renderer VitePress builds for the site.
  */
 export function swatchMark(md: MarkdownRenderer): void {
-  md.core.ruler.after('inline', 'tidemark-swatch', state => {
-    tokens.bodyInlines(state, children => {
-      for (const child of children) {
-        const name = child.type === 'code_inline' ? NAMED.get(child.content) : undefined
-        if (!name) continue
-        child.attrJoin('class', SWATCH_MARK)
-        child.attrSet('style', `${SWATCH_COLOR}: ${swatch(name)}`)
-      }
-      return children
-    })
-    return true
+  tokens.onInlines(md, 'tidemark-swatch', children => {
+    for (const child of children) {
+      const name = child.type === 'code_inline' ? NAMED.get(child.content) : undefined
+      if (!name) continue
+      child.attrJoin('class', SWATCH_MARK)
+      child.attrSet('style', `${SWATCH_COLOR}: ${swatch(name)}`)
+    }
+    return children
   })
 }

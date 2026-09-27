@@ -78,11 +78,11 @@ A drawing reaches a page by one of the routes below, never above the page's firs
 
 | **Place** | **Declared In** | **Drawn By** |
 |---|---|---|
-| Inside the section that explains it | `PLACED` in `lib/config/placements.ts`, a list per page, each entry naming the section's own heading, the drawing, and whether the drawing wraps the section's own words | *The `placeFigures` rule, which writes the tag the theme resolves* |
+| Inside the section that explains it, or over a region `docs:render` writes | `PLACED` in `lib/config/placements.ts`, a list per page, each entry naming the drawing beside either the section's own heading and whether the drawing wraps the section's own words, or the region as its markers name it | *The `placeFigures` rule, which writes the tag the theme resolves* |
 | Under the page's last words | `CLOSES` in `lib/config/openings.ts`, which `withClosing` reads onto the page's frontmatter | *The theme's `doc-after` slot* |
 | In place of the image the page embeds | `FIGURES` in `lib/config/figures.ts`, which pairs each committed file's name with the call that draws it | *The `embedDrawings` rule, which sets the drawing inside the page so the theme paints it* |
 
-A placement names its section by that section's own words, so renaming a heading either carries its drawing along or fails the build rather than leaving the drawing somewhere a reader no longer expects it. A section ends at the next heading or at the studies the page cites, whichever comes first, and two drawings in one section follow each other in the order `PLACED` lists them. A drawing that wraps its section takes the section's words in as its own, which is how the inputs set their cards ahead of the words and the team sets its disk beside them, while the page itself still carries only its Markdown.
+A placement names its section by that section's own words, so renaming a heading either carries its drawing along or fails the build rather than leaving the drawing somewhere a reader no longer expects it. A section ends at the next heading or at the studies the page cites, whichever comes first, and two drawings in one section follow each other in the order `PLACED` lists them. A drawing that wraps its section takes the section's words in as its own, which is how the inputs set their cards ahead of the words and the team sets its disk beside them, while the page itself still carries only its Markdown. A drawing over a region always wraps it, taking in the table the page keeps for GitHub's file view and the site's search, and a renamed region fails the build as a renamed heading does.
 
 | **Page** | **Section** | **Drawing** |
 |---|---|---|

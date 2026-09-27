@@ -16,7 +16,7 @@ from typing         import ClassVar, Self
 from tidemark.docs.targets     import Region, Table
 from tidemark.figures.theme    import Faces
 from tidemark.gauges           import schemas
-from tidemark.identity.schemas import Color, Pair, Palette
+from tidemark.identity.schemas import Color, Palette
 from tidemark.identity.title   import Title
 from tidemark.pipeline.schemas import DeclaredStep
 
@@ -178,7 +178,8 @@ class Identity(BaseModel, extra="forbid", frozen=True):
 
     def regions(self) -> list[Region]:
         """
-        Builds one region per table the page carries.
+        Builds one region per widget the site sets on the page, each holding
+        the table the widget stands over.
 
         Returns:
             Those regions, each rendering its own table.
@@ -191,15 +192,9 @@ class Identity(BaseModel, extra="forbid", frozen=True):
                 "emblems" : self.emblems,
                 "faces"   : self.typefaces,
 
-                "hues": partial(
+                "palette": partial(
                     self.colors,
-                    cells  = self.purposes(palette.hues | palette.labels),
-                    header = "Purpose"
-                ),
-
-                "neutrals": partial(
-                    self.colors,
-                    cells  = self.purposes(palette.neutrals),
+                    cells  = self.purposes(palette.declared),
                     header = "Purpose"
                 ),
 
@@ -211,8 +206,6 @@ class Identity(BaseModel, extra="forbid", frozen=True):
 
                 "roles"  : self.roles,
                 "series" : self.series,
-                "shown"  : partial(self.steps, palette.roles.shown),
-                "text"   : partial(self.steps, palette.roles.text),
                 "title"  : self.lengths
             }
         )
@@ -221,19 +214,30 @@ class Identity(BaseModel, extra="forbid", frozen=True):
         """
         Renders the table of roles, each row naming the role, what it
         colors, and the color it takes under the light and the dark scheme,
-        with the rule written as the share of its color each scheme lays
-        over the ground.
+        with a translucent role written as the share of its color each
+        scheme lays over the ground. A named role says what its field
+        declares, and each color's shown and text steps follow, each saying
+        what a page sets in that step.
         """
+        palette = self.palette
+        roles   = palette.roles
+        steps   = [
+            (Palette.token(color, suffix), f"{sets} {palette.names[color]}", pair)
+            for suffix, sets, pairs in [
+                ("shown", "A pin, a trace, or another shape set in", roles.shown),
+                ("text", "Words set in", roles.text)
+            ]
+            for color, pair in pairs.items()
+        ]
         return str(
             Table(
                 headers = ["Role", "Meaning", "Light", "Dark"],
                 rows    = [
-                    [
-                        f"`{name}`",
-                        f"*{Table.cell(self.palette.roles.meanings[name])}*",
-                        *role.written(self.palette)
+                    [f"`{name}`", f"*{Table.cell(meaning)}*", *role.written(palette)]
+                    for name, meaning, role in [
+                        *((name, roles.meanings[name], role) for name, role in roles.named.items()),
+                        *steps
                     ]
-                    for name, role in self.palette.roles.named.items()
                 ]
             )
         )
@@ -246,26 +250,6 @@ class Identity(BaseModel, extra="forbid", frozen=True):
         return "\n".join(
             f"{number}. {self.palette.names[name]} {self.palette.written(name)}"
             for number, name in enumerate(self.palette.series, start=1)
-        )
-
-    def steps(self, pairs: dict[str, Pair]) -> str:
-        """
-        Renders one table of the steps a set of colors takes, each row
-        naming the color beside the step it takes under the light and the
-        dark scheme.
-
-        Args:
-            pairs: The step of each color under each scheme, filed under
-                   the color.
-        """
-        return str(
-            Table(
-                headers = ["Color", "Light", "Dark"],
-                rows    = [
-                    [f"`{color}`", *pair.written(self.palette)]
-                    for color, pair in pairs.items()
-                ]
-            )
         )
 
     def typefaces(self) -> str:

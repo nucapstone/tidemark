@@ -4,11 +4,11 @@
 
 ## The Palette
 
-### The Hues
+### The Colors
 
-Toronto leads, the deep periwinkle blue the monogram is drawn in, and Cashmere is the second color, reading as dry sand against the blue. The complements beside them color the drawings and the chart series, the two state colors mark a warning and a failure, and the hues that close the table appear on the repository's labels alone.
+Toronto leads, the deep periwinkle blue the monogram is drawn in, and Cashmere is the second color, reading as dry sand against the blue. The complements beside them color the drawings and the chart series, and the two state colors mark a warning and a failure. The hues only the repository's labels wear follow the rest, and the neutrals close the table as the grounds, the grid, and the muted text, where Cararra and Emperor are the warm white and the dark gray of the Gulf of Maine Research Institute (GMRI).
 
-<!-- tidemark-identity-hues -->
+<!-- tidemark-identity-palette -->
 
 | **Token** | **Hex** | **Name** | **Purpose** |
 |---|---|---|---|
@@ -23,23 +23,12 @@ Toronto leads, the deep periwinkle blue the monogram is drawn in, and Cashmere i
 | `darkest-forest` | `#233112` | Darkest Forest | *The forest night behind the sparkles, which appears on a label alone* |
 | `heath` | `#c08597` | Heath | *The shell's pink, which appears on a label alone* |
 | `titan-white` | `#e6e6ff` | Titan White | *The white of a sail, which appears on a label alone* |
-
-<!-- /tidemark-identity-hues -->
-
-### The Neutrals
-
-The neutrals are the grounds, the grid, and the muted text, where Cararra and Emperor are the warm white and the dark gray of the Gulf of Maine Research Institute (GMRI).
-
-<!-- tidemark-identity-neutrals -->
-
-| **Token** | **Hex** | **Name** | **Purpose** |
-|---|---|---|---|
 | `dark` | `#1a1a1a` | Near Black | *The dark ground on the site and on every chart, and body text on the light ground* |
 | `grid` | `#535353` | Emperor | *GMRI's dark gray, for the grid of every chart and quiet text on the light ground* |
 | `ground` | `#f2f1ee` | Cararra | *GMRI's warm white, the light ground, and body text on the dark ground* |
 | `muted` | `#999999` | Mid Gray | *The rule dividing a page, a mark on the dark ground, and the base of quiet text there* |
 
-<!-- /tidemark-identity-neutrals -->
+<!-- /tidemark-identity-palette -->
 
 ### The Ramps
 
@@ -73,7 +62,7 @@ A ramp step is a darker or a lighter form of the color it is filed under, mixed 
 
 ### The Roles
 
-A role is one use of color on a page, such as body text, a link, or the page's own ground, and each names the color it takes on the light ground and on the dark. The site's tokens, the drawings, the charts, and both coverage reports all read the same roles, and every role that sets words holds the 4.5:1 [contrast](https://www.w3.org/TR/WCAG22/#contrast-minimum) that WCAG asks of text on every ground a page sets them on.
+A role is one use of color on a page, such as body text, a link, or the page's own ground, and each names the color it takes on the light ground and on the dark. The site's tokens, the drawings, the charts, and both coverage reports all read the same roles, and every role that sets words holds the 4.5:1 [contrast](https://www.w3.org/TR/WCAG22/#contrast-minimum) that WCAG asks of text on every ground a page sets them on. The rows after the named roles give the steps a hue takes on a page, where a pin, a trace, or any other shape a drawing sets takes the hue's `shown` step, which holds the 3:1 [contrast](https://www.w3.org/TR/WCAG22/#non-text-contrast) WCAG asks of a graphical object against each scheme's ground, and words set in the hue, such as the number a page cites a study by, take its `text` step instead.
 
 <!-- tidemark-identity-roles -->
 
@@ -91,37 +80,19 @@ A role is one use of color on a page, such as body text, a link, or the page's o
 | `sheer` | *The surface each widget on the front page lays over the water, which lets the water show through beneath its words and marks* | `raised` `#f8f8f6` at 75% | `raised` `#232323` at 75% |
 | `sunken` | *A surface set below the page, such as the sidebar* | `ground-lift` `#f8f8f6` | `dark-sink` `#0e0e0e` |
 | `tint` | *The link's color laid thin behind a tip, a badge, or a highlighted line* | `link` `#5069ad` at 14% | `link` `#7c91c4` at 16% |
+| `apricot-shown` | *A pin, a trace, or another shape set in Apricot* | `apricot-ink` `#bb6c58` | `apricot` `#e8876f` |
+| `cashmere-shown` | *A pin, a trace, or another shape set in Cashmere* | `cashmere-ink` `#7f6c59` | `cashmere` `#e3c3a3` |
+| `celadon-shown` | *A pin, a trace, or another shape set in Celadon* | `celadon-ink` `#4c6d59` | `celadon` `#8cc5a3` |
+| `muted-shown` | *A pin, a trace, or another shape set in Mid Gray* | `muted-ink` `#848484` | `muted` `#999999` |
+| `seacaller-shown` | *A pin, a trace, or another shape set in Seacaller* | `seacaller` `#4b8488` | `seacaller-lift` `#78a2a5` |
+| `toronto-shown` | *A pin, a trace, or another shape set in Toronto* | `toronto-deep` `#37497b` | `toronto-mid` `#7c91c4` |
+| `ube-shown` | *A pin, a trace, or another shape set in Ube* | `ube-ink` `#5a5387` | `ube-lift` `#9e97d5` |
+| `apricot-text` | *Words set in Apricot* | `apricot-deep` `#8a4e3f` | `apricot` `#e8876f` |
+| `cashmere-text` | *Words set in Cashmere* | `cashmere-deep` `#5c4e40` | `cashmere` `#e3c3a3` |
+| `celadon-text` | *Words set in Celadon* | `celadon-deep` `#364f40` | `celadon` `#8cc5a3` |
+| `ube-text` | *Words set in Ube* | `ube-ink` `#5a5387` | `ube-lift` `#9e97d5` |
 
 <!-- /tidemark-identity-roles -->
-
-A pin, a trace, or any other shape a drawing sets in one of the colors below takes the step beside it, which holds the 3:1 [contrast](https://www.w3.org/TR/WCAG22/#non-text-contrast) WCAG asks of a graphical object against each scheme's ground.
-
-<!-- tidemark-identity-shown -->
-
-| **Color** | **Light** | **Dark** |
-|---|---|---|
-| `apricot` | `apricot-ink` `#bb6c58` | `apricot` `#e8876f` |
-| `cashmere` | `cashmere-ink` `#7f6c59` | `cashmere` `#e3c3a3` |
-| `celadon` | `celadon-ink` `#4c6d59` | `celadon` `#8cc5a3` |
-| `muted` | `muted-ink` `#848484` | `muted` `#999999` |
-| `seacaller` | `seacaller` `#4b8488` | `seacaller-lift` `#78a2a5` |
-| `toronto` | `toronto-deep` `#37497b` | `toronto-mid` `#7c91c4` |
-| `ube` | `ube-ink` `#5a5387` | `ube-lift` `#9e97d5` |
-
-<!-- /tidemark-identity-shown -->
-
-Words set in one of the colors below, such as the number a page cites a study by, take the step beside it instead, which holds the 4.5:1 WCAG asks of text.
-
-<!-- tidemark-identity-text -->
-
-| **Color** | **Light** | **Dark** |
-|---|---|---|
-| `apricot` | `apricot-deep` `#8a4e3f` | `apricot` `#e8876f` |
-| `cashmere` | `cashmere-deep` `#5c4e40` | `cashmere` `#e3c3a3` |
-| `celadon` | `celadon-deep` `#364f40` | `celadon` `#8cc5a3` |
-| `ube` | `ube-ink` `#5a5387` | `ube-lift` `#9e97d5` |
-
-<!-- /tidemark-identity-text -->
 
 ### The Series
 

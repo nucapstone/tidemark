@@ -94,11 +94,35 @@ export function markRuns(
   swap    : (found: RegExpExecArray, run: Piece, state: Core) => Piece[] | null,
   inLinks = true
 ): void {
-  md.core.ruler.after('inline', name, state => {
-    bodyInlines(state, children =>
-      replaceText(children, state.Token, pattern, (found, run) => swap(found, run, state), inLinks))
+  onInlines(md, name, (children, state) =>
+    replaceText(children, state.Token, pattern, (found, run) => swap(found, run, state), inLinks))
+}
+
+/**
+ * Registers one rule that rewrites the children of every inline token in a
+ * page's body, which runs once markdown-it has parsed the inline tokens, or
+ * after every other rule where it runs `last`, as one that reads the tokens
+ * the other rules mint does.
+ *
+ * Args:
+ *   md    : The renderer VitePress builds for the site.
+ *   name  : What the rule is registered under.
+ *   visit : Given the children of one inline token and the document being
+ *     walked, what replaces them.
+ *   last  : Whether the rule runs after every other.
+ */
+export function onInlines(
+  md    : MarkdownRenderer,
+  name  : string,
+  visit : (children: Piece[], state: Core) => Piece[],
+  last  = false
+): void {
+  const rule = (state: Core): boolean => {
+    bodyInlines(state, children => visit(children, state))
     return true
-  })
+  }
+  if (last) md.core.ruler.push(name, rule)
+  else md.core.ruler.after('inline', name, rule)
 }
 
 /**
@@ -131,3 +155,20 @@ export function replaceText(
     return divide(child, mint, pattern, swap)
   })
 }
+
+/**
+ * The pair of span tokens a rule mints around `content` in place of one match,
+ * so the renderer escapes the words between them exactly as it escapes the
+ * rest of the page.
+ *
+ * Args:
+ *   className : The class the span carries.
+ *   content   : The words the span holds.
+ *   level     : How deep the run the match sits in is nested.
+ *   mint      : The token constructor markdown-it supplies.
+ */
+export const spanned = (className: string, content: string, level: number, mint: Core['Token']): Piece[] => [
+  Object.assign(new mint('span_open', 'span', 1), { attrs: [['class', className]], level }),
+  text(content, level + 1, mint),
+  Object.assign(new mint('span_close', 'span', -1), { level })
+]

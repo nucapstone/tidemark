@@ -95,7 +95,7 @@ def test_a_hue_only_a_label_wears_says_so_in_its_purpose(identity: Identity):
     Asserts a label's hue closes its purpose on its appearing on a label
     alone, whereas a hue the site sets reads as declared.
     """
-    rows = {row.split(" | ")[0]: row for row in tabled(identity, "hues").splitlines()}
+    rows = {row.split(" | ")[0]: row for row in tabled(identity, "palette").splitlines()}
 
     assert rows["| `heath`"] == (
         "| `heath` | `#c08597` | Heath | *The shell's pink, which appears on a "
@@ -125,30 +125,6 @@ def test_the_fields_name_each_documented_record_beside_its_types():
     )
 
 
-@mark.parametrize(
-    "name, fields",
-    [
-        param("hues", ["hues", "labels"], id="hues"),
-        param("neutrals", ["neutrals"], id="neutrals")
-    ]
-)
-def test_each_identity_color_table_names_its_colors_beside_their_purpose(
-    fields   : list[str],
-    identity : Identity,
-    name     : str
-):
-    """
-    Asserts a table of declared colors holds one row per color in the order
-    the palette declares them, each giving its token, its hex, its name, and
-    its purpose.
-    """
-    tabulated(
-        headers = "| **Token** | **Hex** | **Name** | **Purpose** |",
-        keys    = [key for field in fields for key in getattr(identity.palette, field)],
-        rendered = tabled(identity, name)
-    )
-
-
 def test_the_identity_faces_table_links_each_face_and_its_package(identity: Identity):
     """
     Asserts the faces table runs from the title face down to the numerals,
@@ -167,40 +143,6 @@ def test_the_identity_faces_table_links_each_face_and_its_package(identity: Iden
     )
 
 
-@mark.parametrize(
-    "name, row",
-    [
-        param(
-            "shown",
-            "| `celadon` | `celadon-ink` `#4c6d59` | `celadon` `#8cc5a3` |",
-            id = "shown"
-        ),
-        param(
-            "text",
-            "| `celadon` | `celadon-deep` `#364f40` | `celadon` `#8cc5a3` |",
-            id = "text"
-        )
-    ]
-)
-def test_each_identity_step_table_names_every_color_under_both_schemes(
-    identity : Identity,
-    name     : str,
-    row      : str
-):
-    """
-    Asserts a step table carries one row per color its roles name, each
-    giving the step the color takes on the light and then the dark ground.
-    """
-    rendered = tabled(identity, name)
-
-    tabulated(
-        headers  = "| **Color** | **Light** | **Dark** |",
-        keys     = list(getattr(identity.palette.roles, name)),
-        rendered = rendered
-    )
-    assert row in rendered.splitlines()
-
-
 def test_the_identity_marks_table_names_each_mark_beside_the_colors_it_sets(
     identity: Identity
 ):
@@ -213,6 +155,21 @@ def test_the_identity_marks_table_names_each_mark_beside_the_colors_it_sets(
 
     assert "| `docs/assets/title.svg` | The name, with the monogram" in rendered
     assert "`toronto` `#5069ad`, `toronto-haze` `#8792ac` |" in rendered
+
+
+def test_the_identity_palette_table_names_every_color_beside_its_purpose(
+    identity: Identity
+):
+    """
+    Asserts the palette table holds one row per declared color, the hues,
+    then the hues a label alone wears, then the neutrals, each giving its
+    token, its hex, its name, and its purpose.
+    """
+    tabulated(
+        headers  = "| **Token** | **Hex** | **Name** | **Purpose** |",
+        keys     = list(identity.palette.declared),
+        rendered = tabled(identity, "palette")
+    )
 
 
 def test_the_identity_ramp_table_writes_each_step_beside_the_css_deriving_it(
@@ -239,13 +196,25 @@ def test_the_identity_roles_table_writes_each_role_under_each_scheme(
     identity: Identity
 ):
     """
-    Asserts the roles table names each role that holds one color per scheme
-    beside its meaning and its color under the light and the dark scheme,
-    with each translucent role written as the share of its color each scheme
-    lays down, a role it lays named by the color that role takes under each
-    scheme.
+    Asserts the roles table names each role beside its meaning and its color
+    under the light and the dark scheme, with each translucent role written
+    as the share of its color each scheme lays down, a role it lays named
+    by the color that role takes under each scheme, and each color's shown
+    and text steps following the named roles, each saying what a page sets
+    in it.
     """
-    rows = {row.split(" | ")[0]: row for row in tabled(identity, "roles").splitlines()}
+    roles    = identity.palette.roles
+    rendered = tabled(identity, "roles")
+    rows     = {row.split(" | ")[0]: row for row in rendered.splitlines()}
+
+    tabulated(
+        headers = "| **Role** | **Meaning** | **Light** | **Dark** |",
+        keys    = [
+            *roles.named,
+            *(name for name in roles.pairs if name not in roles.named)
+        ],
+        rendered = rendered
+    )
 
     assert rows["| `link`"] == (
         "| `link` | *A link at rest* | `toronto` `#5069ad` | "
@@ -257,7 +226,14 @@ def test_the_identity_roles_table_writes_each_role_under_each_scheme(
     assert rows["| `sheer`"].endswith(
         "| `raised` `#f8f8f6` at 75% | `raised` `#232323` at 75% |"
     )
-    assert [row for row in rows if "celadon-shown" in row] == []
+    assert rows["| `celadon-shown`"] == (
+        "| `celadon-shown` | *A pin, a trace, or another shape set in Celadon* | "
+        "`celadon-ink` `#4c6d59` | `celadon` `#8cc5a3` |"
+    )
+    assert rows["| `celadon-text`"] == (
+        "| `celadon-text` | *Words set in Celadon* | `celadon-deep` `#364f40` | "
+        "`celadon` `#8cc5a3` |"
+    )
 
 
 def test_the_identity_series_numbers_each_hue_in_the_order_a_chart_takes_it(

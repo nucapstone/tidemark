@@ -25,17 +25,14 @@ function inWord(children: readonly tokens.Piece[], index: number): boolean {
  *   md: The renderer VitePress builds for the site.
  */
 export function lengthMark(md: MarkdownRenderer): void {
-  md.core.ruler.after('inline', 'tidemark-length', state => {
-    tokens.bodyInlines(state, children => {
-      for (const [index, open] of children.entries()) {
-        const [letter, close] = children.slice(index + 1, index + 3)
-        if (open.type !== 'em_open' || close?.type !== 'em_close' || inWord(children, index)) continue
-        if (letter?.type !== 'text' || !isLength(letter.content)) continue
-        open.attrSet('class', lettered(letter.content))
-        for (const piece of [open, close]) piece.tag = LETTER_TAG
-      }
-      return children
-    })
-    return true
+  tokens.onInlines(md, 'tidemark-length', children => {
+    for (const [index, open] of children.entries()) {
+      const [letter, close] = children.slice(index + 1, index + 3)
+      if (open.type !== 'em_open' || close?.type !== 'em_close' || inWord(children, index)) continue
+      if (letter?.type !== 'text' || !isLength(letter.content)) continue
+      open.attrSet('class', lettered(letter.content))
+      for (const piece of [open, close]) piece.tag = LETTER_TAG
+    }
+    return children
   })
 }

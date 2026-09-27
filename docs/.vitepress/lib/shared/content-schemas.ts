@@ -14,6 +14,18 @@ export interface Entry {
 }
 
 /**
+ * Which drawing sits inside a page, at the end of the section headed `after`,
+ * or around that section's own words where it `wraps` them, so the drawing
+ * lays those words out beside itself.
+ */
+interface Headed {
+  after   : string
+  draw    : Opening
+  region? : never
+  wraps?  : boolean
+}
+
+/**
  * What the front page's own sections read from the repository as the site
  * builds, meaning the address the site publishes at, the authors, and the code
  * block the Reproduce section opens on as the site renders it, which the
@@ -28,14 +40,20 @@ export interface Front {
 export type Opening = (typeof OPENINGS)[number]
 
 /**
- * Which drawing sits inside a page, at the end of the section headed `after`,
- * or around that section's own words where it `wraps` them, so the drawing
- * lays those words out beside itself.
+ * Where a drawing sits inside a page, beside a section or over a region.
  */
-export interface Placement {
-  after  : string
-  draw   : Opening
-  wraps? : boolean
+export type Placement = Headed | Regioned
+
+/**
+ * Which drawing stands over a region `docs:render` writes into a page, named
+ * as its markers name it, as `identity-palette` is. The drawing always wraps
+ * the region, so the table the page keeps for GitHub is what it holds.
+ */
+interface Regioned {
+  draw    : Opening
+  region  : string
+  after?  : never
+  wraps?  : never
 }
 
 /**
