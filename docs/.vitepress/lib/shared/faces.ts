@@ -1,0 +1,63 @@
+import source from './faces.json' with { type: 'json' }
+
+/**
+ * One face the site sets, as `Faces` in `tidemark.figures.theme` declares it
+ * and `docs:render` writes it out.
+ */
+export interface Face {
+  css       : string
+  entries   : readonly string[]
+  fallback  : 'mono' | 'serif'
+  family    : string
+  package   : string
+  preloaded : boolean
+  sets      : string
+  specimen  : string
+}
+
+/**
+ * Each kind of text the site sets in a face of its own, meaning the numerals,
+ * the words, and the titles.
+ */
+export type Kind = keyof typeof source
+
+export const FACES = source as Record<Kind, Face>
+/**
+ * The custom property each kind of face is set through, the default theme's
+ * own for the words and the code, and the site's for its display face.
+ */
+const PROPERTIES: Readonly<Record<Kind, string>> = {
+  numerals : '--vp-font-family-mono',
+  text     : '--vp-font-family-base',
+  title    : '--tm-font-display'
+}
+
+/**
+ * The name the build gives the latin file of a face's first entry, as in
+ * `literata-latin-opsz-normal`, from its package and that entry.
+ */
+const latinOf = (face: Face): string =>
+  `${face.package.split('/')[1]}-latin-${face.entries[0]!.replace(/\.css$/u, '')}-normal`
+
+/**
+ * Writes the sheet the site loads its faces through, importing each entry of
+ * every face's package and setting each face on the custom property its kind
+ * reads, where the face falls back on the stack of the reader's own faces
+ * the drawings' sheet serves as `--tm-font-*`.
+ */
+export function facesCss(faces: Readonly<Record<Kind, Face>> = FACES): string {
+  const imports = Object.values(faces).flatMap(face =>
+    face.entries.map(entry => `@import '${face.package}/${entry}';`))
+  const lines = (Object.entries(faces) as [Kind, Face][]).map(([kind, face]) =>
+    `  ${PROPERTIES[kind]}: '${face.css}', var(--tm-font-${face.fallback});`)
+  return `${imports.join('\n')}\n\n:root {\n${lines.join('\n')}\n}\n`
+}
+
+/**
+ * Matches the latin file of each face a page sets above the fold, as the
+ * build names it once hashed, which the head preloads.
+ */
+export function preloaded(faces: Readonly<Record<Kind, Face>> = FACES): RegExp {
+  const named = Object.values(faces).filter(face => face.preloaded).map(latinOf)
+  return new RegExp(`(?:${named.join('|')})\\.[\\w-]+\\.woff2$`, 'u')
+}

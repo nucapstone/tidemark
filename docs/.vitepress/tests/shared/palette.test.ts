@@ -14,7 +14,7 @@ const STEPS     = Object.entries(palette.RAMPS).flatMap(([color, ramp]) =>
     ({ chroma, color: color as palette.PaletteName, hex, share, step, toward })))
 
 const TEXTS = (Object.keys(palette.ROLES) as palette.RoleName[])
-  .filter(role => ['deep', 'ink', 'link', 'quiet'].includes(role) || role.endsWith('-text'))
+  .filter(role => ['cited', 'deep', 'ink', 'link', 'quiet'].includes(role) || role.endsWith('-text'))
 // A link on the sheer surface takes the deeper link, so the surface holds every other word role.
 const SHEER_TEXTS = TEXTS.filter(role => role !== 'link')
 
@@ -88,23 +88,8 @@ describe('the sheer surface over the water', () => {
 })
 
 describe('paletteCss', () => {
-  it('writes each color, then each role, then each translucent one, switching where schemes differ', () => {
-    const roles = { ink: { dark: 'dark', light: 'toronto' }, page: { dark: 'dark', light: 'dark' } } as const
-    const translucent = {
-      rule  : { color: 'dark', dark: 30, light: 40 },
-      sheer : { color: 'ink', dark: 75, light: 75 }
-    } as const
-    expect(palette.paletteCss({ dark: '#1a1a1a', toronto: '#5069ad' }, roles, translucent))
-      .toBe(
-        ':root {\n'
-        + '  --tm-dark: #1a1a1a;\n'
-        + '  --tm-toronto: #5069ad;\n'
-        + '  --tm-ink: light-dark(var(--tm-toronto), var(--tm-dark));\n'
-        + '  --tm-page: var(--tm-dark);\n'
-        + '  --tm-rule: light-dark(color-mix(in srgb, var(--tm-dark) 40%, transparent), '
-        + 'color-mix(in srgb, var(--tm-dark) 30%, transparent));\n'
-        + '  --tm-sheer: color-mix(in srgb, var(--tm-ink) 75%, transparent);\n'
-        + '}\n'
-      )
+  it('writes each property the palette declares onto the root', () => {
+    expect(palette.paletteCss({ dark: '#1a1a1a', ink: 'light-dark(var(--tm-toronto), var(--tm-dark))' }))
+      .toBe(':root {\n  --tm-dark: #1a1a1a;\n  --tm-ink: light-dark(var(--tm-toronto), var(--tm-dark));\n}\n')
   })
 })

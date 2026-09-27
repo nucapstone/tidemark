@@ -39,36 +39,26 @@ export const PALETTE     = source.colors as Record<PaletteName, string>
 export const RAMPS       = source.ramps
 export const ROLES       = source.roles.pairs as Record<RoleName, Pair>
 export const SHOWN       = source.roles.shown as Record<keyof typeof source.roles.shown, Pair>
+/**
+ * The role each color's text step takes, under the color's name.
+ */
+export const TEXT        = source.roles.worded as Record<keyof typeof source.roles.worded, RoleName>
 export const TRANSLUCENT = source.roles.translucent as Record<TranslucentName, Mix>
+
+/**
+ * The value of every custom property the site declares on its root, a color's
+ * hex or a role's value written against the properties it names, as
+ * `Palette.properties` in `tidemark.identity.schemas` writes each one.
+ */
+const PROPERTIES = source.properties as Record<string, string>
 
 const property = (name: string): string => `--tm-${name}`
 
 /**
- * One value under each scheme, written once where the two agree and through
- * `light-dark()` where they differ, which picks by the page's `color-scheme`,
- * the property VitePress sets beside its dark class.
+ * Writes every custom property the palette declares onto the root.
  */
-const switched = (light: string, dark: string): string =>
-  light === dark ? light : `light-dark(${light}, ${dark})`
-
-/**
- * Writes every color of the palette onto the root, then every role, each
- * reading the palette color each scheme gives it, and last every translucent
- * role, each laying its color over whatever sits beneath it.
- */
-export function paletteCss(
-  palette     : Record<string, string> = PALETTE,
-  roles       : Record<string, Pair>   = ROLES,
-  translucent : Record<string, Mix>    = TRANSLUCENT
-): string {
-  const laid = ({ color }: Mix, share: number) =>
-    `color-mix(in srgb, ${swatch(color)} ${share}%, transparent)`
-  const lines = [
-    ...Object.entries(palette),
-    ...Object.entries(roles).map(([name, pair]) => [name, switched(swatch(pair.light), swatch(pair.dark))]),
-    ...Object.entries(translucent).map(([name, mix]) =>
-      [name, switched(laid(mix, mix.light), laid(mix, mix.dark))])
-  ].map(([name, value]) => `  ${property(name!)}: ${value};`)
+export function paletteCss(properties: Readonly<Record<string, string>> = PROPERTIES): string {
+  const lines = Object.entries(properties).map(([name, value]) => `  ${property(name)}: ${value};`)
   return `:root {\n${lines.join('\n')}\n}\n`
 }
 

@@ -16,7 +16,7 @@ from pathlib       import Path
 from pydantic      import BaseModel
 from re            import MULTILINE, sub
 from tomllib       import loads as from_toml
-from typing        import Self
+from typing        import ClassVar, Self
 
 from tidemark.docs.targets import Region, Table
 from tidemark.repo.schemas import Registry, Task
@@ -125,7 +125,12 @@ class Tasks(BaseModel, extra="forbid", frozen=True):
     from mise afresh otherwise.
     """
 
-    page : Path
+    prefix: ClassVar[str] = "tasks-"
+    """
+    What the name of each region the page carries opens with.
+    """
+
+    page : Path        = Path("docs/pages/reference/tasks.md")
     tree : Tree | None = None
 
     @cached_property
@@ -145,7 +150,7 @@ class Tasks(BaseModel, extra="forbid", frozen=True):
         Returns:
             Each group's own prefix, in alphabetical order.
         """
-        return Region.named(self.page, "tasks-")
+        return Region.named(self.page, self.prefix)
 
     def regions(self) -> list[Region]:
         """
@@ -155,14 +160,11 @@ class Tasks(BaseModel, extra="forbid", frozen=True):
         Returns:
             Those regions, each rendering its own group's table.
         """
-        return [
-            Region(
-                name     = f"tasks-{group}",
-                page     = self.page,
-                rendered = partial(self.tabled, group)
-            )
-            for group in self.documented
-        ]
+        return Region.each(
+            self.page,
+            self.prefix,
+            {group: partial(self.tabled, group) for group in self.documented}
+        )
 
     def tabled(self, group: str) -> str:
         """

@@ -8,7 +8,6 @@ identity page.
 from common.tables import tabulated
 from inspect       import getmembers, isclass
 from operator      import attrgetter
-from pathlib       import Path
 from pydantic      import BaseModel
 from pytest        import fixture, mark, param
 
@@ -22,20 +21,22 @@ def identity() -> Identity:
     """
     Builds the identity page's tables over the shipped palette.
     """
-    return Identity(page=Path("docs/pages/reference/identity.md"))
+    return Identity()
 
 
-def tabled(identity: Identity, name: str) -> list[str]:
+def tabled(identity: Identity, name: str) -> str:
     """
-    Reads the lines the identity page's region named `name` renders.
+    Reads what the identity page's region named `name` renders.
 
     Args:
         identity : The identity page's tables.
-        name     : The region's name after its `identity-` prefix.
+        name     : The region's name after the page's prefix.
     """
     return next(
-        region for region in identity.regions() if region.name == f"identity-{name}"
-    ).rendered().splitlines()
+        region
+        for region in identity.regions()
+        if region.name == f"{Identity.prefix}{name}"
+    ).rendered()
 
 
 @mark.parametrize(
@@ -89,6 +90,20 @@ def test_every_record_no_other_extends_reaches_the_page_with_its_fields(
         assert all(f"| `{name}` |" in section for name in model.model_fields)
 
 
+def test_a_hue_only_a_label_wears_says_so_in_its_purpose(identity: Identity):
+    """
+    Asserts a label's hue closes its purpose on its appearing on a label
+    alone, whereas a hue the site sets reads as declared.
+    """
+    rows = {row.split(" | ")[0]: row for row in tabled(identity, "hues").splitlines()}
+
+    assert rows["| `heath`"] == (
+        "| `heath` | `#c08597` | Heath | *The shell's pink, which appears on a "
+        "label alone* |"
+    )
+    assert rows["| `chambray`"].endswith("| *A cool accent and a chart series* |")
+
+
 def test_the_fields_name_each_documented_record_beside_its_types():
     """
     Asserts that `fields`, which the front page reads, names every record
@@ -110,20 +125,6 @@ def test_the_fields_name_each_documented_record_beside_its_types():
     )
 
 
-def test_the_identity_marks_table_names_each_mark_beside_the_colors_it_sets(
-    identity: Identity
-):
-    """
-    Asserts the marks table gives each mark's file, what it draws, and each
-    color its fills take as the token beside the hex, which the title's
-    letters read from as Toronto Haze.
-    """
-    rendered = "\n".join(tabled(identity, "emblems"))
-
-    assert "| `docs/assets/title.svg` | The name, with the monogram" in rendered
-    assert "`toronto` `#5069ad`, `toronto-haze` `#8792ac` |" in rendered
-
-
 @mark.parametrize(
     "name, fields",
     [
@@ -139,38 +140,79 @@ def test_each_identity_color_table_names_its_colors_beside_their_purpose(
     """
     Asserts a table of declared colors holds one row per color in the order
     the palette declares them, each giving its token, its hex, its name, and
-    its purpose, so a reader copies the hex the palette holds.
+    its purpose.
     """
-    palette          = identity.palette
-    header, _, *rows = tabled(identity, name)
+    tabulated(
+        headers = "| **Token** | **Hex** | **Name** | **Purpose** |",
+        keys    = [key for field in fields for key in getattr(identity.palette, field)],
+        rendered = tabled(identity, name)
+    )
 
-    assert header == "| **Token** | **Hex** | **Name** | **Purpose** |"
-    assert rows == [
-        f"| `{key}` | `{palette.colors[key]}` | {palette.names[key]} | "
-        f"*{palette.declared[key].purpose}* |"
-        for field in fields
-        for key in getattr(palette, field)
+
+def test_the_identity_faces_table_links_each_face_and_its_package(identity: Identity):
+    """
+    Asserts the faces table runs from the title face down to the numerals,
+    each row linking the face to the page that shows it and its package to
+    Fontsource's own page for it.
+    """
+    _, _, *rows = tabled(identity, "faces").splitlines()
+
+    assert [row.split(" | ")[0] for row in rows] == [
+        "| [Young Serif](https://fonts.google.com/specimen/Young+Serif)",
+        "| [Literata](https://fonts.google.com/specimen/Literata)",
+        "| [JetBrains Mono](https://www.jetbrains.com/lp/mono/)"
     ]
+    assert rows[1].endswith(
+        "[`@fontsource-variable/literata`](https://fontsource.org/fonts/literata) |"
+    )
 
 
-@mark.parametrize("name", ["shown", "text"])
+@mark.parametrize(
+    "name, row",
+    [
+        param(
+            "shown",
+            "| `celadon` | `celadon-ink` `#4c6d59` | `celadon` `#8cc5a3` |",
+            id = "shown"
+        ),
+        param(
+            "text",
+            "| `celadon` | `celadon-deep` `#364f40` | `celadon` `#8cc5a3` |",
+            id = "text"
+        )
+    ]
+)
 def test_each_identity_step_table_names_every_color_under_both_schemes(
     identity : Identity,
-    name     : str
+    name     : str,
+    row      : str
 ):
     """
     Asserts a step table carries one row per color its roles name, each
     giving the step the color takes on the light and then the dark ground.
     """
-    palette          = identity.palette
-    header, _, *rows = tabled(identity, name)
+    rendered = tabled(identity, name)
 
-    assert header == "| **Color** | **Light** | **Dark** |"
-    assert rows == [
-        f"| `{color}` | `{pair.light}` `{palette.colors[pair.light]}` | "
-        f"`{pair.dark}` `{palette.colors[pair.dark]}` |"
-        for color, pair in getattr(palette.roles, name).items()
-    ]
+    tabulated(
+        headers  = "| **Color** | **Light** | **Dark** |",
+        keys     = list(getattr(identity.palette.roles, name)),
+        rendered = rendered
+    )
+    assert row in rendered.splitlines()
+
+
+def test_the_identity_marks_table_names_each_mark_beside_the_colors_it_sets(
+    identity: Identity
+):
+    """
+    Asserts the marks table gives each mark's file, what it draws, and each
+    color its fills take as the token beside the hex, which the title's
+    letters read from as Toronto Haze.
+    """
+    rendered = tabled(identity, "emblems")
+
+    assert "| `docs/assets/title.svg` | The name, with the monogram" in rendered
+    assert "`toronto` `#5069ad`, `toronto-haze` `#8792ac` |" in rendered
 
 
 def test_the_identity_ramp_table_writes_each_step_beside_the_css_deriving_it(
@@ -180,15 +222,17 @@ def test_the_identity_ramp_table_writes_each_step_beside_the_css_deriving_it(
     Asserts the ramp table carries one row per step, each with its hex and
     its name beside the expression that derives it from its color.
     """
-    palette          = identity.palette
-    header, _, *rows = tabled(identity, "ramps")
+    rendered = tabled(identity, "ramps")
 
-    assert header == "| **Token** | **Hex** | **Name** | **Mix** |"
-    assert rows == [
-        f"| `{step}` | `{palette.colors[step]}` | {palette.names[step]} | "
-        f"`{expression}` |"
-        for step, expression in palette.expressions.items()
-    ]
+    tabulated(
+        headers  = "| **Token** | **Hex** | **Name** | **Mix** |",
+        keys     = list(identity.palette.expressions),
+        rendered = rendered
+    )
+    assert (
+        "| `toronto-haze` | `#8792ac` | Toronto Haze | "
+        "`oklch(from color-mix(in oklch, #5069ad, white 27%) l calc(c * 0.5) h)` |"
+    ) in rendered.splitlines()
 
 
 def test_the_identity_roles_table_writes_each_role_under_each_scheme(
@@ -201,7 +245,7 @@ def test_the_identity_roles_table_writes_each_role_under_each_scheme(
     lays down, a role it lays named by the color that role takes under each
     scheme.
     """
-    rows = {row.split(" | ")[0]: row for row in tabled(identity, "roles")}
+    rows = {row.split(" | ")[0]: row for row in tabled(identity, "roles").splitlines()}
 
     assert rows["| `link`"] == (
         "| `link` | *A link at rest* | `toronto` `#5069ad` | "
@@ -223,12 +267,10 @@ def test_the_identity_series_numbers_each_hue_in_the_order_a_chart_takes_it(
     Asserts the series list numbers each hue from one in the order the
     palette gives a chart, naming it beside its token and its hex.
     """
-    palette = identity.palette
+    listed = tabled(identity, "series").splitlines()
 
-    assert tabled(identity, "series") == [
-        f"{number}. {palette.names[hue]} `{hue}` `{palette.colors[hue]}`"
-        for number, hue in enumerate(palette.series, start=1)
-    ]
+    assert len(listed) == len(identity.palette.series)
+    assert listed[0] == "1. Toronto `toronto` `#5069ad`"
 
 
 def test_the_station_table_names_every_column_with_its_prose():

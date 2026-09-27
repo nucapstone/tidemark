@@ -79,7 +79,8 @@ A role is one use of color on a page, such as body text, a link, or the page's o
 
 | **Role** | **Meaning** | **Light** | **Dark** |
 |---|---|---|---|
-| `deep` | *The deeper link, which a hovered link and a link on a tinted ground take* | `toronto-deep` `#37497b` | `toronto-pale` `#9babd3` |
+| `cited` | *The color a study's citation mark takes while the pointer rests on it* | `toronto-night` `#1f2a4b` | `ground` `#f2f1ee` |
+| `deep` | *The color a link takes while the pointer rests on it, and the color of a link on a tinted ground* | `toronto-deep` `#37497b` | `toronto-pale` `#9babd3` |
 | `elevated` | *A surface floating above the page, such as a card or a menu* | `ground` `#f2f1ee` | `dark-lift` `#232323` |
 | `ink` | *Body text* | `dark` `#1a1a1a` | `ground` `#f2f1ee` |
 | `link` | *A link at rest* | `toronto` `#5069ad` | `toronto-mid` `#7c91c4` |
@@ -89,6 +90,7 @@ A role is one use of color on a page, such as body text, a link, or the page's o
 | `rule` | *A line dividing one part of a page from the next* | `muted` `#999999` at 40% | `muted` `#999999` at 30% |
 | `sheer` | *The surface each widget on the front page lays over the water, which lets the water show through beneath its words and marks* | `raised` `#f8f8f6` at 75% | `raised` `#232323` at 75% |
 | `sunken` | *A surface set below the page, such as the sidebar* | `ground-lift` `#f8f8f6` | `dark-sink` `#0e0e0e` |
+| `tint` | *The link's color laid thin behind a tip, a badge, or a highlighted line* | `link` `#5069ad` at 14% | `link` `#7c91c4` at 16% |
 
 <!-- /tidemark-identity-roles -->
 
@@ -138,13 +140,17 @@ A chart colors its series in the order below, and it leaves out the two state co
 
 ## The Typefaces
 
-The site and the charts set the same faces. The site loads each one through its [Fontsource](https://fontsource.org/) package, whereas a chart draws in the Regular file `tidemark` ships under `src/tidemark/figures/fonts/`, beside the SIL Open Font License each face is published under.
+The site and the charts set the same faces, which `Faces` in `tidemark.figures.theme` declares once. The site loads each one through its [Fontsource](https://fontsource.org/) package, whereas a chart draws in the Regular file `tidemark` ships under `src/tidemark/figures/fonts/`, beside the SIL Open Font License each face is published under.
+
+<!-- tidemark-identity-faces -->
 
 | **Face** | **Sets** | **Site Package** |
 |---|---|---|
 | [Young Serif](https://fonts.google.com/specimen/Young+Serif) | *Display text, titles, and the wordmark* | [`@fontsource/young-serif`](https://fontsource.org/fonts/young-serif) |
 | [Literata](https://fonts.google.com/specimen/Literata) | *Body text, and a chart's axis labels and legend* | [`@fontsource-variable/literata`](https://fontsource.org/fonts/literata) |
 | [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | *Code, and a chart's tick values* | [`@fontsource-variable/jetbrains-mono`](https://fontsource.org/fonts/jetbrains-mono) |
+
+<!-- /tidemark-identity-faces -->
 
 ## The Marks
 
@@ -162,12 +168,22 @@ Every mark is drawn as outlined paths rather than as text, so each one renders t
 
 ### Building the Title
 
-The title sets the word *Tidemark* in Young Serif and puts the monogram, the lowercase serif m whose three arches end in wave crests, in place of the face's own m, with the measurements below given at a type size of 200 units:
+The title sets the word *Tidemark* in Young Serif and puts the monogram, the lowercase serif m whose three arches end in wave crests, in place of the face's own m, with each length below measured from `title.svg` itself in its own units, which set the face at a type size of 200:
 
-- The monogram is drawn in Toronto and scaled to the height of the face's m, which is 106.2 units, while the other letters take Toronto Haze.
-- A stem span is the run of columns whose ink covers at least half a glyph's height, and the face's m spans 165.2 units, starting 21.8 units past the e and ending 20.5 units before the a.
-- The monogram's stems span 146.4 units at that height and stand where the face sets its own, 21.8 units past the e, so the letters after it move 18.8 units left to sit 20.5 units past its last stem. Its entry wedge and its left tail reach 42 units further left, beneath the e.
-- The monogram splits at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e and the right crest crosses the bowl of the a.
-- The word sits inside a margin of 24 units on every side, which makes the file 1023 by 211 units.
+<!-- tidemark-identity-title -->
+
+- **Monogram height, 106.2 units.** The monogram is drawn in Toronto and scaled to the height of the face's own m, while the other letters take Toronto Haze.
+- **Stem span, 146.4 units.** The monogram's stems stand across every column whose ink covers at least half its height.
+- **Past the e, 21.8 units.** The monogram's stems start where the face sets its own m's, this far past the e.
+- **Before the a, 20.5 units.** The letters after the monogram sit this far past its last stem, as the a sits past the face's own m.
+- **Entry wedge, 42.0 units.** The monogram's entry wedge and its left tail reach this far left of its stems, beneath the e.
+- **Letters move left, 18.8 units.** The letters after the monogram move this far left, the width the face's m spans beyond the monogram's stems.
+- **Face's m span, 165.2 units.** The face's own m spans its stems and the distance the letters after it move left together.
+- **Margin, 24.0 units.** The word sits inside this margin on every side of the file.
+- **The file, 1023 × 211 units.** The file's own box holds the word and the margin around it.
+
+<!-- /tidemark-identity-title -->
+
+The monogram splits at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e and the right crest crosses the bowl of the a.
 
 The logo draws the same monogram 96 units tall inside the same margin, and the favicon centers it in a square whose side is the monogram's longer side plus that margin on each edge.

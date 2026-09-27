@@ -2,11 +2,7 @@ import { type Theme, useData }            from 'vitepress'
 import DefaultTheme                       from 'vitepress/theme-without-fonts'
 import { type VNode, defineComponent, h } from 'vue'
 
-import '@fontsource-variable/jetbrains-mono'
-import '@fontsource-variable/literata/opsz-italic.css'
-import '@fontsource-variable/literata/opsz.css'
-import '@fontsource/young-serif'
-
+import 'virtual:tidemark-faces.css'
 import 'virtual:tidemark-palette.css'
 import 'virtual:tidemark-recorder.css'
 import 'virtual:tidemark-letters.css'

@@ -1,49 +1,52 @@
 {
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash|Edit|EnterWorktree|NotebookEdit|Skill|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh\"",
-            "timeout": 10
-          }
+    "hooks": {
+        "PreToolUse": [
+            {
+                "matcher" : "Bash|Edit|EnterWorktree|NotebookEdit|Skill|Write",
+                "hooks"   : [
+                    {
+                        "command" : "\"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh\"",
+                        "timeout" : 10,
+                        "type"    : "command"
+                    }
+                ]
+            }
+        ],
+
+        "SessionStart": [
+            {
+                "hooks": [
+                    {
+                        "command" : "\"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh\"",
+                        "timeout" : 60,
+                        "type"    : "command"
+                    }
+                ]
+            }
+        ],
+
+        "Stop": [
+            {
+                "hooks": [
+                    {
+                        "command" : "\"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh\"",
+                        "timeout" : 10,
+                        "type"    : "command"
+                    }
+                ]
+            }
+        ],
+
+        "UserPromptExpansion": [
+            {
+                "hooks": [
+                    {
+                        "command" : "\"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh\"",
+                        "timeout" : 10,
+                        "type"    : "command"
+                    }
+                ]
+            }
         ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh\"",
-            "timeout": 60
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh\"",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "UserPromptExpansion": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh\"",
-            "timeout": 10
-          }
-        ]
-      }
-    ]
-  }
+    }
 }

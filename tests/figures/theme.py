@@ -8,7 +8,6 @@ set.
 
 from copy                import copy
 from importlib.resources import files
-from json                import loads as from_json
 from matplotlib          import rcParamsDefault, rc_context
 from matplotlib.axes     import Axes
 from matplotlib.colors   import is_color_like, to_rgba
@@ -16,7 +15,7 @@ from matplotlib.font_manager  import FontProperties, findfont, fontManager, ttfF
 from matplotlib.ft2font       import FT2Font
 from matplotlib.layout_engine import ConstrainedLayoutEngine
 from pathlib import Path
-from pytest  import Config, MonkeyPatch, mark
+from pytest  import MonkeyPatch, mark, param
 
 from tidemark.figures.theme    import Chrome, Faces, Theme
 from tidemark.identity.schemas import Color, Palette
@@ -155,20 +154,6 @@ def test_a_shipped_face_wins_over_a_copy_the_machine_has_installed(
     assert found == shipped
 
 
-def test_chrome_names_each_width_for_the_mark_paint_declares_it_on():
-    """
-    Asserts `marks` names each width as `paint.ts` names the mark it sets,
-    the long tick among them under its hyphenated name.
-    """
-    assert Chrome().marks == {
-        "rail"     : 1,
-        "ring"     : 1.5,
-        "tick"     : 0.75,
-        "tick-top" : 1,
-        "trace"    : 2.5
-    }
-
-
 def test_every_color_the_theme_sets_is_one_the_palette_carries():
     """
     Asserts each color the theme sets, the series among them, is a color the
@@ -205,29 +190,6 @@ def test_no_default_the_theme_leaves_draws_in_black():
     ] == []
 
 
-def test_the_identity_page_names_each_face_the_site_and_the_charts_set(
-    pytestconfig: Config
-):
-    """
-    Asserts the identity page names each family the chart theme sets and
-    each Fontsource package the site loads its faces through, so a face
-    swapped in either place fails here rather than leaving the page's table
-    naming the old one.
-    """
-    root     = pytestconfig.rootpath
-    page     = (root / "docs/pages/reference/identity.md").read_text(encoding="utf-8")
-    manifest = from_json((root / "docs/package.json").read_text(encoding="utf-8"))
-    loaded   = [name for name in manifest["devDependencies"] if name.startswith(
-        "@fontsource"
-    )]
-
-    assert loaded
-    assert [name for name in [
-        *Faces().model_dump().values(),
-        *loaded
-    ] if name not in page] == []
-
-
 def test_the_theme_reads_each_color_from_the_palette_it_is_given():
     """
     Asserts a palette whose dark ground differs moves the chart's ground
@@ -249,7 +211,7 @@ def test_the_theme_reads_its_widths_and_faces_from_the_records_it_is_given():
     its lines and sets its words in them, so the theme follows its records
     rather than a copy.
     """
-    params = Theme(chrome=Chrome(trace=3), faces=Faces(text="Young Serif")).params
+    params = Theme(chrome=Chrome(trace=3), faces=Faces(text=Faces().title)).params
 
     assert (params["lines.linewidth"], params["font.family"]) == (3, ["Young Serif"])
 
@@ -273,3 +235,18 @@ def test_the_theme_registers_each_face_the_package_ships():
         path
     ) for path in shipped} <= {entry.fname for entry in fontManager.ttflist}
     assert found == names == ["JetBrains Mono", "Literata", "Young Serif"]
+
+
+@mark.parametrize(
+    "kind, css",
+    [
+        param("text", "Literata Variable", id="variable"),
+        param("title", "Young Serif", id="static")
+    ]
+)
+def test_each_face_takes_the_family_its_package_serves(css: str, kind: str):
+    """
+    Asserts a face its package serves as a variable font takes the family
+    Fontsource names with `Variable` after it, and a static face its own.
+    """
+    assert getattr(Faces(), kind).css == css

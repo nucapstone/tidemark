@@ -6,7 +6,7 @@ shape of its own rows.
 
 from collections.abc import Iterator
 from more_itertools  import duplicates_everseen
-from pydantic        import ValidationError
+from pydantic        import Field, ValidationError
 
 from tidemark.identity.schemas import Palette
 from tidemark.repo.checks      import Check
@@ -36,13 +36,19 @@ class LabelCheck(Check):
     reports where the two differ.
     """
 
+    palette: Palette = Field(default_factory=Palette.shipped)
+    """
+    The palette whose colors a label may take, and whose label hues a label
+    must wear.
+    """
+
     def scan(self) -> Iterator[Finding]:
         """
         Names each field that fails the registry's parse, or else each label
         that breaks one of the rules above.
         """
         try:
-            labels = Registry.model_validate(self.tree.parsed(Registry.file)).labels
+            labels = Registry.read(self.tree).labels
         except ValidationError as invalid:
             for detail in invalid.errors(include_url=False):
                 yield Finding(
@@ -83,13 +89,12 @@ class LabelCheck(Check):
             "label colors shared by more than one label"
         )
 
-        palette = Palette.shipped()
-        worn    = {label.hex for label in labels}
+        worn = {label.hex for label in labels}
         yield from self.listed(
-            worn - set(palette.colors.values()),
+            worn - set(self.palette.colors.values()),
             "label colors the palette lacks"
         )
         yield from self.listed(
-            {name for name, hue in palette.labels.items() if hue.hex not in worn},
+            {name for name, hue in self.palette.labels.items() if hue.hex not in worn},
             "hues the palette keeps for a label that no label wears"
         )

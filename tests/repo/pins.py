@@ -208,6 +208,14 @@ from tidemark.repo.pins   import LockCheck, ParityCheck
         ),
         param(
             ParityCheck,
+            "docs/package.json",
+            r'"@fontsource/young-serif"',
+            '"@fontsource/young-serif-display"',
+            "Faces title package ↔ docs/package.json",
+            id = "parity-face-package"
+        ),
+        param(
+            ParityCheck,
             "docs/.vitepress/lib/shared/paint.ts",
             r"(trace\s+: outline\('trace', )2\.5",
             r"\g<1>3",

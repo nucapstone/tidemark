@@ -14,7 +14,7 @@ from re                 import fullmatch, search
 from urllib.parse       import urljoin
 
 from tidemark.figures.theme    import Theme
-from tidemark.identity.schemas import Palette
+from tidemark.identity.schemas import DIGITS, Palette
 from tidemark.repo.checks      import Check
 from tidemark.repo.schemas     import Finding, Parity
 
@@ -151,7 +151,7 @@ class ParityCheck(Check):
                 label = f"{readme} {badge} badge color ↔ Palette toronto",
                 left  = self.extract(
                     message = f"{readme} carries no {badge} badge color",
-                    pattern = rf"{badge}\.svg[^\n]*?(?:-|color=)([0-9a-f]{{6}})\b",
+                    pattern = rf"{badge}\.svg[^\n]*?(?:-|color=)({DIGITS})\b",
                     text    = landing
                 ),
                 right = toronto
@@ -159,6 +159,25 @@ class ParityCheck(Check):
             for badge in sorted(
                 glyph.stem for glyph in Path("docs/assets/badges").glob("*.svg")
             )
+        ]
+
+    @property
+    def faces(self) -> list[Parity]:
+        """
+        Pairs the Fontsource package each face the chart theme's `Faces`
+        record declares with the one `docs/package.json` pins under the same
+        name, which the site loads the face from.
+        """
+        site = self.tree.parsed("docs/package.json")["devDependencies"]
+
+        return [
+            Parity(
+                label = f"src/tidemark/figures/theme.py Faces {kind} package ↔ "
+                "docs/package.json",
+                left  = face.package,
+                right = face.package if face.package in site else "no such package"
+            )
+            for kind, face in Theme().faces
         ]
 
     @property
@@ -300,6 +319,7 @@ class ParityCheck(Check):
             ),
             *self.actions,
             *self.badges,
+            *self.faces,
             *self.runners,
             *self.widths
         ]

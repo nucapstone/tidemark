@@ -12,7 +12,12 @@ from pathlib        import Path
 from pydantic       import BaseModel, BeforeValidator, Field
 from subprocess     import check_output
 from tomllib        import loads as from_toml
-from typing         import Annotated, ClassVar, Literal, Self
+from typing         import Annotated, ClassVar, Literal, Self, TYPE_CHECKING
+
+from tidemark.identity.schemas import DIGITS
+
+if TYPE_CHECKING:
+    from tidemark.repo.tree import Tree
 
 
 class Finding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -113,7 +118,7 @@ class Label(BaseModel, extra="forbid", frozen=True):
     run gha:labels` syncs to the repository.
     """
 
-    color       : Annotated[str, Field(pattern=r"^[0-9a-f]{6}$")]
+    color       : Annotated[str, Field(pattern=f"^{DIGITS}$")]
     description : str
     name        : str
 
@@ -204,8 +209,13 @@ class Registry(BaseModel, extra="forbid", frozen=True):
     labels: list[Label]
 
     @classmethod
-    def read(cls) -> Self:
+    def read(cls, tree: Tree | None = None) -> Self:
         """
-        Reads the registry at `file`.
+        Reads the registry at `file`, through `tree` where one is given, so
+        the file is parsed once however many checks read it.
         """
-        return cls.model_validate(from_toml(cls.file.read_text(encoding="utf-8")))
+        return cls.model_validate(
+            tree.parsed(cls.file) if tree else from_toml(
+                cls.file.read_text(encoding="utf-8")
+            )
+        )

@@ -1,0 +1,91 @@
+{
+    "after"  : 654.2,
+    "before" : 465.6,
+    "shift"  : 18.8,
+
+    "ink": {
+        "x0" : 24.0,
+        "x1" : 999.2,
+        "y0" : 24.0,
+        "y1" : 186.6
+    },
+
+    "monogram": {
+        "x0" : 445.4,
+        "x1" : 679.6,
+        "y0" : 77.8,
+        "y1" : 184.00134229030678
+    },
+
+    "parts": [
+        "monogram", "before", "before", "before", "before",
+        "after", "after", "after", "monogram"
+    ],
+
+    "readings": [
+        {
+            "key"   : "height",
+            "label" : "Monogram height",
+            "says"  :
+                "The monogram is drawn in Toronto and scaled to the height of the face's own m, while the other letters take Toronto Haze.",
+            "value" : "106.2"
+        },
+        {
+            "key"   : "span",
+            "label" : "Stem span",
+            "says"  :
+                "The monogram's stems stand across every column whose ink covers at least half its height.",
+            "value" : "146.4"
+        },
+        {
+            "key"   : "e",
+            "label" : "Past the e",
+            "says"  :
+                "The monogram's stems start where the face sets its own m's, this far past the e.",
+            "value" : "21.8"
+        },
+        {
+            "key"   : "a",
+            "label" : "Before the a",
+            "says"  :
+                "The letters after the monogram sit this far past its last stem, as the a sits past the face's own m.",
+            "value" : "20.5"
+        },
+        {
+            "key"   : "wedge",
+            "label" : "Entry wedge",
+            "says"  :
+                "The monogram's entry wedge and its left tail reach this far left of its stems, beneath the e.",
+            "value" : "42.0"
+        },
+        {
+            "key"   : "shift",
+            "label" : "Letters move left",
+            "says"  :
+                "The letters after the monogram move this far left, the width the face's m spans beyond the monogram's stems.",
+            "value" : "18.8"
+        },
+        {
+            "key"   : "face",
+            "label" : "Face's m span",
+            "says"  :
+                "The face's own m spans its stems and the distance the letters after it move left together.",
+            "value" : "165.2"
+        },
+        {
+            "key"   : "margin",
+            "label" : "Margin",
+            "says"  : "The word sits inside this margin on every side of the file.",
+            "value" : "24.0"
+        },
+        {
+            "key"   : "file",
+            "label" : "The file",
+            "says"  : "The file's own box holds the word and the margin around it.",
+            "value" : "1023 × 211"
+        }
+    ],
+
+    "stems" : [487.3608333333333, 633.7358333333334],
+    "view"  : [1023.0, 211.0]
+}

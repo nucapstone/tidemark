@@ -1,0 +1,110 @@
+"""
+Pins what `Title.measured` reads off `docs/assets/title.svg`, meaning each
+length the identity page states, which part of the title each outline draws,
+and how one path element becomes an outline where the file has moved it.
+"""
+
+from matplotlib.path       import Path as Outline
+from pytest                import fixture, mark, param
+from xml.etree.ElementTree import Element
+
+from tidemark.identity.title import Box, Glyph, Title
+
+
+@fixture(scope="module")
+def title() -> Title:
+    """
+    Measures the title the repository ships once for every case below.
+    """
+    return Title.measured()
+
+
+@mark.parametrize(
+    "key, value",
+    [
+        param("height", "106.2", id="height"),
+        param("span", "146.4", id="span"),
+        param("e", "21.8", id="e"),
+        param("a", "20.5", id="a"),
+        param("wedge", "42.0", id="wedge"),
+        param("shift", "18.8", id="shift"),
+        param("face", "165.2", id="face"),
+        param("margin", "24.0", id="margin"),
+        param("file", "1023 × 211", id="file")
+    ]
+)
+def test_each_length_the_page_states_is_read_off_the_file(
+    key   : str,
+    title : Title,
+    value : str
+):
+    """
+    Asserts each length the identity page lists comes out of the file at the
+    value the page states.
+    """
+    assert {reading.key: reading.value for reading in title.readings}[key] == value
+
+
+def test_a_path_reads_each_command_into_its_moved_outline():
+    """
+    Asserts `H` and `V` each hold one coordinate, `Q` holds a control point
+    and an end point, and `Z` closes on the path's start, every vertex moved
+    by the translation the element carries.
+    """
+    element = Element(
+        "path",
+        {"class": "m", "d": "M0 0H10V5Q5 8 0 5Z", "transform": "translate(2 3)"}
+    )
+    glyph = Glyph.read(element)
+
+    assert glyph.mark is True
+    assert glyph.moved == 2.0
+    assert glyph.outline.vertices.tolist() == [
+        [2, 3],
+        [12, 3],
+        [12, 8],
+        [7, 11],
+        [2, 8],
+        [2, 3]
+    ]
+    assert glyph.outline.codes.tolist() == [
+        Outline.MOVETO, Outline.LINETO, Outline.LINETO,
+        Outline.CURVE3, Outline.CURVE3, Outline.CLOSEPOLY
+    ]
+
+
+def test_a_path_without_a_translation_stays_where_it_is_drawn():
+    """
+    Asserts a letter's path carrying no transform is read in place and not
+    taken for the monogram.
+    """
+    glyph = Glyph.read(Element("path", {"d": "M1 1L4 1L4 5Z"}))
+
+    assert glyph.mark is False
+    assert glyph.moved == 0.0
+    assert Box.around([glyph.outline]) == Box(
+        x0 = 1,
+        x1 = 4,
+        y0 = 1,
+        y1 = 5
+    )
+    assert Box.around([glyph.outline]).height == 4
+
+
+def test_each_outline_is_assigned_the_part_of_the_title_it_draws(title: Title):
+    """
+    Asserts the monogram's two halves open and close the file, with the four
+    letters before it and the three after it between them.
+    """
+    assert title.parts == ["monogram", *["before"] * 4, *["after"] * 3, "monogram"]
+
+
+def test_the_readings_run_from_the_monogram_out_to_the_file(title: Title):
+    """
+    Asserts the readings keep the order a reader meets them in, which the
+    page's list and the site's drawing both follow.
+    """
+    assert [reading.key for reading in title.readings] == [
+        "height", "span", "e", "a", "wedge",
+        "shift", "face", "margin", "file"
+    ]

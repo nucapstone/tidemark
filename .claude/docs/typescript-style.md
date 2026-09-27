@@ -99,6 +99,8 @@ Inside an object literal, the entries whose values fit on one row come first and
 
 Consecutive entries whose values fit on one row form one alignment group, padded so every colon lands at a shared column. A string wrapped by concatenation stays inside that group, because it reads as one scalar rather than as a structural value. A single multi-line entry aligns its colon with the scalars above it, taking no blank line, so the literal reads as one block. Once a second multi-line entry appears, a blank line separates the scalar group from the nested ones and sits between each nested entry, and a group holding one entry writes its key with no padding before the colon.
 
+A JSON file under `docs/` is held to Prose's rules for a Python literal rather than to this section, since `docs:render` lays out every JSON file git tracks, per [`docs-site.md` → Laying Out JSON](docs-site.md#laying-out-json).
+
 ```ts
 export default {
   Layout  : () => h(DefaultTheme.Layout, null, SLOTS),

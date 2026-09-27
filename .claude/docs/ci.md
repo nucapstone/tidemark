@@ -142,6 +142,8 @@ The things the repository needs on GitHub are written down in the repository and
 | `.github/rulesets/main.json` | Main-branch protection, meaning a pull request with squash as the only merge method, a linear history, no deletion, no force push, and `⚓ All Clear` required | *`mise run gha:rulesets`, creating each ruleset by `POST` or updating it in place by name through `PUT`* | The gate check in `repo:audit` |
 | `.github/rulesets/tags.json` | Tag protection covering every tag, meaning no update and no deletion | *`mise run gha:rulesets`* | |
 
+A ruleset file is JSON written by hand, so `docs:render` lays it out the way Prose lays out a Python literal and `repo:audit` fails one that drifts, per [`docs-site.md` → Laying Out JSON](docs-site.md#laying-out-json).
+
 Two rulesets the organization owns are already active on this repository and no file here declares them, `classroom50-protect-submission-history` enforcing no force push and no deletion on the default branch and `classroom50-feedback-base-lock` locking a `feedback` branch this repository does not carry, both unbypassable. So the no-deletion and no-force-push rules `main.json` names are enforced twice over, and removing them from the file would not loosen either one.
 
 `gha:rulesets` also applies the repository settings no ruleset carries, and both apply tasks mutate GitHub state and wait for explicit approval like any other mutation, per `CLAUDE.md` → Agent Authorization:

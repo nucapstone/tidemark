@@ -5,17 +5,18 @@ disk has drifted from what it renders:
 - `Region`, the part of a page between a pair of HTML comments
 - `Document`, a file written whole
 - `Footnotes`, the footnote definitions of a Markdown file
+- `Layout`, a JSON file written by hand
 
 `Table` beside them writes every table the task renders.
 """
 
 from abc             import abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from difflib         import unified_diff
 from json            import dumps as to_json
 from pathlib         import Path
 from pydantic        import BaseModel
-from subprocess      import check_output
+from subprocess      import check_output, run
 from typing          import Self
 
 from tidemark.citations.pages   import Page
@@ -113,6 +114,19 @@ class Target(BaseModel, extra="forbid", frozen=True):
             message = f"{problem}, so run `mise run docs:render`"
         )
 
+    @staticmethod
+    def listed(pattern: str) -> list[Path]:
+        """
+        Lists every file git tracks whose path matches `pattern`.
+        """
+        return [
+            Path(page)
+            for page in check_output(
+                ["git", "ls-files", pattern],
+                encoding = "utf-8"
+            ).splitlines()
+        ]
+
     @abstractmethod
     def spliced(self, text: str) -> str:
         """
@@ -177,11 +191,45 @@ class Footnotes(Target):
         edit here.
         """
         return [
-            cls(bibliography=bibliography, name="footnotes", page=Path(page))
-            for page in check_output(
-                ["git", "ls-files", "*.md"],
-                encoding = "utf-8"
-            ).splitlines()
+            cls(bibliography=bibliography, name="footnotes", page=page)
+            for page in Target.listed("*.md")
+        ]
+
+
+class Layout(Target):
+    """
+    One JSON file written by hand, which the task lays out as
+    `Document.laid` does, starting from the line breaks its author chose.
+    """
+
+    @property
+    def findings(self) -> list[Finding]:
+        """
+        Names this file as laid out otherwise than Prose lays out the same
+        text read as a Python literal.
+        """
+        return [self.flagged(
+            "the file is not laid out the way Prose lays out a literal"
+        )]
+
+    def spliced(self, text: str) -> str:
+        """
+        Lays out `text` afresh.
+        """
+        return Document.laid(text)
+
+    @classmethod
+    def tracked(cls, rendered: Iterable[Target]) -> list[Self]:
+        """
+        Builds one for every JSON file git tracks that none of `rendered`
+        writes from a declaration, so a file added under any directory joins
+        with no edit here.
+        """
+        written = {target.page for target in rendered}
+        return [
+            cls(name="layout", page=page)
+            for page in Target.listed("*.json")
+            if page not in written
         ]
 
 
@@ -207,6 +255,22 @@ class Region(Target):
         Writes the comment that begins the region.
         """
         return self.marker(self.name)
+
+    @classmethod
+    def each(
+        cls,
+        page     : Path,
+        prefix   : str,
+        rendered : dict[str, Callable[[], str]]
+    ) -> list[Self]:
+        """
+        Builds one region of `page` per entry of `rendered`, each named for
+        its key after `prefix` and rendered by its value.
+        """
+        return [
+            cls(name=f"{prefix}{name}", page=page, rendered=render)
+            for name, render in rendered.items()
+        ]
 
     @staticmethod
     def marker(name: str, closing: bool = False) -> str:
@@ -276,15 +340,44 @@ class Document(Region):
     @classmethod
     def json(cls, name: str, page: Path, value: Callable[[], object]) -> Self:
         """
-        Builds a document holding `value` as JSON, indented, sorted by key,
-        and closed with a newline, so the file reads the same however the
-        declaration it came from is ordered.
+        Builds a document holding `value` as JSON written on one line and
+        then laid out by `laid`, so every line break in the file is one
+        Prose places and the file reads the same however the declaration it
+        came from is ordered.
         """
         return cls(
             name     = name,
             page     = page,
-            rendered = lambda: to_json(value(), indent=2, sort_keys=True) + "\n"
+            rendered = lambda: cls.laid(f"{to_json(value(), ensure_ascii=False)}\n")
         )
+
+    @staticmethod
+    def laid(text: str) -> str:
+        """
+        Lays out the JSON `text` the way Prose lays out the same text
+        read as a Python literal, where `true`, `false`, and `null` read
+        as names. Each object's keys fall in the order Prose gives a
+        dictionary's, the colons align where Prose aligns them, and Prose
+        starts from the line breaks `text` already carries, as it does from
+        a Python file's.
+        """
+        return run(
+            [
+                "prose",
+                "format",
+                "--stdin",
+                "--stdin-filename",
+                "value.py",
+                # `normalize-literals` would requote a string holding a double quote
+                "--select",
+                "alphabetize-siblings,align-colons,reflow-collections,"
+                "strip-stranded-padding,strip-trailing-commas"
+            ],
+            capture_output = True,
+            check          = True,
+            encoding       = "utf-8",
+            input          = f"value = {text}"
+        ).stdout.removeprefix("value = ")
 
     def spliced(self, text: str) -> str:
         """

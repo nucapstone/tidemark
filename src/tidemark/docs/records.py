@@ -11,11 +11,13 @@ from inspect        import getmembers, isclass
 from pandera.polars import DataFrameModel
 from pathlib        import Path
 from pydantic       import BaseModel, Field
-from typing         import Self
+from typing         import ClassVar, Self
 
 from tidemark.docs.targets     import Region, Table
+from tidemark.figures.theme    import Faces
 from tidemark.gauges           import schemas
-from tidemark.identity.schemas import Color, Pair, Palette, Role, Roles
+from tidemark.identity.schemas import Color, Pair, Palette
+from tidemark.identity.title   import Title
 from tidemark.pipeline.schemas import DeclaredStep
 
 
@@ -96,29 +98,37 @@ class Identity(BaseModel, extra="forbid", frozen=True):
     handed out as one region apiece so the page's prose sits between them.
     """
 
-    page    : Path
-    palette : Palette = Field(default_factory=Palette.shipped)
+    prefix: ClassVar[str] = "identity-"
+    """
+    What the name of each region the page carries opens with.
+    """
 
-    def declared(self, colors: dict[str, Color]) -> str:
+    faces   : Faces   = Field(default_factory=Faces)
+    page    : Path    = Path("docs/pages/reference/identity.md")
+    palette : Palette = Field(default_factory=Palette.shipped)
+    title   : Title   = Field(default_factory=Title.measured)
+
+    def colors(self, cells: dict[str, str], header: str) -> str:
         """
-        Renders one table of declared colors, each row naming the color's
-        token, its hex, its name, and what it is for.
+        Renders one table of colors, each row naming the color's token, its
+        hex, and its name beside the cell `cells` holds for it.
 
         Args:
-            colors: The colors the table holds, under the name each is filed
-                    by.
+            cells  : The last column's cell for each color, under the token
+                     the palette files the color by.
+            header : What the last column holds.
         """
         return str(
             Table(
-                headers = ["Token", "Hex", "Name", "Purpose"],
+                headers = ["Token", "Hex", "Name", header],
                 rows    = [
                     [
-                        f"`{key}`",
-                        f"`{color.hex}`",
-                        self.palette.names[key],
-                        f"*{color.purpose}*"
+                        f"`{token}`",
+                        f"`{self.palette.colors[token]}`",
+                        self.palette.names[token],
+                        cell
                     ]
-                    for key, color in colors.items()
+                    for token, cell in cells.items()
                 ]
             )
         )
@@ -143,25 +153,49 @@ class Identity(BaseModel, extra="forbid", frozen=True):
             )
         )
 
-    def ramps(self) -> str:
+    def faces_table(self) -> str:
         """
-        Renders the table of ramp steps, each row naming the step's token,
-        its hex, its name, and the CSS that derives it from its color.
+        Renders the table of faces, each row naming the face beside the page
+        that shows it whole, what it sets, and the Fontsource package the
+        site loads it from, from the title face down to the numerals.
         """
         return str(
             Table(
-                headers = ["Token", "Hex", "Name", "Mix"],
+                headers = ["Face", "Sets", "Site Package"],
                 rows    = [
                     [
-                        f"`{token}`",
-                        f"`{self.palette.colors[token]}`",
-                        self.palette.names[token],
-                        f"`{expression}`"
+                        f"[{face.family}]({face.specimen})",
+                        f"*{face.sets}*",
+                        f"[`{face.package}`](https://fontsource.org/fonts/"
+                        f"{face.package.rpartition('/')[2]})"
                     ]
-                    for token, expression in self.palette.expressions.items()
+                    for face in (self.faces.title, self.faces.text, self.faces.numerals)
                 ]
             )
         )
+
+    def lengths(self) -> str:
+        """
+        Renders the lengths the title is built from as a list, each naming
+        the length and its value in bold ahead of the sentence saying what
+        it measures.
+        """
+        return "\n".join(
+            f"- **{reading.label}, {reading.value} units.** {reading.says}"
+            for reading in self.title.readings
+        )
+
+    def purposes(self, colors: dict[str, Color]) -> dict[str, str]:
+        """
+        Writes what each of `colors` is for as its cell, where a hue only a
+        label wears says so.
+        """
+        return {
+            key: f"*{color.purpose}, which appears on a label alone*"
+            if key in self.palette.labels
+            else f"*{color.purpose}*"
+            for key, color in colors.items()
+        }
 
     def regions(self) -> list[Region]:
         """
@@ -170,23 +204,39 @@ class Identity(BaseModel, extra="forbid", frozen=True):
         Returns:
             Those regions, each rendering its own table.
         """
-        tables = {
-            "emblems"  : self.emblems,
-            "hues"     : partial(
-                self.declared,
-                self.palette.hues | self.palette.labels
-            ),
-            "neutrals" : partial(self.declared, self.palette.neutrals),
-            "ramps"    : self.ramps,
-            "roles"    : self.roles,
-            "series"   : self.series,
-            "shown"    : partial(self.steps, self.palette.roles.shown),
-            "text"     : partial(self.steps, self.palette.roles.text)
-        }
-        return [
-            Region(name=f"identity-{name}", page=self.page, rendered=rendered)
-            for name, rendered in tables.items()
-        ]
+        palette = self.palette
+        return Region.each(
+            self.page,
+            self.prefix,
+            {
+                "emblems" : self.emblems,
+                "faces"   : self.faces_table,
+
+                "hues": partial(
+                    self.colors,
+                    cells  = self.purposes(palette.hues | palette.labels),
+                    header = "Purpose"
+                ),
+
+                "neutrals": partial(
+                    self.colors,
+                    cells  = self.purposes(palette.neutrals),
+                    header = "Purpose"
+                ),
+
+                "ramps": partial(
+                    self.colors,
+                    cells = {token: f"`{mix}`" for token, mix in palette.expressions.items()},
+                    header = "Mix"
+                ),
+
+                "roles"  : self.roles,
+                "series" : self.series,
+                "shown"  : partial(self.steps, palette.roles.shown),
+                "text"   : partial(self.steps, palette.roles.text),
+                "title"  : self.lengths
+            }
+        )
 
     def roles(self) -> str:
         """
@@ -201,11 +251,10 @@ class Identity(BaseModel, extra="forbid", frozen=True):
                 rows    = [
                     [
                         f"`{name}`",
-                        f"*{Table.cell(Roles.model_fields[name].description)}*",
+                        f"*{Table.cell(self.palette.roles.meanings[name])}*",
                         *role.written(self.palette)
                     ]
-                    for name, role in self.palette.roles
-                    if isinstance(role, Role)
+                    for name, role in self.palette.roles.named.items()
                 ]
             )
         )

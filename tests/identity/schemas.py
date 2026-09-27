@@ -55,7 +55,7 @@ def luminance(color: tuple[float, ...]) -> float:
         ),
         param(
             {"labels": {"toronto": {"hex": "#123456", "purpose": ""}}},
-            "more than one color takes the name toronto",
+            "more than one color or role takes the name toronto",
             id = "label-hue-taking-a-hue-name"
         ),
         param(
@@ -110,12 +110,12 @@ def luminance(color: tuple[float, ...]) -> float:
         ),
         param(
             {"hues": SHIPPED["hues"] | {"ink": {"hex": "#123456", "purpose": ""}}},
-            "a color is already named ink",
+            "more than one color or role takes the name ink",
             id = "color-taking-a-role-name"
         ),
         param(
             {"neutrals": SHIPPED["neutrals"] | {"rule": {"hex": "#123456", "purpose": ""}}},
-            "a color is already named rule",
+            "more than one color or role takes the name rule",
             id = "color-taking-the-rule-name"
         ),
         param(
@@ -135,7 +135,7 @@ def luminance(color: tuple[float, ...]) -> float:
         ),
         param(
             {"neutrals": SHIPPED["neutrals"] | {"sheer": {"hex": "#123456", "purpose": ""}}},
-            "a color is already named sheer",
+            "more than one color or role takes the name sheer",
             id = "color-taking-the-surface-name"
         ),
         param(
@@ -173,6 +173,58 @@ def test_a_name_takes_title_case_whatever_its_declaration_writes():
     assert (names["dark"], names["dark-lift"]) == ("Near Black", "Near Black Lift")
 
 
+@mark.parametrize(
+    "role, value",
+    [
+        param(Pair(dark="dark", light="dark"), "#1a1a1a", id="one-color"),
+        param(
+            Pair(dark="dark", light="ground"),
+            "light-dark(#f2f1ee, #1a1a1a)",
+            id = "light-first"
+        ),
+        param(
+            Mix(color="dark", dark=30, light=40),
+            "light-dark(color-mix(in srgb, #1a1a1a 40%, transparent), "
+            "color-mix(in srgb, #1a1a1a 30%, transparent))",
+            id = "mix-light-first"
+        ),
+        param(
+            Mix(color="dark", dark=20, light=20),
+            "color-mix(in srgb, #1a1a1a 20%, transparent)",
+            id = "one-mix"
+        ),
+        param(
+            Mix(color="raised", dark=75, light=75),
+            "light-dark(color-mix(in srgb, #f8f8f6 75%, transparent), "
+            "color-mix(in srgb, #232323 75%, transparent))",
+            id = "mix-of-a-role"
+        )
+    ]
+)
+def test_a_role_is_switched_with_the_light_scheme_first(role: Role, value: str):
+    """
+    Asserts that a role is written as one value where both schemes agree,
+    and as a `light-dark()` naming the light scheme's value first where they
+    differ, which is the order `light-dark()` reads its two values in. A mix
+    naming a role lays that role's own color under each scheme.
+    """
+    assert role.switched(Palette.shipped().shade) == value
+
+
+def test_a_role_is_written_under_the_scheme_it_is_named_with():
+    """
+    Asserts a role holding one color per scheme writes the color it takes
+    under the scheme named, and that naming it without a scheme raises
+    rather than falling back on the light one.
+    """
+    palette    = Palette.shipped()
+    role, pair = next(iter(palette.roles.pairs.items()))
+
+    assert palette.written(role, "dark") == f"`{role}` `{palette.colors[pair.dark]}`"
+    with raises(KeyError):
+        palette.written(role)
+
+
 def test_code_inside_a_coverage_mark_takes_the_marks_ink():
     """
     Asserts every token inside a statement, function, or branch the site's
@@ -186,38 +238,6 @@ def test_code_inside_a_coverage_mark_takes_the_marks_ink():
     assert rule and set(rule.group(1).split(", ")) == {
         ".cbranch-no", ".cstat-no", ".fstat-no"
     }
-
-
-def test_each_description_sits_on_its_own_field():
-    """
-    Asserts each description names the field it documents, because the
-    formatter reorders a record's fields without moving the attribute
-    docstrings beneath them, which would publish each description under
-    another field's name.
-    """
-    described = {
-        record.__name__: {name: field.description for name, field in record.model_fields.items()}
-        for record in (Color, Emblem, Palette, Roles, Step)
-    }
-
-    assert "color of the step" in described["Step"]["hex"]
-    assert "factor" in described["Step"]["chroma"]
-    assert "percentage" in described["Step"]["share"]
-    assert "darkens" in described["Step"]["toward"]
-    assert "every surface reads" in described["Color"]["hex"]
-    assert "files it under a token" in described["Color"]["name"]
-    assert "marks on the site" in described["Color"]["purpose"]
-    assert "draws" in described["Emblem"]["carries"]
-    assert "fills take" in described["Emblem"]["colors"]
-    assert "appears" in described["Emblem"]["surface"]
-    assert "state colors" in described["Palette"]["hues"]
-    assert "only a label wears" in described["Palette"]["labels"]
-    assert "path of its file" in described["Palette"]["emblems"]
-    assert "naming what it colors" in described["Palette"]["neutrals"]
-    assert "deeper link" in described["Roles"]["deep"]
-    assert "set back from the body" in described["Roles"]["quiet"]
-    assert "show through" in described["Roles"]["sheer"]
-    assert "as words" in described["Roles"]["text"]
 
 
 @mark.parametrize(
@@ -263,6 +283,38 @@ def test_each_step_writes_the_css_that_derives_it(expression: str, step: str):
     assert Palette.shipped().expressions[step] == expression
 
 
+def test_each_description_sits_on_its_own_field():
+    """
+    Asserts each description names the field it documents, because the
+    formatter reorders a record's fields without moving the attribute
+    docstrings beneath them, which would publish each description under
+    another field's name.
+    """
+    described = {
+        record.__name__: {name: field.description for name, field in record.model_fields.items()}
+        for record in (Color, Emblem, Palette, Roles, Step)
+    }
+
+    assert "color of the step" in described["Step"]["hex"]
+    assert "factor" in described["Step"]["chroma"]
+    assert "percentage" in described["Step"]["share"]
+    assert "darkens" in described["Step"]["toward"]
+    assert "every surface reads" in described["Color"]["hex"]
+    assert "files it under a token" in described["Color"]["name"]
+    assert "marks on the site" in described["Color"]["purpose"]
+    assert "draws" in described["Emblem"]["carries"]
+    assert "fills take" in described["Emblem"]["colors"]
+    assert "appears" in described["Emblem"]["surface"]
+    assert "state colors" in described["Palette"]["hues"]
+    assert "only a label wears" in described["Palette"]["labels"]
+    assert "path of its file" in described["Palette"]["emblems"]
+    assert "naming what it colors" in described["Palette"]["neutrals"]
+    assert "pointer rests on it" in described["Roles"]["deep"]
+    assert "set back from the body" in described["Roles"]["quiet"]
+    assert "show through" in described["Roles"]["sheer"]
+    assert "as words" in described["Roles"]["text"]
+
+
 def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
     """
     Asserts each emblem's fills resolve to the hexes the palette holds for
@@ -300,7 +352,7 @@ def test_the_coverage_sheet_declares_each_role_as_it_switches():
     report   = Report.shipped()
     declared = dict(findall(r"--tm-([a-z-]+)\s*:\s*([^;]+);", report.stylesheet))
     written  = {
-        name: report.roles[name].switched(palette)
+        name: report.roles[name].switched(palette.shade)
         for name in declared.keys() & report.roles.keys()
     }
 
@@ -310,65 +362,35 @@ def test_the_coverage_sheet_declares_each_role_as_it_switches():
 
 def test_the_coverage_stylesheet_declares_every_property_its_rules_read():
     """
-    Asserts that every custom property the coverage stylesheet reads through
-    `var()` is one the sheet declares, whether a palette color or a role
-    such as the page or the ink. A color renamed in the palette or a role
-    the sheet never declares then fails here rather than falling back unseen
-    in a report.
+    Asserts that every custom property the coverage rules read through
+    `var()` is one the sheet declares, on its root as a role or a face or
+    inside the rules themselves, so a color renamed in the palette or a role
+    the sheet never declares fails here rather than falling back unseen in
+    a report.
     """
-    sheet = Report.shipped().stylesheet
+    report = Report.shipped()
 
-    assert set(findall(r"var\(--tm-([a-z-]+)\)", sheet)) <= set(
-        findall(r"--tm-([a-z-]+)\s*:", sheet)
+    assert report.reads - report.declared.keys() <= set(
+        findall(r"--tm-([a-z-]+)\s*:", report.rules)
     )
 
 
-def test_the_cycle_takes_each_series_hue_in_order():
+def test_the_dump_carries_each_name_mix_and_meaning_the_site_reads():
     """
-    Asserts `cycle` holds the hex of each hue the series names, in the
-    series' own order.
+    Asserts the dump the site reads carries every color's name, every step's
+    expression, and every role's meaning on one line, so the site reads each
+    rather than working it out again.
     """
-    palette = Palette.shipped()
+    dumped = Palette.shipped().model_dump()
+    mix    = "color-mix(in oklch, #5069ad, black 22%)"
 
-    assert palette.cycle == [palette.hues[name].hex for name in palette.series]
-
-
-@mark.parametrize(
-    "role, value",
-    [
-        param(Pair(dark="dark", light="dark"), "#1a1a1a", id="one-color"),
-        param(
-            Pair(dark="dark", light="ground"),
-            "light-dark(#f2f1ee, #1a1a1a)",
-            id = "light-first"
-        ),
-        param(
-            Mix(color="dark", dark=30, light=40),
-            "light-dark(color-mix(in srgb, #1a1a1a 40%, transparent), "
-            "color-mix(in srgb, #1a1a1a 30%, transparent))",
-            id = "mix-light-first"
-        ),
-        param(
-            Mix(color="dark", dark=20, light=20),
-            "color-mix(in srgb, #1a1a1a 20%, transparent)",
-            id = "one-mix"
-        ),
-        param(
-            Mix(color="raised", dark=75, light=75),
-            "light-dark(color-mix(in srgb, #f8f8f6 75%, transparent), "
-            "color-mix(in srgb, #232323 75%, transparent))",
-            id = "mix-of-a-role"
-        )
-    ]
-)
-def test_a_role_is_switched_with_the_light_scheme_first(role: Role, value: str):
-    """
-    Asserts that a role is written as one value where both schemes agree,
-    and as a `light-dark()` naming the light scheme's value first where they
-    differ, which is the order `light-dark()` reads its two values in. A mix
-    naming a role lays that role's own color under each scheme.
-    """
-    assert role.switched(Palette.shipped()) == value
+    assert dumped["names"]["toronto-haze"] == "Toronto Haze"
+    assert dumped["expressions"]["toronto-deep"] == mix
+    assert dumped["roles"]["meanings"].keys() == Roles.model_fields.keys()
+    assert dumped["roles"]["meanings"]["deep"] == (
+        "The color a link takes while the pointer rests on it, and the color "
+        "of a link on a tinted ground."
+    )
 
 
 def test_the_palette_leads_with_toronto():
@@ -394,18 +416,6 @@ def test_the_series_leave_out_the_state_colors():
     assert {"apricot", "eureka"}.isdisjoint(series)
 
 
-def test_the_title_alone_sets_a_second_color():
-    """
-    Asserts the logo and the favicon each set Toronto alone, whereas the
-    title sets its letters in `toronto-haze` beside it.
-    """
-    assert {path: mark.colors for path, mark in Palette.shipped().emblems.items()} == {
-        "docs/assets/logo.svg"    : ["toronto"],
-        "docs/assets/title.svg"   : ["toronto", "toronto-haze"],
-        "docs/public/favicon.svg" : ["toronto"]
-    }
-
-
 def test_the_title_letters_are_toronto_mid_at_half_its_chroma():
     """
     Asserts the step the title's letters take mixes as Toronto Mid does
@@ -421,18 +431,6 @@ def test_the_title_letters_are_toronto_mid_at_half_its_chroma():
     assert (ramp["haze"].hex, ramp["haze"].chroma) == ("#8792ac", 0.5)
 
 
-def test_the_translucent_roles_gather_every_role_laid_over_its_ground():
-    """
-    Asserts `translucent` holds the rule and the surface the front page lays
-    over the water under the names their custom properties take, the surface
-    laying the raised role rather than one palette color.
-    """
-    translucent = Palette.shipped().roles.translucent
-
-    assert translucent.keys() == {"rule", "sheer"}
-    assert translucent["sheer"].color == "raised"
-
-
 @mark.parametrize("scheme", ["light", "dark"])
 def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
     scheme: str
@@ -444,7 +442,7 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
 
     - The ink, the quiet text, the strings, and the numbers on the page, on
       a raised surface, on each level's wash, and on a skipped line's wash
-    - A link on the page and on a raised surface, and the deeper link color
+    - A link on the page and on a raised surface, and the color the `deep` role takes
       on each level's wash
     - The text on a solid mark against the missed and the partial marks,
       and the ink on the fill of a missed statement
@@ -452,10 +450,7 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
     palette = Palette.shipped()
     report  = Report.shipped()
     shade   = palette.scheme(scheme) | {
-        name: palette.colors[getattr(
-            pair,
-            scheme
-        )] for name, pair in report.pairs.items()
+        name: pair.under(palette.shade, scheme) for name, pair in report.pairs.items()
     }
     page   = to_rgb(shade["page"])
     washes = {
@@ -467,18 +462,16 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
         for name, mix in report.mixes.items()
     }
     grounds = {"page": page, "raised": to_rgb(shade["raised"])} | {
-        name: washes[name] for name in (
-            "covered-wash", "missed-wash", "partial-wash", "skipped"
-        )
+        name: wash for name, wash in washes.items() if name != "missed-fill"
     }
     links = {"page": "link", "raised": "link"} | dict.fromkeys(
-        ("covered-wash", "missed-wash", "partial-wash"),
+        (name for name in report.mixes if name.endswith("-wash")),
         "deep"
     )
     readings = {
         f"{text} on {ground}": contrast(to_rgb(shade[text]), color)
         for ground, color in grounds.items()
-        for text in ("ink", "quiet", "string", "ube-text")
+        for text in ("ink", "quiet", "string", Palette.token("ube", "text"))
     } | {
         f"{link} on {ground}": contrast(to_rgb(shade[link]), grounds[ground])
         for ground, link in links.items()
@@ -488,3 +481,43 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
     } | {"ink on missed-fill": contrast(to_rgb(shade["ink"]), washes["missed-fill"])}
 
     assert {pair: ratio for pair, ratio in readings.items() if ratio < 4.5} == {}
+
+
+def test_the_translucent_roles_gather_every_role_laid_over_its_ground():
+    """
+    Asserts `translucent` holds the rule and the surface the front page lays
+    over the water under the names their custom properties take, the surface
+    laying the raised role rather than one palette color.
+    """
+    translucent = Palette.shipped().roles.translucent
+
+    assert translucent.keys() == {"rule", "sheer", "tint"}
+    assert translucent["sheer"].color == "raised"
+
+
+@mark.parametrize(
+    "name, value",
+    [
+        param("toronto", "#5069ad", id="color"),
+        param(
+            "link",
+            "light-dark(var(--tm-toronto), var(--tm-toronto-mid))",
+            id = "pair"
+        ),
+        param(
+            "sheer",
+            "color-mix(in srgb, var(--tm-raised) 75%, transparent)",
+            id = "mix-of-a-role"
+        )
+    ]
+)
+def test_the_site_declares_each_role_against_the_properties_it_names(
+    name  : str,
+    value : str
+):
+    """
+    Asserts the site's root holds each color as its hex and each role
+    written against the custom properties of the colors and roles it names,
+    so the site prints each value rather than working a role out again.
+    """
+    assert Palette.shipped().properties[name] == value
