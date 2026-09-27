@@ -1,10 +1,11 @@
 """
-Holds `Granule`, `Listing`, `Position`, `Reach`, `Subset`, and `Tally`,
-the records a SWOT fetch reads and keeps. `tidemark fetch swot`, which the
-`data:swot` task runs, lists the passes through `Listing`, fetches the ones
-not yet present through `Subset`, and writes the table of their samples
-beside them, whereas the pass schedule reads the nadir track of each pass
-back through `Subset`.
+Holds `Granule`, `Listing`, `Reach`, `Subset`, and `Tally`, the records a
+SWOT fetch reads and keeps, beside `Position`, the latitude and longitude at
+either end of an angle or a bearing `Reach` measures. `tidemark fetch swot`,
+which the `data:swot` task runs, lists the passes through `Listing`, fetches
+the ones not yet present through `Subset`, and writes the table of their
+samples beside them, whereas the pass schedule reads the nadir track of each
+pass back through `Subset` and measures each gauge from it through `Reach`.
 """
 
 from collections.abc    import Callable, Iterable, Iterator, Sequence

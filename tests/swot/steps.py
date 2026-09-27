@@ -60,7 +60,8 @@ def destination(heading: float, meters: float) -> tuple[float, float]:
     """
     Finds the latitude and longitude `meters` from the point at `LATITUDE`
     on the meridian, along the great circle leaving it at `heading` degrees
-    from true north.
+    from true north, where a negative `meters` runs back along the same
+    circle.
     """
     apart, bearing, start = meters / Reach.RADIUS, radians(heading), radians(LATITUDE)
     reached = asin(sin(start) * cos(apart) + cos(start) * sin(apart) * cos(bearing))
