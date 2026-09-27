@@ -27,8 +27,8 @@ the `🦈 Audit` row runs, exiting nonzero if any of them fails.
                checksum for each platform the lockfile covers.
     manifests  No composite action manifest carries a YAML anchor, which
                the runner rejects before any step runs.
-    emblems    Every mark the palette declares is a file whose fills set
-               exactly the colors the palette names for it, and every
+    emblems    Every mark the palette declares is a file whose hexes are
+               exactly the ones the palette names for it, and every
                drawing in a folder a declared mark sits in is one the
                palette declares.
     provisions No workflow passes the provisioning action an input its
@@ -181,13 +181,14 @@ def drifted(regions: Iterable) -> Iterator[str]:
 def emblems() -> Iterator[str]:
     """
     Yields an annotation for every mark the palette declares whose file
-    is missing, or whose fills set a color other than the ones the palette
-    names for it, and for every drawing in a folder a declared mark sits in
-    that the palette declares no mark for.
+    is missing, or whose hexes differ from the ones the palette names for
+    it, and for every drawing in a folder a declared mark sits in that the
+    palette declares no mark for.
 
-    A fill is read as every hex the file carries, whatever form it takes, so
-    a copy the palette no longer holds, a mark taking another color, and a
-    hex written with an alpha channel are each reported.
+    A fill is read as every hex the file carries, in either case and at any
+    length, so a copy the palette no longer holds, a mark taking another
+    hex, and a hex written with an alpha channel are each reported, while a
+    fill written as a color name or as `rgb()` is not read.
     """
     palette = Palette.shipped()
 

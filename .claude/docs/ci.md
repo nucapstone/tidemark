@@ -54,7 +54,7 @@ The CI rows, each a `mise run` of one task:
 - The registry carries a key beside its rows, a row leaves out its name, description, or color, a row carries a further key, or a color is not six lowercase hex digits
 - Two labels share a name or a color
 - A label's color is none the palette holds, or a hue the palette keeps for a label alone is one no label wears
-- A mark the palette declares is missing, its fills set colors other than the ones the palette names for it, or a drawing in a folder a declared mark sits in is one the palette declares no mark for
+- A mark the palette declares is missing, the hexes it carries differ from the ones the palette names for it, or a drawing in a folder a declared mark sits in is one the palette declares no mark for
 - A workflow ends on no gate job, a gate job sets no name or does not wait for every other job, or a required check names no gate job
 - A job other than a gate, or a step inside a composite action, writes to the step summary
 - An action manifest carries a YAML anchor, which the runner's manifest parser rejects
@@ -89,7 +89,7 @@ A pull request that touches only the site's content starts no `🌊 CI` run, and
 | `site.yml`'s filter | Names `docs/**`, the site's own tasks and workflow, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
 | The shared gate name | Both workflows end on a job named `⚓ All Clear`, so the ruleset requires one check and whichever workflow ran reports it |
 
-- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, and `docs/package.json`, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason
+- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, `docs/package.json`, the marks under `docs/assets/` and `docs/public/`, and the identity page, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason
 - Every pull request fires at least one of them, because `ci.yml` excludes only paths `site.yml` names, which is what keeps a required check from stranding on a pull request no workflow ran
 - The gate name is shared rather than distinct, so the ruleset carries one context instead of one per workflow, and the audit's `gate` check reads the gate names as a set and holds that set to the contexts the ruleset requires
 - A `workflow_dispatch` run carries no filter and runs every row of the workflow it names

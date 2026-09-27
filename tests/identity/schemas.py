@@ -156,7 +156,11 @@ def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
     Asserts each emblem's fills resolve to the hexes the palette holds for
     the colors it names, the title's letters to Toronto Haze.
     """
-    assert Palette.shipped().fills["docs/assets/title.svg"] == {"#5069ad", "#8792ac"}
+    assert Palette.shipped().fills == {
+        "docs/assets/logo.svg"    : {"#5069ad"},
+        "docs/assets/title.svg"   : {"#5069ad", "#8792ac"},
+        "docs/public/favicon.svg" : {"#5069ad"}
+    }
 
 
 @mark.parametrize(
@@ -164,13 +168,16 @@ def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
     [
         param("toronto", "Toronto", id="hue"),
         param("titan-white", "Titan White", id="label-hue"),
-        param("ground", "Cararra", id="neutral")
+        param("ground", "Cararra", id="neutral"),
+        param("toronto-night", "Toronto Night", id="hue-step"),
+        param("dark-lift", "Near Black Lift", id="neutral-step")
     ]
 )
-def test_each_declared_color_goes_by_one_name(key: str, name: str):
+def test_each_color_goes_by_one_name(key: str, name: str):
     """
-    Asserts a hue and a label hue take the name they are filed under, and a
-    neutral the name it goes by in place of its role.
+    Asserts a hue and a label hue take the name they are filed under, a
+    neutral the name it goes by in place of its token, and a ramp step its
+    color's name beside its own.
     """
     assert Palette.shipped().names[key] == name
 
@@ -261,9 +268,9 @@ def test_the_title_alone_sets_a_second_color():
 
 def test_the_title_letters_are_toronto_mid_at_half_its_chroma():
     """
-    Asserts the step the title's letters take mixes as Toronto Mid does and
-    keeps half its chroma, the color the marks under `docs/assets/` fill
-    with.
+    Asserts the step the title's letters take mixes as Toronto Mid does
+    and keeps half its chroma, the color `docs/assets/title.svg` fills its
+    letters with.
     """
     ramp = Palette.shipped().ramps["toronto"]
 

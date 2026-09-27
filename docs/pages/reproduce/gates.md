@@ -23,7 +23,7 @@ Most of what a repository states about itself sits in more than one file, and a 
 - An action pinned in one workflow is held against the commit another workflow names for it
 - The runner image one job names is held against every other job's
 - The label registry is held against the release-notes categories in both directions, so a label that files a pull request under a section of the notes cannot go missing from the registry that creates it
-- Every label's color, the fills of the marks under `docs/assets/` and `docs/public/`, and the color of each README badge are held against the palette the package declares, so a hex copied into one of them cannot drift from it
+- Every label's color, each hex in the marks under `docs/assets/` and `docs/public/`, and the color of each README badge are held against the palette the package declares, so a hex copied into one of them cannot drift from it
 - A table on this site written from one of the package's own declarations is held against that declaration, so a page cannot describe a field the code no longer reads
 
 Each of those reads a file the repository already keeps rather than a copy of it, so a row that fails names the two places that disagree and the values they hold. Where a file is malformed rather than merely out of step, the check names the key and what it expected there and carries on, which keeps one bad line from hiding every other disagreement behind it.

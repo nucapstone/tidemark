@@ -337,13 +337,19 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def names(self) -> dict[str, str]:
         """
-        Names each declared color the way a page does, by the name a neutral
-        goes by, and otherwise by the name it is filed under, as in Titan
-        White.
+        Names each color the way a page does, a declared color by the name
+        a neutral goes by and otherwise by the name it is filed under, as in
+        Titan White, and a ramp step by its color's name beside its own, as
+        in Toronto Night.
         """
-        return {
+        declared = {
             key: color.name or key.replace("-", " ").title()
             for key, color in self.declared.items()
+        }
+        return declared | {
+            f"{color}-{name}": f"{declared[color]} {name}".title()
+            for color, ramp in self.ramps.items()
+            for name in ramp
         }
 
     @computed_field
@@ -535,8 +541,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "docs/assets/title.svg": Emblem(
                     carries = "The name, with the monogram standing in for its m",
                     colors  = ["toronto", "toronto-haze"],
-                    surface = "The front page, the README, and the benchmark disk the "
-                    "team is stamped on"
+                    surface = "The front page and the README, and the benchmark disk "
+                    "the team is stamped on, which sets it in the disk's own tones"
                 ),
 
                 "docs/public/favicon.svg": Emblem(

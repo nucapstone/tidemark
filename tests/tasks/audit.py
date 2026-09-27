@@ -147,6 +147,14 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         ),
         param(
             "emblems",
+            "docs/assets/title.svg",
+            r"\.w\{fill:#8792ac\}",
+            ".w{fill:#5069ad}",
+            "the mark's fills set #5069ad where the palette names #5069ad and #8792ac",
+            id = "emblems-fill-missing"
+        ),
+        param(
+            "emblems",
             "docs/public/favicon.svg",
             r"#5069ad",
             "#5069adcc",
@@ -164,10 +172,26 @@ def tree(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path
         param(
             "parity",
             ".github/README.md",
+            r"color=5069ad",
+            "color=7c91c4",
+            "coverage badge color ↔ Palette toronto: '7c91c4' vs '5069ad'",
+            id = "parity-badge-color-coverage"
+        ),
+        param(
+            "parity",
+            ".github/README.md",
             r"Docs-5069ad",
             "Docs-7c91c4",
-            "docs badge color",
-            id = "parity-badge-color"
+            "docs badge color ↔ Palette toronto: '7c91c4' vs '5069ad'",
+            id = "parity-badge-color-docs"
+        ),
+        param(
+            "parity",
+            ".github/README.md",
+            r"3\.14\+-5069ad",
+            "3.14+-7c91c4",
+            "python badge color ↔ Palette toronto: '7c91c4' vs '5069ad'",
+            id = "parity-badge-color-python"
         ),
         param(
             "parity",

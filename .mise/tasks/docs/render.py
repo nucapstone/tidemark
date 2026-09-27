@@ -283,12 +283,17 @@ class Identity(BaseModel, extra="forbid", frozen=True):
     def ramps(self) -> str:
         """
         Renders the table of ramp steps, each row naming the step's token,
-        its hex, and the CSS that derives it from its color.
+        its hex, its name, and the CSS that derives it from its color.
         """
         return table(
-            headers = ["Token", "Hex", "Mix"],
+            headers = ["Token", "Hex", "Name", "Mix"],
             rows    = [
-                [f"`{token}`", f"`{self.palette.colors[token]}`", f"`{mix}`"]
+                [
+                    f"`{token}`",
+                    f"`{self.palette.colors[token]}`",
+                    self.palette.names[token],
+                    f"`{mix}`"
+                ]
                 for token, mix in self.palette.mixes.items()
             ]
         )
@@ -357,20 +362,22 @@ class Identity(BaseModel, extra="forbid", frozen=True):
 
     def steps(self, pairs: dict[str, Pair]) -> str:
         """
-        Renders one table of the steps a set of hues takes, each row naming
-        the hue beside the step it takes under the light and the dark
-        scheme.
+        Renders one table of the steps a set of colors takes, each row
+        naming the color beside the step it takes under the light and the
+        dark scheme.
 
         Args:
-            pairs: The step of each hue under each scheme, filed under the
-                   hue.
+            pairs: The step of each color under each scheme, filed under
+                   the color.
 
         Returns:
             That table.
         """
         return table(
-            headers = ["Hue", "Light", "Dark"],
-            rows    = [[f"`{hue}`", *self.paired(pair)] for hue, pair in pairs.items()]
+            headers = ["Color", "Light", "Dark"],
+            rows    = [
+                [f"`{color}`", *self.paired(pair)] for color, pair in pairs.items()
+            ]
         )
 
 

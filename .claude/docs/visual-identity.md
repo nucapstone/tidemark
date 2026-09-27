@@ -80,7 +80,7 @@ A link therefore reads Toronto on the light ground with Deep as its hover, and M
 
 ### Label Colors
 
-Every label takes its hex from a hue or from one of the label-only hues `Palette.labels` declares, each keeping the name it already carries, and two rules decide which label gets which:
+Every label takes its hex from the palette, whether a hue, a neutral, a ramp step, or one of the label-only hues `Palette.labels` declares under the name it already carries, and two rules decide which label gets which:
 
 - The labels are ranked by how often the tracker is expected to carry them, so the strongest hues sit on the busiest labels, and the rank is the order of importance of the colors themselves
 - Within that order each hue is matched to the colors inside the label's own emoji, so a pill reads as one object rather than an emoji on a random field
@@ -184,4 +184,4 @@ The modules under `docs/.vitepress/lib/shared/` divide by concern, and a new dra
 
 ## The Identity Page
 
-**[The Visual Identity](https://tidemark.fyi/reference/identity)** (`docs/pages/reference/identity.md`) sets the palette out for a reader making a slide, a poster, or a figure outside the repository, where `docs:render` writes each table of colors, roles, the series, and the marks from `Palette.shipped()`, beside the faces and the title's measurements written by hand. The `labels` check in `repo:audit` holds every label color to the palette, and its `emblems` check holds each mark's fills to the colors `Palette.emblems` names for it, so a label hue, the title's letter color, and a fill cannot move away from the palette unseen.
+**[The Visual Identity](https://tidemark.fyi/reference/identity)** (`docs/pages/reference/identity.md`) sets the palette out for a reader making a slide, a poster, or a figure outside the repository, where `docs:render` writes each table of colors, roles, the series, and the marks from `Palette.shipped()`, beside the faces and the title's measurements written by hand. The `labels` check in `repo:audit` holds every label color to the palette, and its `emblems` check holds the hexes in each mark to the colors `Palette.emblems` names for it, so a label hue, the title's letter color, and a fill cannot move away from the palette unseen.

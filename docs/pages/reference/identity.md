@@ -1,6 +1,6 @@
 # The Visual Identity
 
-***Tidemark*** sets every color it uses from one palette, which the package declares once in `tidemark.identity`, and every table of colors on this page is written from that declaration rather than typed by hand. A hex copied from here onto a slide, a poster, or a figure drawn outside the repository is therefore the hex the site, the charts, the labels, and the marks all set, and on the site each one opens on a swatch of its color. `mise run docs:render` rewrites the tables from the palette, and the audit fails a pull request where a table, a label, or a mark has drifted from it.
+***Tidemark*** sets the colors of its site, its charts, its labels, and its marks from one palette, which the package declares once in `tidemark.identity`, and every table of colors on this page is written from that declaration rather than typed by hand. A hex copied from here onto a slide, a poster, or a figure drawn outside the repository is therefore the hex the site, the charts, the labels, and the marks all set, and on the site each one opens on a swatch of its color. `mise run docs:render` rewrites the tables from the palette, and the audit fails a pull request where a table, a label, or a mark has drifted from it.
 
 ## The Palette
 
@@ -46,27 +46,27 @@ A ramp step is a darker or a lighter form of the color it is filed under, mixed 
 
 <!-- tidemark-identity-ramps -->
 
-| **Token** | **Hex** | **Mix** |
-|---|---|---|
-| `apricot-ink` | `#bb6c58` | `color-mix(in oklch, #e8876f, black 15%)` |
-| `apricot-deep` | `#8a4e3f` | `color-mix(in oklch, #e8876f, black 32%)` |
-| `cashmere-ink` | `#7f6c59` | `color-mix(in oklch, #e3c3a3, black 35%)` |
-| `cashmere-deep` | `#5c4e40` | `color-mix(in oklch, #e3c3a3, black 48%)` |
-| `celadon-ink` | `#4c6d59` | `color-mix(in oklch, #8cc5a3, black 35%)` |
-| `celadon-deep` | `#364f40` | `color-mix(in oklch, #8cc5a3, black 48%)` |
-| `ube-ink` | `#5a5387` | `color-mix(in oklch, #8a80cb, black 26%)` |
-| `ube-lift` | `#9e97d5` | `color-mix(in oklch, #8a80cb, white 18%)` |
-| `dark-lift` | `#232323` | `color-mix(in oklch, #1a1a1a, white 5%)` |
-| `dark-sink` | `#0e0e0e` | `color-mix(in oklch, #1a1a1a, black 25%)` |
-| `ground-lift` | `#f8f8f6` | `color-mix(in oklch, #f2f1ee, white 50%)` |
-| `muted-ink` | `#848484` | `color-mix(in oklch, #999999, black 10%)` |
-| `muted-lift` | `#a3a3a3` | `color-mix(in oklch, #999999, white 10%)` |
-| `seacaller-lift` | `#78a2a5` | `color-mix(in oklch, #4b8488, white 25%)` |
-| `toronto-deep` | `#37497b` | `color-mix(in oklch, #5069ad, black 22%)` |
-| `toronto-haze` | `#8792ac` | `oklch(from color-mix(in oklch, #5069ad, white 27%) l calc(c * 0.5) h)` |
-| `toronto-mid` | `#7c91c4` | `color-mix(in oklch, #5069ad, white 27%)` |
-| `toronto-night` | `#1f2a4b` | `color-mix(in oklch, #5069ad, black 45%)` |
-| `toronto-pale` | `#9babd3` | `color-mix(in oklch, #5069ad, white 45%)` |
+| **Token** | **Hex** | **Name** | **Mix** |
+|---|---|---|---|
+| `apricot-ink` | `#bb6c58` | Apricot Ink | `color-mix(in oklch, #e8876f, black 15%)` |
+| `apricot-deep` | `#8a4e3f` | Apricot Deep | `color-mix(in oklch, #e8876f, black 32%)` |
+| `cashmere-ink` | `#7f6c59` | Cashmere Ink | `color-mix(in oklch, #e3c3a3, black 35%)` |
+| `cashmere-deep` | `#5c4e40` | Cashmere Deep | `color-mix(in oklch, #e3c3a3, black 48%)` |
+| `celadon-ink` | `#4c6d59` | Celadon Ink | `color-mix(in oklch, #8cc5a3, black 35%)` |
+| `celadon-deep` | `#364f40` | Celadon Deep | `color-mix(in oklch, #8cc5a3, black 48%)` |
+| `ube-ink` | `#5a5387` | Ube Ink | `color-mix(in oklch, #8a80cb, black 26%)` |
+| `ube-lift` | `#9e97d5` | Ube Lift | `color-mix(in oklch, #8a80cb, white 18%)` |
+| `dark-lift` | `#232323` | Near Black Lift | `color-mix(in oklch, #1a1a1a, white 5%)` |
+| `dark-sink` | `#0e0e0e` | Near Black Sink | `color-mix(in oklch, #1a1a1a, black 25%)` |
+| `ground-lift` | `#f8f8f6` | Cararra Lift | `color-mix(in oklch, #f2f1ee, white 50%)` |
+| `muted-ink` | `#848484` | Mid Gray Ink | `color-mix(in oklch, #999999, black 10%)` |
+| `muted-lift` | `#a3a3a3` | Mid Gray Lift | `color-mix(in oklch, #999999, white 10%)` |
+| `seacaller-lift` | `#78a2a5` | Seacaller Lift | `color-mix(in oklch, #4b8488, white 25%)` |
+| `toronto-deep` | `#37497b` | Toronto Deep | `color-mix(in oklch, #5069ad, black 22%)` |
+| `toronto-haze` | `#8792ac` | Toronto Haze | `oklch(from color-mix(in oklch, #5069ad, white 27%) l calc(c * 0.5) h)` |
+| `toronto-mid` | `#7c91c4` | Toronto Mid | `color-mix(in oklch, #5069ad, white 27%)` |
+| `toronto-night` | `#1f2a4b` | Toronto Night | `color-mix(in oklch, #5069ad, black 45%)` |
+| `toronto-pale` | `#9babd3` | Toronto Pale | `color-mix(in oklch, #5069ad, white 45%)` |
 
 <!-- /tidemark-identity-ramps -->
 
@@ -90,11 +90,11 @@ A role is one use of color on a page, such as body text, a link, or the page's o
 
 <!-- /tidemark-identity-roles -->
 
-A pin, a trace, or any other shape a drawing sets in one of the hues takes the step below, which holds the 3:1 [contrast](https://www.w3.org/TR/WCAG22/#non-text-contrast) WCAG asks of a graphical object against each scheme's ground.
+A pin, a trace, or any other shape a drawing sets in one of the colors below takes the step beside it, which holds the 3:1 [contrast](https://www.w3.org/TR/WCAG22/#non-text-contrast) WCAG asks of a graphical object against each scheme's ground.
 
 <!-- tidemark-identity-shown -->
 
-| **Hue** | **Light** | **Dark** |
+| **Color** | **Light** | **Dark** |
 |---|---|---|
 | `apricot` | `apricot-ink` `#bb6c58` | `apricot` `#e8876f` |
 | `cashmere` | `cashmere-ink` `#7f6c59` | `cashmere` `#e3c3a3` |
@@ -106,11 +106,11 @@ A pin, a trace, or any other shape a drawing sets in one of the hues takes the s
 
 <!-- /tidemark-identity-shown -->
 
-Words in one of the hues, such as the number a page cites a study by, take the step below instead, which holds the 4.5:1 WCAG asks of text.
+Words set in one of the colors below, such as the number a page cites a study by, take the step beside it instead, which holds the 4.5:1 WCAG asks of text.
 
 <!-- tidemark-identity-text -->
 
-| **Hue** | **Light** | **Dark** |
+| **Color** | **Light** | **Dark** |
 |---|---|---|
 | `apricot` | `apricot-deep` `#8a4e3f` | `apricot` `#e8876f` |
 | `cashmere` | `cashmere-deep` `#5c4e40` | `cashmere` `#e3c3a3` |
@@ -153,7 +153,7 @@ Every mark is drawn as outlined paths rather than as text, so each one renders t
 | **Mark** | **Carries** | **Appears On** | **Colors** |
 |---|---|---|---|
 | `docs/assets/logo.svg` | The monogram alone | *The navigation bar of every page, where it stands for the site's name* | `toronto` `#5069ad` |
-| `docs/assets/title.svg` | The name, with the monogram standing in for its m | *The front page, the README, and the benchmark disk the team is stamped on* | `toronto` `#5069ad`, `toronto-haze` `#8792ac` |
+| `docs/assets/title.svg` | The name, with the monogram standing in for its m | *The front page and the README, and the benchmark disk the team is stamped on, which sets it in the disk's own tones* | `toronto` `#5069ad`, `toronto-haze` `#8792ac` |
 | `docs/public/favicon.svg` | The monogram centered in a square | *The browser tab* | `toronto` `#5069ad` |
 
 <!-- /tidemark-identity-emblems -->
@@ -162,9 +162,9 @@ Every mark is drawn as outlined paths rather than as text, so each one renders t
 
 The title sets the word *Tidemark* in Young Serif and puts the monogram, the lowercase serif m whose three arches end in wave crests, in place of the face's own m, with the measurements below given at a type size of 200 units:
 
-- The monogram is drawn in Toronto and scaled to the height of the face's m, which is 106 units, while the other letters take Toronto Haze.
+- The monogram is drawn in Toronto and scaled to the height of the face's m, which is 106.2 units, while the other letters take Toronto Haze.
 - A stem span is the run of columns whose ink covers at least half a glyph's height, and the face's m spans 165.2 units, starting 21.8 units past the e and ending 20.5 units before the a.
-- The monogram's stems span 146 units at that height and stand where the face sets its own, 21.8 units past the e, so the letters after it move 18.8 units left to sit 20.5 units past its last stem. Its entry wedge and its left tail reach 42 units further left, beneath the e.
+- The monogram's stems span 146.4 units at that height and stand where the face sets its own, 21.8 units past the e, so the letters after it move 18.8 units left to sit 20.5 units past its last stem. Its entry wedge and its left tail reach 42 units further left, beneath the e.
 - The monogram splits at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e and the right crest crosses the bowl of the a.
 - The word sits inside a margin of 24 units on every side, which makes the file 1023 by 211 units.
 

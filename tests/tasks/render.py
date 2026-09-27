@@ -719,13 +719,13 @@ def test_the_ramp_table_writes_each_step_beside_the_css_deriving_it(
     render  : ModuleType
 ):
     """
-    Asserts the ramp table carries one row per step, each with its hex
-    beside the expression that derives it from its color.
+    Asserts the ramp table carries one row per step, each with its hex and
+    its name beside the expression that derives it from its color.
     """
     _, _, *rows = identity(name="ramps", render=render)
 
     assert rows == [
-        f"| `{step}` | `{palette.colors[step]}` | `{mix}` |"
+        f"| `{step}` | `{palette.colors[step]}` | {palette.names[step]} | `{mix}` |"
         for step, mix in palette.mixes.items()
     ]
 
