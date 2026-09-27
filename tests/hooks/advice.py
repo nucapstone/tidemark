@@ -24,11 +24,16 @@ ABOVE = {
 }
 DENIALS = {
     "enter-worktree" : Payload.tool_call("EnterWorktree", {}),
+    "issue"          : Payload.bash("gh issue create --title x --body y", ROOT),
     "notebook"       : Payload.edit(ROOT / "draft.ipynb"),
     "pathspec"       : Payload.bash("git checkout main -- README.md", ROOT),
     "push"           : Payload.bash("git push --force", ROOT),
     "remove"         : Payload.bash("rm notes.txt", ROOT),
     "shallow"        : Payload.bash("git fetch --depth=1", ROOT),
+    "spec"           : Payload.bash(
+        "gh issue create --title x --body-file absent.md",
+        ROOT
+    ),
     "stash"          : Payload.bash("git stash pop", ROOT)
 }
 REPOSITORY = {

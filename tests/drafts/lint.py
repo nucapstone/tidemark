@@ -12,7 +12,7 @@ from io      import StringIO
 from pathlib import Path
 from pytest  import CaptureFixture, MonkeyPatch, mark, param
 
-from drafts.lint  import Body, Violation, main
+from drafts.lint  import Body, Spec, Violation, main
 from drafts.rules import Line
 
 CLEARED = [
@@ -31,6 +31,7 @@ CLEARED = [
     param("The call `a; b` runs", id="semicolon-in-a-code-span"),
     param("Align ``;`` and ``->`` tokens", id="semicolon-in-a-double-backtick-span"),
     param("The word footguns is not it", id="longer-word-holding-a-banned-one"),
+    param("See <https://example.com/a;b> first", id="autolink-carrying-a-semicolon"),
     param("A plain sentence with nothing in it", id="clean-line")
 ]
 FINDINGS = [
@@ -78,6 +79,120 @@ FINDINGS = [
     param("It is, namely, this", "banned word", "namely", id="banned-word-in-commas"),
     param("It is a FOOTGUN", "banned word", "footgun", id="banned-word-upper")
 ]
+SPEC_CLEARED = [
+    param("See **[The Site](https://tidemark.fyi/a)**.", id="bold-site-link"),
+    param("Run `curl https://tidemark.fyi/a` to read it.", id="site-address-in-code"),
+    param("- Items:\n\n   - A fragment\n   - Another fragment", id="nested-fragments"),
+    param(
+        "- Items:\n\n   - A sentence.\n   - Another sentence.",
+        id = "nested-sentences"
+    ),
+    param(
+        "- Items:\n\n   - A group:\n\n      - Inner\n\n   - A fragment",
+        id = "child-leading-its-own-list"
+    ),
+    param("```\n" + "word " * 200 + "\n```", id="words-in-a-fence"),
+    param("[^key]: " + "word " * 200, id="words-in-a-footnote-definition"),
+    param(
+        "A lead.\n\n### Requirements\n\n1. One\n2. Two\n3. Three",
+        id = "three-requirements"
+    )
+]
+SPEC_FINDINGS = [
+    param(
+        "title   : A title\nstatus  : open",
+        "A lead.",
+        "frontmatter field",
+        "status",
+        id = "undeclared-field"
+    ),
+    param(
+        "labels : [⛵ tools]",
+        "A lead.",
+        "unregistered label",
+        "⛵ tools",
+        id = "unregistered-label"
+    ),
+    param(
+        "depends : [Gauge_Catalog]",
+        "A lead.",
+        "depends entry",
+        "Gauge_Catalog",
+        id = "slug-out-of-shape"
+    ),
+    param(
+        "title : `x` y",
+        "A lead.",
+        "frontmatter",
+        "found character '`' that cannot start any token",
+        id = "unreadable-yaml"
+    ),
+    param(
+        "- a list",
+        "A lead.",
+        "frontmatter",
+        "Input should be a valid dictionary or instance of Frontmatter",
+        id = "not-a-mapping"
+    ),
+    param(
+        "title : " + "word " * 13,
+        "A lead.",
+        "long title",
+        "13 words",
+        id = "long-title"
+    ),
+    param("title : x", "word " * 161, "long lead", "161 words", id="long-lead"),
+    param(
+        "title : x",
+        "A lead.\n\n### Requirements\n\n1. One\n2. Two",
+        "few requirements",
+        "2 requirements",
+        id = "two-requirements"
+    ),
+    param(
+        "title : x",
+        "- Items\n   - a\n   - b",
+        "list lead-in",
+        "Items",
+        id = "lead-in-without-colon"
+    ),
+    param(
+        "title : x",
+        "- Items:\n  - a",
+        "list indent",
+        "2 spaces",
+        id = "two-space-child"
+    ),
+    param(
+        "title : x",
+        "- Items:\n   - A sentence.\n   - A fragment",
+        "list period",
+        "no period",
+        id = "disagreeing-siblings"
+    ),
+    param(
+        "title : x",
+        "See [the site](https://tidemark.fyi/a).",
+        "site link",
+        "https://tidemark.fyi/a",
+        id = "plain-site-link"
+    ),
+    param(
+        "title : x",
+        "See <https://tidemark.fyi/a>.",
+        "site link",
+        "https://tidemark.fyi/a",
+        id = "site-autolink"
+    )
+]
+
+
+def specced(body: str, frontmatter: str, tmp_path: Path) -> str:
+    """
+    Writes a spec under `tmp_path` opening on `frontmatter` above `body`,
+    giving its path.
+    """
+    return written(f"---\n{frontmatter}\n---\n\n{body}\n", tmp_path)
 
 
 def test_a_backticked_local_path_still_fires(tmp_path: Path):
@@ -88,6 +203,57 @@ def test_a_backticked_local_path_still_fires(tmp_path: Path):
     draft = written("The spec at `docs/unfiled/0.2/x.md` says so.\n", tmp_path)
 
     assert [found.kind for found in Body.checked(draft)] == ["local-only path"]
+
+
+def test_a_candidate_beside_a_finding_still_fails_the_lint(tmp_path: Path):
+    """
+    Pins that a long requirement leaves the exit status at zero only where
+    nothing else fired, so a banned word beside it still fails the draft.
+    """
+    body = "A footgun.\n\n### Requirements\n\n1. " + "word " * 61 + "\n2. Two\n3. Three"
+
+    assert main([specced(body, "title : x", tmp_path)]) == 1
+
+
+@mark.parametrize("line", CLEARED)
+def test_a_line_the_rules_clear_reports_nothing(line: str, tmp_path: Path):
+    """
+    Pins each shape that reads like a violation and is not one.
+    """
+    assert Body.checked(written(f"{line}\n", tmp_path)) == []
+
+
+def test_a_code_span_counts_as_one_word_of_a_title(tmp_path: Path):
+    """
+    Pins that a title backticking a long command still counts it as one
+    word, so twelve words pass.
+    """
+    title = "Deny `git push --force --with-lease origin main` " + "word " * 10
+
+    assert Body.checked(specced("A lead.", f"title : {title}", tmp_path)) == []
+
+
+def test_a_draft_without_frontmatter_takes_no_spec_check(tmp_path: Path):
+    """
+    Pins that a PR body, which opens on no frontmatter, is not held to the
+    lead limit a spec takes.
+    """
+    assert Body.checked(written("word " * 200 + "\n", tmp_path)) == []
+
+
+@mark.parametrize(("line", "kind", "token"), FINDINGS)
+def test_each_violation_reports_its_kind_and_token(
+    kind     : str,
+    line     : str,
+    token    : str,
+    tmp_path : Path
+):
+    """
+    Pins the kind and the token every banned shape reports.
+    """
+    findings = Body.checked(written(f"{line}\n", tmp_path))
+
+    assert [(found.kind, found.token) for found in findings] == [(kind, token)]
 
 
 def test_a_fenced_block_clears_the_prose_checks(tmp_path: Path):
@@ -114,12 +280,36 @@ def test_a_later_heading_ends_the_key_changes_section():
     ).supporting == []
 
 
-@mark.parametrize("line", CLEARED)
-def test_a_line_the_rules_clear_reports_nothing(line: str, tmp_path: Path):
+def test_a_line_names_each_site_address_outside_bold():
     """
-    Pins each shape that reads like a violation and is not one.
+    Pins that a bold link clears while a plain link and a bare address on
+    the same line are both named.
     """
-    assert Body.checked(written(f"{line}\n", tmp_path)) == []
+    line = Line(
+        text = (
+            "**[A](https://tidemark.fyi/a)**, [b](https://tidemark.fyi/b), "
+            "https://tidemark.fyi/c"
+        )
+    )
+
+    assert line.unbolded == ["https://tidemark.fyi/b", "https://tidemark.fyi/c"]
+
+
+def test_a_long_requirement_prints_as_a_candidate_and_passes(
+    capfd    : CaptureFixture[str],
+    tmp_path : Path
+):
+    """
+    Pins that a requirement past its limit is reported and still leaves the
+    lint's exit status at zero, since the reading pass settles it.
+    """
+    body  = "A lead.\n\n### Requirements\n\n1. " + "word " * 61 + "\n2. Two\n3. Three"
+    draft = specced(body, "title : x", tmp_path)
+
+    assert (main([draft]), capfd.readouterr().out.split(" -> ")[0]) == (
+        0,
+        f"{draft}:9: long requirement ('61 words')"
+    )
 
 
 def test_a_missing_draft_reports_it_as_unreadable(tmp_path: Path):
@@ -130,6 +320,19 @@ def test_a_missing_draft_reports_it_as_unreadable(tmp_path: Path):
     findings = Body.checked(str(tmp_path / "absent.md"))
 
     assert [(found.number, found.kind) for found in findings] == [(0, "unreadable")]
+
+
+def test_a_posted_spec_reads_its_title_back_whatever_it_holds():
+    """
+    Pins that a title carrying backticks and a colon survives the
+    frontmatter the hook writes for it.
+    """
+    spec = Spec.posted("A lead.", labels=["⛵ tooling"], title="Deny `x`: a title")
+
+    assert (spec.fields, spec.failing) == (
+        {"title": "Deny `x`: a title", "labels": ["⛵ tooling"]},
+        []
+    )
 
 
 def test_a_reported_finding_carries_its_line_and_snippet(tmp_path: Path):
@@ -147,21 +350,6 @@ def test_a_reported_finding_carries_its_line_and_snippet(tmp_path: Path):
             token   = "/Users/"
         )
     ]
-
-
-@mark.parametrize(("line", "kind", "token"), FINDINGS)
-def test_each_violation_reports_its_kind_and_token(
-    kind     : str,
-    line     : str,
-    token    : str,
-    tmp_path : Path
-):
-    """
-    Pins the kind and the token every banned shape reports.
-    """
-    findings = Body.checked(written(f"{line}\n", tmp_path))
-
-    assert [(found.kind, found.token) for found in findings] == [(kind, token)]
 
 
 def test_a_tilde_fence_stays_open_across_a_backtick_fence():
@@ -182,76 +370,6 @@ def test_every_banned_word_on_one_line_is_reported(tmp_path: Path):
     draft = written("It says footgun and namely together.\n", tmp_path)
 
     assert [found.token for found in Body.checked(draft)] == ["footgun", "namely"]
-
-
-def test_main_prints_clean_for_a_draft_with_nothing_in_it(
-    capfd    : CaptureFixture[str],
-    tmp_path : Path
-):
-    """
-    Pins the zero exit and the one word a clean draft prints.
-    """
-    draft = written("A plain sentence.\n", tmp_path)
-    assert (main([draft]), capfd.readouterr().out) == (0, "clean\n")
-
-
-def test_main_prints_one_line_per_finding_and_exits_one(
-    capfd    : CaptureFixture[str],
-    tmp_path : Path
-):
-    """
-    Pins the nonzero exit and the report line a finding prints.
-    """
-    draft = written("A note at /Users/me/x.md\n", tmp_path)
-    assert (main([draft]), capfd.readouterr().out.strip()) == (
-        1,
-        f"{draft}:1: local-only path ('/Users/') -> A note at /Users/me/x.md"
-    )
-
-
-def test_main_reads_a_draft_from_standard_input(
-    capfd       : CaptureFixture[str],
-    monkeypatch : MonkeyPatch
-):
-    """
-    Pins that `-` reads the draft from standard input and labels it `stdin`.
-    """
-    monkeypatch.setattr("drafts.lint.stdin", StringIO("A footgun.\n"))
-    assert (main(["-"]), capfd.readouterr().out.strip()) == (
-        1, "stdin:1: banned word ('footgun') -> A footgun."
-    )
-
-
-def test_main_without_a_draft_prints_the_usage_and_returns_two(
-    monkeypatch: MonkeyPatch
-):
-    """
-    Pins the status a bare run returns and the usage line it prints to the
-    error stream.
-    """
-    usage = StringIO()
-    monkeypatch.setattr("drafts.lint.stderr", usage)
-
-    assert (main([]), usage.getvalue()) == (
-        2, "usage: lint.py <draft.md|-> [<draft.md> ...]\n"
-    )
-
-
-def test_outside_code_drops_a_span_a_writer_never_closed():
-    """
-    Pins that an odd backtick leaves its tail out, since a span nobody
-    closed is not prose either.
-    """
-    assert Line(text="A word `and an open span").outside_code.text == "A word"
-
-
-def test_outside_links_keeps_the_words_around_a_link():
-    """
-    Pins that dropping a link leaves the sentence around it readable.
-    """
-    assert Line(
-        text = "See https://example.com/x for more"
-    ).outside_links.text == "See for more"
 
 
 @mark.parametrize(
@@ -345,6 +463,129 @@ def test_a_key_changes_bullet_that_only_supports_another_is_flagged(
     ] == flagged
 
 
+def test_main_prints_clean_for_a_draft_with_nothing_in_it(
+    capfd    : CaptureFixture[str],
+    tmp_path : Path
+):
+    """
+    Pins the zero exit and the one word a clean draft prints.
+    """
+    draft = written("A plain sentence.\n", tmp_path)
+    assert (main([draft]), capfd.readouterr().out) == (0, "clean\n")
+
+
+def test_main_prints_one_line_per_finding_and_exits_one(
+    capfd    : CaptureFixture[str],
+    tmp_path : Path
+):
+    """
+    Pins the nonzero exit and the report line a finding prints.
+    """
+    draft = written("A note at /Users/me/x.md\n", tmp_path)
+    assert (main([draft]), capfd.readouterr().out.strip()) == (
+        1,
+        f"{draft}:1: local-only path ('/Users/') -> A note at /Users/me/x.md"
+    )
+
+
+def test_main_reads_a_draft_from_standard_input(
+    capfd       : CaptureFixture[str],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that `-` reads the draft from standard input and labels it `stdin`.
+    """
+    monkeypatch.setattr("drafts.lint.stdin", StringIO("A footgun.\n"))
+    assert (main(["-"]), capfd.readouterr().out.strip()) == (
+        1, "stdin:1: banned word ('footgun') -> A footgun."
+    )
+
+
+def test_main_without_a_draft_prints_the_usage_and_returns_two(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Pins the status a bare run returns and the usage line it prints to the
+    error stream.
+    """
+    usage = StringIO()
+    monkeypatch.setattr("drafts.lint.stderr", usage)
+
+    assert (main([]), usage.getvalue()) == (
+        2, "usage: lint.py <draft.md|-> [<draft.md> ...]\n"
+    )
+
+
+@mark.parametrize(("frontmatter", "body", "kind", "token"), SPEC_FINDINGS)
+def test_each_spec_fault_reports_its_kind_and_token(
+    body        : str,
+    frontmatter : str,
+    kind        : str,
+    token       : str,
+    tmp_path    : Path
+):
+    """
+    Pins the kind and the token every check a spec takes reports.
+    """
+    findings = Body.checked(specced(body, frontmatter, tmp_path))
+
+    assert [(found.kind, found.token) for found in findings] == [(kind, token)]
+
+
+@mark.parametrize("body", SPEC_CLEARED)
+def test_a_spec_shape_the_rules_allow_reports_nothing(body: str, tmp_path: Path):
+    """
+    Pins each shape a spec may take that reads like a fault and is not one.
+    """
+    assert Body.checked(specced(body, "title : x", tmp_path)) == []
+
+
+@mark.parametrize(
+    ("words", "flagged"),
+    [param(160, False, id="at"), param(161, True, id="past")]
+)
+def test_the_lead_holds_at_its_limit_and_fails_past_it(
+    flagged  : bool,
+    tmp_path : Path,
+    words    : int
+):
+    """
+    Pins that the lead fails only past its declared limit, named at the line
+    on which its words pass the limit.
+    """
+    body = "word " * 100 + "\n\n" + "word " * (words - 100)
+
+    assert Body.checked(specced(body, "title : x", tmp_path)) == (
+        [
+            Violation(
+                kind    = "long lead",
+                number  = 7,
+                snippet = ("word " * 61).strip(),
+                token   = f"{words} words"
+            )
+        ]
+        if flagged
+        else []
+    )
+
+
+def test_outside_code_drops_a_span_a_writer_never_closed():
+    """
+    Pins that an odd backtick leaves its tail out, since a span nobody
+    closed is not prose either.
+    """
+    assert Line(text="A word `and an open span").outside_code.text == "A word"
+
+
+def test_outside_links_keeps_the_words_around_a_link():
+    """
+    Pins that dropping a link leaves the sentence around it readable.
+    """
+    assert Line(
+        text = "See https://example.com/x for more"
+    ).outside_links.text == "See for more"
+
+
 def test_prose_numbers_every_line_it_blanks():
     """
     Pins that a blanked line keeps its number, so a finding on a later line
@@ -370,6 +611,23 @@ def test_the_rules_report_a_mark_before_a_word():
         ("semicolon connective", ";"),
         ("banned word", "footgun")
     ]
+
+
+@mark.parametrize(
+    ("text", "count"),
+    [
+        param("Three plain words", 3, id="plain"),
+        param("A `code span with spaces` counts once", 4, id="code-span"),
+        param("A [linked page](https://tidemark.fyi/a) here", 4, id="link-address"),
+        param("A <https://tidemark.fyi/a> here", 2, id="autolink"),
+        param("- A bullet --- and a rule", 5, id="marks-without-letters")
+    ]
+)
+def test_a_line_counts_its_words(count: int, text: str):
+    """
+    Pins what counts as a word, the count every length check reads.
+    """
+    assert Line(text=text).word_count == count
 
 
 def written(text: str, tmp_path: Path) -> str:

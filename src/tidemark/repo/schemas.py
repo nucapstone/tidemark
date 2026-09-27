@@ -196,6 +196,24 @@ class Registry(BaseModel, extra="forbid", frozen=True):
 
     labels: list[Label]
 
+    @property
+    def names(self) -> frozenset[str]:
+        """
+        Names every label the registry declares.
+        """
+        return frozenset(label.name for label in self.labels)
+
+    @classmethod
+    def admits(cls, name: str) -> str:
+        """
+        Passes `name` through where the registry at `file` declares it, and
+        raises a `ValueError` naming that file otherwise, which is the check
+        a spec's frontmatter runs on each of its labels.
+        """
+        if name not in cls.read().names:
+            raise ValueError(f"not a label `{cls.file}` registers")
+        return name
+
     @classmethod
     def read(cls) -> Self:
         """

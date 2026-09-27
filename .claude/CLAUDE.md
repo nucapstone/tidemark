@@ -345,12 +345,14 @@ Each worktree is the repository:
 │   ├── settings.json             The hook wiring, one call to hooks/hook.sh per hook event
 │   ├── docs/                     The reference files this file routes to
 │   ├── drafts/                   rules.py, the marks and words every published sentence is held to,
-│   │                             and lint.py, which the drafts:lint task runs over a draft
+│   │                             schemas.py, the frontmatter an issue spec opens on, and lint.py,
+│   │                             which the drafts:lint task runs over a draft
 │   ├── hooks/                    hook.sh naming the checkout each payload runs in, route.py, one
 │   │                             module per hook, the modules they share, advice.toml holding every
 │   │                             advisory, the routes, and the path rules, and command.scm holding
 │   │                             the bash grammar query
-│   └── skills/                   adjudicate · build · cleanup · commit · deliver · style · tighten
+│   └── skills/                   adjudicate · build · cleanup · commit · deliver · file · style ·
+│                                 tighten
 ├── .mise/
 │   ├── config.toml               Pins every tool, routes every cache under .cache/, sets
 │   │                             UV_LOCKED and HAMILTON_AUTOLOAD_EXTENSIONS from [env],
@@ -494,7 +496,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | `mise served` | `site:served` | Reads the built site and holds every drawing in it to the sheet the build serves beside it, failing where a mark reaches a page the sheet never paints |
 | | `site:test` | The site's Vitest suite, forwarding any further arguments |
 | `mise typecheck` | `site:typecheck` | `tsc` over the site's TypeScript under the strict settings `@vue/tsconfig` sets, refusing a single-file component it cannot read |
-| | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, a banned word, and a Key Changes bullet that only supports another, declared inline in `.mise/config.toml` beside the hook task |
+| | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, a banned word, and a Key Changes bullet that only supports another, and holds a draft opening on frontmatter to the checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes names, declared inline in `.mise/config.toml` beside the hook task |
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, each run by the runner's own `python3`, and the step summary, rendered through `uv run --exact --locked --script` against `summarize.py.lock` from the templates under `.github/scripts/summaries/` |
 | | `gha:labels`, `gha:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |

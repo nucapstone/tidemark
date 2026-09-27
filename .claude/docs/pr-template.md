@@ -150,4 +150,4 @@ Before the draft is presented, `mise run drafts:lint` scans it and prints `clean
 | Banned word | `footgun`, `namely` |
 | Supporting bullet | A Key Changes bullet whose every backticked path is a test, a Markdown file, or a path under `.claude/docs/` or `.claude/skills/`, beside another bullet naming code |
 
-A path that clears the lint is still confirmed against `git ls-files` from inside the worktree, because a path that looks in-repo yet is untracked must not ship either. The repository's own `docs/` is tracked, so `docs/pages/index.md` is a legitimate citation and the lint leaves it alone.
+A draft opening on frontmatter reads as an issue spec and takes the further checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes sets out. A path that clears the lint is still confirmed against `git ls-files` from inside the worktree, because a path that looks in-repo yet is untracked must not ship either. The repository's own `docs/` is tracked, so `docs/pages/index.md` is a legitimate citation and the lint leaves it alone.

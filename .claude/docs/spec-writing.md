@@ -1,6 +1,6 @@
 # Spec and PR Writing
 
-The issue spec that becomes a filed issue's body and the PR body that reaches GitHub through `gh pr create` share the content conventions below, and both are published prose taking the full conventions at `.claude/docs/writing-style.md`. A spec waits for one last review in the folder under `docs/unfiled/` named for the milestone it is planned for (*`docs/unfiled/0.1/`, `docs/unfiled/0.2/`, and so on*), so a teammate sees at a glance what each week carries. Filing through `gh issue create --body-file` bypasses GitHub's own templates, so `.github/ISSUE_TEMPLATE/spec.md` carries this shape for a teammate filing in the browser instead, with `bug.md` beside it pre-labeled for a defect. The release sweep that files each folder and the deletion of every local copy once published are set out at `.claude/docs/git-workflow.md` → Documentation Ceremony, the literal PR body structure at `.claude/docs/pr-template.md`, and the retrieval recipes at `.claude/docs/gh-retrieval.md`.
+The issue spec that becomes a filed issue's body and the PR body that reaches GitHub through `gh pr create` share the content conventions below, and both are published prose taking the full conventions at `.claude/docs/writing-style.md`. A spec waits for one last review in the folder under `docs/unfiled/` named for the milestone it is planned for (*`docs/unfiled/0.1/`, `docs/unfiled/0.2/`, and so on*), so a teammate sees at a glance what each week carries. A session files a spec, and replaces a filed issue's body, only through the `/file` skill at `.claude/skills/file/`, which holds the draft to the checks below and reads it against this file, and the Bash hook denies a bare `gh issue create` or `gh issue edit` that goes around it. Filing that way bypasses GitHub's own templates, so `.github/ISSUE_TEMPLATE/spec.md` carries this shape for a teammate filing in the browser instead, with `bug.md` beside it pre-labeled for a defect. The release sweep that files each folder and the removal of every local copy once published are set out at `.claude/docs/git-workflow.md` → Documentation Ceremony, the literal PR body structure at `.claude/docs/pr-template.md`, and the retrieval recipes at `.claude/docs/gh-retrieval.md`.
 
 ## Spec Frontmatter
 
@@ -18,7 +18,7 @@ Every comparison starts from where a gauge is and what its readings are measured
 
 | **Field** | **What Filing Sets** | **Rule** |
 |---|---|---|
-| `title` | `--title` | Sentence case, every code token backticked |
+| `title` | `--title` | Sentence case, every code token backticked, and within the title limit under The Checks a Spec Takes |
 | `labels` | One `--label` flag apiece | Names from `.github/labels.toml` verbatim, one per domain the work touches, so a spec often carries two (*a catalog of gauges and their datums takes both `🛟 gauges` and `🌐 geodesy`*) |
 | `depends` | One `addBlockedBy` edge apiece per `.claude/docs/issue-deps.md` | Issue numbers, or the slug of a spec not yet filed, which filing maps to the number `gh issue create` returns, and these entries rather than the milestone folders record what a spec waits on |
 
@@ -68,6 +68,20 @@ A `### Requirements` header and its numbered scaffold earn their place only when
 - A ticket carries one coherent deliverable of three or more steps rather than one step apiece, so a loader's fetch slice, its caching slice, and its catalog slice are requirements inside the loader ticket rather than tickets of their own, whereas a docs-only or figure-only ticket earns its place only as a substantial self-contained deliverable
 - A bump spec names, in one sentence, the version it moves to and the release draft the new version keeps current (*"Bump the package to `0.2.0` so each merge refreshes the release draft"*), and leaves the lockfile and the citation out, since `mise bump` updates both along with the manifest
 - The opening verb varies across the numbered requirements, and the section closes on its last one, adding no summary, recap, or test-pinning line beneath
+
+## The Checks a Spec Takes
+
+`mise run drafts:lint` reads a draft opening on frontmatter as a spec and holds it to the checks below, beside every check `.claude/docs/pr-template.md` → The Lint sets for a PR body. Each word limit is declared once, in `Spec.limits` in `.claude/drafts/lint.py`, which the rows below name rather than restate. The Bash hook holds a `gh issue create` or `gh issue edit` to the same rules, reading the body from its `--body-file`, the title from its `--title`, and each label from its `--label`.
+
+| **Check** | **Flags** |
+|---|---|
+| Frontmatter | A block that does not read as YAML, a missing `title`, a field other than `title`, `labels`, and `depends`, a label absent from `.github/labels.toml`, and a `depends` entry that is neither an issue number nor a kebab-case slug |
+| Title | More words than the title limit, a code span counting as one, since the pull request that closes the issue and its squash commit on `main` carry the title whole |
+| Lead | More words than the lead limit before `### Requirements`, or across the whole body where no such section appears, which is the lint's reading of the cap near 150 words under The Spec Lead, with a code span counting as one word and a fenced block, a link's address, and a footnote definition counting as none |
+| Requirements | A `### Requirements` section holding fewer than three numbered requirements |
+| Nested list | A lead-in that does not end in `:`, a child off the three-space indent, and siblings that disagree on a trailing period, per `.claude/docs/writing-style.md` → Lists |
+| Long requirement | A numbered requirement past the requirement limit, reported as a candidate for a nested list, which the reading pass in `/file` settles, so it fails neither the lint nor a filing |
+| Site link | A link to `tidemark.fyi` written outside bold, per `.claude/docs/writing-style.md` → Site References |
 
 ## Naming What a Spec Proposes
 

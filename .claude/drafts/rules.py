@@ -42,6 +42,15 @@ class Line(BaseModel, extra="forbid", frozen=True):
     Each banned mark, under the label a report gives it.
     """
 
+    site: ClassVar[Pattern[str]] = compile(
+        r"\*\*\[[^\]]*\]\(https?://tidemark\.fyi[^)]*\)\*\*"
+        r"|(https?://tidemark\.fyi[^\s)>]*)"
+    )
+    """
+    A bold link to the site, which the first branch consumes whole, or any
+    other address on it, which the second branch captures.
+    """
+
     span  : ClassVar[Pattern[str]] = compile(r"(`+).*?\1")
     words : ClassVar[Pattern[str]] = compile(r"\b(footgun|namely)\b", IGNORECASE)
 
@@ -86,14 +95,33 @@ class Line(BaseModel, extra="forbid", frozen=True):
     @property
     def outside_links(self) -> Self:
         """
-        Drops every web address, whether it stands alone or as the target
-        of a Markdown link, since an address carries path segments and query
-        semicolons that are not the sentence's own.
+        Drops every web address, whether it stands alone, sits in angle
+        brackets or parentheses, or is the target of a Markdown link, since
+        an address carries path segments and query semicolons that are not
+        the sentence's own.
         """
         return type(self)(
             text = " ".join(
                 word
                 for word in self.address.sub("]", self.text).split()
-                if not word.startswith(("http://", "https://"))
+                if not word.lstrip("<(").startswith(("http://", "https://"))
             )
         )
+
+    @property
+    def unbolded(self) -> list[str]:
+        """
+        Names every address on `tidemark.fyi` the line writes outside a bold
+        link, reading past code spans, since `writing-style.md` writes a
+        page or a section of the site as a bold link to its address.
+        """
+        return list(filter(None, self.site.findall(self.span.sub(" ", self.text))))
+
+    @property
+    def word_count(self) -> int:
+        """
+        Counts the words the line carries, where a word holds a letter or a
+        digit, a code span counts as one, and a web address counts as none.
+        """
+        spoken = type(self)(text=self.span.sub("x", self.text)).outside_links.text
+        return sum(any(map(str.isalnum, word)) for word in spoken.split())
