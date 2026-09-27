@@ -13,9 +13,9 @@ def clean():
     run, and `.gitkeep`, which keeps the directory in git.
 
     Examples:
-        Empty `data/` of everything a fetch wrote, keeping the files the
-        stakeholder shared by hand and the record of each run, which the task
-        asks to confirm first:
+        Empty `data/` of everything but the files the stakeholder shared by
+        hand and the record of each run, which the task asks to confirm
+        first:
 
         ```bash
         mise run data:clean

@@ -320,9 +320,9 @@ class Tasks:
     @property
     def invocations(self) -> dict[str, tuple[str, ...]]:
         """
-        Reads each task's file for the command line it hands `tidemark`,
-        parsing the file as bash, so a line that only names the command
-        inside a message is not taken for running it.
+        Reads each bash task's file for the command line it hands
+        `tidemark`, parsing the file as bash, so a line that only names the
+        command inside a message is not taken for running it.
 
         Returns:
             Each task that runs a `tidemark` subcommand, beside the words its
@@ -331,7 +331,7 @@ class Tasks:
         return {
             task["name"]: command[1:]
             for task in self.declared
-            if task["file"]
+            if task["file"] and not task["file"].endswith(".py")
             for command in Script.parsed(read(Path(task["file"]))).commands
             if command[0] == "tidemark"
         }

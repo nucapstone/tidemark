@@ -18,6 +18,13 @@ async function picked(name: string): Promise<VueWrapper> {
 
 const lines = (panel: VueWrapper): string[] => panel.findAll('pre').map(block => block.text())
 
+/**
+ * The options the task running `tidemark fetch gauges` sets, beside the value
+ * its command line gives each.
+ */
+const { sets: pinned } = commands.SUBCOMMANDS
+  .find(subcommand => subcommand.name === 'tidemark fetch gauges')!.task!
+
 describe('the picks', () => {
   test('offer one button per subcommand, naming it without the command, the first one pressed', () => {
     const picks = mount(CommandLine).findAll('.tm-command-pick')
@@ -52,11 +59,12 @@ describe('the lines', () => {
       'BUTTON', 'SPAN', 'PRE'
     ])
     expect(block.find('button').classes()).toContain('copy')
+    expect(block.find('button').attributes()).toMatchObject({ 'data-copied': 'Copied', 'title': 'Copy code' })
   })
 
   test('start a subcommand a task runs on that task’s own line', async () => {
     expect(lines(await picked('tidemark fetch gauges'))).toStrictEqual([
-      `${commands.RUNNER} tidemark fetch gauges --start 2023-03-27 --end 2026-08-31`,
+      `${commands.RUNNER} tidemark fetch gauges --start ${pinned['--start']} --end ${pinned['--end']}`,
       'mise run data:gauges'
     ])
   })
@@ -80,7 +88,8 @@ describe('the lines', () => {
     const panel = await picked('tidemark fetch gauges')
     await panel.find('input[aria-label="--start"]').setValue('2024-01-01')
     expect(lines(panel)).toHaveLength(1)
-    expect(panel.find('.tm-command-untasked').text()).toContain('mise run data:gauges')
+    expect(panel.find('.tm-command-untasked').text())
+      .toBe('mise run data:gauges sets these options otherwise.')
   })
 
   test('say so where no task runs the subcommand', async () => {
@@ -88,11 +97,32 @@ describe('the lines', () => {
     expect(lines(panel)).toStrictEqual([`${commands.RUNNER} tidemark run`])
     expect(panel.find('.tm-command-untasked').text()).toBe('No mise task runs this subcommand.')
   })
+})
 
+describe('the controls', () => {
   test('carry a value picked from a closed set into the line', async () => {
     const panel = await picked('tidemark run')
     await panel.find('select[aria-label="--quality-flag"]').setValue('suspect')
     expect(lines(panel)[0]).toBe(`${commands.RUNNER} tidemark run --quality-flag suspect`)
+  })
+
+  test('show what the line holds, and start over on a newly picked subcommand', async () => {
+    const gauges = await picked('tidemark fetch gauges')
+    expect((gauges.find('input[aria-label="--start"]').element as HTMLInputElement).value)
+      .toBe(pinned['--start'])
+    const run = await picked('tidemark run')
+    expect((run.find('select[aria-label="--quality-flag"]').element as HTMLSelectElement).value).toBe('good')
+    const panel = await picked('tidemark catalog')
+    await panel.find('input[aria-label="--check"]').setValue(true)
+    expect(lines(panel)[0]).toBe(`${commands.RUNNER} tidemark catalog --check`)
+    await panel.findAll('.tm-command-pick').find(pick => pick.text() === 'login')!.trigger('click')
+    expect((panel.find('input[aria-label="--check"]').element as HTMLInputElement).checked).toBe(false)
+  })
+
+  test('say which options a subcommand requires and which it leaves optional', async () => {
+    const taken = (await picked('tidemark fetch gauges')).findAll('.tm-command-takes').map(row => row.text())
+    expect(taken).toContain('A date, as YYYY-MM-DD · Required')
+    expect(taken).toContain('Text, any number of times · Optional')
   })
 })
 

@@ -327,6 +327,8 @@ def test_each_command_section_sets_out_what_the_page_promises(
         assert section.startswith(f"`{subcommand.name}`")
         assert f"```console\n{subcommand.usage}\n```\n\n{subcommand.ran}" in section
         assert (header in section) == bool(subcommand.options)
+        assert ("It takes no options." in section) != bool(subcommand.options)
+        assert subcommand.description in section
         assert section.rstrip().endswith(subcommand.examples)
 
 
@@ -346,6 +348,7 @@ def test_each_task_hands_tidemark_the_line_its_file_runs(
 
     assert invocations["data:catalog"] == ("catalog", "$@")
     assert "data:browse" not in invocations
+    assert "repo:bump" not in invocations
 
 
 def test_every_record_no_other_extends_reaches_the_page_with_its_fields(

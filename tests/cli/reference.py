@@ -94,7 +94,9 @@ def test_a_subcommand_no_task_runs_says_so(reference: Reference):
     """
     swept = reference.subcommands[1]
 
-    assert swept.ran == swept.task.said
+    assert swept.ran == (
+        "`mise run house:sweep` runs it, passing on nothing typed after it."
+    )
     assert swept.model_copy(update={"task": None}).ran == "No `mise` task runs it."
 
 
@@ -145,6 +147,8 @@ def test_an_option_names_what_it_accepts_and_its_default(
     """
     assert options[name].accepts == accepts
     assert options[name].cells[1:3] == [accepts, left]
+    assert options[name].positional == (name == "ROOMS")
+    assert (options[name].default is None) == (name in {"--dry", "--start", "ROOMS"})
 
 
 def test_a_task_reads_what_its_command_line_sets(planned: Subcommand):
@@ -235,7 +239,13 @@ def test_every_subcommand_the_app_carries_works_an_example():
         param("one\ntwo", "one two", id="paragraph"),
         param("- one\n  more\n- two", "- one more\n- two", id="continued"),
         param("lead:\n\n- one\n- two", "lead:\n\n- one\n- two", id="list"),
-        param("```bash\none\ntwo\n```", "```bash\none\ntwo\n```", id="code")
+        param("```bash\none\ntwo\n```", "```bash\none\ntwo\n```", id="code"),
+        param(
+            "say:\n\n```bash\na\n\nb\n```",
+            "say:\n\n```bash\na\n\nb\n```",
+            id = "code-gap"
+        ),
+        param("1. one\n2. two", "1. one\n2. two", id="numbered")
     ]
 )
 def test_a_docstring_paragraph_joins_onto_one_line(text: str, unwrapped: str):

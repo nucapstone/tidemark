@@ -2,9 +2,10 @@
 Reads the `tidemark` command into the reference the `docs:render` task
 writes, meaning each subcommand's summary, the line `--help` opens on, what
 each of its options accepts, the worked examples its docstring closes on,
-and the `mise` task that runs it. Every word comes from the help cyclopts
-renders and from the task's own command line, so a reworded docstring or
-task reaches the page and the site alike.
+and the `mise` task that runs it. Each summary, option, default, and example
+comes from the help cyclopts renders, and each task setting from the task's
+own command line, so a reworded docstring or task reaches the page and the
+site alike.
 """
 
 from collections.abc    import Iterator, Mapping, Sequence
@@ -14,7 +15,7 @@ from cyclopts.help      import create_parameter_help_panel, format_usage
 from cyclopts.help.help import docstring_parse
 from datetime           import date
 from pydantic           import BaseModel, Field
-from re                 import sub
+from re                 import DOTALL, split, sub
 from typing             import Self
 
 
@@ -308,9 +309,13 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
         Args:
             text: Markdown wrapped at the width a docstring keeps.
         """
-        return "\n\n".join(
-            block if block.startswith("```") else sub(r"\n(?!- ) *", " ", block)
-            for block in text.split("\n\n")
+        return "".join(
+            part if part.startswith("```") else sub(
+                r"(?<!\n)\n(?!\n|- |\d+\. ) *",
+                " ",
+                part
+            )
+            for part in split(r"(```.*?```)", text, flags=DOTALL)
         )
 
 

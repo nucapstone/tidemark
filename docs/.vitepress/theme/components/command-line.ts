@@ -7,7 +7,7 @@ import * as commands from '../../lib/shared/commands.ts'
  * click handler copies it.
  */
 const block = (text: string): VNode => h('div', { class: 'language-bash' }, [
-  h('button', { class: 'copy', title: 'Copy Code' }),
+  h('button', { class: 'copy', 'data-copied': 'Copied', title: 'Copy code' }),
   h('span', { class: 'lang' }, 'bash'),
   h('pre', {}, [h('code', {}, text)])
 ])
@@ -45,8 +45,9 @@ function control(
   if (option.choices.length > 0) {
     return h('select', {
       ...named,
-      onChange: (event: Event) => set((event.target as HTMLSelectElement).value)
-    }, option.choices.map(choice => h('option', { selected: choice === value, value: choice }, choice)))
+      onChange : (event: Event) => set((event.target as HTMLSelectElement).value),
+      value    : value
+    }, option.choices.map(choice => h('option', { value: choice }, choice)))
   }
   return h('input', {
     ...named,
