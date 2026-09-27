@@ -26,7 +26,6 @@ export const RAMPS   = source.ramps
 export const ROLES   = source.roles.pairs as Record<RoleName, Pair>
 const RULE           = source.roles.rule as Mix
 export const SHOWN   = source.roles.shown as Record<keyof typeof source.roles.shown, Pair>
-export const TEXT    = source.roles.text as Record<keyof typeof source.roles.text, Pair>
 
 const property = (name: string): string => `--tm-${name}`
 
@@ -37,11 +36,6 @@ const property = (name: string): string => `--tm-${name}`
  */
 const switched = (light: string, dark: string): string =>
   light === dark ? light : `light-dark(${light}, ${dark})`
-
-/**
- * The two colors of a pair as one value, which the page's scheme picks between.
- */
-export const paired = (pair: Pair): string => switched(swatch(pair.light), swatch(pair.dark))
 
 /**
  * Writes every color of the palette onto the root, then every role, each
@@ -55,13 +49,13 @@ export function paletteCss(
   const mixed = (share: number) => `color-mix(in srgb, ${swatch(rule.color)} ${share}%, transparent)`
   const lines = [
     ...Object.entries(palette),
-    ...Object.entries(roles).map(([name, pair]) => [name, paired(pair)]),
+    ...Object.entries(roles).map(([name, pair]) => [name, switched(swatch(pair.light), swatch(pair.dark))]),
     ['rule', switched(mixed(rule.light), mixed(rule.dark))]
   ].map(([name, value]) => `  ${property(name!)}: ${value};`)
   return `:root {\n${lines.join('\n')}\n}\n`
 }
 
 /**
- * A palette color as the custom property the site declares for it.
+ * A palette color or a role as the custom property the site declares for it.
  */
-export const swatch = (name: PaletteName): string => `var(${property(name)})`
+export const swatch = (name: PaletteName | RoleName): string => `var(${property(name)})`

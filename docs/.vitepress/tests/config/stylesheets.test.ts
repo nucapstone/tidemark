@@ -8,6 +8,7 @@ import { themedCss }            from '../../lib/shared/paint.ts'
 import { paletteCss }           from '../../lib/shared/palette.ts'
 import { declaredFor, readsIn } from '../common/sheet.ts'
 
+const THEME               = readFileSync(new URL('../../theme/index.ts', import.meta.url), 'utf8')
 const TOKENS              = readFileSync(new URL('../../theme/styles/tokens.css', import.meta.url), 'utf8')
 const { load, resolveId } = stylesheets()
 
@@ -16,8 +17,9 @@ describe('stylesheets', () => {
     { sheet: lettersCss, virtual: 'virtual:tidemark-letters.css'  },
     { sheet: paletteCss, virtual: 'virtual:tidemark-palette.css'  },
     { sheet: themedCss,  virtual: 'virtual:tidemark-recorder.css' }
-  ])('serves $virtual under its own module id', ({ sheet, virtual }) => {
+  ])('serves $virtual under its own module id, which the theme imports', ({ sheet, virtual }) => {
     expect(load(resolveId(virtual)!)).toBe(sheet())
+    expect(THEME).toContain(`import '${virtual}'`)
   })
 
   it.each(['./styles/tokens.css', 'virtual:other.css'])('leaves %s to the next resolver', id => {

@@ -1,4 +1,4 @@
-import { type VNode, h } from 'vue'
+import { type VNode, type VNodeArrayChildren, h } from 'vue'
 
 import { lettered }    from '../../lib/shared/letters.ts'
 import * as marks      from '../../lib/shared/marks.ts'
@@ -18,7 +18,7 @@ interface Reading {
 export interface Row {
   drawn   : string
   name    : string
-  says    : string
+  says    : string | VNodeArrayChildren
   letter? : Length
 }
 
@@ -63,11 +63,18 @@ const entry = (reading: Reading): VNode => keyRow({ ...reading, drawn: marks.key
 export const keyRow = ({ drawn, letter, name, says }: Row): VNode => h('div', { class: 'tm-key' }, [
   h('i', { class: 'tm-key-mark', innerHTML: drawn }),
   h('p', { class: 'tm-key-head' }, [
-    letter ? h('var', { class: ['tm-key-letter', lettered(letter)] }, letter) : null,
+    letter ? spelled(letter, 'tm-key-letter') : null,
     h('span', { class: 'tm-caps tm-key-name' }, name)
   ]),
   h('p', { class: 'tm-key-says' }, says)
 ])
+
+/**
+ * A length's letter where words set it rather than a drawing, which a key's
+ * row, the identity's terms, and the sentence beneath them all write.
+ */
+export const spelled = (letter: Length, ...classes: string[]): VNode =>
+  h('var', { class: [...classes, lettered(letter)] }, letter)
 
 /**
  * The strip's key, which writes out what every mark on the drawing records. All

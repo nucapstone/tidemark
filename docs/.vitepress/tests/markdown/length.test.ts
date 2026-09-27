@@ -18,7 +18,7 @@ describe('setting a length where a page writes it', () => {
       .toBe(`<p>so <var class="${lettered(length)}">${length}</var> grows.</p>\n`)
   })
 
-  it.each(['*h*', '[the drawing](../index.md)*h*'])('sets %s, where no word runs into the letter', source => {
+  it.each(['*h*', 'the drawing\n*h*'])('sets %j, where no word runs into the letter', source => {
     expect(set(source)).toStrictEqual([lettered('h')])
   })
 
@@ -31,8 +31,12 @@ describe('setting a length where a page writes it', () => {
     expect(set('# The *h* Term\n\nthen *h*')).toHaveLength(1)
   })
 
-  it.each(['`*h*`', '`h`'])('leaves %s in code as the page wrote it', source => {
+  it.each(['`*h*`', '`h`', '*`h`*'])('leaves %s in code as the page wrote it', source => {
     expect(set(`the letter ${source}`)).toStrictEqual([])
+  })
+
+  it.each(['*h`x`*', '*`x`h*'])('leaves %s, whose italic holds more than the letter', source => {
+    expect(set(source)).toStrictEqual([])
   })
 
   it.each(['a*h*b', '*h*ello', 'pre-*h*', '*h*-fold'])('reads %s as part of a longer word', source => {

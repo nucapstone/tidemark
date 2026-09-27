@@ -28,9 +28,9 @@ const CAPPED         = { strokeLinecap: 'round' } as const satisfies Style
 export const FOCUSES = ['gauge', 'satellite', 'height', 'water'] as const
 /**
  * The font stacks the drawings set their words in, which the site also serves
- * as `--tm-font-*` and sets a length's letter in wherever words write it.
+ * as `--tm-font-*`.
  */
-export const FONTS = {
+const FONTS = {
   mono  : 'ui-monospace, SFMono-Regular, Menlo, monospace',
   serif : 'Georgia, "Times New Roman", serif'
 } as const

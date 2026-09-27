@@ -1,5 +1,5 @@
-import * as paint       from './paint.ts'
-import { TEXT, paired } from './palette.ts'
+import * as paint from './paint.ts'
+import { swatch } from './palette.ts'
 
 const LETTER = 'tm-length'
 
@@ -17,6 +17,6 @@ export const lettered = (length: paint.Length): string => `${LETTER} ${LETTER}-$
  */
 export function lettersCss(): string {
   const colors = Object.entries(paint.LENGTHS)
-    .map(([length, slot]) => `.${LETTER}-${length} { color: ${paired(TEXT[paint.PAINTED[slot]])}; }`)
-  return [`.${LETTER} { font-family: ${paint.FONTS.serif}; font-style: italic; }`, ...colors].join('\n')
+    .map(([length, slot]) => `.${LETTER}-${length} { color: ${swatch(`${paint.PAINTED[slot]}-text`)}; }`)
+  return [`.${LETTER} { font-family: var(--tm-font-serif); font-style: italic; }`, ...colors].join('\n')
 }

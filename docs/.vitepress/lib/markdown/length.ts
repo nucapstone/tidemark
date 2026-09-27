@@ -18,10 +18,10 @@ function inWord(children: readonly tokens.Piece[], index: number): boolean {
 
 /**
  * Sets each length of `z = h + d` a page writes as a lone italic letter, such
- * as `*h*`, in the face and the color the drawings give that length, which
- * VitePress runs over every page as it renders. The letter becomes the `var`
- * element HTML keeps for a symbol standing for a quantity, whereas a letter
- * inside code, a heading, or a longer word stays as the page wrote it.
+ * as `*h*`, in the face the drawings give that length and the text step of its
+ * color, which VitePress runs over every page as it renders. The letter becomes
+ * the `var` element HTML keeps for a symbol standing for a quantity, whereas a
+ * letter inside code, a heading, or a longer word stays as the page wrote it.
  *
  * Args:
  *   md: The renderer VitePress builds for the site.
@@ -32,7 +32,7 @@ export function lengthMark(md: MarkdownRenderer): void {
       for (const [index, open] of children.entries()) {
         const [letter, close] = children.slice(index + 1, index + 3)
         if (open.type !== 'em_open' || close?.type !== 'em_close' || inWord(children, index)) continue
-        if (!letter || !isLength(letter.content)) continue
+        if (letter?.type !== 'text' || !isLength(letter.content)) continue
         open.attrSet('class', lettered(letter.content))
         for (const piece of [open, close]) piece.tag = 'var'
       }

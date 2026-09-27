@@ -1,9 +1,9 @@
 import { type VNode, h } from 'vue'
 
-import { lettered } from '../../lib/shared/letters.ts'
-import * as marks   from '../../lib/shared/marks.ts'
-import { CADENCE }  from '../../lib/shared/network-schemas.ts'
-import { tone }     from '../../lib/shared/paint.ts'
+import * as marks  from '../../lib/shared/marks.ts'
+import { CADENCE } from '../../lib/shared/network-schemas.ts'
+import { tone }    from '../../lib/shared/paint.ts'
+import { spelled } from './strip-key.ts'
 
 type Letter = (typeof TERMS)[number]['letter']
 
@@ -52,12 +52,6 @@ const lane = (kind: string, name: string, says: string, laid: VNode[]): VNode[] 
 
 const pass = (late: boolean): VNode =>
   h('span', { class: ['tm-cadence-pass', { 'tm-cadence-late': late }], innerHTML: marks.key('pass') })
-
-/**
- * A length's letter where words set it rather than the sum.
- */
-const spelled = (letter: Letter, ...classes: string[]): VNode =>
-  h('var', { class: [...classes, lettered(letter)] }, letter)
 
 /**
  * The sum in the display face, each letter in the hue its length is drawn in.

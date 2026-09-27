@@ -2,6 +2,7 @@
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
+import { lettered }                from '../../lib/shared/letters.ts'
 import * as paint                  from '../../lib/shared/paint.ts'
 import { anchors }                 from '../../theme/components/anchors.ts'
 import { attributeOf, elementsIn } from '../common/markup.ts'
@@ -41,5 +42,10 @@ describe('the anchors', () => {
   test('says in the key what the two miss by, and that nothing here claims an answer', () => {
     expect(panels[0]!.get('.tm-key-says').text()).toContain('how far that pass’s own height is off')
     expect(panels[1]!.get('.tm-key-says').text()).toContain('Nothing here claims one yet.')
+  })
+
+  test('sets each length the key names at an anchor as a page sets it', () => {
+    expect(panels[0]!.findAll('.tm-key-says var').map(one => [one.text(), one.classes().join(' ')]))
+      .toStrictEqual((['z', 'h', 'd'] as const).map(letter => [letter, lettered(letter)]))
   })
 })
