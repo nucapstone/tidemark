@@ -125,17 +125,17 @@ def test_a_fetch_begins_a_new_range_three_hours_before_the_newest_reading_after_
     frozen    : datetime
 ):
     """
-    Asserts that a fetch of a gauge whose newest range holds readings 40
+    Asserts that a fetch of a gauge whose newest range holds readings 30
     days past its first instant keeps that range as it stands and asks for a
     new one from three hours before the newest reading the gauge holds.
     """
     older = Range(end=utc(2025, 7, 12), start=utc(2025, 6, 1))
-    saved(bath, covered=older, readings=erddap_readings([0.2, 0.3], [0, 60 * 24 * 40]))
+    saved(bath, covered=older, readings=erddap_readings([0.2, 0.3], [0, 60 * 24 * 30]))
     session = answering(ErddapRecord, erddap_info(), erddap_series([0.3, 0.4], [0, 6]))
     bath.fetch()
 
-    assert session.calls[1]["url"].endswith("&time>=1752181200.0")
-    assert bath.ranges == [older, Range(end=frozen, start=utc(2025, 7, 10, 21))]
+    assert session.calls[1]["url"].endswith("&time>=1751317200.0")
+    assert bath.ranges == [older, Range(end=frozen, start=utc(2025, 6, 30, 21))]
 
 
 def test_a_fetch_from_a_start_day_asks_from_the_start_of_that_day(

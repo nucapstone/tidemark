@@ -172,12 +172,12 @@ def test_fetch_fetches_two_gauges_at_a_time(monkeypatch: MonkeyPatch):
         A pool recording how many workers it was opened with.
         """
 
-        def __init__(self, workers: int):
+        def __init__(self, max_workers: int):
             """
-            Records `workers` and opens the pool.
+            Records `max_workers` and opens the pool.
             """
-            sizes.append(workers)
-            super().__init__(workers)
+            sizes.append(max_workers)
+            super().__init__(max_workers)
 
     def fetch(series: Series, **_) -> str:
         """

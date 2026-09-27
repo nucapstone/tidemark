@@ -58,8 +58,8 @@ class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
 
     A record whose own class and bases all leave the address unset raises
     `AttributeError` rather than requesting the bare service address, and
-    a response the service refuses raises `HTTPError` before any field is
-    read.
+    a response the service refuses raises `HTTPError`, or `RetryError` once
+    the session's retries of it run out, before any field is read.
     """
 
     service: ClassVar[str]
@@ -77,9 +77,10 @@ class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
             The response the service answered with.
 
         Raises:
-            HTTPError  : When the service answers with an error status, so
-                         a refused request names the address and the status
-                         rather than failing later on an unreadable body.
+            HTTPError  : When the service answers with an error status the
+                         session does not retry, so a refused request names
+                         the address and the status rather than failing
+                         later on an unreadable body.
             RetryError : When the service still answers a status the session
                          retries once its last retry has run.
         """
