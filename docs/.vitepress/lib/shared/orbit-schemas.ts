@@ -8,8 +8,8 @@
  * address, a dashed ring `mark` from its middle to its rim, stands `here` below
  * it. Left to itself, the craft goes round once every `lap` seconds and holds
  * for `dwell` seconds at the end of each lap, and once a reader steers it, it
- * holds where it was steered for `hold` seconds, or for as long as their focus
- * stays on the page. Each frame it closes a share of the way to where it is
+ * holds where it was steered for `hold` seconds, or for as long as the page
+ * shows their focus. Each frame it closes a share of the way to where it is
  * headed, the frame's length in seconds times `chase` while it flies and times
  * `settle` while it holds. A frame the browser held back, such as one in a tab
  * left in the background, counts as `stall` seconds at most.

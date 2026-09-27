@@ -78,8 +78,8 @@ describe('the page a reader meets at an address the site carries no page for', (
 
 })
 
-describe('a reader whose focus is on the page', () => {
-  test('keeps the section they reached on the card for as long as they stay', async () => {
+describe('a reader on the page', () => {
+  test('keeps the section they reached on the card while the page shows their focus', async () => {
     const shown = mount(NotFound, { attachTo: document.body })
     await shown.get('[data-station="2"]').trigger('click')
     frames(2)
@@ -93,13 +93,25 @@ describe('a reader whose focus is on the page', () => {
     expect(document.activeElement).toBe(link.element)
   })
 
-  test('hears the card only while their focus is on the page', async () => {
+  test('lets the craft carry on from a station they clicked once its hold runs out', async () => {
+    const shown   = mount(NotFound, { attachTo: document.body })
+    const station = shown.get<SVGElement>('[data-station="2"]')
+    // A click leaves its focus on the station unshown, which happy-dom cannot tell from a key's.
+    vi.spyOn(station.element, 'matches').mockReturnValue(false)
+    station.element.focus()
+    await station.trigger('click')
+    frames(ORBIT.hold + ORBIT.lap / 4)
+    await nextTick()
+    expect(shown.get('.tm-not-found-card a').text()).toBe(`${SECTIONS[3]!.label} →`)
+    expect(shown.get('.tm-not-found-card').attributes('aria-live')).toBe('off')
+    expect(document.activeElement).toBe(station.element)
+  })
+
+  test('hears the card only while the page shows their focus', async () => {
     const shown = mount(NotFound, { attachTo: document.body })
     const live  = () => shown.get('.tm-not-found-card').attributes('aria-live')
     const home  = shown.findAll<HTMLElement>('a').find(link => link.text() === 'the front page')!.element
     const heard = [live()]
-    // The page starts listening for focus on the tick after it mounts.
-    await nextTick()
     home.focus()
     await nextTick()
     heard.push(live())

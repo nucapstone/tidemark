@@ -1,6 +1,6 @@
-import { useFocusWithin }                                  from '@vueuse/core'
-import { withBase }                                        from 'vitepress'
-import { type VNode, cloneVNode, defineComponent, h, ref } from 'vue'
+import { useActiveElement }                                          from '@vueuse/core'
+import { withBase }                                                  from 'vitepress'
+import { type VNode, cloneVNode, computed, defineComponent, h, ref } from 'vue'
 
 import { SECTIONS }     from '../../lib/shared/registries.ts'
 import { sectionRoute } from '../../lib/shared/routes.ts'
@@ -36,6 +36,14 @@ function card(reached: Reached | null): VNode {
 }
 
 /**
+ * Whether `focus` holds the orbit, meaning it stands on `page` and the browser
+ * shows it there, as a browser does for focus a reader moved by keyboard and
+ * never for the focus a click leaves on a station.
+ */
+const holding = (page: HTMLElement | undefined, focus: Element | null | undefined): boolean =>
+  Boolean(focus?.matches(':focus-visible') && page?.contains(focus))
+
+/**
  * The page a reader meets at an address the site carries no page for, centered
  * on the orbit that reads every section's station and never the 404 in its
  * middle, which leads back to the front page and to whichever section a reader
@@ -45,17 +53,18 @@ export const NotFound = defineComponent({
   name: 'NotFound',
 
   setup() {
-    const page        = ref<HTMLElement>()
-    const reached     = ref<Reached | null>(null)
-    const { focused } = useFocusWithin(page)
+    const page    = ref<HTMLElement>()
+    const reached = ref<Reached | null>(null)
+    const active  = useActiveElement()
+    const held    = computed(() => holding(page.value, active.value))
     return (): VNode => h('div', { class: 'tm-not-found vp-doc', ref: page }, [
-      h(OrbitPlate, { held: focused.value, onRead: (at: Reached) => { reached.value = at } }),
+      h(OrbitPlate, { held: held.value, onRead: (at: Reached) => { reached.value = at } }),
       h('h1', {}, 'Page Not Found'),
       h('p', {}, 'This site has no page at the address you reached. If you typed it, check that it is '
                + 'spelled correctly, and if you pasted it, check that you copied all of it.'),
       h('p', { class: 'tm-not-found-note' }, 'Every page on the site but the front page sits in one of '
                                             + 'the sections on the orbit, numbered in reading order.'),
-      cloneVNode(card(reached.value), { 'aria-live': focused.value ? 'polite' : 'off' }),
+      cloneVNode(card(reached.value), { 'aria-live': held.value ? 'polite' : 'off' }),
       h('p', { class: 'tm-not-found-note' }, [
         'Or start again from ',
         h('a', { href: withBase('/') }, 'the front page'),

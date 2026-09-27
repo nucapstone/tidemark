@@ -13,7 +13,7 @@ export type Reached = number | 'here'
  * advances and a reader steers, beside the parts of the orbit it moves. The
  * craft rests where every lap ends, in the gap between the last station and the
  * first, and `lap` counts the times it has come back round to that gap. While
- * `held`, as it is while a reader's focus is on the page, the craft goes no
+ * `held`, as it is while the page shows a reader's focus, the craft goes no
  * further than where it was headed.
  */
 export class Circuit {
