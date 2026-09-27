@@ -11,7 +11,7 @@ wrappers `Wrapper` declares, such as `env`, `sudo`, and `timeout`, the way
 each one reads its own options.
 """
 
-from collections.abc  import Sequence
+from collections.abc  import Sequence, Set
 from contextlib       import suppress
 from dataclasses      import dataclass
 from functools        import cache
@@ -24,7 +24,7 @@ from tree_sitter      import Language, Node, Parser, Query, QueryCursor
 from tree_sitter_bash import language
 from typing           import Self
 
-from hooks.options import operands, options, program, short
+from hooks.options import Usage, program, short
 from hooks.writes  import edits, python_writes
 
 
@@ -79,14 +79,15 @@ class Script:
             commands.append(args)
             depths.append(enclosing(node))
             writes += edits(args)
-            sources = []
 
-            match interpreter(args[0]):
-                case "eval"   : scripts.append(" ".join(args[1:]))
-                case "python" : sources = handed(args, bodies, "python")
-                case "shell"  : scripts += handed(args, bodies, "shell")
-
-            writes += chain.from_iterable(map(python_writes, sources))
+            match program(args[0]), Interpreter.from_head(args[0]):
+                case "eval", _: scripts.append(" ".join(args[1:]))
+                case _, Interpreter(shell=True) as shell:
+                    scripts += shell.handed(args, bodies)
+                case _, Interpreter() as python:
+                    writes += chain.from_iterable(
+                        map(python_writes, python.handed(args, bodies))
+                    )
 
         for script in scripts if nesting < 3 else []:
             inner     = cls.parsed(script, nesting + 1)
@@ -103,39 +104,87 @@ class Script:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Wrapper:
+class Interpreter(Usage):
     """
-    A program that runs the command after its own arguments, read through
-    these fields:
+    A shell or a Python interpreter, which runs the script its `-c` hands
+    it or else the program it reads from standard input, where `shell` holds
+    for a shell, whose `-c` reads its script from the first operand and
+    whose `-s` reads standard input, and not for Python, whose `-c` takes
+    the script as its value.
+    """
 
-    - `valued`, the options its manual page lists as taking a value
-    - `flags`, its long options that take no value, so a prefix of a long
-      option reads as `getopt_long` reads it
-    - `clusters`, whether it reads a word such as `-0I` as a cluster of short
-      options as `getopt` does, whereas `arch` reads `-arm64e` whole as an
-      architecture
-    - `optional`, its short options taking a value only from the rest of
-      their own word, such as the replace string `xargs -i` takes
+    shell: bool = False
+
+    @classmethod
+    def from_head(cls, head: str) -> Self | None:
+        """
+        Finds the interpreter the command word `head` runs, meaning a POSIX
+        shell or a Python interpreter named bare, by its path, or by its
+        release, such as `python3.14`, or `None` for any other program.
+        """
+        name     = program(head)
+        release  = name.removeprefix("python")
+        numbered = release.startswith("3.") and release[2:].isdigit()
+
+        if name in {"bash", "dash", "sh", "zsh"}:
+            return cls.known()["shell"]
+        if name.startswith("python") and (release in {"", "3"} or numbered):
+            return cls.known()["python"]
+        return None
+
+    def handed(self, args: Sequence[str], bodies: Sequence[str]) -> Sequence[str]:
+        """
+        Reads the options in `args` to find where the program the
+        interpreter runs comes from, where it reads standard input once no
+        operand is left after its options and their values, or where a shell
+        carries `-s`.
+
+        Returns:
+            The script `-c` hands it, the heredoc bodies and here-strings in
+            `bodies` where it reads standard input, or nothing where it runs a
+            file.
+        """
+        read, rest = self.partition(args[1:])
+        names      = [option.name for option in read]
+
+        if not self.shell and "-c" in names:
+            return [read[names.index("-c")].value]
+        if self.shell and rest and any(short(name, "c") for name in names):
+            return rest[:1]
+        if not rest or self.shell and any(short(name, "s") for name in names):
+            return bodies
+        return ()
+
+    @staticmethod
+    @cache
+    def known() -> dict[str, Interpreter]:
+        """
+        Declares a shell and a Python interpreter, beside the options taking
+        a value that each reads ahead of its program.
+        """
+        return {
+            "python": Interpreter(valued={"--check-hash-based-pycs", "-W", "-X", "-c"}),
+            "shell": Interpreter(
+                shell  = True,
+                valued = {"--emulate", "--init-file", "--rcfile", "-O", "-o"}
+            )
+        }
+
+
+@dataclass(frozen=True, kw_only=True)
+class Wrapper(Usage):
+    """
+    A program that runs the command after its own arguments, reading its
+    options as `Usage` declares them beside these fields:
+
     - `leading`, how many operands it reads before the command, such as the
       duration `timeout` takes
     - `splits`, the options among `valued` whose string `env` splits into
       further words standing where the option stood
     """
 
-    clusters : bool           = True
-    flags    : frozenset[str] = frozenset()
-    leading  : int            = 0
-    optional : frozenset[str] = frozenset()
-    splits   : frozenset[str] = frozenset()
-    valued   : frozenset[str] = frozenset()
-
-    @property
-    def longs(self) -> frozenset[str]:
-        """
-        Holds every long option the wrapper takes, its flags beside the long
-        options in `valued`, so a unique prefix of one reads as that option.
-        """
-        return self.flags | {name for name in self.valued if name.startswith("--")}
+    leading : int      = 0
+    splits  : Set[str] = frozenset()
 
     @staticmethod
     @cache
@@ -145,38 +194,29 @@ class Wrapper:
         taking a value that its manual page lists for GNU and for macOS.
         """
         return {
-            "-": Wrapper(),
-
-            "arch": Wrapper(
-                clusters = False,
-                valued   = frozenset({"-arch", "-d", "-e"})
-            ),
-
-            "caffeinate" : Wrapper(valued=frozenset({"-t", "-w"})),
+            "-"          : Wrapper(),
+            "arch"       : Wrapper(clusters=False, valued={"-arch", "-d", "-e"}),
+            "caffeinate" : Wrapper(valued={"-t", "-w"}),
             "command"    : Wrapper(),
 
             "env": Wrapper(
-                flags = frozenset(
-                    {
-                        "--block-signal", "--debug", "--default-signal", "--help",
-                        "--ignore-environment", "--ignore-signal",
-                        "--list-signal-handling", "--null", "--version"
-                    }
-                ),
-                splits = frozenset({"--split-string", "-S"}),
-                valued = frozenset(
-                    {
-                        "--argv0", "--chdir", "--env0-from", "--quoting-style",
-                        "--split-string", "--unset", "-C", "-P", "-S", "-a", "-u"
-                    }
-                )
+                flags = {
+                    "--block-signal", "--debug", "--default-signal", "--help",
+                    "--ignore-environment", "--ignore-signal", "--list-signal-handling",
+                    "--null", "--version"
+                },
+                splits = {"--split-string", "-S"},
+                valued = {
+                    "--argv0", "--chdir", "--env0-from", "--quoting-style",
+                    "--split-string", "--unset", "-C", "-P", "-S", "-a", "-u"
+                }
             ),
 
-            "exec": Wrapper(valued=frozenset({"-a"})),
+            "exec": Wrapper(valued={"-a"}),
 
             "nice": Wrapper(
-                flags  = frozenset({"--help", "--version"}),
-                valued = frozenset({"--adjustment", "-n"})
+                flags  = {"--help", "--version"},
+                valued = {"--adjustment", "-n"}
             ),
 
             "nocorrect" : Wrapper(),
@@ -184,68 +224,55 @@ class Wrapper:
             "nohup"     : Wrapper(),
 
             "stdbuf": Wrapper(
-                flags  = frozenset({"--help", "--version"}),
-                valued = frozenset({"--error", "--input", "--output", "-e", "-i", "-o"})
+                flags  = {"--help", "--version"},
+                valued = {"--error", "--input", "--output", "-e", "-i", "-o"}
             ),
 
             "sudo": Wrapper(
-                flags = frozenset(
-                    {
-                        "--askpass", "--background", "--bell", "--edit", "--help",
-                        "--list", "--login", "--no-update", "--non-interactive",
-                        "--preserve-env", "--preserve-groups", "--remove-timestamp",
-                        "--reset-timestamp", "--set-home", "--shell", "--stdin",
-                        "--validate", "--version"
-                    }
-                ),
-                valued = frozenset(
-                    {
-                        "--auth-type", "--chdir", "--chroot", "--close-from",
-                        "--command-timeout", "--group", "--host", "--login-class",
-                        "--other-user", "--prompt", "--role", "--type", "--user",
-                        "-C", "-D", "-R", "-T", "-U", "-a", "-c", "-g", "-h", "-p",
-                        "-r", "-t", "-u"
-                    }
-                )
+                flags = {
+                    "--askpass", "--background", "--bell", "--edit", "--help", "--list",
+                    "--login", "--no-update", "--non-interactive", "--preserve-env",
+                    "--preserve-groups", "--remove-timestamp", "--reset-timestamp",
+                    "--set-home", "--shell", "--stdin", "--validate", "--version"
+                },
+                valued = {
+                    "--auth-type", "--chdir", "--chroot", "--close-from",
+                    "--command-timeout", "--group", "--host", "--login-class",
+                    "--other-user", "--prompt", "--role", "--type", "--user", "-C",
+                    "-D", "-R", "-T", "-U", "-a", "-c", "-g", "-h", "-p", "-r", "-t",
+                    "-u"
+                }
             ),
 
             "time": Wrapper(
-                flags = frozenset(
-                    {
-                        "--append", "--help", "--portability", "--quiet", "--verbose",
-                        "--version"
-                    }
-                ),
-                valued = frozenset({"--format", "--output-file", "-f", "-o"})
+                flags = {
+                    "--append", "--help", "--portability", "--quiet", "--verbose",
+                    "--version"
+                },
+                valued = {"--format", "--output-file", "-f", "-o"}
             ),
 
             "timeout": Wrapper(
-                flags = frozenset(
-                    {
-                        "--foreground", "--help", "--preserve-status", "--verbose",
-                        "--version"
-                    }
-                ),
+                flags = {
+                    "--foreground", "--help", "--preserve-status", "--verbose",
+                    "--version"
+                },
                 leading = 1,
-                valued  = frozenset({"--kill-after", "--signal", "-k", "-s"})
+                valued  = {"--kill-after", "--signal", "-k", "-s"}
             ),
 
             "xargs": Wrapper(
-                flags = frozenset(
-                    {
-                        "--eof", "--exit", "--help", "--interactive", "--max-lines",
-                        "--no-run-if-empty", "--null", "--open-tty", "--replace",
-                        "--show-limits", "--verbose", "--version"
-                    }
-                ),
-                optional = frozenset({"-e", "-i", "-l"}),
-                valued   = frozenset(
-                    {
-                        "--arg-file", "--delimiter", "--max-args", "--max-chars",
-                        "--max-procs", "--process-slot-var", "-E", "-I", "-J",
-                        "-L", "-P", "-R", "-S", "-a", "-d", "-n", "-s"
-                    }
-                )
+                flags = {
+                    "--eof", "--exit", "--help", "--interactive", "--max-lines",
+                    "--no-run-if-empty", "--null", "--open-tty", "--replace",
+                    "--show-limits", "--verbose", "--version"
+                },
+                optional = {"-e", "-i", "-l"},
+                valued   = {
+                    "--arg-file", "--delimiter", "--max-args", "--max-chars",
+                    "--max-procs", "--process-slot-var", "-E", "-I", "-J", "-L", "-P",
+                    "-R", "-S", "-a", "-d", "-n", "-s"
+                }
             )
         }
 
@@ -260,15 +287,8 @@ class Wrapper:
         Returns:
             The words the wrapper runs as a command.
         """
-        rest = args
-        for option in options(
-            args,
-            self.valued,
-            clusters = self.clusters,
-            longs    = self.longs,
-            optional = self.optional
-        ):
-            rest = option.rest
+        read, rest = self.partition(args)
+        for option in read:
             if option.name in self.splits:
                 # `env` refuses a string whose quote never closes and runs nothing.
                 with suppress(ValueError):
@@ -317,55 +337,6 @@ def enclosing(node: Node) -> int:
     return depth
 
 
-def handed(args: Sequence[str], bodies: Sequence[str], kind: str) -> Sequence[str]:
-    """
-    Reads the options of the shell or Python interpreter `args` names to
-    find where the program it runs comes from.
-
-    A shell's `-c` reads the script from the first operand, whereas Python's
-    `-c` takes it as its value, and an interpreter reads standard input
-    where no operand is left once its options and their values are read, or
-    where a shell carries `-s`.
-
-    Returns:
-        The script `-c` hands it, the heredoc bodies and here-strings in
-        `bodies` where it reads standard input, or nothing where it runs a
-        file.
-    """
-    valued = {
-        "python" : {"--check-hash-based-pycs", "-W", "-X", "-c"},
-        "shell"  : {"--emulate", "--init-file", "--rcfile", "-O", "-o"}
-    }
-    read  = list(options(args[1:], valued[kind]))
-    rest  = read[-1].rest if read else args[1:]
-    names = [option.name for option in read]
-
-    if kind == "python" and "-c" in names:
-        return [read[names.index("-c")].value]
-    if kind == "shell" and rest and any(short(name, "c") for name in names):
-        return rest[:1]
-    if not rest or kind == "shell" and any(short(name, "s") for name in names):
-        return bodies
-    return ()
-
-
-def interpreter(head: str) -> str:
-    """
-    Returns `shell` for a POSIX shell, `python` for a Python interpreter,
-    and otherwise the program's own name.
-    """
-    name = program(head)
-    if name in {"bash", "dash", "sh", "zsh"}:
-        return "shell"
-    if not name.startswith("python"):
-        return name
-
-    release  = name.removeprefix("python")
-    numbered = release.startswith("3.") and release[2:].isdigit()
-
-    return "python" if release in {"", "3"} or numbered else name
-
-
 def stripped(args: Sequence[str]) -> tuple[str, ...]:
     """
     Removes each leading wrapper `Wrapper.known` declares from `args` as
@@ -397,7 +368,7 @@ def unwrap(args: Sequence[str]) -> Sequence[str]:
                 "--package", "--project", "--python", "--with",
                 "--with-editable", "--with-requirements", "-p", "-w"
             }
-            return unwrap(operands(rest, valued))
+            return unwrap(Usage(valued=valued).operands(rest))
         case bare: return bare
 
 

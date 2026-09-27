@@ -5,10 +5,10 @@ short cluster from a long flag, for the git rules in `hooks.git`, the write
 detection in `hooks.writes`, and the parser in `hooks.shell`.
 
 Nothing here depends on git, on tree-sitter, or on this project, so each
-function reads an arbitrary command line and nothing more.
+record and function reads an arbitrary command line and nothing more.
 """
 
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Iterator, Sequence, Set
 from dataclasses     import dataclass
 from pathlib         import PurePosixPath
 
@@ -25,58 +25,108 @@ class Option:
     value : str
 
 
-def named(
-    arg      : str,
-    valued   : Collection[str],
-    *,
-    clusters : bool            = True,
-    longs    : Collection[str] = (),
-    optional : Collection[str] = ()
-) -> tuple[str, str | None]:
+@dataclass(frozen=True, kw_only=True)
+class Usage:
     """
-    Splits the option `arg` into the option it names and the value glued
-    to it.
+    The options a program reads ahead of its operands, through these fields:
 
-    A long option is read by its exact name, or, where `longs` holds every
-    long option the program takes, by a prefix of exactly one of them,
-    as `getopt_long` reads it, and takes a value where `valued` names the
-    option. A program reading its options through `getopt` reads a short
-    option cluster such as `-0u` up to its first character whose option
-    `valued` or `optional` names, taking the rest of the word as that
-    option's value, where an option in `optional` never takes the next
-    word. Where `clusters` is off, only a word `valued` names exactly takes
-    a value.
-
-    Returns:
-        The option's name beside its glued value, which is an empty string
-        for an option taking none and `None` for one taking the next word.
+    - `valued`, the options taking a value
+    - `optional`, its short options taking a value only from the rest of
+      their own word, such as the replace string `xargs -i` takes
+    - `flags`, its long options taking no value, which a program declares
+      where it reads a unique prefix of a long option as that option, as
+      `getopt_long` does, and leaves empty where it reads long options only
+      by their exact names
+    - `clusters`, whether it reads a word such as `-0I` as a cluster of short
+      options as `getopt` does, whereas `arch` reads `-arm64e` whole as an
+      architecture
     """
-    if arg.startswith("--"):
-        name, glued, value = arg.partition("=")
-        known              = [full for full in longs if full.startswith(name)]
-        name               = known[0] if len(known) == 1 else name
-        return name, value if glued or name not in valued else None
-    if arg in valued:
-        return arg, None
-    if clusters:
-        for position, letter in enumerate(arg[1:], start=2):
-            if f"-{letter}" in optional:
-                return f"-{letter}", arg[position:]
-            if f"-{letter}" in valued:
-                return f"-{letter}", arg[position:] or None
-    return arg, ""
 
+    clusters : bool     = True
+    flags    : Set[str] = frozenset()
+    optional : Set[str] = frozenset()
+    valued   : Set[str] = frozenset()
 
-def operands(args: Sequence[str], valued: Collection[str] = ()) -> Sequence[str]:
-    """
-    Steps over each leading option in `args` beside the value it takes, read
-    as `options` reads them, and over a `--` separator.
+    @property
+    def longs(self) -> Set[str]:
+        """
+        Holds every long option a program declaring its flags takes, its
+        flags beside the long options in `valued`, so a unique prefix of one
+        reads as that option, and nothing for a program declaring none.
+        """
+        if not self.flags:
+            return frozenset()
 
-    Returns:
-        The words of `args` from its first operand on.
-    """
-    read = [option.rest for option in options(args, valued)]
-    return read[-1] if read else args
+        return self.flags | {name for name in self.valued if name.startswith("--")}
+
+    def named(self, arg: str) -> tuple[str, str | None]:
+        """
+        Splits the option `arg` into the option it names and the value glued
+        to it.
+
+        A long option is read by its exact name or by a prefix of exactly
+        one of `longs`, and takes a value where `valued` names the option.
+        A program reading its options through `getopt` reads a short
+        option cluster such as `-0u` up to its first character whose option
+        `valued` or `optional` names, taking the rest of the word as that
+        option's value, where an option in `optional` never takes the next
+        word. Where `clusters` is off, only a word `valued` names exactly
+        takes a value.
+
+        Returns:
+            The option's name beside its glued value, which is an empty string
+            for an option taking none and `None` for one taking the next word.
+        """
+        if arg.startswith("--"):
+            name, glued, value = arg.partition("=")
+            known              = [full for full in self.longs if full.startswith(name)]
+            name               = known[0] if len(known) == 1 else name
+            return name, value if glued or name not in self.valued else None
+        if arg in self.valued:
+            return arg, None
+        if self.clusters:
+            for position, letter in enumerate(arg[1:], start=2):
+                if f"-{letter}" in self.optional:
+                    return f"-{letter}", arg[position:]
+                if f"-{letter}" in self.valued:
+                    return f"-{letter}", arg[position:] or None
+        return arg, ""
+
+    def operands(self, args: Sequence[str]) -> Sequence[str]:
+        """
+        Steps over each leading option in `args` beside the value it takes,
+        read as `options` reads them, and over a `--` separator.
+
+        Returns:
+            The words of `args` from its first operand on.
+        """
+        return self.partition(args)[1]
+
+    def options(self, args: Sequence[str]) -> Iterator[Option]:
+        """
+        Yields each option `args` opens with, reading each word as `named`
+        does, and stops after a `--` or before the first operand.
+        """
+        # `getopt` needs every option a program takes and raises on one left out of it.
+        rest = args
+        while rest and rest[0].startswith("-"):
+            word, rest = rest[0], rest[1:]
+            if word == "--":
+                yield Option(name=word, rest=rest, value="")
+                return
+            name, value = self.named(word)
+            if value is None:
+                value, rest = rest[0] if rest else "", rest[1:]
+            yield Option(name=name, rest=rest, value=value)
+
+    def partition(self, args: Sequence[str]) -> tuple[list[Option], Sequence[str]]:
+        """
+        Splits `args` into the options it opens with, read as `options`
+        reads them, and the words from its first operand on.
+        """
+        read = list(self.options(args))
+
+        return read, read[-1].rest if read else args
 
 
 def program(word: str) -> str:
@@ -96,34 +146,3 @@ def short(arg: str, letter: str) -> bool:
     cluster = arg.removeprefix("-")
 
     return arg.startswith("-") and cluster.isalnum() and letter in cluster
-
-
-def options(
-    args     : Sequence[str],
-    valued   : Collection[str] = (),
-    *,
-    clusters : bool            = True,
-    longs    : Collection[str] = (),
-    optional : Collection[str] = ()
-) -> Iterator[Option]:
-    """
-    Yields each option `args` opens with, reading each word as `named` does,
-    and stops after a `--` or before the first operand.
-    """
-    # `getopt` needs every option a program takes and raises on one left out of it.
-    rest = args
-    while rest and rest[0].startswith("-"):
-        word, rest = rest[0], rest[1:]
-        if word == "--":
-            yield Option(name=word, rest=rest, value="")
-            return
-        name, value = named(
-            arg      = word,
-            clusters = clusters,
-            longs    = longs,
-            optional = optional,
-            valued   = valued
-        )
-        if value is None:
-            value, rest = rest[0] if rest else "", rest[1:]
-        yield Option(name=name, rest=rest, value=value)

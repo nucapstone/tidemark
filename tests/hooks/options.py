@@ -6,7 +6,7 @@ option, and where the operands begin.
 
 from pytest import mark, param
 
-from hooks.options import Option, named, operands, options, short
+from hooks.options import Option, Usage, short
 
 VALUED = frozenset({"--user", "-e", "-u"})
 
@@ -34,7 +34,7 @@ def test_named_splits_a_word_into_its_option_and_value(
     Pins the option each word names and the value glued to it, where `None`
     means the next word is the value.
     """
-    assert named(arg, VALUED) == parts
+    assert Usage(valued=VALUED).named(arg) == parts
 
 
 @mark.parametrize(
@@ -56,9 +56,9 @@ def test_named_reads_a_long_prefix_among_every_long_option(
     that option, while an exact name wins and a prefix of several reads as
     naming none of them, as `getopt_long` reads a command line.
     """
-    longs = {"--list", "--login", "--login-class", "--user"}
+    usage = Usage(flags={"--list", "--login"}, valued=VALUED | {"--login-class"})
 
-    assert named(arg, VALUED | {"--login-class"}, longs=longs) == parts
+    assert usage.named(arg) == parts
 
 
 @mark.parametrize(
@@ -77,7 +77,7 @@ def test_named_reads_each_word_whole_without_clusters(
     only for a word `valued` names exactly, which is how `arch` reads its
     options.
     """
-    assert named(arg, VALUED, clusters=False) == parts
+    assert Usage(clusters=False, valued=VALUED).named(arg) == parts
 
 
 @mark.parametrize(
@@ -97,7 +97,7 @@ def test_operands_starts_at_the_first_operand(
     """
     Pins the operands left once each leading option and its value are read.
     """
-    assert operands(args, VALUED) == rest
+    assert Usage(valued=VALUED).operands(args) == rest
 
 
 @mark.parametrize(
@@ -116,7 +116,7 @@ def test_named_reads_an_optional_value_only_from_its_own_word(
     Pins that `xargs -i`, or any option taking an optional value, takes only
     what its own word carries after it and never the next word.
     """
-    assert named(arg, VALUED, optional={"-i"}) == parts
+    assert Usage(optional={"-i"}, valued=VALUED).named(arg) == parts
 
 
 def test_options_reads_an_empty_value_for_an_option_ending_the_vector():
@@ -124,7 +124,9 @@ def test_options_reads_an_empty_value_for_an_option_ending_the_vector():
     Pins that an option taking a value at the end of the vector reads an
     empty one rather than failing.
     """
-    assert list(options(("-u",), VALUED)) == [Option(name="-u", rest=(), value="")]
+    assert list(Usage(valued=VALUED).options(("-u",))) == [
+        Option(name="-u", rest=(), value="")
+    ]
 
 
 @mark.parametrize(
@@ -152,7 +154,7 @@ def test_options_yields_each_option_beside_its_value_and_what_follows():
     Pins that each option comes back with the value it takes and the words
     after both, and that the walk stops after a `--`.
     """
-    assert list(options(("-u", "root", "-E", "--", "git"), VALUED)) == [
+    assert list(Usage(valued=VALUED).options(("-u", "root", "-E", "--", "git"))) == [
         Option(name="-u", rest=("-E", "--", "git"), value="root"),
         Option(name="-E", rest=("--", "git"), value=""),
         Option(name="--", rest=("git",), value="")

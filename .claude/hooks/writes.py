@@ -8,7 +8,7 @@ from ast       import Call, Constant, parse as parse_python, walk
 from itertools import pairwise, takewhile
 from pathlib   import PurePosixPath
 
-from hooks.options import operands, program, short
+from hooks.options import Usage, program, short
 
 TIMES = frozenset({"-A", "-d", "-r", "-t"})
 
@@ -42,8 +42,8 @@ def edits(args: tuple[str, ...]) -> list[str]:
     named      = [arg for arg in rest if arg and not arg.startswith("-")]
     values     = dict(pairwise(rest))
     match name:
-        case "tee"   : return list(operands(rest))
-        case "touch" : return list(operands(rest, TIMES))
+        case "tee"   : return list(Usage().operands(rest))
+        case "touch" : return list(Usage(valued=TIMES).operands(rest))
         case "cp" | "install" | "ln" | "mv": return destinations(named, values)
         case "sed" if any(map(in_place, rest)):
             flags   = ("-e", "--expression", "-f", "--file")

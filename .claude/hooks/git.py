@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib     import Path
 from typing      import Self
 
-from hooks.options import named, operands, options, program, short
+from hooks.options import Usage, program, short
 
 
 @dataclass(frozen=True)
@@ -36,10 +36,10 @@ class Git:
         or name `main` as a destination.
         """
         flags = {arg.partition("=")[0] for arg in self.args if arg.startswith("-")}
-        refs  = operands(
-            args   = self.args,
+        push  = Usage(
             valued = {"--exec", "--push-option", "--receive-pack", "--repo", "-o"}
-        )[1:]
+        )
+        refs = push.operands(self.args)[1:]
 
         if flags & {"--all", "--branches", "--mirror"}:
             return True
@@ -60,7 +60,7 @@ class Git:
         without a `--` between them, every operand after a `--`, and a lone
         `.`, each form staging a tree over the working copy.
         """
-        rest = operands(self.args, {"--orphan", "-B", "-b"})
+        rest = Usage(valued={"--orphan", "-B", "-b"}).operands(self.args)
 
         if "--" in self.args[: len(self.args) - len(rest)]:
             return bool(rest)
@@ -90,16 +90,16 @@ class Git:
 
         match self.args:
             case ("clear" | "pop", *_) : return True
-            case ("drop", *rest)       : return not operands(rest)
-            case ("branch", *rest)     : return len(operands(rest)) < 2
+            case ("drop", *rest)       : return not Usage().operands(rest)
+            case ("branch", *rest)     : return len(Usage().operands(rest)) < 2
             case ("save", *rest)       : return all(arg.startswith("-") for arg in rest)
             case (first, *_) if first != "push" and not first.startswith("-"):
                 return False
 
-        message = {"--message", "-m"}
-        given   = {named(arg, message)[0] for arg in self.args if arg.startswith("-")}
+        message = Usage(valued={"--message", "-m"})
+        given   = {message.named(arg)[0] for arg in self.args if arg.startswith("-")}
 
-        return not given & message
+        return not given & message.valued
 
     @classmethod
     def from_argv(cls, args: tuple[str, ...]) -> Self | None:
@@ -112,14 +112,14 @@ class Git:
         if program(args[0]) != "git":
             return None
 
-        valued = {
-            "--attr-source", "--config-env", "--git-dir", "--namespace",
-            "--work-tree", "-C", "-c"
-        }
-        rest    = operands(args[1:], valued)
-        folders = [
-            option.value for option in options(args[1:], valued) if option.name == "-C"
-        ]
+        usage = Usage(
+            valued = {
+                "--attr-source", "--config-env", "--git-dir", "--namespace",
+                "--work-tree", "-C", "-c"
+            }
+        )
+        read, rest = usage.partition(args[1:])
+        folders    = [option.value for option in read if option.name == "-C"]
 
         return cls(
             args       = tuple(rest[1:]),
