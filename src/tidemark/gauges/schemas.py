@@ -77,9 +77,11 @@ class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
             The response the service answered with.
 
         Raises:
-            HTTPError: When the service answers with an error status, so
-                       a refused request names the address and the status
-                       rather than failing later on an unreadable body.
+            HTTPError  : When the service answers with an error status, so
+                         a refused request names the address and the status
+                         rather than failing later on an unreadable body.
+            RetryError : When the service still answers a status the session
+                         retries once its last retry has run.
         """
         response = cls.connection().get(url, params=params, timeout=60)
         response.raise_for_status()
@@ -133,7 +135,8 @@ class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
             thread: The number `threading.get_ident` gives the thread.
 
         Returns:
-            That session, built once for each thread.
+            That session, built once for each thread identity, which
+            Python may give a new thread once another has exited.
         """
         session = Session()
         session.headers["User-Agent"] = "tidemark (+{Repository})".format_map(

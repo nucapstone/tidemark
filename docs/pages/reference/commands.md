@@ -124,7 +124,7 @@ line naming the gauges it does, and exits 1 without fetching anything.
 
 **Parameters**:
 
-* `--refresh, --no-refresh`: Fetch each gauge's whole record again, replacing every range it holds. *[default: False]*
+* `--refresh, --no-refresh`: Fetch each gauge's record again from its first reading, or from --start where one is given, replacing every range that fetch covers. *[default: False]*
 * `--start`: The first day to fetch, in UTC, in place of each gauge's first reading.
 
 ##### `tidemark fetch swot`

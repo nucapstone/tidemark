@@ -129,13 +129,13 @@ def test_a_fetch_begins_a_new_range_three_hours_before_the_newest_reading_after_
     days past its first instant keeps that range as it stands and asks for a
     new one from three hours before the newest reading the gauge holds.
     """
-    whole = Range.whole(utc(2025, 7, 12))
-    saved(bath, covered=whole, readings=erddap_readings([0.2, 0.3], [0, 60 * 24 * 40]))
+    older = Range(end=utc(2025, 7, 12), start=utc(2025, 6, 1))
+    saved(bath, covered=older, readings=erddap_readings([0.2, 0.3], [0, 60 * 24 * 40]))
     session = answering(ErddapRecord, erddap_info(), erddap_series([0.3, 0.4], [0, 6]))
     bath.fetch()
 
     assert session.calls[1]["url"].endswith("&time>=1752181200.0")
-    assert bath.ranges == [whole, Range(end=frozen, start=utc(2025, 7, 10, 21))]
+    assert bath.ranges == [older, Range(end=frozen, start=utc(2025, 7, 10, 21))]
 
 
 def test_a_fetch_from_a_start_day_asks_from_the_start_of_that_day(
@@ -166,17 +166,17 @@ def test_a_fetch_names_how_many_readings_it_fetched_and_the_days_the_gauge_holds
     answering(
         ErddapRecord,
         erddap_info(),
-        erddap_series([0.2], [0]),
+        erddap_series([0.2, 0.3], [0, 60 * 24]),
         erddap_info(),
-        erddap_series([0.2, 0.3], [0, 60 * 24])
+        erddap_series([0.3], [60 * 24])
     )
 
     assert bath.fetch() == (
-        "Fetched 1 reading of Hohonu_tide_Bath_ME, holding readings from "
-        "2025-06-01 to 2025-06-01"
+        "Fetched 2 readings of Hohonu_tide_Bath_ME, holding readings from "
+        "2025-06-01 to 2025-06-02"
     )
     assert bath.fetch() == (
-        "Fetched 2 readings of Hohonu_tide_Bath_ME, holding readings from "
+        "Fetched 1 reading of Hohonu_tide_Bath_ME, holding readings from "
         "2025-06-01 to 2025-06-02"
     )
 
@@ -619,20 +619,20 @@ def test_a_series_keeps_the_later_fetch_wherever_two_ranges_hold_one_instant(
     june : Span
 ):
     """
-    Asserts that where a whole record and the newest range fetched after it
-    both hold readings at one instant, the newest range's readings are kept,
-    so a reading the server revised between the two fetches reads once,
-    while every instant only one of them holds stays.
+    Asserts that where a whole record a refresh fetched again and an older
+    range it had yet to remove both hold readings at one instant, the whole
+    record's readings are kept, since it ends later and so was fetched
+    later, while every instant only one of them holds stays.
     """
     saved(
         series   = bath,
-        covered  = Range.whole(utc(2025, 6, 1, 1)),
-        readings = erddap_readings([0.1, 0.2], [0, 6])
+        covered  = Range(end=utc(2025, 6, 1, 1), start=utc(2025, 6, 1, 0, 6)),
+        readings = erddap_readings([0.2, 0.3], [6, 12])
     )
     saved(
         series   = bath,
-        covered  = Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1, 0, 6)),
-        readings = erddap_readings([0.25, 0.3], [6, 12])
+        covered  = Range.whole(utc(2025, 6, 2)),
+        readings = erddap_readings([0.1, 0.25], [0, 6])
     )
 
     assert bath.frame(june)["navd88_meters"].to_list() == [0.1, 0.25, 0.3]
@@ -717,6 +717,21 @@ def test_a_series_reads_one_row_per_reading_in_time_order(bath: Series, june: Sp
     ]
 
 
+def test_a_series_reads_only_the_readings_inside_the_span(bath: Series, june: Span):
+    """
+    Asserts that a range reaching past the span on either side gives only
+    its readings from the start of the span's first day up to the start of
+    the day after its last.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 4)),
+        readings = erddap_readings([0.1, 0.2, 0.3], [-6, 0, 60 * 24 * 2])
+    )
+
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.2]
+
+
 def test_a_series_reads_the_fill_value_the_server_wrote_as_an_empty_elevation(
     bath : Series,
     june : Span
@@ -743,6 +758,17 @@ def test_a_series_reads_the_fill_value_the_server_wrote_as_an_empty_elevation(
         (0.259, 1),
         (None, 9)
     ]
+
+
+def test_a_series_refuses_a_span_ending_before_it_starts(bath: Series):
+    """
+    Asserts that reading a series over a span whose last day falls before
+    its first raises, naming the rule it breaks.
+    """
+    saved(bath, readings=erddap_readings([0.2], [0]))
+
+    with raises(ValueError, match="a span ends on or after the day it starts"):
+        bath.frame(Span(date(2025, 6, 2), date(2025, 6, 1)))
 
 
 def test_load_series_reads_the_series_a_fetch_saved(bath: Series, june: Span):

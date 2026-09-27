@@ -55,9 +55,11 @@ class ErddapRequest(Request):
         matches.
 
         Raises:
-            HTTPError: When the server refuses the query for any reason
-                       but an empty range, such as a dataset id it does
-                       not carry.
+            HTTPError  : When the server refuses the query for any reason
+                         but an empty range or a status the session retries,
+                         such as a dataset id it does not carry.
+            RetryError : When the server still answers a status the session
+                         retries once its last retry has run.
         """
         try:
             path.write_bytes(ErddapRecord.answered(self.url(covered)).content)
@@ -250,10 +252,11 @@ class Series(BaseModel, extra="forbid", frozen=True):
         fetch asks for:
 
         - Its newest range again, from that range's first instant to now,
-          while the range's readings span less than 30 days
-        - A new newest range once they span 30 days, from three hours
-          before the newest reading the gauge holds to now, since a reading
-          reaches the ERDDAP some minutes after it is taken
+          while the newest reading the gauge holds falls less than 30 days
+          after that instant
+        - A new newest range once that reading falls 30 days or more after
+          it, from three hours before that reading to now, since a reading
+          can reach the ERDDAP more than an hour after it is taken
         - An earlier range, from `start` to the first instant its ranges
           cover, only where `start` falls before that instant
 
@@ -267,8 +270,9 @@ class Series(BaseModel, extra="forbid", frozen=True):
         the gauge removes the partial file.
 
         Args:
-            refresh : Whether to fetch the whole record again, replacing
-                      every range the gauge holds.
+            refresh : Whether to fetch the record again from `start`, or
+                      from the gauge's first reading, replacing every range
+                      that fetch covers.
             start   : The first day to fetch, in UTC, or `None` for the
                       gauge's first reading.
 
@@ -331,9 +335,10 @@ class Series(BaseModel, extra="forbid", frozen=True):
             columns in the order `SeriesSchema.columns` gives.
 
         Raises:
-            FileNotFoundError: When no fetch has saved any range of the
-                               gauge's record, naming the command that
-                               fetches it.
+            FileNotFoundError : When no fetch has saved any range of the
+                                gauge's record, naming the command that
+                                fetches it.
+            ValueError        : When the span ends before the day it starts.
         """
         ranges = self.ranges
 
@@ -343,7 +348,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
                 f"{self.station} fetches"
             )
 
-        opening, after = span.instants
+        opening, after = span.ordered().instants
         wanted         = Range(end=after, start=opening)
         fetched        = (
             self.scanned([covered for covered in ranges if covered.overlaps(wanted)])
@@ -415,7 +420,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
         newest   = held[-1]
         _, last  = self.extent
         full     = last is not None and last - newest.start >= timedelta(days=30)
-        # Three hours outlasts the minutes a reading takes to reach the ERDDAP.
+        # Three hours outlasts the hour and more a reading can take to reach the ERDDAP.
         renewed = Range(
             end   = now,
             start = (last - timedelta(hours=3)).replace(microsecond=0)

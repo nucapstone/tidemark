@@ -20,14 +20,14 @@ The gauge at Scarborough and the USGS gauges publish no flags at all.
 
 ## Fetching the Records
 
-`mise run data:gauges` fetches every gauge's whole record from the NERACOOS ERDDAP, from its first reading to now, asking for its [Parquet response](https://data.neracoos.org/erddap/tabledap/documentation.html) through [erddapy](https://ioos.github.io/erddapy/). Naming gauges after `--` fetches those alone, `-- --start 2025-01-01` starts each record on that day in place of its first reading, and `-- --refresh` fetches each gauge's whole record again.
+`mise run data:gauges` fetches every gauge's whole record from the NERACOOS ERDDAP, from its first reading to now, asking for its [Parquet response](https://data.neracoos.org/erddap/tabledap/documentation.html) through [erddapy](https://ioos.github.io/erddapy/). Naming gauges after `--` fetches those alone, `-- --start 2025-01-01` starts the record of a gauge holding no range yet on that day in place of its first reading, and `-- --refresh` fetches each gauge's whole record again.
 
-Each gauge keeps one directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one file for each range of its record the ERDDAP answered with, named for the instant the range starts and the instant it ends, beside a `manifest.json` recording the columns every range carries. A gauge's first fetch saves its whole record as one range, starting at 1970-01-01, the instant ERDDAP counts time from, and a rerun asks only for what the gauge lacks:
+Each gauge keeps one directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one file for each range of its record the ERDDAP answered with, named for the instant the range starts and the instant it ends, beside a `manifest.json` recording the columns every range carries. A gauge's first fetch saves its whole record as one range, starting at 1970-01-01, the instant ERDDAP counts time from, and each rerun asks for two ranges at most:
 
-- The newest range, from three hours before the newest reading the gauge holds to now, since a reading reaches the ERDDAP some minutes after it is taken
+- The newest range again, from its first instant to now, replacing its file while the newest reading the gauge holds falls less than 30 days after that instant, and otherwise a new newest range from three hours before that reading to now, since a reading can reach the ERDDAP more than an hour after it is taken
 - An earlier range, only where `--start` reaches before the first instant the gauge's ranges cover
 
-A rerun asks for the newest range again from its first instant and replaces its file, until the range's readings span 30 days, after which it is kept as it stands and the next rerun begins a new one, so a gauge keeps one file for its record up to its first fetch and about one for each month after.
+A newest range is kept as it stands once the newest reading falls 30 days after its first instant, so a gauge keeps one file for its record up to its first fetch and about one for each month after.
 
 - A gauge publishing other columns than its `manifest.json` records, such as one that starts publishing a flag, is fetched whole again, so every range carries the same columns.
 - A fetch that stops partway leaves no file under a range's name, so the next fetch asks for that range again.
@@ -35,7 +35,7 @@ A rerun asks for the newest range again from its first instant and replaces its 
 
 The USGS gauges publish their readings as [provisional](https://waterdata.usgs.gov/provisional-data-statement/), subject to revision until the agency approves them. A rerun reads again only the newest range, so a revised reading older than that range reaches `data/gauges/` when `-- --refresh` fetches the gauge's whole record again.
 
-A fetch runs two gauges at a time, the number of requests the ERDDAP [processes at once from one address](https://erddap.github.io/docs/server-admin/datasets#ipaddressmaxrequestsactive) by default, and where the server refuses a request past its [limit on the requests it accepts](https://erddap.github.io/docs/server-admin/datasets#ipaddressmaxrequests), the fetch sends it again after waiting as long as the server's `Retry-After` header asks, or longer on each try where the server names no wait.
+A fetch runs two gauges at a time, the number of requests the ERDDAP [processes at once from one address](https://erddap.github.io/docs/server-admin/datasets#ipaddressmaxrequestsactive) by default. Where the server refuses a request past its [limit on the requests it accepts](https://erddap.github.io/docs/server-admin/datasets#ipaddressmaxrequests), its `429` carries no `Retry-After` header, so the fetch sends the request again up to three times, waiting no time, then one second, then two.
 
 ## One Table Whatever the Gauge
 

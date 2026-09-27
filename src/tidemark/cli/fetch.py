@@ -32,8 +32,9 @@ def gauges(
         bool,
         Parameter(
             help = (
-                "Fetch each gauge's whole record again, replacing every range it "
-                "holds."
+                "Fetch each gauge's record again from its first reading, or from "
+                "--start where one is given, replacing every range that fetch "
+                "covers."
             )
         )
     ] = False,

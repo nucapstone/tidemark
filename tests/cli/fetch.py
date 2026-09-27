@@ -9,11 +9,12 @@ each refuses.
 from collections.abc        import Callable
 from common.cli             import invoke
 from common.granules        import Archive, listed
+from concurrent.futures     import ThreadPoolExecutor
 from datetime               import date
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from importlib              import import_module
 from pytest                 import CaptureFixture, MonkeyPatch, fixture
-from threading              import Barrier, Lock
+from threading              import Barrier
 from types import SimpleNamespace
 
 from tidemark.gauges.catalog import Catalog
@@ -159,34 +160,37 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_line_in_turn(
 
 def test_fetch_fetches_two_gauges_at_a_time(monkeypatch: MonkeyPatch):
     """
-    Asserts that four gauges are fetched two at a time, each pair waiting
-    for the other to start before either finishes, so no third fetch runs
-    beside them.
+    Asserts that the gauges are fetched through a pool of two workers, and
+    that two fetches run at once, each waiting for the other to start before
+    either finishes.
     """
-    active  = []
-    peak    = []
-    guarded = Lock()
-    paired  = Barrier(2, timeout=10)
+    sizes  = []
+    paired = Barrier(2, timeout=10)
+
+    class Pool(ThreadPoolExecutor):
+        """
+        A pool recording how many workers it was opened with.
+        """
+
+        def __init__(self, workers: int):
+            """
+            Records `workers` and opens the pool.
+            """
+            sizes.append(workers)
+            super().__init__(workers)
 
     def fetch(series: Series, **_) -> str:
         """
-        Counts the fetches running beside this one, then waits for a second
-        to join it.
+        Waits for a second fetch to join this one.
         """
-        with guarded:
-            active.append(series.station)
-            peak.append(len(active))
-
         paired.wait()
-
-        with guarded:
-            active.remove(series.station)
-
         return f"Fetched {series.station}"
 
+    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "ThreadPoolExecutor", Pool)
     monkeypatch.setattr(Series, "fetch", fetch)
+
     assert invoke("fetch", "gauges", *Catalog.shipped().erddap[KEY][:4]).code == 0
-    assert max(peak) == 2
+    assert sizes == [2]
 
 
 def test_fetch_refuses_a_gauge_the_erddap_publishes_no_series_for(
