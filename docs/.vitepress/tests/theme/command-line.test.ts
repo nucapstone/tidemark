@@ -41,6 +41,7 @@ describe('the picks', () => {
     await panel.find('input[aria-label="--check"]').setValue(true)
     await panel.findAll('.tm-command-pick').find(pick => pick.text() === 'login')!.trigger('click')
     expect(lines(panel)).toStrictEqual([`${commands.RUNNER} tidemark login`, 'mise run data:login'])
+    expect((panel.find('input[aria-label="--check"]').element as HTMLInputElement).checked).toBe(false)
     expect(panel.findAll('[aria-pressed="true"]').map(pick => pick.text())).toStrictEqual(['login'])
   })
 
@@ -83,13 +84,27 @@ describe('the lines', () => {
     await panel.find('input[aria-label="STATIONS"]').setValue('Hohonu_tide_Bath_ME')
     expect(lines(panel)[1]).toBe('mise run data:gauges -- Hohonu_tide_Bath_ME')
   })
+})
 
-  test('name no task line once the reader moves a day the task sets, and say why', async () => {
-    const panel = await picked('tidemark fetch gauges')
-    await panel.find('input[aria-label="--start"]').setValue('2024-01-01')
+describe('the note in place of a task line', () => {
+  test.for([
+    {
+      name   : 'tidemark fetch gauges',
+      option : '--start',
+      said   : 'mise run data:gauges sets these options otherwise.',
+      to     : '2024-01-01'
+    },
+    {
+      name   : 'tidemark login',
+      option : '--check',
+      said   : 'mise run data:login passes on nothing typed after it.',
+      to     : true
+    }
+  ])('name no task line once the reader sets $option, and say why', async ({ name, option, said, to }) => {
+    const panel = await picked(name)
+    await panel.find(`input[aria-label="${option}"]`).setValue(to)
     expect(lines(panel)).toHaveLength(1)
-    expect(panel.find('.tm-command-untasked').text())
-      .toBe('mise run data:gauges sets these options otherwise.')
+    expect(panel.find('.tm-command-untasked').text()).toBe(said)
   })
 
   test('say so where no task runs the subcommand', async () => {
@@ -106,32 +121,24 @@ describe('the controls', () => {
     expect(lines(panel)[0]).toBe(`${commands.RUNNER} tidemark run --quality-flag suspect`)
   })
 
-  test('show what the line holds, and start over on a newly picked subcommand', async () => {
+  test('show what the line holds', async () => {
     const gauges = await picked('tidemark fetch gauges')
     expect((gauges.find('input[aria-label="--start"]').element as HTMLInputElement).value)
       .toBe(pinned['--start'])
     const run = await picked('tidemark run')
     expect((run.find('select[aria-label="--quality-flag"]').element as HTMLSelectElement).value).toBe('good')
-    const panel = await picked('tidemark catalog')
-    await panel.find('input[aria-label="--check"]').setValue(true)
-    expect(lines(panel)[0]).toBe(`${commands.RUNNER} tidemark catalog --check`)
-    await panel.findAll('.tm-command-pick').find(pick => pick.text() === 'login')!.trigger('click')
-    expect((panel.find('input[aria-label="--check"]').element as HTMLInputElement).checked).toBe(false)
-  })
-
-  test('say which options a subcommand requires and which it leaves optional', async () => {
-    const taken = (await picked('tidemark fetch gauges')).findAll('.tm-command-takes').map(row => row.text())
-    expect(taken).toContain('A date, as YYYY-MM-DD · Required')
-    expect(taken).toContain('Text, any number of times · Optional')
   })
 })
 
 describe('the options', () => {
-  test('state what each option accepts beside what it comes to when left out', async () => {
-    const panel = await picked('tidemark run')
-    const taken = panel.findAll('.tm-command-takes').map(row => row.text())
-    expect(taken).toContain('A whole number · Default 5000')
-    expect(taken).toContain('No value · Off')
+  test.for([
+    { name: 'tidemark fetch gauges', takes: 'A date, as YYYY-MM-DD · Required'     },
+    { name: 'tidemark fetch gauges', takes: 'Text, any number of times · Optional' },
+    { name: 'tidemark run',          takes: 'A whole number · Default 5000'        },
+    { name: 'tidemark run',          takes: 'No value · Off'                       }
+  ])('state what each option accepts and comes to when left out, as $takes', async ({ name, takes }) => {
+    const taken = (await picked(name)).findAll('.tm-command-takes').map(row => row.text())
+    expect(taken).toContain(takes)
   })
 
   test('say so where a subcommand takes none', async () => {

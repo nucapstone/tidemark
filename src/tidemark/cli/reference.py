@@ -2,10 +2,10 @@
 Reads the `tidemark` command into the reference the `docs:render` task
 writes, meaning each subcommand's summary, the line `--help` opens on, what
 each of its options accepts, the worked examples its docstring closes on,
-and the `mise` task that runs it. Each summary, option, default, and example
-comes from the help cyclopts renders, and each task setting from the task's
-own command line, so a reworded docstring or task reaches the page and the
-site alike.
+and the `mise` task that runs it. Each summary, option, and default comes
+from the help cyclopts renders, each example from the `Examples` section
+cyclopts leaves out of it, and each task setting from the task's own command
+line, so a reworded docstring or task reaches the page and the site alike.
 """
 
 from collections.abc    import Iterator, Mapping, Sequence
@@ -311,7 +311,7 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
         """
         return "".join(
             part if part.startswith("```") else sub(
-                r"(?<!\n)\n(?!\n|- |\d+\. ) *",
+                r"(?<=.)\n(?!\n|$|- |\d+\. ) *",
                 " ",
                 part
             )

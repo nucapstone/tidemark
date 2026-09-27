@@ -142,8 +142,10 @@ def test_an_option_names_what_it_accepts_and_its_default(
 ):
     """
     Asserts each kind of option reads in plain words, a closed set naming
-    every value it takes, and its default cell reads as the help prints it,
-    a flag as off, and a required option as required.
+    every value it takes, and its default cell reads as the help prints
+    it, a flag as off, and a required option as required. Only the variadic
+    argument is marked as read by its position, and it, the flag, and the
+    required option each carry no default.
     """
     assert options[name].accepts == accepts
     assert options[name].cells[1:3] == [accepts, left]
@@ -245,13 +247,22 @@ def test_every_subcommand_the_app_carries_works_an_example():
             "say:\n\n```bash\na\n\nb\n```",
             id = "code-gap"
         ),
+        param("```bash\na\n```\nthen", "```bash\na\n```\nthen", id="after-code"),
+        param("say\n```bash\na\n```", "say\n```bash\na\n```", id="before-code"),
+        param(
+            "```bash\na\n```\n\nsay\nmore:\n\n```bash\nb\n```",
+            "```bash\na\n```\n\nsay more:\n\n```bash\nb\n```",
+            id = "between-code"
+        ),
         param("1. one\n2. two", "1. one\n2. two", id="numbered")
     ]
 )
 def test_a_docstring_paragraph_joins_onto_one_line(text: str, unwrapped: str):
     """
     Asserts a paragraph wrapped at a docstring's width joins onto one line,
-    whereas each item of a list and each line of a code block keeps its own.
+    whereas each item of a list and each line of a code block keeps its own,
+    and a paragraph beside a code block joins without reaching into it or
+    onto either of its fences.
     """
     assert Subcommand.unwrapped(text) == unwrapped
 

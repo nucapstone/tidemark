@@ -311,9 +311,11 @@ def test_each_command_section_sets_out_what_the_page_promises(
 ):
     """
     Asserts each section the task writes opens on its subcommand's heading,
-    sets the line `--help` opens on above the sentence naming the task that
-    runs it, carries a table of options wherever the subcommand takes one,
-    and closes on the worked examples its docstring carries.
+    carries the paragraphs its help sets beneath the summary, sets the
+    line `--help` opens on above the sentence naming the task that runs it,
+    carries a table of options wherever the subcommand takes one and says
+    it takes none otherwise, and closes on the worked examples its docstring
+    carries.
     """
     monkeypatch.chdir(pytestconfig.rootpath)
 
@@ -338,9 +340,10 @@ def test_each_task_hands_tidemark_the_line_its_file_runs(
     render       : ModuleType
 ):
     """
-    Asserts a task's file is read as bash, so a task running a subcommand
-    hands on the words after `tidemark`, and a task that only names a
-    subcommand inside a message it prints runs none.
+    Asserts only a bash task's file is read, so a task running a subcommand
+    hands on the words after `tidemark`, a bash task that names a subcommand
+    only inside a message it prints runs none, and a Python task whose
+    docstring names the command is never read.
     """
     monkeypatch.chdir(pytestconfig.rootpath)
 
