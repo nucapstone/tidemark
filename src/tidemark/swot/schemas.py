@@ -778,8 +778,9 @@ class Subset(Request):
         line, naming where the point beneath the satellite sat, which way it
         flew, and when the line was measured.
 
-        A line carrying no instant is left out, and longitude is read from 0
-        to 360 degrees as -180 to 180.
+        A line carrying no instant is left out, longitude is read from 0 to
+        360 degrees as -180 to 180, and the instant the pass began is read
+        from the text the granule gives it as an instant in UTC.
 
         Args:
             path: A part `cut` wrote.
@@ -798,6 +799,10 @@ class Subset(Request):
             *TrackSchema.attributed(decoded.attrs),
             longitude_nadir = Reach.centered(col("longitude_nadir")),
             time            = col("time").dt.replace_time_zone("UTC")
+        ).with_columns(
+            time_coverage_start = col("time_coverage_start").str.to_datetime(
+                time_zone = "UTC"
+            )
         ).select(TrackSchema.columns())
 
     def tracks(self, cores: Executor) -> TrackFrame:

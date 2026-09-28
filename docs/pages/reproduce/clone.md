@@ -104,6 +104,7 @@ Each source's files, and the record of each run, sit in their own directory unde
 | The [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | `data/gauges/` | *A fetch from the public [ERDDAP](https://data.neracoos.org/erddap/)* |
 | NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | `data/coops/` | *A fetch from the public API* |
 | The station catalog | `src/tidemark/gauges/stations.parquet` | *Shipped in the package, as [Inside the Station Catalog](../sources/stations.md) explains* |
+| The pass record | `src/tidemark/swot/` | *Shipped in the package, as [The Pass Schedule](../methods/schedule.md) explains* |
 | The stakeholder | `data/provided/` | *Requested from the authors and placed by hand* |
 | The record of each run | `data/runs/` | *Written by every `tidemark run`, as [The Record of Each Run](../methods/graph.md#the-record-of-each-run) explains* |
 
@@ -112,4 +113,5 @@ Each source's files, and the record of each run, sit in their own directory unde
 - `mise run data:catalog -- --check` reads the services behind the station catalog and reports how far their live answer has drifted from the committed table without writing anything, and [The Service Records](../reference/records.md) lists what each of those services returns.
 - `mise run data:gauges` fetches every gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, as [The Gauge Records](../sources/series.md) sets out.
 - `mise run data:swot` fetches every SWOT pass within reach of a gauge from PO.DAAC's archive into `data/swot/`, and asks for the Earthdata login once where none is saved yet, as [The Satellite Passes](../sources/swot.md) sets out.
+- `mise run data:timetable` rebuilds the pass record the package ships from the passes `data/swot/` holds, and under `-- --check` reports each of its tables that a rebuild would read differently without writing anything, as [The Pass Schedule](../methods/schedule.md) sets out.
 - A provided file comes from the stakeholder rather than from a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. A gauge's record goes in `data/provided/gauges/`, named for the gauge, in the form [A Record the Stakeholder Provides](../sources/series.md#a-record-the-stakeholder-provides) sets out.

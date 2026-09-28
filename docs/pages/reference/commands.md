@@ -43,6 +43,7 @@ Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surfac
 * [`fetch`](#tidemark-fetch): Fetches each source's records into its directory under `data/`.
 * [`login`](#tidemark-login): Logs in to NASA Earthdata, or names the source that already supplies a login.
 * [`run`](#tidemark-run): Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again, and records the settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens.
+* [`timetable`](#tidemark-timetable): Rebuilds the pass record the package ships from the passes `tidemark fetch swot` kept, meaning when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, every look the schedule promised each gauge, and the schedule itself.
 
 #### `tidemark cache`
 
@@ -245,6 +246,25 @@ partway through a run.
     use. *[choices: ellipsoid, navd88]* *[default: navd88]*
 * `--verbose`: Print the records the analysis steps write to standard error. *[default: False]*
 
+#### `tidemark timetable`
+
+```console
+tidemark timetable [OPTIONS]
+```
+
+Rebuilds the pass record the package ships from the passes `tidemark fetch swot` kept, meaning when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, every look the schedule promised each gauge, and the schedule itself.
+
+A rebuild prints a line naming how many looks it wrote and how many of
+them the record holds. Where the fetch has kept no pass, it prints a
+line saying so and exits 1 without writing anything.
+
+**Parameters**:
+
+* `--check`: Computes the record without writing it, prints one line for
+    each table the rebuild reads differently from the one the
+    package ships, and exits 1 where anything differs. *[default: False]*
+* `--verbose`: Print the records the analysis steps write to standard error. *[default: False]*
+
 <!-- /tidemark-commands -->
 
 ## Worked Examples
@@ -319,6 +339,20 @@ Naming a step computes that step and whatever it reads, and a flag changes one s
 
 ```bash
 uv run tidemark run targets --radius-m 50000
+```
+
+### Rebuilding the Pass Record
+
+`tidemark timetable` computes the pass schedule's tables from the passes `tidemark fetch swot` kept and writes them into the package, where [The Pass Schedule](../methods/schedule.md) draws them. Run it through its task once a fetch has added passes:
+
+```bash
+mise run data:timetable
+```
+
+Compute the same tables without writing anything, which exits 1 where the record the package ships no longer matches the fetched passes:
+
+```bash
+mise run data:timetable -- --check
 ```
 
 ### Reading the Kept Results

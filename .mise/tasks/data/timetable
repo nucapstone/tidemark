@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Rebuild the pass record the package ships from the passes under `data/swot/`"
+
+uv run --exact --locked tidemark timetable "$@"

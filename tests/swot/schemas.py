@@ -404,6 +404,32 @@ def test_a_part_reads_its_nadir_track_one_row_per_line(
     assert track["time"].dt.second().to_list() == [1, 2]
 
 
+@mark.parametrize(
+    "written",
+    ["2025-03-04T01:14:00.000000", "2025-03-04T01:14:00.000000Z"]
+)
+def test_a_part_reads_the_instant_its_pass_began_with_or_without_a_zone(
+    archive  : Archive,
+    granules : list[Granule],
+    subset   : Subset,
+    written  : str
+):
+    """
+    Asserts that the instant a pass began reads as the same instant in UTC
+    on every line, whether the granule writes it bare or closed on a `Z`,
+    the two forms the product writes it in.
+    """
+    with open_dataset(landed(granules[0], subset), engine="h5netcdf") as kept:
+        rewritten = kept.load()
+
+    rewritten.attrs["time_coverage_start"] = written
+    rewritten.to_netcdf(subset.directory / "rewritten.nc", engine="h5netcdf")
+
+    assert subset.track(subset.directory / "rewritten.nc")[
+        "time_coverage_start"
+    ].to_list() == [datetime(2025, 3, 4, 1, 14, tzinfo=UTC)] * 2
+
+
 def test_a_part_reads_only_the_samples_within_reach(samples: DataFrame):
     """
     Asserts that a read keeps the six samples within reach of the gauge,

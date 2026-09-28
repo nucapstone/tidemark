@@ -1,9 +1,10 @@
 """
 Declares the tables a SWOT fetch writes and the pass schedule computes,
 meaning `SampleSchema` for the samples `tidemark fetch swot` keeps within
-reach of a gauge, `TrackSchema` for the nadir track of every pass it kept,
-and `CrossingSchema` and `ScheduleSchema` for the passes whose swath covers
-each gauge, which `tidemark run` computes.
+reach of a gauge and `TrackSchema` for the nadir track of every pass it
+kept, beside the tables `tidemark run` computes from them, from where each
+gauge sits across every pass near it to every look the schedule promised it,
+which `tidemark timetable` writes into the package.
 
 A column read out of a pass keeps the name JPL's `SWOT Level 2 KaRIn
 Low Rate Sea Surface Height Product Description`, JPL D-56407, gives the
@@ -13,7 +14,7 @@ as `_quality`.
 """
 
 from collections.abc import Mapping
-from enum            import StrEnum, auto
+from enum            import StrEnum, auto, nonmember
 from pandera.polars  import DataFrameModel, Field
 from pandera.typing.polars import DataFrame
 from polars                import Datetime, Expr, Int64, List, col, lit, when
@@ -30,12 +31,14 @@ class Half(StrEnum):
 
     JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, gives
     each half swath as the 50 km from 10 to 60 km beside the nadir track,
-    and JPL D-56407 counts a cross-track distance as negative on the left
-    and positive on the right.
+    which `INNER` and `OUTER` hold in meters, and JPL D-56407 counts a
+    cross-track distance as negative on the left and positive on the right.
     """
 
     LEFT  = auto()
     RIGHT = auto()
+    INNER = nonmember(10_000)
+    OUTER = nonmember(60_000)
 
     @classmethod
     def of(cls, distance: str) -> Expr:
@@ -47,7 +50,7 @@ class Half(StrEnum):
             The half swath as text, empty wherever the distance sits within
             10 km of the nadir track or past 60 km from it.
         """
-        return when(col(distance).abs().is_between(10_000, 60_000)).then(
+        return when(col(distance).abs().is_between(cls.INNER, cls.OUTER)).then(
             when(col(distance) < 0).then(lit(cls.LEFT)).otherwise(lit(cls.RIGHT))
         )
 
@@ -76,6 +79,17 @@ def banded(flag: str) -> Any:
     )
 
 
+def cycled() -> Any:
+    """
+    Declares the column naming the repeat cycle a row belongs to, which a
+    granule holds as a global attribute.
+    """
+    return sourced(
+        description = "The number of the repeat cycle",
+        kind        = Held.ATTRIBUTE
+    )
+
+
 def masked(height: str) -> Any:
     """
     Declares a column holding the quality flag of `height`, a bit mask read
@@ -93,6 +107,17 @@ def measured(**given: Any) -> Any:
     of what the column declares.
     """
     return sourced(Held.VARIABLE, nullable=True, **given)
+
+
+def numbered() -> Any:
+    """
+    Declares the column naming a pass within its repeat cycle, which a
+    granule holds as a global attribute.
+    """
+    return sourced(
+        description = "The number of the pass within its repeat cycle",
+        kind        = Held.ATTRIBUTE
+    )
 
 
 def sourced(kind: Held, **given: Any) -> Any:
@@ -133,19 +158,35 @@ class TableSchema(DataFrameModel):
 
 class PassSchema(TableSchema):
     """
-    The two numbers naming a pass, which every table read out of the
-    passes and every crossing carries, each held in a granule as a global
-    attribute.
+    The two numbers naming a pass, which every table read out of the passes,
+    every crossing, and every look carries.
     """
 
-    cycle_number: int = sourced(
-        description = "The repeat cycle the pass belongs to",
-        kind        = Held.ATTRIBUTE
-    )
-    pass_number: int = sourced(
-        description = "The pass within its repeat cycle",
-        kind        = Held.ATTRIBUTE
-    )
+    cycle_number : int = cycled()
+    pass_number  : int = numbered()
+
+    @classmethod
+    def nominal(cls) -> Expr:
+        """
+        Matches a row from the 21-day orbit, which JPL D-109532 numbers from
+        cycle 001 to 399, whereas the orbit SWOT flew in its first months,
+        which repeated every day, runs from 400 to 578.
+        """
+        return col("cycle_number") < 400
+
+    @classmethod
+    def opening(cls, began: Expr, repeat: Expr) -> Expr:
+        """
+        Places the start of the cycle each pass belongs to, from the instant
+        `began` the pass began and the `repeat` period of the orbit, both in
+        the same unit.
+
+        JPL's `SWOT Science Data Products User Handbook`, JPL D-109532,
+        numbers the 584 passes of each cycle of the 21-day orbit in the
+        order the satellite flies them, and each lasts the same share of the
+        cycle, so a pass began that many shares after its cycle did.
+        """
+        return began - (col("pass_number") - 1) * repeat / 584
 
 
 class PartSchema(PassSchema):
@@ -353,6 +394,13 @@ class TrackSchema(PartSchema):
     time: Datetime("us", "UTC") = measured(
         description = "The instant the line was measured at, in UTC"
     )
+    time_coverage_start: Datetime("us", "UTC") = sourced(
+        description = (
+            "The instant the pass's granule begins, in UTC, which is the instant the "
+            "pass began wherever the granule holds the whole pass"
+        ),
+        kind = Held.ATTRIBUTE
+    )
     velocity_heading: float = measured(
         description = (
             "The direction the satellite flew over the ground, in degrees clockwise "
@@ -363,9 +411,10 @@ class TrackSchema(PartSchema):
 
 class CrossingSchema(PassSchema):
     """
-    The crossings table, one row for each pass whose swath covers a gauge,
-    naming the gauge, the pass, how far across the swath the gauge sits, and
-    when the swath crossed it.
+    The crossings table, one row for each pass whose nadir track runs within
+    60 km of a gauge, naming the gauge, the pass, how far across the swath
+    the gauge sits, which half swath holds it, and when the swath crossed
+    it.
     """
 
     cross_track_distance: float = Field(
@@ -375,8 +424,12 @@ class CrossingSchema(PassSchema):
         )
     )
     half_swath: str = Field(
-        description = "The half swath the gauge falls in, left or right of the track",
-        isin        = list(Half)
+        description = (
+            "The half swath the gauge falls in, left or right of the track, empty "
+            "where the gauge sits in the gap beneath the satellite"
+        ),
+        isin     = list(Half),
+        nullable = True
     )
     station : str = catalog_key()
     time    : Datetime("us", "UTC") = Field(
@@ -387,14 +440,100 @@ class CrossingSchema(PassSchema):
     )
 
     @classmethod
-    def nominal(cls) -> Expr:
+    def covering(cls) -> Expr:
         """
-        Matches a crossing from the 21-day orbit, which JPL's `SWOT Science
-        Data Products User Handbook`, JPL D-109532, numbers from cycle
-        001 to 399, whereas the orbit SWOT flew in its first months, which
-        repeated every day, runs from 400 to 578.
+        Matches a crossing of the 21-day orbit whose swath covers its gauge,
+        meaning one that holds the gauge in a half swath rather than in
+        the gap.
         """
-        return col("cycle_number") < 400
+        return cls.nominal() & col("half_swath").is_not_null()
+
+
+class CycleSchema(TableSchema):
+    """
+    The cycles table, one row for each repeat cycle of the 21-day orbit from
+    the first the fetch kept a pass from to the last, naming the instant the
+    cycle began.
+    """
+
+    cycle_number : int = cycled()
+    start        : Datetime("us", "UTC") = Field(
+        description = "The instant the first pass of the cycle began, in UTC"
+    )
+
+
+class DistanceSchema(TableSchema):
+    """
+    The distances table, one row for each gauge and each pass of the 21-day
+    orbit whose nadir track runs within 60 km of it, naming how far across
+    the swath the gauge sits and which half swath holds it.
+    """
+
+    cross_track_distance: float = Field(
+        description = (
+            "The median distance in meters of the gauge from the pass's nadir track "
+            "over the cycles the fetch kept, negative on its left side"
+        )
+    )
+    half_swath: str = Field(
+        description = (
+            "The half swath the gauge falls in, left or right of the track, empty "
+            "where the gauge sits in the gap beneath the satellite"
+        ),
+        isin     = list(Half),
+        nullable = True
+    )
+    pass_number : int = numbered()
+    station     : str = catalog_key()
+
+
+class GroundTrackSchema(TableSchema):
+    """
+    The ground tracks table, one row for each line of the nadir track of
+    every pass whose track runs within 60 km of a gauge, in the order the
+    satellite flew them, read from the cycle the fetch kept the most lines
+    of that pass from.
+    """
+
+    latitude: float = Field(
+        description = "Where the point beneath the satellite sat in degrees north"
+    )
+    longitude: float = Field(
+        description = (
+            "Where the point beneath the satellite sat in degrees east, from -180 "
+            "to 180"
+        )
+    )
+    pass_number      : int   = numbered()
+    velocity_heading : float = Field(
+        description = (
+            "The direction the satellite flew over the ground, in degrees clockwise "
+            "from true north"
+        )
+    )
+
+
+class LookSchema(PassSchema):
+    """
+    The looks table, one row for each cycle of each pass whose swath covers
+    a gauge, from the first crossing the fetch kept to the last, naming when
+    the pass crossed the gauge or was due to and whether the record holds
+    the look.
+    """
+
+    seen: bool = Field(
+        description = (
+            "Whether the record holds the look, meaning a crossing of that cycle "
+            "whose swath covers the gauge"
+        )
+    )
+    station : str = catalog_key()
+    time    : Datetime("us", "UTC") = Field(
+        description = (
+            "The instant the swath crossed the gauge, or the instant it was due to "
+            "where the record holds no look, in UTC"
+        )
+    )
 
 
 class ScheduleSchema(TableSchema):
@@ -427,7 +566,11 @@ class ScheduleSchema(TableSchema):
     station: str = catalog_key()
 
 
-CrossingFrame = DataFrame[CrossingSchema]
-SampleFrame   = DataFrame[SampleSchema]
-ScheduleFrame = DataFrame[ScheduleSchema]
-TrackFrame    = DataFrame[TrackSchema]
+CrossingFrame    = DataFrame[CrossingSchema]
+CycleFrame       = DataFrame[CycleSchema]
+DistanceFrame    = DataFrame[DistanceSchema]
+GroundTrackFrame = DataFrame[GroundTrackSchema]
+LookFrame        = DataFrame[LookSchema]
+SampleFrame      = DataFrame[SampleSchema]
+ScheduleFrame    = DataFrame[ScheduleSchema]
+TrackFrame       = DataFrame[TrackSchema]

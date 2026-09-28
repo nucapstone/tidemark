@@ -16,8 +16,36 @@
         "kind"  : "table",
         "name"  : "crossings",
         "says"  :
-            "Finds, for every pass and every gauge, how far the gauge sits from the pass's nadir track, which half swath holds it, and when the swath crossed it, keeping each pass whose swath covers the gauge",
+            "Finds, for every pass and every gauge, how far the gauge sits from the pass's nadir track, which half swath holds it, and when the swath crossed it, keeping each pass whose nadir track runs within 60 km of the gauge, the outer edge of either half swath",
         "reads" : ["stations", "tracks"]
+    },
+    {
+        "kind"  : "table",
+        "name"  : "cycles",
+        "says"  :
+            "Dates the start of every cycle of the 21-day orbit, from the first the fetch kept a pass from to the last, from the instant each pass it kept began",
+        "reads" : ["tracks"]
+    },
+    {
+        "kind"  : "table",
+        "name"  : "distances",
+        "says"  :
+            "Measures how far each gauge sits from the nadir track of every pass of the 21-day orbit that runs within 60 km of it, and which half swath holds it, as the median over the cycles the fetch kept, since a pass flies the same ground track in every cycle to within about a kilometer",
+        "reads" : ["crossings"]
+    },
+    {
+        "kind"  : "table",
+        "name"  : "ground_tracks",
+        "says"  :
+            "Traces the ground track of every pass of the 21-day orbit whose nadir track runs within 60 km of a gauge, reading every line of the cycle the fetch kept the most lines of that pass from, the earliest such cycle where two keep as many, in the order the satellite flew them",
+        "reads" : ["distances", "tracks"]
+    },
+    {
+        "kind"  : "table",
+        "name"  : "looks",
+        "says"  :
+            "Lists every look the schedule promised each gauge, meaning each cycle of each pass whose swath covers it, from the first crossing the fetch kept to the last, beside whether the record holds that look",
+        "reads" : ["crossings", "cycles"]
     },
     {
         "kind"  : "table",

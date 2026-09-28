@@ -13,13 +13,14 @@ from cyclopts           import App, Parameter
 from importlib.metadata import metadata
 from rich.console       import Console
 
-from tidemark.cli.cache   import cache
-from tidemark.cli.catalog import catalog
-from tidemark.cli.cite    import cite
-from tidemark.cli.clean   import clean
-from tidemark.cli.fetch   import gauges, swot
-from tidemark.cli.login   import login
-from tidemark.cli.run     import run
+from tidemark.cli.cache     import cache
+from tidemark.cli.catalog   import catalog
+from tidemark.cli.cite      import cite
+from tidemark.cli.clean     import clean
+from tidemark.cli.fetch     import gauges, swot
+from tidemark.cli.login     import login
+from tidemark.cli.run       import run
+from tidemark.cli.timetable import timetable
 
 app = App(
     console           = Console(emoji=False, highlight=False, markup=False),
@@ -42,3 +43,4 @@ app.command(clean)
 app.command(fetch)
 app.command(login)
 app.command(run)
+app.command(timetable)

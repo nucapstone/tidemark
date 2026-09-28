@@ -1,5 +1,6 @@
 """
-Holds the `--verbose` flag that `tidemark run` and `tidemark cache` share:
+Holds the `--verbose` flag every command that reaches the analysis
+steps shares:
 
 - `Verbose`, the annotation each command gives the flag, so the help a
   reader sees is written once rather than once per command

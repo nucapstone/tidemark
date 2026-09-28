@@ -19,6 +19,7 @@ from tidemark.gauges.frames     import StationSchema
 from tidemark.identity.schemas  import Report
 from tidemark.pipeline.graph    import Graph
 from tidemark.repo.tree         import Tree
+from tidemark.swot.timetable    import Timetable
 
 # The directory holding each JSON file the site reads and `docs:render` writes
 SHARED = Path("docs/.vitepress/lib/shared")
@@ -83,6 +84,11 @@ class Targets(RootModel[list[Target]]):
                 value = lambda: Catalog.shipped().positions
             ),
             Document.json(
+                name  = "timetable",
+                page  = SHARED / "timetable.json",
+                value = lambda: Timetable.shipped().document
+            ),
+            Document.json(
                 name  = "title",
                 page  = SHARED / "title.json",
                 value = lambda: identity.title.model_dump()
@@ -107,6 +113,16 @@ class Targets(RootModel[list[Target]]):
                 name     = "records",
                 page     = Path("docs/pages/reference/records.md"),
                 rendered = lambda: records.sections
+            ),
+            Region(
+                name     = "schedule-looks",
+                page     = Path("docs/pages/methods/schedule.md"),
+                rendered = lambda: Timetable.shipped().tally(Catalog.shipped())
+            ),
+            Region(
+                name     = "schedule-sides",
+                page     = Path("docs/pages/methods/schedule.md"),
+                rendered = lambda: Timetable.shipped().sides(Catalog.shipped())
             ),
             Region(
                 name     = "stations",

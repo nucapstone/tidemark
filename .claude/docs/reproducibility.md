@@ -118,6 +118,7 @@ Every stage after the fetch is an [Apache Hamilton](https://hamilton.apache.org/
 | **Layer** | **Form** | **Why** |
 |---|---|---|
 | The station catalog | A Parquet table the package ships, rebuilt by `mise run data:catalog` and checked for drift by the same task under `-- --check` | *One format across every table the project writes, with each column carrying its own type so a station id keeps its leading digits* |
+| The pass record | A Parquet table the package ships for each table the pass schedule computes, rebuilt from the fetched passes by `mise run data:timetable` and checked for drift by the same task under `-- --check` | *The site draws the schedule from a clone that has fetched no pass, so the tables it reads travel with the package as the station catalog does* |
 | Fetched SWOT passes | One NetCDF per pass, holding every variable on the lines of the swath within reach of a gauge, cut from the whole pass [PO.DAAC](https://podaac.jpl.nasa.gov/)'s archive serves, beside the Parquet table of their samples within reach of a gauge that the fetch writes | *The values exactly as NASA stored them, with every attribute and flag meaning intact* |
 | Fetched gauge and reference series | Parquet per station and span | *The services stream CSV and JSON, so Parquet is the first binary form* |
 | Every derived frame | Parquet, like the samples table the SWOT fetch writes | *Every later step filters a frame by station and flag rather than slicing a grid* |

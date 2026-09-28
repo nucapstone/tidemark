@@ -111,7 +111,7 @@ describe('the tide a held step raises', () => {
   })
 
   it('draws no stub of waterline beside a row that fills the plate, where no margin is left to mark', () => {
-    const plan = analysis.laid()
+    const plan = analysis.laid(graphs.FANNED)
     const wide = plan.bands.find(band => band.length > 1)!
     expect(plate.tide(wide[0]!.name, plan).over).toContain('d=""')
   })

@@ -32,6 +32,7 @@ from hooks.paths             import Checkout
 from tidemark.figures.theme  import Theme
 from tidemark.gauges.catalog import Catalog
 from tidemark.storage.cache  import Store
+from tidemark.swot.timetable import Timetable
 
 CLEARED = (
     "CLICOLOR", "COLORTERM", "COLUMNS", "COMMIT",
@@ -284,6 +285,25 @@ def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
     Routes every snapshot through the plain-file extension.
     """
     return snapshot.use_extension(PlainFile)
+
+
+@fixture
+def timetabled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Points every read and write of the pass record's Parquet files at copies
+    inside `tmp_path` and returns that directory, so a test rebuilds the
+    record without touching the files the package ships.
+    """
+    for table in Timetable.model_fields:
+        Timetable.destination(table).copy(tmp_path / f"{table}.parquet")
+
+    monkeypatch.setattr(
+        Timetable,
+        "destination",
+        classmethod(lambda cls, table: tmp_path / f"{table}.parquet")
+    )
+
+    return tmp_path
 
 
 @fixture

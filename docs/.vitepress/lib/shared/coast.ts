@@ -52,9 +52,6 @@ function crowds(at: readonly svg.Point[], spec: Chart): number[][] {
     .map(crowd => Array.from(crowd))
 }
 
-const kindOf = (site: readonly gauges.Station[]): gauges.Mark =>
-  site.some(one => one.retired) ? 'retired' : gauges.standingOf(site[0]!)
-
 /**
  * The line a pin the map moved off its own position runs back to where the
  * gauge stands, with a dot marking that position. It is drawn beneath every
@@ -236,6 +233,20 @@ export function keyMark(mark: gauges.Mark): string {
     stand(mark, middle, sized.mark)
   ])
 }
+
+/**
+ * The mark a place takes, the cross turned onto its corner where NOAA has
+ * removed any gauge standing there, and otherwise the mark of its standing.
+ */
+export const kindOf = (site: readonly gauges.Station[]): gauges.Mark =>
+  site.some(one => one.retired) ? 'retired' : gauges.standingOf(site[0]!)
+
+/**
+ * A place's mark on its seat at `at`, drawn as the map draws a gauge, for a
+ * drawing that stands one place on a plate of its own.
+ */
+export const markAt = (kind: gauges.Mark, at: svg.Point, { pin: sized } = CHART): string =>
+  svg.el('g', { class: marked(kind) }, [seat(at, sized), stand(kind, at, sized.mark)])
 
 export const lonLat = ({ latitude, longitude }: Located): [number, number] => [longitude, latitude]
 

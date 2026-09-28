@@ -22,6 +22,7 @@ import './styles/series.css'
 import './styles/faces.css'
 import './styles/emblems.css'
 import './styles/title.css'
+import './styles/schedule.css'
 import './styles/not-found.css'
 
 import { FIGURE }       from '../lib/config/placements.ts'

@@ -508,13 +508,17 @@ def test_the_shipped_graph_draws_its_own_steps(data: Store):
               directory.
     """
     assert {step.name: step.reads for step in Graph.over().shape} == {
-        "anchors"   : ("catalog",),
-        "catalog"   : (),
-        "crossings" : ("stations", "tracks"),
-        "schedule"  : ("crossings", "stations"),
-        "stations"  : ("catalog",),
-        "targets"   : ("catalog",),
-        "tracks"    : ("catalog",)
+        "anchors"       : ("catalog",),
+        "catalog"       : (),
+        "crossings"     : ("stations", "tracks"),
+        "cycles"        : ("tracks",),
+        "distances"     : ("crossings",),
+        "ground_tracks" : ("distances", "tracks"),
+        "looks"         : ("crossings", "cycles"),
+        "schedule"      : ("crossings", "stations"),
+        "stations"      : ("catalog",),
+        "targets"       : ("catalog",),
+        "tracks"        : ("catalog",)
     }
 
 

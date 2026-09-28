@@ -247,7 +247,9 @@ def whole(
     and bad. Each height holds its pixel's index and each flag its line's
     code, so a test can tell which samples a read kept. The point beneath
     the satellite runs north a tenth of a degree a line, 0.3 degrees west of
-    the gauge, on a heading of 17 degrees.
+    the gauge, on a heading of 17 degrees, and the pass began at the instant
+    its first line was measured, written without a zone as the product
+    writes it.
 
     Returns:
         `path`, once the file is written.
@@ -305,7 +307,8 @@ def whole(
             "cycle_number"         : cycle_number,
             "ellipsoid_flattening" : 1 / 298.257223563,
             "ellipsoid_semi_major_axis" : 6378137.0,
-            "pass_number"               : pass_number
+            "pass_number"               : pass_number,
+            "time_coverage_start"       : STARTED.strftime("%Y-%m-%dT%H:%M:%S.%f")
         },
         coords = {
             "latitude"  : (grid, array(LATITUDE) - 14 * remote),

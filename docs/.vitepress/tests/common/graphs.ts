@@ -32,6 +32,15 @@ export const DEEP: analysis.Step[] = [
   { kind: 'table',  name: 'both',   reads: ['up', 'down', 'source'], says: 'Returns the join' },
   { kind: 'object', name: 'fitted', reads: ['both', 'source', 'up'], says: 'Returns the fit' }
 ]
+/**
+ * A graph whose one entry alone feeds every step of the row beneath it, so that
+ * row is the widest the graph lays and fills the plate.
+ */
+export const FANNED: analysis.Step[] = [
+  { kind: 'object', name: 'root', reads: [], says: 'Returns the rows' },
+  ...['one', 'two', 'three', 'four'].map((name): analysis.Step =>
+    ({ kind: 'table', name, reads: ['root'], says: `Returns the ${name}` }))
+]
 const WIDE: analysis.Step[] = [
   { kind: 'object', name: 'one',   reads: [],             says: 'Returns the first' },
   { kind: 'object', name: 'two',   reads: [],             says: 'Returns the second' },

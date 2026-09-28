@@ -5,10 +5,11 @@ half swath each cross-track distance falls in.
 """
 
 from pandera.polars import DataFrameModel
-from polars         import DataFrame
+from polars         import DataFrame, lit
 from pytest         import mark
 
-from tidemark.swot.frames import CrossingSchema, Half, Held, PartSchema, SampleSchema, ScheduleSchema, TrackSchema
+from tidemark.swot.frames import CrossingSchema, CycleSchema, DistanceSchema, GroundTrackSchema, Half, Held, LookSchema
+from tidemark.swot.frames import PartSchema, PassSchema, SampleSchema, ScheduleSchema, TrackSchema
 
 
 @mark.parametrize(("band", "flag"), SampleSchema.bands().items())
@@ -28,18 +29,55 @@ def test_each_band_reads_a_quality_flag_the_table_keeps_as_its_integer(
     ("cycle_number", "nominal"),
     [(1, True), (399, True), (400, False), (578, False)]
 )
-def test_a_crossing_from_cycle_400_on_falls_outside_the_21_day_orbit(
+def test_a_pass_from_cycle_400_on_falls_outside_the_21_day_orbit(
     cycle_number : int,
     nominal      : bool
 ):
     """
-    Asserts that a crossing counts toward the 21-day orbit up to cycle 399
-    and no further, since cycles 400 to 578 belong to the 1-day orbit SWOT
-    flew first.
+    Asserts that a pass counts toward the 21-day orbit up to cycle 399 and
+    no further, since cycles 400 to 578 belong to the 1-day orbit SWOT flew
+    first.
     """
     assert DataFrame({"cycle_number": [cycle_number]}).select(
-        CrossingSchema.nominal()
+        PassSchema.nominal()
     ).item() == nominal
+
+
+@mark.parametrize(
+    ("cycle_number", "half", "covering"),
+    [(1, "left", True), (1, None, False), (480, "right", False)]
+)
+def test_a_crossing_covers_its_gauge_from_a_half_swath_of_the_21_day_orbit(
+    covering     : bool,
+    cycle_number : int,
+    half         : str | None
+):
+    """
+    Asserts that a crossing covers its gauge where the 21-day orbit's swath
+    holds the gauge in a half swath, and neither where the gauge sits in the
+    gap nor where the crossing belongs to the 1-day orbit.
+    """
+    assert DataFrame(
+        {"cycle_number": [cycle_number], "half_swath": [half]}
+    ).select(CrossingSchema.covering()).item() == covering
+
+
+@mark.parametrize(
+    ("pass_number", "offset"),
+    [(1, 0.0), (2, 3_000.0), (585, 1_752_000.0)]
+)
+def test_a_pass_began_its_share_of_the_cycle_after_the_cycle_did(
+    offset      : float,
+    pass_number : int
+):
+    """
+    Asserts that a pass places the start of its cycle one 584th of the
+    repeat period earlier for each pass flown before it, so the first pass
+    began as its cycle did.
+    """
+    assert DataFrame({"pass_number": [pass_number]}).select(
+        PassSchema.opening(lit(1_752_000.0 + offset), lit(1_752_000.0))
+    ).item() == 1_752_000.0
 
 
 @mark.parametrize(
@@ -84,7 +122,13 @@ def test_the_columns_of_each_kind_come_back_sorted(
     assert held == sorted(held)
 
 
-@mark.parametrize("schema", [CrossingSchema, SampleSchema, ScheduleSchema, TrackSchema])
+@mark.parametrize(
+    "schema",
+    [
+        CrossingSchema, CycleSchema, DistanceSchema, GroundTrackSchema,
+        LookSchema, SampleSchema, ScheduleSchema, TrackSchema
+    ]
+)
 def test_every_column_carries_a_description(schema: type[DataFrameModel]):
     """
     Asserts that no column leaves its description empty, since each table is

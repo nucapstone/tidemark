@@ -97,10 +97,10 @@ describe('the plate the steps are laid on', () => {
   })
 
   it('sets a step over the middle of the row it alone feeds', () => {
-    const plan    = analysis.laid()
+    const plan    = analysis.laid(graphs.FANNED)
     const [, row] = plan.bands
     const centers = row!.map(step => plan.at.get(step.name)!.x)
-    expect(plan.at.get('catalog')!.x).toBe((Math.min(...centers) + Math.max(...centers)) / 2)
+    expect(plan.at.get('root')!.x).toBe((Math.min(...centers) + Math.max(...centers)) / 2)
   })
 })
 
