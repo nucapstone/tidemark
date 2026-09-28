@@ -314,7 +314,7 @@ The imports near the top of this file pull `.claude/docs/writing-style.md` and `
 | `advice.toml` | Every advisory, every denial reason, the routing table, the ordered path rules, and the `[scratch]` limits the sweep reads, each written once |
 | `command.scm` | The tree-sitter query capturing each command, the destination of each writing redirection, and each heredoc body, in the format tree-sitter's own tooling reads |
 | `protocol.py` | Declares the records the hooks share as frozen dataclasses. `Request` and the `Arguments` block inside it declare every field a hook reads off the payload beside the default each takes when Claude Code leaves it out, and `parsed` checks each field's type. `Advice` validates the whole of `advice.toml` on the first read, so a malformed entry fails there rather than as a missing key inside a running hook. `Verdict` renders its own reply, `Route` names the module for one event and tool, `Rule` matches one path pattern, `Scratch` holds the limits the sweep reads, and `Ledger` shows each advisory once per session and agent, with `session.py` clearing the main agent's record when a session restarts after a compaction or a clear |
-| `shell.py` | Reads a `Bash` command through tree-sitter's bash grammar into the `Script` record, and `Git.from_argv` in `git.py` reads each `git` call out of that record's commands, so a quoted string, or a heredoc no shell reads, that names a denied command is not taken for running it. It reads past each wrapper the `Wrapper` record declares, and finds the program a shell or Python runs through the `Interpreter` record, both reading the options their `Usage` from `options.py` declares, so a command behind `sudo -u root`, `timeout -s KILL 30`, an `env -S` string, or `bash -c` meets the same rules |
+| `shell.py` | Reads a `Bash` command through tree-sitter's bash grammar into the `Script` record, and `Git.from_argv` in `git.py` and `Gh.from_argv` in `gh.py` read each `git` and `gh` call out of that record's commands, so a quoted string, or a heredoc no shell reads, that names a denied command is not taken for running it. It reads past each wrapper the `Wrapper` record declares, and finds the program a shell or Python runs through the `Interpreter` record, both reading the options their `Usage` from `options.py` declares, as the `Pflag` record in `gh.py` reads each `gh` command's, so a command behind `sudo -u root`, `timeout -s KILL 30`, an `env -S` string, or `bash -c` meets the same rules |
 | `paths.py` | Declares `Checkout`, which resolves the repository root from the module's own location beside the workspace above it, finds the checkout holding a path and reads whether a merge is in progress there, names the skills directory a skill brief sits under, and expands a written word into an absolute path. `Checkout` matches a written file against the rules in `advice.toml` by trying the worktree beside this checkout that holds the file, then this checkout itself where no worktree beside it holds the file, then the workspace above them both, so a file written through `Bash` gets the same advisory as one written through `Edit` and a session writing into a sibling keeps every rule. A test points its `repository` classmethod at a directory it owns exactly as `tests/conftest.py` points `Store.repository` |
 | `sweep.py` | Clears the project's scratch under `/tmp` whenever a session starts and whenever a turn ends, removing in a detached process every entry renamed to end in `.junk` and every entry holding no file changed in three days. When a session starts on a data volume below the floor the `[scratch]` table sets, it names the largest scratch entries beside their sizes, measured through one `du` call, and then each worktree's build folders. `bash.py` denies every `rm`, so finished scratch is renamed rather than removed |
 | `tests/hooks/` | A module per hook, plus the parser, ledger, advice, and settings checks, each case naming what its input must produce |
@@ -345,12 +345,14 @@ Each worktree is the repository:
 │   ├── settings.json             The hook wiring, one call to hooks/hook.sh per hook event
 │   ├── docs/                     The reference files this file routes to
 │   ├── drafts/                   rules.py, the marks and words every published sentence is held to,
-│   │                             and lint.py, which the drafts:lint task runs over a draft
+│   │                             schemas.py, the frontmatter an issue spec opens on, and lint.py,
+│   │                             which the drafts:lint task runs over a draft
 │   ├── hooks/                    hook.sh naming the checkout each payload runs in, route.py, one
 │   │                             module per hook, the modules they share, advice.toml holding every
 │   │                             advisory, the routes, and the path rules, and command.scm holding
 │   │                             the bash grammar query
-│   └── skills/                   adjudicate · build · cleanup · commit · deliver · style · tighten
+│   └── skills/                   adjudicate · build · cleanup · commit · deliver · file · style ·
+│                                 tighten
 ├── .mise/
 │   ├── config.toml               Pins every tool, routes every cache under .cache/, sets
 │   │                             UV_LOCKED and HAMILTON_AUTOLOAD_EXTENSIONS from [env],
@@ -496,7 +498,7 @@ Building tasks is part of the development cycle, so an operation run by hand mor
 | `mise served` | `site:served` | Reads the built site and holds every drawing in it to the sheet the build serves beside it, failing where a mark reaches a page the sheet never paints |
 | | `site:test` | The site's Vitest suite, forwarding any further arguments |
 | `mise typecheck` | `site:typecheck` | `tsc` over the site's TypeScript under the strict settings `@vue/tsconfig` sets, refusing a single-file component it cannot read |
-| | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, a banned word, and a Key Changes bullet that only supports another, declared inline in `.mise/config.toml` beside the hook task |
+| | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, a banned word, and a Key Changes bullet that only supports another, and holds a draft opening on frontmatter to the checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes names, declared inline in `.mise/config.toml` beside the hook task |
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, each run by the runner's own `python3`, and the step summary, rendered through `uv run --exact --locked --script` against `summarize.py.lock` from the templates under `.github/scripts/summaries/` |
 | | `gha:labels`, `gha:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |
@@ -567,7 +569,7 @@ User-collaboration notes live in this project's auto-memory directory under `~/.
 A teammate standing `.claude/` up in another project takes the steps below, since the conventions carry over whereas the project facts do not.
 
 1. Install [mise](https://mise.jdx.dev), which provisions the interpreter and uv the hooks read
-2. Copy `.claude/` to the root of the target project, add `tree-sitter` and `tree-sitter-bash` to that project's dev group, and point `[tool.pytest].pythonpath` at `.claude`
+2. Copy `.claude/` to the root of the target project, add `tree-sitter` and `tree-sitter-bash` to that project's dev group and `pydantic` and `pyyaml` to its dependencies, since the Bash hook reads the draft lint, point `[tool.pytest].pythonpath` at `.claude`, and rewrite `.claude/drafts/schemas.py`, which reads the label registry through `tidemark.repo.schemas`
 3. Copy `tests/hooks/` and `tests/common/hooks.py`, then run the suite to confirm the hooks resolve their paths against the new location
 4. Rewrite the project-specific material the table below names
 5. Open a session and run `/context` to confirm `CLAUDE.md` and its imports appear under Memory files

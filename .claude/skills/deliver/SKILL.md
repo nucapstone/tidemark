@@ -134,7 +134,7 @@ DRAFT=$(mktemp /tmp/tidemark-$ARGUMENTS-pr-body.XXXXXX)
 mise run drafts:lint "$DRAFT"
 ```
 
-The same lint takes an unfiled spec's path (*`docs/unfiled/<milestone>/<slug>.md`*) when run by hand before that spec is filed as the GitHub issue body, and `-` reads a draft from stdin where no file exists yet.
+The same lint reads an unfiled spec (*`docs/unfiled/<milestone>/<slug>.md`*) as a spec and adds the checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes names, which `/file` runs before filing it, and `-` reads a draft from stdin where no file exists yet.
 
 2. For each remaining backticked path in the body, confirm it is tracked from the issue's worktree, because a path that looks in-repo (*`src/tidemark/gauges/typo.py`*) yet is untracked clears the lint and must still not ship:
 

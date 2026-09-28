@@ -14,7 +14,7 @@
         "x0" : 445.4,
         "x1" : 679.6,
         "y0" : 77.8,
-        "y1" : 184.00134229030678
+        "y1" : 184.001
     },
 
     "nearest": [4, 5],
@@ -28,57 +28,57 @@
         {
             "key"      : "height",
             "label"    : "Monogram height",
-            "length"   : 106.20134229030678,
+            "length"   : 106.201,
             "says"     :
                 "The monogram is drawn in Toronto and scaled to the height of the face's own m, while the other letters take Toronto Haze.",
             "value"    : "106.2",
-            "ends"     : [77.8, 184.00134229030678],
+            "ends"     : [77.8, 184.001],
             "outlines" : [0, 8]
         },
         {
             "key"      : "span",
             "label"    : "Stem span",
-            "length"   : 146.3750000000001,
+            "length"   : 146.375,
             "says"     :
                 "The monogram's stems stand across every column whose ink covers at least half its height.",
             "value"    : "146.4",
-            "ends"     : [487.3608333333333, 633.7358333333334],
+            "ends"     : [487.361, 633.736],
             "outlines" : [0, 8]
         },
         {
             "key"      : "e",
             "label"    : "Past the e",
-            "length"   : 21.760833333333267,
+            "length"   : 21.761,
             "says"     :
                 "The monogram's stems start where the face sets its own m's, this far past the e.",
             "value"    : "21.8",
-            "ends"     : [465.6, 487.3608333333333],
+            "ends"     : [465.6, 487.361],
             "outlines" : [0, 4, 8]
         },
         {
             "key"      : "a",
             "label"    : "Before the a",
-            "length"   : 20.464166666666642,
+            "length"   : 20.464,
             "says"     :
                 "The letters after the monogram sit this far past its last stem, as the a sits past the face's own m.",
             "value"    : "20.5",
-            "ends"     : [633.7358333333334, 654.2],
+            "ends"     : [633.736, 654.2],
             "outlines" : [0, 5, 8]
         },
         {
             "key"      : "wedge",
             "label"    : "Entry wedge",
-            "length"   : 41.96083333333331,
+            "length"   : 41.961,
             "says"     :
                 "The monogram's entry wedge and its left tail reach this far left of its stems, beneath the e.",
             "value"    : "42.0",
-            "ends"     : [445.4, 487.3608333333333],
+            "ends"     : [445.4, 487.361],
             "outlines" : [0, 8]
         },
         {
             "key"      : "shift",
             "label"    : "Letters move left",
-            "length"   : 18.799999999999955,
+            "length"   : 18.8,
             "says"     :
                 "The letters after the monogram move this far left, the width the face's m spans beyond the monogram's stems.",
             "value"    : "18.8",
@@ -88,11 +88,11 @@
         {
             "key"      : "face",
             "label"    : "Face's m span",
-            "length"   : 165.17500000000007,
+            "length"   : 165.175,
             "says"     :
                 "The face's own m spans its stems and the distance the letters after it move left together.",
             "value"    : "165.2",
-            "ends"     : [487.3608333333333, 652.5358333333334],
+            "ends"     : [487.361, 652.536],
             "outlines" : [0, 8]
         },
         {
@@ -115,6 +115,6 @@
         }
     ],
 
-    "stems" : [487.3608333333333, 633.7358333333334],
+    "stems" : [487.361, 633.736],
     "view"  : [1023.0, 211.0]
 }
