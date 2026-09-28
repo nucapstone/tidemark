@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
+import * as blanks    from '../../lib/shared/blanks.ts'
 import * as commands  from '../../lib/shared/commands.ts'
 import { PALETTE }    from '../../lib/shared/palette.ts'
+import * as readings  from '../../lib/shared/readings.ts'
 import * as sentences from '../../lib/shared/sentences.ts'
 
 /**
@@ -21,8 +23,23 @@ const LABELED = PIECES.flatMap(({ part, subcommand }) =>
   typeof part === 'object' && 'blank' in part && part.labels
     ? [{ blank: part.blank, labels: part.labels, subcommand }]
     : [])
+const BLANKS = PIECES.flatMap(({ part, subcommand }) =>
+  typeof part === 'object' && 'blank' in part ? [{ blank: part.blank, subcommand }] : [])
 const TURNED = PIECES.flatMap(({ part, subcommand }) =>
   typeof part === 'object' && 'flag' in part ? [{ flag: part.flag, subcommand }] : [])
+
+/**
+ * How many values the folder a blank opens offers for `option`, read through
+ * the same call the folder makes, where a calendar always offers a day.
+ */
+function offered(option: commands.Option): number {
+  switch (blanks.kindOf(option)) {
+    case 'choice' : return readings.choices(option).length
+    case 'date'   : return 1
+    case 'number' : return readings.presets(option).length
+    case 'words'  : return readings.listed(option.name).length
+  }
+}
 
 /**
  * The option named `name` that the subcommand named `subcommand` takes.
@@ -58,6 +75,16 @@ describe('the sentences', () => {
 
   it.each(LABELED)('spell only values $blank offers on $subcommand', ({ blank, labels, subcommand }) => {
     expect(Object.keys(labels).every(value => optionOf(subcommand, blank).choices.includes(value))).toBe(true)
+  })
+})
+
+describe('the blanks', () => {
+  it.each(BLANKS)('open a picker holding a value for $blank on $subcommand', ({ blank, subcommand }) => {
+    expect(offered(optionOf(subcommand, blank))).toBeGreaterThan(0)
+  })
+
+  it('find nothing to pick for an option of a kind no picker reads, such as free text', () => {
+    expect(offered(optionOf('tidemark run', '--collection-short-name'))).toBe(0)
   })
 })
 
