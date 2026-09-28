@@ -8,7 +8,7 @@ from matplotlib.path       import Path as Outline
 from pytest                import fixture, mark, param, raises
 from xml.etree.ElementTree import Element
 
-from tidemark.identity.title import Box, Glyph, Reading, Title
+from tidemark.identity.title import Extent, Glyph, Reading, Title
 
 
 @fixture(scope="module")
@@ -115,13 +115,13 @@ def test_a_path_without_a_translation_stays_where_it_is_drawn():
 
     assert glyph.mark is False
     assert glyph.moved == 0.0
-    assert Box.around([glyph.outline]) == Box(
+    assert Extent.around([glyph.outline]) == Extent(
         x0 = 1,
         x1 = 4,
         y0 = 1,
         y1 = 5
     )
-    assert Box.around([glyph.outline]).height == 4
+    assert Extent.around([glyph.outline]).height == 4
 
 
 @mark.parametrize(

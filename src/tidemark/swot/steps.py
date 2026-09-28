@@ -10,21 +10,21 @@ outside its own source.
 
 from concurrent.futures          import ProcessPoolExecutor
 from hamilton.function_modifiers import cache
-from polars import Datetime, Int64, coalesce, col, int_ranges, len as count
+from polars import Datetime, Float64, Int64, coalesce, col, int_ranges, len as count, lit
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY, StationFrame
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import PipelineConfig
-from tidemark.pipeline.graph  import checking
+from tidemark.pipeline.graph  import checked
 from tidemark.swot.frames     import CountFrame, CountSchema, CrossingFrame, CrossingSchema, CycleFrame, CycleSchema
 from tidemark.swot.frames     import DistanceFrame, DistanceSchema, GroundTrackFrame, GroundTrackSchema, Half, LookFrame
-from tidemark.swot.frames     import LookSchema, PassSchema, TrackFrame, TrackSchema
+from tidemark.swot.frames     import LookSchema, PassSchema, TrackFrame
 from tidemark.swot.schemas    import Reach, Subset
 
 
 @cache(behavior="recompute")
-@checking(CrossingSchema)
+@checked
 def crossings(stations: StationFrame, tracks: TrackFrame) -> CrossingFrame:
     """
     Finds, for every pass and every gauge, how far the gauge sits from
@@ -73,7 +73,7 @@ def crossings(stations: StationFrame, tracks: TrackFrame) -> CrossingFrame:
 
 
 @cache(behavior="recompute")
-@checking(CycleSchema)
+@checked
 def cycles(tracks: TrackFrame) -> CycleFrame:
     """
     Dates the start of every cycle of the 21-day orbit, from the first the
@@ -128,7 +128,7 @@ def cycles(tracks: TrackFrame) -> CycleFrame:
 
 
 @cache(behavior="recompute")
-@checking(DistanceSchema)
+@checked
 def distances(crossings: CrossingFrame) -> DistanceFrame:
     """
     Measures how far each gauge sits from the nadir track of every pass
@@ -152,7 +152,7 @@ def distances(crossings: CrossingFrame) -> DistanceFrame:
 
 
 @cache(behavior="recompute")
-@checking(GroundTrackSchema)
+@checked
 def ground_tracks(distances: DistanceFrame, tracks: TrackFrame) -> GroundTrackFrame:
     """
     Traces the ground track of every pass of the 21-day orbit whose nadir
@@ -188,7 +188,7 @@ def ground_tracks(distances: DistanceFrame, tracks: TrackFrame) -> GroundTrackFr
 
 
 @cache(behavior="recompute")
-@checking(LookSchema)
+@checked
 def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
     """
     Lists every look due at each gauge, meaning each cycle of each pass
@@ -239,7 +239,7 @@ def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
 
 
 @cache(behavior="recompute")
-@checking(CountSchema)
+@checked
 def counts(crossings: CrossingFrame, stations: StationFrame) -> CountFrame:
     """
     Counts, for every gauge, the passes of the 21-day orbit whose swath
@@ -275,11 +275,11 @@ def counts(crossings: CrossingFrame, stations: StationFrame) -> CountFrame:
                 .unique()
                 .sort()
             ),
-            passes = col("pass_number").count()
+            passes = col("pass_number").count().cast(Int64)
         )
         .with_columns(
             # Dividing by no value leaves the rate empty where no cycle holds a gauge.
-            passes_per_cycle   = col("passes") / (counted or None),
+            passes_per_cycle   = col("passes") / lit(counted or None, Float64),
             single_pass_number = col("pass_numbers").list.len() == 1
         )
         .select(CountSchema.columns())
@@ -288,7 +288,7 @@ def counts(crossings: CrossingFrame, stations: StationFrame) -> CountFrame:
 
 
 @cache(behavior="recompute")
-@checking(TrackSchema)
+@checked
 def tracks(catalog: Catalog, config: PipelineConfig) -> TrackFrame:
     """
     Reads the nadir track of every pass `tidemark fetch swot` kept, from

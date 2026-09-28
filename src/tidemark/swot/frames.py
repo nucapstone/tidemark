@@ -90,6 +90,21 @@ def cycled() -> Any:
     )
 
 
+def halved() -> Any:
+    """
+    Declares the column naming the half swath a gauge falls in, which stays
+    empty where the gauge sits in the gap beneath the satellite.
+    """
+    return Field(
+        description = (
+            "The half swath the gauge falls in, left or right of the track, empty "
+            "where the gauge sits in the gap beneath the satellite"
+        ),
+        isin     = list(Half),
+        nullable = True
+    )
+
+
 def masked(height: str) -> Any:
     """
     Declares a column holding the quality flag of `height`, a bit mask read
@@ -136,12 +151,11 @@ class TableSchema(DataFrameModel):
 
     class Config:
         """
-        Sets the options the schema applies to the frame as a whole, reading
-        each column as the type its field declares and refusing a column the
-        schema never declared.
+        Sets the options the schema applies to the frame as a whole,
+        refusing a column the schema never declared and a column whose type
+        differs from the one its field declares.
         """
 
-        coerce = True
         strict = True
 
     @classmethod
@@ -423,16 +437,9 @@ class CrossingSchema(PassSchema):
             "negative on its left side"
         )
     )
-    half_swath: str = Field(
-        description = (
-            "The half swath the gauge falls in, left or right of the track, empty "
-            "where the gauge sits in the gap beneath the satellite"
-        ),
-        isin     = list(Half),
-        nullable = True
-    )
-    station : str = catalog_key()
-    time    : Datetime("us", "UTC") = Field(
+    half_swath : str = halved()
+    station    : str = catalog_key()
+    time       : Datetime("us", "UTC") = Field(
         description = (
             "The instant the line of the swath crossing the gauge was measured at, in "
             "UTC"
@@ -475,14 +482,7 @@ class DistanceSchema(TableSchema):
             "over the cycles the fetch kept, negative on its left side"
         )
     )
-    half_swath: str = Field(
-        description = (
-            "The half swath the gauge falls in, left or right of the track, empty "
-            "where the gauge sits in the gap beneath the satellite"
-        ),
-        isin     = list(Half),
-        nullable = True
-    )
+    half_swath  : str = halved()
     pass_number : int = numbered()
     station     : str = catalog_key()
 

@@ -92,7 +92,7 @@ Open the matching `.claude/docs/` file before doing the work, not after:
 | write any Markdown prose, a README, a PR body, or a spec | `.claude/docs/writing-style.md` |
 | make a figure | `.claude/docs/plotting.md` |
 | scaffold a data fetch, an analysis step, or check a fresh clone | `.claude/docs/reproducibility.md` |
-| add a label, a subpackage, a CLI subcommand, a task, or a config key | `.claude/docs/taxonomy.md` |
+| add a label, a subpackage, a CLI subcommand, a task, or a config key, or name what a process does | `.claude/docs/taxonomy.md` |
 | write or edit a page under the repository's `docs/` | `.claude/docs/docs-site.md` |
 | write or edit a task script under `.mise/` | `.claude/docs/bash-style.md` |
 | touch a workflow, the composite action, a ruleset, a registry, or a CI row | `.claude/docs/ci.md` |

@@ -3,20 +3,18 @@ Declares the station catalog as the first steps of the analysis graph,
 which `tidemark run` computes. One step reads the catalog, a second returns
 the whole table, and one step returns each subset of gauges the comparison
 treats differently, which `docs/pages/sources/coverage.md` tells apart. Each
-table step carries `checked`, which holds its table to `StationSchema`, so
-a frame a later change breaks fails at the step that produced it. Every step
-sets its caching to `RECOMPUTE`, because Hamilton takes a step's fingerprint
-from that step's own source alone, which misses an edit to the `Catalog`
-code the step calls.
+table step carries `checked`, which holds its table to the `StationSchema`
+its return annotation names, so a frame a later change breaks fails at the
+step that produced it. Every step sets its caching to `RECOMPUTE`, because
+Hamilton takes a step's fingerprint from that step's own source alone, which
+misses an edit to the `Catalog` code the step calls.
 """
 
 from hamilton.function_modifiers import cache
 
 from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import StationFrame, StationSchema
-from tidemark.pipeline.graph import checking
-
-checked = checking(StationSchema)
+from tidemark.gauges.frames  import StationFrame
+from tidemark.pipeline.graph import checked
 
 
 @cache(behavior="recompute")

@@ -8,7 +8,7 @@ holds, over the one table the steps build.
 """
 
 
-from common.steps import Coverage, HEIGHT, MODULE, SampleSchema
+from common.steps import Coverage, HEIGHT, HeightSchema, MODULE
 from gc           import collect
 from hamilton.data_quality.base import DataValidationError
 from importlib      import import_module, reload
@@ -21,7 +21,7 @@ from sqlite3        import ProgrammingError
 from threading      import Thread
 
 from tidemark.pipeline.config  import PipelineConfig
-from tidemark.pipeline.graph   import Graph
+from tidemark.pipeline.graph   import Graph, checked
 from tidemark.pipeline.runs    import Recorder
 from tidemark.pipeline.schemas import CachedStep
 from tidemark.storage.store    import Store
@@ -230,6 +230,23 @@ def test_a_step_naming_config_receives_it(config: PipelineConfig):
     results = Graph.over(chosen, MODULE).compute("granules")
 
     assert results["granules"] == ["PROBE_COLLECTION_000", "PROBE_COLLECTION_001"]
+
+
+def test_a_step_returning_a_table_no_schema_names_is_refused():
+    """
+    Asserts that `checked` refuses a step whose return annotation names no
+    schema, naming the step, so a table is never left unchecked for want
+    of one.
+    """
+
+    def bare() -> DataFrame:
+        """
+        Builds a table no schema names.
+        """
+        return DataFrame()
+
+    with raises(TypeError, match="bare returns no table a schema names"):
+        checked(bare)
 
 
 def test_a_summary_names_no_record_where_the_graph_keeps_none(config: PipelineConfig):
@@ -445,7 +462,7 @@ def test_the_samples_schema_carries_the_column_its_base_declares():
     is read off the declaration rather than off a drawn table, since pandera
     synthesizes no data for a polars schema.
     """
-    declared = SampleSchema.to_schema().columns
+    declared = HeightSchema.to_schema().columns
 
     assert set(declared) == {"height_m", "station"}
     assert [check.name for check in declared["height_m"].checks] == ["in_range"]

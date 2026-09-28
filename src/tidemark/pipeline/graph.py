@@ -2,8 +2,8 @@
 Runs the analysis steps that follow the fetch through Apache Hamilton. Each
 step is a Python function whose arguments name the earlier results it needs,
 and Hamilton reads those names to work out the order the steps run in.
-`Graph` holds the steps and their cache, and `checking` builds the decorator
-that holds a step's table to its schema. `tidemark run` computes the steps
+`Graph` holds the steps and their cache, and `checked` holds a step's table
+to the schema its return annotation names. `tidemark run` computes the steps
 and records the run under `data/runs/`, and `tidemark cache` reports the
 results they have kept.
 """
@@ -22,7 +22,7 @@ from pandera.polars import DataFrameModel, DataFrameSchema
 from pathlib        import Path
 from polars         import DataFrame
 from pydantic       import BaseModel
-from typing         import Any, Self
+from typing         import Any, Self, get_args, get_type_hints
 from weakref        import finalize
 
 from tidemark.pipeline.config  import PipelineConfig
@@ -433,16 +433,25 @@ class Graph(BaseModel, extra="forbid"):
         ] if missing else []
 
 
-def checking(model: type[DataFrameModel]) -> Callable:
+def checked(step: Callable) -> Callable:
     """
-    Builds the decorator that checks a step's table against `model`, handing
-    Hamilton the schema through `Unflagged`.
+    Holds the table `step` returns to the schema its return annotation
+    names, handing Hamilton the schema through `Unflagged`.
 
     Hamilton reads only whether the check passed and discards the table the
     check returns, so a later step reads the frame the step itself built,
     with no column coerced by the check.
+
+    Raises:
+        TypeError: Where the annotation names no schema, as a bare polars
+                   `DataFrame` does.
     """
-    return check_output(importance="fail", schema=Unflagged(model.to_schema()))
+    match get_args(get_type_hints(step).get("return")):
+        case (model,) if isinstance(model, type) and issubclass(model, DataFrameModel):
+            return check_output(importance="fail", schema=Unflagged(model.to_schema()))(
+                step
+            )
+        case _: raise TypeError(f"{step.__name__} returns no table a schema names")
 
 
 @dataclass(frozen=True)

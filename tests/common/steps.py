@@ -15,7 +15,7 @@ from polars   import DataFrame as Frame, len as len_
 from pydantic import BaseModel, NonNegativeInt
 
 from tidemark.pipeline.config import PipelineConfig
-from tidemark.pipeline.graph  import checking
+from tidemark.pipeline.graph  import checked
 from tidemark.storage.store   import Source, Store
 
 # The height a sample may carry in meters, wide enough to hold every tide the
@@ -55,15 +55,14 @@ class StepSchema(DataFrameModel):
     class Config:
         """
         Sets the options each schema applies to the frame as a whole,
-        reading a column as the type its field declares and refusing a
-        column no schema declared.
+        refusing a column no schema declared and a column whose type differs
+        from the one its field declares.
         """
 
-        coerce = True
         strict = True
 
 
-class SampleSchema(StepSchema):
+class HeightSchema(StepSchema):
     """
     The samples table, one row per SWOT sample within reach of a gauge,
     which stands in for the table each later analysis step filters.
@@ -85,6 +84,9 @@ class SampleSchema(StepSchema):
         silently as a full one.
         """
         return samples.lazyframe.select(len_() > 0)
+
+
+HeightFrame = DataFrame[HeightSchema]
 
 
 @cache(behavior="disable")
@@ -129,12 +131,12 @@ def samples_path(config: PipelineConfig) -> str:
 
 @cache(format="parquet", target_="samples")
 @save_to.parquet(file=source("samples_path"), output_name_="saved_samples")
-# `h_pandera.check_output` would read the schema off the return annotation, as
-# the record check above reads its model, but it tests against
+# `h_pandera.check_output` reads the schema off the return annotation, as the
+# record check above reads its model, but it tests against
 # `pandera.DataFrameModel`, which resolves to the deprecated class rather than
-# the `pandera.polars` one this schema is built on, so the schema is named here.
-@checking(SampleSchema)
-def samples(granules: list[str]) -> DataFrame:
+# the `pandera.polars` one this schema is built on, so `checked` reads it here.
+@checked
+def samples(granules: list[str]) -> HeightFrame:
     """
     Builds one row per granule, standing in for the table of SWOT samples
     within reach of a gauge that each later analysis step filters.

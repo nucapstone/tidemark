@@ -1,6 +1,14 @@
 # Taxonomy and Naming Conventions
 
-This file records how *Tidemark* names a label, a subpackage, a CLI subcommand, a mise task, a config key, and an environment variable. A new name is checked against this file before it lands, and the change that introduces one updates this file in the same stroke when it sets a fresh precedent.
+This file records how *Tidemark* names a label, a subpackage, a CLI subcommand, a mise task, a config key, and an environment variable, beside the one meaning each word naming a process keeps. A new name is checked against this file before it lands, and the change that introduces one updates this file in the same stroke when it sets a fresh precedent.
+
+## One Word per Process
+
+A word that names what a command or a task does keeps that one meaning on every surface the repository carries, meaning the code, the pages under `docs/`, the instruction files, and the skills, so a reader who meets it anywhere knows which process it points at. `run` is what `tidemark run` does, `render` is what `docs:render` does, `fetch` is what the fetch commands do, a pass is a SWOT pass, a step is an analysis step, and a record is the record of a run or a typed record in code.
+
+- A second sense takes a word of its own, so a review pass is a round, a GitHub Actions run is a workflow run, and a gauge's water levels are its series.
+- A sense a library or a service fixes keeps its owner's word and takes a qualifier wherever it could meet the project's own, such as GitHub's workflow step, markdown-it's renderer, or NASA's UMM record.
+- A new command, task, module, or page reaches for a word no other process already holds, and a word it borrows for its first use is qualified there.
 
 ## Labels
 

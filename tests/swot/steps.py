@@ -6,7 +6,7 @@ track of each pass near a gauge, every look due at a gauge, and the nadir
 tracks the schedule reads out of the passes a fetch kept.
 """
 
-from common.granules import whole
+from common.granules import STARTED, whole
 from datetime        import UTC, datetime, timedelta
 from hamilton.function_modifiers import cache
 from math   import asin, atan2, cos, degrees, radians, sin
@@ -25,20 +25,20 @@ from tidemark.swot.schemas    import Reach, Subset
 LATITUDE = 44.0
 MERIDIAN = -68.0
 PERIOD   = timedelta(seconds=584 * 3_000)
-STARTED  = datetime(2025, 3, 4, 1, 14, tzinfo=UTC)
+OPENING  = STARTED.replace(tzinfo=UTC)
 
 
 def began(cycle_number: int, pass_number: int, late: float = 0.0) -> dict[str, object]:
     """
     Poses one line of the pass numbered `pass_number` in `cycle_number`,
     whose granule begins `late` seconds after the pass did, in an orbit that
-    starts its first cycle at `STARTED`, repeats every `PERIOD`, and flies
+    starts its first cycle at `OPENING`, repeats every `PERIOD`, and flies
     each pass for 3,000 seconds.
     """
     return {
         "cycle_number"        : cycle_number,
         "pass_number"         : pass_number,
-        "time_coverage_start" : STARTED
+        "time_coverage_start" : OPENING
                                + (cycle_number - 1) * PERIOD
                                + timedelta(seconds=(pass_number - 1) * 3_000 + late)
     }
@@ -48,7 +48,7 @@ def counted(*posed: dict[str, object], stations: tuple[str, ...]) -> DataFrame:
     """
     Counts the passes each of `stations` sees among the `posed` crossings.
     """
-    return steps.counts(crossings(*posed), DataFrame({KEY: list(stations)}))
+    return steps.counts(gathered(*posed), DataFrame({KEY: list(stations)}))
 
 
 def crossed(
@@ -78,15 +78,8 @@ def crossing(
         "half_swath"           : Half.RIGHT,
         "pass_number"          : pass_number,
         KEY    : station,
-        "time" : STARTED + timedelta(days=21 * cycle_number)
+        "time" : OPENING + timedelta(days=21 * cycle_number)
     }
-
-
-def crossings(*posed: dict[str, object]) -> DataFrame:
-    """
-    Gathers the `posed` crossings into the table `CrossingSchema` declares.
-    """
-    return DataFrame(list(posed), schema=CrossingSchema.empty().schema)
 
 
 def destination(heading: float, meters: float) -> tuple[float, float]:
@@ -123,7 +116,14 @@ def due(cycle_number: int) -> datetime:
     Names the instant `crossing` gives the crossing of `cycle_number`, which
     falls an hour into the cycle `opened` starts.
     """
-    return STARTED + timedelta(days=21 * cycle_number)
+    return OPENING + timedelta(days=21 * cycle_number)
+
+
+def gathered(*posed: dict[str, object]) -> DataFrame:
+    """
+    Gathers the `posed` crossings into the table `CrossingSchema` declares.
+    """
+    return DataFrame(list(posed), schema=CrossingSchema.empty().schema)
 
 
 def gauges(*offsets: float, latitude: float = LATITUDE) -> DataFrame:
@@ -247,7 +247,7 @@ def test_a_gauge_beside_a_pass_flying_at_an_angle_sits_across_its_heading(
     ).with_columns(
         cycle_number     = lit(1),
         pass_number      = lit(7),
-        time             = lit(STARTED) + duration(milliseconds=310 * int_range(51)),
+        time             = lit(OPENING) + duration(milliseconds=310 * int_range(51)),
         velocity_heading = lit(heading)
     )
     (row,) = steps.crossings(
@@ -261,7 +261,7 @@ def test_a_gauge_beside_a_pass_flying_at_an_angle_sits_across_its_heading(
     assert row["cross_track_distance"] == approx(
         30_000.0 if half == Half.RIGHT else -30_000.0
     )
-    assert row["time"] == STARTED + timedelta(milliseconds=310 * 25)
+    assert row["time"] == OPENING + timedelta(milliseconds=310 * 25)
 
 
 @mark.parametrize("offset", [0.05, -0.05])
@@ -323,7 +323,7 @@ def test_a_gauge_sits_at_the_median_distance_its_crossings_of_a_pass_put_it():
     and that a crossing of the 1-day orbit places it nowhere.
     """
     distances = steps.distances(
-        crossings(
+        gathered(
             crossing(1, 7, "one") | {"cross_track_distance": 30_000.0},
             crossing(2, 7, "one") | {"cross_track_distance": 30_400.0},
             crossing(3, 7, "one") | {"cross_track_distance": 31_000.0},
@@ -386,7 +386,7 @@ def test_a_look_due_outside_the_fetched_passes_is_listed_nowhere():
     stretches the span the fetched passes cover.
     """
     looks = steps.looks(
-        crossings(
+        gathered(
             crossing(2, 7, "early") | {"time": due(2) - timedelta(minutes=30)},
             crossing(3, 7, "early") | {"time": due(3) - timedelta(minutes=30)},
             crossing(2, 242, "late"),
@@ -414,7 +414,7 @@ def test_a_look_the_fetched_passes_lack_is_due_the_same_time_into_its_cycle():
     makes no look due.
     """
     looks = steps.looks(
-        crossings(
+        gathered(
             crossing(1, 7, "one"),
             crossing(2, 7, "one") | {
                 "cross_track_distance" : 9_000.0,
@@ -478,7 +478,7 @@ def test_a_record_of_no_pass_dates_no_cycle_and_lists_no_look():
             }
         )
     )
-    looks = steps.looks(crossings(), cycles)
+    looks = steps.looks(gathered(), cycles)
 
     assert cycles.is_empty()
     assert cycles.columns == CycleSchema.columns()
@@ -508,7 +508,7 @@ def test_every_cycle_from_the_first_to_the_last_starts_one_period_after_another(
     )
 
     assert cycles.rows() == [
-        (cycle, STARTED + (cycle - 1) * PERIOD) for cycle in (1, 2, 3, 4)
+        (cycle, OPENING + (cycle - 1) * PERIOD) for cycle in (1, 2, 3, 4)
     ]
 
 
@@ -540,7 +540,7 @@ def test_the_crossing_carries_the_time_of_the_line_across_the_gauge():
     """
     (row,) = crossed(0.4).to_dicts()
 
-    assert row["time"] == STARTED + timedelta(seconds=0.31 * 28)
+    assert row["time"] == OPENING + timedelta(seconds=0.31 * 28)
     assert row["cycle_number"] == 1
     assert row["pass_number"] == 7
 
@@ -576,6 +576,6 @@ def track(heading: float) -> DataFrame:
         latitude_nadir   = 43.5 + 0.018 * (line if heading == 0.0 else 55 - line),
         longitude_nadir  = lit(MERIDIAN),
         pass_number      = lit(7),
-        time             = lit(STARTED) + duration(milliseconds=310 * line),
+        time             = lit(OPENING) + duration(milliseconds=310 * line),
         velocity_heading = lit(heading)
     )

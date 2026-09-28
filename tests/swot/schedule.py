@@ -4,11 +4,14 @@ how two schedules report the tables they read differently, and the shape the
 site's schedule page reads.
 """
 
-from pathlib import Path
-from polars  import col
+from pathlib  import Path
+from polars   import col
+from pydantic import ValidationError
+from pytest   import raises
 
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY
+from tidemark.pipeline.graph import Graph
 from tidemark.storage.store  import Store
 from tidemark.swot.frames    import Half
 from tidemark.swot.schedule  import Schedule
@@ -51,6 +54,17 @@ def test_a_schedule_drifts_nowhere_from_itself():
     assert shipped.drift(shipped) == []
 
 
+def test_a_table_missing_a_column_is_refused_as_invalid():
+    """
+    Asserts that building a schedule from a table missing a column its
+    schema declares is refused as invalid, naming the column.
+    """
+    shipped = Schedule.shipped()
+
+    with raises(ValidationError, match="start"):
+        Schedule(**dict(shipped) | {"cycles": shipped.cycles.drop("start")})
+
+
 def test_drift_names_the_rows_each_side_holds_and_how_many_they_share():
     """
     Asserts that a table missing rows reports how many each side holds
@@ -70,6 +84,19 @@ def test_drift_names_the_rows_each_side_holds_and_how_many_they_share():
         f"looks holds {len(looks)} rows in the package and {len(looks) - 2} in a "
         f"rebuild, the two sharing {len(looks) - 2}"
     ]
+
+
+def test_each_table_the_schedule_holds_is_typed_as_its_step_returns():
+    """
+    Asserts that each field of `Schedule` carries the type the step of the
+    same name returns, since `Schedule.computed` fills each field from that
+    step.
+    """
+    nodes = Graph.over().nodes
+
+    assert {
+        table: field.annotation for table, field in Schedule.model_fields.items()
+    } == {table: nodes[table].type for table in Schedule.model_fields}
 
 
 def test_the_document_draws_every_gauge_the_counts_hold():

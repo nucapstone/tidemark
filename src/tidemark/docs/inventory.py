@@ -114,15 +114,13 @@ class Outputs(RootModel[list[Output]]):
                 page     = Path("docs/pages/reference/records.md"),
                 rendered = lambda: records.sections
             ),
-            Region(
-                name     = "schedule-looks",
-                page     = Path("docs/pages/methods/schedule.md"),
-                rendered = lambda: Schedule.shipped().tally(Catalog.shipped())
-            ),
-            Region(
-                name     = "schedule-sides",
-                page     = Path("docs/pages/methods/schedule.md"),
-                rendered = lambda: Schedule.shipped().sides(Catalog.shipped())
+            *Region.each(
+                Path("docs/pages/methods/schedule.md"),
+                "schedule-",
+                {
+                    "looks" : lambda: Schedule.shipped().tally(Catalog.shipped()),
+                    "sides" : lambda: Schedule.shipped().sides(Catalog.shipped())
+                }
             ),
             Region(
                 name     = "stations",

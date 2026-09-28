@@ -27,7 +27,7 @@ from tidemark.swot.frames     import SampleSchema, TrackSchema
 from tidemark.swot.schemas    import Granule, Listing, Reach, Subset, Tally
 
 
-class Held(Executor):
+class Stalled(Executor):
     """
     Stands in for the pool the cuts run on, holding every cut it is sent
     unstarted, as a pool whose every worker is busy does, and keeping each
@@ -644,16 +644,16 @@ def test_stopping_a_fetch_partway_cancels_every_cut_not_yet_started(
     them, keeps no part of their passes, and removes the directory the whole
     passes were downloaded into.
     """
-    held            = Held()
+    stalled         = Stalled()
     archive.failing = {granules[-1].name}
-    fetching        = subset.fetched(held, granules, threads=1)
+    fetching        = subset.fetched(stalled, granules, threads=1)
     granule, error  = next(fetching)
     fetching.close()
 
     assert granule == granules[-1]
     assert isinstance(error, ConnectionError)
-    assert held.waiting
-    assert all(future.cancelled() for future in held.waiting)
+    assert stalled.waiting
+    assert all(future.cancelled() for future in stalled.waiting)
     assert subset.passes == []
     assert not (subset.directory / ".partial").exists()
 

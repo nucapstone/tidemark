@@ -4,12 +4,15 @@ granule holds each one, which flag each quality band is read from, and the
 half swath each cross-track distance falls in.
 """
 
+from inspect        import getmembers, isclass
+from pandera.errors import SchemaError
 from pandera.polars import DataFrameModel
 from polars         import DataFrame, lit
-from pytest         import mark
+from pytest         import mark, raises
 
-from tidemark.swot.frames import CountSchema, CrossingSchema, CycleSchema, DistanceSchema, GroundTrackSchema, Half, Held
-from tidemark.swot.frames import LookSchema, PartSchema, PassSchema, SampleSchema, TrackSchema
+from tidemark.swot        import frames
+from tidemark.swot.frames import CrossingSchema, CycleSchema, Half, Held, PartSchema, PassSchema, SampleSchema
+from tidemark.swot.frames import TrackSchema
 
 
 @mark.parametrize(("band", "flag"), SampleSchema.bands().items())
@@ -122,11 +125,23 @@ def test_the_columns_of_each_kind_come_back_sorted(
     assert held == sorted(held)
 
 
+def test_a_table_missing_a_declared_column_fails_its_schema():
+    """
+    Asserts that a table missing a column its schema declares fails the
+    schema, naming the column, rather than escaping as the error polars
+    raises for a column it cannot find, which a schema that coerces would
+    let through.
+    """
+    with raises(SchemaError, match="start"):
+        CycleSchema.validate(DataFrame({"cycle_number": [1]}))
+
+
 @mark.parametrize(
     "schema",
     [
-        CountSchema, CrossingSchema, CycleSchema, DistanceSchema,
-        GroundTrackSchema, LookSchema, SampleSchema, TrackSchema
+        schema
+        for _, schema in getmembers(frames, isclass)
+        if issubclass(schema, frames.TableSchema)
     ]
 )
 def test_every_column_carries_a_description(schema: type[DataFrameModel]):
