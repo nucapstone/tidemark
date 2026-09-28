@@ -132,3 +132,24 @@ describe('scoped', () => {
     )
   })
 })
+
+describe('drawnIn', () => {
+  const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 144"><style>.m{fill:#5069ad}</style>'
+             + '<path class="m" d="M0 0h1"/></svg>\n'
+
+  it('reads the file’s box and what it draws, leaving the sheet that colors it behind', () => {
+    expect(svg.drawnIn(file)).toStrictEqual({
+      across  : 260,
+      down    : 144,
+      inked   : '<path class="m" d="M0 0h1"/>',
+      viewBox : '0 0 260 144'
+    })
+  })
+
+  it.each([
+    { file: '<svg><path/></svg>',            message: 'the file carries no viewBox' },
+    { file: '<svg viewBox="0 0 1 1"></svg>', message: 'the file draws nothing'      }
+  ])('refuses a broken file, saying $message', ({ file: broken, message }) => {
+    expect(() => svg.drawnIn(broken)).toThrow(message)
+  })
+})

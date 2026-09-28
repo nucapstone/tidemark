@@ -9,6 +9,7 @@ export interface Face {
   entries   : readonly string[]
   fallback  : 'mono' | 'serif'
   family    : string
+  listing   : string
   package   : string
   preloaded : boolean
   sets      : string
@@ -19,9 +20,13 @@ export interface Face {
  * Each kind of text the site sets in a face of its own, meaning the numerals,
  * the words, and the titles.
  */
-export type Kind = keyof typeof source
+export type Kind = Exclude<keyof typeof source, 'order'>
 
-export const FACES = source as Record<Kind, Face>
+/**
+ * Each kind of face in the order a page sets the faces out, from the titles
+ * down to the numerals, as `Faces.order` lists them.
+ */
+export const ORDER = source.order as readonly Kind[]
 /**
  * The custom property each kind of face is set through, the default theme's
  * own for the words and the code, and the site's for its display face.
@@ -31,6 +36,7 @@ const PROPERTIES: Readonly<Record<Kind, string>> = {
   text     : '--vp-font-family-base',
   title    : '--tm-font-display'
 }
+export const FACES = Object.fromEntries(ORDER.map(kind => [kind, source[kind] as Face])) as Record<Kind, Face>
 
 /**
  * The name the build gives the latin file of a face's first entry, as in
@@ -52,6 +58,13 @@ export function facesCss(faces: Readonly<Record<Kind, Face>> = FACES): string {
     `  ${PROPERTIES[kind]}: '${face.css}', var(--tm-font-${face.fallback});`)
   return `${imports.join('\n')}\n\n:root {\n${lines.join('\n')}\n}\n`
 }
+
+/**
+ * A kind of face as the value a `font-family` reads, the custom property the
+ * site sets that kind through, so a widget setting words in one face falls back
+ * as the page does.
+ */
+export const familyOf = (kind: Kind): string => `var(${PROPERTIES[kind]})`
 
 /**
  * Matches the latin file of each face a page sets above the fold, as the

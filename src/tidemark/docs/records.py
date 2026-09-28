@@ -218,29 +218,21 @@ class Identity(BaseModel, extra="forbid", frozen=True):
         Renders the table of roles, each row naming the role, what it
         colors, and the color it takes under the light and the dark scheme,
         with a translucent role written as the share of its color each
-        scheme lays over the ground. A named role says what its field
-        declares, and each color's shown and text steps follow, each saying
-        what a page sets in that step.
+        scheme lays over the ground, in the order and with the meanings
+        `Palette.meanings` gives.
         """
         palette = self.palette
-        roles   = palette.roles
-        steps   = [
-            (Palette.token(color, suffix), f"{sets} {palette.names[color]}", pair)
-            for suffix, sets, pairs in [
-                ("shown", "A pin, a trace, or another shape set in", roles.shown),
-                ("text", "Words set in", roles.text)
-            ]
-            for color, pair in pairs.items()
-        ]
+        every   = palette.roles.every
         return str(
             Table(
                 headers = ["Role", "Meaning", "Light", "Dark"],
                 rows    = [
-                    [f"`{name}`", f"*{Table.cell(meaning)}*", *role.written(palette)]
-                    for name, meaning, role in [
-                        *((name, roles.meanings[name], role) for name, role in roles.named.items()),
-                        *steps
+                    [
+                        f"`{meaning.role}`",
+                        f"*{Table.cell(meaning.says)}*",
+                        *every[meaning.role].written(palette)
                     ]
+                    for meaning in palette.meanings
                 ]
             )
         )
@@ -259,7 +251,7 @@ class Identity(BaseModel, extra="forbid", frozen=True):
         """
         Renders the table of faces, each row naming the face beside the page
         that shows it whole, what it sets, and the Fontsource package the
-        site loads it from, from the title face down to the numerals.
+        site loads it from, in the order `Faces.order` sets them out.
         """
         return str(
             Table(
@@ -270,7 +262,7 @@ class Identity(BaseModel, extra="forbid", frozen=True):
                         f"*{face.sets}*",
                         f"[`{face.package}`]({face.listing})"
                     ]
-                    for face in (self.faces.title, self.faces.text, self.faces.numerals)
+                    for face in self.faces.ordered
                 ]
             )
         )

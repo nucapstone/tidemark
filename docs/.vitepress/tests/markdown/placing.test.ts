@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { FIGURE, PLACED }    from '../../lib/config/placements.ts'
-import { placeFigures }      from '../../lib/markdown/placing.ts'
-import { markdownRules }     from '../../lib/markdown/rules.ts'
-import type { Piece }        from '../../lib/markdown/tokens.ts'
-import { OPENINGS }          from '../../lib/shared/content-schemas.ts'
-import { FRONT_PAGE }        from '../../lib/shared/constants.ts'
-import { sectionPage }       from '../../lib/shared/routes.ts'
-import { PAGES, markdownOf } from '../common/pages.ts'
-import { renderer }          from '../common/renderer.ts'
+import { FIGURE, IDENTITY, PLACED } from '../../lib/config/placements.ts'
+import { placeFigures }             from '../../lib/markdown/placing.ts'
+import { markdownRules }            from '../../lib/markdown/rules.ts'
+import type { Piece }               from '../../lib/markdown/tokens.ts'
+import { OPENINGS }                 from '../../lib/shared/content-schemas.ts'
+import { FRONT_PAGE }               from '../../lib/shared/constants.ts'
+import { sectionPage }              from '../../lib/shared/routes.ts'
+import { PAGES, markdownOf }        from '../common/pages.ts'
+import { renderer }                 from '../common/renderer.ts'
 
 // A region the page at `region.md` carries, which the rule places a drawing over beside the site's own pages.
 const REGION     = 'identity-palette'
@@ -106,6 +106,14 @@ describe('two drawings in one section, and a drawing around one', () => {
     expect(wrapped).toStrictEqual(['inputs', 'team'])
   })
 
+})
+
+describe('the identity page’s widgets', () => {
+  it('sets a widget over every region the page carries, and a region under every widget', () => {
+    const regions = [...markdownOf('reference/identity.md').matchAll(/<!-- tidemark-identity-([a-z]+) -->/gu)]
+      .map(([, name]) => name)
+    expect(regions).toStrictEqual([...IDENTITY])
+  })
 })
 
 describe('a drawing over a region', () => {

@@ -1,6 +1,5 @@
 import title from '../../../assets/title.svg?raw'
 
-import { requireString }   from './require-string.ts'
 import { DISK, type Disk } from './front-schemas.ts'
 import * as svg            from './svg.ts'
 
@@ -15,21 +14,15 @@ export interface Stamping {
 }
 
 /**
- * A file's own box and everything it draws, where its opening tag ends at the
- * first `>`.
- */
-const DRAWN = /^<svg[^>]*\bviewBox="([^"]+)"[^>]*>(.*)<\/svg>\s*$/su
-/**
  * A list of names as a sentence says them, the last joined on by `and`.
  */
 const LISTED = new Intl.ListFormat('en', { type: 'conjunction' })
-const SHEET  = /<style>.*?<\/style>/su
 /**
  * The hero's wordmark, read from its own file with the sheet that colors it
  * left behind, so the disk colors the monogram and the letters from its own
- * classes and nothing the file declares reaches the rest of the page.
+ * classes.
  */
-const WORDMARK = drawnIn(title)
+const WORDMARK = svg.drawnIn(title)
 
 type Around = (radius: number, degrees: number) => svg.Point
 
@@ -53,18 +46,6 @@ function arcOf(id: string, around: Around, radius: number, from: number, to: num
        + `${Math.abs(to - from) > 180 ? 1 : 0} ${to > from ? 1 : 0} ${end(to)}`,
     id : id
   })
-}
-
-/**
- * Reads an SVG file's box, how wide and how tall that box is, and what the
- * file draws, leaving its sheet behind.
- */
-function drawnIn(file: string): { across: number, down: number, inked: string, viewBox: string } {
-  const [, box, inked]             = DRAWN.exec(file) ?? []
-  const viewBox                    = requireString(box, 'the wordmark carries no viewBox')
-  const [, , across = 0, down = 0] = viewBox.split(' ').map(Number)
-  const drawn                      = requireString(inked, 'the wordmark draws nothing').replace(SHEET, '')
-  return { across, down, inked: drawn, viewBox }
 }
 
 /**

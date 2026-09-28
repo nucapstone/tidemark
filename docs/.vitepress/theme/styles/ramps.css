@@ -1,0 +1,258 @@
+/* The ramps' widget, the palette's rows above a curve of the picked color's steps and a card for
+   the step picked, which stays in place as a reader picks. */
+.tm-ramps {
+  container-type : inline-size;
+  display        : grid;
+  gap            : 14px;
+}
+
+/* The curve, drawn in the plot's own pixels on the sunken ground, its guides at the ratios WCAG
+   asks of a mark and of text, and one line for each scheme in the ink that scheme sets words in
+   against the other, the light one dashed. */
+.tm-curve-drawing {
+  display  : block;
+  width    : 100%;
+  overflow : visible;
+}
+
+.tm-curve-plot {
+  fill : var(--tm-sunken);
+  rx   : 4px;
+}
+
+.tm-curve-guide {
+  stroke           : var(--vp-c-text-2);
+  stroke-dasharray : 5 4;
+  stroke-width     : 1.2;
+}
+
+.tm-curve-tick {
+  fill              : var(--vp-c-text-2);
+  font              : 13px var(--vp-font-family-mono);
+  dominant-baseline : central;
+}
+
+.tm-curve-said {
+  fill           : var(--vp-c-text-2);
+  font           : 9.5px var(--vp-font-family-mono);
+  letter-spacing : 0.1em;
+  text-transform : uppercase;
+}
+
+.tm-curve-on-light {
+  color            : var(--vp-c-text-2);
+  stroke-dasharray : 4 3;
+}
+
+.tm-curve-on-dark { color: var(--vp-c-text-1); }
+
+.tm-curve-line {
+  fill         : none;
+  stroke       : currentColor;
+  stroke-width : 1.4;
+  opacity      : 0.6;
+}
+
+.tm-curve-key {
+  line {
+    stroke       : currentColor;
+    stroke-width : 1.6;
+  }
+
+  /* The name keeps a halo of the plot's ground, so a line crossing beneath it never cuts it. */
+  text {
+    fill              : currentColor;
+    font              : 9.5px var(--vp-font-family-mono);
+    letter-spacing    : 0.1em;
+    text-transform    : uppercase;
+    dominant-baseline : central;
+    paint-order       : stroke;
+    stroke            : var(--tm-sunken);
+    stroke-dasharray  : none;
+    stroke-linejoin   : round;
+    stroke-width      : 4px;
+  }
+}
+
+.tm-curve-point {
+  stroke-width : 1.5;
+  cursor       : pointer;
+  transition   : fill var(--tm-time-settle) var(--tm-glide);
+}
+
+.tm-curve-hot { r: 7px; }
+
+.tm-curve-halo {
+  fill           : none;
+  stroke         : var(--vp-c-text-1);
+  stroke-width   : 1.5;
+  pointer-events : none;
+}
+
+/* The card, a swatch of the step beside its name, its mix, and a meter for each scheme's page,
+   over the bar that sets the step between black and white. */
+.tm-ramps-face {
+  display               : grid;
+  grid-template-columns : 92px minmax(0, 1fr);
+  height                : 128px;
+}
+
+.tm-ramps-swatch {
+  display            : grid;
+  grid-template-rows : 24px 1fr 16px;
+  padding            : 12px 10px;
+  transition         : color var(--tm-time-settle) var(--tm-glide);
+
+  > .tm-caps {
+    line-height : 24px;
+    opacity     : 0.85;
+  }
+}
+
+.tm-ramps-hex {
+  grid-row             : 3;
+  font                 : 11px/16px var(--vp-font-family-mono);
+  font-variant-numeric : tabular-nums;
+}
+
+.tm-ramps-body {
+  display            : grid;
+  grid-template-rows : 24px 16px 1fr;
+  row-gap            : 4px;
+  min-width          : 0;
+  padding            : 12px 14px;
+}
+
+.tm-ramps-head {
+  display         : flex;
+  align-items     : center;
+  justify-content : space-between;
+  gap             : 10px;
+  min-width       : 0;
+}
+
+.tm-ramps-name { font: 400 17px/24px var(--tm-font-display); }
+
+.tm-ramps-copy { flex: none; }
+
+.tm-ramps-says {
+  color       : var(--vp-c-text-2);
+  line-height : 16px;
+}
+
+.tm-ramps-meters {
+  display               : grid;
+  grid-template-columns : repeat(2, minmax(0, 1fr));
+  align-self            : end;
+  gap                   : 12px;
+
+  .tm-caps { white-space: nowrap; }
+}
+
+/* A line of words on the card, where the words leaving and the words arriving share one place
+   while they cross. */
+.tm-ramps-slot {
+  display   : inline-grid;
+  min-width : 0;
+
+  > span {
+    grid-area     : 1 / 1;
+    overflow      : hidden;
+    text-overflow : ellipsis;
+    white-space   : nowrap;
+  }
+}
+
+.tm-ramps-cross-enter-active { transition: opacity var(--tm-time-enter) var(--tm-glide); }
+
+.tm-ramps-cross-leave-active { transition: opacity var(--tm-time-fade) var(--tm-glide); }
+
+.tm-ramps-cross-enter-from,
+.tm-ramps-cross-leave-to { opacity: 0; }
+
+/* The bar, a rule from black through the picked color to white in the oklch space the steps mix
+   in, whose middle glides to a newly picked color as a registered color does. The knot and the
+   ticks glide to their places along it, and jump there once the page lays the bar out anew. */
+@property --tm-ramps-middle {
+  syntax        : '<color>';
+  inherits      : false;
+  initial-value : transparent;
+}
+
+.tm-ramps-bar {
+  display : grid;
+  gap     : 6px;
+  padding : 12px 14px 10px;
+}
+
+.tm-ramps-track {
+  position      : relative;
+  height        : 12px;
+  margin-bottom : 8px;
+}
+
+.tm-ramps-rule {
+  position      : absolute;
+  inset         : 0;
+  border-radius : 999px;
+  background    : linear-gradient(to right in oklch, black, var(--tm-ramps-middle), white);
+  box-shadow    : inset 0 0 0 1px var(--tm-rule);
+  transition    : --tm-ramps-middle var(--tm-time-settle) var(--tm-glide);
+}
+
+.tm-ramps-knot {
+  position      : absolute;
+  top           : 0;
+  left          : 0;
+  z-index       : 2;
+  width         : 18px;
+  height        : 18px;
+  margin        : -9px 0 0 -9px;
+  border-radius : 50%;
+  box-shadow    : 0 0 0 2px var(--vp-c-bg), 0 0 0 3.5px var(--vp-c-text-1);
+  translate     : var(--tm-ramps-at) 6px;
+  transition    : translate var(--tm-time-settle) var(--tm-glide);
+}
+
+.tm-ramps-tick {
+  position                   : absolute;
+  top                        : 0;
+  left                       : 0;
+  z-index                    : 1;
+  width                      : 4px;
+  height                     : 4px;
+  margin                     : -2px 0 0 -2px;
+  border-radius              : 50%;
+  background                 : var(--vp-c-text-2);
+  translate                  : var(--tm-ramps-at) 17px;
+  transition-duration        : var(--tm-time-settle), var(--tm-time-fade);
+  transition-property        : translate, opacity;
+  transition-timing-function : var(--tm-glide);
+
+  &.tm-ramps-root {
+    width      : 6px;
+    height     : 6px;
+    margin     : -3px 0 0 -3px;
+    background : none;
+    box-shadow : inset 0 0 0 1.5px var(--vp-c-text-2);
+  }
+
+  &.tm-ramps-gone { opacity: 0; }
+}
+
+.tm-ramps-still :is(.tm-ramps-knot, .tm-ramps-tick) { transition-property: none; }
+
+.tm-ramps-ends {
+  display         : flex;
+  justify-content : space-between;
+  color           : var(--vp-c-text-2);
+  line-height     : 16px;
+}
+
+/* Below the width two meters fit side by side, as on a phone, they stack, and the face takes the
+   height of what it holds rather than the one it keeps where the meters share a row. */
+@container (width < 460px) {
+  .tm-ramps-face { height: auto; }
+
+  .tm-ramps-meters { grid-template-columns: minmax(0, 1fr); }
+}

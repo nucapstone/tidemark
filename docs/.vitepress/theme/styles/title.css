@@ -1,0 +1,92 @@
+/* How the title is built, the title with the guides of one length drawn on it at a time, each
+   figure on a chip of the lead color, and the outlines that length is not read off set back.
+   Beneath it stand the steps through the lengths, the picked length's value, and what it
+   measures. */
+.tm-title {
+  container-type : inline-size;
+  display        : grid;
+  gap            : 14px;
+}
+
+.tm-title-drawing {
+  display  : block;
+  width    : 100%;
+  height   : auto;
+  overflow : visible;
+
+  .m { fill: var(--tm-toronto); }
+
+  .w { fill: var(--tm-toronto-haze); }
+}
+
+.tm-title-word path,
+.tm-title-guide,
+.tm-title-ghost { transition: opacity var(--tm-time-enter) var(--tm-glide); }
+
+.tm-title-back { opacity: 0.16; }
+
+.tm-title-guide,
+.tm-title-ghost {
+  opacity : 0;
+
+  &.tm-title-on { opacity: 1; }
+}
+
+/* Where the face would set the letters after the monogram, in outline. */
+.tm-title-drawing .tm-title-ghost path {
+  fill             : none;
+  stroke           : var(--tm-quiet);
+  stroke-width     : 1;
+  stroke-dasharray : 3 3;
+  vector-effect    : non-scaling-stroke;
+}
+
+.tm-title-dimension {
+  fill          : none;
+  stroke        : var(--tm-link);
+  stroke-width  : 1.4;
+  vector-effect : non-scaling-stroke;
+}
+
+.tm-title-extension {
+  fill             : none;
+  stroke           : var(--tm-quiet);
+  stroke-width     : 1;
+  stroke-dasharray : 3 3;
+  vector-effect    : non-scaling-stroke;
+}
+
+.tm-title-frame {
+  fill             : none;
+  stroke           : var(--tm-quiet);
+  stroke-dasharray : 5 4;
+  vector-effect    : non-scaling-stroke;
+}
+
+.tm-title-inked { stroke-dasharray: 1.5 3.5; }
+
+.tm-title-band { fill: var(--tm-tint); }
+
+.tm-title-chip {
+  rect { fill: var(--tm-title-chip); }
+
+  text {
+    fill                 : var(--tm-title-chip-ink);
+    font-family          : var(--vp-font-family-mono);
+    font-variant-numeric : tabular-nums;
+    text-anchor          : middle;
+    dominant-baseline    : central;
+  }
+}
+
+.tm-title-value {
+  font                 : 500 30px/1.1 var(--vp-font-family-mono);
+  font-variant-numeric : tabular-nums;
+}
+
+.tm-title-says {
+  margin      : 0;
+  color       : var(--vp-c-text-2);
+  font-size   : 0.875rem;
+  line-height : 1.55;
+}

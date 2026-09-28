@@ -129,12 +129,34 @@ def test_a_path_this_does_not_read_is_refused(attributes: dict[str, str], messag
         Glyph.read(Element("path", attributes))
 
 
+def test_each_length_but_the_file_states_the_distance_between_its_ends(title: Title):
+    """
+    Asserts every length but the file's reads as the distance between the
+    two places it runs between, so a guide drawn between those places reads
+    the value beside it.
+    """
+    measured = [reading for reading in title.readings if reading.key != "file"]
+
+    assert [reading.value for reading in measured] == [
+        f"{reading.length:.1f}" for reading in measured
+    ]
+
+
 def test_each_outline_is_assigned_the_part_of_the_title_it_draws(title: Title):
     """
     Asserts the monogram's two halves open and close the file, with the four
     letters before it and the three after it between them.
     """
     assert title.parts == ["monogram", *["before"] * 4, *["after"] * 3, "monogram"]
+
+
+def test_the_letters_nearest_the_monogram_are_the_e_and_the_a(title: Title):
+    """
+    Asserts the last letter before the monogram and the first after it stand
+    at places 4 and 5 among the file's outlines, counting from 0, which is
+    where the file draws the e and the a.
+    """
+    assert title.nearest == (4, 5)
 
 
 def test_the_readings_run_from_the_monogram_out_to_the_file(title: Title):
@@ -146,3 +168,27 @@ def test_the_readings_run_from_the_monogram_out_to_the_file(title: Title):
         "height", "span", "e", "a", "wedge",
         "shift", "face", "margin", "file"
     ]
+
+
+@mark.parametrize(
+    "key, outlines",
+    [
+        param("height", [0, 8], id="height"),
+        param("e", [0, 4, 8], id="e"),
+        param("a", [0, 5, 8], id="a"),
+        param("shift", [5, 6, 7], id="shift"),
+        param("margin", list(range(9)), id="margin")
+    ]
+)
+def test_each_length_is_read_off_the_outlines_it_measures(
+    key      : str,
+    outlines : list[int],
+    title    : Title
+):
+    """
+    Asserts a length is read off the monogram, a letter beside it, the
+    letters after it, or the whole word, as what it measures reaches.
+    """
+    read = {reading.key: reading.outlines for reading in title.readings}
+
+    assert read[key] == outlines

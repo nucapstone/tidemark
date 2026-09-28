@@ -3,6 +3,7 @@
         "css"       : "JetBrains Mono Variable",
         "fallback"  : "mono",
         "family"    : "JetBrains Mono",
+        "listing"   : "https://fontsource.org/fonts/jetbrains-mono",
         "package"   : "@fontsource-variable/jetbrains-mono",
         "preloaded" : false,
         "sets"      : "Code, and a chart's tick values",
@@ -10,10 +11,13 @@
         "entries"   : ["wght.css"]
     },
 
+    "order": ["title", "text", "numerals"],
+
     "text": {
         "css"       : "Literata Variable",
         "fallback"  : "serif",
         "family"    : "Literata",
+        "listing"   : "https://fontsource.org/fonts/literata",
         "package"   : "@fontsource-variable/literata",
         "preloaded" : true,
         "sets"      : "Body text, and a chart's axis labels and legend",
@@ -25,6 +29,7 @@
         "css"       : "Young Serif",
         "fallback"  : "serif",
         "family"    : "Young Serif",
+        "listing"   : "https://fontsource.org/fonts/young-serif",
         "package"   : "@fontsource/young-serif",
         "preloaded" : true,
         "sets"      : "Display text, titles, and the wordmark",

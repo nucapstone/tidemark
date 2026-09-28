@@ -12,6 +12,11 @@ export type ColorName = PaletteName | RoleName
  */
 export type DeclaredName = keyof typeof source.ladders
 
+/**
+ * A mark the project sets, as the path of its file.
+ */
+export type EmblemPath = keyof typeof source.emblems
+
 export type PaletteName = keyof typeof source.colors
 
 export type RoleName = keyof typeof source.roles.pairs
@@ -21,9 +26,25 @@ export type RoleName = keyof typeof source.roles.pairs
  */
 export type Scheme = keyof Pair
 
+/**
+ * The side a mark's size measures.
+ */
+export type Side = 'height' | 'width'
+
 type StepName = keyof typeof source.steps
 
-type TranslucentName = keyof typeof source.roles.translucent
+/**
+ * A role laid over whatever sits beneath it, as the site names the custom
+ * property it declares for it.
+ */
+export type TranslucentName = keyof typeof source.roles.translucent
+
+/**
+ * One mark the project sets, with the sizes the identity page shows it at.
+ */
+interface Emblem {
+  size: Sizing
+}
 
 /**
  * One row of colors the identity page sets out together, under the caption the
@@ -40,6 +61,17 @@ interface Group {
  */
 interface Kinded extends Pair {
   kind : 'ground' | 'mark' | 'text'
+}
+
+/**
+ * What one role colors, as one sentence under the name of the role's custom
+ * property, beside the color a shown or a text step is filed under, which a
+ * named role leaves empty.
+ */
+interface Meaning {
+  color : DeclaredName | null
+  role  : RoleName | TranslucentName
+  says  : string
 }
 
 /**
@@ -70,6 +102,18 @@ interface Rung {
 }
 
 /**
+ * The sizes the identity page shows one mark at, in CSS pixels along the side
+ * that sizes it, from the least a reader can set it to up to the most, and the
+ * size it rests at, as `Sizing` in `tidemark.identity.schemas` declares them.
+ */
+interface Sizing {
+  least : number
+  most  : number
+  shown : number
+  side  : Side
+}
+
+/**
  * The mix toward black or white that produces one ramp step, beside the color
  * it produces.
  */
@@ -81,10 +125,24 @@ export interface Step {
 }
 
 /**
+ * Where each color stands on a rule running from black through its own color
+ * to white, as the percentage of the way from black, under the color.
+ */
+export const ALONG       = source.along as Record<PaletteName, number>
+/**
  * The least contrast WCAG asks of a mark and of text against the ground
  * beneath it.
  */
 export const CONTRASTS   = source.contrasts
+/**
+ * Each mark the project sets, under the path of its file, in the order the
+ * palette files them.
+ */
+export const EMBLEMS     = source.emblems as Record<EmblemPath, Emblem>
+/**
+ * The CSS that derives each ramp step from its color, under the step.
+ */
+export const EXPRESSIONS = source.expressions as Partial<Record<PaletteName, string>>
 /**
  * The rows the identity page sets the declared colors out in, in its order.
  */
@@ -98,6 +156,11 @@ export const INKS        = source.inks as Record<PaletteName, PaletteName>
  * lightest, under the color.
  */
 export const LADDERS     = source.ladders as Record<DeclaredName, readonly PaletteName[]>
+/**
+ * What each role colors, in the order the identity page lists the roles, the
+ * named roles first and each color's shown and text steps after them.
+ */
+export const MEANINGS    = source.meanings as readonly Meaning[]
 export const NAMES       = source.names as Record<PaletteName, string>
 export const PALETTE     = source.colors as Record<PaletteName, string>
 /**
@@ -110,12 +173,26 @@ const PROPERTIES         = source.properties as Record<string, string>
  * What each declared color is for, under the color.
  */
 export const PURPOSES    = source.purposes as Record<DeclaredName, string>
+/**
+ * How each color is made, a declared color as declared and a ramp step as its
+ * mix in words, under the color.
+ */
+export const RECIPES     = source.recipes as Record<PaletteName, string>
 export const ROLES       = source.roles.pairs as Record<RoleName, Kinded>
 /**
  * Each scheme a role holds a color for, the light one first as `light-dark()`
  * takes them.
  */
 export const SCHEMES     = source.schemes as readonly Scheme[]
+/**
+ * The value every role's custom property takes under each scheme alone,
+ * written against the properties it names, under the scheme.
+ */
+const SCOPED             = source.scoped as Record<Scheme, Record<string, string>>
+/**
+ * The hues a chart colors its series with, in the order a chart takes them.
+ */
+export const SERIES      = source.series as readonly DeclaredName[]
 /**
  * The hex each role holding one color per scheme takes under each scheme.
  */
@@ -144,6 +221,14 @@ export function paletteCss(properties: Readonly<Record<string, string>> = PROPER
 }
 
 /**
+ * Every role's custom property as `scheme` alone sets it, which a part of a
+ * page drawn under that scheme declares for itself, whichever scheme the site
+ * shows, since the root settles each role on the site's own.
+ */
+export const scopedTo = (scheme: Scheme): Record<string, string> =>
+  Object.fromEntries(Object.entries(SCOPED[scheme]).map(([name, value]) => [property(name), value]))
+
+/**
  * A palette color, or a role holding one color per scheme, as the hex it takes
  * under `scheme`.
  */
@@ -153,4 +238,4 @@ export const shadeOf = (name: ColorName, scheme: Scheme): string =>
 /**
  * A palette color or a role as the custom property the site declares for it.
  */
-export const swatch = (name: ColorName): string => `var(${property(name)})`
+export const swatch = (name: ColorName | TranslucentName): string => `var(${property(name)})`

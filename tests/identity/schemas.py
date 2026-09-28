@@ -11,10 +11,19 @@ from pytest   import mark, param, raises
 from re       import findall, search
 
 from tidemark.identity.schemas import (
-    Color, Emblem, Mix, Pair, Palette, Report, Role, Roles, Step, channels, contrast
+    Color, Emblem, Mark, Mix, Pair, Palette, Report, Role, Roles, Sizing, Step, channels, contrast
 )
 
 SHIPPED = Palette.shipped().model_dump(exclude_computed_fields=True)
+LOGO    = SHIPPED["emblems"]["docs/assets/logo.svg"]
+
+
+def resized(**size: object) -> dict[str, object]:
+    """
+    Writes an edit to the palette that leaves the logo its only emblem, with
+    `size` replacing the fields of its sizes it names.
+    """
+    return {"emblems": {"docs/assets/logo.svg": LOGO | {"size": LOGO["size"] | size}}}
 
 
 @mark.parametrize(
@@ -41,9 +50,24 @@ SHIPPED = Palette.shipped().model_dump(exclude_computed_fields=True)
             id = "label-hue-taking-a-hue-hex"
         ),
         param(
-            {"emblems": {"docs/assets/logo.svg": {"carries": "", "surface": "", "colors": ["slate"]}}},
+            {"emblems": {"docs/assets/logo.svg": LOGO | {"colors": ["slate"]}}},
             "no color is named slate",
             id = "emblem-of-an-unknown-color"
+        ),
+        param(
+            resized(shown=60),
+            "a mark shown at 60 px falls outside 14 to 56 px",
+            id = "emblem-shown-past-its-largest-size"
+        ),
+        param(
+            resized(side="depth"),
+            "'height' or 'width'",
+            id = "emblem-sized-along-no-side"
+        ),
+        param(
+            resized(least=0),
+            "greater than 0",
+            id = "emblem-shown-at-no-size"
         ),
         param(
             {"ramps": {"toronto": {"mid": {"chroma": 0, "hex": "#7c91c4", "share": 27, "toward": "white"}}}},
@@ -207,19 +231,20 @@ def test_a_role_is_written_under_the_scheme_it_is_named_with():
         palette.written(role)
 
 
-def test_code_inside_a_coverage_mark_takes_the_marks_ink():
+def test_a_role_taking_one_color_under_both_schemes_is_listed_once():
     """
-    Asserts every token inside a statement, function, or branch the site's
-    report marks takes the mark's own ink rather than its syntax color.
+    Asserts a role that takes the same color under each scheme lists under
+    that color once, as taken under both.
     """
-    rule = search(
-        r":is\(([^)]+)\) \* \{\s*color\s*: inherit !important;\s*\}",
-        Report.shipped().stylesheet
+    palette = Palette.model_validate(
+        SHIPPED | {
+            "roles":
+                SHIPPED["roles"] | {"cited": {"dark": "ground", "kind": "text", "light": "ground"}}
+        }
     )
 
-    assert rule and set(rule.group(1).split(", ")) == {
-        ".cbranch-no", ".cstat-no", ".fstat-no"
-    }
+    assert "cited · both" in palette.uses["ground"]
+    assert "cited · light" not in palette.uses["ground"]
 
 
 @mark.parametrize(
@@ -265,6 +290,21 @@ def test_each_step_writes_the_css_that_derives_it(expression: str, step: str):
     assert Palette.shipped().expressions[step] == expression
 
 
+def test_code_inside_a_coverage_mark_takes_the_marks_ink():
+    """
+    Asserts every token inside a statement, function, or branch the site's
+    report marks takes the mark's own ink rather than its syntax color.
+    """
+    rule = search(
+        r":is\(([^)]+)\) \* \{\s*color\s*: inherit !important;\s*\}",
+        Report.shipped().stylesheet
+    )
+
+    assert rule and set(rule.group(1).split(", ")) == {
+        ".cbranch-no", ".cstat-no", ".fstat-no"
+    }
+
+
 def test_each_description_sits_on_its_own_field():
     """
     Asserts each description names the field it documents, because the
@@ -274,7 +314,7 @@ def test_each_description_sits_on_its_own_field():
     """
     described = {
         record.__name__: {name: field.description for name, field in record.model_fields.items()}
-        for record in (Color, Emblem, Palette, Roles, Step)
+        for record in (Color, Emblem, Palette, Roles, Sizing, Step)
     }
 
     assert "color of the step" in described["Step"]["hex"]
@@ -287,6 +327,11 @@ def test_each_description_sits_on_its_own_field():
     assert "draws" in described["Emblem"]["carries"]
     assert "fills take" in described["Emblem"]["colors"]
     assert "appears" in described["Emblem"]["surface"]
+    assert "sizes it" in described["Emblem"]["size"]
+    assert "smallest" in described["Sizing"]["least"]
+    assert "largest" in described["Sizing"]["most"]
+    assert "rests at" in described["Sizing"]["shown"]
+    assert "side a size measures" in described["Sizing"]["side"]
     assert "state colors" in described["Palette"]["hues"]
     assert "only a label wears" in described["Palette"]["labels"]
     assert "path of its file" in described["Palette"]["emblems"]
@@ -307,6 +352,48 @@ def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
         "docs/assets/title.svg"   : {"#5069ad", "#8792ac"},
         "docs/public/favicon.svg" : {"#5069ad"}
     }
+
+
+def test_each_emblem_rests_at_a_size_it_can_be_set_to():
+    """
+    Asserts each emblem rests at a size between the least and the most a
+    reader can set it to, the title sized by its width and the two monograms
+    by their height.
+    """
+    sizes = {path: emblem.size for path, emblem in Palette.shipped().emblems.items()}
+
+    assert all(size.least <= size.shown <= size.most for size in sizes.values())
+    assert {path: size.side for path, size in sizes.items()} == {
+        "docs/assets/logo.svg"    : "height",
+        "docs/assets/title.svg"   : "width",
+        "docs/public/favicon.svg" : "height"
+    }
+
+
+def test_each_role_says_what_it_colors_in_the_order_the_page_lists_it():
+    """
+    Asserts the meanings run through the named roles in the order their
+    fields are declared, then each color's shown steps and its text steps,
+    each step saying what a page sets in it by its kind's phrase and its
+    color's name.
+    """
+    palette  = Palette.shipped()
+    roles    = palette.roles
+    meanings = {meaning.role: meaning.says for meaning in palette.meanings}
+
+    assert list(meanings) == [
+        *(name for name in Roles.model_fields if name not in ("shown", "text")),
+        *(f"{color}-shown" for color in roles.shown),
+        *(f"{color}-text" for color in roles.text)
+    ]
+    assert meanings["ink"] == "Body text."
+    assert meanings["celadon-shown"] == f"{Mark.sets} Celadon."
+    assert meanings["ube-text"] == "Words set in Ube."
+    assert [(meaning.role, meaning.color) for meaning in palette.meanings][-2:] == [
+        ("celadon-text", "celadon"),
+        ("ube-text", "ube")
+    ]
+    assert palette.meanings[0].color is None
 
 
 def test_every_color_is_reachable_by_one_name():
@@ -367,6 +454,59 @@ def test_the_coverage_stylesheet_declares_every_property_its_rules_read():
     )
 
 
+@mark.parametrize(
+    "color, recipe, along",
+    [
+        param("toronto", "As declared", 50, id="declared"),
+        param("toronto-deep", "22% toward black", 39, id="toward-black"),
+        param("toronto-haze", "27% toward white · 50% chroma", 63.5, id="halved-chroma")
+    ]
+)
+def test_each_color_says_how_it_is_made_and_where_it_stands(
+    along  : float,
+    color  : str,
+    recipe : str
+):
+    """
+    Asserts a declared color reads as declared and stands halfway between
+    black and white, and a ramp step names its mix and stands half its share
+    of the way from its color toward the end it mixes toward.
+    """
+    palette = Palette.shipped()
+
+    assert (palette.recipes[color], palette.along[color]) == (recipe, along)
+
+
+@mark.parametrize(
+    "scheme, name, value",
+    [
+        param("light", "link", "var(--tm-toronto)", id="pair-light"),
+        param("dark", "link", "var(--tm-toronto-mid)", id="pair-dark"),
+        param(
+            "dark",
+            "sheer",
+            "color-mix(in srgb, var(--tm-raised) 75%, transparent)",
+            id = "mix-of-a-role"
+        )
+    ]
+)
+def test_each_role_is_written_under_one_scheme_alone(
+    name   : str,
+    scheme : str,
+    value  : str
+):
+    """
+    Asserts every role is written as its custom property takes it under one
+    scheme alone, a mix naming a role reading that role's own property, so a
+    part of a page redeclaring every role under one scheme lays the mix over
+    the color it takes there.
+    """
+    scoped = Palette.shipped().scoped
+
+    assert scoped[scheme][name] == value
+    assert scoped[scheme].keys() == Palette.shipped().roles.every.keys()
+
+
 def test_the_dump_carries_each_name_mix_and_meaning_the_site_reads():
     """
     Asserts the dump the site reads carries every color's name, every step's
@@ -393,27 +533,14 @@ def test_the_dump_carries_each_name_mix_and_meaning_the_site_reads():
     ]
     assert dumped["shades"]["dark"]["link"] == dumped["colors"]["toronto-mid"]
     assert dumped["schemes"] == ["light", "dark"]
-    assert dumped["roles"]["meanings"].keys() == Roles.model_fields.keys()
-    assert dumped["roles"]["meanings"]["deep"] == (
-        "The color a link takes while the pointer rests on it, and the color "
-        "of a link on a tinted ground."
-    )
-
-
-def test_the_groups_set_the_colors_out_in_the_rows_the_page_shows():
-    """
-    Asserts the series hues lead in the order a chart takes them, the state
-    hues follow as the hues the series leaves out, then the hues a label
-    alone wears, and the neutrals close from the lightest to the darkest.
-    """
-    palette = Palette.shipped()
-
-    assert [(group.label, group.colors) for group in palette.groups] == [
-        ("Series hues", palette.series),
-        ("State hues", ["apricot", "eureka"]),
-        ("Label hues", ["darkest-forest", "heath", "titan-white"]),
-        ("Neutrals", ["ground", "muted", "grid", "dark"])
-    ]
+    assert {
+        "color" : None,
+        "role"  : "deep",
+        "says"  : (
+            "The color a link takes while the pointer rests on it, and the color "
+            "of a link on a tinted ground."
+        )
+    } in dumped["meanings"]
 
 
 @mark.parametrize(
@@ -461,8 +588,18 @@ def test_each_color_names_the_ink_that_reads_on_it(color: str, ink: str):
         ),
         param(
             "toronto",
-            ["link · light", "logo.svg", "title.svg", "favicon.svg", "series 1"],
+            ["link · light", "tint · light", "logo.svg", "title.svg", "favicon.svg", "series 1"],
             id = "marks"
+        ),
+        param(
+            "toronto-mid",
+            ["link · dark", "toronto-shown · dark", "tint · dark"],
+            id = "translucent-over-a-role"
+        ),
+        param(
+            "ground-lift",
+            ["raised · light", "sunken · light", "sheer · light"],
+            id = "surface-over-a-role"
         ),
         param("heath", [], id="none")
     ]
@@ -474,6 +611,22 @@ def test_each_color_lists_where_the_palette_sets_it(color: str, uses: list[str])
     series, and a color nothing sets lists none.
     """
     assert Palette.shipped().uses[color] == uses
+
+
+def test_the_groups_set_the_colors_out_in_the_rows_the_page_shows():
+    """
+    Asserts the series hues lead in the order a chart takes them, the state
+    hues follow as the hues the series leaves out, then the hues a label
+    alone wears, and the neutrals close from the lightest to the darkest.
+    """
+    palette = Palette.shipped()
+
+    assert [(group.label, group.colors) for group in palette.groups] == [
+        ("Series hues", palette.series),
+        ("State hues", ["apricot", "eureka"]),
+        ("Label hues", ["darkest-forest", "heath", "titan-white"]),
+        ("Neutrals", ["ground", "muted", "grid", "dark"])
+    ]
 
 
 def test_the_palette_leads_with_toronto():

@@ -71,6 +71,6 @@ export interface Source {
 
 export const FRONT_KEY = 'front'
 export const OPENINGS  = [
-  'two-ways', 'identity', 'coast', 'graph', 'sources', 'reading-order', 'inputs', 'team', 'cadence', 'anchors',
-  'palette'
+  'two-ways', 'identity', 'coast', 'graph', 'sources', 'reading-order', 'inputs', 'team',
+  'cadence', 'anchors', 'palette', 'ramps', 'roles', 'series', 'faces', 'emblems', 'title'
 ] as const

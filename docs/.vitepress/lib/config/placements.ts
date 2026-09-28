@@ -2,12 +2,14 @@ import type { Opening, Placement } from '../shared/content-schemas.ts'
 import { FRONT_PAGE }               from '../shared/constants.ts'
 import { sectionPage }              from '../shared/routes.ts'
 
-export const FIGURE = 'TidemarkFigure'
+export const FIGURE   = 'TidemarkFigure'
 /**
  * The widgets the identity page sets, each over the region `docs:render`
  * writes under its name, so a region's table and its widget share one name.
  */
-const IDENTITY     = ['palette'] as const satisfies readonly Opening[]
+export const IDENTITY = [
+  'palette', 'ramps', 'roles', 'series', 'faces', 'emblems', 'title'
+] as const satisfies readonly Opening[]
 /**
  * Which drawings sit inside which sections of which page, matched on the
  * heading's own words, or over which region, matched on the name its markers

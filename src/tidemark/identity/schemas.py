@@ -13,9 +13,11 @@ from collections.abc     import Callable, Collection
 from importlib.resources import read_text
 from more_itertools      import duplicates_everseen
 from pathlib             import PurePath
-from pydantic            import BaseModel, Field, SerializeAsAny, StringConstraints, computed_field, model_validator
+from pydantic            import (
+    BaseModel, Field, PositiveInt, SerializeAsAny, StringConstraints, computed_field, model_validator
+)
 from re     import findall
-from typing import Annotated, Literal, Self
+from typing import Annotated, ClassVar, Literal, Self
 
 # The six lowercase hex digits a color is written in, which a label's color takes bare
 DIGITS = "[0-9a-f]{6}"
@@ -89,6 +91,48 @@ class Color(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return self.name or token.replace("-", " ")
 
 
+class Sizing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The sizes the identity page shows one mark at, in CSS pixels along the
+    one side that sizes the mark, the other side following from the file's
+    own box.
+    """
+
+    least: PositiveInt
+    """
+    The smallest size a reader can set the mark to.
+    """
+
+    most: PositiveInt
+    """
+    The largest size a reader can set the mark to.
+    """
+
+    shown: PositiveInt
+    """
+    The size the mark rests at until a reader resizes it.
+    """
+
+    side: Literal["height", "width"]
+    """
+    The side a size measures, the height of a mark set in a line beside
+    words and the width of one standing alone across a page.
+    """
+
+    @model_validator(mode="after")
+    def shown_within_its_range(self) -> Self:
+        """
+        Raises where the size the mark rests at falls outside the sizes a
+        reader can set it to.
+        """
+        if not self.least <= self.shown <= self.most:
+            raise ValueError(
+                f"a mark shown at {self.shown} px falls outside "
+                f"{self.least} to {self.most} px"
+            )
+        return self
+
+
 class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     One of the marks the project sets, a file of outlined paths that depends
@@ -104,6 +148,12 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     The palette colors the emblem's fills take, each named as
     `Palette.colors` names it.
+    """
+
+    size: Sizing
+    """
+    The sizes the identity page shows the emblem at, along the side that
+    sizes it.
     """
 
     surface: str
@@ -186,6 +236,25 @@ class Step(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     space, so a larger share moves the color further toward black or white.
     """
 
+    @property
+    def along(self) -> float:
+        """
+        Places the step on a rule running from black through its color to
+        white, as the percentage of the way from black, half its share of
+        the way from the rule's middle toward the end it mixes toward.
+        """
+        return 50 + self.share / 2 * (1 if self.toward == "white" else -1)
+
+    @property
+    def recipe(self) -> str:
+        """
+        Writes the mix in words, the share of black or white it takes beside
+        the part of the mix's chroma the step keeps where it keeps less than
+        all of it, as in `27% toward white · 50% chroma`.
+        """
+        mix = f"{self.share}% toward {self.toward}"
+        return mix if self.chroma == 1 else f"{mix} · {self.chroma:.0%} chroma"
+
     def expression(self, base: str) -> str:
         """
         Writes the CSS that derives the step from `base`, a mix toward black
@@ -237,6 +306,28 @@ class Group(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     label: str
     """
     The caption the row takes.
+    """
+
+
+class Meaning(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    What one role colors, as one sentence under the role's name.
+    """
+
+    role: str
+    """
+    The role, under the name its custom property takes, as in `celadon-text`.
+    """
+
+    says: str
+    """
+    What the role colors, as one sentence on one line.
+    """
+
+    color: str | None = None
+    """
+    The color a shown or a text step is filed under, which a named role
+    leaves unset.
     """
 
 
@@ -331,6 +422,12 @@ class Mark(Pair):
     apart.
     """
 
+    sets: ClassVar[str] = "A pin, a trace, or another shape set in"
+    """
+    What a page sets in a color's shown step, which the step's meaning
+    closes on the color's name.
+    """
+
 
 class Text(Pair):
     """
@@ -342,6 +439,12 @@ class Text(Pair):
     """
     The kind of role, which the dump carries so the site tells the kinds
     apart.
+    """
+
+    sets: ClassVar[str] = "Words set in"
+    """
+    What a page sets in a color's text step, which the step's meaning closes
+    on the color's name.
     """
 
 
@@ -575,34 +678,38 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             )}
         )
 
-    @computed_field
     @property
-    def meanings(self) -> dict[str, str]:
+    def stepped(self) -> dict[str, tuple[str, Mark | Text]]:
         """
-        Gathers what each role colors, the description its field declares
-        written on one line, so the identity page and the site both read the
-        one sentence each role's declaration carries.
+        Gathers each color's shown and then its text step under the name
+        its custom property takes, the color's name joined by a hyphen to
+        `shown` or `text`, as in `celadon-shown`, beside the color each is
+        filed under.
         """
+        steps: dict[str, dict[str, Mark] | dict[str, Text]] = {
+            "shown" : self.shown,
+            "text"  : self.text
+        }
         return {
-            name: " ".join(field.description.split())
-            for name, field in type(self).model_fields.items()
+            Palette.token(color, kind): (color, pair)
+            for kind, pairs in steps.items()
+            for color, pair in pairs.items()
         }
 
     @computed_field
     @property
     def pairs(self) -> dict[str, SerializeAsAny[Pair]]:
         """
-        Gathers every role holding one color per scheme under the name its
-        custom property takes, a shown or a text step under its color's
-        name joined by a hyphen to `shown` or `text`, as in `celadon-shown`.
-        The dump carries it, so the site reads this one naming rather than
-        working the same rule out again in TypeScript.
+        Gathers every role holding one color per scheme under the name
+        its custom property takes, a shown or a text step under the name
+        `stepped` gives it. The dump carries it, so the site reads this one
+        naming rather than working the same rule out again in TypeScript.
         """
-        return (
-            {name: role for name, role in self.named.items() if isinstance(role, Pair)}
-            | {Palette.token(color, "shown"): pair for color, pair in self.shown.items()}
-            | {Palette.token(color, "text"): pair for color, pair in self.text.items()}
-        )
+        named = {name: role for name, role in self.named.items() if isinstance(
+            role,
+            Pair
+        )}
+        return named | {name: pair for name, (_, pair) in self.stepped.items()}
 
     @computed_field
     @property
@@ -711,6 +818,19 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     @computed_field
     @property
+    def along(self) -> dict[str, float]:
+        """
+        Places each color on a rule running from black through its own color
+        to white, as the percentage of the way from black, where a declared
+        color stands halfway and a ramp step stands half its share of the
+        way from its color toward the end it mixes toward.
+        """
+        return dict.fromkeys(self.declared, 50.0) | {
+            token: rung.step.along for token, rung in self.steps.items()
+        }
+
+    @computed_field
+    @property
     def colors(self) -> dict[str, str]:
         """
         Gathers every color under its name, a ramp step under the token
@@ -766,8 +886,11 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             ),
             Group(colors=list(self.labels), label="Label hues"),
             Group(
-                colors = sorted(self.neutrals, key=lambda name: -self.lightness(name)),
-                label  = "Neutrals"
+                colors = sorted(
+                    self.neutrals,
+                    key = lambda name: -self.luminance_of(name)
+                ),
+                label = "Neutrals"
             )
         ]
 
@@ -800,17 +923,47 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return {
             name: sorted(
                 [name, *(self.token(name, step) for step in self.ramps.get(name, {}))],
-                key = self.lightness
+                key = self.luminance_of
             )
             for name in self.declared
         }
 
-    def lightness(self, name: str) -> float:
+    def luminance_of(self, name: str) -> float:
         """
         Measures the relative luminance WCAG 2.2 defines for the color the
         palette files under `name`.
         """
         return luminance(channels(self.colors[name]))
+
+    @computed_field
+    @property
+    def meanings(self) -> list[Meaning]:
+        """
+        Says what each role colors, in the order the identity page lists the
+        roles, meaning each named role as its field's description writes it
+        on one line, then each color's shown and text steps as the phrase
+        their kind declares closed on the color's name, as in `Words set
+        in Celadon.` The dump carries it as a list, which keeps this order
+        where the file sorts a dictionary's keys.
+        """
+        described = Roles.model_fields
+        return [
+            *(
+                Meaning(
+                    role = name,
+                    says = " ".join(str(described[name].description).split())
+                )
+                for name in self.roles.named
+            ),
+            *(
+                Meaning(
+                    color = color,
+                    role  = name,
+                    says  = f"{pair.sets} {self.names[color]}."
+                )
+                for name, (color, pair) in self.roles.stepped.items()
+            )
+        ]
 
     @computed_field
     @property
@@ -886,6 +1039,17 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         self.require(known=self.hues.keys() | self.neutrals.keys(), names=self.ramps)
         return self
 
+    @computed_field
+    @property
+    def recipes(self) -> dict[str, str]:
+        """
+        Writes how each color is made, a declared color as declared and a
+        ramp step as its mix in the words `Step.recipe` writes.
+        """
+        return dict.fromkeys(self.declared, "As declared") | {
+            token: rung.step.recipe for token, rung in self.steps.items()
+        }
+
     @staticmethod
     def require(*, known: Collection[str], names: Collection[str], kind: str = "color"):
         """
@@ -921,6 +1085,25 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         list keeps this order for the site.
         """
         return list(SCHEMES)
+
+    @computed_field
+    @property
+    def scoped(self) -> dict[Scheme, dict[str, str]]:
+        """
+        Writes the value every role's custom property takes under each
+        scheme alone, against the properties of the colors and roles it
+        names, so a part of a page drawn under one scheme, whichever scheme
+        the site shows, declares each role for itself. The dump carries it,
+        so the site declares a role under one scheme rather than working a
+        mix out again in TypeScript.
+        """
+        return {
+            scheme: {
+                name: role.under(lambda color, _: f"var(--tm-{color})", scheme)
+                for name, role in self.roles.every.items()
+            }
+            for scheme in SCHEMES
+        }
 
     @model_validator(mode="after")
     def series_take_declared_hues(self) -> Self:
@@ -1034,6 +1217,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "docs/assets/logo.svg": Emblem(
                     carries = "The monogram alone",
                     colors  = ["toronto"],
+                    size    = Sizing(
+                        least = 14,
+                        most  = 56,
+                        shown = 22,
+                        side  = "height"
+                    ),
                     surface = "The navigation bar of every page, where it stands for "
                     "the site's name"
                 ),
@@ -1041,6 +1230,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "docs/assets/title.svg": Emblem(
                     carries = "The name, with the monogram standing in for its m",
                     colors  = ["toronto", "toronto-haze"],
+                    size    = Sizing(
+                        least = 120,
+                        most  = 460,
+                        shown = 320,
+                        side  = "width"
+                    ),
                     surface = "The front page and the README, and the benchmark disk "
                     "the team is stamped on, which sets it in the disk's own tones"
                 ),
@@ -1048,6 +1243,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "docs/public/favicon.svg": Emblem(
                     carries = "The monogram centered in a square",
                     colors  = ["toronto"],
+                    size    = Sizing(
+                        least = 12,
+                        most  = 64,
+                        shown = 16,
+                        side  = "height"
+                    ),
                     surface = "The browser tab"
                 )
             },
@@ -1190,17 +1391,43 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Lists where the palette sets each color, under the color's name,
         meaning each role that takes it under a scheme, or under both where
         the role takes it under each, each translucent role that lays it,
-        each mark whose fills take it, and each place in the series, where a
-        color nothing sets takes an empty list.
+        through the role it lays where it lays one, each mark whose fills
+        take it, and each place in the series, where a color nothing sets
+        takes an empty list.
         """
         roles = self.roles
-        held  = [
+
+        def taken(*, dark: str, light: str, role: str) -> list[tuple[str, str]]:
+            """
+            Pairs each color `role` takes with where it takes it, under both
+            schemes where the two are one color.
+            """
+            if light == dark:
+                return [(light, f"{role} · both")]
+            return [(light, f"{role} · light"), (dark, f"{role} · dark")]
+
+        def laid(name: str, scheme: Scheme) -> str:
+            """
+            Names the color a translucent role lays under `scheme`, the
+            color of the role it lays where it lays one.
+            """
+            return name if name in self.colors else getattr(roles.pairs[name], scheme)
+
+        held = [
             *(
-                (getattr(pair, scheme), f"{role} · {'both' if pair.light == pair.dark else scheme}")
+                use
                 for role, pair in roles.pairs.items()
-                for scheme in (SCHEMES[:1] if pair.light == pair.dark else SCHEMES)
+                for use in taken(dark=pair.dark, light=pair.light, role=role)
             ),
-            *((mix.color, f"{role} · both") for role, mix in roles.translucent.items()),
+            *(
+                use
+                for role, mix in roles.translucent.items()
+                for use in taken(
+                    dark  = laid(mix.color, "dark"),
+                    light = laid(mix.color, "light"),
+                    role  = role
+                )
+            ),
             *(
                 (color, PurePath(path).name)
                 for path, emblem in self.emblems.items()

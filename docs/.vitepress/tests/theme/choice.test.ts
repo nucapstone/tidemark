@@ -53,6 +53,16 @@ describe('a choice among several', () => {
     expect(HUES.map(hue => choice.option(hue).tabindex)).toStrictEqual([0, -1, -1])
   })
 
+})
+
+describe('what a choice tells a reader and takes from one', () => {
+  test('states each option’s place in the group, so a screen reader counts it among its own', () => {
+    const { group } = chosen()
+    expect(group.findAll('[role=radio]').map(option =>
+      [option.attributes('aria-posinset'), option.attributes('aria-setsize')]))
+      .toStrictEqual([['1', '3'], ['2', '3'], ['3', '3']])
+  })
+
   test('takes the option a reader clicks', async () => {
     const { group, picked } = chosen()
     await group.findAll('[role=radio]')[0]!.trigger('click')

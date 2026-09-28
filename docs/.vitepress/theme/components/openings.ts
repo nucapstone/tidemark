@@ -25,21 +25,57 @@ export interface Placed {
  */
 const AnalysisGraph = defineAsyncComponent(async () => (await import('./analysis-graph.ts')).AnalysisGraph)
 /**
- * The palette's widget, loaded only on the identity page, since its color math
- * carries culori.
+ * The marks' widget, loaded only on the identity page, since it carries each
+ * mark's file inline.
+ */
+const Emblems = defineAsyncComponent(async () => (await import('./emblems.ts')).Emblems)
+/**
+ * The faces' widget, loaded only on the identity page, as every widget of that
+ * page is.
+ */
+const Faces   = defineAsyncComponent(async () => (await import('./faces.ts')).Faces)
+/**
+ * The palette's widget, loaded only on the identity page, as every widget of
+ * that page is.
  */
 const Palette = defineAsyncComponent(async () => (await import('./palette.ts')).Palette)
+/**
+ * The ramps' widget, loaded only on the identity page, since its curve reads
+ * each step's lightness and contrast through culori.
+ */
+const Ramps   = defineAsyncComponent(async () => (await import('./ramps.ts')).Ramps)
+/**
+ * The roles' widget, loaded only on the identity page, since the contrast its
+ * cards give each role is measured through culori.
+ */
+const Roles   = defineAsyncComponent(async () => (await import('./roles.ts')).Roles)
+/**
+ * The series' widget, loaded only on the identity page, as each widget of
+ * that page is.
+ */
+const Series  = defineAsyncComponent(async () => (await import('./series.ts')).Series)
+/**
+ * The widget on how the title is built, loaded only on the identity page, as
+ * each widget of that page is.
+ */
+const Title   = defineAsyncComponent(async () => (await import('./title.ts')).Title)
 const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   anchors         : anchors,
   cadence         : ways.cadence,
   coast           : () => h(CoastMap),
+  emblems         : ({ words }) => h(Emblems, null, { default: words }),
+  faces           : ({ words }) => h(Faces, null, { default: words }),
   graph           : () => h(AnalysisGraph),
   identity        : ways.identity,
   inputs          : ({ words }) => inputs(words),
   palette         : () => h(Palette),
+  ramps           : ({ words }) => h(Ramps, null, { default: words }),
   'reading-order' : () => h(ReadingOrder),
+  roles           : ({ words }) => h(Roles, null, { default: words }),
+  series          : () => h(Series),
   sources         : ({ at }) => sources(at),
   team            : ({ words }) => h(Team, null, { default: words }),
+  title           : () => h(Title),
   'two-ways'      : ways.twoWays
 }
 

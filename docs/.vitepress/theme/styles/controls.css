@@ -126,3 +126,100 @@
   opacity    : 1;
   transition : opacity var(--tm-time-enter) var(--tm-glide) var(--tm-time-lag);
 }
+
+/* The table a widget stands over, folded shut beneath it, so a reader without scripts, or one who
+   wants the grid read out, still reaches every value it holds. */
+.tm-values {
+  > summary {
+    width  : fit-content;
+    color  : var(--vp-c-text-2);
+    cursor : pointer;
+  }
+
+  &[open] > summary { margin-bottom: 8px; }
+}
+
+/* A button a widget steps or replays through, set in capitals on a raised pill ringed by a
+   hairline, whose words take the link's color and turn to the link's pointer color. */
+.tm-button {
+  border                     : var(--tm-hairline);
+  border-radius              : 999px;
+  padding                    : 6px 12px;
+  background                 : var(--tm-raised);
+  color                      : var(--tm-link);
+  font                       : 0.66rem/1.4 var(--vp-font-family-mono);
+  letter-spacing             : 0.1em;
+  text-transform             : uppercase;
+  cursor                     : pointer;
+  transition-duration        : var(--tm-time-hover);
+  transition-property        : background-color, border-color, color, translate;
+  transition-timing-function : var(--tm-glide);
+
+  &:hover {
+    border-color : var(--tm-link);
+    background   : var(--tm-elevated);
+    color        : var(--tm-deep);
+  }
+
+  &:active { translate: 0 1px; }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-link);
+    outline-offset : 2px;
+  }
+
+  /* A compact button stands in a row of words, such as a card's facts, at the height of its words. */
+  &.tm-button-compact {
+    padding     : 3px 7px;
+    line-height : 14px;
+  }
+}
+
+/* A pager, which names the item a widget shows and its place in the run beside Back and Next, over
+   a dot for every item that takes a reader straight to it. */
+.tm-pager {
+  display : grid;
+  gap     : 8px;
+}
+
+.tm-pager-head {
+  display         : flex;
+  flex-wrap       : wrap;
+  align-items     : center;
+  justify-content : space-between;
+  gap             : 6px 10px;
+}
+
+.tm-pager-turns,
+.tm-pager-dots {
+  display : flex;
+  gap     : 6px;
+}
+
+.tm-pager-dot {
+  width                      : 10px;
+  height                     : 10px;
+  border                     : 1.5px solid var(--tm-quiet);
+  border-radius              : 50%;
+  padding                    : 0;
+  background                 : transparent;
+  cursor                     : pointer;
+  transition-duration        : var(--tm-time-hover);
+  transition-property        : background-color, border-color, scale;
+  transition-timing-function : var(--tm-glide);
+
+  &:hover {
+    border-color : var(--tm-link);
+    scale        : 1.25;
+  }
+
+  &[aria-checked='true'] {
+    border-color : var(--tm-link);
+    background   : var(--tm-link);
+  }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-link);
+    outline-offset : 2px;
+  }
+}

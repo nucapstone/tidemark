@@ -72,8 +72,8 @@ function shadesOf(name: palette.DeclaredName, shades: Choice<palette.PaletteName
 /**
  * The palette set out in its rows, one band per color, where a reader picks a
  * color and the row holding it opens to show the color's name, its hex, and
- * its shades, which the reader then picks among. The colors and the picked
- * color's shades are each one radio group, so the keys walk every color
+ * its shades, which the reader then picks among. The colors, a group named
+ * `label`, and the picked color's shades are each one radio group, so the keys walk every color
  * across the rows and every shade of the one picked. A new color is written
  * back as `update:color`, which takes the shade back to the color itself, and
  * a shade as `update:step`, so a widget binds both with `v-model`.
@@ -81,7 +81,11 @@ function shadesOf(name: palette.DeclaredName, shades: Choice<palette.PaletteName
 export const Picker = defineComponent({
   emits : ['update:color', 'update:step'],
   name  : 'Picker',
-  props : { color: { required: true, type: String }, step: { required: true, type: String } },
+  props : {
+    color : { required: true, type: String },
+    label : { default: 'Palette', type: String },
+    step  : { required: true, type: String }
+  },
 
   setup(props, { emit }) {
     const id    = useId()
@@ -103,7 +107,7 @@ export const Picker = defineComponent({
     }
 
     return () => h('div', mergeProps(picking.colors.group, {
-      'aria-label' : 'Palette',
+      'aria-label' : props.label,
       class        : 'tm-picker',
       style        : { '--tm-picker-rows': palette.GROUPS.length }
     }), palette.GROUPS.map((group, row) =>

@@ -95,14 +95,6 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     """
 
     @property
-    def listing(self) -> str:
-        """
-        Links the page Fontsource keeps for the face, named after its
-        package without the package's scope.
-        """
-        return f"https://fontsource.org/fonts/{self.package.rpartition('/')[2]}"
-
-    @property
     def variable(self) -> bool:
         """
         Tells whether the package serves the face as a variable font, as
@@ -119,6 +111,16 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         `Literata Variable`.
         """
         return f"{self.family} Variable" if self.variable else self.family
+
+    @computed_field
+    @property
+    def listing(self) -> str:
+        """
+        Links the page Fontsource keeps for the face, named after its
+        package without the package's scope. The dump carries it, so the
+        site links the page without naming it again.
+        """
+        return f"https://fontsource.org/fonts/{self.package.rpartition('/')[2]}"
 
 
 class Faces(BaseModel, extra="forbid", frozen=True):
@@ -159,6 +161,13 @@ class Faces(BaseModel, extra="forbid", frozen=True):
         specimen  = "https://fonts.google.com/specimen/Young+Serif"
     )
 
+    @property
+    def ordered(self) -> list[Face]:
+        """
+        Gathers each face in `order`.
+        """
+        return [getattr(self, kind) for kind in self.order]
+
     @staticmethod
     def fonts() -> list[Path]:
         """
@@ -169,6 +178,16 @@ class Faces(BaseModel, extra="forbid", frozen=True):
             The file of each face, sorted by path.
         """
         return sorted((files("tidemark.figures") / "fonts").glob("*/*.ttf"))
+
+    @computed_field
+    @property
+    def order(self) -> list[Literal["numerals", "text", "title"]]:
+        """
+        Lists each kind of face in the order a page sets the faces out,
+        from the titles down to the numerals. The dump carries it as a list,
+        which keeps this order where the file sorts a dictionary's keys.
+        """
+        return ["title", "text", "numerals"]
 
     @staticmethod
     @cache

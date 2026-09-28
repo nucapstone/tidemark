@@ -36,9 +36,17 @@ describe('the palette picker', () => {
       .toStrictEqual(COLORS.map(name => palette.NAMES[name]))
   })
 
+  test('describes each color by the caption of its row, and names the group as the widget asks', () => {
+    const { picker } = picking()
+    const first      = picker.find('.tm-picker-color')
+    expect(picker.find(`#${first.attributes('aria-describedby')!}`).text()).toBe(palette.GROUPS[0]!.label)
+    expect(picker.find('[role=radiogroup]').attributes('aria-label')).toBe('Palette')
+  })
+
   test('opens the row holding the picked color and widens its band, leaving the rest inert', () => {
     const { picker } = picking('eureka')
-    expect(picker.findAll('.tm-picker-open .tm-picker-label').map(label => label.text())).toStrictEqual(['State hues'])
+    expect(picker.findAll('.tm-picker-open .tm-picker-label').map(label => label.text()))
+      .toStrictEqual(['State hues'])
     expect(picker.find('.tm-picker-picked .tm-picker-color').attributes('aria-label')).toBe('Eureka')
     expect(picker.findAll('.tm-picker-words:not([inert])')).toHaveLength(1)
   })
@@ -54,7 +62,10 @@ describe('the palette picker', () => {
     expect([color.value, step.value]).toStrictEqual([to, to])
   })
 
-  test('offers the picked color’s shades from the darkest to the lightest, and takes the one clicked', async () => {
+})
+
+describe('the shades the palette picker offers', () => {
+  test('offers the picked color’s shades from darkest to lightest, and takes the one clicked', async () => {
     const { picker, step } = picking('toronto')
     const shades           = picker.findAll('.tm-picker-picked .tm-picker-shade')
     expect(shades.map(shade => shade.attributes('aria-label')))

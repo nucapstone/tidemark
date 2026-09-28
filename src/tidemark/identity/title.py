@@ -114,13 +114,25 @@ class Glyph(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True
 class Reading(BaseModel, extra="forbid", frozen=True):
     """
     One length the title is built from, named, beside its value in the
-    file's units and a sentence saying what it measures.
+    file's units, a sentence saying what it measures, the two places in
+    the file it runs between, across the file for a width and down it for a
+    height, and the outlines it is read off, by their place in the file.
     """
 
-    key   : str
-    label : str
-    says  : str
-    value : str
+    ends     : tuple[float, float]
+    key      : str
+    label    : str
+    outlines : list[int]
+    says     : str
+    value    : str
+
+    @computed_field
+    @property
+    def length(self) -> float:
+        """
+        Measures how far apart the length's ends stand, in the file's units.
+        """
+        return self.ends[1] - self.ends[0]
 
 
 class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -150,6 +162,12 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     The box the monogram fills, both of its halves together.
     """
 
+    nearest: tuple[int, int]
+    """
+    Where the letters nearest the monogram stand among the file's outlines,
+    the e before it and the a after it.
+    """
+
     parts: list[Literal["after", "before", "monogram"]]
     """
     Which part of the title each outline of the file draws, in the order the
@@ -171,6 +189,13 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
     The width and height of the file's own box.
     """
+
+    def drawing(self, part: Literal["after", "before", "monogram"]) -> list[int]:
+        """
+        Finds where each outline drawing `part` of the title stands among
+        the file's outlines.
+        """
+        return [at for at, drawn in enumerate(self.parts) if drawn == part]
 
     @classmethod
     def measured(
@@ -215,13 +240,21 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             "monogram" if glyph.mark else "after" if extent.x0 > middle else "before"
             for glyph, extent in zip(glyphs, extents, strict=True)
         ]
-        placed      = list(zip(parts, extents, strict=True))
+        e = max(
+            (at for at, part in enumerate(parts) if part == "before"),
+            key = lambda at: extents[at].x1
+        )
+        a = min(
+            (at for at, part in enumerate(parts) if part == "after"),
+            key = lambda at: extents[at].x0
+        )
         width, tall = map(float, root.get("viewBox").split()[2:])
         return cls(
-            after    = min(extent.x0 for part, extent in placed if part == "after"),
-            before   = max(extent.x1 for part, extent in placed if part == "before"),
+            after    = extents[a].x0,
+            before   = extents[e].x1,
             ink      = Box.around([glyph.outline for glyph in glyphs]),
             monogram = box,
+            nearest  = (e, a),
             parts    = parts,
             shift    = max(g.moved for g in letters) - min(g.moved for g in letters),
             stems    = (box.x0 + hits[0] * step, box.x0 + (hits[-1] + 1) * step),
@@ -234,72 +267,86 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         Names each length the title is built from beside its value, one
         decimal place in the file's units, in the order a reader meets them
-        from the monogram out to the file's own box.
+        from the monogram out to the file's own box. Each length's value is
+        the distance between its ends, except the file's, which states both
+        sides of the file's own box.
         """
         start, end = self.stems
+        monogram   = self.drawing("monogram")
+        whole      = list(range(len(self.parts)))
         lengths    = [
             (
-                "height",
-                "Monogram height",
-                self.monogram.height,
+                "height", "Monogram height",
+                (self.monogram.y0, self.monogram.y1),
+                monogram,
                 "The monogram is drawn in Toronto and scaled to the height of the "
                 "face's own m, while the other letters take Toronto Haze."
             ),
             (
-                "span", "Stem span",
-                end - start,
+                "span",
+                "Stem span",
+                self.stems,
+                monogram,
                 "The monogram's stems stand across every column whose ink covers at "
                 "least half its height."
             ),
             (
                 "e", "Past the e",
-                start - self.before,
+                (self.before, start),
+                sorted([*monogram, self.nearest[0]]),
                 "The monogram's stems start where the face sets its own m's, this "
                 "far past the e."
             ),
             (
                 "a", "Before the a",
-                self.after - end,
+                (end, self.after),
+                sorted([*monogram, self.nearest[1]]),
                 "The letters after the monogram sit this far past its last stem, "
                 "as the a sits past the face's own m."
             ),
             (
                 "wedge", "Entry wedge",
-                start - self.monogram.x0,
+                (self.monogram.x0, start),
+                monogram,
                 "The monogram's entry wedge and its left tail reach this far left "
                 "of its stems, beneath the e."
             ),
             (
-                "shift",
-                "Letters move left",
-                self.shift,
+                "shift", "Letters move left",
+                (self.after, self.after + self.shift),
+                self.drawing("after"),
                 "The letters after the monogram move this far left, the width the "
                 "face's m spans beyond the monogram's stems."
             ),
             (
                 "face", "Face's m span",
-                end - start + self.shift,
+                (start, end + self.shift),
+                monogram,
                 "The face's own m spans its stems and the distance the letters "
                 "after it move left together."
             ),
             (
                 "margin", "Margin",
-                min(self.ink.x0, self.ink.y0),
-                "The word sits this far inside the file's left and top edges."
+                (0.0, min(self.ink.x0, self.ink.y0)),
+                whole, "The word sits this far inside the file's left and top edges."
             )
         ]
         return [
             Reading(
-                key   = key,
-                label = label,
-                says  = says,
-                value = f"{value:.1f}"
+                ends     = ends,
+                key      = key,
+                label    = label,
+                outlines = outlines,
+                says     = says,
+                value    = f"{ends[1] - ends[0]:.1f}"
             )
-            for key, label, value, says in lengths
+            for key, label, ends, outlines, says in lengths
         ] + [
             Reading(
-                key   = "file",
-                label = "The file",
+                ends     = (0.0, self.view[0]),
+                key      = "file",
+                label    = "The file",
+                outlines = whole,
                 says  = "The file's own box holds the word and the margin around it.",
                 value = f"{self.view[0]:.0f} × {self.view[1]:.0f}"
             )

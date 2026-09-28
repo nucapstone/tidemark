@@ -16,7 +16,7 @@ const FIGURE = new Intl.NumberFormat('en-US', {
 /**
  * The widest contrast WCAG measures, black against white.
  */
-const WIDEST = 21
+export const WIDEST = 21
 
 /**
  * Where `ratio` falls along a meter's track, as a percentage of it, on a
@@ -37,7 +37,7 @@ function reaches(ratio: number): 'mark' | 'none' | 'text' {
 /**
  * A ratio as a meter writes it, as in `4.49:1`.
  */
-const written = (ratio: number): string => `${FIGURE.format(ratio)}:1`
+export const written = (ratio: number): string => `${FIGURE.format(ratio)}:1`
 
 /**
  * The contrast one color keeps against a ground, as a filled track marked at

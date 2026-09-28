@@ -190,6 +190,23 @@ def test_no_default_the_theme_leaves_draws_in_black():
     ] == []
 
 
+def test_the_faces_run_from_the_titles_down_to_the_numerals():
+    """
+    Asserts the faces run in `order` from the title face down to the
+    numerals, naming every kind of face once, and the dump carries that
+    order beside the page Fontsource keeps for each face.
+    """
+    faces  = Faces()
+    dumped = faces.model_dump(mode="json")
+
+    assert [face.family for face in faces.ordered] == [
+        "Young Serif", "Literata", "JetBrains Mono"
+    ]
+    assert sorted(faces.order) == sorted(Faces.model_fields)
+    assert dumped["order"] == faces.order
+    assert dumped["text"]["listing"] == "https://fontsource.org/fonts/literata"
+
+
 def test_the_theme_reads_each_color_from_the_palette_it_is_given():
     """
     Asserts a palette whose dark ground differs moves the chart's ground
@@ -216,6 +233,21 @@ def test_the_theme_reads_its_widths_and_faces_from_the_records_it_is_given():
     assert (params["lines.linewidth"], params["font.family"]) == (3, ["Young Serif"])
 
 
+@mark.parametrize(
+    "kind, css",
+    [
+        param("text", "Literata Variable", id="variable"),
+        param("title", "Young Serif", id="static")
+    ]
+)
+def test_each_face_takes_the_family_its_package_serves(css: str, kind: str):
+    """
+    Asserts a face its package serves as a variable font takes the family
+    Fontsource names with `Variable` after it, and a static face its own.
+    """
+    assert getattr(Faces(), kind).css == css
+
+
 def test_the_theme_registers_each_face_the_package_ships():
     """
     Asserts building the theme adds each face under `fonts/` to matplotlib's
@@ -235,18 +267,3 @@ def test_the_theme_registers_each_face_the_package_ships():
         path
     ) for path in shipped} <= {entry.fname for entry in fontManager.ttflist}
     assert found == names == ["JetBrains Mono", "Literata", "Young Serif"]
-
-
-@mark.parametrize(
-    "kind, css",
-    [
-        param("text", "Literata Variable", id="variable"),
-        param("title", "Young Serif", id="static")
-    ]
-)
-def test_each_face_takes_the_family_its_package_serves(css: str, kind: str):
-    """
-    Asserts a face its package serves as a variable font takes the family
-    Fontsource names with `Variable` after it, and a static face its own.
-    """
-    assert getattr(Faces(), kind).css == css

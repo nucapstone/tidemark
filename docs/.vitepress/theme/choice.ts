@@ -49,12 +49,14 @@ export class Choice<T> {
     const all    = toValue(this.#options)
     const tabbed = all.includes(this.#chosen.value) ? this.#chosen.value : all[0]
     return {
-      'aria-checked' : value === this.#chosen.value,
-      onClick        : () => { this.#chosen.value = value },
-      onKeydown      : (event: KeyboardEvent) => { this.#moved(event, value) },
-      role           : 'radio',
-      tabindex       : value === tabbed ? 0 : -1,
-      ref            : (element: unknown) => {
+      'aria-checked'  : value === this.#chosen.value,
+      'aria-posinset' : all.indexOf(value) + 1,
+      'aria-setsize'  : all.length,
+      onClick         : () => { this.#chosen.value = value },
+      onKeydown       : (event: KeyboardEvent) => { this.#moved(event, value) },
+      role            : 'radio',
+      tabindex        : value === tabbed ? 0 : -1,
+      ref             : (element: unknown) => {
         if (element instanceof HTMLElement) this.#elements.set(value, element)
         else this.#elements.delete(value)
       }
