@@ -33,7 +33,7 @@ export const SECTIONS = [
     asks  : 'How the comparison is computed, and why each part of it is built the way it is',
     label : 'Methods',
     slug  : 'methods',
-    today : 'The Analysis Graph covers how a step is declared, cached, set, recorded, and checked, and '
+    today : 'The Analysis Graph covers how a step is declared, set, recorded, and checked, and '
           + 'The Pass Schedule finds the satellite passes covering each gauge.'
   },
   {

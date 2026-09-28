@@ -5,10 +5,10 @@ identity tables sit on, and the documents written from the package's own
 records.
 """
 
-from json       import loads as from_json
-from pathlib    import Path
-from pytest     import Config
-from subprocess import check_output
+from pathlib       import Path
+from pydantic_core import from_json
+from pytest        import Config
+from subprocess    import check_output
 
 from tidemark.citations.schemas import Bibliography
 from tidemark.docs.inventory    import Outputs

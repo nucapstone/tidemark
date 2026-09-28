@@ -7,8 +7,7 @@ A run's record holds the settings every step read and the revision of the
 code that computed them. Hamilton's tracker records its own hash of every
 step's source beside it, which its viewer numbers as the graph's version,
 and the revision names what that hash leaves out, meaning the code the steps
-call and the libraries they run on. The request behind each fetched file is
-recorded by the `manifest.json` in its directory rather than by the run.
+call and the libraries they run on.
 """
 
 from functools        import partial

@@ -12,7 +12,7 @@ line for each deleted entry and then the total number of bytes freed.
 
 from dataclasses import dataclass, fields
 from itertools   import groupby
-from json        import loads as from_json
+from json        import loads
 from operator    import attrgetter
 from subprocess  import CompletedProcess, run
 from typing      import Self
@@ -127,7 +127,7 @@ class Caches:
         if listing.returncode:
             raise SystemExit(f"::error::gh cache list failed, {listing.stderr.strip()}")
 
-        return cls([Entry(**row) for row in from_json(listing.stdout)])
+        return cls([Entry(**row) for row in loads(listing.stdout)])
 
     def prune(self):
         """

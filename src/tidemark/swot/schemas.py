@@ -16,7 +16,7 @@ from h5netcdf           import File
 from numpy              import array, cos, degrees, ndarray, radians, zeros
 from operator           import attrgetter
 from pathlib            import Path
-from polars             import DataFrame, Expr, Series, String, col, concat
+from polars             import DataFrame, Expr, Int64, Series, String, col, concat
 from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
 from shutil             import rmtree
 from typing             import ClassVar, Self
@@ -653,7 +653,9 @@ class Subset(Request):
     ) -> DataFrame:
         """
         Reads every part the directory holds through `read`, reading the
-        parts on `cores` at once, into one table checked against `schema`.
+        parts on `cores` at once, and joins them into one table checked
+        against `schema`, widening a type a part holds narrower than
+        `schema` declares, such as a 16-bit cycle number.
 
         Returns:
             The table, holding no row where the directory holds no part.
@@ -676,20 +678,32 @@ class Subset(Request):
         return part.move(self.directory / granule.name)
 
     @classmethod
-    def over(cls, catalog: Catalog, config: PipelineConfig) -> Self:
+    def over(
+        cls,
+        catalog : Catalog | None        = None,
+        config  : PipelineConfig | None = None
+    ) -> Self:
         """
         Builds the manifest of a fetch of the collection and the file
         `config` names, keeping each pass within the reach `config` names of
         every gauge `catalog` holds.
 
+        Args:
+            catalog : The gauges, or nothing to take the catalog the package
+                      ships.
+            config  : The settings, or nothing to take the default each
+                      setting declares.
+
         Returns:
             The manifest.
         """
+        settings = config or PipelineConfig()
+
         return cls(
-            reach      = Reach.around(catalog, config.reach_m),
-            short_name = config.collection_short_name,
-            variant    = config.collection_variant,
-            version    = config.collection_version
+            reach      = Reach.around(catalog or Catalog.shipped(), settings.reach_m),
+            short_name = settings.collection_short_name,
+            variant    = settings.collection_variant,
+            version    = settings.collection_version
         )
 
     def prepare(self):
@@ -724,9 +738,12 @@ class Subset(Request):
 
         The part is read through `h5netcdf` and decoded through
         `xarray.decode_cf`, taking only the variables the table holds.
-        Samples beyond reach, positions the product filled with nothing, and
-        lines carrying no instant are left out, and longitude is read from 0
-        to 360 degrees as -180 to 180.
+        Samples beyond reach, positions the product filled with nothing,
+        and lines carrying no instant are left out, and longitude is read
+        from 0 to 360 degrees as -180 to 180. Each quality mask is read back
+        as an integer, because decoding turns a mask whose fill value the
+        product declares into floating point, so a mask the product filled
+        stays empty.
 
         Args:
             path: A part `cut` wrote.
@@ -760,6 +777,7 @@ class Subset(Request):
                 Quality.banded(flag).alias(band)
                 for band, flag in SampleSchema.bands().items()
             ),
+            *(col(flag).cast(Int64) for flag in SampleSchema.bands().values()),
             *(
                 col(name).replace_strict(
                     attrs["flag_values"],
@@ -850,7 +868,7 @@ class Subset(Request):
         return samples
 
 
-class Tally(BaseModel, frozen=True, use_attribute_docstrings=True):
+class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     What one fetch did, counted pass by pass, which `tidemark fetch swot`
     prints as its last line.

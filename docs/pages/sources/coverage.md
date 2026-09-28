@@ -47,16 +47,16 @@ Which key a NOAA station takes follows from whether NOAA still operates it.
 
 ## Reading the Sensor Type
 
-The sensing technology matters because an ultrasonic sensor's reading depends on the air between the sensor and the water while a radar sensor's does not. The Hohonu dashboard is the only public source that names it, which we confirmed by reading every attribute the ERDDAP publishes for a gauge of each maker, so the catalog keeps each gauge's dashboard station beside the technology that page reported, taking the first sensor a page lists where it lists more than one. The dashboard also places the Boothbay Harbor gauge **244 meters** north and 72 meters west of where the ERDDAP does, which a rebuild reports as a notice.
+The sensing technology matters because an ultrasonic sensor's reading depends on the air between the sensor and the water while a radar sensor's does not. The Hohonu dashboard is the only public source that names it so the catalog keeps each gauge's dashboard station beside the technology that page reported, taking the first sensor a page lists where it lists more than one. The dashboard also places the Boothbay Harbor gauge **244 meters** north and 72 meters west of where the ERDDAP does, which a rebuild reports as a notice.
 
 Some gauges carry no sensor type at all.
 
 - A Greenstream gauge appears under no Hohonu station, so the rebuild reports a notice and the column stays empty.
 - The GMRI Pier gauge in Portland has a dashboard station whose page lists no sensor, which also raises a notice.
-- An anchor has no dashboard station either, so the USGS gauges report the same notice the Greenstream gauges do. The NOAA stations reach the table from CO-OPS rather than from the ERDDAP, so the rebuild never looks up a dashboard station for them. Neither empty column is a gap worth closing, because the sensing technology is a question about the network being placed rather than about the gauges placing it.
+- An anchor has no dashboard station either, so the USGS gauges report the same notice the Greenstream gauges do. The NOAA stations reach the table from CO-OPS rather than from the ERDDAP, so the rebuild never looks up a dashboard station for them.
 
 ## The Surveyed Elevation
 
 The one thing no service publishes is the elevation of the sensor itself, which is the number this project exists to estimate without a survey. The stakeholder has it from Global Navigation Satellite System surveys that tie each surveyed sensor to NAVD 88, following the protocol [SECOORA](https://secoora.org/) sets for the network, which is designed to hold the total vertical uncertainty under **five centimeters**. That figure is the protocol's design goal rather than a measured result, as [The Unsurveyed Gauge](../background/network.md#distance-and-survey) records.
 
-The survey columns sit empty rather than absent for every gauge whose survey the table does not carry, and a rebuild reports a notice when one of them goes missing from the table altogether, since writing the stakeholder's survey values back as empty would be worse than stopping with an error.
+The survey columns sit empty rather than absent for every gauge whose survey the table does not carry, and a rebuild reports a notice when one of them goes missing from the table altogether.

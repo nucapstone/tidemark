@@ -179,6 +179,12 @@ A sentence states what holds now, so it never pins itself to the day a choice wa
 
 ---
 
+## What the Code Does
+
+A docstring, a comment, and a site page describe the machinery the package runs, meaning what the code does and why it does it that way, and leave out what it does not do, an option no step takes, a case no input reaches, and what a later change would need, since each such sentence spends a reader's attention on nothing they can run. An exclusion the code itself makes stays, because stating it describes the code (*`series` leaving out `station`, which the series takes from the station catalog*).
+
+---
+
 ## Backtick Punctuation Tokens
 
 When prose names a punctuation token as a thing-the-code-uses rather than a thing-the-sentence-uses, render it in backticks so the mono face signals the syntactic role, so *"Align `:`, `=`, and `as` vertically across grouped items"* rather than the bare marks. The same applies to operator tokens (*`` `:=` ``, `` `->` ``*) and to short syntactic phrases referenced as code shapes (*`` `from … import …` ``*).
@@ -385,6 +391,7 @@ Before publishing any Markdown file at the parent level or in the repository, sc
 - [ ] Backticks used for code-shaped tokens and punctuation tokens referenced as syntactic elements
 - [ ] No hardcoded counts of project-internal cardinalities
 - [ ] No date on when a choice was made or a figure measured, only dates in the domain's own history
+- [ ] No sentence on what the code does not do, an option it never takes, or a case no input reaches
 - [ ] Revisions of earlier work read as refine, expand, or set aside rather than fix or correct
 - [ ] Headings in title case, two to five words, no trailing punctuation
 - [ ] Bullets parallel in shape, no hard line wraps in prose

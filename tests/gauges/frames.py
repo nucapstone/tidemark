@@ -44,13 +44,14 @@ def test_a_column_of_qartod_codes_filters_by_member():
 
 def test_a_series_carries_a_reading_the_server_left_empty():
     """
-    Asserts that an elevation the server wrote as its fill value passes the
-    schema, so the reading and its flags reach the step that decides whether
-    to keep it.
+    Asserts that an elevation the server left empty passes the schema beside
+    the flag marking it missing.
     """
-    series = SeriesSchema.validate(readings(navd88_meters=[0.259, float("nan")]))
+    series = SeriesSchema.validate(
+        readings(navd88_meters=[0.259, None], qartod_qc_rollup=[1, QartodFlag.MISSING])
+    )
 
-    assert series["navd88_meters"].is_nan().to_list() == [False, True]
+    assert series["navd88_meters"].is_null().to_list() == [False, True]
 
 
 def test_a_series_fills_each_flag_column_its_dataset_never_published():

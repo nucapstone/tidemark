@@ -1,34 +1,41 @@
 """
 Defines a small set of analysis steps the pipeline's tests run in place of
-the real ones. The set covers the kinds of step the gauge module does not
-carry yet, meaning a step standing for a fetch with its caching turned off,
-a step supplying the path a table is saved to, a step returning a table that
+the real ones. The set covers the kinds of step the shipped modules do not
+carry, meaning a step standing for a fetch with its caching turned off, a
+step supplying the path a table is saved to, a step returning a table that
 is checked against a pandera schema, kept as a Parquet file, and saved to
 that path, and a step returning a record checked against a Pydantic model.
+Every step but the fetch opts in to reading its kept result back.
 """
 
+from hamilton import registry
 from hamilton.function_modifiers import cache, save_to, source
 from hamilton.plugins            import h_pydantic
-from pandera.polars              import DataFrameModel, Field, dataframe_check
+from pandera.polars              import Field, PolarsData, dataframe_check
 from pandera.typing.polars       import DataFrame
-from polars   import DataFrame as Frame, len as len_
+from polars   import DataFrame as Frame, LazyFrame, col
 from pydantic import BaseModel, NonNegativeInt
 
+from tidemark.gauges.frames   import TableSchema, catalog_key
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import checked
 from tidemark.storage.store   import Source, Store
 
-# The height a sample may carry in meters, wide enough to hold every tide the
-# Gulf of Maine runs and narrow enough that a datum error falls outside it.
+# `HEIGHT` is the height a sample may carry in meters, wide enough to hold every
+# tide the Gulf of Maine runs and narrow enough that a datum error falls outside
+# it. `MODULE` is the module name a test passes to `Graph.over` to import these
+# steps from.
 HEIGHT = (-10.0, 10.0)
-# The module name a test passes to `Graph.over` to import these steps from.
 MODULE = __name__
+
+# The record check below reads its result through Hamilton's Pydantic extension.
+registry.load_extension("pydantic")
 
 
 class Coverage(BaseModel, extra="forbid", use_attribute_docstrings=True):
     """
-    What one run covered, standing in for the record a real step returns
-    beside the table it wrote.
+    What one run covered, which the `coverage` step returns in place of
+    a table.
     """
 
     collection: str
@@ -42,30 +49,18 @@ class Coverage(BaseModel, extra="forbid", use_attribute_docstrings=True):
     """
 
 
-class StepSchema(DataFrameModel):
+class StepSchema(TableSchema):
     """
     The columns every frame these steps derive carries, which the per-step
     schemas below subclass so a column shared by two steps is declared once.
     """
 
-    station: str = Field(
-        description = "The gauge the row belongs to, by the key every step reads"
-    )
-
-    class Config:
-        """
-        Sets the options each schema applies to the frame as a whole,
-        refusing a column no schema declared and a column whose type differs
-        from the one its field declares.
-        """
-
-        strict = True
+    station: str = catalog_key()
 
 
 class HeightSchema(StepSchema):
     """
-    The samples table, one row per SWOT sample within reach of a gauge,
-    which stands in for the table each later analysis step filters.
+    The samples table, one row per SWOT sample within reach of a gauge.
     """
 
     height_m: float = Field(
@@ -77,13 +72,12 @@ class HeightSchema(StepSchema):
     )
 
     @dataframe_check
-    def the_table_holds_at_least_one_sample(cls, samples: DataFrame) -> bool:
+    def the_table_holds_at_least_one_sample(cls, samples: PolarsData) -> LazyFrame:
         """
         Checks that the table holds a row, since a search matching nothing
-        produces an empty frame that every later step would carry as
-        silently as a full one.
+        produces an empty frame.
         """
-        return samples.lazyframe.select(len_() > 0)
+        return samples.lazyframe.select(col("station").len() > 0)
 
 
 HeightFrame = DataFrame[HeightSchema]
@@ -98,6 +92,7 @@ def granules(config: PipelineConfig) -> list[str]:
     return [f"{config.collection_short_name}_{index:03d}" for index in range(2)]
 
 
+@cache(behavior="default")
 def collected(config: PipelineConfig, granules: list[str]) -> list[str]:
     """
     Prefixes each granule with its collection, standing in for a step that
@@ -108,6 +103,7 @@ def collected(config: PipelineConfig, granules: list[str]) -> list[str]:
 
 # The installed decorator takes an `importance` and a `target` alone, whatever
 # its docstring says about a model argument, so the model is the return annotation.
+@cache(behavior="default")
 @h_pydantic.check_output(importance="fail")
 def coverage(collected: list[str], config: PipelineConfig) -> Coverage:
     """
@@ -117,6 +113,7 @@ def coverage(collected: list[str], config: PipelineConfig) -> Coverage:
     return Coverage(collection=config.collection_short_name, granules=len(collected))
 
 
+@cache(behavior="default")
 def samples_path(config: PipelineConfig) -> str:
     """
     Supplies the path the samples table is saved to, creating its
@@ -129,6 +126,7 @@ def samples_path(config: PipelineConfig) -> str:
     return str(directory / "samples.parquet")
 
 
+@cache(behavior="default")
 @cache(format="parquet", target_="samples")
 @save_to.parquet(file=source("samples_path"), output_name_="saved_samples")
 # `h_pandera.check_output` reads the schema off the return annotation, as the
@@ -139,7 +137,7 @@ def samples_path(config: PipelineConfig) -> str:
 def samples(granules: list[str]) -> HeightFrame:
     """
     Builds one row per granule, standing in for the table of SWOT samples
-    within reach of a gauge that each later analysis step filters.
+    within reach of a gauge.
     """
     return Frame(
         {

@@ -80,8 +80,7 @@ class GateCheck(Check):
 class KitCheck(Check):
     """
     The tool subsets the workflows install are the subsets a `🌊 Warm` job
-    saves, so no job installs its tools afresh on every workflow run for
-    want of a saved archive.
+    saves.
 
     A saving job is one that passes `save: 'true'` to the provisioning
     action, as the `🌊 Warm` jobs do. The mise action keys its archive by

@@ -1,11 +1,10 @@
 """
-Holds every Maine tide gauge this project compares against SWOT in one
+Holds every Maine tide gauge the SWOT fetch keeps samples around in one
 table the package ships as `stations.parquet`, carrying the low-cost gauges
 the NERACOOS ERDDAP publishes beside the NOAA stations and the USGS gauges
 whose datums are already established. `Catalog.shipped` reads that table
 and `Catalog.assembled` builds it again from the services, which is what
-`tidemark catalog` and the `data:catalog` task run. The columns a survey
-supplies stay empty until the stakeholder shares the survey.
+`tidemark catalog` and the `data:catalog` task run.
 """
 
 from importlib.resources import files
@@ -37,22 +36,7 @@ class Catalog(BaseModel, extra="forbid"):
 
     Constructing one validates the table against `StationSchema`, so every
     catalog holds a frame whose columns, types, and values that schema
-    accepts. A property returns each subset of the table:
-
-    - `anchors`, the NOAA stations and USGS gauges whose vertical
-      references another agency has already established
-    - `erddap`, the gauges whose series the NERACOOS ERDDAP publishes
-    - `low_cost`, the low-cost gauges among them
-    - `unsurveyed`, the gauges that carry no surveyed sensor elevation
-
-    The other members return:
-
-    - `positions`, every gauge as the site's map reads it
-    - `written`, the whole table in the order the file writes it
-    - `drift`, one line for each station another catalog adds, drops, or
-      changes
-    - `series` and `unpublished`, the series of the gauges the ERDDAP
-      publishes and the names of the ones it does not
+    accepts.
     """
 
     stations : StationFrame
@@ -65,8 +49,7 @@ class Catalog(BaseModel, extra="forbid"):
         has already established.
 
         Returns:
-            The gauges whose vertical reference an agency established,
-            which the comparison holds as anchors rather than estimating.
+            The NOAA stations and the USGS gauges.
         """
         return self.stations.filter(StationSchema.anchored())
 
@@ -85,12 +68,11 @@ class Catalog(BaseModel, extra="forbid"):
     @property
     def low_cost(self) -> StationFrame:
         """
-        Narrows the table to the low-cost gauges whose sensor elevation this
-        project exists to estimate without a survey.
+        Narrows the table to the low-cost gauges, whose vertical reference
+        no agency has established.
 
         Returns:
-            Those gauges, some already carrying a GNSS survey to judge an
-            estimate against and others none yet.
+            The gauges the Gulf of Maine Research Institute operates.
         """
         return self.stations.filter(~StationSchema.anchored())
 
@@ -126,8 +108,7 @@ class Catalog(BaseModel, extra="forbid"):
         Narrows the table to the gauges no survey has reached.
 
         Returns:
-            The gauges carrying no surveyed sensor elevation, which is
-            every gauge until the stakeholder shares the survey.
+            The gauges carrying no surveyed sensor elevation.
         """
         return self.stations.filter(~StationSchema.surveyed())
 
@@ -296,8 +277,7 @@ class Catalog(BaseModel, extra="forbid"):
 
         A notice names each column no service publishes that the file no
         longer carries, read before the schema fills it in, so a rebuild
-        reports the loss rather than writing the stakeholder's surveyed
-        elevations back as empty.
+        reports the loss.
         """
         table = read_parquet(cls.destination())
 
@@ -348,9 +328,8 @@ class Drift(BaseModel, extra="forbid"):
     What one station table reads differently from another, station by
     station, with the committed side named first in every line.
 
-    A station the two tables share is compared column by column, whereas a
-    station only one of them carries is reported as added or dropped rather
-    than as a row of differing cells.
+    A station the two tables share is compared column by column, and a
+    station only one of them carries is reported as added or dropped.
     """
 
     committed : StationFrame

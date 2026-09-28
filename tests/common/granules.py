@@ -231,7 +231,8 @@ def whole(
     cycle_number : int = 29,
     pass_number  : int = 214,
     *,
-    remote       : bool = False
+    remote       : bool     = False,
+    started      : datetime = STARTED
 ) -> Path:
     """
     Writes a whole pass to `path`, holding every variable `SampleSchema`
@@ -247,9 +248,9 @@ def whole(
     and bad. Each height holds its pixel's index and each flag its line's
     code, so a test can tell which samples a read kept. The point beneath
     the satellite runs north a tenth of a degree a line, 0.3 degrees west of
-    the gauge, on a heading of 17 degrees, and the pass began at the instant
-    its first line was measured, written without a zone as the product
-    writes it.
+    the gauge, on a heading of 17 degrees, and the pass began at `started`,
+    the instant its first line was measured, written without a zone as the
+    product writes it.
 
     Returns:
         `path`, once the file is written.
@@ -263,7 +264,7 @@ def whole(
         """
         if name == "time":
             return DataArray(
-                [STARTED + timedelta(seconds=line) for line in range(4)],
+                [started + timedelta(seconds=line) for line in range(4)],
                 dims = ("num_lines",)
             )
 
@@ -308,7 +309,7 @@ def whole(
             "ellipsoid_flattening" : 1 / 298.257223563,
             "ellipsoid_semi_major_axis" : 6378137.0,
             "pass_number"               : pass_number,
-            "time_coverage_start"       : STARTED.strftime("%Y-%m-%dT%H:%M:%S.%f")
+            "time_coverage_start"       : started.strftime("%Y-%m-%dT%H:%M:%S.%f")
         },
         coords = {
             "latitude"  : (grid, array(LATITUDE) - 14 * remote),
@@ -318,6 +319,10 @@ def whole(
         path,
         encoding = {
             "ssh_karin_2": PACKED | {"scale_factor": 0.0001},
+            **dict.fromkeys(
+                SampleSchema.bands().values(),
+                {"_FillValue": 2**32 - 1, "dtype": "uint32"}
+            ),
             **dict.fromkeys(
                 ["latitude", "longitude", *NADIR],
                 PACKED | {"scale_factor": 1e-06}

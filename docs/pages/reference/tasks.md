@@ -1,6 +1,6 @@
 # The Task Reference
 
-[`mise`](https://mise.jdx.dev) runs the development loop. Most tasks are an executable file at `.mise/tasks/<group>/<name>` that `mise` discovers on its own, and the rest are declared inline in `.mise/config.toml`, so `mise tasks` lists them and no separate runner configuration exists. This page says what each group is for and names every task in it, with the form a reader types first. A task declaring `hide = true` reaches neither, since it exists for a workflow or a hook rather than for a reader.
+[`mise`](https://mise.jdx.dev) runs the development loop. Most tasks are an executable file at `.mise/tasks/<group>/<name>` that `mise` discovers on its own, and the rest are declared inline in `.mise/config.toml`, so `mise tasks` lists them. This page says what each group is for and names every task in it, with the form a reader types first. A task declaring `hide = true` reaches neither, since it exists for a workflow or a hook rather than for a reader.
 
 ## Running a Task
 
@@ -65,7 +65,7 @@ The `gha:` group holds the GitHub-side plumbing, which is why no task in it carr
 
 ### Locks
 
-The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve. Neither task declares the files it reads, so both run every time rather than being skipped as already current.
+The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve. Both run every time.
 
 <!-- tidemark-tasks-lock -->
 

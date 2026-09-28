@@ -20,8 +20,7 @@ from pytest             import MonkeyPatch, approx, fixture, mark, raises
 from xarray             import open_dataset
 from xarray.testing     import assert_identical
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.pipeline.config import PipelineConfig, Quality
+from tidemark.pipeline.config import Quality
 from tidemark.storage.store   import Store
 from tidemark.swot.frames     import SampleSchema, TrackSchema
 from tidemark.swot.schemas    import Granule, Listing, Reach, Subset, Tally
@@ -665,7 +664,7 @@ def test_earthdata_lists_one_file_for_each_pass_within_reach_of_a_gauge(data: St
     names each cycle and pass once, and holds the reprocessed file of the
     pass over Portland on 4 March 2025.
     """
-    listing = Listing.searched(Subset.over(Catalog.shipped(), PipelineConfig()))
+    listing = Listing.searched(Subset.over())
     passes  = [(granule.cycle_number, granule.pass_number) for granule in listing]
 
     assert len(passes) == len(set(passes))

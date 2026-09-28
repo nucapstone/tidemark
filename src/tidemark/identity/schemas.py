@@ -19,11 +19,13 @@ from pydantic            import (
 from re     import findall
 from typing import Annotated, ClassVar, Literal, Self
 
-# The six lowercase hex digits a color is written in, which a label's color takes bare
-type Hex    = Annotated[str, StringConstraints(pattern=f"^#{DIGITS}$")]
-type Scheme = Literal["dark", "light"]
-DIGITS      = "[0-9a-f]{6}"
-# Each scheme a role holds a value for, the light one first as `light-dark()` takes them
+# `DIGITS` holds the six lowercase hex digits a color is written in, which a
+# label's color takes bare. `SCHEMES` lists each scheme a role carries a value
+# for, the light one first as `light-dark()` takes them.
+type Hex     = Annotated[str, StringConstraints(pattern=f"^#{DIGITS}$")]
+type Percent = Annotated[int, Field(gt=0, lt=100)]
+type Scheme  = Literal["dark", "light"]
+DIGITS       = "[0-9a-f]{6}"
 SCHEMES: tuple[Scheme, ...] = ("light", "dark")
 
 
@@ -218,6 +220,12 @@ class RampStep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     read, so neither one computes a mix of its own.
     """
 
+    share: Percent
+    """
+    The percentage of the mix that the end color takes in the oklch color
+    space, so a larger share moves the color further toward black or white.
+    """
+
     toward: Literal["black", "white"]
     """
     The end of the mix, where black darkens the color and white lightens it.
@@ -227,12 +235,6 @@ class RampStep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
     The factor the mix's own chroma is scaled by in the oklch color space,
     where 1 keeps it whole and 0.5 grays it halfway.
-    """
-
-    share: int = Field(gt=0, lt=100)
-    """
-    The percentage of the mix that the end color takes in the oklch color
-    space, so a larger share moves the color further toward black or white.
     """
 
     @property
@@ -345,12 +347,12 @@ class Mix(Role):
     which lays that role's color under each scheme.
     """
 
-    dark: int = Field(gt=0, lt=100)
+    dark: Percent
     """
     The percentage of the color that shows on the dark ground.
     """
 
-    light: int = Field(gt=0, lt=100)
+    light: Percent
     """
     The percentage of the color that shows on the light ground.
     """
@@ -710,8 +712,8 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         Gathers every role holding one color per scheme under the name its
         custom property takes, a shown or a text ramp step under the name
-        `stepped` gives it. The dump carries it, so the site reads this one
-        naming rather than working the same rule out again in TypeScript.
+        `stepped` gives it. The dump carries it, so the site reads this
+        one naming.
         """
         named = {name: role for name, role in self.named.items() if isinstance(
             role,
@@ -725,8 +727,7 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         Gathers every role laid over whatever sits beneath it at a share
         of its strength, under the name its custom property takes. The dump
-        carries it, so the site writes each one without naming them again
-        in TypeScript.
+        carries it, so the site writes each one.
         """
         return {name: role for name, role in self.named.items() if isinstance(
             role,
@@ -739,7 +740,7 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         Names the role each color's text ramp step takes, under the color's
         name, so the site sets a word in a color's text ramp step by this
-        name rather than joining it again in TypeScript.
+        name.
         """
         return {color: Palette.token(color, "text") for color in self.text}
 
@@ -862,8 +863,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Gathers every color under its name, a ramp step under the token
         `token` gives it. The dump carries it, so the site reads this one
-        naming of a ramp step rather than working the same rule out again
-        in TypeScript.
+        naming of a ramp step.
         """
         return {name: color.hex for name, color in self.declared.items()} | {
             token: rung.step.hex for token, rung in self.ramp_steps.items()
@@ -1042,7 +1042,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         on its root, each color's hex and each role's value written
         against the properties of the colors and roles it names, as in
         `var(--tm-toronto)`. The dump carries it, so the site prints each
-        one rather than working a role out again in TypeScript.
+        one.
         """
         return self.colors | {
             name: role.switched(lambda color, _: f"var(--tm-{color})")
@@ -1053,10 +1053,9 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def ramp_steps(self) -> dict[str, Rung]:
         """
-        Gathers every ramp step under the token `token` gives it, beside
-        the color it is filed under and its own name. The dump carries it,
-        so the site reads a ramp step's color and name rather than parsing
-        its token.
+        Gathers every ramp step under the token `token` gives it, beside the
+        color it is filed under and its own name. The dump carries it, so
+        the site reads a ramp step's color and name.
         """
         return {
             self.token(color, name): Rung(color=color, name=name, step=step)
@@ -1129,8 +1128,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         scheme alone, against the properties of the colors and roles it
         names, so a part of a page drawn under one scheme, whichever scheme
         the site shows, declares each role for itself. The dump carries it,
-        so the site declares a role under one scheme rather than working a
-        mix out again in TypeScript.
+        so the site declares a role under one scheme.
         """
         return {
             scheme: {
@@ -1165,8 +1163,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Resolves every role holding one color per scheme to the hex it takes
         under each scheme, under the name its custom property takes. The
-        dump carries it, so the site looks a role's color up rather than
-        resolving it again in TypeScript.
+        dump carries it, so the site looks a role's color up.
         """
         return {
             scheme: {role: self.shade(role, scheme) for role in self.roles.pairs}
@@ -1178,7 +1175,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Declares the project's palette, the one place a color is written
         down. Each ramp step carries its color beside the mix that produces
-        it, and the site's suite holds the two together.
+        it.
         """
         return cls(
             contrasts = {"mark": 3, "text": 4.5},

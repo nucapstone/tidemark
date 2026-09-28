@@ -64,13 +64,13 @@ def test_each_subset_returns_what_its_name_promises():
 
 def test_every_gauge_step_is_read_again_on_every_run(data: Store):
     """
-    Asserts that each step the module declares carries `recompute`, so the
-    shipped table is read on every run and an edit to a `Catalog` property
-    reaches the results.
+    Asserts that no step the module declares opts in to reading a kept
+    result back, so the shipped table is read on every run and an edit to a
+    `Catalog` property reaches the results.
 
     Hamilton fingerprints a step from that step's own source alone, and each
-    of these is a single call into `Catalog`, so without `recompute` an edit
-    to the property would leave the step serving what it kept before.
+    of these is a single call into `Catalog`, so a step opting in would keep
+    serving what it kept before an edit to the property.
     """
     graph     = Graph.over(None, steps.__name__)
     behaviors = {
@@ -79,7 +79,7 @@ def test_every_gauge_step_is_read_again_on_every_run(data: Store):
     }
 
     assert set(graph.declared) == {"anchors", "catalog", "stations", "targets"}
-    assert all(behaviors[step] == "recompute" for step in graph.declared)
+    assert all(behaviors[step] is None for step in graph.declared)
 
 
 @mark.parametrize("step", ["anchors", "stations", "targets"])

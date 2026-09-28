@@ -8,12 +8,12 @@ provides for the same gauge. `tidemark fetch gauges`, which the
 from datetime import timedelta
 from erddapy  import ERDDAP
 from pathlib  import Path
-from polars   import DataFrame, Datetime, any_horizontal, col, concat, lit, read_parquet, scan_parquet
+from polars   import DataFrame, any_horizontal, col, concat, lit, read_parquet, scan_parquet
 from pydantic import BaseModel
 from requests import HTTPError
 from typing   import Self
 
-from tidemark.gauges.frames   import KEY, SeriesFrame, SeriesSchema
+from tidemark.gauges.frames   import Instant, KEY, SeriesFrame, SeriesSchema
 from tidemark.gauges.schemas  import ErddapRecord, ErddapVariables
 from tidemark.pipeline.config import Days, Identifier, Names
 from tidemark.storage.store   import Request, Source, Store
@@ -167,7 +167,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
                     .agg(first=col("time").min(), last=col("time").max())
         )
         covered = any_horizontal(
-            lit(False),
+            False,
             *(
                 col("time").is_between(first, last)
                 for first, last in stretches.select("first", "last").iter_rows()
@@ -237,7 +237,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
 
         return (
             read_parquet(self.provided)
-            .with_columns(col("time").cast(Datetime("us", "UTC")))
+            .with_columns(col("time").cast(Instant))
             .filter(col("time").is_between(*self.span.instants, closed="left"))
         )
 

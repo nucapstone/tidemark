@@ -5,12 +5,12 @@ many checks read it. Every path it reads is relative to the working
 directory, so the audit runs from the root of a clone.
 """
 
-from functools import cached_property
-from json      import loads as from_json
-from pathlib   import Path
-from pydantic  import BaseModel, PrivateAttr
-from tomllib   import loads as from_toml
-from yaml      import safe_load
+from functools     import cached_property
+from pathlib       import Path
+from pydantic      import BaseModel, PrivateAttr
+from pydantic_core import from_json
+from tomllib       import loads
+from yaml          import safe_load
 
 from tidemark.repo.schemas import Job, Task
 
@@ -97,8 +97,8 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         if path not in self._documents:
             self._documents[path] = {
                 ".json" : from_json,
-                ".lock" : from_toml,
-                ".toml" : from_toml
+                ".lock" : loads,
+                ".toml" : loads
             }.get(path.suffix, safe_load)(self.read(path))
         return self._documents[path]
 

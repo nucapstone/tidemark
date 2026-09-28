@@ -10,7 +10,7 @@ each run.
 from datetime           import date
 from enum               import StrEnum, auto
 from importlib.metadata import distribution
-from json               import dumps as to_json
+from json               import dumps
 from pathlib            import Path
 from pydantic           import BaseModel, Field
 from shutil             import rmtree
@@ -23,14 +23,9 @@ class Request(BaseModel, extra="forbid", frozen=True, strict=True):
     declaring a subclass that names its own fields.
 
     The record is strict, so a field typed as a list or a tuple refuses a
-    `set` rather than converting it into a list in the set's own order. Two
-    shapes still reach that order, and each has a form that closes it:
-
-    - A list made from a set, which a field typed as `Names` from
-      `tidemark.pipeline.config` refuses, accepting only the sorted list
-      `sorted(...)` returns
-    - A set inside a plain `BaseModel` nested in the request, which a
-      nested record avoids by subclassing `Request` too
+    `set`, a field typed as `Names` from `tidemark.pipeline.config` refuses
+    a list out of sorted order, and a record nested in a request subclasses
+    `Request` too, as `Reach` does inside `Subset`.
     """
 
 
@@ -125,8 +120,7 @@ class Store(BaseModel, extra="forbid"):
         earlier fetch of the same request left, including a partial one.
 
         A value JSON has no type for passes through `to_text`, which refuses
-        a set, whereas `model_dump_json` would write the set in its own
-        order.
+        a set.
 
         Args:
             directory : A fetched directory under `data/`, such as a
@@ -141,7 +135,7 @@ class Store(BaseModel, extra="forbid"):
                        `directory` is removed.
         """
         manifest = directory / "manifest.json"
-        text     = to_json(
+        text     = dumps(
             request.model_dump(),
             default   = to_text,
             indent    = 2,

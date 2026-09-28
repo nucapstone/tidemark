@@ -6,15 +6,16 @@ interpreter in for a payload, the environment it starts it under, and the
 mise config pointing the advisory ledger at the repository's cache.
 """
 
-from common.hooks import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH
-from importlib    import import_module
-from json         import dumps, loads
-from os           import environ
-from pathlib      import Path
-from pytest       import fixture, mark, param
-from shutil       import copy2
-from subprocess   import CompletedProcess, run as spawn
-from tomllib      import loads as from_toml
+from common.hooks  import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH
+from importlib     import import_module
+from json          import dumps
+from os            import environ
+from pathlib       import Path
+from pydantic_core import from_json
+from pytest        import fixture, mark, param
+from shutil        import copy2
+from subprocess    import CompletedProcess, run
+from tomllib       import loads
 
 from hooks.protocol import Advice, Verdict
 
@@ -33,13 +34,13 @@ SAMPLES = {
         "Write"
     ),
 
-    ("SessionStart", ""): Payload.session("startup"),
+    ("SessionStart", ""): Payload.session(),
 
     ("Stop", ""): Payload(
         {"hook_event_name": "Stop", "session_id": "s1"}
     ),
 
-    ("UserPromptExpansion", ""): Payload.slash("deliver", args="12")
+    ("UserPromptExpansion", ""): Payload.slash("deliver")
 }
 SCRIPT  = PACKAGE / "hook.sh"
 STUB    = "#!/bin/sh\npwd\nenv\n"
@@ -73,7 +74,7 @@ def stand_in(tmp_path: Path) -> Path:
     """
     holder = provisioned(tmp_path / "checkout")
     (holder / "src" / "tidemark").mkdir(parents=True)
-    spawn(["git", "init", "--quiet", str(holder)], check=True)
+    run(["git", "init", "--quiet", str(holder)], check=True)
 
     return holder
 
@@ -82,7 +83,7 @@ def groups() -> list[tuple[str, dict]]:
     """
     Lists each hook group in `.claude/settings.json` beside its event.
     """
-    wiring = loads((ROOT / ".claude" / "settings.json").read_text())["hooks"]
+    wiring = from_json((ROOT / ".claude" / "settings.json").read_text())["hooks"]
     return [(event, group) for event, entries in wiring.items() for group in entries]
 
 
@@ -103,7 +104,9 @@ def hook(payload: Payload, *, launch: Path = ROOT) -> tuple[int, dict | None]:
         HOOKS_SCRATCH_DIR  = environ["HOOKS_SCRATCH_DIR"]
     )
 
-    return result.returncode, loads(result.stdout) if result.stdout.strip() else None
+    return result.returncode, from_json(
+        result.stdout
+    ) if result.stdout.strip() else None
 
 
 def launched(payload: Payload, holder: Path, /, **env: str) -> list[str]:
@@ -167,7 +170,7 @@ def spawned(argv: list[str], payload: Payload, /, **env: str) -> CompletedProces
     under the developer's own home, and Claude Code runs a hook command in
     that same environment.
     """
-    return spawn(
+    return run(
         argv,
         capture_output = True,
         env            = AMBIENT | env,
@@ -282,7 +285,7 @@ def test_the_project_gates_reach_the_tracked_hooks():
     it, since the hooks are checked through the existing `🌊 CI` rows rather
     than through a row of their own.
     """
-    manifest = from_toml((ROOT / "pyproject.toml").read_text())
+    manifest = loads((ROOT / "pyproject.toml").read_text())
     tasks    = ROOT / ".mise" / "tasks" / "py"
 
     assert (
@@ -369,7 +372,7 @@ def test_the_routing_script_reads_a_cwd_carrying_a_comma_or_a_brace(
     marks separate nothing inside a string.
     """
     working = provisioned(tmp_path / "gauges,{maine}")
-    spawn(["git", "init", "--quiet", str(working)], check=True)
+    run(["git", "init", "--quiet", str(working)], check=True)
 
     assert resolved(Payload.bash("ls", working), stand_in) == str(working)
 
@@ -403,7 +406,7 @@ def test_the_routing_script_reads_the_payloads_own_cwd(
     fallback alone.
     """
     working = provisioned(tmp_path / "elsewhere")
-    spawn(["git", "init", "--quiet", str(working)], check=True)
+    run(["git", "init", "--quiet", str(working)], check=True)
 
     assert resolved(Payload(shape | {"cwd": str(working)}), stand_in) == str(working)
 

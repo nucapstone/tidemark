@@ -15,12 +15,12 @@ as `_quality`.
 
 from collections.abc import Mapping
 from enum            import StrEnum, auto, nonmember
-from pandera.polars  import DataFrameModel, Field
+from pandera.polars  import Field
 from pandera.typing.polars import DataFrame
-from polars                import Datetime, Expr, Int64, List, col, lit, when
+from polars                import Expr, Int64, List, col, lit, when
 from typing                import Any
 
-from tidemark.gauges.frames   import catalog_key, keyed_columns
+from tidemark.gauges.frames   import Instant, KEY, TableSchema, catalog_key
 from tidemark.pipeline.config import Quality
 
 
@@ -118,10 +118,10 @@ def masked(height: str) -> Any:
 def measured(**given: Any) -> Any:
     """
     Declares a column read from a product variable, which stays empty
-    wherever the product wrote its fill value, with `given` naming the rest
-    of what the column declares.
+    wherever the product wrote its fill value unless `given` declares it
+    required, with `given` naming the rest of what the column declares.
     """
-    return sourced(Held.VARIABLE, nullable=True, **given)
+    return sourced(Held.VARIABLE, **{"nullable": True} | given)
 
 
 def numbered() -> Any:
@@ -140,34 +140,7 @@ def sourced(kind: Held, **given: Any) -> Any:
     Declares a column whose value a granule holds as `kind`, with `given`
     naming the rest of what the column declares.
     """
-    return Field(metadata={"read": kind}, **given)
-
-
-class TableSchema(DataFrameModel):
-    """
-    The options every SWOT table shares and the order its columns are
-    written in, the `station` key first wherever the table carries it.
-    """
-
-    class Config:
-        """
-        Sets the options the schema applies to the frame as a whole,
-        refusing a column the schema never declared and a column whose type
-        differs from the one its field declares.
-        """
-
-        strict = True
-
-    @classmethod
-    def columns(cls) -> list[str]:
-        """
-        Lists the columns the table writes.
-
-        Returns:
-            Every column, the key first and the rest in the order the schema
-            declares them.
-        """
-        return keyed_columns(cls)
+    return Field(metadata={"held": kind}, **given)
 
 
 class PassSchema(TableSchema):
@@ -230,7 +203,7 @@ class PartSchema(PassSchema):
         return sorted(
             name
             for name, column in cls.to_schema().columns.items()
-            if column.metadata.get("read") == kind
+            if column.metadata.get("held") == kind
         )
 
 
@@ -317,6 +290,7 @@ class SampleSchema(PartSchema):
     )
     longitude: float = sourced(
         description = "Where the sample sits in degrees east, from -180 to 180",
+        in_range    = (-180, 180),
         kind        = Held.COORDINATE
     )
     mean_sea_surface_cnescls: float = measured(
@@ -367,10 +341,11 @@ class SampleSchema(PartSchema):
     swh_karin: float = measured(
         description = "The significant wave height in meters"
     )
-    swh_karin_qual    : int = masked("swh_karin")
-    swh_karin_quality : str = banded("swh_karin_qual")
-    time              : Datetime("us", "UTC") = measured(
-        description = "The instant the sample was measured at, in UTC"
+    swh_karin_qual    : int     = masked("swh_karin")
+    swh_karin_quality : str     = banded("swh_karin_qual")
+    time              : Instant = measured(
+        description = "The instant the sample was measured at, in UTC",
+        nullable    = False
     )
 
     @classmethod
@@ -403,12 +378,14 @@ class TrackSchema(PartSchema):
         description = (
             "Where the point beneath the satellite sat in degrees east, from -180 "
             "to 180"
-        )
+        ),
+        in_range = (-180, 180)
     )
-    time: Datetime("us", "UTC") = measured(
-        description = "The instant the line was measured at, in UTC"
+    time: Instant = measured(
+        description = "The instant the line was measured at, in UTC",
+        nullable    = False
     )
-    time_coverage_start: Datetime("us", "UTC") = sourced(
+    time_coverage_start: Instant = sourced(
         description = (
             "The instant the pass's granule begins, in UTC, which is the instant the "
             "pass began wherever the granule holds the whole pass"
@@ -421,6 +398,13 @@ class TrackSchema(PartSchema):
             "from true north"
         )
     )
+
+    class Config:
+        """
+        Refuses a second row for one line of one pass.
+        """
+
+        unique = ["cycle_number", "pass_number", "time"]
 
 
 class CrossingSchema(PassSchema):
@@ -435,16 +419,24 @@ class CrossingSchema(PassSchema):
         description = (
             "The distance in meters of the gauge from the satellite's nadir track, "
             "negative on its left side"
-        )
+        ),
+        in_range = (-Half.OUTER, Half.OUTER)
     )
-    half_swath : str = halved()
-    station    : str = catalog_key()
-    time       : Datetime("us", "UTC") = Field(
+    half_swath : str     = halved()
+    station    : str     = catalog_key()
+    time       : Instant = Field(
         description = (
             "The instant the line of the swath crossing the gauge was measured at, in "
             "UTC"
         )
     )
+
+    class Config:
+        """
+        Refuses a second row for one gauge and one pass of one cycle.
+        """
+
+        unique = [KEY, "cycle_number", "pass_number"]
 
     @classmethod
     def covering(cls) -> Expr:
@@ -463,10 +455,17 @@ class CycleSchema(TableSchema):
     cycle began.
     """
 
-    cycle_number : int = cycled()
-    start        : Datetime("us", "UTC") = Field(
+    cycle_number : int     = cycled()
+    start        : Instant = Field(
         description = "The instant the first pass of the cycle began, in UTC"
     )
+
+    class Config:
+        """
+        Refuses a second row for one cycle.
+        """
+
+        unique = ["cycle_number"]
 
 
 class DistanceSchema(TableSchema):
@@ -480,11 +479,19 @@ class DistanceSchema(TableSchema):
         description = (
             "The median distance in meters of the gauge from the pass's nadir track "
             "over the cycles the fetch kept, negative on its left side"
-        )
+        ),
+        in_range = (-Half.OUTER, Half.OUTER)
     )
     half_swath  : str = halved()
     pass_number : int = numbered()
     station     : str = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one gauge and one pass.
+        """
+
+        unique = [KEY, "pass_number"]
 
 
 class GroundTrackSchema(TableSchema):
@@ -502,7 +509,8 @@ class GroundTrackSchema(TableSchema):
         description = (
             "Where the point beneath the satellite sat in degrees east, from -180 "
             "to 180"
-        )
+        ),
+        in_range = (-180, 180)
     )
     pass_number      : int   = numbered()
     velocity_heading : float = Field(
@@ -527,13 +535,20 @@ class LookSchema(PassSchema):
             "cycle whose swath covers the gauge"
         )
     )
-    station : str = catalog_key()
-    time    : Datetime("us", "UTC") = Field(
+    station : str     = catalog_key()
+    time    : Instant = Field(
         description = (
-            "The instant the swath crossed the gauge, or the instant it was due to "
-            "where the fetched passes hold no look, in UTC"
+            "The instant the pass crossed the gauge wherever the fetched passes hold "
+            "that crossing, or the instant it was due to otherwise, in UTC"
         )
     )
+
+    class Config:
+        """
+        Refuses a second row for one gauge and one pass of one cycle.
+        """
+
+        unique = [KEY, "cycle_number", "pass_number"]
 
 
 class CountSchema(TableSchema):
@@ -564,6 +579,13 @@ class CountSchema(TableSchema):
         )
     )
     station: str = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one gauge.
+        """
+
+        unique = [KEY]
 
 
 CountFrame       = DataFrame[CountSchema]

@@ -6,7 +6,7 @@ has drifted.
 """
 
 from common.audit      import Copy
-from json              import dumps as to_json
+from json              import dumps
 from pathlib           import Path
 from pytest            import Config, MonkeyPatch, mark, param
 from pytest_subprocess import FakeProcess
@@ -308,7 +308,7 @@ def test_the_task_check_passes_on_a_warning_and_fails_on_an_error(fp: FakeProces
     """
     fp.register(
         ["mise", "tasks", "validate", "--json"],
-        stdout = to_json(
+        stdout = dumps(
             {
                 "issues": [
                     {

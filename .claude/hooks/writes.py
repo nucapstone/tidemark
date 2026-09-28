@@ -4,7 +4,7 @@ touching command, the files `sed` and `perl` rewrite in place, and the paths
 Python code opens for writing, for the parser in `hooks.shell`.
 """
 
-from ast       import Call, Constant, parse as parse_python, walk
+from ast       import Call, Constant, parse, walk
 from itertools import pairwise, takewhile
 from pathlib   import PurePosixPath
 
@@ -100,7 +100,7 @@ def python_writes(code: str) -> list[str]:
     parse.
     """
     try:
-        nodes = list(walk(parse_python(code)))
+        nodes = list(walk(parse(code)))
     except SyntaxError:
         return []
     if not any(isinstance(node, Call) and opens_for_writing(node) for node in nodes):

@@ -109,11 +109,6 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
         pair that is the only supported way to hand `earthaccess` a username
         and password, since no public call takes one.
 
-        The one `Auth` `earthaccess.login` holds for the process is
-        unauthenticated wherever this runs, because `log_in` reaches the
-        prompt only once every source has declined, so the early return that
-        makes `accepted` build an `Auth` of its own cannot fire here.
-
         `EARTHDATA_TOKEN` is cleared while the pair is set, because
         `Auth._get_credentials` reads a token ahead of a username and
         password and would otherwise check that token rather than this
@@ -367,11 +362,8 @@ class Login(Protocol):
     The account and the token `tidemark login` reads off the object
     `earthaccess.login` returns.
 
-    A protocol declares those two attributes beside the code that reads
-    them, and any object carrying both satisfies it by its shape rather
-    than by what it inherits. The `Auth` class in `earthaccess` carries
-    both, with its token holding `None` until a login supplies one, and the
-    stand-in the tests build carries the same pair.
+    The `Auth` class in `earthaccess` carries both, its token holding `None`
+    until a login supplies one.
     """
 
     token    : Mapping[str, str] | None
@@ -413,9 +405,7 @@ class Strategy(StrEnum):
     def obtained(cls) -> int | None:
         """
         Logs in to NASA Earthdata from the first source that supplies a
-        login, and where none does, opens the prompt `tidemark login` opens,
-        so a command run at a terminal asks for a login once rather than
-        stopping.
+        login, and where none does, opens the prompt `tidemark login` opens.
 
         Returns:
             `None` once logged in, or 1 where Earthdata rejects the login or
@@ -501,17 +491,15 @@ def log_in() -> int | str:
     prompting, and prompts for a credential of its own when none of them
     is set.
 
-    Returns the line naming the account it logged in as, or the source the
-    token came from, with the day that token expires and how much of its
-    life is left, or 1 where Earthdata rejects the variable pair.
-
     A rejected pair ends the run, because `earthaccess.login` reads those
     variables first in every fetch and nothing written here is reached past
     them, whereas a rejected `urs.earthdata.nasa.gov` entry goes on to the
     prompt, whose typed login replaces that entry.
 
     Returns:
-        The date that token expires, written as `YYYY-MM-DD`.
+        The line naming the account it logged in as, or the source the token came from,
+        beside the day that token expires and how much of its life is left, or 1 where
+        Earthdata rejects the variable pair.
 
     Raises:
         InvalidTokenError   : When the token has expired, carries no expiry,

@@ -11,7 +11,7 @@ from typing             import Annotated
 
 from tidemark.cli.login       import Strategy, cli
 from tidemark.gauges.catalog  import Catalog
-from tidemark.pipeline.config import Days, PipelineConfig
+from tidemark.pipeline.config import Days
 from tidemark.swot.schemas    import Granule, Listing, Subset, Tally
 
 
@@ -77,7 +77,7 @@ def swot(*, threads: int = 24) -> int | str:
     Args:
         threads: How many passes download at once.
     """
-    subset  = Subset.over(Catalog.shipped(), PipelineConfig())
+    subset  = Subset.over()
     listing = Listing.searched(subset)
 
     if not listing:

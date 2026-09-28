@@ -18,11 +18,11 @@ from contextlib       import nullcontext
 from coverage         import Coverage
 from coverage.results import Numbers, display_covered
 from cyclopts         import App
-from json             import loads as from_json
 from os               import environ
 from pathlib          import Path
 from pydantic         import BaseModel, RootModel
-from tomllib          import loads as from_toml
+from pydantic_core    import from_json
+from tomllib          import loads
 from typing           import ClassVar, Self
 from urllib.parse     import urljoin
 
@@ -207,7 +207,7 @@ def main(*, publish_to: Path | None = None):
     """
     numbers = CoverageSummary.read().numbers + VitestSummary.read().numbers
     if publish_to:
-        manifest = from_toml(Path("pyproject.toml").read_text(encoding="utf-8"))
+        manifest = loads(Path("pyproject.toml").read_text(encoding="utf-8"))
         History.from_site(
             urljoin(manifest["project"]["urls"]["Homepage"], History.file)
         ).publish(publish_to, numbers)

@@ -11,7 +11,7 @@ from datetime        import UTC, datetime, timedelta
 from hamilton.function_modifiers import cache
 from math   import asin, atan2, cos, degrees, radians, sin
 from polars import DataFrame, Datetime, Int64, concat, duration, int_range, lit, select
-from pytest import approx, mark
+from pytest import approx, mark, raises
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY
@@ -178,25 +178,13 @@ def test_a_crossing_over_no_fetched_line_is_an_empty_table():
     assert crossed.columns == CrossingSchema.columns()
 
 
-def test_a_gauge_counts_every_pass_of_the_21_day_orbit_that_covers_it():
+def test_a_fetch_holding_no_pass_number_twice_names_why_no_cycle_is_dated():
     """
-    Asserts that a gauge counts each pass whose swath held it, the pass
-    numbers among them in order, and the passes in an average cycle, and
-    that a gauge no pass covers counts none.
+    Asserts that a fetch keeping passes of a single cycle raises an error
+    naming the unmeasured repeat period.
     """
-    counts = counted(
-        crossing(1, 242, "both"),
-        crossing(1, 7, "both"),
-        crossing(2, 7, "both"),
-        crossing(2, 520, "once"),
-        stations = ("both", "never", "once")
-    )
-
-    assert counts.drop("single_pass_number").rows() == [
-        ("both", [7, 242], 3, 1.5),
-        ("never", [], 0, 0.0),
-        ("once", [520], 1, 0.5)
-    ]
+    with raises(ValueError, match="no pass number in two cycles"):
+        steps.cycles(DataFrame([began(1, 7), began(1, 242)]))
 
 
 @mark.parametrize(
@@ -285,6 +273,27 @@ def test_a_gauge_past_the_swath_is_not_crossed(offset: float):
     """
     assert abs(distance(offset)) > Half.OUTER
     assert crossed(offset).is_empty()
+
+
+def test_a_gauge_counts_every_pass_of_the_21_day_orbit_that_covers_it():
+    """
+    Asserts that a gauge counts each pass whose swath held it, the pass
+    numbers among them in order, and the passes in an average cycle, and
+    that a gauge no pass covers counts none.
+    """
+    counts = counted(
+        crossing(1, 242, "both"),
+        crossing(1, 7, "both"),
+        crossing(2, 7, "both"),
+        crossing(2, 520, "once"),
+        stations = ("both", "never", "once")
+    )
+
+    assert counts.drop("single_pass_number").rows() == [
+        ("both", [7, 242], 3, 1.5),
+        ("never", [], 0, 0.0),
+        ("once", [520], 1, 0.5)
+    ]
 
 
 def test_a_gauge_counts_no_pass_where_nothing_was_fetched():
@@ -404,6 +413,15 @@ def test_a_look_due_outside_the_fetched_passes_is_listed_nowhere():
     ]
 
 
+@mark.parametrize("latitude", [43.0, 45.0])
+def test_a_gauge_the_lines_stop_short_of_is_not_covered(latitude: float):
+    """
+    Asserts that a gauge beyond the first or the last line a pass kept
+    counts as no crossing, since no line of the part runs across it.
+    """
+    assert crossed(0.4, latitude=latitude).is_empty()
+
+
 def test_a_look_the_fetched_passes_lack_is_due_the_same_time_into_its_cycle():
     """
     Asserts that each cycle of a pass covering a gauge makes a look due,
@@ -436,15 +454,6 @@ def test_a_look_the_fetched_passes_lack_is_due_the_same_time_into_its_cycle():
         (3, 7, False, due(3)),
         (4, 7, True, due(4))
     ]
-
-
-@mark.parametrize("latitude", [43.0, 45.0])
-def test_a_gauge_the_lines_stop_short_of_is_not_covered(latitude: float):
-    """
-    Asserts that a gauge beyond the first or the last line a pass kept
-    counts as no crossing, since no line of the part runs across it.
-    """
-    assert crossed(0.4, latitude=latitude).is_empty()
 
 
 def test_a_pass_of_the_1_day_orbit_counts_toward_no_gauge():
@@ -514,10 +523,10 @@ def test_every_cycle_from_the_first_to_the_last_starts_one_period_after_another(
 
 def test_every_pass_step_is_read_again_on_every_run():
     """
-    Asserts that each step the module declares carries `recompute`, since
-    the tracks come from files the graph did not write and every step
-    calls code outside its own source, and that each is checked against
-    its schema.
+    Asserts that no step the module declares opts in to reading a kept
+    result back, since the tracks come from files the graph did not write
+    and every step calls code outside its own source, and that each is
+    checked against its schema.
     """
     graph = Graph.over(None, "tidemark.swot.steps")
     nodes = graph.nodes
@@ -525,10 +534,7 @@ def test_every_pass_step_is_read_again_on_every_run():
     assert set(graph.declared) == {
         "counts", "crossings", "cycles", "distances", "ground_tracks", "looks", "tracks"
     }
-    assert all(
-        nodes[step].tags.get(cache.BEHAVIOR_KEY) == "recompute"
-        for step in graph.declared
-    )
+    assert all(cache.BEHAVIOR_KEY not in nodes[step].tags for step in graph.declared)
     assert all(f"{step}_pandera_schema_validator" in nodes for step in graph.declared)
 
 
@@ -550,7 +556,7 @@ def test_the_tracks_step_reads_every_part_the_fetch_kept(data: Store):
     Asserts that the step reads the nadir track of each part in the fetch's
     directory, one row per line, into one table.
     """
-    subset = Subset.over(Catalog.shipped(), PipelineConfig())
+    subset = Subset.over()
     subset.directory.mkdir(parents=True)
 
     for number in (214, 242):

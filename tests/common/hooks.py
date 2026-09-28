@@ -18,14 +18,14 @@ from os          import environ
 from pathlib     import Path
 from shlex       import split
 from subprocess  import CompletedProcess, run as spawn
-from tomllib     import loads as from_toml
+from tomllib     import loads
 from typing      import Self
 
 from hooks.paths    import Checkout
 from hooks.protocol import Advice, Request, Verdict
 
 ROOT    = Checkout.repository()
-MISE    = from_toml((ROOT / ".mise" / "config.toml").read_text(encoding="utf-8"))
+MISE    = loads((ROOT / ".mise" / "config.toml").read_text(encoding="utf-8"))
 PACKAGE = ROOT / ".claude" / "hooks"
 SCRATCH = Path("/tmp/tidemark-scratch.abc123")
 
@@ -163,7 +163,7 @@ class Payload:
         return verdict.reply(self.request)
 
     @classmethod
-    def session(cls, source: str, *, identifier: str = "") -> Self:
+    def session(cls, source: str = "startup", *, identifier: str = "") -> Self:
         """
         Builds a `SessionStart` payload from `source`, carrying a session id
         when `identifier` names one.
@@ -183,7 +183,7 @@ class Payload:
         return cls.tool_call("Skill", {"args": args, "skill": name})
 
     @classmethod
-    def slash(cls, name: str, *, args: str = "", kind: str = "slash_command") -> Self:
+    def slash(cls, name: str, *, args: str = "12", kind: str = "slash_command") -> Self:
         """
         Builds a `UserPromptExpansion` payload for typing `/name args`.
         """

@@ -32,7 +32,7 @@ The gauge at Scarborough and the USGS gauges publish no flags at all.
 
 - A flag column a gauge never published stays empty rather than absent.
 - The ERDDAP sometimes repeats the first reading of a month, every column alike, and the table keeps one.
-- An elevation the server wrote as its fill value, which marks a missing reading, reads as empty, so an average over the series skips it.
+- An elevation the server wrote as its fill value, which marks a missing reading, reads as empty.
 - Every reading and every flag stay, including two readings at one instant that differ.
 
 ## A Series the Stakeholder Provides

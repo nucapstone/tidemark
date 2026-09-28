@@ -77,7 +77,7 @@ type(scope): concise description
 | **Part** | **Rule** |
 |---|---|
 | Type | `feat`, `fix`, `refactor`, `chore`, `docs`, or `test` |
-| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `citations`, `identity`, `pipeline`, `repo`, `storage`*) |
+| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `figures`, `citations`, `identity`, `pipeline`, `repo`, `storage`*) |
 | Title | Lowercase after the prefix, encompassing and descriptive |
 | Body | One hyphen bullet per thematic change, opening on a capitalized imperative verb unless it opens on a backticked identifier, near fifteen words counting a backticked token as one, never hand-wrapped |
 | One bullet | Folds into a stronger title instead of standing alone |
@@ -226,11 +226,10 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 |---|---|---|
 | Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | *`tests/<subpackage>/<module>.py`, mirroring `src/tidemark/` so each subpackage holds one module per module under test, with the task tests under `tests/tasks/`, the hook tests under `tests/hooks/`, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory or opens a connection outside the `network` mark* |
 | Property-based | Hypothesis, under `@given`, on the profiles the table below names | *The steps modules, for a contract that holds over every input rather than a chosen few* |
-| Snapshot | syrupy, reviewed as a diff when the output changes | *`tests/<subpackage>/fixtures/<module>/`, holding the CLI help text and the `gh` commands each `🌊 Draft` path runs as plain files today, and the matchup tables as they land* |
-| Integration | `pytest` over small fixtures committed beside the tests | *The steps modules, once a step reads real granules and gauge series* |
+| Snapshot | syrupy, reviewed as a diff when the output changes | *`tests/<subpackage>/fixtures/<module>/`, holding the CLI help text and the `gh` commands each `🌊 Draft` path runs as plain files* |
 | Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, and the NOAA CO-OPS API | *Marked `network`, run alone with `mise test -- -m network` before a release and deselected from every other run* |
 | End-to-end | The pipeline tasks from a fresh clone | *The tasks the README names, run before a release* |
-| Regression | The committed numbers and the figures under `docs/pages/figures/` | *The snapshot files and the figures, compared once the first figure lands* |
+| Regression | Vitest's file snapshots | *Each drawing under `docs/pages/figures/`, which the site suite compares against what its module draws and `mise draw` rewrites* |
 
 | **Piece** | **Purpose** |
 |---|---|

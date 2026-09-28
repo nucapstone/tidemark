@@ -4,10 +4,12 @@ how two schedules report the tables they read differently, and the shape the
 site's schedule page reads.
 """
 
-from pathlib  import Path
-from polars   import col
-from pydantic import ValidationError
-from pytest   import raises
+from common.granules import STARTED, whole
+from datetime        import timedelta
+from pathlib         import Path
+from polars          import col
+from pydantic        import ValidationError
+from pytest          import raises
 
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY
@@ -15,7 +17,7 @@ from tidemark.pipeline.graph import Graph
 from tidemark.storage.store  import Store
 from tidemark.swot.frames    import Half
 from tidemark.swot.schedule  import Schedule
-from tidemark.swot.schemas   import Reach
+from tidemark.swot.schemas   import Reach, Subset
 
 
 def cells(name: str, table: str) -> list[str]:
@@ -54,6 +56,28 @@ def test_a_schedule_drifts_nowhere_from_itself():
     assert shipped.drift(shipped) == []
 
 
+def test_a_schedule_of_one_pass_over_two_cycles_passes_every_check(data: Store):
+    """
+    Asserts that a fetch keeping one pass over the Bar Harbor gauge in two
+    cycles a repeat period apart computes every table through its step's
+    check, each holding a row.
+    """
+    subset = Subset.over()
+    subset.directory.mkdir(parents=True)
+
+    for cycle_number, started in ((29, STARTED), (30, STARTED + timedelta(days=21))):
+        whole(
+            subset.directory / f"cycle-{cycle_number}.nc",
+            cycle_number = cycle_number,
+            started      = started
+        )
+
+    schedule = Schedule.computed()
+
+    assert all(not table.is_empty() for _, table in schedule)
+    assert schedule.looks["seen"].all()
+
+
 def test_a_table_missing_a_column_is_refused_as_invalid():
     """
     Asserts that building a schedule from a table missing a column its
@@ -69,7 +93,8 @@ def test_drift_names_the_rows_each_side_holds_and_how_many_they_share():
     """
     Asserts that a table missing rows reports how many each side holds
     and how many the two share, and that a table holding the same rows in
-    another order says so, while the tables that agree report nothing.
+    another row or column order says so, while the tables that agree report
+    nothing.
     """
     shipped = Schedule.shipped()
     looks   = shipped.looks
@@ -80,7 +105,7 @@ def test_drift_names_the_rows_each_side_holds_and_how_many_they_share():
 
     assert shipped.drift(rebuilt) == [
         "ground_tracks holds the same rows in the package and in a rebuild, in "
-        "another order",
+        "another row or column order",
         f"looks holds {len(looks)} rows in the package and {len(looks) - 2} in a "
         f"rebuild, the two sharing {len(looks) - 2}"
     ]

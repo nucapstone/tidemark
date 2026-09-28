@@ -11,13 +11,14 @@ It takes the homepage from the `Homepage` address `pyproject.toml` declares
 under `[project.urls]`.
 """
 
-from functools  import cached_property
-from json       import dumps, loads as from_json
-from pathlib    import Path
-from pydantic   import BaseModel
-from subprocess import check_output, run
-from tomllib    import loads as from_toml
-from typing     import Self
+from functools     import cached_property
+from json          import dumps
+from pathlib       import Path
+from pydantic      import BaseModel
+from pydantic_core import from_json
+from subprocess    import check_output, run
+from tomllib       import loads
+from typing        import Self
 
 
 class Rulesets(BaseModel, extra="forbid", frozen=True):
@@ -133,7 +134,7 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
         Reads every ruleset `.github/rulesets/*.json` declares, in path
         order, and the `Homepage` address `pyproject.toml` declares.
         """
-        manifest = from_toml(Path("pyproject.toml").read_text(encoding="utf-8"))
+        manifest = loads(Path("pyproject.toml").read_text(encoding="utf-8"))
         return cls(
             declared = {
                 path: from_json(path.read_text(encoding="utf-8"))

@@ -6,12 +6,12 @@ with its `Label` rows, each validated from the file or the listing declaring
 it.
 """
 
-from json           import loads as from_json
 from more_itertools import always_iterable
 from pathlib        import Path
-from pydantic       import BaseModel, BeforeValidator, Field
+from pydantic       import BaseModel, BeforeValidator, StringConstraints
+from pydantic_core  import from_json
 from subprocess     import check_output
-from tomllib        import loads as from_toml
+from tomllib        import loads
 from typing         import Annotated, ClassVar, Literal, Self, TYPE_CHECKING
 
 from tidemark.identity.schemas import DIGITS
@@ -119,7 +119,7 @@ class Label(BaseModel, extra="forbid", frozen=True):
     run gha:sync:labels` syncs to the repository.
     """
 
-    color       : Annotated[str, Field(pattern=f"^{DIGITS}$")]
+    color       : Annotated[str, StringConstraints(pattern=f"^{DIGITS}$")]
     description : str
     name        : str
 
@@ -234,7 +234,7 @@ class Registry(BaseModel, extra="forbid", frozen=True):
         the file is parsed once however many checks read it.
         """
         return cls.model_validate(
-            tree.parsed(cls.file) if tree else from_toml(
+            tree.parsed(cls.file) if tree else loads(
                 cls.file.read_text(encoding="utf-8")
             )
         )

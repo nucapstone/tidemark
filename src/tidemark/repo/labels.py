@@ -31,9 +31,6 @@ class LabelCheck(Check):
     hue the palette keeps for a label alone is named where no label wears
     it. A file or a row that fails the parse ends the check there, because
     every comparison after it reads the registry that failed to build.
-    The label table in `.github/CONTRIBUTING.md` is held to the registry
-    by `docs:render`, which writes that table from it, and `RenderCheck`
-    reports where the two differ.
     """
 
     palette: Palette = Field(default_factory=Palette.shipped)

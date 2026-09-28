@@ -11,16 +11,17 @@ elevation of each low-cost gauge that runs them, which every flag column of
 a series accepts.
 """
 
-from enum import IntEnum
-from pandera.engines.polars_engine import DateTime
-from pandera.polars                import DataFrameModel, Field, dataframe_check
-from pandera.typing.polars         import DataFrame
-from polars import Expr, LazyFrame, col
-from typing import Any
+from enum           import IntEnum
+from pandera.polars import DataFrameModel, Field, PolarsData, dataframe_check
+from pandera.typing.polars import DataFrame
+from polars                import Datetime, Expr, LazyFrame, col
+from typing                import Any
 
-# `LATITUDE` and `LONGITUDE` hold Maine's extent in decimal degrees, which
+# `Instant` is the type every table holds an instant in, to the microsecond in
+# UTC. `LATITUDE` and `LONGITUDE` hold Maine's extent in decimal degrees, which
 # brackets every gauge this catalog covers and which a swapped pair falls outside.
 COOPS     = "coops"
+Instant   = Datetime("us", "UTC")
 KEY       = "station"
 LATITUDE  = (43.0, 47.5)
 LISTED    = {"source": "The ERDDAP and CO-OPS"}
@@ -71,30 +72,62 @@ def flagged(test: str) -> Any:
     )
 
 
-def keyed_columns(model: type[DataFrameModel], *leading: str) -> list[str]:
-    """
-    Lists the columns a table writes, the `station` key first wherever the
-    table carries it, then the columns `leading` names, then the rest in the
-    order the schema declares them.
-    """
-    declared = list(model.to_schema().columns)
-
-    return list(
-        dict.fromkeys(
-            [*(name for name in (KEY, *leading) if name in declared), *declared]
-        )
-    )
-
-
 def optional(**given: Any) -> Any:
     """
-    Declares a column that stays empty until something fills it, coerced to
-    its own type, with `given` naming the rest of what the column declares.
+    Declares a nullable column, empty by default and coerced to its own
+    type, with `given` naming the rest of what the column declares.
     """
     return Field(coerce=True, default=None, nullable=True, **given)
 
 
-class SeriesSchema(DataFrameModel):
+def survey(holds: str) -> Any:
+    """
+    Declares a column a survey fills, which no service publishes and which
+    stays empty where the table carries no survey, with `holds` naming what
+    the column holds.
+    """
+    return optional(
+        description = f"{holds}, empty where the table carries no survey",
+        metadata    = SUPPLIED
+    )
+
+
+class TableSchema(DataFrameModel):
+    """
+    The options every table the package checks shares and the order its
+    columns are written in, the `station` key first wherever the table
+    carries it.
+    """
+
+    class Config:
+        """
+        Sets the options the schema applies to the frame as a whole,
+        refusing a column the schema never declared and a column whose type
+        differs from the one its field declares.
+        """
+
+        strict = True
+
+    @classmethod
+    def columns(cls, *leading: str) -> list[str]:
+        """
+        Lists the columns the table writes.
+
+        Returns:
+            Every column, the `station` key first wherever the table carries
+            it, then the columns `leading` names, then the rest in the order
+            the schema declares them.
+        """
+        declared = list(cls.to_schema().columns)
+
+        return list(
+            dict.fromkeys(
+                [*(name for name in (KEY, *leading) if name in declared), *declared]
+            )
+        )
+
+
+class SeriesSchema(TableSchema):
     """
     One gauge's water level series, one row per reading, with the water
     surface elevation and each QARTOD flag named as the NERACOOS ERDDAP
@@ -104,8 +137,7 @@ class SeriesSchema(DataFrameModel):
     column, which is every USGS gauge and the Hohonu gauge at Scarborough,
     so every series carries the same columns whatever its source. The
     elevation stays empty where the server wrote its fill value in place of
-    a reading, and each flag stays as the code the test set, so a later step
-    decides which readings to keep.
+    a reading, and each flag stays as the code the test set.
     """
 
     navd88_meters: float = Field(
@@ -125,26 +157,22 @@ class SeriesSchema(DataFrameModel):
         ),
         isin = list(QartodFlag)
     )
-    station : str      = catalog_key()
-    time    : DateTime = Field(
-        coerce       = True,
-        description  = "The instant the reading was taken, in UTC",
-        dtype_kwargs = {"time_unit": "us", "time_zone": "UTC"}
+    station : str     = catalog_key()
+    time    : Instant = Field(
+        coerce      = True,
+        description = "The instant the reading was taken, in UTC"
     )
 
     class Config:
         """
-        Sets the options the schema applies to the series as a whole,
-        filling a flag column the gauge's dataset never published so every
-        series carries the same columns, and refusing a column the schema
-        never declared.
+        Fills each nullable column the series lacks, so every series carries
+        the same columns whichever flags its dataset publishes.
         """
 
         add_missing_columns = True
-        strict              = True
 
     @classmethod
-    def columns(cls) -> list[str]:
+    def columns(cls, *leading: str) -> list[str]:
         """
         Orders the columns a series carries, the `station` key and the
         instant leading the elevation and the flags read at that instant.
@@ -153,10 +181,10 @@ class SeriesSchema(DataFrameModel):
             Those columns, the elevation and the flags in the order the schema
             declares them.
         """
-        return keyed_columns(cls, "time")
+        return super().columns("time", *leading)
 
 
-class StationSchema(DataFrameModel):
+class StationSchema(TableSchema):
     """
     The station table, one field per column, keyed by each gauge's NERACOOS
     ERDDAP dataset id or its NOAA CO-OPS station id, which the `station`
@@ -199,30 +227,18 @@ class StationSchema(DataFrameModel):
         metadata = SUPPLIED
     )
     latitude: float = Field(
-        coerce      = True,
         description = "Where the gauge sits in degrees north, inside Maine's extent",
-        ge          = LATITUDE[0],
-        le          = LATITUDE[1],
+        in_range    = LATITUDE,
         metadata    = LISTED
     )
     longitude: float = Field(
-        coerce      = True,
         description = "Where the gauge sits in degrees east, inside Maine's extent",
-        ge          = LONGITUDE[0],
-        le          = LONGITUDE[1],
+        in_range    = LONGITUDE,
         metadata    = LISTED
     )
-    name: str = Field(
-        coerce      = True,
-        description = "The place the gauge sits",
-        metadata    = LISTED
-    )
-    operator: str = Field(
-        coerce      = True,
-        description = "Who runs the gauge",
-        metadata    = LISTED
-    )
-    retired: str = optional(
+    name     : str = Field(description="The place the gauge sits", metadata=LISTED)
+    operator : str = Field(description="Who runs the gauge", metadata=LISTED)
+    retired  : str = optional(
         description =
             "The date NOAA removed the station, which stays empty while it operates",
         metadata = {"source": "CO-OPS"}
@@ -235,15 +251,10 @@ class StationSchema(DataFrameModel):
         isin     = ["radar", "ultrasonic"],
         metadata = {"source": "The Hohonu dashboard"}
     )
-    sensor_navd88_m: float = optional(
-        description = (
-            "The surveyed elevation of the sensor in meters above NAVD 88, empty "
-            "where the table carries no survey"
-        ),
-        metadata = SUPPLIED
+    sensor_navd88_m: float = survey(
+        holds = "The surveyed elevation of the sensor in meters above NAVD 88"
     )
     source: str = Field(
-        coerce      = True,
         description = (
             "Which service supplied the row, either the NERACOOS ERDDAP or NOAA "
             "CO-OPS"
@@ -253,41 +264,16 @@ class StationSchema(DataFrameModel):
     )
     station: str = Field(
         description = "The key every step reads a gauge by",
-        metadata    = LISTED,
-        unique      = True
+        metadata    = LISTED
     )
-    survey_date: str = optional(
-        description =
-            "The date the survey ran, empty where the table carries no survey",
-        metadata = SUPPLIED
+    survey_date  : str = survey("The date the survey ran")
+    survey_frame : str = survey("The reference frame the survey worked in")
+    survey_geoid : str = survey(
+        holds = "The geoid model the survey read its height above sea level from"
     )
-    survey_frame: str = optional(
-        description = (
-            "The reference frame the survey worked in, empty where the table "
-            "carries no survey"
-        ),
-        metadata = SUPPLIED
-    )
-    survey_geoid: str = optional(
-        description = (
-            "The geoid model the survey read its height above sea level from, empty "
-            "where the table carries no survey"
-        ),
-        metadata = SUPPLIED
-    )
-    survey_method: str = optional(
-        description = (
-            "How the survey established the elevation, empty where the table "
-            "carries no survey"
-        ),
-        metadata = SUPPLIED
-    )
-    survey_uncertainty_m: float = optional(
-        description = (
-            "The vertical uncertainty the survey reports in meters, empty where the "
-            "table carries no survey"
-        ),
-        metadata = SUPPLIED
+    survey_method        : str   = survey("How the survey established the elevation")
+    survey_uncertainty_m : float = survey(
+        holds = "The vertical uncertainty the survey reports in meters"
     )
     vendor: str = optional(
         description = (
@@ -300,16 +286,15 @@ class StationSchema(DataFrameModel):
 
     class Config:
         """
-        Sets the options the schema applies to the frame as a whole, filling
-        a column the file no longer carries so every later step reads the
-        same columns, and refusing a column the schema never declared.
+        Fills a column the file no longer carries so every later step reads
+        the same columns, and refuses a second row for one gauge.
         """
 
         add_missing_columns = True
-        strict              = True
+        unique              = [KEY]
 
     @dataframe_check
-    def a_noaa_row_carries_its_station_id(cls, stations: Any) -> LazyFrame:
+    def a_noaa_row_carries_its_station_id(cls, stations: PolarsData) -> LazyFrame:
         """
         Checks that every row the CO-OPS metadata API supplied reads as an
         anchor and names the station id NOAA operates it under.
@@ -322,19 +307,9 @@ class StationSchema(DataFrameModel):
     def anchored(cls) -> Expr:
         """
         Matches a gauge whose vertical reference an agency has already
-        established, which the comparison holds fixed rather than
-        estimating.
+        established.
         """
         return col("anchor")
-
-    @classmethod
-    def columns(cls) -> list[str]:
-        """
-        Lists the columns `stations.parquet` holds, the `station` key
-        leading the columns it keys and the rest in the order the schema
-        declares them.
-        """
-        return keyed_columns(cls)
 
     @classmethod
     def supplied(cls) -> list[str]:
@@ -354,8 +329,7 @@ class StationSchema(DataFrameModel):
     @classmethod
     def surveyed(cls) -> Expr:
         """
-        Matches a gauge whose sensor elevation a survey has established,
-        which is what an estimate for that gauge is judged against.
+        Matches a gauge whose sensor elevation a survey has established.
         """
         return col("sensor_navd88_m").is_not_null()
 

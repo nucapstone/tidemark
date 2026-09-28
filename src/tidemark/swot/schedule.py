@@ -9,7 +9,7 @@ which is what `tidemark schedule` and the `data:schedule` task run, and
 
 from importlib.resources import files
 from pathlib             import Path
-from polars              import DataFrame, col, concat_list, format, len as count, lit, read_parquet, when
+from polars              import DataFrame, col, concat_list, format, lit, read_parquet, when
 from pydantic            import BaseModel
 from typing              import Self
 
@@ -30,12 +30,7 @@ class Schedule(BaseModel, extra="forbid"):
     the ground track of each of those passes, and every look due at each
     gauge.
 
-    Constructing one validates each table against its schema. A
-    member returns:
-
-    - `document`, the schedule as the site's schedule page reads it
-    - `drift`, one line for each table another schedule reads differently
-    - `sides` and `tally`, the tables the page's two widgets stand over
+    Constructing one validates each table against its schema.
     """
 
     counts        : CountFrame
@@ -86,8 +81,10 @@ class Schedule(BaseModel, extra="forbid"):
                 "pass_number",
                 maintain_order = True
             ).agg(
-                heading = col("velocity_heading").get(count() // 2),
-                track   = concat_list("longitude", "latitude")
+                heading = col("velocity_heading").get(
+                    col("velocity_heading").len() // 2
+                ),
+                track = concat_list("longitude", "latitude")
             ).to_dicts(),
 
             "radius" : Reach.RADIUS,
@@ -123,7 +120,8 @@ class Schedule(BaseModel, extra="forbid"):
         Returns:
             One line for each table the two read differently, naming how
             many rows each holds and how many of them the two share, or
-            that they share every row in another order, and an empty list
+            that they share every row in another row or column order, and an
+            empty list
             where the two schedules agree.
         """
         return [
@@ -131,7 +129,7 @@ class Schedule(BaseModel, extra="forbid"):
             f"rebuild, the two sharing {len(mine) - len(unmatched(mine, theirs))}"
             if len(mine) != len(theirs) or not unmatched(mine, theirs).is_empty()
             else f"{table} holds the same rows in the package and in a rebuild, in "
-            "another order"
+            "another row or column order"
             for table, mine, theirs in (
                 (table, getattr(self, table), getattr(live, table))
                 for table in type(self).model_fields
@@ -221,7 +219,10 @@ class Schedule(BaseModel, extra="forbid"):
         due there, the looks the fetched passes hold, and those held in an
         average cycle.
         """
-        counted = self.looks.group_by(KEY).agg(due=count(), held=col("seen").sum())
+        counted = (
+            self.looks.group_by(KEY)
+                .agg(due=col("seen").len(), held=col("seen").sum())
+        )
 
         return str(
             Table(

@@ -9,7 +9,7 @@ from common.tables     import tabulated
 from pathlib           import Path
 from pytest            import Config, MonkeyPatch, fixture
 from pytest_subprocess import FakeProcess
-from tomllib           import loads as from_toml
+from tomllib           import loads
 
 from tidemark.cli             import app
 from tidemark.docs.outputs    import Region
@@ -154,7 +154,7 @@ def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
     `.github/labels.toml` declares, in the order declared, so a label added
     there reaches `.github/CONTRIBUTING.md` without a second edit.
     """
-    declared = from_toml(
+    declared = loads(
         (rooted / ".github/labels.toml").read_text(encoding="utf-8")
     )["labels"]
     table = Labels.read().table

@@ -3,17 +3,14 @@ Declares the pass schedule as steps of the analysis graph, which `tidemark
 run` computes over the passes `tidemark fetch swot` kept. The steps read the
 nadir track of every pass, find where each gauge sits across every pass that
 runs near it, count the passes whose swath covers each gauge, and list every
-look due at each gauge. Every step sets its caching to `RECOMPUTE`, because
-the first reads files the graph did not write and each calls code defined
-outside its own source.
+look due at each gauge.
 """
 
-from concurrent.futures          import ProcessPoolExecutor
-from hamilton.function_modifiers import cache
-from polars import Datetime, Float64, Int64, coalesce, col, int_ranges, len as count, lit
+from concurrent.futures import ProcessPoolExecutor
+from polars             import Float64, Int64, coalesce, col, int_ranges, lit
 
 from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.frames   import KEY, StationFrame
+from tidemark.gauges.frames   import Instant, KEY, StationFrame
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import checked
@@ -23,7 +20,6 @@ from tidemark.swot.frames     import LookSchema, PassSchema, TrackFrame
 from tidemark.swot.schemas    import Reach, Subset
 
 
-@cache(behavior="recompute")
 @checked
 def crossings(stations: StationFrame, tracks: TrackFrame) -> CrossingFrame:
     """
@@ -72,7 +68,6 @@ def crossings(stations: StationFrame, tracks: TrackFrame) -> CrossingFrame:
     )
 
 
-@cache(behavior="recompute")
 @checked
 def cycles(tracks: TrackFrame) -> CycleFrame:
     """
@@ -90,6 +85,11 @@ def cycles(tracks: TrackFrame) -> CycleFrame:
 
     Args:
         tracks: The nadir track of every pass the fetch kept.
+
+    Raises:
+        ValueError: Where the fetch kept passes of the 21-day orbit but
+                    no pass number in two cycles, which leaves the repeat
+                    period unmeasured.
     """
     passes = tracks.filter(PassSchema.nominal()).group_by(
         "cycle_number",
@@ -104,7 +104,7 @@ def cycles(tracks: TrackFrame) -> CycleFrame:
         - (col("cycle_number") - 1) * col("repeat")
     ).median()
 
-    return (
+    dated = (
         passes.with_columns(repeat=repeat)
         .select(
             cycle_number = int_ranges(
@@ -120,14 +120,21 @@ def cycles(tracks: TrackFrame) -> CycleFrame:
             start = (
                 (col("first") + (col("cycle_number") - 1) * col("repeat"))
                 .cast(Int64)
-                .cast(Datetime("us", "UTC"))
+                .cast(Instant)
             )
         )
         .select(CycleSchema.columns())
     )
 
+    if dated["start"].has_nulls():
+        raise ValueError(
+            "The fetch kept no pass number in two cycles of the 21-day orbit, so no "
+            "repeat period dates the cycles"
+        )
 
-@cache(behavior="recompute")
+    return dated
+
+
 @checked
 def distances(crossings: CrossingFrame) -> DistanceFrame:
     """
@@ -151,7 +158,6 @@ def distances(crossings: CrossingFrame) -> DistanceFrame:
     )
 
 
-@cache(behavior="recompute")
 @checked
 def ground_tracks(distances: DistanceFrame, tracks: TrackFrame) -> GroundTrackFrame:
     """
@@ -168,7 +174,7 @@ def ground_tracks(distances: DistanceFrame, tracks: TrackFrame) -> GroundTrackFr
         tracks.filter(PassSchema.nominal())
               .join(distances.select("pass_number").unique(), on="pass_number")
               .group_by("pass_number", "cycle_number")
-              .agg(lines=count())
+              .len(name="lines")
               .sort("lines", "cycle_number", descending=[True, False])
               .unique("pass_number", keep="first")
     )
@@ -187,7 +193,6 @@ def ground_tracks(distances: DistanceFrame, tracks: TrackFrame) -> GroundTrackFr
     )
 
 
-@cache(behavior="recompute")
 @checked
 def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
     """
@@ -238,7 +243,6 @@ def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
     )
 
 
-@cache(behavior="recompute")
 @checked
 def counts(crossings: CrossingFrame, stations: StationFrame) -> CountFrame:
     """
@@ -287,7 +291,6 @@ def counts(crossings: CrossingFrame, stations: StationFrame) -> CountFrame:
     )
 
 
-@cache(behavior="recompute")
 @checked
 def tracks(catalog: Catalog, config: PipelineConfig) -> TrackFrame:
     """

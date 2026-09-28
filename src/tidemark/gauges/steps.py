@@ -1,42 +1,30 @@
 """
 Declares the station catalog as the first steps of the analysis graph,
 which `tidemark run` computes. One step reads the catalog, a second returns
-the whole table, and one step returns each subset of gauges the comparison
-treats differently, which `docs/pages/sources/coverage.md` tells apart. Each
-table step carries `checked`, which holds its table to the `StationSchema`
-its return annotation names, so a frame a later change breaks fails at the
-step that produced it. Every step sets its caching to `RECOMPUTE`, because
-Hamilton takes a step's fingerprint from that step's own source alone, which
-misses an edit to the `Catalog` code the step calls.
+the whole table, and the other two return the anchors and the targets,
+which `docs/pages/sources/coverage.md` tells apart. Each table step
+carries `checked`, which holds its table to the `StationSchema` its return
+annotation names.
 """
-
-from hamilton.function_modifiers import cache
 
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import StationFrame
 from tidemark.pipeline.graph import checked
 
 
-@cache(behavior="recompute")
 def catalog() -> Catalog:
     """
     Reads the station catalog the package ships from `stations.parquet`.
-
-    This step sets its caching to `RECOMPUTE`, so it reads the file on every
-    run. Hamilton takes no fingerprint of a file it did not write, so a kept
-    result would otherwise hide an edit to the table.
     """
     return Catalog.shipped()
 
 
-@cache(behavior="recompute")
 @checked
 def anchors(catalog: Catalog) -> StationFrame:
     """
     Narrows the catalog to the gauges whose vertical reference an agency
-    has already established, meaning the NOAA stations and the USGS gauges,
-    which the comparison holds rather than estimates. `Catalog.anchors`
-    defines them.
+    has already established, meaning the NOAA stations and the USGS gauges.
+    `Catalog.anchors` defines them.
 
     Args:
         catalog: The station catalog the package ships.
@@ -44,18 +32,14 @@ def anchors(catalog: Catalog) -> StationFrame:
     return catalog.anchors
 
 
-@cache(behavior="recompute")
 @checked
 def stations(catalog: Catalog) -> StationFrame:
     """
-    Gathers every gauge the catalog covers, which is the table the subsets
-    below are drawn from.
+    Gathers every gauge the catalog covers.
 
-    The frame arrives already validated, coerced, and filled by the
-    `Catalog` that holds it, and the check here states the same contract at
-    the step, so a frame a later change breaks fails where it was produced.
-    Hamilton's pandera validator reads the validated frame and discards
-    it, so a column the schema fills reaches the next step only because
+    The check here holds the frame `Catalog` already validated, coerced,
+    and filled. Hamilton's pandera validator discards the frame the check
+    returns, so a column the schema fills reaches the next step only because
     `Catalog` filled it first.
 
     Args:
@@ -64,14 +48,11 @@ def stations(catalog: Catalog) -> StationFrame:
     return catalog.stations
 
 
-@cache(behavior="recompute")
 @checked
 def targets(catalog: Catalog) -> StationFrame:
     """
-    Narrows the catalog to the low-cost gauges whose sensor elevation this
-    project exists to estimate without a survey, some of which already have
-    a GNSS survey to judge an estimate against. `Catalog.low_cost` defines
-    them.
+    Narrows the catalog to the low-cost gauges, whose vertical reference no
+    agency has established. `Catalog.low_cost` defines them.
 
     Args:
         catalog: The station catalog the package ships.

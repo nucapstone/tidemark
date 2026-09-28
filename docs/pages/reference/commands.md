@@ -4,7 +4,7 @@
 
 ## Running a Subcommand
 
-Every subcommand runs through `uv run`, which builds the environment from `uv.lock` before it runs anything, so no separate install step exists:
+Every subcommand runs through `uv run`, which builds the environment from `uv.lock` before it runs anything:
 
 ```bash
 uv run tidemark catalog
@@ -42,7 +42,7 @@ Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surfac
 * [`clean`](#tidemark-clean): Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
 * [`fetch`](#tidemark-fetch): Fetches what each source publishes into its directory under `data/`.
 * [`login`](#tidemark-login): Logs in to NASA Earthdata, or names the source that already supplies a login.
-* [`run`](#tidemark-run): Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again, and records the settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens.
+* [`run`](#tidemark-run): Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens.
 * [`schedule`](#tidemark-schedule): Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.
 
 #### `tidemark cache`
@@ -201,12 +201,11 @@ how many days remain, and exits 1 when:
 tidemark run [OPTIONS] [ARGS...]
 ```
 
-Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again, and records the settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens.
+Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens.
 
 Prints one line for each name the graph declares no step for, beside a
 line naming the steps it does declare, and exits 1 without computing or
-recording anything, so a mistyped name is reported rather than raising
-partway through a run.
+recording anything.
 
 **Arguments**:
 
@@ -269,8 +268,6 @@ prints a line saying so and exits 1 without writing anything.
 
 ## Worked Examples
 
-cyclopts renders no examples, so each one below is written by hand.
-
 ### Rebuilding the Station Catalog
 
 `tidemark catalog` reads the services that publish gauge metadata and writes the table the package ships. Run it through its task, which [Inside the Station Catalog](../sources/stations.md) describes in full:
@@ -279,7 +276,7 @@ cyclopts renders no examples, so each one below is written by hand.
 mise run data:catalog
 ```
 
-Read those same services without writing anything, which is what to run before a release:
+Read those same services without writing anything:
 
 ```bash
 mise run data:catalog -- --check
@@ -329,16 +326,16 @@ mise run data:fetch:swot -- --threads 8
 
 ### Computing the Analysis Steps
 
-`tidemark run` computes every step the analysis graph declares, reading back each result Hamilton already kept rather than computing it again:
+`tidemark run` computes every step the analysis graph declares and records the run under `data/runs/`:
 
 ```bash
 uv run tidemark run
 ```
 
-Naming a step computes that step and whatever it reads, and a flag changes one setting for a single run. [The Analysis Graph](../methods/graph.md) sets out what a rerun repeats and where each setting is written down:
+Naming a step computes that step and whatever it reads, and a flag changes one setting for a single run. [The Analysis Graph](../methods/graph.md) sets out where each setting is written down and what each run records:
 
 ```bash
-uv run tidemark run targets --radius-m 50000
+uv run tidemark run looks
 ```
 
 ### Rebuilding the Pass Schedule
@@ -373,7 +370,7 @@ uv run tidemark cite lichtman2025 hay2025
 
 ### Removing Fetched Files
 
-`tidemark clean` empties `data/` of everything except the files the stakeholder shared by hand. Its task prompts for confirmation first:
+`tidemark clean` empties `data/` of everything except `data/provided/`, which holds the files the stakeholder shared, and `data/runs/`, which holds the record of each run. Its task prompts for confirmation first:
 
 ```bash
 mise run data:clean

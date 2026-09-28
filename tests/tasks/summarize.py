@@ -49,7 +49,7 @@ def jobs(**results: str) -> dict:
     return {name: job(result) for name, result in results.items()}
 
 
-def pages(build: str, deploy: str) -> dict:
+def pages(build: str = "success", deploy: str = "success") -> dict:
     """
     Poses a `needs` context for the pages workflow.
 
@@ -182,14 +182,14 @@ def summarize(
         ),
         param(
             "pages",
-            pages("success", "success"),
+            pages(),
             0,
             "✅ Deployed [`0123456`]",
             id = "pages-deployed"
         ),
         param(
             "pages",
-            pages("success", "success"),
+            pages(),
             0,
             "The coverage reports this workflow run attached: "
             f"[`python-coverage`]({ATTACHED}), [`site-coverage`]({ATTACHED}).",
@@ -197,7 +197,7 @@ def summarize(
         ),
         param(
             "pages",
-            pages("success", "success"),
+            pages(),
             0,
             "| **Commit** | **Pooled Total** | **Change** |\n"
             "|---|---|---|\n"
@@ -209,7 +209,7 @@ def summarize(
         ),
         param(
             "pages",
-            pages("success", "failure"),
+            pages(deploy="failure"),
             1,
             "❌ The site did not deploy from",
             id = "pages-deploy-failed"
@@ -309,7 +309,7 @@ def test_summary_appends_to_the_workflow_step_summary_file(
             id = "upload-left-empty"
         ),
         param("pages", pages("failure", "skipped"), "Pooled Total", id="build-failed"),
-        param("pages", pages("success", "failure"), "Pooled Total", id="deploy-failed")
+        param("pages", pages(deploy="failure"), "Pooled Total", id="deploy-failed")
     ]
 )
 def test_a_summary_leaves_out_what_its_run_did_not_publish(

@@ -13,7 +13,7 @@ disk has drifted from what it renders:
 from abc             import abstractmethod
 from collections.abc import Callable, Iterable
 from difflib         import unified_diff
-from json            import dumps as to_json
+from json            import dumps
 from pathlib         import Path
 from pydantic        import BaseModel
 from subprocess      import CalledProcessError, check_output, run
@@ -188,8 +188,7 @@ class Footnotes(Output):
     def tracked(cls, bibliography: Bibliography) -> list[Self]:
         """
         Builds one for every Markdown file git tracks, each held to
-        `bibliography`, so a page added under any directory joins with no
-        edit here.
+        `bibliography`.
         """
         return [
             cls(bibliography=bibliography, name="footnotes", page=page)
@@ -232,8 +231,7 @@ class Layout(Output):
     def tracked(cls, rendered: Iterable[Output]) -> list[Self]:
         """
         Builds one for every JSON file git tracks that none of `rendered`
-        writes from a declaration, so a file added under any directory joins
-        with no edit here.
+        writes from a declaration.
         """
         written = {output.page for output in rendered}
         return [
@@ -328,8 +326,7 @@ class Region(Output):
         one opening marker followed by one closing marker.
 
         Each marker is counted across the whole page, so a page whose prose
-        names a marker of its own, in backticks for instance, is refused
-        rather than split at that mention with the text after it lost.
+        names a marker of its own, in backticks for instance, is refused.
         """
         counted = text.count(self.opens) == text.count(self.closes) == 1
         if not counted or text.index(self.opens) > text.index(self.closes):
@@ -358,7 +355,7 @@ class Document(Region):
         return cls(
             name     = name,
             page     = page,
-            rendered = lambda: cls.laid(f"{to_json(value(), ensure_ascii=False)}\n")
+            rendered = lambda: cls.laid(f"{dumps(value(), ensure_ascii=False)}\n")
         )
 
     @staticmethod

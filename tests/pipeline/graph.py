@@ -134,6 +134,23 @@ def test_a_record_outside_its_model_fails_at_its_own_step(config: PipelineConfig
         Graph.over(config, "common.failing").compute("miscounted")
 
 
+def test_a_recorded_run_writes_each_table_it_derives_into_its_directory(
+    clone  : Store,
+    config : PipelineConfig
+):
+    """
+    Asserts that a recorded run writes each table it computed from another
+    table into its own directory as Parquet, reading back as the step
+    returned it, and writes no table read straight out of the catalog.
+    """
+    graph     = Graph.over(config, recorded=True)
+    results   = graph.compute("counts", "stations")
+    directory = Path(graph.recorder.run_directory)
+
+    assert [path.name for path in directory.glob("*.parquet")] == ["counts.parquet"]
+    assert_frame_equal(read_parquet(directory / "counts.parquet"), results["counts"])
+
+
 def test_a_rerun_recomputes_only_what_the_disabled_fetch_forces(config: PipelineConfig):
     """
     Asserts that a second run reads the validated frame and the saved file
@@ -174,16 +191,14 @@ def test_a_step_delegating_to_a_helper_never_serves_a_stale_result(
 
     Hamilton fingerprints a step from that step's own source alone, so a
     delegate's fingerprint never moves when the code it calls does, which is
-    why every step the package ships sets its caching to recompute.
+    why the cache computes every step again unless the step opts in.
     """
     monkeypatch.syspath_prepend(tmp_path)
     helper = tmp_path / "delegated.py"
     helper.write_text("def derive():\n    return 7\n", encoding="utf-8")
     (tmp_path / "delegating.py").write_text(
         '"""A module whose one step delegates to a helper."""\n\n'
-        "import delegated\n\n"
-        "from hamilton.function_modifiers import cache\n\n\n"
-        '@cache(behavior="recompute")\n'
+        "import delegated\n\n\n"
         "def derived() -> int:\n"
         '    """\n    Returns whatever the helper derives.\n    """\n'
         "    return delegated.derive()\n",
@@ -376,6 +391,17 @@ def test_only_a_recorded_graph_attaches_a_recorder(
     assert Graph.over(config).adapters == []
     assert recorded.adapters == [recorded.recorder]
     assert isinstance(recorded.recorder, Recorder)
+
+
+def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfig):
+    """
+    Asserts that a recorded graph saves each table the package derives from
+    another table, and that a graph recording nothing saves none.
+    """
+    assert set(Graph.over(config, recorded=True).saved) == {
+        "counts", "crossings", "cycles", "distances", "ground_tracks", "looks"
+    }
+    assert Graph.over(config).saved == {}
 
 
 def test_save_to_parquet_writes_the_frame_under_data(config: PipelineConfig):

@@ -8,10 +8,10 @@ a checkout.
 """
 
 from collections.abc import Iterator
-from json            import loads as from_json
 from more_itertools  import filter_map, unique
 from pathlib         import Path
 from pydantic        import Field
+from pydantic_core   import from_json
 from subprocess      import run
 
 from hooks.shell             import argv, captures, stripped
