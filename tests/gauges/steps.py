@@ -38,8 +38,8 @@ def test_a_rerun_computes_every_gauge_step_again(data: Store):
     than reading any of them back, since each one reads the shipped table or
     a property over it and so declares `RECOMPUTE`.
     """
-    Graph.over(None, "tidemark.gauges.steps").compute()
-    graph = Graph.over(None, "tidemark.gauges.steps")
+    Graph.over(None, steps.__name__).compute()
+    graph = Graph.over(None, steps.__name__)
     graph.compute()
 
     assert set(graph.declared) <= set(graph.executed)
@@ -72,7 +72,7 @@ def test_every_gauge_step_is_read_again_on_every_run(data: Store):
     of these is a single call into `Catalog`, so without `recompute` an edit
     to the property would leave the step serving what it kept before.
     """
-    graph     = Graph.over(None, "tidemark.gauges.steps")
+    graph     = Graph.over(None, steps.__name__)
     behaviors = {
         variable.name: variable.tags.get(cache.BEHAVIOR_KEY)
         for variable in graph.variables

@@ -19,6 +19,7 @@ from pandera.typing.polars import DataFrame
 from polars                import Datetime, Expr, Int64, List, col, lit, when
 from typing                import Any
 
+from tidemark.gauges.frames   import catalog_key, keyed_columns
 from tidemark.pipeline.config import Quality
 
 
@@ -105,7 +106,7 @@ def sourced(kind: Held, **given: Any) -> Any:
 class TableSchema(DataFrameModel):
     """
     The options every SWOT table shares and the order its columns are
-    written in.
+    written in, the `station` key first wherever the table carries it.
     """
 
     class Config:
@@ -124,16 +125,42 @@ class TableSchema(DataFrameModel):
         Lists the columns the table writes.
 
         Returns:
-            Every column, in the order the schema declares them.
+            Every column, the key first and the rest in the order the schema
+            declares them.
         """
-        return list(cls.to_schema().columns)
+        return keyed_columns(cls)
 
 
-class PartSchema(TableSchema):
+class PassSchema(TableSchema):
+    """
+    The two numbers naming a pass, which every table read out of the
+    passes and every crossing carries, each held in a granule as a global
+    attribute.
+    """
+
+    cycle_number: int = sourced(
+        description = "The repeat cycle the pass belongs to",
+        kind        = Held.ATTRIBUTE
+    )
+    pass_number: int = sourced(
+        description = "The pass within its repeat cycle",
+        kind        = Held.ATTRIBUTE
+    )
+
+
+class PartSchema(PassSchema):
     """
     The lookups every table read out of the passes a fetch kept shares, each
     field's metadata naming where a granule holds its value.
     """
+
+    @classmethod
+    def attributed(cls, attributes: Mapping[str, object]) -> list[Expr]:
+        """
+        Builds a column for each global attribute the table reads from a
+        pass, holding on every row the value `attributes` gives it.
+        """
+        return [lit(attributes[name]).alias(name) for name in cls.held(Held.ATTRIBUTE)]
 
     @classmethod
     def held(cls, kind: Held) -> list[str]:
@@ -150,14 +177,6 @@ class PartSchema(TableSchema):
             for name, column in cls.to_schema().columns.items()
             if column.metadata.get("read") == kind
         )
-
-    @classmethod
-    def stamped(cls, attributes: Mapping[str, object]) -> list[Expr]:
-        """
-        Builds a column for each global attribute the table reads from a
-        pass, holding on every row the value `attributes` gives it.
-        """
-        return [lit(attributes[name]).alias(name) for name in cls.held(Held.ATTRIBUTE)]
 
 
 class SampleSchema(PartSchema):
@@ -193,10 +212,6 @@ class SampleSchema(PartSchema):
             "The distance in meters from the satellite's nadir track, negative on "
             "its left side"
         )
-    )
-    cycle_number: int = sourced(
-        description = "The repeat cycle the pass belongs to",
-        kind        = Held.ATTRIBUTE
     )
     dac: float = measured(
         description = (
@@ -262,10 +277,6 @@ class SampleSchema(PartSchema):
         description =
             "The long-period tide in meters that the equilibrium tide leaves out"
     )
-    pass_number: int = sourced(
-        description = "The pass within its repeat cycle",
-        kind        = Held.ATTRIBUTE
-    )
     pole_tide: float = measured(
         description = "The pole tide in meters"
     )
@@ -330,10 +341,6 @@ class TrackSchema(PartSchema):
     measured and which way the satellite flew.
     """
 
-    cycle_number: int = sourced(
-        description = "The repeat cycle the pass belongs to",
-        kind        = Held.ATTRIBUTE
-    )
     latitude_nadir: float = measured(
         description = "Where the point beneath the satellite sat in degrees north"
     )
@@ -342,10 +349,6 @@ class TrackSchema(PartSchema):
             "Where the point beneath the satellite sat in degrees east, from -180 "
             "to 180"
         )
-    )
-    pass_number: int = sourced(
-        description = "The pass within its repeat cycle",
-        kind        = Held.ATTRIBUTE
     )
     time: Datetime("us", "UTC") = measured(
         description = "The instant the line was measured at, in UTC"
@@ -358,7 +361,7 @@ class TrackSchema(PartSchema):
     )
 
 
-class CrossingSchema(TableSchema):
+class CrossingSchema(PassSchema):
     """
     The crossings table, one row for each pass whose swath covers a gauge,
     naming the gauge, the pass, how far across the swath the gauge sits, and
@@ -371,20 +374,12 @@ class CrossingSchema(TableSchema):
             "negative on its left side"
         )
     )
-    cycle_number: int = Field(
-        description = "The repeat cycle the pass belongs to"
-    )
     half_swath: str = Field(
         description = "The half swath the gauge falls in, left or right of the track",
         isin        = list(Half)
     )
-    pass_number: int = Field(
-        description = "The pass within its repeat cycle"
-    )
-    station: str = Field(
-        description = "The key the station catalog files the gauge under"
-    )
-    time: Datetime("us", "UTC") = Field(
+    station : str = catalog_key()
+    time    : Datetime("us", "UTC") = Field(
         description = (
             "The instant the line of the swath crossing the gauge was measured at, in "
             "UTC"
@@ -429,9 +424,7 @@ class ScheduleSchema(TableSchema):
             "distance across the swath in every cycle"
         )
     )
-    station: str = Field(
-        description = "The key the station catalog files the gauge under"
-    )
+    station: str = catalog_key()
 
 
 CrossingFrame = DataFrame[CrossingSchema]

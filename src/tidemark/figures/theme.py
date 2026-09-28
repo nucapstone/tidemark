@@ -16,7 +16,8 @@ from importlib.resources     import files
 from matplotlib              import RcParams, cycler
 from matplotlib.font_manager import fontManager
 from pathlib                 import Path
-from pydantic                import BaseModel, Field
+from pydantic                import BaseModel, Field, HttpUrl, computed_field
+from typing import Literal
 
 from tidemark.identity.schemas import Palette
 
@@ -49,16 +50,123 @@ class Chrome(BaseModel, extra="forbid", frozen=True):
         return {name.replace("_", "-"): width for name, width in self}
 
 
-class Faces(BaseModel, extra="forbid", frozen=True):
+class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The family a chart sets each kind of text in, meaning the numerals its
-    ticks carry, the words of its axis labels and legend, and its title,
-    each a face the package ships under `fonts/`.
+    One face the site and the charts set, as a chart and a page name it and
+    as the site loads it from its Fontsource package.
     """
 
-    numerals : str = "JetBrains Mono"
-    text     : str = "Literata"
-    title    : str = "Young Serif"
+    entries: list[str]
+    """
+    Each stylesheet of the package the site imports, one per axis and style
+    it sets, named as the package names the file.
+    """
+
+    fallback: Literal["mono", "serif"]
+    """
+    The stack of the reader's own faces the site sets while the face loads,
+    named as `paint.ts` names it.
+    """
+
+    family: str
+    """
+    The family a chart and a page name the face by.
+    """
+
+    package: str
+    """
+    The Fontsource package the site loads the face from.
+    """
+
+    preloaded: bool
+    """
+    Whether a page sets the face above the fold, where the site preloads
+    the latin file of its first entry.
+    """
+
+    sets: str
+    """
+    What the face sets on the site and on a chart.
+    """
+
+    specimen: HttpUrl
+    """
+    The page that shows the face whole.
+    """
+
+    @property
+    def variable(self) -> bool:
+        """
+        Tells whether the package serves the face as a variable font, as
+        each package under `@fontsource-variable` does.
+        """
+        return self.package.startswith("@fontsource-variable/")
+
+    @computed_field
+    @property
+    def css(self) -> str:
+        """
+        Names the family as the site's stylesheet does, a face its package
+        serves as a variable font carrying `Variable` after its name, as in
+        `Literata Variable`.
+        """
+        return f"{self.family} Variable" if self.variable else self.family
+
+    @computed_field
+    @property
+    def listing(self) -> str:
+        """
+        Links the page Fontsource keeps for the face, named after its
+        package without the package's scope. The dump carries it, so the
+        site links the page without naming it again.
+        """
+        return f"https://fontsource.org/fonts/{self.package.rpartition('/')[2]}"
+
+
+class Faces(BaseModel, extra="forbid", frozen=True):
+    """
+    The face the site and a chart set each kind of text in, meaning the
+    numerals a chart's ticks and a page's code carry, the words of a page
+    and of a chart's axis labels and legend, and their titles, each a face
+    the package ships under `fonts/` for the charts.
+    """
+
+    numerals: Face = Face(
+        entries   = ["wght.css"],
+        fallback  = "mono",
+        family    = "JetBrains Mono",
+        package   = "@fontsource-variable/jetbrains-mono",
+        preloaded = False,
+        sets      = "Code, and a chart's tick values",
+        specimen  = "https://www.jetbrains.com/lp/mono/"
+    )
+
+    text: Face = Face(
+        entries   = ["opsz.css", "opsz-italic.css"],
+        fallback  = "serif",
+        family    = "Literata",
+        package   = "@fontsource-variable/literata",
+        preloaded = True,
+        sets      = "Body text, and a chart's axis labels and legend",
+        specimen  = "https://fonts.google.com/specimen/Literata"
+    )
+
+    title: Face = Face(
+        entries   = ["400.css"],
+        fallback  = "serif",
+        family    = "Young Serif",
+        package   = "@fontsource/young-serif",
+        preloaded = True,
+        sets      = "Display text, titles, and the wordmark",
+        specimen  = "https://fonts.google.com/specimen/Young+Serif"
+    )
+
+    @property
+    def ordered(self) -> list[Face]:
+        """
+        Gathers each face in `order`.
+        """
+        return [getattr(self, kind) for kind in self.order]
 
     @staticmethod
     def fonts() -> list[Path]:
@@ -70,6 +178,16 @@ class Faces(BaseModel, extra="forbid", frozen=True):
             The file of each face, sorted by path.
         """
         return sorted((files("tidemark.figures") / "fonts").glob("*/*.ttf"))
+
+    @computed_field
+    @property
+    def order(self) -> list[Literal["numerals", "text", "title"]]:
+        """
+        Lists each kind of face in the order a page sets the faces out,
+        from the titles down to the numerals. The dump carries it as a list,
+        which keeps this order where the file sorts a dictionary's keys.
+        """
+        return ["title", "text", "numerals"]
 
     @staticmethod
     @cache
@@ -129,9 +247,10 @@ class Theme(BaseModel, extra="forbid", frozen=True):
             The settings a chart is drawn under, as `rc_context` takes them.
         """
         self.faces.register()
-        dark  = self.palette.scheme("dark")
+        dark  = self.palette.shades["dark"]
+        ink   = dark["ink"]
         ticks = {
-            "color"         : dark["cashmere-shown"],
+            "color"         : dark[self.palette.token("cashmere", "shown")],
             "direction"     : "in",
             "labelcolor"    : dark["quiet"],
             "major.size"    : 7,
@@ -143,22 +262,17 @@ class Theme(BaseModel, extra="forbid", frozen=True):
 
         return RcParams(
             {
-                "axes.edgecolor"           : dark["muted-shown"],
-                "axes.facecolor"           : dark["page"],
-                "axes.grid"                : True,
-                "axes.labelcolor"          : dark["ink"],
-                "axes.labelsize"           : "large",
-                "axes.linewidth"           : self.chrome.rail,
-                "axes.prop_cycle"          : cycler(color=self.palette.cycle),
-                "axes.spines.right"        : False,
-                "axes.spines.top"          : False,
-                "axes.titlesize"           : "x-large",
-                "boxplot.boxprops.color"   : dark["ink"],
-                "boxplot.capprops.color"   : dark["ink"],
-                "boxplot.flierprops.color" : dark["ink"],
-                "boxplot.flierprops.markeredgecolor" : dark["ink"],
-                "boxplot.whiskerprops.color"         : dark["ink"],
-                "figure.constrained_layout.use"      : True,
+                "axes.edgecolor"    : dark[self.palette.token("muted", "shown")],
+                "axes.facecolor"    : dark["page"],
+                "axes.grid"         : True,
+                "axes.labelcolor"   : ink,
+                "axes.labelsize"    : "large",
+                "axes.linewidth"    : self.chrome.rail,
+                "axes.prop_cycle"   : cycler(color=self.palette.cycle),
+                "axes.spines.right" : False,
+                "axes.spines.top"   : False,
+                "axes.titlesize"    : "x-large",
+                "figure.constrained_layout.use": True,
                 "figure.dpi"            : 150,
                 "figure.facecolor"      : dark["page"],
                 "figure.figsize"        : [side / 72 for side in self.plate],
@@ -170,9 +284,19 @@ class Theme(BaseModel, extra="forbid", frozen=True):
                 "lines.markeredgewidth" : self.chrome.ring,
                 "lines.solid_capstyle"  : "round",
                 "markers.fillstyle"     : "none",
-                "patch.edgecolor"       : dark["ink"],
-                "text.color"            : dark["ink"],
-                "font.family"           : [self.faces.text],
-                **{f"{axis}tick.{key}": value for axis in "xy" for key, value in ticks.items()}
+                "patch.edgecolor"       : ink,
+                "text.color"            : ink,
+                "font.family"           : [self.faces.text.family],
+                **{f"{axis}tick.{key}": value for axis in "xy" for key, value in ticks.items()},
+                **{
+                    f"boxplot.{part}": ink
+                    for part in (
+                        "boxprops.color",
+                        "capprops.color",
+                        "flierprops.color",
+                        "flierprops.markeredgecolor",
+                        "whiskerprops.color"
+                    )
+                }
             }
         )

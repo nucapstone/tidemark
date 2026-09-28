@@ -10,15 +10,16 @@ outside its own source.
 
 from concurrent.futures          import ProcessPoolExecutor
 from hamilton.function_modifiers import cache
-from polars import arctan2, col
+from polars import col
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY, StationFrame
+from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import checking
 from tidemark.swot.frames     import CrossingFrame, CrossingSchema, Half, ScheduleFrame, ScheduleSchema, TrackFrame
 from tidemark.swot.frames     import TrackSchema
-from tidemark.swot.schemas    import Position, Reach, Subset
+from tidemark.swot.schemas    import Reach, Subset
 
 
 @cache(behavior="recompute")
@@ -30,30 +31,31 @@ def crossings(stations: StationFrame, tracks: TrackFrame) -> CrossingFrame:
     crossed it, keeping each pass whose swath covers the gauge.
 
     Each gauge is measured from every line of the pass on the sphere `Reach`
-    measures a reach on, through the angle `Reach.separation` gives between
-    the line's nadir point and the gauge and the bearing `Reach.bearing`
-    gives from one to the other. The bearing against the satellite's heading
-    splits that angle into a part along the track and a part across it,
-    positive to the right as JPL D-56407 counts a cross-track distance. The
-    line nearest the gauge along the track is the line of the swath crossing
-    it, and a pass whose lines stop short of the gauge on either side is
-    left out.
+    measures a reach on, through `Position.track_offsets`, which splits the
+    angle from the line's nadir point to the gauge into a part along the
+    satellite's heading and a part across it, positive to the right as JPL
+    D-56407 counts a cross-track distance. The line nearest the gauge along
+    the track is the line of the swath crossing it, and a pass whose lines
+    stop short of the gauge on either side is left out.
 
     Args:
         stations : Every gauge the catalog holds.
         tracks   : The nadir track of every pass the fetch kept.
     """
-    nadir = Position(col("latitude_nadir"), col("longitude_nadir"))
-    gauge = Position(col("latitude"), col("longitude"))
-    apart = Reach.separation(nadir, gauge)
-    turn  = Reach.bearing(nadir, gauge) - col("velocity_heading").radians()
+    along, across = Position(
+        col("latitude_nadir"),
+        col("longitude_nadir")
+    ).track_offsets(
+        col("velocity_heading").radians(),
+        Position(col("latitude"), col("longitude"))
+    )
 
     return (
         tracks.lazy()
         .join(stations.lazy().select(KEY, "latitude", "longitude"), how="cross")
         .with_columns(
-            along                = arctan2(apart.sin() * turn.cos(), apart.cos()),
-            cross_track_distance = Reach.RADIUS * (apart.sin() * turn.sin()).arcsin()
+            along                = along,
+            cross_track_distance = Reach.RADIUS * across
         )
         .group_by("cycle_number", "pass_number", KEY)
         .having((col("along").min() < 0) & (col("along").max() > 0))

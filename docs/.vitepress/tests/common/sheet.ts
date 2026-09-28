@@ -1,11 +1,12 @@
-import { transform } from 'lightningcss'
+import { Features, transform } from 'lightningcss'
 import type {
   Declaration,
   MediaCondition,
   Rule,
   Selector,
   SelectorComponent,
-  TokenOrValue
+  TokenOrValue,
+  Variable
 } from 'lightningcss'
 
 export interface Declared {
@@ -24,6 +25,11 @@ type Queried = Extract<Rule, { type: 'media' }>['value']
 type Styled = Extract<Rule, { type: 'style' }>['value']
 
 /**
+ * Every class a style rule's selectors ask an element to carry.
+ */
+const classesNamedBy = (rule: Styled): string[] => rule.selectors.flatMap(classesOf)
+
+/**
  * Every class a selector asks an element to carry, leaving out those a `:not()`
  * asks it to lack.
  */
@@ -38,30 +44,45 @@ const classesOf = (selector: Selector): string[] => selector.flatMap(part => {
  * leaves whole, and under the property's own name otherwise.
  */
 function declaredBy(setting: Declaration): Declared {
-  if (setting.property === 'custom') {
-    return { name: setting.value.name, percent: undefined, reads: readsOf(setting.value.value) }
-  }
+  const reads = readsOf(tokensOf(setting))
+  if (setting.property === 'custom') return { name: setting.value.name, percent: undefined, reads }
   if (setting.property === 'unparsed') {
-    const { propertyId, value } = setting.value
-    return { name: propertyId.property, percent: undefined, reads: readsOf(value) }
+    return { name: setting.value.propertyId.property, percent: undefined, reads }
   }
   const shown = (setting as { value?: { value?: { type: string, value: number } } }).value?.value
 
   return {
     name    : setting.property,
     percent : shown?.type === 'percentage' ? Math.round(shown.value * 10_000) / 100 : undefined,
-    reads   : []
+    reads   : reads
   }
 }
 
 /**
- * Every feature a media condition asks about, however deep in `and`, `or`, and
- * `not` it sits.
+ * Every feature a media condition asks about, beside the value it asks for
+ * where it names one, however deep in `and`, `or`, and `not` it sits, each one
+ * a `not` negates written after that `not`.
  */
 const featuresOf = (condition: MediaCondition | null | undefined): string[] => {
-  if (condition?.type === 'feature') return [String(condition.value.name)]
-  if (condition?.type === 'not') return featuresOf(condition.value)
+  if (condition?.type === 'feature') {
+    const { value: feature } = condition
+    return [feature.type === 'plain' && feature.value.type === 'ident'
+      ? `${String(feature.name)}: ${feature.value.value}`
+      : String(feature.name)]
+  }
+  if (condition?.type === 'not') return featuresOf(condition.value).map(feature => `not ${feature}`)
   return condition?.type === 'operation' ? condition.conditions.flatMap(featuresOf) : []
+}
+
+/**
+ * Every node of a parsed value, at any depth, that `pick` names, as the name it
+ * gives, where a node `pick` names is not searched further.
+ */
+const picked = (value: unknown, pick: (node: Record<string, unknown>) => string | undefined): string[] => {
+  if (Array.isArray(value)) return value.flatMap(item => picked(item, pick))
+  if (typeof value !== 'object' || value === null) return []
+  const named = pick(value as Record<string, unknown>)
+  return named === undefined ? Object.values(value).flatMap(item => picked(item, pick)) : [named]
 }
 
 const matchedBy = (selector: Selector): Matched[] => selector.flatMap(part =>
@@ -74,12 +95,14 @@ const nestedIn = (part: SelectorComponent): Selector[] =>
   'selectors' in part ? (part.selectors as Selector[] | null) ?? [] : []
 
 /**
- * Every style rule and every media rule a sheet sets, at any depth of nesting.
+ * Every style rule and every media rule a sheet sets, at any depth of nesting,
+ * each nested rule read under the whole selector it resolves to.
  */
 function parsed(css: string): { media: Queried[], style: Styled[] } {
   const found = { media: [] as Queried[], style: [] as Styled[] }
+  const flat  = transform({ code: Buffer.from(css), filename: 'sheet.css', include: Features.Nesting }).code
   transform({
-    code     : Buffer.from(css),
+    code     : flat,
     filename : 'sheet.css',
     visitor  : {
       Rule: {
@@ -91,14 +114,41 @@ function parsed(css: string): { media: Queried[], style: Styled[] } {
   return found
 }
 
-const readsOf = (tokens: TokenOrValue[]): string[] => tokens.flatMap(token => {
-  if (token.type === 'var') return [token.value.name.ident, ...readsOf(token.value.fallback ?? [])]
-  if (token.type === 'function') return readsOf(token.value.arguments)
-  return []
+/**
+ * Each query a media rule lists, apart from the rest, as the media type it
+ * narrows to and the features it asks about, each written after the `not`
+ * negating the whole query, so two queries a comma lists read apart from one
+ * query joining both.
+ */
+const queriesIn = (rule: Queried): string[][] => rule.query.mediaQueries.map(query => {
+  const asked = [...query.mediaType === 'all' ? [] : [query.mediaType], ...featuresOf(query.condition)]
+  return query.qualifier === 'not' ? asked.map(feature => `not ${feature}`) : asked
 })
 
+const readsOf = (tokens: TokenOrValue[]): string[] => varsIn(tokens).map(read => read.name.ident)
+
+/**
+ * Every length a parsed value holds at any depth, such as `40rem`.
+ */
+const lengthsIn = (value: unknown): string[] =>
+  picked(value, ({ unit, value: amount }) =>
+    typeof unit === 'string' && typeof amount === 'number' ? `${amount}${unit}` : undefined)
+
+/**
+ * Every time a parsed value holds as a literal at any depth, in whole
+ * milliseconds, as the parser types a duration or a delay, whether the
+ * declaration is left as a token run or parsed into its property's own fields.
+ * Flattening the nesting writes `200ms` back as `.2s`, which reads back a hair
+ * off in single precision, so each time is rounded to the millisecond.
+ */
+const literalTimes = (value: unknown): string[] =>
+  picked(value, ({ type, value: amount }) =>
+    typeof amount === 'number' && (type === 'milliseconds' || type === 'seconds')
+      ? `${Math.round(type === 'seconds' ? amount * 1000 : amount)}ms`
+      : undefined)
+
 const schemed = (rule: Queried): boolean =>
-  rule.query.mediaQueries.some(query => featuresOf(query.condition).includes('prefers-color-scheme'))
+  queriesIn(rule).flat().some(feature => feature.includes('prefers-color-scheme'))
 
 /**
  * Every declaration one rule makes, the parser holding the `!important` ones
@@ -109,11 +159,60 @@ const settingsIn = (rule: Styled): Declaration[] =>
 
 const styled = (css: string): Styled[] => parsed(css).style
 
+/**
+ * The style rules a media rule holds.
+ */
+const stylesUnder = (media: Queried): Styled[] =>
+  media.rules.flatMap(inner => inner.type === 'style' ? [inner.value] : [])
+
+/**
+ * The raw token runs every declaration of a rule sets.
+ */
+const tokensIn = (rule: Styled): TokenOrValue[] => settingsIn(rule).flatMap(tokensOf)
+
+/**
+ * The raw token run a declaration sets, which the parser keeps whole for a
+ * custom property and for a value it leaves unparsed.
+ */
+const tokensOf = (setting: Declaration): TokenOrValue[] =>
+  setting.property === 'custom' || setting.property === 'unparsed' ? setting.value.value : []
+
+
+/**
+ * Every custom property a rule leaves unset through `initial`.
+ */
+const unset = (rule: Styled): string[] => settingsIn(rule).flatMap(setting => {
+  if (setting.property !== 'custom') return []
+  const [only, ...rest] = setting.value.value
+  const initial = only?.type === 'token' && only.value.type === 'ident' && only.value.value === 'initial'
+  return initial && rest.length === 0 ? [setting.value.name] : []
+})
+
+/**
+ * Every `var()` a token run reads, those inside another's fallback included.
+ */
+/**
+ * Every width a media condition asks about, however deep in `and`, `or`, and
+ * `not` it sits.
+ */
+const widthsOf = (condition: MediaCondition | null | undefined): string[] => {
+  if (condition?.type === 'feature') {
+    return String(condition.value.name).endsWith('width') ? lengthsIn(condition.value) : []
+  }
+  if (condition?.type === 'not') return widthsOf(condition.value)
+  return condition?.type === 'operation' ? condition.conditions.flatMap(widthsOf) : []
+}
+
+const varsIn = (tokens: TokenOrValue[]): Variable[] => tokens.flatMap(token => {
+  if (token.type === 'var') return [token.value, ...varsIn(token.value.fallback ?? [])]
+  if (token.type === 'function') return varsIn(token.value.arguments)
+  return []
+})
+
 export const attributesIn = (css: string): Matched[] =>
   styled(css).flatMap(rule => rule.selectors.flatMap(matchedBy))
 
-export const classesIn = (css: string): Set<string> =>
-  new Set(styled(css).flatMap(rule => rule.selectors.flatMap(classesOf)))
+export const classesIn = (css: string): Set<string> => new Set(styled(css).flatMap(classesNamedBy))
 
 /**
  * What the rules naming every one of `names` set, by the name each declaration
@@ -133,12 +232,58 @@ export const declaredFor = (css: string, ...names: string[]): Record<string, Dec
     .map(declaredBy)
     .map(declared => [declared.name, declared]))
 
-export const readsIn = (css: string): Set<string> =>
-  new Set(styled(css).flatMap(rule => settingsIn(rule).flatMap(setting => declaredBy(setting).reads)))
+/**
+ * What each reading of the custom property `name` falls back on, as the
+ * properties that fallback reads, beside each class its rule names, in the
+ * order the sheet sets them.
+ */
+export const fallbacksOf = (css: string, name: string): [string, string[]][] =>
+  styled(css).flatMap(rule => varsIn(tokensIn(rule))
+    .filter(read => read.name.ident === name)
+    .map(read => readsOf(read.fallback ?? []))
+    .flatMap(ground => classesNamedBy(rule).map((named): [string, string[]] => [named, ground])))
+
+/**
+ * Every class named by the rules whose declarations read the custom property
+ * `name`.
+ */
+export const readersOf = (css: string, name: string): Set<string> => new Set(styled(css)
+  .filter(rule => readsOf(tokensIn(rule)).includes(name))
+  .flatMap(classesNamedBy))
+
+export const readsIn = (css: string): Set<string> => new Set(readsOf(styled(css).flatMap(tokensIn)))
+
+/**
+ * Every literal time a transition, an animation, or a custom property
+ * declares, beside the property that declares it, where a time read from a
+ * custom property is not a literal.
+ */
+export const timesIn = (css: string): string[] => styled(css).flatMap(settingsIn)
+  .filter(setting => /^(?:animation|transition|--)/u.test(declaredBy(setting).name))
+  .flatMap(setting => literalTimes(setting.value).map(time => `${declaredBy(setting).name}: ${time}`))
 
 /**
  * Every class a rule names inside a media query on the reader's color scheme.
  */
 export const schemedIn = (css: string): Set<string> => new Set(parsed(css).media.filter(schemed)
-  .flatMap(rule => rule.rules)
-  .flatMap(inner => inner.type === 'style' ? inner.value.selectors.flatMap(classesOf) : []))
+  .flatMap(stylesUnder)
+  .flatMap(classesNamedBy))
+
+/**
+ * Every custom property a sheet leaves unset through `initial` inside a media
+ * rule, beside the features each query the rule lists asks about.
+ */
+export const unsetIn = (css: string): { names: string[], queries: string[][] }[] => parsed(css).media
+  .map(rule => ({
+    names   : stylesUnder(rule).flatMap(unset),
+    queries : queriesIn(rule)
+  }))
+  .filter(({ names }) => names.length)
+
+/**
+ * Every width the media rules of a sheet ask about, such as `40rem`, a range
+ * reading its two ends.
+ */
+export const widthsIn = (css: string): string[] => parsed(css).media
+  .flatMap(rule => rule.query.mediaQueries)
+  .flatMap(query => widthsOf(query.condition))

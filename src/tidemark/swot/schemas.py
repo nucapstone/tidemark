@@ -1,11 +1,10 @@
 """
 Holds `Granule`, `Listing`, `Reach`, `Subset`, and `Tally`, the records a
-SWOT fetch reads and keeps, beside `Position`, the latitude and longitude at
-either end of an angle or a bearing `Reach` measures. `tidemark fetch swot`,
-which the `data:swot` task runs, lists the passes through `Listing`, fetches
-the ones not yet present through `Subset`, and writes the table of their
-samples beside them, whereas the pass schedule reads the nadir track of each
-pass back through `Subset` and measures each gauge from it through `Reach`.
+SWOT fetch reads and keeps. `tidemark fetch swot`, which the `data:swot`
+task runs, lists the passes through `Listing`, fetches the ones not yet
+present through `Subset`, and writes the table of their samples beside them,
+whereas the pass schedule reads the nadir track of each pass back through
+`Subset` and measures each gauge from it on the sphere `Reach` declares.
 """
 
 from collections.abc    import Callable, Iterable, Iterator, Sequence
@@ -13,16 +12,17 @@ from concurrent.futures import Executor, FIRST_COMPLETED, ThreadPoolExecutor, wa
 from datetime           import datetime
 from earthaccess        import download, search_data
 from h5netcdf           import File
-from numpy              import arcsin, arctan2, array, cos, degrees, ndarray, radians, sin, sqrt, zeros
+from numpy              import array, cos, degrees, ndarray, radians, zeros
 from operator           import attrgetter
 from pathlib            import Path
 from polars             import DataFrame, Expr, Series, String, col, concat
 from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
 from shutil             import rmtree
-from typing             import ClassVar, NamedTuple, Self
+from typing             import ClassVar, Self
 from xarray             import Dataset, decode_cf, open_dataset
 
 from tidemark.gauges.catalog  import Catalog
+from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
 from tidemark.storage.cache   import Request, Source, Store
 from tidemark.swot.frames     import Held, PartSchema, SampleFrame, SampleSchema, TrackFrame, TrackSchema
@@ -271,16 +271,6 @@ class Listing(RootModel[list[Granule]]):
         return cls(sorted(newest.values(), key=attrgetter("start")))
 
 
-class Position(NamedTuple):
-    """
-    A latitude and a longitude in decimal degrees, each an array or a polars
-    column, naming one end of an angle or a bearing `Reach` measures.
-    """
-
-    latitude  : ndarray | Expr
-    longitude : ndarray | Expr
-
-
 class Reach(Request):
     """
     The gauges a SWOT fetch keeps samples around and the distance it keeps
@@ -329,22 +319,6 @@ class Reach(Request):
         return cls(
             gauges = tuple(catalog.written.select("latitude", "longitude").rows()),
             meters = meters
-        )
-
-    @staticmethod
-    def bearing(first: Position, second: Position) -> ndarray | Expr:
-        """
-        Measures the direction from each position in `first` toward the one
-        in `second`, clockwise from true north.
-
-        Returns:
-            The initial bearing in radians, from -π to π.
-        """
-        (phi, lam), (psi, mu) = map(radians, first), map(radians, second)
-
-        return arctan2(
-            sin(mu - lam) * cos(psi),
-            cos(phi) * sin(psi) - sin(phi) * cos(psi) * cos(mu - lam)
         )
 
     @computed_field
@@ -411,8 +385,9 @@ class Reach(Request):
         longitude and a position filled with nothing as `covers` does.
 
         The distance is measured only for a position `covers` marks, since
-        no position outside the box can sit within reach of a gauge, and it
-        is the angle `separation` gives, taken on the sphere's radius.
+        no position outside the box can sit within reach of a gauge, and
+        it is the angle `Position.separation` gives, taken on the sphere's
+        radius.
 
         Args:
             latitude  : Latitudes in decimal degrees, in any shape.
@@ -423,39 +398,14 @@ class Reach(Request):
         """
         inside = self.covers(latitude, longitude)
         near   = zeros(latitude.shape, dtype=bool)
-        apart  = self.separation(
-            Position(
-                latitude[inside][:, None],
-                self.centered(longitude)[inside][:, None]
-            ),
-            Position(*array(self.gauges).T)
-        )
+        apart  = Position(
+            latitude[inside][:, None],
+            self.centered(longitude)[inside][:, None]
+        ).separation(Position(*array(self.gauges).T))
 
         near[inside] = (self.RADIUS * apart).min(axis=1) <= self.meters
 
         return near
-
-    @staticmethod
-    def separation(first: Position, second: Position) -> ndarray | Expr:
-        """
-        Measures the angle between each position in `first` and the one
-        in `second`, through the haversine formula, which reads the angle
-        between two positions from the haversines of their differences in
-        latitude and longitude.
-
-        A `Position` may hold arrays or polars columns, since numpy's
-        functions return a polars expression when handed one.
-
-        Returns:
-            The angle in radians, which the sphere's radius turns into a
-            distance in meters.
-        """
-        (phi, lam), (psi, mu) = map(radians, first), map(radians, second)
-        haversine             = (
-            sin((psi - phi) / 2) ** 2 + cos(phi) * cos(psi) * sin((mu - lam) / 2) ** 2
-        )
-
-        return 2 * arcsin(sqrt(haversine))
 
 
 class Subset(Request):
@@ -800,7 +750,7 @@ class Subset(Request):
         )
 
         return samples.filter(Series(within), col("time").is_not_null()).with_columns(
-            *SampleSchema.stamped(decoded.attrs),
+            *SampleSchema.attributed(decoded.attrs),
             *(
                 Quality.banded(flag).alias(band)
                 for band, flag in SampleSchema.bands().items()
@@ -840,7 +790,7 @@ class Subset(Request):
             {name: decoded[name].values for name in names},
             nan_to_null = True
         ).filter(col("time").is_not_null()).with_columns(
-            *TrackSchema.stamped(decoded.attrs),
+            *TrackSchema.attributed(decoded.attrs),
             longitude_nadir = Reach.centered(col("longitude_nadir")),
             time            = col("time").dt.replace_time_zone("UTC")
         ).select(TrackSchema.columns())

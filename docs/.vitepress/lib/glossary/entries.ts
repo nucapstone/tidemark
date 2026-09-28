@@ -190,7 +190,7 @@ export const GLOSSARY: Record<string, Entry> = {
     definition : 'The time the satellite takes to fly its whole ground track and begin it again, '
                + 'so a given stretch of coast is covered on the same schedule. It sets how fast '
                + 'passes over one gauge can accumulate.',
-    href       : pageRoute('related-work', 'satellite')
+    href       : pageRoute('methods', 'schedule')
   },
 
   residual: {

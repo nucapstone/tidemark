@@ -13,6 +13,7 @@ from polars import DataFrame, duration, int_range, lit, select
 from pytest import approx, mark
 
 from tidemark.gauges.catalog  import Catalog
+from tidemark.gauges.frames   import KEY
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import Graph
 from tidemark.storage.cache   import Store
@@ -51,8 +52,8 @@ def crossing(
         "cycle_number"         : cycle_number,
         "half_swath"           : Half.RIGHT,
         "pass_number"          : pass_number,
-        "station"              : station,
-        "time"                 : STARTED + timedelta(days=21 * cycle_number)
+        KEY    : station,
+        "time" : STARTED + timedelta(days=21 * cycle_number)
     }
 
 
@@ -92,7 +93,7 @@ def gauges(*offsets: float, latitude: float = LATITUDE) -> DataFrame:
         {
             "latitude"  : [latitude] * len(offsets),
             "longitude" : [MERIDIAN + offset for offset in offsets],
-            "station"   : [f"{offset:+}" for offset in offsets]
+            KEY         : [f"{offset:+}" for offset in offsets]
         }
     )
 
@@ -103,7 +104,7 @@ def scheduled(*crossings: dict[str, object], stations: tuple[str, ...]) -> DataF
     """
     return steps.schedule(
         DataFrame(list(crossings), schema=CrossingSchema.empty().schema),
-        DataFrame({"station": list(stations)})
+        DataFrame({KEY: list(stations)})
     )
 
 
@@ -134,9 +135,9 @@ def test_a_gauge_counts_every_pass_of_the_21_day_orbit_that_covers_it():
     )
 
     assert schedule.drop("single_pass_number").rows() == [
-        ([7, 242], 3, 1.5, "both"),
-        ([], 0, 0.0, "never"),
-        ([520], 1, 0.5, "once")
+        ("both", [7, 242], 3, 1.5),
+        ("never", [], 0, 0.0),
+        ("once", [520], 1, 0.5)
     ]
 
 
@@ -193,7 +194,7 @@ def test_a_gauge_beside_a_pass_flying_at_an_angle_sits_across_its_heading(
     )
     (row,) = steps.crossings(
         DataFrame(
-            {"latitude": [latitude], "longitude": [longitude], "station": ["beside"]}
+            {"latitude": [latitude], "longitude": [longitude], KEY: ["beside"]}
         ),
         tracks
     ).to_dicts()

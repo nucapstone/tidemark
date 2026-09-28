@@ -2,12 +2,12 @@
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
-import * as marks             from '../../lib/shared/marks.ts'
-import { tone }               from '../../lib/shared/paint.ts'
-import { CoastMap }           from '../../theme/components/coast-map.ts'
-import { READINGS, StripKey } from '../../theme/components/strip-key.ts'
-import { marksIn }            from '../common/markup.ts'
-import { test }               from '../common/mounting.ts'
+import { LENGTH_ORDER, lettered } from '../../lib/shared/letters.ts'
+import * as marks                 from '../../lib/shared/marks.ts'
+import { CoastMap }               from '../../theme/components/coast-map.ts'
+import { READINGS, StripKey }     from '../../theme/components/strip-key.ts'
+import { marksIn }                from '../common/markup.ts'
+import { test }                   from '../common/mounting.ts'
 
 /**
  * Every class the drawn key carries that names a key, which is how two keys
@@ -42,16 +42,10 @@ describe('the key', () => {
     for (const reading of READINGS) expect(key.text()).toContain(reading.name)
   })
 
-  test('sets the letter beside the three lengths and leaves the other two without one', () => {
-    expect(READINGS.filter(reading => reading.letter).map(reading => reading.letter))
-      .toStrictEqual(['h', 'd', 'z'])
-  })
-
-  test('paints each letter in its length’s hue, under the drawings’ own slots', () => {
-    const key = rack()
-    expect(key.classes()).toContain('tr')
-    expect(key.findAll('.tm-key-letter').map(letter => letter.classes()))
-      .toStrictEqual((['h', 'd', 'z'] as const).map(letter => ['tm-key-letter', tone(letter)]))
+  test('sets a letter beside the three lengths alone, as a page sets the length it names', () => {
+    const set = rack().findAll('.tm-key-letter')
+    expect(set.map(letter => [letter.element.tagName, letter.classes().join(' ')]))
+      .toStrictEqual(LENGTH_ORDER.map(letter => ['VAR', `tm-key-letter ${lettered(letter)}`]))
   })
 })
 

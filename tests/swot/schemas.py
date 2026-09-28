@@ -10,10 +10,9 @@ from collections.abc    import Callable, Iterator
 from common.granules    import Archive, BAR_HARBOR, Search, around, listed, result, whole
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from datetime           import UTC, datetime
-from math               import pi
 from numpy              import array, cos, datetime64, degrees, nan, radians
 from pathlib            import Path
-from polars             import DataFrame, col, lit, read_parquet, select
+from polars             import DataFrame, col, read_parquet
 from polars.exceptions  import InvalidOperationError
 from polars.testing     import assert_frame_equal
 from pydantic           import ValidationError
@@ -25,7 +24,7 @@ from tidemark.gauges.catalog  import Catalog
 from tidemark.pipeline.config import PipelineConfig, Quality
 from tidemark.storage.cache   import Store
 from tidemark.swot.frames     import SampleSchema, TrackSchema
-from tidemark.swot.schemas    import Granule, Listing, Position, Reach, Subset, Tally
+from tidemark.swot.schemas    import Granule, Listing, Reach, Subset, Tally
 
 
 class Held(Executor):
@@ -149,44 +148,6 @@ def search(monkeypatch: MonkeyPatch) -> Search:
     monkeypatch.setattr("tidemark.swot.schemas.search_data", stand_in)
 
     return stand_in
-
-
-@mark.parametrize(
-    ("second", "bearing"),
-    [((45.0, -68.0), 0.0), ((44.0, -67.0), 1.5647), ((43.0, -68.0), pi)]
-)
-def test_a_bearing_turns_clockwise_from_true_north(
-    bearing : float,
-    second  : tuple[float, float]
-):
-    """
-    Asserts that a position due north of another bears 0 from it, one on the
-    same parallel to the east a little under a quarter turn, since the great
-    circle toward it leaves heading slightly north of east, and one due
-    south half a turn.
-    """
-    assert Reach.bearing(Position(44.0, -68.0), Position(*second)) == approx(
-        bearing,
-        abs = 1e-4
-    )
-
-
-def test_a_degree_of_latitude_spans_the_radius_times_pi_over_180():
-    """
-    Asserts that the angle between two positions one degree of latitude
-    apart on a meridian is one degree, whether the positions are arrays or
-    polars columns, so a reach and a crossing measure distance alike.
-    """
-    first  = Position(array([44.0]), array([-68.0]))
-    second = Position(array([45.0]), array([-68.0]))
-
-    assert Reach.separation(first, second).tolist() == approx([pi / 180])
-    assert select(
-        Reach.separation(
-            Position(lit(44.0), lit(-68.0)),
-            Position(lit(45.0), lit(-68.0))
-        )
-    ).item() == approx(pi / 180)
 
 
 def test_a_fetch_fills_a_directory_per_collection_and_file(data: Store):

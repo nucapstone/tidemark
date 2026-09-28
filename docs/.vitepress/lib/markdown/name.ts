@@ -16,9 +16,6 @@ export const NAME_MARK = 'tm-name'
  *   md: The renderer VitePress builds for the site.
  */
 export function nameMark(md: MarkdownRenderer): void {
-  tokens.markRuns(md, 'tidemark-name', MENTION, (found, run, { Token }) => [
-    Object.assign(new Token('span_open', 'span', 1), { attrs: [['class', NAME_MARK]], level: run.level }),
-    Object.assign(new Token('text', '', 0), { content: found[1]!, level: run.level + 1 }),
-    Object.assign(new Token('span_close', 'span', -1), { level: run.level })
-  ])
+  tokens.markRuns(md, 'tidemark-name', MENTION, (found, run, { Token }) =>
+    tokens.spanned(NAME_MARK, found[1]!, run.level, Token))
 }

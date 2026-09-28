@@ -208,6 +208,14 @@ from tidemark.repo.pins   import LockCheck, ParityCheck
         ),
         param(
             ParityCheck,
+            "docs/package.json",
+            r'"@fontsource/young-serif"',
+            '"@fontsource/young-serif-display"',
+            "Faces title package ↔ docs/package.json",
+            id = "parity-face-package"
+        ),
+        param(
+            ParityCheck,
             "docs/.vitepress/lib/shared/paint.ts",
             r"(trace\s+: outline\('trace', )2\.5",
             r"\g<1>3",
@@ -229,6 +237,30 @@ from tidemark.repo.pins   import LockCheck, ParityCheck
             "ubuntu-24.04",
             "runs-on in .github/workflows/ci.yml",
             id = "parity-runner-image"
+        ),
+        param(
+            ParityCheck,
+            ".github/README.md",
+            r"color=5069ad",
+            "color=7c91c4",
+            "coverage badge color ↔ Palette toronto: '7c91c4' vs '5069ad'",
+            id = "parity-badge-color-coverage"
+        ),
+        param(
+            ParityCheck,
+            ".github/README.md",
+            r"Docs-5069ad",
+            "Docs-7c91c4",
+            "docs badge color ↔ Palette toronto: '7c91c4' vs '5069ad'",
+            id = "parity-badge-color-docs"
+        ),
+        param(
+            ParityCheck,
+            ".github/README.md",
+            r"3\.14\+-5069ad",
+            "3.14+-7c91c4",
+            "python badge color ↔ Palette toronto: '7c91c4' vs '5069ad'",
+            id = "parity-badge-color-python"
         )
     ]
 )

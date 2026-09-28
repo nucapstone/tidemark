@@ -48,6 +48,15 @@ class QartodFlag(IntEnum):
     UNKNOWN = 2
 
 
+def catalog_key() -> Any:
+    """
+    Declares the column naming the gauge a row is about by the key the
+    station catalog files it under, which every table about one gauge
+    carries.
+    """
+    return Field(description="The key the station catalog files the gauge under")
+
+
 def flagged(test: str) -> Any:
     """
     Declares a column holding the code one QARTOD test set on each reading,
@@ -59,6 +68,21 @@ def flagged(test: str) -> Any:
     return optional(
         description = f"The QARTOD flag the {test} test set on the reading",
         isin        = list(QartodFlag)
+    )
+
+
+def keyed_columns(model: type[DataFrameModel], *leading: str) -> list[str]:
+    """
+    Lists the columns a table writes, the `station` key first wherever the
+    table carries it, then the columns `leading` names, then the rest in the
+    order the schema declares them.
+    """
+    declared = list(model.to_schema().columns)
+
+    return list(
+        dict.fromkeys(
+            [*(name for name in (KEY, *leading) if name in declared), *declared]
+        )
     )
 
 
@@ -101,10 +125,8 @@ class SeriesSchema(DataFrameModel):
         ),
         isin = list(QartodFlag)
     )
-    station: str = Field(
-        description = "The key the station catalog files the gauge under"
-    )
-    time: DateTime = Field(
+    station : str      = catalog_key()
+    time    : DateTime = Field(
         coerce       = True,
         description  = "The instant the reading was taken, in UTC",
         dtype_kwargs = {"time_unit": "us", "time_zone": "UTC"}
@@ -131,7 +153,7 @@ class SeriesSchema(DataFrameModel):
             Those columns, the elevation and the flags in the order the schema
             declares them.
         """
-        return list(dict.fromkeys([KEY, "time", *cls.to_schema().columns]))
+        return keyed_columns(cls, "time")
 
 
 class StationSchema(DataFrameModel):
@@ -312,7 +334,7 @@ class StationSchema(DataFrameModel):
         leading the columns it keys and the rest in the order the schema
         declares them.
         """
-        return list(dict.fromkeys([KEY, *cls.to_schema().columns]))
+        return keyed_columns(cls)
 
     @classmethod
     def supplied(cls) -> list[str]:

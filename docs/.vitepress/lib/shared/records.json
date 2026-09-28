@@ -1,38 +1,31 @@
 {
-  "CoopsEntry": {
-    "identifier": "text",
-    "state": "text or empty"
-  },
-  "CoopsRoster": {
-    "stations": "list of `CoopsEntry`"
-  },
-  "CoopsStation": {
-    "identifier": "text",
-    "latitude": "number",
-    "longitude": "number",
-    "name": "text",
-    "retired": "date or empty"
-  },
-  "ErddapCatalog": {
-    "datasets": "list of `ErddapDataset`"
-  },
-  "ErddapDataset": {
-    "identifier": "text",
-    "institution": "text",
-    "latitude": "number",
-    "longitude": "number",
-    "title": "text"
-  },
-  "ErddapVariables": {
-    "columns": "list of text",
-    "rows": "list of list of text"
-  },
-  "HohonuSensor": {
-    "sensor_type": "text"
-  },
-  "HohonuStation": {
-    "latitude": "number",
-    "longitude": "number",
-    "sensors": "list of `HohonuSensor`"
-  }
+    "CoopsEntry"  : {"identifier": "text", "state": "text or empty"},
+    "CoopsRoster" : {"stations": "list of `CoopsEntry`"},
+
+    "CoopsStation": {
+        "identifier" : "text",
+        "latitude"   : "number",
+        "longitude"  : "number",
+        "name"       : "text",
+        "retired"    : "date or empty"
+    },
+
+    "ErddapCatalog": {"datasets": "list of `ErddapDataset`"},
+
+    "ErddapDataset": {
+        "identifier"  : "text",
+        "institution" : "text",
+        "latitude"    : "number",
+        "longitude"   : "number",
+        "title"       : "text"
+    },
+
+    "ErddapVariables" : {"columns": "list of text", "rows": "list of list of text"},
+    "HohonuSensor"    : {"sensor_type": "text"},
+
+    "HohonuStation": {
+        "latitude"  : "number",
+        "longitude" : "number",
+        "sensors"   : "list of `HohonuSensor`"
+    }
 }
