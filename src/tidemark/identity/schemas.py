@@ -799,11 +799,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def declared(self) -> dict[str, Color]:
         """
-        Gathers every color the palette declares rather than mixes, meaning
-        each hue, each label hue, and each neutral, under the name it is
-        filed by.
+        Gathers every color the site, the charts, and the marks set that
+        the palette declares rather than mixes, meaning each hue and each
+        neutral, under the name it is filed by. A hue only a label wears
+        stays under `labels` alone.
         """
-        return self.hues | self.labels | self.neutrals
+        return self.hues | self.neutrals
 
     @property
     def fills(self) -> dict[str, set[str]]:
@@ -815,6 +816,22 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             Each emblem's hexes under the path of its file.
         """
         return {path: emblem.hexes(self.colors) for path, emblem in self.emblems.items()}
+
+    @property
+    def purposes(self) -> dict[str, str]:
+        """
+        Gathers what each declared color is for under its name, as its
+        declaration writes it.
+        """
+        return {name: color.purpose for name, color in self.declared.items()}
+
+    @property
+    def wearable(self) -> set[str]:
+        """
+        Gathers every hex a label may wear, meaning each color the palette
+        sets and each hue it keeps for a label alone.
+        """
+        return {*self.colors.values(), *(hue.hex for hue in self.labels.values())}
 
     @computed_field
     @property
@@ -873,10 +890,9 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Sets the declared colors out in the rows the identity page shows
         them in, meaning the series hues in the order a chart takes them,
-        the state hues the series leaves out, the hues a label alone
-        wears, and the neutrals from the lightest to the darkest. The dump
-        carries it as a list, which keeps this order where the file sorts a
-        dictionary's keys.
+        the state hues the series leaves out, and the neutrals from the
+        lightest to the darkest. The dump carries it as a list, which keeps
+        this order where the file sorts a dictionary's keys.
         """
         return [
             Group(colors=self.series, label="Series hues"),
@@ -884,7 +900,6 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 colors = [hue for hue in self.hues if hue not in self.series],
                 label  = "State hues"
             ),
-            Group(colors=list(self.labels), label="Label hues"),
             Group(
                 colors = sorted(
                     self.neutrals,
@@ -971,7 +986,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Names each color the way a page does, in title case whatever case
         its declaration writes, a declared color by the name a neutral goes
-        by and otherwise by its token, as in Titan White, and a ramp step by
+        by and otherwise by its token, as in Mid Gray, and a ramp step by
         its color's name beside its own, as in Toronto Night.
         """
         declared = {key: color.called(key) for key, color in self.declared.items()}
@@ -997,7 +1012,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         ]
         for owners, kind, values in [
             ("color or role", "name", named),
-            ("color", "hex", self.colors.values())
+            (
+                "color", "hex",
+                [*self.colors.values(), *(hue.hex for hue in self.labels.values())]
+            )
         ]:
             if shared := sorted(set(duplicates_everseen(values))):
                 raise ValueError(
@@ -1019,15 +1037,6 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             name: role.switched(lambda color, _: f"var(--tm-{color})")
             for name, role in self.roles.every.items()
         }
-
-    @computed_field
-    @property
-    def purposes(self) -> dict[str, str]:
-        """
-        Gathers what each declared color is for under its name, as its
-        declaration writes it.
-        """
-        return {name: color.purpose for name, color in self.declared.items()}
 
     @model_validator(mode="after")
     def ramps_mix_from_declared_colors(self) -> Self:

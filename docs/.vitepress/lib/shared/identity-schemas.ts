@@ -1,7 +1,7 @@
 import type { PaletteName, RoleName, Side } from './palette.ts'
 
 /**
- * The contrast curve the Ramps widget draws for the picked color's steps. The
+ * The contrast curve the palette widget draws for the picked color's steps. The
  * curve stands `height` tall with its plot `inset` from each edge, and it
  * labels the ratios `ticks` up its side, each label standing `gap` off what it
  * names. A point is drawn `point` across and the step picked is ringed at
@@ -40,13 +40,13 @@ interface Plot {
 }
 
 /**
- * The Ramps widget, meaning its contrast curve, the drain its swatch and its
+ * The palette widget, meaning its contrast curve, the drain its swatch and its
  * knot run, and the step it opens on. A step keeping less than all its chroma
  * glides to its whole mix over the first `drain.at` of `drain.length`
  * milliseconds, then drains to the chroma it keeps, and the widget opens on
  * `start`.
  */
-interface Ramps {
+interface Palette {
   curve : Curve
   drain : { at: number, length: number }
   start : PaletteName
@@ -151,7 +151,7 @@ interface Title {
  */
 interface Widgets {
   emblems : Resizing
-  ramps   : Ramps
+  palette : Palette
   roles   : Roles
   series  : Series
   title   : Title
@@ -160,7 +160,7 @@ interface Widgets {
 export const WIDGETS: Widgets = {
   emblems: { gain: { height: 1, width: 2 }, steps: { height: 2, width: 20 } },
 
-  ramps: {
+  palette: {
     drain : { at: 0.34, length: 1450 },
     start : 'toronto-haze',
     curve : {

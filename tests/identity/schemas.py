@@ -166,17 +166,18 @@ def test_a_malformed_palette_is_refused(edit: dict[str, object], message: str):
         Palette.model_validate(SHIPPED | edit)
 
 
-def test_a_name_takes_title_case_whatever_its_declaration_writes():
+def test_a_label_may_wear_every_color_the_palette_sets_and_each_label_hue():
     """
-    Asserts a neutral declared under a lowercase name reaches the page in
-    title case, and so does every step of its ramp.
+    Asserts `wearable` holds each hex `colors` gives beside the hex of each
+    hue the palette keeps for a label alone.
     """
-    palette  = Palette.shipped()
-    lowered  = palette.neutrals["dark"].model_copy(update={"name": "near black"})
-    neutrals = palette.neutrals | {"dark": lowered}
-    names    = palette.model_copy(update={"neutrals": neutrals}).names
+    palette = Palette.shipped()
 
-    assert (names["dark"], names["dark-lift"]) == ("Near Black", "Near Black Lift")
+    assert palette.wearable == {
+        *palette.colors.values(),
+        *(hue.hex for hue in palette.labels.values())
+    }
+    assert palette.labels["heath"].hex in palette.wearable
 
 
 @mark.parametrize(
@@ -217,6 +218,19 @@ def test_a_role_is_switched_with_the_light_scheme_first(role: Role, value: str):
     assert role.switched(Palette.shipped().shade) == value
 
 
+def test_a_name_takes_title_case_whatever_its_declaration_writes():
+    """
+    Asserts a neutral declared under a lowercase name reaches the page in
+    title case, and so does every step of its ramp.
+    """
+    palette  = Palette.shipped()
+    lowered  = palette.neutrals["dark"].model_copy(update={"name": "near black"})
+    neutrals = palette.neutrals | {"dark": lowered}
+    names    = palette.model_copy(update={"neutrals": neutrals}).names
+
+    assert (names["dark"], names["dark-lift"]) == ("Near Black", "Near Black Lift")
+
+
 def test_a_role_is_written_under_the_scheme_it_is_named_with():
     """
     Asserts a role holding one color per scheme writes the color it takes
@@ -231,27 +245,10 @@ def test_a_role_is_written_under_the_scheme_it_is_named_with():
         palette.written(role)
 
 
-def test_a_role_taking_one_color_under_both_schemes_is_listed_once():
-    """
-    Asserts a role that takes the same color under each scheme lists under
-    that color once, as taken under both.
-    """
-    palette = Palette.model_validate(
-        SHIPPED | {
-            "roles":
-                SHIPPED["roles"] | {"cited": {"dark": "ground", "kind": "text", "light": "ground"}}
-        }
-    )
-
-    assert "cited · both" in palette.uses["ground"]
-    assert "cited · light" not in palette.uses["ground"]
-
-
 @mark.parametrize(
     "key, name",
     [
         param("toronto", "Toronto", id="hue"),
-        param("titan-white", "Titan White", id="label-hue"),
         param("ground", "Cararra", id="neutral"),
         param("toronto-night", "Toronto Night", id="hue-step"),
         param("dark-lift", "Near Black Lift", id="neutral-step")
@@ -259,9 +256,9 @@ def test_a_role_taking_one_color_under_both_schemes_is_listed_once():
 )
 def test_each_color_goes_by_one_name(key: str, name: str):
     """
-    Asserts a hue and a label hue take the name they are filed under, a
-    neutral the name it goes by in place of its token, and a ramp step its
-    color's name beside its own.
+    Asserts a hue takes the name it is filed under, a neutral the name it
+    goes by in place of its token, and a ramp step its color's name beside
+    its own.
     """
     assert Palette.shipped().names[key] == name
 
@@ -288,6 +285,22 @@ def test_each_step_writes_the_css_that_derives_it(expression: str, step: str):
     color, so a tool evaluating the expression reaches the step's hex.
     """
     assert Palette.shipped().expressions[step] == expression
+
+
+def test_a_role_taking_one_color_under_both_schemes_is_listed_once():
+    """
+    Asserts a role that takes the same color under each scheme lists under
+    that color once, as taken under both.
+    """
+    palette = Palette.model_validate(
+        SHIPPED | {
+            "roles":
+                SHIPPED["roles"] | {"cited": {"dark": "ground", "kind": "text", "light": "ground"}}
+        }
+    )
+
+    assert "cited · both" in palette.uses["ground"]
+    assert "cited · light" not in palette.uses["ground"]
 
 
 def test_code_inside_a_coverage_mark_takes_the_marks_ink():
@@ -399,13 +412,14 @@ def test_each_role_says_what_it_colors_in_the_order_the_page_lists_it():
 def test_every_color_is_reachable_by_one_name():
     """
     Asserts `colors` holds each hue and neutral under its own name and each
-    ramp step under its color's name joined to its own.
+    ramp step under its color's name joined to its own, leaving out a hue
+    only a label wears.
     """
     palette = Palette.shipped()
     colors  = palette.colors
 
     assert colors["toronto"] == palette.hues["toronto"].hex
-    assert colors["heath"] == palette.labels["heath"].hex
+    assert "heath" not in colors
     assert colors["ground"] == palette.neutrals["ground"].hex
     assert colors["toronto-deep"] == palette.ramps["toronto"]["deep"].hex
     assert len(colors) == len(palette.declared) + sum(map(len, palette.ramps.values()))
@@ -601,7 +615,7 @@ def test_each_color_names_the_ink_that_reads_on_it(color: str, ink: str):
             ["raised · light", "sunken · light", "sheer · light"],
             id = "surface-over-a-role"
         ),
-        param("heath", [], id="none")
+        param("eureka", [], id="none")
     ]
 )
 def test_each_color_lists_where_the_palette_sets_it(color: str, uses: list[str]):
@@ -616,15 +630,14 @@ def test_each_color_lists_where_the_palette_sets_it(color: str, uses: list[str])
 def test_the_groups_set_the_colors_out_in_the_rows_the_page_shows():
     """
     Asserts the series hues lead in the order a chart takes them, the state
-    hues follow as the hues the series leaves out, then the hues a label
-    alone wears, and the neutrals close from the lightest to the darkest.
+    hues follow as the hues the series leaves out, and the neutrals close
+    from the lightest to the darkest.
     """
     palette = Palette.shipped()
 
     assert [(group.label, group.colors) for group in palette.groups] == [
         ("Series hues", palette.series),
         ("State hues", ["apricot", "eureka"]),
-        ("Label hues", ["darkest-forest", "heath", "titan-white"]),
         ("Neutrals", ["ground", "muted", "grid", "dark"])
     ]
 

@@ -91,7 +91,7 @@ class LabelCheck(Check):
 
         worn = {label.hex for label in labels}
         yield from self.listed(
-            worn - set(self.palette.colors.values()),
+            worn - self.palette.wearable,
             "label colors the palette lacks"
         )
         yield from self.listed(

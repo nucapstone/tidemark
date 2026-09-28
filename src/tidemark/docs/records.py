@@ -6,7 +6,7 @@ page and the file the front page reads, the columns fill the table on the
 stations page, and the palette fills the tables of the identity page.
 """
 
-from functools      import cached_property, partial
+from functools      import cached_property
 from inspect        import getmembers, isclass
 from pandera.polars import DataFrameModel
 from pathlib        import Path
@@ -108,29 +108,19 @@ class Identity(BaseModel, extra="forbid", frozen=True):
     palette : Palette = Field(default_factory=Palette.shipped)
     title   : Title   = Field(default_factory=Title.measured)
 
-    def colors(self, cells: dict[str, str], header: str) -> str:
+    def colors(self) -> str:
         """
-        Renders one table of colors, each row naming the color's token, its
-        hex, and its name beside the cell `cells` holds for it.
-
-        Args:
-            cells  : The last column's cell for each color, under the token
-                     the palette files the color by.
-            header : What the last column holds.
+        Renders the palette as two tables, each declared color beside what
+        it is for, then each ramp step beside the CSS that mixes it.
         """
-        return str(
-            Table(
-                headers = ["Token", "Hex", "Name", header],
-                rows    = [
-                    [
-                        f"`{token}`",
-                        f"`{self.palette.colors[token]}`",
-                        self.palette.names[token],
-                        cell
-                    ]
-                    for token, cell in cells.items()
-                ]
-            )
+        return "\n\n".join(
+            [
+                self.tabled(cells=self.purposes(), header="Purpose"),
+                self.tabled(
+                    cells = {token: f"`{mix}`" for token, mix in self.palette.expressions.items()},
+                    header = "Mix"
+                )
+            ]
         )
 
     def emblems(self) -> str:
@@ -167,49 +157,33 @@ class Identity(BaseModel, extra="forbid", frozen=True):
     def purposes(self) -> dict[str, str]:
         """
         Writes what each declared color is for as its cell, in the order the
-        palette's groups set the colors out, where a hue only a label wears
-        says so.
+        palette's groups set the colors out.
         """
-        palette = self.palette
+        purposes = self.palette.purposes
         return {
-            name: f"*{palette.purposes[name]}, which appears on a label alone*"
-            if name in palette.labels
-            else f"*{palette.purposes[name]}*"
-            for group in palette.groups
+            name: f"*{purposes[name]}*"
+            for group in self.palette.groups
             for name in group.colors
         }
 
     def regions(self) -> list[Region]:
         """
         Builds one region per widget the site sets on the page, each holding
-        the table the widget stands over.
+        the tables the widget stands over.
 
         Returns:
-            Those regions, each rendering its own table.
+            Those regions, each rendering its own tables.
         """
-        palette = self.palette
         return Region.each(
             self.page,
             self.prefix,
             {
                 "emblems" : self.emblems,
                 "faces"   : self.typefaces,
-
-                "palette": partial(
-                    self.colors,
-                    cells  = self.purposes(),
-                    header = "Purpose"
-                ),
-
-                "ramps": partial(
-                    self.colors,
-                    cells = {token: f"`{mix}`" for token, mix in palette.expressions.items()},
-                    header = "Mix"
-                ),
-
-                "roles"  : self.roles,
-                "series" : self.series,
-                "title"  : self.lengths
+                "palette" : self.colors,
+                "roles"   : self.roles,
+                "series"  : self.series,
+                "title"   : self.lengths
             }
         )
 
@@ -245,6 +219,31 @@ class Identity(BaseModel, extra="forbid", frozen=True):
         return "\n".join(
             f"{number}. {self.palette.names[name]} {self.palette.written(name)}"
             for number, name in enumerate(self.palette.series, start=1)
+        )
+
+    def tabled(self, cells: dict[str, str], header: str) -> str:
+        """
+        Renders one table of colors, each row naming the color's token, its
+        hex, and its name beside the cell `cells` holds for it.
+
+        Args:
+            cells  : The last column's cell for each color, under the token
+                     the palette files the color by.
+            header : What the last column holds.
+        """
+        return str(
+            Table(
+                headers = ["Token", "Hex", "Name", header],
+                rows    = [
+                    [
+                        f"`{token}`",
+                        f"`{self.palette.colors[token]}`",
+                        self.palette.names[token],
+                        cell
+                    ]
+                    for token, cell in cells.items()
+                ]
+            )
         )
 
     def typefaces(self) -> str:

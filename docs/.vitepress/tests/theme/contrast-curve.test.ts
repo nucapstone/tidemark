@@ -59,7 +59,7 @@ describe('the contrast curve', () => {
   test('draws in the page’s own pixels, every point on a whole one and every guide on a half', async () => {
     const { curve } = await curved('toronto')
     const places    = placesOf(curve).flatMap(place => place.split(',').map(Number))
-    expect(curve.get('svg').attributes('viewBox')).toBe(`0 0 600 ${WIDGETS.ramps.curve.height}`)
+    expect(curve.get('svg').attributes('viewBox')).toBe(`0 0 600 ${WIDGETS.palette.curve.height}`)
     expect(places.every(at => Number.isInteger(at))).toBe(true)
     expect(curve.findAll('.tm-curve-guide').map(guide => Number(guide.attributes('y1')) % 1))
       .toStrictEqual([0.5, 0.5])

@@ -36,7 +36,7 @@ describe('the palette picker', () => {
       .toStrictEqual(COLORS.map(name => palette.NAMES[name]))
   })
 
-  test('describes each color by the caption of its row, and names the group as the widget asks', () => {
+  test('describes each color by the caption of its row, and names the group the palette', () => {
     const { picker } = picking()
     const first      = picker.find('.tm-picker-color')
     expect(picker.find(`#${first.attributes('aria-describedby')!}`).text()).toBe(palette.GROUPS[0]!.label)

@@ -1,12 +1,24 @@
 # The Visual Identity
 
-***Tidemark*** sets the colors of its site, its charts, its labels, and its marks from one palette, which the package declares once in `tidemark.identity`, and every table of colors on this page is written from that declaration rather than typed by hand. A hex copied from here onto a slide, a poster, or a figure drawn outside the repository is therefore the hex the site, the charts, the labels, and the marks all set, and on the site each one opens on a swatch of its color. `mise run docs:render` rewrites the tables from the palette, and the audit fails a pull request where a table, a label, or a mark has drifted from it.
+***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`. Every table on this page is written from that declaration rather than typed by hand, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex the site, the charts, and the marks all set.
 
-## The Palette
+- `mise run docs:render` rewrites each table from the palette, as the [task reference](tasks.md#docs) lists.
+- The audit fails a pull request where a table or a mark has drifted from the palette, as [The Declarations Agree](../reproduce/gates.md#the-declarations-agree) sets out.
+- On the site, each hex opens on a swatch of its color.
 
-### The Colors
+## Color
 
-Toronto leads, the deep periwinkle blue the monogram is drawn in, and Cashmere is the second color, reading as dry sand against the blue. The complements beside them color the drawings and the chart series, and the two state colors mark a warning and a failure. The hues only the repository's labels wear follow the rest, and the neutrals close the table as the grounds, the grid, and the muted text, where Cararra and Emperor are the warm white and the dark gray of the Gulf of Maine Research Institute (GMRI).
+### Palette and Shades
+
+The palette declares a small set of colors, and every other color the project sets is a shade mixed from one of them.
+
+- **Toronto** leads, the deep periwinkle blue the monogram is drawn in.
+- **Cashmere** is the second color, reading as dry sand against the blue.
+- **The complements**, Celadon, Ube, Chambray, and Seacaller, color the drawings and the chart series.
+- **The state colors**, Apricot and Eureka, mark a failure and a warning.
+- **The neutrals** set the grounds, the grid, and the muted text, where Cararra and Emperor are the warm white and the dark gray of the Gulf of Maine Research Institute (GMRI).
+
+A shade is a darker or a lighter form of its color, mixed toward black or white in the [OKLCH](https://www.w3.org/TR/css-color-4/#ok-lab) color space. The first table below gives each declared color and what it is for, and the second gives each shade beside the [`color-mix`](https://www.w3.org/TR/css-color-5/#color-mix) expression that produces it, so a tool that cannot evaluate the expression still reaches the shade through its hex. Toronto Haze, the color of the title's letters, is the one shade that keeps less than all its chroma, taking half of Toronto Mid's, which a [relative color](https://www.w3.org/TR/css-color-5/#relative-colors) writes as `calc(c * 0.5)`.
 
 <!-- tidemark-identity-palette -->
 
@@ -20,21 +32,10 @@ Toronto leads, the deep periwinkle blue the monogram is drawn in, and Cashmere i
 | `seacaller` | `#4b8488` | Seacaller | *The deep teal, a chart series, and the moment a reading is taken in every drawing* |
 | `apricot` | `#e8876f` | Apricot | *The critical state, and the water's height above the datum and the pass in every drawing* |
 | `eureka` | `#e8c840` | Eureka | *The warning state, on a line a coverage report finds partly covered* |
-| `darkest-forest` | `#233112` | Darkest Forest | *The forest night behind the sparkles, which appears on a label alone* |
-| `heath` | `#c08597` | Heath | *The shell's pink, which appears on a label alone* |
-| `titan-white` | `#e6e6ff` | Titan White | *The white of a sail, which appears on a label alone* |
 | `ground` | `#f2f1ee` | Cararra | *GMRI's warm white, the light ground, and body text on the dark ground* |
 | `muted` | `#999999` | Mid Gray | *The rule dividing a page, a mark on the dark ground, and the base of quiet text there* |
 | `grid` | `#535353` | Emperor | *GMRI's dark gray, for the grid of every chart and quiet text on the light ground* |
 | `dark` | `#1a1a1a` | Near Black | *The dark ground on the site and on every chart, and body text on the light ground* |
-
-<!-- /tidemark-identity-palette -->
-
-### The Ramps
-
-A ramp step is a darker or a lighter form of the color it is filed under, mixed toward black or white in the oklch color space. The table gives each step's hex beside the [`color-mix`](https://www.w3.org/TR/css-color-5/#color-mix) expression that produces it, so a tool that cannot evaluate the expression still reaches the step through its hex. Toronto Haze, the color of the title's letters, takes the Toronto Mid mix and keeps half its chroma, which a [relative color](https://www.w3.org/TR/css-color-5/#relative-colors) writes as `calc(c * 0.5)`.
-
-<!-- tidemark-identity-ramps -->
 
 | **Token** | **Hex** | **Name** | **Mix** |
 |---|---|---|---|
@@ -58,11 +59,17 @@ A ramp step is a darker or a lighter form of the color it is filed under, mixed 
 | `toronto-night` | `#1f2a4b` | Toronto Night | `color-mix(in oklch, #5069ad, black 45%)` |
 | `toronto-pale` | `#9babd3` | Toronto Pale | `color-mix(in oklch, #5069ad, white 45%)` |
 
-<!-- /tidemark-identity-ramps -->
+<!-- /tidemark-identity-palette -->
 
-### The Roles
+### Light and Dark Roles
 
-A role is one use of color on a page, such as body text, a link, or the page's own ground, and each names the color it takes on the light ground and on the dark. The site's tokens, the drawings, the charts, and both coverage reports all read the same roles, and every role that sets words holds the 4.5:1 [contrast](https://www.w3.org/TR/WCAG22/#contrast-minimum) that WCAG asks of text on every ground a page sets them on. The rows after the named roles give the steps a hue takes on a page, where a pin, a trace, or any other shape a drawing sets takes the hue's `shown` step, which holds the 3:1 [contrast](https://www.w3.org/TR/WCAG22/#non-text-contrast) WCAG asks of a graphical object against each scheme's ground, and words set in the hue, such as the number a page cites a study by, take its `text` step instead.
+A role is one use of color on a page, such as body text, a link, or the page's own ground, and each names the color it takes under the light scheme and under the dark. The site's tokens, the drawings, the charts, and both coverage reports read the same roles. Three kinds of role hold a contrast [WCAG 2.2](https://www.w3.org/TR/WCAG22/) sets against every ground a page sets them on:
+
+- **A role that sets words** holds the 4.5:1 [contrast of text](https://www.w3.org/TR/WCAG22/#contrast-minimum).
+- **A hue's `shown` step** sets a pin, a trace, or any other shape a drawing draws in the hue, and holds the 3:1 [contrast of a graphical object](https://www.w3.org/TR/WCAG22/#non-text-contrast).
+- **A hue's `text` step** sets words in the hue, such as the number a page cites a study by, and holds the contrast of text.
+
+A translucent role, such as `rule`, `sheer`, or `tint`, lays a share of another color over whatever sits beneath it, which the table writes as the color and its share under each scheme.
 
 <!-- tidemark-identity-roles -->
 
@@ -94,9 +101,9 @@ A role is one use of color on a page, such as body text, a link, or the page's o
 
 <!-- /tidemark-identity-roles -->
 
-### The Series
+### Chart Series
 
-A chart colors its series in the order below, and it leaves out the two state colors so that no series reads as an alarm. Every chart is drawn on the near black, so each hue's contrast needs checking before a series goes on a light ground such as a slide's, since Cashmere on Cararra reads at only 1.48:1.
+A chart colors its series in the order below and leaves out the two state colors, so that no series reads as an alarm. Every chart is drawn on Near Black, so a series set on a light ground, such as a slide's, needs each hue's contrast checked first, since Cashmere on Cararra reads at only 1.48:1.
 
 <!-- tidemark-identity-series -->
 
@@ -109,9 +116,12 @@ A chart colors its series in the order below, and it leaves out the two state co
 
 <!-- /tidemark-identity-series -->
 
-## The Typefaces
+## Typefaces
 
-The site and the charts set the same faces, which `Faces` in `tidemark.figures.theme` declares once. The site loads each one through its [Fontsource](https://fontsource.org/) package, whereas a chart draws in the Regular file `tidemark` ships under `src/tidemark/figures/fonts/`, beside the SIL Open Font License each face is published under.
+The site and the charts set the same faces, which `Faces` in `tidemark.figures.theme` declares once.
+
+- **The site** loads each face through its [Fontsource](https://fontsource.org/) package.
+- **A chart** draws in the Regular file `tidemark` ships under `src/tidemark/figures/fonts/`, beside the [SIL Open Font License](https://openfontlicense.org/) each face is published under.
 
 <!-- tidemark-identity-faces -->
 
@@ -123,7 +133,7 @@ The site and the charts set the same faces, which `Faces` in `tidemark.figures.t
 
 <!-- /tidemark-identity-faces -->
 
-## The Marks
+## Marks
 
 Every mark is drawn as outlined paths rather than as text, so each one renders the same whether or not a reader's machine holds Young Serif. The name renders from `title.svg` for the same reason, since text set in the face would show the face's own m where the monogram belongs.
 
@@ -137,9 +147,9 @@ Every mark is drawn as outlined paths rather than as text, so each one renders t
 
 <!-- /tidemark-identity-emblems -->
 
-### Building the Title
+### Title Measurements
 
-The title sets the word *Tidemark* in Young Serif and puts the monogram, the lowercase serif m whose three arches end in wave crests, in place of the face's own m, with each length below measured from `title.svg` itself in its own units, which set the face at a type size of 200:
+The title sets the word *Tidemark* in Young Serif and puts the monogram, the lowercase serif m whose three arches end in wave crests, in place of the face's own m. Each length below is measured from `title.svg` itself in its own units, which set the face at a type size of 200:
 
 <!-- tidemark-identity-title -->
 
@@ -155,6 +165,8 @@ The title sets the word *Tidemark* in Young Serif and puts the monogram, the low
 
 <!-- /tidemark-identity-title -->
 
-The monogram splits at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e and the right crest crosses the bowl of the a.
+All three marks draw the same monogram inside the same margin.
 
-The logo draws the same monogram 96 units tall inside the same margin, and the favicon centers it in a square whose side is the monogram's longer side plus that margin on each edge.
+- **The title** splits the monogram at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e and the right crest crosses the bowl of the a.
+- **The logo** draws the monogram 96 units tall.
+- **The favicon** centers the monogram in a square whose side is the monogram's longer side plus that margin on each edge.

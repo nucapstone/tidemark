@@ -6,9 +6,7 @@ import { WIDGETS }            from '../../lib/shared/identity-schemas.ts'
 import * as palette           from '../../lib/shared/palette.ts'
 import { CURVE, DURATIONS }   from '../../lib/shared/timing.ts'
 import { Meter }              from '../meter.ts'
-import { Picker }             from '../picker.ts'
-import { everyValue }         from '../values.ts'
-import { ContrastCurve }      from './contrast-curve.ts'
+import { Stack }              from '../stack.ts'
 
 type Rung = (typeof palette.STEPS)[keyof typeof palette.STEPS]
 
@@ -40,6 +38,10 @@ const RUNGS   = palette.STEPS as Partial<Record<palette.PaletteName, Rung>>
  * keeps.
  */
 const TICKS   = Math.max(...Object.values(palette.LADDERS).map(ladder => ladder.length))
+/**
+ * Every color and every step the palette holds.
+ */
+const TOKENS  = Object.keys(palette.PALETTE) as palette.PaletteName[]
 
 /**
  * Where a step stands along a bar `width` wide, in whole pixels.
@@ -54,17 +56,17 @@ const along = (step: palette.PaletteName, width: number): string =>
  */
 function bar(barred: Barred, token: palette.PaletteName): VNode {
   const color = colorOf(token)
-  return h('div', { class: ['tm-card-well', 'tm-ramps-bar', { 'tm-ramps-still': barred.still }] }, [
-    h('div', { class: 'tm-ramps-track', ref: barred.track }, [
-      h('i', { class: 'tm-ramps-rule', style: { '--tm-ramps-middle': palette.PALETTE[color] } }),
+  return h('div', { class: ['tm-card-well', 'tm-palette-bar', { 'tm-palette-still': barred.still }] }, [
+    h('div', { class: 'tm-palette-track', ref: barred.track }, [
+      h('i', { class: 'tm-palette-rule', style: { '--tm-palette-middle': palette.PALETTE[color] } }),
       ...ticks(color, barred.width),
       h('i', {
-        class : 'tm-ramps-knot',
+        class : 'tm-palette-knot',
         ref   : barred.knot,
-        style : { '--tm-ramps-at': along(token, barred.width), backgroundColor: palette.PALETTE[token] }
+        style : { '--tm-palette-at': along(token, barred.width), backgroundColor: palette.PALETTE[token] }
       })
     ]),
-    h('div', { class: 'tm-ramps-ends' }, [
+    h('div', { class: 'tm-palette-ends' }, [
       h('span', { class: 'tm-caps' }, 'Black'),
       h('span', { class: 'tm-caps' }, 'White')
     ])
@@ -74,28 +76,28 @@ function bar(barred: Barred, token: palette.PaletteName): VNode {
 /**
  * The declared color a step is filed under, or the color itself.
  */
-const colorOf = (token: palette.PaletteName): palette.DeclaredName =>
+export const colorOf = (token: palette.PaletteName): palette.DeclaredName =>
   (RUNGS[token]?.color ?? token) as palette.DeclaredName
 
 /**
  * One line of words on the card, which dissolves into the next as a new step
  * is picked, the two sharing one place while they cross.
  */
-const crossed = (kind: string, words: string): VNode => h('span', { class: ['tm-ramps-slot', kind] }, [
-  h(Transition, { name: 'tm-ramps-cross', onBeforeLeave: gone }, () => h('span', { key: words }, words))
+const crossed = (kind: string, words: string): VNode => h('span', { class: ['tm-palette-slot', kind] }, [
+  h(Transition, { name: 'tm-palette-cross', onBeforeLeave: gone }, () => h('span', { key: words }, words))
 ])
 
 /**
  * The frames a repaint runs through, easing from the color shown along the
  * site's curve, and for a step that keeps less than all its chroma, through
- * the whole mix at `WIDGETS.ramps.drain.at` of the way and on to the step itself.
+ * the whole mix at `WIDGETS.palette.drain.at` of the way and on to the step itself.
  */
 function frames(from: string, to: string, through?: string): Keyframe[] {
   return through === undefined
     ? [{ backgroundColor: from, easing: EASED }, { backgroundColor: to }]
     : [
       { backgroundColor: from, easing: EASED },
-      { backgroundColor: through, easing: 'ease-in-out', offset: WIDGETS.ramps.drain.at },
+      { backgroundColor: through, easing: 'ease-in-out', offset: WIDGETS.palette.drain.at },
       { backgroundColor: to }
     ]
 }
@@ -124,10 +126,22 @@ function repaint(element: HTMLElement, token: palette.PaletteName): void {
   const rung    = RUNGS[token]
   const through = rung && rung.step.chroma < 1 ? unscaled(palette.PALETTE[rung.color], rung.step) : undefined
   element.animate(frames(from, palette.PALETTE[token], through), {
-    duration : through === undefined ? DURATIONS.settle : WIDGETS.ramps.drain.length,
+    duration : through === undefined ? DURATIONS.settle : WIDGETS.palette.drain.length,
     easing   : 'linear'
   })
 }
+
+/**
+ * Every place the palette sets one color or step, meaning each role that takes
+ * it and under which scheme, each mark, and each place in the series.
+ */
+const said = (token: palette.PaletteName): VNode => h('div', { class: 'tm-palette-note', key: token },
+  palette.USES[token].length > 0
+    ? [
+      h('span', { class: 'tm-caps tm-palette-set' }, 'Set in'),
+      ...palette.USES[token].map(use => h('span', { class: 'tm-caps tm-palette-use' }, use))
+    ]
+    : [h('span', { class: 'tm-palette-set' }, 'No role, mark, or series takes it.')])
 
 /**
  * A tick for each of a color's steps, the color itself ringed rather than
@@ -137,20 +151,22 @@ function repaint(element: HTMLElement, token: palette.PaletteName): void {
 function ticks(color: palette.DeclaredName, width: number): VNode[] {
   const ladder = palette.LADDERS[color]
   return Array.from({ length: TICKS }, (_, slot) => h('i', {
-    class : ['tm-ramps-tick', { 'tm-ramps-gone': !ladder[slot], 'tm-ramps-root': ladder[slot] === color }],
+    class : ['tm-palette-tick', { 'tm-palette-gone': !ladder[slot], 'tm-palette-root': ladder[slot] === color }],
     key   : slot,
-    style : { '--tm-ramps-at': along(ladder[Math.min(slot, ladder.length - 1)]!, width) }
+    style : { '--tm-palette-at': along(ladder[Math.min(slot, ladder.length - 1)]!, width) }
   }))
 }
 
 /**
- * The card for the picked step, which stays in place as a reader picks, its
- * swatch and the bar's knot gliding to the new color, its words dissolving
- * into the new ones, and its meters gliding to the contrast the step keeps on
- * each scheme's page, with a button that copies the CSS deriving the step.
+ * The card for the picked color or step, which stays in place as a reader
+ * picks, its swatch and the bar's knot gliding to the new color, its words
+ * dissolving into the new ones, and its meters gliding to the contrast the
+ * color keeps on each scheme's page, with a button that copies the CSS
+ * deriving it. Its foot lists where the palette sets the color, at the height
+ * of the longest list.
  */
-const RampCard = defineComponent({
-  name  : 'RampCard',
+export const ColorCard = defineComponent({
+  name  : 'ColorCard',
   props : { step: { required: true, type: String } },
 
   setup(props) {
@@ -172,61 +188,30 @@ const RampCard = defineComponent({
     return () => {
       const token = props.step as palette.PaletteName
       const hex   = palette.PALETTE[token]
-      return h('div', { class: 'tm-card tm-ramps-card' }, [
-        h('div', { class: 'tm-ramps-face' }, [
+      return h('div', { class: 'tm-card tm-palette-card' }, [
+        h('div', { class: 'tm-palette-face' }, [
           h('div', {
-            class : 'tm-ramps-swatch',
+            class : 'tm-palette-swatch',
             ref   : swatch,
             style : { backgroundColor: hex, color: palette.swatch(palette.INKS[token]) }
-          }, [crossed('tm-caps', RUNGS[token]?.name ?? 'base'), crossed('tm-ramps-hex', hex)]),
-          h('div', { class: 'tm-ramps-body' }, [
-            h('div', { class: 'tm-ramps-head' }, [
-              crossed('tm-ramps-name', palette.NAMES[token]),
+          }, [crossed('tm-caps', RUNGS[token]?.name ?? 'base'), crossed('tm-palette-hex', hex)]),
+          h('div', { class: 'tm-palette-body' }, [
+            h('div', { class: 'tm-palette-head' }, [
+              crossed('tm-palette-name', palette.NAMES[token]),
               h('button', {
-                class   : 'tm-button tm-button-compact tm-ramps-copy',
+                class   : 'tm-button tm-button-compact tm-palette-copy',
                 onClick : () => clipboard.copy(palette.EXPRESSIONS[token] ?? hex),
                 type    : 'button'
               }, clipboard.copied.value ? 'Copied' : 'Copy CSS')
             ]),
-            crossed('tm-caps tm-ramps-says', palette.RECIPES[token]),
-            h('div', { class: 'tm-ramps-meters' }, palette.SCHEMES.map(scheme =>
+            crossed('tm-caps tm-palette-says', palette.RECIPES[token]),
+            h('div', { class: 'tm-palette-meters' }, palette.SCHEMES.map(scheme =>
               h(Meter, { key: scheme, label: `On ${scheme}`, ratio: onPage(hex, scheme) })))
           ])
         ]),
+        h(Stack, { shown: token }, () => TOKENS.map(said)),
         bar({ knot: knot, still: still.value, track: track, width: Math.round(width.value) }, token)
       ])
     }
-  }
-})
-
-/**
- * The ramps' widget, where a reader picks a color from the palette's rows and
- * then one of its steps, whether among the open row's shades or by its point
- * on the curve beneath, which plots each step's contrast on both schemes'
- * pages. The card under the curve stays in place for every pick, and the
- * region's own table folds shut beneath it all.
- */
-export const Ramps = defineComponent({
-  name: 'Ramps',
-
-  setup(_, { slots }) {
-    const step  = ref<palette.PaletteName>(WIDGETS.ramps.start)
-    const color = ref(colorOf(WIDGETS.ramps.start))
-    return () => h('div', { class: 'tm-ramps' }, [
-      h(Picker, {
-        'color'          : color.value,
-        'label'          : 'Ramp',
-        'onUpdate:color' : (picked: palette.DeclaredName) => { color.value = picked },
-        'onUpdate:step'  : (picked: palette.PaletteName) => { step.value = picked },
-        'step'           : step.value
-      }),
-      h(ContrastCurve, {
-        'color'         : color.value,
-        'onUpdate:step' : (picked: palette.PaletteName) => { step.value = picked },
-        'step'          : step.value
-      }),
-      h(RampCard, { step: step.value }),
-      everyValue(slots.default)
-    ])
   }
 })

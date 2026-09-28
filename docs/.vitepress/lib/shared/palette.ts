@@ -172,7 +172,6 @@ const PROPERTIES         = source.properties as Record<string, string>
 /**
  * What each declared color is for, under the color.
  */
-export const PURPOSES    = source.purposes as Record<DeclaredName, string>
 /**
  * How each color is made, a declared color as declared and a ramp step as its
  * mix in words, under the color.

@@ -13,18 +13,15 @@
         "dark"           : 50.0,
         "dark-lift"      : 52.5,
         "dark-sink"      : 37.5,
-        "darkest-forest" : 50.0,
         "eureka"         : 50.0,
         "grid"           : 50.0,
         "ground"         : 50.0,
         "ground-lift"    : 75.0,
-        "heath"          : 50.0,
         "muted"          : 50.0,
         "muted-ink"      : 45.0,
         "muted-lift"     : 55.0,
         "seacaller"      : 50.0,
         "seacaller-lift" : 62.5,
-        "titan-white"    : 50.0,
         "toronto"        : 50.0,
         "toronto-deep"   : 39.0,
         "toronto-haze"   : 63.5,
@@ -50,18 +47,15 @@
         "dark"           : "#1a1a1a",
         "dark-lift"      : "#232323",
         "dark-sink"      : "#0e0e0e",
-        "darkest-forest" : "#233112",
         "eureka"         : "#e8c840",
         "grid"           : "#535353",
         "ground"         : "#f2f1ee",
         "ground-lift"    : "#f8f8f6",
-        "heath"          : "#c08597",
         "muted"          : "#999999",
         "muted-ink"      : "#848484",
         "muted-lift"     : "#a3a3a3",
         "seacaller"      : "#4b8488",
         "seacaller-lift" : "#78a2a5",
-        "titan-white"    : "#e6e6ff",
         "toronto"        : "#5069ad",
         "toronto-deep"   : "#37497b",
         "toronto-haze"   : "#8792ac",
@@ -150,7 +144,6 @@
             "colors": ["toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"]
         },
         {"label": "State hues", "colors": ["apricot", "eureka"]},
-        {"label": "Label hues", "colors": ["darkest-forest", "heath", "titan-white"]},
         {"label": "Neutrals", "colors": ["ground", "muted", "grid", "dark"]}
     ],
 
@@ -225,18 +218,15 @@
         "dark"           : "ground",
         "dark-lift"      : "ground",
         "dark-sink"      : "ground",
-        "darkest-forest" : "ground",
         "eureka"         : "dark",
         "grid"           : "ground",
         "ground"         : "dark",
         "ground-lift"    : "dark",
-        "heath"          : "dark",
         "muted"          : "dark",
         "muted-ink"      : "dark",
         "muted-lift"     : "dark",
         "seacaller"      : "dark",
         "seacaller-lift" : "dark",
-        "titan-white"    : "dark",
         "toronto"        : "ground",
         "toronto-deep"   : "ground",
         "toronto-haze"   : "dark",
@@ -265,24 +255,21 @@
     },
 
     "ladders": {
-        "apricot"        : ["apricot-deep", "apricot-ink", "apricot"],
-        "cashmere"       : ["cashmere-deep", "cashmere-ink", "cashmere"],
-        "celadon"        : ["celadon-deep", "celadon-ink", "celadon"],
-        "chambray"       : ["chambray"],
-        "dark"           : ["dark-sink", "dark", "dark-lift"],
-        "darkest-forest" : ["darkest-forest"],
-        "eureka"         : ["eureka"],
-        "grid"           : ["grid"],
-        "ground"         : ["ground", "ground-lift"],
-        "heath"          : ["heath"],
-        "muted"          : ["muted-ink", "muted", "muted-lift"],
-        "seacaller"      : ["seacaller", "seacaller-lift"],
-        "titan-white"    : ["titan-white"],
-        "toronto"        : [
+        "apricot"   : ["apricot-deep", "apricot-ink", "apricot"],
+        "cashmere"  : ["cashmere-deep", "cashmere-ink", "cashmere"],
+        "celadon"   : ["celadon-deep", "celadon-ink", "celadon"],
+        "chambray"  : ["chambray"],
+        "dark"      : ["dark-sink", "dark", "dark-lift"],
+        "eureka"    : ["eureka"],
+        "grid"      : ["grid"],
+        "ground"    : ["ground", "ground-lift"],
+        "muted"     : ["muted-ink", "muted", "muted-lift"],
+        "seacaller" : ["seacaller", "seacaller-lift"],
+        "toronto"   : [
             "toronto-night", "toronto-deep", "toronto",
             "toronto-mid", "toronto-haze", "toronto-pale"
         ],
-        "ube"            : ["ube-ink", "ube", "ube-lift"]
+        "ube"       : ["ube-ink", "ube", "ube-lift"]
     },
 
     "meanings": [
@@ -399,18 +386,15 @@
         "dark"           : "Near Black",
         "dark-lift"      : "Near Black Lift",
         "dark-sink"      : "Near Black Sink",
-        "darkest-forest" : "Darkest Forest",
         "eureka"         : "Eureka",
         "grid"           : "Emperor",
         "ground"         : "Cararra",
         "ground-lift"    : "Cararra Lift",
-        "heath"          : "Heath",
         "muted"          : "Mid Gray",
         "muted-ink"      : "Mid Gray Ink",
         "muted-lift"     : "Mid Gray Lift",
         "seacaller"      : "Seacaller",
         "seacaller-lift" : "Seacaller Lift",
-        "titan-white"    : "Titan White",
         "toronto"        : "Toronto",
         "toronto-deep"   : "Toronto Deep",
         "toronto-haze"   : "Toronto Haze",
@@ -473,14 +457,12 @@
         "dark"           : "#1a1a1a",
         "dark-lift"      : "#232323",
         "dark-sink"      : "#0e0e0e",
-        "darkest-forest" : "#233112",
         "deep"           : "light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale))",
         "elevated"       : "light-dark(var(--tm-ground), var(--tm-dark-lift))",
         "eureka"         : "#e8c840",
         "grid"           : "#535353",
         "ground"         : "#f2f1ee",
         "ground-lift"    : "#f8f8f6",
-        "heath"          : "#c08597",
         "ink"            : "light-dark(var(--tm-dark), var(--tm-ground))",
         "link"           : "light-dark(var(--tm-toronto), var(--tm-toronto-mid))",
         "muted"          : "#999999",
@@ -503,7 +485,6 @@
         "tint":
             "light-dark(color-mix(in srgb, var(--tm-link) 14%, transparent), color-mix(in srgb, var(--tm-link) 16%, transparent))",
 
-        "titan-white"   : "#e6e6ff",
         "toronto"       : "#5069ad",
         "toronto-deep"  : "#37497b",
         "toronto-haze"  : "#8792ac",
@@ -516,47 +497,6 @@
         "ube-lift"      : "#9e97d5",
         "ube-shown"     : "light-dark(var(--tm-ube-ink), var(--tm-ube-lift))",
         "ube-text"      : "light-dark(var(--tm-ube-ink), var(--tm-ube-lift))"
-    },
-
-    "purposes": {
-        "apricot":
-            "The critical state, and the water's height above the datum and the pass in every drawing",
-
-        "cashmere":
-            "The second color and the sand, on fills and washes under either scheme, on words under the dark one alone, and on the datum and the shore in every drawing",
-
-        "celadon":
-            "The cool complement and the success state, and the gauge and the distance it reads in every drawing",
-
-        "chambray": "A cool accent and a chart series",
-
-        "dark":
-            "The dark ground on the site and on every chart, and body text on the light ground",
-
-        "darkest-forest": "The forest night behind the sparkles",
-        "eureka": "The warning state, on a line a coverage report finds partly covered",
-
-        "grid":
-            "GMRI's dark gray, for the grid of every chart and quiet text on the light ground",
-
-        "ground":
-            "GMRI's warm white, the light ground, and body text on the dark ground",
-
-        "heath": "The shell's pink",
-
-        "muted":
-            "The rule dividing a page, a mark on the dark ground, and the base of quiet text there",
-
-        "seacaller":
-            "The deep teal, a chart series, and the moment a reading is taken in every drawing",
-
-        "titan-white": "The white of a sail",
-
-        "toronto":
-            "The lead color, on the monogram, the buttons, and the badges under both schemes, and on a link under the light one",
-
-        "ube":
-            "The violet below the lead, a chart series, the sensor's height in every drawing, and a cited study on every page"
     },
 
     "ramps": {
@@ -726,18 +666,15 @@
         "dark"           : "As declared",
         "dark-lift"      : "5% toward white",
         "dark-sink"      : "25% toward black",
-        "darkest-forest" : "As declared",
         "eureka"         : "As declared",
         "grid"           : "As declared",
         "ground"         : "As declared",
         "ground-lift"    : "50% toward white",
-        "heath"          : "As declared",
         "muted"          : "As declared",
         "muted-ink"      : "10% toward black",
         "muted-lift"     : "10% toward white",
         "seacaller"      : "As declared",
         "seacaller-lift" : "25% toward white",
-        "titan-white"    : "As declared",
         "toronto"        : "As declared",
         "toronto-deep"   : "22% toward black",
         "toronto-haze"   : "27% toward white · 50% chroma",
@@ -1197,18 +1134,15 @@
         "dark"          : ["ink · light", "page · dark"],
         "dark-lift"     : ["elevated · dark", "raised · dark", "sheer · dark"],
         "dark-sink"     : ["sunken · dark"],
-        "darkest-forest" : [],
-        "eureka"         : [],
-        "grid"           : ["quiet · light"],
+        "eureka"        : [],
+        "grid"          : ["quiet · light"],
         "ground": ["cited · dark", "elevated · light", "ink · dark", "page · light"],
         "ground-lift"    : ["raised · light", "sunken · light", "sheer · light"],
-        "heath"          : [],
         "muted"          : ["muted-shown · dark", "rule · both"],
         "muted-ink"      : ["muted-shown · light"],
         "muted-lift"     : ["quiet · dark"],
         "seacaller"      : ["seacaller-shown · light", "series 6"],
         "seacaller-lift" : ["seacaller-shown · dark"],
-        "titan-white"    : [],
         "toronto"        : [
             "link · light", "tint · light", "logo.svg",
             "title.svg", "favicon.svg", "series 1"

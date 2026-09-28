@@ -88,7 +88,7 @@ function drawing(glided: readonly number[], painted: Painted, width: number): VN
  * two ends of lightness along its foot.
  */
 function frame(width: number): VNode[] {
-  const { gap, height, inset, ticks } = WIDGETS.ramps.curve
+  const { gap, height, inset, ticks } = WIDGETS.palette.curve
   const right                         = width - inset.right
   return [
     h('rect', {
@@ -116,7 +116,7 @@ function frame(width: number): VNode[] {
  * kind it is asked of.
  */
 function guide(kind: string, ratio: number, width: number): VNode[] {
-  const { gap, inset } = WIDGETS.ramps.curve
+  const { gap, inset } = WIDGETS.palette.curve
   const right          = width - inset.right
   const y              = pixel(0, rise(ratio), width).y
   return [
@@ -135,7 +135,7 @@ function guide(kind: string, ratio: number, width: number): VNode[] {
  * plot leaves no room there, before that point and clear of the other line's.
  */
 function key(end: Drawn, peer: Drawn, scheme: palette.Scheme, width: number): VNode {
-  const { gap, inset, key: placing } = WIDGETS.ramps.curve
+  const { gap, inset, key: placing } = WIDGETS.palette.curve
   const above                        = end.y < peer.y || end.y === peer.y && scheme === palette.SCHEMES[0]
   const [x, y]                       = width - inset.right - end.x > placing.room
     ? [end.x + placing.gap, end.y]
@@ -155,9 +155,9 @@ function lineOf(at: number, glided: readonly number[], width: number): Line {
   const drawnAt = (index: number, r: number): Drawn =>
     Object.assign(pixel(glided[from + index]!, glided[from + index + 1]!, width), { r: r })
   return {
-    halo   : drawnAt(SLOTS * 3, WIDGETS.ramps.curve.halo),
+    halo   : drawnAt(SLOTS * 3, WIDGETS.palette.curve.halo),
     points : range(0, SLOTS - 1, 1).map(slot =>
-      drawnAt(slot * 3, glided[from + slot * 3 + 2]! * WIDGETS.ramps.curve.point))
+      drawnAt(slot * 3, glided[from + slot * 3 + 2]! * WIDGETS.palette.curve.point))
   }
 }
 
@@ -167,7 +167,7 @@ function lineOf(at: number, glided: readonly number[], width: number): Line {
  * pixel grid.
  */
 function pixel(across: number, up: number, width: number): { x: number, y: number } {
-  const { height, inset } = WIDGETS.ramps.curve
+  const { height, inset } = WIDGETS.palette.curve
   return {
     x : Math.round(inset.left + across * (width - inset.left - inset.right)),
     y : Math.round(inset.top + (1 - up) * (height - inset.top - inset.bottom))
@@ -265,9 +265,9 @@ export const ContrastCurve = defineComponent({
         'aria-label' : `The contrast each step of ${palette.NAMES[color.value]} keeps on the light page `
                      + 'and on the dark one',
         class        : 'tm-curve-drawing',
-        height       : WIDGETS.ramps.curve.height,
+        height       : WIDGETS.palette.curve.height,
         role         : 'img',
-        viewBox      : `0 0 ${wide} ${WIDGETS.ramps.curve.height}`
+        viewBox      : `0 0 ${wide} ${WIDGETS.palette.curve.height}`
       }, wide > 0 ? drawing(glided.value, { color: color.value, hot: hot, pick: pick }, wide) : [])])
     }
   }

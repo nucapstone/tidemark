@@ -2,10 +2,9 @@
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
-import { TAGLINE } from '../../lib/shared/constants.ts'
-import * as faces  from '../../lib/shared/faces.ts'
-import { Faces }   from '../../theme/components/faces.ts'
-import { test }    from '../common/mounting.ts'
+import * as faces        from '../../lib/shared/faces.ts'
+import { Faces, SAMPLE } from '../../theme/components/faces.ts'
+import { test }          from '../common/mounting.ts'
 
 /**
  * The widget on the page, so the focus can move among its tiles.
@@ -32,14 +31,14 @@ describe('the faces widget', () => {
     const sample = widget.find('.tm-stack-layer:not([inert]) .tm-faces-sample')
     expect(widget.find('.tm-faces-tile[aria-checked=true]').text()).toContain(faces.FACES.text.family)
     expect([sample.text(), sample.attributes('style')])
-      .toStrictEqual([TAGLINE, `font-family: ${faces.familyOf('text')};`])
+      .toStrictEqual([SAMPLE, `font-family: ${faces.familyOf('text')};`])
   })
 
   test('says what the picked face sets, linking its package to the page Fontsource keeps', async () => {
     const widget = placed()
     await widget.findAll('.tm-faces-tile')[0]!.trigger('click')
     const title = faces.FACES[faces.ORDER[0]!]
-    expect(shown(widget)).toStrictEqual([TAGLINE, `${title.sets}${title.package}`])
+    expect(shown(widget)).toStrictEqual([SAMPLE, `${title.sets}${title.package}`])
     expect(widget.find('.tm-stack-layer:not([inert]) a').attributes('href')).toBe(title.listing)
   })
 

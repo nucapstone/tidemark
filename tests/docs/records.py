@@ -90,20 +90,6 @@ def test_every_record_no_other_extends_reaches_the_page_with_its_fields(
         assert all(f"| `{name}` |" in section for name in model.model_fields)
 
 
-def test_a_hue_only_a_label_wears_says_so_in_its_purpose(identity: Identity):
-    """
-    Asserts a label's hue closes its purpose on its appearing on a label
-    alone, whereas a hue the site sets reads as declared.
-    """
-    rows = {row.split(" | ")[0]: row for row in tabled(identity, "palette").splitlines()}
-
-    assert rows["| `heath`"] == (
-        "| `heath` | `#c08597` | Heath | *The shell's pink, which appears on a "
-        "label alone* |"
-    )
-    assert rows["| `chambray`"].endswith("| *A cool accent and a chart series* |")
-
-
 def test_the_fields_name_each_documented_record_beside_its_types():
     """
     Asserts that `fields`, which the front page reads, names every record
@@ -161,14 +147,14 @@ def test_the_identity_palette_table_names_every_color_beside_its_purpose(
     identity: Identity
 ):
     """
-    Asserts the palette table holds one row per declared color in the order
-    the palette's groups set them out, each giving its token, its hex, its
-    name, and its purpose.
+    Asserts the palette region opens on a table holding one row per declared
+    color in the order the palette's groups set them out, each giving its
+    token, its hex, its name, and its purpose.
     """
     tabulated(
         headers  = "| **Token** | **Hex** | **Name** | **Purpose** |",
         keys     = [name for group in identity.palette.groups for name in group.colors],
-        rendered = tabled(identity, "palette")
+        rendered = tabled(identity, "palette").split("\n\n")[0]
     )
 
 
@@ -176,10 +162,11 @@ def test_the_identity_ramp_table_writes_each_step_beside_the_css_deriving_it(
     identity: Identity
 ):
     """
-    Asserts the ramp table carries one row per step, each with its hex and
-    its name beside the expression that derives it from its color.
+    Asserts the palette region closes on a table carrying one row per step,
+    each with its hex and its name beside the expression that derives it
+    from its color.
     """
-    rendered = tabled(identity, "ramps")
+    rendered = tabled(identity, "palette").split("\n\n")[1]
 
     tabulated(
         headers  = "| **Token** | **Hex** | **Name** | **Mix** |",
@@ -247,6 +234,18 @@ def test_the_identity_series_numbers_each_hue_in_the_order_a_chart_takes_it(
 
     assert len(listed) == len(identity.palette.series)
     assert listed[0] == "1. Toronto `toronto` `#5069ad`"
+
+
+def test_the_palette_tables_leave_out_the_hues_only_a_label_wears(identity: Identity):
+    """
+    Asserts neither palette table carries a hue only a label wears, whereas
+    a hue the site sets reads as declared.
+    """
+    rendered = tabled(identity, "palette")
+    rows     = {row.split(" | ")[0]: row for row in rendered.splitlines()}
+
+    assert not [name for name in identity.palette.labels if f"`{name}`" in rendered]
+    assert rows["| `chambray`"].endswith("| *A cool accent and a chart series* |")
 
 
 def test_the_station_table_names_every_column_with_its_prose():

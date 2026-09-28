@@ -1,10 +1,15 @@
 import { type VNode, defineComponent, h, mergeProps, ref } from 'vue'
 
-import { TAGLINE }    from '../../lib/shared/constants.ts'
 import * as faces     from '../../lib/shared/faces.ts'
 import { Choice }     from '../choice.ts'
 import { Stack }      from '../stack.ts'
 import { everyValue } from '../values.ts'
+
+/**
+ * The words each face is set in on the card, short enough to stand on one line
+ * in every face.
+ */
+export const SAMPLE = 'SWOT over Maine'
 
 /**
  * What one face sets on the site and the package the site loads it from, the
@@ -19,11 +24,10 @@ function facts(kind: faces.Kind): VNode {
 }
 
 /**
- * The site's tagline set in one face, as a reader would meet the face on a
- * page.
+ * The sample set in one face, as a reader would meet the face on a page.
  */
 const sample = (kind: faces.Kind): VNode =>
-  h('p', { class: 'tm-faces-sample', key: kind, style: { fontFamily: faces.familyOf(kind) } }, TAGLINE)
+  h('p', { class: 'tm-faces-sample', key: kind, style: { fontFamily: faces.familyOf(kind) } }, SAMPLE)
 
 /**
  * One face a reader picks, as a tile naming the face in its own letters.
@@ -39,7 +43,7 @@ const tile = (kind: faces.Kind, picking: Choice<faces.Kind>): VNode =>
   ])
 
 /**
- * The faces' widget, which sets the site's tagline in the picked face on a
+ * The faces' widget, which sets a short sample in the picked face on a
  * card, with what the face sets and the package the site loads it from beneath,
  * over a row of the faces a reader picks among, each naming itself in its own
  * letters. The card keeps one height whichever face is picked, and it opens on

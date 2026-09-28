@@ -35,15 +35,10 @@ const Emblems = defineAsyncComponent(async () => (await import('./emblems.ts')).
  */
 const Faces   = defineAsyncComponent(async () => (await import('./faces.ts')).Faces)
 /**
- * The palette's widget, loaded only on the identity page, as every widget of
- * that page is.
+ * The palette's widget, loaded only on the identity page, since its curve
+ * reads each step's lightness and contrast through culori.
  */
 const Palette = defineAsyncComponent(async () => (await import('./palette.ts')).Palette)
-/**
- * The ramps' widget, loaded only on the identity page, since its curve reads
- * each step's lightness and contrast through culori.
- */
-const Ramps   = defineAsyncComponent(async () => (await import('./ramps.ts')).Ramps)
 /**
  * The roles' widget, loaded only on the identity page, since the contrast its
  * cards give each role is measured through culori.
@@ -68,8 +63,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   graph           : () => h(AnalysisGraph),
   identity        : ways.identity,
   inputs          : ({ words }) => inputs(words),
-  palette         : () => h(Palette),
-  ramps           : ({ words }) => h(Ramps, null, { default: words }),
+  palette         : ({ words }) => h(Palette, null, { default: words }),
   'reading-order' : () => h(ReadingOrder),
   roles           : ({ words }) => h(Roles, null, { default: words }),
   series          : () => h(Series),

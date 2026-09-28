@@ -5,10 +5,10 @@ import { sectionPage }              from '../shared/routes.ts'
 export const FIGURE   = 'TidemarkFigure'
 /**
  * The widgets the identity page sets, each over the region `docs:render`
- * writes under its name, so a region's table and its widget share one name.
+ * writes under its name, so a region's tables and its widget share one name.
  */
 export const IDENTITY = [
-  'palette', 'ramps', 'roles', 'series', 'faces', 'emblems', 'title'
+  'palette', 'roles', 'series', 'faces', 'emblems', 'title'
 ] as const satisfies readonly Opening[]
 /**
  * Which drawings sit inside which sections of which page, matched on the
