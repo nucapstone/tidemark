@@ -42,8 +42,8 @@ def gauges(
     `data/gauges/`, from its first reading to now, two gauges at a time.
 
     For a gauge already holding part of its record, it fetches only the
-    readings from three hours before the newest one it holds, and once a
-    month the month's readings again as one range.
+    readings from the newest one it holds on, and joins the files those
+    fetches leave into one once they span 30 days or number 30.
 
     Prints one line for each gauge as its series lands, naming how many
     readings it fetched and the days its record now spans, and one line

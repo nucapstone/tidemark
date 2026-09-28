@@ -22,20 +22,21 @@ The gauge at Scarborough and the USGS gauges publish no flags at all.
 
 `mise run data:gauges` fetches every gauge's whole record from the NERACOOS ERDDAP, from its first reading to now, asking for its [Parquet response](https://data.neracoos.org/erddap/tabledap/documentation.html) through [erddapy](https://ioos.github.io/erddapy/). Naming gauges after `--` fetches those alone, and `-- --refresh` fetches each gauge's whole record again, replacing every range it holds.
 
-Each gauge keeps one directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one file for each range of its record the ERDDAP answered with, named for the instant the range starts and the instant it ends, beside a `manifest.json` recording the columns every range carries. A gauge's first fetch saves its whole record as one range, starting at 1970-01-01, the instant ERDDAP counts time from, and each rerun asks for one range:
+Each gauge keeps one directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one file for each range of its record, named for the instant the range starts and the instant it ends, beside a `manifest.json` recording the columns every range carries. A gauge's first fetch saves its whole record as one range, starting at 1970-01-01, the instant ERDDAP counts time from, and each rerun saves the readings from the newest one the gauge holds up to now as a range of its own. The newest reading is asked for again because the [QARTOD spike test](https://ioos.github.io/ioos_qc/api/ioos_qc.html#ioos_qc.qartod.spike_test) judges a reading against the readings on either side of it, so the newest one's spike flag reads 2 until the reading after it reaches the ERDDAP.
 
-- The readings from three hours before the newest one the gauge holds up to now, since a reading can reach the ERDDAP more than an hour after it is taken
-- Every reading since the first instant of the ranges shorter than 30 days saved after the newest range of 30 days or more, once those ranges would span 30 days together or number 30, replacing them with one range
+Once the ranges shorter than 30 days saved after the newest range of 30 days or more span 30 days together or number 30, a rerun joins them on disk into one range holding their readings before it asks for the newest. A gauge therefore keeps one file for its record up to its first fetch, about one for each month after, and no more than 30 for the month since, however often it is fetched, and a rerun downloads no reading the gauge holds but its newest.
 
-A gauge therefore keeps one file for its record up to its first fetch, about one for each month after, and no more than 30 for the month since, however often it is fetched.
-
-- A fetch asking for 30 days or more at once reads the columns the dataset publishes from the information table the ERDDAP keeps for it, and any other fetch reads them from `manifest.json`, turning to the information table where the server refuses them.
+- A fetch of the whole record and each join read the columns the dataset publishes from the information table the ERDDAP keeps for it, and every other fetch reads them from `manifest.json`, turning to the information table where the server refuses them.
 - A gauge publishing other columns than its `manifest.json` records, such as one that starts publishing a flag, is fetched whole again, so every range carries the same columns.
-- A fetch that stops partway, or an answer that is not a Parquet file, leaves no file under a range's name, so the next fetch asks for that range again.
+- A fetch or a join that stops partway, or an answer that is not a Parquet file, leaves no file under a range's name, so the next fetch asks for those readings or joins those ranges again.
 - A gauge whose dataset holds no reading keeps its record as an empty table, since the server answers such a query with an error naming it rather than with a file.
 - An answer holding no reading leaves every range of a gauge that holds readings in place, and the fetch names the gauge and the instant it asked from.
 
-The USGS gauges publish their readings as [provisional](https://waterdata.usgs.gov/provisional-data-statement/), subject to revision until the agency approves them. The readings of each month are asked for again once the month's ranges span 30 days, so a reading the agency revises within that month reaches `data/gauges/`, whereas an older revision reaches it when `-- --refresh` fetches the gauge's whole record again.
+The USGS gauges publish their readings as [provisional](https://waterdata.usgs.gov/provisional-data-statement/), subject to revision until the agency approves them, which a [Water Mission Area policy memorandum](https://water.usgs.gov/water-resources/memos/memo.php?id=452) requires within 150 days, within 240 days, or by June 1 of the following year, according to the category of the site. A rerun asks only for the readings from the newest one a gauge holds, so a revision reaches `data/gauges/` once `--refresh` fetches the gauge's whole record again, which this does for the USGS gauges alone:
+
+```bash
+mise run data:gauges -- --refresh USGS_tide_Augusta_ME USGS_tide_Gardiner_ME USGS_tide_Hallowell_ME USGS_tide_Saco_ME
+```
 
 A fetch runs two gauges at a time, the number of requests the ERDDAP [processes at once from one address](https://erddap.github.io/docs/server-admin/datasets#ipaddressmaxrequestsactive) by default. Where the server refuses a request past its [limit on the requests it accepts](https://erddap.github.io/docs/server-admin/datasets#ipaddressmaxrequests), its `429` carries no `Retry-After` header, so the fetch sends the request again up to three times, waiting no time, then one second, then two. A gauge the server still refuses, or answers with a file that is not Parquet, is named on a line of its own while every other gauge is fetched, and the task then exits 1.
 

@@ -7,7 +7,6 @@ the `data:gauges` task runs, fetches what each gauge's record lacks, and
 """
 
 from collections.abc import Sequence
-from contextlib      import suppress
 from datetime        import UTC, datetime, timedelta
 from functools       import cached_property
 from itertools       import takewhile
@@ -156,9 +155,9 @@ class Extent(BaseModel, extra="forbid", frozen=True):
 
 class Range(BaseModel, extra="forbid", frozen=True):
     """
-    The instants one query of a gauge's record covers, from its first
-    instant up to the instant after its last, which name the file the
-    ERDDAP's answer is saved in.
+    The instants one query of a gauge's record covers, or one join of
+    several, from its first instant up to the instant after its last, which
+    name the file its readings are saved in.
     """
 
     # The basic format of ISO 8601, in UTC to the second.
@@ -282,6 +281,32 @@ class Series(BaseModel, extra="forbid", frozen=True):
         """
         return Extent.read(*(self.directory / covered.name for covered in self.ranges))
 
+    @property
+    def joined(self) -> Range | None:
+        """
+        Decides whether the ranges shorter than 30 days saved since the
+        newest one spanning 30 days or more are joined into one, which they
+        are once they span 30 days together or number 30, bounding how many
+        files a gauge keeps however often it is fetched.
+
+        Returns:
+            The range from the first instant those ranges cover to the last,
+            or `None` where they are not yet joined.
+        """
+        recent = list(
+            takewhile(lambda covered: not covered.long, reversed(self.ranges))
+        )
+
+        if not recent:
+            return None
+
+        joined = Range(
+            end   = recent[0].end,
+            start = min(covered.start for covered in recent)
+        )
+
+        return joined if joined.long or len(recent) >= 30 else None
+
     @cached_property
     def provided(self) -> Path:
         """
@@ -401,17 +426,18 @@ class Series(BaseModel, extra="forbid", frozen=True):
 
     def fetch(self, *, refresh: bool = False) -> str:
         """
-        Fetches the range `lacking` names from the NERACOOS ERDDAP into the
-        gauge's directory, saving the answer as a file of its own.
+        Fetches the readings the gauge lacks from the NERACOOS ERDDAP into
+        its directory, saving the answer as a file of its own.
 
-        A fetch asking for 30 days or more at once, or of a gauge whose
-        directory holds no `manifest.json`, asks for the columns the
-        dataset's information table names. Any other fetch asks for the
-        columns `manifest.json` records, and turns to the information table
-        where the server refuses them. Where the information table names
+        A gauge holding no reading or no readable `manifest.json`, and
+        any gauge under `refresh`, is fetched whole, with the columns the
+        dataset's information table names. Any other gauge first has the
+        ranges `joined` names joined on disk, and is then asked for every
+        reading from its newest one to now, with the columns `manifest.json`
+        records. A join and a refused query each ask the information
+        table which columns the dataset publishes, and where it names
         other columns than `manifest.json` records, the fetch empties the
-        directory first and asks for the whole record in place of the range
-        `lacking` names.
+        directory and asks for the whole record with those in their place.
 
         Args:
             refresh: Whether to fetch the whole record again, replacing
@@ -420,31 +446,49 @@ class Series(BaseModel, extra="forbid", frozen=True):
         Returns:
             The line `tidemark fetch gauges` prints for this gauge, as
             `answered` writes it.
+
+        Raises:
+            HTTPError: When the server refuses a query the columns the
+                       information table names do not explain.
         """
         now      = datetime.now(UTC).replace(microsecond=0)
-        asked    = self.lacking(now=now, refresh=refresh)
         recorded = ErddapRequest.recorded(self.directory)
+        last     = self.extent.last
 
-        if recorded is not None and not asked.long:
+        if refresh or recorded is None or last is None:
+            return self.answered(
+                Range.whole(now),
+                ErddapRequest.from_dataset(self.station)
+            )
+
+        if (joined := self.joined) is not None:
+            if (request := ErddapRequest.from_dataset(self.station)) != recorded:
+                return self.answered(Range.whole(now), request)
+
+            self.join(joined, recorded)
+
+        try:
+            # QARTOD's spike test flags the newest reading 2 until the next one arrives.
+            return self.answered(
+                Range(end=now, start=last.replace(microsecond=0)),
+                recorded
+            )
+        except HTTPError:
             # A dataset that stops publishing a column refuses every query naming it.
-            with suppress(HTTPError):
-                return self.answered(asked, recorded)
+            if (request := ErddapRequest.from_dataset(self.station)) == recorded:
+                raise
 
-        request = ErddapRequest.from_dataset(self.station)
-
-        return self.answered(
-            asked if request == recorded else Range.whole(now),
-            request
-        )
+            return self.answered(Range.whole(now), request)
 
     def frame(self, span: Days) -> SeriesFrame:
         """
         Reads the series over `span` into one frame, one row per reading,
         ordered by time.
 
-        Each reading is kept only where no range fetched after its own
-        covers its instant, so a reading the server revised or removed
-        between two fetches reads as the later fetch answered.
+        Only the ranges reaching into the span are read, and each reading is
+        kept only where no range fetched after its own covers its instant,
+        so a reading the server revised or removed between two fetches reads
+        as the later fetch answered.
 
         A provided file's readings fall into stretches, a new stretch
         starting wherever two of them sit more than an hour apart. Across
@@ -472,7 +516,8 @@ class Series(BaseModel, extra="forbid", frozen=True):
                 f"{self.station} fetches"
             )
 
-        supplied = self.supplied
+        start, end = span.ordered().instants
+        supplied   = self.supplied
         # An hour spans four fifteen-minute steps, the coarsest step a gauge reads at.
         stretches = (
             supplied.sort("time")
@@ -495,10 +540,19 @@ class Series(BaseModel, extra="forbid", frozen=True):
         )
         readings = (
             concat(
-                [supplied.lazy(), self.scanned(ranges).remove(replaced)],
+                [
+                    supplied.lazy(),
+                    self.scanned(
+                        [
+                            covered
+                            for covered in ranges
+                            if covered.start < end and start < covered.end
+                        ]
+                    ).remove(replaced)
+                ],
                 how = "diagonal_relaxed"
             )
-            .filter(col("time").is_between(*span.ordered().instants, closed="left"))
+            .filter(col("time").is_between(start, end, closed="left"))
             .collect()
         )
 
@@ -514,40 +568,28 @@ class Series(BaseModel, extra="forbid", frozen=True):
             )
         ).select(SeriesSchema.columns())
 
-    def lacking(self, *, now: datetime, refresh: bool) -> Range:
+    def join(self, joined: Range, request: ErddapRequest):
         """
-        Decides which range a fetch asks for, from the ranges the gauge
-        holds and the newest reading they hold.
+        Writes the readings of every range `joined` covers into one file
+        named for it, keeping each reading `scanned` keeps and the columns
+        `request` asks for, and removes the ranges it replaces, asking the
+        ERDDAP for nothing.
 
-        The range covers the whole record of a gauge holding no reading, or
-        of any gauge under `refresh`. For any other gauge it runs from three
-        hours before the newest reading, unless the ranges shorter than 30
-        days saved since the newest one spanning 30 days or more would span
-        30 days together or number 30, in which case it runs from the first
-        instant those ranges cover and replaces them, which bounds how many
-        files a gauge keeps however often it is fetched.
-
-        Args:
-            now     : The instant the fetch runs at, which ends the range.
-            refresh : Whether to ask for the whole record whatever the gauge
-                      holds.
-
-        Returns:
-            That range, ending at `now`.
+        The file is written under a temporary name and renamed once whole,
+        so an interrupted join leaves every range it read in place.
         """
-        if refresh or (last := self.extent.last) is None:
-            return Range.whole(now)
+        covered = [each for each in self.ranges if joined.covers(each)]
+        partial = self.directory / f"{joined.name}.part"
+        (
+            self.scanned(covered)
+                .select(request.variables)
+                .sink_parquet(partial)
+        )
+        partial.replace(self.directory / joined.name)
 
-        if recent := list(
-            takewhile(lambda covered: not covered.long, reversed(self.ranges))
-        ):
-            joined = Range(end=now, start=min(covered.start for covered in recent))
-
-            if joined.long or len(recent) >= 30:
-                return joined
-
-        # Three hours outlasts the hour and more a reading can take to reach the ERDDAP.
-        return Range(end=now, start=(last - timedelta(hours=3)).replace(microsecond=0))
+        for each in covered:
+            if each != joined:
+                (self.directory / each.name).unlink()
 
     def scanned(self, ranges: Sequence[Range]) -> LazyFrame:
         """
