@@ -15,7 +15,7 @@ A figure carrying a measured result and a schematic explaining an idea sit on th
 
 ## Chart Theme
 
-`Theme` in `tidemark.figures.theme` holds the look every chart shares, gathered from the palette, the `Faces` record naming the family each kind of text takes, and the `Chrome` record naming the width of each mark, and its `params` builds the rcParams matplotlib reads from them, so no hex is written a second time. A figure is drawn through `Chart` in `tidemark.figures.charts`, which holds the theme in force through `matplotlib.rc_context`, the way [matplotlib documents](https://matplotlib.org/stable/users/explain/customizing.html) for changing the rcParams in one block, so every chart drawn inside it shares one look and nothing it sets reaches code outside it.
+`Theme` in `tidemark.figures.theme` holds the look every chart shares, gathered from the palette, the `Faces` record naming the face each kind of text takes, which the site reads as well, and the `Chrome` record naming the width of each mark, and its `params` builds the rcParams matplotlib reads from them, so no hex is written a second time. A figure is drawn through `Chart` in `tidemark.figures.charts`, which holds the theme in force through `matplotlib.rc_context`, the way [matplotlib documents](https://matplotlib.org/stable/users/explain/customizing.html) for changing the rcParams in one block, so every chart drawn inside it shares one look and nothing it sets reaches code outside it.
 
 | **Choice** | **Value** | **Reason** |
 |---|---|---|
@@ -128,7 +128,7 @@ Every heatmap calls `ax.grid(False)` after `Chart.label`, since the theme's `axe
 
 | **Add** | **Example** |
 |---|---|
-| A reference line where it anchors the eye on a meaningful threshold | *`ax.axhline(0, color=palette.neutrals["muted"], linestyle="--", linewidth=1)` on a residual plot, `ax.axvline(pass_instant, color=palette.hues["cashmere"], linewidth=1)` on a water level series, with `palette` as `Palette.shipped()`* |
+| A reference line where it anchors the eye on a meaningful threshold | *`ax.axhline(0, color=palette.colors["muted"], linestyle="--", linewidth=1)` on a residual plot, `ax.axvline(pass_instant, color=palette.colors["cashmere"], linewidth=1)` on a water level series, with `palette` as `Palette.shipped()`* |
 | An annotation on a point that is the substance of the chart | *The surveyed elevation on a running-estimate plot, the pass a quality flag rejected, the estuary gauge whose residual runs largest* |
 
 Never annotate every point, because an annotation on every point leaves no point standing out.

@@ -37,7 +37,7 @@ class Mirror(Registry):
             ],
             encoding = "utf-8"
         )
-        return set(listing.splitlines()) - {label.name for label in self.labels}
+        return set(listing.splitlines()) - self.names
 
     def apply(self):
         """

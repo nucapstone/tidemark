@@ -5,11 +5,13 @@ document written whole, the footnotes of a Markdown file, and the form every
 table the task writes shares.
 """
 
-from pathlib import Path
-from pytest  import fixture, mark, param, raises
+from json       import loads as from_json
+from pathlib    import Path
+from pytest     import fixture, mark, param, raises
+from subprocess import CalledProcessError
 
 from tidemark.citations.schemas import Bibliography
-from tidemark.docs.targets      import Document, Footnotes, Region, Table
+from tidemark.docs.targets      import Document, Footnotes, Layout, Region, Table
 
 
 @fixture
@@ -41,13 +43,64 @@ def test_a_document_is_written_whole_and_then_found_in_step(tmp_path: Path):
 
     assert document.write() is True
     assert document.drift == []
-    assert document.page.read_text(encoding="utf-8") == '{\n  "a": 1,\n  "b": 2\n}\n'
+    assert document.page.read_text(encoding="utf-8") == '{"a": 1, "b": 2}\n'
 
     document.page.write_text("{}\n", encoding="utf-8")
 
     assert document.drift
     assert document.write() is True
     assert document.drift == []
+
+
+def test_a_file_missing_its_closing_newline_reads_as_drifted(tmp_path: Path):
+    """
+    Asserts that a written file lacking only its closing newline counts
+    as drifted, so `--check` fails exactly where `write` would rewrite the
+    file.
+    """
+    page = tmp_path / "palette.json"
+    page.write_text("{}", encoding="utf-8")
+    document = Document(name="palette", page=page, rendered=lambda: "{}\n")
+
+    assert document.drift
+    assert document.write() is True
+
+
+def test_a_hand_written_json_file_is_laid_out_in_place(tmp_path: Path):
+    """
+    Asserts a JSON file written by hand drifts while its keys are out of
+    order, names the layout it misses, and reads in step once written.
+    """
+    layout = Layout(name="layout", page=tmp_path / "settings.json")
+    layout.page.write_text('{"b": 1, "a": 2}\n', encoding="utf-8")
+
+    assert layout.drift
+    assert "the way Prose lays out a literal" in layout.findings[0].message
+    assert layout.write() is True
+    assert layout.page.read_text(encoding="utf-8") == '{"a": 2, "b": 1}\n'
+    assert layout.drift == []
+
+
+def test_a_hand_written_json_file_removed_from_the_tree_has_not_drifted(tmp_path: Path):
+    """
+    Asserts a tracked JSON file missing from the working tree reads as no
+    drift, so the task passes over it rather than laying out nothing.
+    """
+    assert Layout(name="layout", page=tmp_path / "removed.json").drift == []
+
+
+def test_a_json_file_prose_cannot_read_is_named_in_the_error(tmp_path: Path):
+    """
+    Asserts a JSON file carrying a comment, which Prose cannot read as a
+    literal, stops the task with a note naming the file.
+    """
+    layout = Layout(name="layout", page=tmp_path / "tsconfig.json")
+    layout.page.write_text('{\n  // strict\n  "a": 1\n}\n', encoding="utf-8")
+
+    with raises(CalledProcessError) as error:
+        layout.drift
+
+    assert error.value.__notes__[0].startswith(f"in {layout.page}: ")
 
 
 @mark.parametrize(
@@ -105,20 +158,6 @@ def test_a_page_without_one_ordered_pair_of_markers_raises(page: str, stale: Reg
     """
     with raises(ValueError, match="no single ordered pair of stations markers"):
         stale.spliced(page)
-
-
-def test_a_file_missing_its_closing_newline_reads_as_drifted(tmp_path: Path):
-    """
-    Asserts that a written file lacking only its closing newline counts
-    as drifted, so `--check` fails exactly where `write` would rewrite the
-    file.
-    """
-    page = tmp_path / "palette.json"
-    page.write_text("{}", encoding="utf-8")
-    document = Document(name="palette", page=page, rendered=lambda: "{}\n")
-
-    assert document.drift
-    assert document.write() is True
 
 
 def test_a_region_is_named_for_the_markers_its_page_carries(tmp_path: Path):
@@ -198,6 +237,25 @@ def test_footnotes_in_step_but_for_the_closing_newline_read_as_drifted(tmp_path:
         f"::error file={page}::the footnotes region has drifted from the "
         "declaration it is rendered from, so run `mise run docs:render`"
     ]
+
+
+def test_json_is_laid_out_as_prose_lays_out_a_dictionary():
+    """
+    Asserts an object's plain values come first in alphabetical order with
+    their colons aligned, ahead of the collections, that a list keeps its
+    order, and that each string, `null`, and `true` reads back unchanged.
+    """
+    text = (
+        '{"zone": 1, "id": {"b": [3, 1, 2], "aa": []}, "flag": true, '
+        '"note": "say \\"hi\\" ⚓", "none": null}\n'
+    )
+    laid = Document.laid(text)
+
+    assert laid == (
+        '{\n    "flag" : true,\n    "none" : null,\n    "note" : "say \\"hi\\" ⚓",\n'
+        '    "zone" : 1,\n    "id"   : {"aa": [], "b": [3, 1, 2]}\n}\n'
+    )
+    assert from_json(laid) == from_json(text)
 
 
 def test_only_the_marked_region_is_replaced(stale: Region):

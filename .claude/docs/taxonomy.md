@@ -8,14 +8,14 @@ A label is one sea-and-tide emoji, a one-word name, a hex distinct from every ex
 
 | **Part** | **Rule** |
 |---|---|
-| Emoji | One family of sea, tide, shore, boat, and moon glyphs (*🌐 geodesy, 🌗 analysis, ⛴️ pipeline, 🦞 bug*), the same glyph naming the domain on every surface, with 🛰️ swot the one literal instrument outside the family and 🌊 reserved for the project mark rather than any label |
-| Name | One lowercase word naming the domain a change lives in, so a change is labeled by where it lands rather than by what kind of change it is, the exceptions being `🦞 bug`, which names a kind, and `🐟 classroom`, which names the course as the reason for the work |
-| Hex | Six lowercase hex digits from the palette at `.claude/docs/visual-identity.md`, assigned in expected-use order and matched to the colors inside the emoji per its Label Colors section, distinct from every hex already in the registry |
+| Emoji | One family of sea, tide, shore, boat, and moon glyphs (*🌐 geodesy, 🌗 analysis, ⛴️ pipeline, 🦞 bug*), the same glyph naming the domain on every surface, with 🛰️ swot, the one literal instrument, and ✨ discovery the two glyphs outside the family, and 🌊 reserved for the project mark rather than any label |
+| Name | One lowercase word naming the domain a change lives in, so a change is labeled by where it lands rather than by what kind of change it is. The exceptions are `🦞 bug` and `✨ discovery`, which each name a kind of work and sit beside that work's domain labels, and `🐟 classroom`, which names the course as the reason for the work |
+| Hex | Six lowercase hex digits from the palette at `.claude/docs/visual-identity.md`, assigned in expected-use order and matched to the colors inside the emoji per its Label Colors section, distinct from every hex already in the registry. GitHub's dark theme lifts every label's text to a similar lightness, so the hue also stays far enough from each label's that the two texts read apart there |
 | Description | One line naming what the label covers, in the voice of the rest, ending without a period |
-| Category | Exactly one release-notes category in `.github/release.yml`, joined in the same change, because the `🦈 Audit` row fails on any disagreement between the registry and the categories, on a malformed or shared color, and on a row whose keys are wrong, per `ci.md` → The Audit Row's Checks |
+| Category | Exactly one release-notes category in `.github/release.yml`, joined in the same change, because the `🦈 Audit` row's `LabelCheck` fails wherever the registry and the categories disagree, per `ci.md` → The Audit Row's Checks |
 
-- The categories sit in priority order, so a pull request with two labels files under the earlier category and one with none files under *Other*
-- The set stays granular enough that a teammate can filter the tracker by role and the weekly notes sort a week's work legibly, and no larger, so a new label earns its place only where an existing one would absorb work that reads as a different domain
+- The categories sit in priority order, so a pull request with two labels files under the earlier category and one with none files under *Other*.
+- The set stays granular enough that a teammate can filter the tracker by role and the weekly notes sort a week's work legibly, and no larger. A new label therefore earns its place only where an existing one would absorb work that reads as a different domain, or where a teammate filters for one kind of work across every domain.
 
 ## Subpackages and Modules
 
@@ -47,7 +47,7 @@ The `tidemark` command is the cyclopts `App` declared as `app = App(...)` in `sr
 | Name | `<group>:<verb>`, the group being the surface the task acts on and the verb the operation, so the name reads as a sentence | *`py:test`, `lock:sync`, `repo:audit`* |
 | Alias | A one-word `alias` in the frontmatter on every developer task, keeping the short invocation, whereas a `data` task takes none, since its full name says what it acts on. A `site` task takes one only where the word names nothing else, so `site:build` and `site:served` take theirs, whereas `site:lint` and `site:coverage` take none beside `mise check` and `mise coverage`, which already name the package's, and `site:install` takes none because `mise install` is mise's own command. The rule is stated rather than enumerated here, since a list of which tasks hold an alias goes stale on the next one added | *`mise test`, `mise relock`, `mise ci`, `mise build`, and `mise run data:clean` with no alias* |
 | GHA plumbing | No alias under `gha/`, surfacing only as `mise run gha:<name>`, because the group holds the GitHub-side plumbing, a runner script such as `gha:cut` or `gha:summarize` taking a verb and expecting the runner's environment, and a registry sync such as `gha:labels` taking its registry's name and mutating GitHub only with approval | *`mise run gha:cut`* |
-| New group | Arrives with the surface it acts on rather than as a home for one task | *The `data` group, which arrived with the `data/` layout and holds `data:browse`, `data:catalog`, `data:clean`, `data:gauges`, and `data:login`, the `site` group, which arrived with the VitePress build under `docs/`, and the `docs` group, which holds `docs:render` for the blocks a page renders from the package's declarations* |
+| New group | Arrives with the surface it acts on rather than as a home for one task | *The `data` group, which arrived with the `data/` layout and holds `data:browse`, `data:catalog`, `data:clean`, `data:gauges`, `data:login`, and `data:swot`, the `site` group, which arrived with the VitePress build under `docs/`, and the `docs` group, which holds `docs:render` for the blocks a page renders from the package's declarations* |
 
 ## Config Keys and Environment Variables
 

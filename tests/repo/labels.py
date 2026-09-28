@@ -81,6 +81,20 @@ from tidemark.repo.labels import LabelCheck
             'color       = "e8c840"',
             "label colors shared by more than one label: e8c840",
             id = "labels-color-shared"
+        ),
+        param(
+            ".github/labels.toml",
+            r'color       = "c08597"',
+            'color       = "c08598"',
+            "label colors the palette lacks: #c08598",
+            id = "labels-color-off-palette"
+        ),
+        param(
+            ".github/labels.toml",
+            r'color       = "e6e6ff"',
+            'color       = "535353"',
+            "hues the palette keeps for a label that no label wears: titan-white",
+            id = "labels-hue-unworn"
         )
     ]
 )

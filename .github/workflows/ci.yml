@@ -8,9 +8,8 @@ on:
     paths:
       - '**'
       - '!docs/.vitepress/**'
-      - '!docs/assets/**'
       - '!docs/pages/**'
-      - '!docs/public/**'
+      - docs/pages/reference/identity.md
 
   workflow_dispatch:
 

@@ -78,8 +78,8 @@ class Chart(BaseModel, extra="forbid", frozen=True):
                      it takes, where a name left out keeps the text it has.
         """
         axes.set(**labels)
-        axes.title.set_fontfamily(self.theme.faces.title)
-        axes.tick_params(labelfontfamily=self.theme.faces.numerals)
+        axes.title.set_fontfamily(self.theme.faces.title.family)
+        axes.tick_params(labelfontfamily=self.theme.faces.numerals.family)
 
     def save(self, figure: Figure):
         """

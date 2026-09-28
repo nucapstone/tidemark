@@ -80,20 +80,14 @@ describe('the source rail', () => {
 describe('the identity', () => {
   const sum = drawn('identity')
 
-  it.each(['z', 'h', 'd'])('carries the %s term', letter => {
-    expect(sum.findAll('.tm-sum-term').map(term => term.text())).toContain(letter)
-  })
-
   it('reads as one sum for anyone who cannot see it', () => {
     expect(sum.get('[role="img"]').attributes('aria-label')).toBe('z equals h plus d')
   })
 
-  it.each(Object.entries(paint.LENGTHS))('paints %s in the %s the drawings paint it in, wherever it stands',
+  it.each(Object.entries(paint.LENGTHS))('draws the sum’s %s in the %s the drawings paint it in',
     (letter, slot) => {
-      const tone  = paint.tone(letter as paint.Length)
-      const toned = sum.findAll(`.${tone}`).map(one => one.text())
-      expect(toned.length).toBeGreaterThan(1)
-      expect(new Set(toned)).toStrictEqual(new Set([letter]))
+      const tone = paint.tone(letter as paint.Length)
+      expect(sum.findAll(`.tm-sum .${tone}`).map(one => one.text())).toStrictEqual([letter])
       expect(declaredFor(paint.themedCss(), tone).color?.reads).toStrictEqual([`--tr-${slot}`])
     })
 

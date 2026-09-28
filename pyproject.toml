@@ -14,6 +14,7 @@ dependencies    = [
     "cyclopts",
     "earthaccess",
     "erddapy",
+    "h5netcdf[h5py]",
     "loguru",
     "markdown-it-py",
     "matplotlib",
@@ -29,7 +30,8 @@ dependencies    = [
     "pyyaml",
     "requests",
     "rich",
-    "tinynetrc"
+    "tinynetrc",
+    "xarray"
 ]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
 license         = "MIT AND OFL-1.1"
@@ -106,6 +108,7 @@ first-party = ["drafts", "hooks", "tidemark"]
 
 [tool.pytest]
 addopts                  = [
+    "--allow-unix-socket",
     "--disable-socket",
     "--import-mode=importlib",
     "-m",

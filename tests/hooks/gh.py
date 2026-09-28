@@ -30,6 +30,16 @@ BYPASSES = [
         id = "create-through-the-browser"
     ),
     param(
+        "gh issue create -wF x.md --title x",
+        True,
+        id = "create-through-the-browser-in-a-cluster"
+    ),
+    param(
+        "gh issue create -F x.md -et x",
+        True,
+        id = "create-through-the-editor-in-a-cluster"
+    ),
+    param(
         "gh issue create --recover x.json --title x --body-file x.md",
         True,
         id = "create-from-a-failed-run"
@@ -97,6 +107,16 @@ BYPASSES = [
         "gh api -X PATCH repos/o/r/issues/12 -f body=x",
         True,
         id = "api-patch-of-a-body"
+    ),
+    param(
+        "gh api -X=PATCH repos/o/r/issues/12 -f body=x",
+        True,
+        id = "api-patch-joined-to-its-short-option-by-an-equals-sign"
+    ),
+    param(
+        "gh api -iXPATCH repos/o/r/issues/12 -f body=x",
+        True,
+        id = "api-patch-in-a-cluster"
     ),
     param(
         "gh api /repos/{owner}/{repo}/issues/12 --method=PATCH -F title=x",

@@ -1,20 +1,29 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { FIGURE, PLACED }    from '../../lib/config/placements.ts'
-import { placeFigures }      from '../../lib/markdown/placing.ts'
-import { markdownRules }     from '../../lib/markdown/rules.ts'
-import type { Piece }        from '../../lib/markdown/tokens.ts'
-import { OPENINGS }          from '../../lib/shared/content-schemas.ts'
-import { FRONT_PAGE }        from '../../lib/shared/constants.ts'
-import { sectionPage }       from '../../lib/shared/routes.ts'
-import { PAGES, markdownOf } from '../common/pages.ts'
-import { renderer }          from '../common/renderer.ts'
+import { FIGURE, IDENTITY, PLACED } from '../../lib/config/placements.ts'
+import { placeFigures }             from '../../lib/markdown/placing.ts'
+import { markdownRules }            from '../../lib/markdown/rules.ts'
+import type { Piece }               from '../../lib/markdown/tokens.ts'
+import { OPENINGS }                 from '../../lib/shared/content-schemas.ts'
+import { FRONT_PAGE }               from '../../lib/shared/constants.ts'
+import { sectionPage }              from '../../lib/shared/routes.ts'
+import { PAGES, markdownOf }        from '../common/pages.ts'
+import { renderer }                 from '../common/renderer.ts'
 
-const md         = await renderer(placeFigures)
+// A region the page at `region.md` carries, which the rule places a drawing over beside the site's own pages.
+const REGION     = 'identity-palette'
+const md         = await renderer(site => {
+  placeFigures(site, { ...PLACED, 'region.md': [{ draw: 'team', region: REGION }] })
+})
 const PLACEMENTS = Object.entries(PLACED).flatMap(([page, placed]) =>
   placed.map(placement => ({ page, placement })))
-const closing  = PLACEMENTS.find(one => !one.placement.wraps)!
-const wrapping = PLACEMENTS.find(one => one.placement.wraps)!
+// Every drawing placed beside a section, where the section's heading is what the rule reads.
+const HEADED   = PLACEMENTS.flatMap(({ page, placement }) => placement.after === undefined ? [] : [{
+  page,
+  placement: { ...placement, after: placement.after }
+}])
+const closing  = HEADED.find(one => !one.placement.wraps)!
+const wrapping = HEADED.find(one => one.placement.wraps)!
 
 const drawnAt = (tokens: readonly Piece[], draw = closing.placement.draw): number =>
   tokens.findIndex(token => token.content.startsWith(`<${FIGURE} name="${draw}"`))
@@ -83,7 +92,7 @@ describe('two drawings in one section, and a drawing around one', () => {
   })
 
   it('takes a section’s words inside a drawing that wraps them, leaving the heading outside', () => {
-    const titles = PLACED[wrapping.page]!.map(one => one.after)
+    const titles = HEADED.filter(one => one.page === wrapping.page).map(one => one.placement.after)
     const tokens = parsed(wrapping.page, ...titles)
     const opens  = drawnAt(tokens, wrapping.placement.draw)
     const next   = titles[titles.indexOf(wrapping.placement.after) + 1]!
@@ -97,6 +106,37 @@ describe('two drawings in one section, and a drawing around one', () => {
     expect(wrapped).toStrictEqual(['inputs', 'team'])
   })
 
+})
+
+describe('the identity page’s widgets', () => {
+  it('sets a widget over every region the page carries, and a region under every widget', () => {
+    const regions = [...markdownOf('reference/identity.md').matchAll(/<!-- tidemark-identity-([a-z]+) -->/gu)]
+      .map(([, name]) => name)
+    expect(regions).toStrictEqual([...IDENTITY])
+  })
+})
+
+describe('a drawing over a region', () => {
+  const table = '| **Hex** |\n|---|\n| `#5069ad` |\n'
+  const page  = `<!-- tidemark-${REGION} -->\n\n${table}\n<!-- /tidemark-${REGION} -->\n`
+
+  it('takes the region’s table inside the drawing, leaving the markers outside it', () => {
+    const tokens = md.parse(page, { relativePath: 'region.md' })
+    const opens  = drawnAt(tokens, 'team')
+    expect(tokens[opens - 1]!.content).toBe(`<!-- tidemark-${REGION} -->\n`)
+    expect(tokens[opens + 1]!.type).toBe('table_open')
+    expect(tokens.at(-2)!.content).toBe(`</${FIGURE}>\n`)
+  })
+
+  it('renders the table’s words inside the drawing, where the site’s search reads them', () => {
+    const html = md.render(page, { relativePath: 'region.md' })
+    expect(html.indexOf('#5069ad')).toBeGreaterThan(html.indexOf(`<${FIGURE} name="team">`))
+    expect(html.indexOf('#5069ad')).toBeLessThan(html.indexOf(`</${FIGURE}>`))
+  })
+
+  it('stops the build where a page no longer has the region its drawing goes over', () => {
+    expect(() => md.parse('# Renamed\n', { relativePath: 'region.md' })).toThrow(`no region named ${REGION}`)
+  })
 })
 
 describe('the rule placing each drawing', () => {

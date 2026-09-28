@@ -2,19 +2,74 @@
 Declares `Gh`, one `gh` invocation that files an issue, edits one, or writes
 through `gh api`, split into its options and operands and read for whether
 it sets an issue's body around `/file`, which the rule in `hooks.bash`
-denies. The option tables follow `gh issue create --help`, `gh issue edit
---help`, and `gh api --help` on `gh` 2.101.0.
+denies. `Pflag` reads each command's options as `gh` does, from tables that
+follow `gh issue create --help`, `gh issue edit --help`, and `gh api --help`
+on `gh` 2.101.0.
 """
 
-from dataclasses  import dataclass, field
-from json         import loads
-from pathlib      import Path
-from re           import Pattern, compile
-from typing       import ClassVar, Self
-from urllib.parse import urlsplit
+from collections.abc import Mapping, Sequence
+from dataclasses     import dataclass, field
+from json            import loads
+from pathlib         import Path
+from re              import Pattern, compile
+from typing          import ClassVar, Self
+from urllib.parse    import urlsplit
 
-from hooks.options import operands, program, spread
+from hooks.options import Usage, program
 from hooks.paths   import Checkout
+
+
+@dataclass(frozen=True, kw_only=True)
+class Pflag(Usage):
+    """
+    A command reading its options through `pflag`, as each `gh` command
+    does, as `Usage` declares them beside `shorthands`, the long option each
+    short option stands for. `pflag` reads an option after an operand as
+    readily as one before it, and reads no unique prefix of a long option as
+    that option, so `flags` stays empty.
+    """
+
+    shorthands: Mapping[str, str] = field(default_factory=dict)
+
+    def sets(self, arg: str) -> list[tuple[str, str | None]]:
+        """
+        Reads `arg` as `Usage.sets` does, naming each short option by the
+        long option it stands for, and reading a short option's glued value
+        past an `=` opening it, as `pflag` reads `-X=PATCH` as `-X PATCH`
+        where `getopt` keeps the `=`.
+        """
+        *ahead, (name, value) = super().sets(arg)
+        if value and not arg.startswith("--"):
+            value = value.removeprefix("=") or value
+
+        return [
+            (self.shorthands.get(option, option), glued)
+            for option, glued in [*ahead, (name, value)]
+        ]
+
+    def split(
+        self,
+        args: Sequence[str]
+    ) -> tuple[dict[str, tuple[str, ...]], list[str]]:
+        """
+        Splits `args` into every value each option took, read as `sets`
+        reads each word wherever it stands before a `--`, and the operands,
+        where an option taking no value took none.
+        """
+        options  = {}
+        operands = []
+        rest     = args
+
+        while rest:
+            read, rest = self.partition(rest)
+            for option in read:
+                if option.name == "--":
+                    return options, [*operands, *rest]
+                taken = (option.value,) if option.name in self.valued else ()
+                options[option.name] = (*options.get(option.name, ()), *taken)
+            operands, rest = [*operands, *rest[:1]], rest[1:]
+
+        return options, operands
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -26,45 +81,70 @@ class Gh:
     the words that are neither.
     """
 
-    names: ClassVar[dict[str, dict[str, str]]] = {
-        "api": {
-            "-F" : "--field",
-            "-H" : "--header",
-            "-X" : "--method",
-            "-f" : "--raw-field",
-            "-h" : "--help",
-            "-i" : "--include",
-            "-p" : "--preview",
-            "-q" : "--jq",
-            "-t" : "--template"
-        },
+    commands: ClassVar[dict[str, Pflag]] = {
+        "api": Pflag(
+            shorthands = {
+                "-F" : "--field",
+                "-H" : "--header",
+                "-X" : "--method",
+                "-f" : "--raw-field",
+                "-h" : "--help",
+                "-i" : "--include",
+                "-p" : "--preview",
+                "-q" : "--jq",
+                "-t" : "--template"
+            },
+            valued = {
+                "--cache", "--field", "--header", "--hostname", "--input", "--jq",
+                "--method", "--preview", "--raw-field", "--template", "-F", "-H",
+                "-X", "-f", "-p", "-q", "-t"
+            }
+        ),
 
-        "create": {
-            "-F" : "--body-file",
-            "-R" : "--repo",
-            "-T" : "--template",
-            "-a" : "--assignee",
-            "-b" : "--body",
-            "-e" : "--editor",
-            "-h" : "--help",
-            "-l" : "--label",
-            "-m" : "--milestone",
-            "-p" : "--project",
-            "-t" : "--title",
-            "-w" : "--web"
-        },
+        "create": Pflag(
+            shorthands = {
+                "-F" : "--body-file",
+                "-R" : "--repo",
+                "-T" : "--template",
+                "-a" : "--assignee",
+                "-b" : "--body",
+                "-e" : "--editor",
+                "-h" : "--help",
+                "-l" : "--label",
+                "-m" : "--milestone",
+                "-p" : "--project",
+                "-t" : "--title",
+                "-w" : "--web"
+            },
+            valued = {
+                "--assignee", "--attach", "--blocked-by", "--blocking", "--body",
+                "--body-file", "--label", "--milestone", "--parent", "--project",
+                "--recover", "--repo", "--template", "--title", "--type", "-F",
+                "-R", "-T", "-a", "-b", "-l", "-m", "-p", "-t"
+            }
+        ),
 
-        "edit": {
-            "-F" : "--body-file",
-            "-R" : "--repo",
-            "-b" : "--body",
-            "-h" : "--help",
-            "-m" : "--milestone",
-            "-t" : "--title"
-        }
+        "edit": Pflag(
+            shorthands = {
+                "-F" : "--body-file",
+                "-R" : "--repo",
+                "-b" : "--body",
+                "-h" : "--help",
+                "-m" : "--milestone",
+                "-t" : "--title"
+            },
+            valued = {
+                "--add-assignee", "--add-blocked-by", "--add-blocking", "--add-label",
+                "--add-project", "--add-sub-issue", "--attach", "--body", "--body-file",
+                "--milestone", "--parent", "--remove-assignee", "--remove-blocked-by",
+                "--remove-blocking", "--remove-label", "--remove-project",
+                "--remove-sub-issue", "--repo", "--title", "--type", "-F", "-R", "-b",
+                "-m", "-t"
+            }
+        )
     }
     """
-    The long option each short option stands for, per command.
+    The options each command reads, keyed as `command` names it.
     """
 
     piped: ClassVar[frozenset[str]] = frozenset(
@@ -79,17 +159,6 @@ class Gh:
     resource: ClassVar[Pattern[str]] = compile(r"repos/[^/]+/[^/]+/issues(/\d+)?")
     """
     The REST address that creates an issue or edits one.
-    """
-
-    switches: ClassVar[frozenset[str]] = frozenset(
-        {
-            "--allow-escape-sequences", "--editor", "--help", "--include",
-            "--paginate", "--remove-milestone", "--remove-parent", "--remove-type",
-            "--silent", "--slurp", "--verbose", "--web"
-        }
-    )
-    """
-    The long options that take no value, across every command above.
     """
 
     command  : str
@@ -256,24 +325,25 @@ class Gh:
         if program(args[0]) != "gh":
             return None
 
-        words = list(args[1:])
-        leads = {
-            word
-            for word in words
-            if word.startswith("-")
-            and (len(word) == 2 or word.startswith("--") and "=" not in word)
-        }
-        tail        = operands(words, leads)
-        leading     = words[: len(words) - len(tail)]
+        words = args[1:]
+        ahead = Usage(
+            clusters = False,
+            valued   = {
+                word
+                for word in words
+                if word.startswith("-")
+                and (len(word) == 2 or word.startswith("--") and "=" not in word)
+            }
+        )
+        tail        = ahead.operands(words)
+        leading     = [*words[: len(words) - len(tail)]]
         head, *rest = tail or [""]
 
         if head == "issue":
-            after    = operands(rest, leads)
+            after    = ahead.operands(rest)
             leading += rest[: len(rest) - len(after)]
             head     = f"issue {after[0]}" if after else head
             rest     = after[1:]
-
-        rest = [*leading, *rest]
 
         match head:
             case "issue create" | "issue new" : command = "create"
@@ -281,24 +351,7 @@ class Gh:
             case "api" : command = "api"
             case _     : return None
 
-        names  = cls.names[command]
-        valued = frozenset(
-            short[1] for short, long in names.items() if long not in cls.switches
-        )
-        options     = {}
-        positionals = []
-        words       = iter(spread(rest, valued))
-
-        for word in words:
-            word = names.get(word, word)
-            if word == "--":
-                positionals += words
-            elif not word.startswith("-"):
-                positionals.append(word)
-            elif word in cls.switches or (value := next(words, None)) is None:
-                options.setdefault(word, ())
-            else:
-                options[word] = (*options.get(word, ()), value)
+        options, operands = cls.commands[command].split([*leading, *rest])
 
         if "--help" in options:
             return None
@@ -306,7 +359,7 @@ class Gh:
         return cls(
             command   = command,
             directory = directory,
-            operands  = tuple(positionals),
+            operands  = tuple(operands),
             options   = options
         )
 

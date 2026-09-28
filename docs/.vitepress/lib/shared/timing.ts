@@ -1,0 +1,59 @@
+/**
+ * The curve every motion on the site eases along, as the four points of its
+ * cubic Bézier, which the sheets read as `--tm-glide` and a count that glides
+ * reads whole.
+ */
+export const CURVE: [number, number, number, number] = [0.32, 0.72, 0, 1]
+/**
+ * How long each kind of motion on the site runs, in milliseconds. A citation
+ * mark or a gauge's seat takes its color under the pointer over `hover`. A
+ * panel, a step of the analysis graph, or a card's edge fades over `fade`,
+ * while a card, a gauge, or a key's name moves or grows into place over
+ * `move`, and a value a widget shows, such as a meter's fill and the ratio it
+ * reads, glides to its new place over `settle`. On the orbit a missing address
+ * shows, a reading's ring spreads from its station over `pulse`, and the miss
+ * draws in on the mark over `miss`. Where a widget trades one
+ * layer for another, the old one fades over `fade` while the new one fades in
+ * over `enter`, starting `lag` later, so the old words clear before the new
+ * ones settle. Water rises through a key panel over `fill`, uncovering the
+ * words beneath it, and the dashes along a lit path of the analysis graph
+ * make one pass every `travel`, over and over.
+ */
+export const DURATIONS = {
+  enter  : 300,
+  fade   : 200,
+  fill   : 700,
+  hover  : 150,
+  lag    : 60,
+  miss   : 1300,
+  move   : 180,
+  pulse  : 1100,
+  settle : 480,
+  travel : 900
+} as const
+/**
+ * How long the site waits before it acts on a pointer, in milliseconds, which
+ * a reader's wish for less motion leaves whole, since a wait moves nothing. A
+ * key panel opens once the pointer has rested on its row for `key`, so a
+ * pointer crossing the key opens nothing, and a glossary card or a gauge's card
+ * stays up for `glossary` or `station` once the reader leaves it, so a pointer
+ * crossing the gap onto the card keeps it open.
+ */
+export const PAUSES    = { glossary: 250, key: 150, station: 200 } as const
+
+/**
+ * Writes the curve onto the root as `--tm-glide`, each duration as
+ * `--tm-time-<name>`, and each pause as `--tm-pause-<name>`. A reader who
+ * prefers reduced motion takes every duration as one millisecond, so each
+ * transition a sheet times from here lands at once whatever selector sets it,
+ * while every pause holds.
+ */
+export function timingCss(): string {
+  const durations = Object.entries(DURATIONS)
+  const glide     = `  --tm-glide: cubic-bezier(${CURVE.join(', ')});`
+  const timed     = durations.map(([name, ms]) => `  --tm-time-${name}: ${ms}ms;`)
+  const paused    = Object.entries(PAUSES).map(([name, ms]) => `  --tm-pause-${name}: ${ms}ms;`)
+  const reduced   = durations.map(([name]) => `    --tm-time-${name}: 1ms;`)
+  return `:root {\n${[glide, ...timed, ...paused].join('\n')}\n}\n\n`
+       + `@media (prefers-reduced-motion: reduce) {\n  :root {\n${reduced.join('\n')}\n  }\n}\n`
+}

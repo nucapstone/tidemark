@@ -1,8 +1,9 @@
-import * as marks    from './marks.ts'
-import * as paint    from './paint.ts'
-import * as recorder from './recorder.ts'
-import * as schemas  from './schemas.ts'
-import * as svg      from './svg.ts'
+import { LENGTH_ORDER } from './letters.ts'
+import * as marks       from './marks.ts'
+import * as paint       from './paint.ts'
+import * as recorder    from './recorder.ts'
+import * as schemas     from './schemas.ts'
+import * as svg         from './svg.ts'
 
 type Crop = svg.Box
 
@@ -250,7 +251,7 @@ export function measurementChain(chain: schemas.Chain = schemas.CHAIN): paint.Dr
       svg.el('path', { class: paint.of('trace'), d: svg.trail(surface) }),
       ...marks.gauge({ deck: chain.deck, post: false, reach: width - sensor, water, x: sensor }),
       svg.el('path', { class: paint.of('datum'), d: svg.level(datum, shore, width) }),
-      ...(['h', 'd', 'z'] as const).flatMap(drawn)
+      ...LENGTH_ORDER.flatMap(drawn)
     ]
   }
 }

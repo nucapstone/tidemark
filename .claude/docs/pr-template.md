@@ -141,7 +141,7 @@ Section sub-headers at every depth (*`##`, `###`, `####`, `#####`*) use title ca
 
 ## The Lint
 
-Before the draft is presented, `mise run drafts:lint` scans it and prints `clean` with a zero exit on a clean draft, or one `path:line: kind -> snippet` line per finding with a nonzero exit otherwise.
+Before the draft is presented, `mise run drafts:lint` scans it and prints `clean` with a zero exit on a clean draft, or one `path:line: kind (token) -> snippet` line per finding with a nonzero exit otherwise.
 
 | **Check** | **Catches** |
 |---|---|

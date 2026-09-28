@@ -1,7 +1,8 @@
 """
 Pins the files `docs:render` writes, meaning the footnotes of every tracked
-Markdown file, the paths the site imports each document from, and the
-documents written from the package's own records.
+Markdown file, the paths the site imports each document from, the page the
+identity tables sit on, and the documents written from the package's own
+records.
 """
 
 from json       import loads as from_json
@@ -11,7 +12,8 @@ from subprocess import check_output
 
 from tidemark.citations.schemas import Bibliography
 from tidemark.docs.inventory    import Targets
-from tidemark.docs.targets      import Footnotes, Target
+from tidemark.docs.records      import Identity
+from tidemark.docs.targets      import Document, Footnotes, Layout, Target
 from tidemark.identity.schemas  import Palette
 from tidemark.pipeline.graph    import Graph
 from tidemark.pipeline.schemas  import DeclaredStep
@@ -24,6 +26,24 @@ def named(name: str) -> Target:
     through that listing rather than by naming the path a second time.
     """
     return next(target for target in Targets.shipped() if target.name == name)
+
+
+def test_every_tracked_json_file_is_rendered_or_laid_out_once():
+    """
+    Asserts each JSON file git tracks that no declaration writes is laid out
+    as written by hand, and that no file is both.
+    """
+    targets  = list(Targets.shipped())
+    rendered = {
+        target.page
+        for target in targets
+        if isinstance(target, Document) and target.page.suffix == ".json"
+    }
+    tracked = check_output(["git", "ls-files", "*.json"], encoding="utf-8").splitlines()
+
+    assert [target.page for target in targets if isinstance(target, Layout)] == [
+        page for page in map(Path, tracked) if page not in rendered
+    ]
 
 
 def test_every_tracked_markdown_file_takes_its_footnotes():
@@ -64,6 +84,18 @@ def test_the_graph_document_writes_the_steps_the_package_declares(
     assert all(read in declared for step in written for read in step["reads"])
 
 
+def test_the_identity_regions_sit_on_the_identity_page():
+    """
+    Asserts every identity region sits on the one page in the Reference
+    section, so each table stands beside the prose that explains it.
+    """
+    assert {
+        target.page
+        for target in Targets.shipped()
+        if target.name.startswith(Identity.prefix)
+    } == {Identity().page}
+
+
 def test_the_palette_file_carries_every_color_the_record_declares():
     """
     Asserts the file the site imports holds the declared palette in full,
@@ -74,6 +106,7 @@ def test_the_palette_file_carries_every_color_the_record_declares():
 
     assert written == Palette.shipped().model_dump()
     assert written["ramps"]["toronto"]["deep"] == {
+        "chroma" : 1,
         "hex"    : "#37497b",
         "share"  : 22,
         "toward" : "black"
@@ -82,12 +115,14 @@ def test_the_palette_file_carries_every_color_the_record_declares():
 
 def test_the_targets_carry_the_files_the_site_reads():
     """
-    Asserts that the task writes the records' fields, the graph, the
-    palette, and the station positions to the paths the site imports them
-    from, so a mistyped path fails the suite rather than the site build.
+    Asserts that the task writes the records' fields, the faces, the graph,
+    the palette, and the station positions to the paths the site imports
+    them from, so a mistyped path fails the suite rather than the site
+    build.
     """
     pages = {target.name: target.page for target in Targets.shipped()}
 
+    assert pages["faces"] == Path("docs/.vitepress/lib/shared/faces.json")
     assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
     assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
     assert pages["palette"] == Path("docs/.vitepress/lib/shared/palette.json")

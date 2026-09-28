@@ -55,6 +55,7 @@ Filing a new one in the browser starts from a template, where `Issue spec` opens
 | `⛵ tooling` | Packaging, dependencies, CI, and release plumbing |
 | `🐟 classroom` | Work the project carries for the course rather than for the research |
 | `🦞 bug` | Wrong output or a broken run, in any domain |
+| `✨ discovery` | Work that ends in a finding rather than a change to the code |
 
 <!-- /tidemark-labels -->
 
@@ -149,7 +150,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 ## ⛵ Checks Every Pull Request Runs
 
-`mise ci` runs locally the same checks a pull request runs, one row apiece, split across `🌊 CI` for the package and `🌊 Site` for the frontend. Each workflow ends on the `⚓ All Clear` gate the branch ruleset requires, which passes only when every row of that run does. Each also carries the path filter its own rows read, so a pull request touching only the site's content starts no `🌊 CI` run and one touching nothing the site reads starts no `🌊 Site` run, while every pull request still fires one of the two.
+`mise ci` runs locally the same checks a pull request runs, one row apiece, split across `🌊 CI` for the package and `🌊 Site` for the frontend. Each workflow ends on the `⚓ All Clear` gate the branch ruleset requires, which passes only when every row of that run does. Each also carries the path filter its own rows read, so a pull request touching only the site's pages or its `docs/.vitepress/` folder, the identity page aside, starts no `🌊 CI` run and one touching nothing the site reads starts no `🌊 Site` run, while every pull request still fires one of the two.
 
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|

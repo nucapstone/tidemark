@@ -23,6 +23,7 @@ from pathlib        import Path
 from polars         import DataFrame
 from pydantic       import BaseModel
 from typing         import Any, Self
+from weakref        import finalize
 
 from tidemark.pipeline.config  import PipelineConfig
 from tidemark.pipeline.runs    import Recorder, Run
@@ -176,18 +177,24 @@ class Graph(BaseModel, extra="forbid"):
         a step when any setting moves rather than only the ones it reads,
         since one input carries one fingerprint over every field. Building
         the driver opens the metadata store, so it is built once and reused.
+        Hamilton's store closes only the connection of the thread that frees
+        it, so the driver also closes the connection the store opened here,
+        whichever thread frees the store.
         """
         logger.debug(
             "Building the graph over {} against the cache at {}",
             ", ".join(self.stages) or "no stage module",
             self.destination()
         )
-        return (
+        driver = (
             self.builder
             .with_cache(path=self.destination())
             .with_adapters(*self.adapters)
             .build()
         )
+        store = driver.cache.metadata_store
+        finalize(store, store.connection.close)
+        return driver
 
     @property
     def executed(self) -> list[str]:

@@ -20,9 +20,11 @@ class Copy(BaseModel, extra="forbid", frozen=True):
     """
 
     files: ClassVar[tuple[str, ...]] = (
-        ".github", ".mise/config.toml", ".mise/mise.lock", ".mise/tasks",
-        "CITATION.cff", "LICENSE.md", "docs/.vitepress/lib/shared/paint.ts",
-        "docs/.vitepress/lib/shared/schemas.ts", "docs/package.json", "pyproject.toml"
+        ".github", ".mise/config.toml", ".mise/mise.lock",
+        ".mise/tasks", "CITATION.cff", "LICENSE.md",
+        "docs/.vitepress/lib/shared/paint.ts", "docs/.vitepress/lib/shared/schemas.ts",
+        "docs/assets", "docs/package.json",
+        "docs/public/favicon.svg", "pyproject.toml"
     )
     """
     The files and directories the checks read, relative to the checkout.

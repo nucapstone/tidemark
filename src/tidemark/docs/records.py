@@ -1,18 +1,23 @@
 """
-Holds what `docs:render` reads off the package to document it, meaning each
-service record `tidemark.gauges.schemas` reads a response through and the
-columns of the station table. The records fill the records page and the file
-the front page reads, and the columns fill the table on the stations page.
+Holds what `docs:render` reads off the package to document it, meaning
+each service record `tidemark.gauges.schemas` reads a response through, the
+columns of the station table, and the palette. The records fill the records
+page and the file the front page reads, the columns fill the table on the
+stations page, and the palette fills the tables of the identity page.
 """
 
 from functools      import cached_property
 from inspect        import getmembers, isclass
 from pandera.polars import DataFrameModel
-from pydantic       import BaseModel
-from typing         import Self
+from pathlib        import Path
+from pydantic       import BaseModel, Field
+from typing         import ClassVar, Self
 
-from tidemark.docs.targets     import Table
+from tidemark.docs.targets     import Region, Table
+from tidemark.figures.theme    import Faces
 from tidemark.gauges           import schemas
+from tidemark.identity.schemas import Palette
+from tidemark.identity.title   import Title
 from tidemark.pipeline.schemas import DeclaredStep
 
 
@@ -82,6 +87,181 @@ class Columns(BaseModel, extra="forbid", frozen=True):
                         declared[name].metadata["source"]
                     ]
                     for name in self.model.columns()
+                ]
+            )
+        )
+
+
+class Identity(BaseModel, extra="forbid", frozen=True):
+    """
+    The identity page, whose tables each read one part of the palette,
+    handed out as one region apiece so the page's prose sits between them.
+    """
+
+    prefix: ClassVar[str] = "identity-"
+    """
+    What the name of each region the page carries opens with.
+    """
+
+    faces   : Faces   = Field(default_factory=Faces)
+    page    : Path    = Path("docs/pages/reference/identity.md")
+    palette : Palette = Field(default_factory=Palette.shipped)
+    title   : Title   = Field(default_factory=Title.measured)
+
+    def colors(self) -> str:
+        """
+        Renders the palette as two tables, each declared color beside what
+        it is for, then each ramp step beside the CSS that mixes it.
+        """
+        return "\n\n".join(
+            [
+                self.tabled(cells=self.purposes(), header="Purpose"),
+                self.tabled(
+                    cells = {token: f"`{mix}`" for token, mix in self.palette.expressions.items()},
+                    header = "Mix"
+                )
+            ]
+        )
+
+    def emblems(self) -> str:
+        """
+        Renders the table of marks, each row naming the file, what it draws,
+        where it appears, and the colors its fills take.
+        """
+        return str(
+            Table(
+                headers = ["Mark", "Carries", "Appears On", "Colors"],
+                rows    = [
+                    [
+                        f"`{path}`",
+                        emblem.carries,
+                        f"*{emblem.surface}*",
+                        ", ".join(map(self.palette.written, emblem.colors))
+                    ]
+                    for path, emblem in self.palette.emblems.items()
+                ]
+            )
+        )
+
+    def lengths(self) -> str:
+        """
+        Renders the lengths the title is built from as a list, each naming
+        the length and its value in bold ahead of the sentence saying what
+        it measures.
+        """
+        return "\n".join(
+            f"- **{reading.label}, {reading.value} units.** {reading.says}"
+            for reading in self.title.readings
+        )
+
+    def purposes(self) -> dict[str, str]:
+        """
+        Writes what each declared color is for as its cell, in the order the
+        palette's groups set the colors out.
+        """
+        purposes = self.palette.purposes
+        return {
+            name: f"*{purposes[name]}*"
+            for group in self.palette.groups
+            for name in group.colors
+        }
+
+    def regions(self) -> list[Region]:
+        """
+        Builds one region per widget the site sets on the page, each holding
+        the tables the widget stands over.
+
+        Returns:
+            Those regions, each rendering its own tables.
+        """
+        return Region.each(
+            self.page,
+            self.prefix,
+            {
+                "emblems" : self.emblems,
+                "faces"   : self.typefaces,
+                "palette" : self.colors,
+                "roles"   : self.roles,
+                "series"  : self.series,
+                "title"   : self.lengths
+            }
+        )
+
+    def roles(self) -> str:
+        """
+        Renders the table of roles, each row naming the role, what it
+        colors, and the color it takes under the light and the dark scheme,
+        with a translucent role written as the share of its color each
+        scheme lays over the ground, in the order and with the meanings
+        `Palette.meanings` gives.
+        """
+        palette = self.palette
+        every   = palette.roles.every
+        return str(
+            Table(
+                headers = ["Role", "Meaning", "Light", "Dark"],
+                rows    = [
+                    [
+                        f"`{meaning.role}`",
+                        f"*{Table.cell(meaning.says)}*",
+                        *every[meaning.role].written(palette)
+                    ]
+                    for meaning in palette.meanings
+                ]
+            )
+        )
+
+    def series(self) -> str:
+        """
+        Renders the order a chart takes its series colors in, as a numbered
+        list naming each hue beside its token and its hex.
+        """
+        return "\n".join(
+            f"{number}. {self.palette.names[name]} {self.palette.written(name)}"
+            for number, name in enumerate(self.palette.series, start=1)
+        )
+
+    def tabled(self, cells: dict[str, str], header: str) -> str:
+        """
+        Renders one table of colors, each row naming the color's token, its
+        hex, and its name beside the cell `cells` holds for it.
+
+        Args:
+            cells  : The last column's cell for each color, under the token
+                     the palette files the color by.
+            header : What the last column holds.
+        """
+        return str(
+            Table(
+                headers = ["Token", "Hex", "Name", header],
+                rows    = [
+                    [
+                        f"`{token}`",
+                        f"`{self.palette.colors[token]}`",
+                        self.palette.names[token],
+                        cell
+                    ]
+                    for token, cell in cells.items()
+                ]
+            )
+        )
+
+    def typefaces(self) -> str:
+        """
+        Renders the table of faces, each row naming the face beside the page
+        that shows it whole, what it sets, and the Fontsource package the
+        site loads it from, in the order `Faces.order` sets them out.
+        """
+        return str(
+            Table(
+                headers = ["Face", "Sets", "Site Package"],
+                rows    = [
+                    [
+                        f"[{face.family}]({face.specimen})",
+                        f"*{face.sets}*",
+                        f"[`{face.package}`]({face.listing})"
+                    ]
+                    for face in self.faces.ordered
                 ]
             )
         )

@@ -154,7 +154,7 @@ header button:is(.run, .par, .mis, .exc) {
 
 :is(.high, .medium, .low, .cline-yes, .cline-no) { background: var(--tm-wash); }
 
-/* A link on a tint takes the deeper link color, which holds its contrast there. */
+/* A link on a tint takes the `deep` role's color, which holds its contrast there. */
 :is(.high, .medium, .low) {
   & a { color: var(--tm-deep); }
 

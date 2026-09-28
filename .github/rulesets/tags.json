@@ -1,22 +1,18 @@
 {
-  "bypass_actors": [],
-  "conditions": {
-    "ref_name": {
-      "exclude": [],
-      "include": [
-        "~ALL"
-      ]
-    }
-  },
-  "enforcement": "active",
-  "name": "release tag protection",
-  "rules": [
-    {
-      "type": "update"
+    "enforcement"   : "active",
+    "name"          : "release tag protection",
+    "target"        : "tag",
+    "bypass_actors" : [],
+
+    "conditions": {
+        "ref_name": {
+            "exclude" : [],
+            "include" : ["~ALL"]
+        }
     },
-    {
-      "type": "deletion"
-    }
-  ],
-  "target": "tag"
+
+    "rules": [
+        {"type": "update"},
+        {"type": "deletion"}
+    ]
 }

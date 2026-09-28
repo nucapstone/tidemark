@@ -11,4 +11,9 @@ const DIRECTORY = pagesDir(import.meta.url)
 export const PAGES = fs.globSync('**/*.md', { cwd: DIRECTORY })
 
 export const markdownOf = (page: string): string => fs.readFileSync(path.join(DIRECTORY, page), 'utf8')
-export const pageFile   = (route: string): string => `${route.slice(1)}.md`
+
+/**
+ * The file a route is built from, where a route ending on a slash names the
+ * `index.md` of its directory.
+ */
+export const pageFile = (route: string): string => `${route.replace(/\/$/u, '/index').slice(1)}.md`

@@ -21,12 +21,24 @@ ADVISORIES = [
     ),
     param("git fetch --unshallow origin", ROOT, (), id="unshallow"),
     param(
+        "git fetch --unsh origin",
+        ROOT,
+        (),
+        id = "unshallow-by-a-unique-prefix"
+    ),
+    param(
         "git checkout main -- README.md",
         SCRATCH,
         (),
         id = "pathspec-checkout-in-scratch-clone"
     ),
     param("git stash push -u -m wip-12", ROOT, (), id="stash-tagged-push"),
+    param(
+        "git stash push -um wip-12",
+        ROOT,
+        (),
+        id = "stash-push-with-a-message-in-a-cluster"
+    ),
     param("git stash save wip-12", ROOT, (), id="stash-save-with-message"),
     param(
         "git stash push --message=wip-12",
@@ -45,6 +57,27 @@ ADVISORIES = [
     param("cd && git stash", ROOT, (), id="stash-after-a-bare-cd-to-home"),
     param("git checkout -b 12/x origin/main", ROOT, (), id="checkout-new-branch"),
     param("git checkout main", ROOT, (), id="checkout-switch"),
+    param(
+        "git checkout -fb 12/x origin/main",
+        ROOT,
+        (),
+        id = "checkout-new-branch-in-a-cluster"
+    ),
+    param("env -u HOME ls", ROOT, (), id="env-option-value-before-a-command"),
+    param("sudo -u root ls", ROOT, (), id="sudo-option-value-before-a-command"),
+    param("sudo --login ls", ROOT, (), id="sudo-flag-before-a-command"),
+    param(
+        "env --unse HOME ls",
+        ROOT,
+        (),
+        id = "abbreviated-env-option-value-before-a-command"
+    ),
+    param(
+        "env -S 'git push origin 12/x'",
+        ROOT,
+        (),
+        id = "plain-push-in-an-env-split-string"
+    ),
     param("( cd /tmp && git stash )", ROOT, (), id="stash-inside-a-subshell-cd"),
     param(
         f"touch -r {SCRATCH}/old.ipynb notes.txt",
@@ -63,6 +96,18 @@ ADVISORIES = [
         id = "grep-naming-a-force-push"
     ),
     param("echo git stash", ROOT, (), id="echo-naming-a-stash"),
+    param(
+        "bash deploy.sh -c 'git stash pop'",
+        ROOT,
+        (),
+        id = "stash-named-in-the-arguments-of-a-script"
+    ),
+    param(
+        "bash -c 'echo \"$0\"' 'git stash pop'",
+        ROOT,
+        (),
+        id = "stash-named-as-the-name-a-shell-script-runs-under"
+    ),
     param(
         f"cat > {SCRATCH}/notes.md <<'EOF'\ngit stash\ngit push --force\nEOF",
         ROOT,
@@ -95,6 +140,18 @@ ADVISORIES = [
         id = "python-reading-a-file"
     ),
     param('echo "a -> b" .claude/CLAUDE.md', ROOT, (), id="echo-with-arrow"),
+    param(
+        "python3 -m json.tool <<'EOF'\nopen('x.ipynb', 'w')\nEOF",
+        ROOT,
+        (),
+        id = "heredoc-read-as-data-by-a-python-module"
+    ),
+    param(
+        "python3 -s script.py <<< \"open('x.ipynb', 'w')\"",
+        ROOT,
+        (),
+        id = "herestring-beside-a-python-script-under-s"
+    ),
     param(
         f"cp analysis.ipynb {SCRATCH}/analysis.py",
         ROOT,
@@ -210,6 +267,13 @@ ADVISORIES = [
     param("git rm notes.txt", ROOT, (), id="git-rm"),
     param("git clean -n", ROOT, (), id="git-clean-dry-run"),
     param("git clean --dry-run -d", ROOT, (), id="git-clean-long-dry-run"),
+    param("git clean --dry -d", ROOT, (), id="git-clean-dry-run-by-prefix"),
+    param(
+        "git clean -ne '*.log'",
+        ROOT,
+        (),
+        id = "git-clean-dry-run-clustered-ahead-of-an-exclude"
+    ),
     param("find . -name '*.pyc'", ROOT, (), id="find-without-delete"),
     param("find . -exec grep rm {} +", ROOT, (), id="find-exec-naming-rm"),
     param(
@@ -273,6 +337,48 @@ DENIALS = [
     param("git push --all origin", ROOT, "push", id="push-all"),
     param("git push --mirror origin", ROOT, "push", id="push-mirror"),
     param("git push --branches origin", ROOT, "push", id="push-branches"),
+    param(
+        "git push --mi origin",
+        ROOT,
+        "push",
+        id = "push-mirror-by-a-unique-prefix"
+    ),
+    param(
+        "git push --mirr origin",
+        ROOT,
+        "push",
+        id = "push-mirror-by-a-longer-prefix"
+    ),
+    param(
+        "git push --al origin",
+        ROOT,
+        "push",
+        id = "push-all-by-a-unique-prefix"
+    ),
+    param(
+        "git push --branche origin",
+        ROOT,
+        "push",
+        id = "push-branches-by-a-unique-prefix"
+    ),
+    param(
+        "git push --no-verify --mi origin",
+        ROOT,
+        "push",
+        id = "push-mirror-by-a-prefix-after-a-flag"
+    ),
+    param(
+        "git fetch --dept=1",
+        ROOT,
+        "shallow",
+        id = "shallow-fetch-by-a-unique-prefix"
+    ),
+    param(
+        "git pull --shallow-s=2026-01-01",
+        ROOT,
+        "shallow",
+        id = "shallow-since-pull-by-a-unique-prefix"
+    ),
     param("git push $'--force'", ROOT, "push", id="push-force-in-ansi-c-quotes"),
     param(
         "git 2>/dev/null push --force",
@@ -338,6 +444,18 @@ DENIALS = [
         id = "push-force-in-cluster"
     ),
     param(
+        "git push -4f origin 12/x",
+        ROOT,
+        "push",
+        id = "push-force-in-a-cluster-opening-on-a-digit"
+    ),
+    param(
+        "git push -f4 origin 12/x",
+        ROOT,
+        "push",
+        id = "push-force-in-a-cluster-ending-on-a-digit"
+    ),
+    param(
         "git push origin +12/gauge-catalog",
         ROOT,
         "push",
@@ -357,6 +475,127 @@ DENIALS = [
     ),
     param("bash -c 'git push --force'", ROOT, "push", id="push-force-in-bash-c"),
     param(
+        "bash -c -e 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-before-a-further-option"
+    ),
+    param(
+        "bash -co posix 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-clustered-before-a-shell-option"
+    ),
+    param(
+        "bash -oc posix 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-clustered-after-a-shell-option"
+    ),
+    param(
+        "bash -so errexit x <<< 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-herestring-read-through-s-beside-a-shell-option"
+    ),
+    param(
+        "bash -os posix <<'EOF'\ngit push --force\nEOF",
+        ROOT,
+        "push",
+        id = "push-force-in-heredoc-read-through-s-after-a-shell-option"
+    ),
+    param(
+        "bash -c <<< 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-herestring-after-a-bash-c-with-no-string"
+    ),
+    param(
+        "zsh -cO 'git push --force' x",
+        ROOT,
+        "push",
+        id = "push-force-in-zsh-c-beside-its-O-flag"
+    ),
+    param(
+        "zsh -Oc 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-zsh-c-after-its-O-flag"
+    ),
+    param(
+        "bash +O extglob -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-after-a-plus-O-option"
+    ),
+    param(
+        "bash +o errexit -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-after-a-plus-o-option"
+    ),
+    param(
+        "zsh +o errexit -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-zsh-c-after-a-plus-o-option"
+    ),
+    param(
+        "bash +x -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-after-a-plus-flag"
+    ),
+    param(
+        "bash -c +x 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-before-a-plus-flag"
+    ),
+    param(
+        "bash -c +o errexit 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-before-a-plus-o-option"
+    ),
+    param(
+        "sh +o errexit -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-sh-c-after-a-plus-o-option"
+    ),
+    param("bash +c 'git push --force'", ROOT, "push", id="push-force-in-bash-plus-c"),
+    param(
+        "zsh -oerrexit -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-zsh-c-after-a-glued-o-value"
+    ),
+    param(
+        "zsh -c -oerrexit 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-zsh-c-before-a-glued-o-value"
+    ),
+    param(
+        "zsh -O -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-zsh-c-after-a-separate-O-flag"
+    ),
+    param(
+        "bash -posix -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-after-a-long-option-with-one-dash"
+    ),
+    param(
+        "bash -rcfile x -c 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-bash-c-after-a-long-option-value-with-one-dash"
+    ),
+    param(
         "mise x -- git push origin main",
         ROOT,
         "push",
@@ -370,6 +609,197 @@ DENIALS = [
     ),
     param("FOO=1 git push --force", ROOT, "push", id="push-force-after-assignment"),
     param(
+        "env -u HOME git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-env-option-value"
+    ),
+    param(
+        "sudo -u root git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-a-sudo-option-value"
+    ),
+    param(
+        "sudo --login git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-a-sudo-flag-prefixing-a-valued-option"
+    ),
+    param(
+        "env --unse HOME git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-env-unset"
+    ),
+    param(
+        "env --chd /tmp git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-env-chdir"
+    ),
+    param(
+        "time --output log git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-time-output"
+    ),
+    param(
+        "timeout --sig KILL 5 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-timeout-signal"
+    ),
+    param(
+        "timeout --kill 5 10 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-timeout-kill"
+    ),
+    param(
+        "stdbuf --out L git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-stdbuf-output"
+    ),
+    param(
+        "nice --adj 5 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-nice-adjustment"
+    ),
+    param(
+        "sudo --us root git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-abbreviated-sudo-user"
+    ),
+    param(
+        "timeout -s KILL 30 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-a-timeout-option-value"
+    ),
+    param(
+        "xargs -I {} git push --force {}",
+        ROOT,
+        "push",
+        id = "push-force-after-an-xargs-option-value"
+    ),
+    param(
+        "xargs -0I {} git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-xargs-cluster-opening-on-a-digit"
+    ),
+    param(
+        "xargs -iI git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-xargs-optional-value"
+    ),
+    param(
+        "xargs -eI git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-xargs-eof-value"
+    ),
+    param(
+        "xargs -lI git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-xargs-lines-value"
+    ),
+    param(
+        "env -S 'git push\\_--force'",
+        ROOT,
+        "push",
+        id = "push-force-split-at-an-env-s-separator"
+    ),
+    param(
+        "arch --arch arm64 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-arch-option-with-two-dashes"
+    ),
+    param(
+        "arch -arm64 --d HOME git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-arch-unset-with-two-dashes"
+    ),
+    param(
+        "arch --e A=1 -arm64 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-an-arch-variable-with-two-dashes"
+    ),
+    param(
+        "env -S 'git push\\c' --force",
+        ROOT,
+        "push",
+        id = "push-force-finished-after-an-env-split-string-ended-by-c"
+    ),
+    param(
+        "env -S \"git push '\\c' --force\"",
+        ROOT,
+        "push",
+        id = "push-force-in-an-env-split-string-quoting-c"
+    ),
+    param(
+        "env -S 'git push --force'",
+        ROOT,
+        "push",
+        id = "push-force-in-an-env-split-string"
+    ),
+    param(
+        "env -S 'git push' --force",
+        ROOT,
+        "push",
+        id = "push-force-finished-after-an-env-split-string"
+    ),
+    param("stdbuf -o L git push --force", ROOT, "push", id="push-force-under-stdbuf"),
+    param(
+        "caffeinate -t 60 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-under-caffeinate"
+    ),
+    param("arch -arm64 git push --force", ROOT, "push", id="push-force-under-arch"),
+    param("noglob git push --force", ROOT, "push", id="push-force-under-noglob"),
+    param(r"\git push --force", ROOT, "push", id="push-force-through-escaped-git"),
+    param(r"git push \--force", ROOT, "push", id="push-force-through-escaped-flag"),
+    param(
+        "uv run -qp 3.14 git push --force",
+        ROOT,
+        "push",
+        id = "push-force-after-a-uv-cluster-value"
+    ),
+    param(
+        "bash -o pipefail <<'EOF'\ngit push --force\nEOF",
+        ROOT,
+        "push",
+        id = "push-force-in-heredoc-after-a-shell-option-value"
+    ),
+    param(
+        "bash --rcfile x <<'EOF'\ngit push --force\nEOF",
+        ROOT,
+        "push",
+        id = "push-force-in-heredoc-after-a-long-shell-option"
+    ),
+    param(
+        "bash -s x <<'EOF'\ngit push --force\nEOF",
+        ROOT,
+        "push",
+        id = "push-force-in-heredoc-read-through-s"
+    ),
+    param(
+        "zsh --emulate sh <<'EOF'\ngit push --force\nEOF",
+        ROOT,
+        "push",
+        id = "push-force-in-heredoc-after-zsh-emulate"
+    ),
+    param(
         "gh issue create --title x --body y",
         ROOT,
         "issue",
@@ -380,6 +810,12 @@ DENIALS = [
         ROOT,
         "issue",
         id = "issue-edited-inline-inside-bash-c"
+    ),
+    param(
+        "timeout 5 gh issue create --title x --body y",
+        ROOT,
+        "issue",
+        id = "issue-created-inline-behind-a-wrapper"
     ),
     param(
         "gh api -X PATCH repos/nucapstone/tidemark/issues/12 -f body=x",
@@ -498,6 +934,42 @@ DENIALS = [
         id = "notebook-in-herestring"
     ),
     param(
+        "python3 -Wignore::ResourceWarning -c \"open('x.ipynb', 'w')\"",
+        ROOT,
+        "notebook",
+        id = "notebook-in-python-c-after-a-glued-warning-filter"
+    ),
+    param(
+        "python3 -Werror -c \"open('x.ipynb', 'w')\"",
+        ROOT,
+        "notebook",
+        id = "notebook-in-python-c-after-a-glued-warning-action"
+    ),
+    param(
+        "python3.14 -c \"open('x.ipynb', 'w')\"",
+        ROOT,
+        "notebook",
+        id = "notebook-in-python-c-under-a-numbered-release"
+    ),
+    param(
+        "python3 -c \"open('x.ipynb', 'w')\" -v",
+        ROOT,
+        "notebook",
+        id = "notebook-in-python-c-before-an-argument-it-passes-on"
+    ),
+    param(
+        "perl -pi -e1 x.ipynb",
+        ROOT,
+        "notebook",
+        id = "notebook-edited-in-place-by-perl-code-glued-to-e"
+    ),
+    param(
+        "python3 -W ignore <<< \"open('x.ipynb', 'w')\"",
+        ROOT,
+        "notebook",
+        id = "notebook-in-herestring-after-a-python-option-value"
+    ),
+    param(
         f"echo '{{}}' > {SCRATCH}/draft.ipynb",
         ROOT,
         "notebook",
@@ -515,6 +987,12 @@ DENIALS = [
     param("find . -name '*.pyc' | xargs rm", ROOT, "remove", id="rm-through-xargs"),
     param("find . -name '*.pyc' -delete", ROOT, "remove", id="find-delete"),
     param("find . -exec rm {} +", ROOT, "remove", id="find-exec-rm"),
+    param(
+        "find . -exec rm {} \\;",
+        ROOT,
+        "remove",
+        id = "find-exec-rm-ending-on-an-escaped-semicolon"
+    ),
     param("find . -execdir /bin/rm -f {} ';'", ROOT, "remove", id="find-execdir-rm"),
     param(
         "find . -exec sh -c 'rm \"$1\"' _ {} \\;",
@@ -524,6 +1002,13 @@ DENIALS = [
     ),
     param("find . -exec sudo rm {} +", ROOT, "remove", id="find-exec-through-sudo"),
     param("git clean -fdx", ROOT, "remove", id="git-clean"),
+    param(
+        "git clean -fd -enx",
+        ROOT,
+        "remove",
+        id = "git-clean-with-a-glued-exclude-pattern"
+    ),
+    param("sudo -u root rm notes.txt", ROOT, "remove", id="rm-under-sudo-u"),
     param("bash -c 'rm notes.txt'", ROOT, "remove", id="rm-in-bash-c"),
     param("ls && rm notes.txt", ROOT, "remove", id="rm-after-another-command")
 ]
