@@ -8,12 +8,14 @@ list of lengths and for the site's drawing of how the title is built.
 from matplotlib.path import Path as Outline
 from numpy           import arange, array, column_stack, meshgrid, zeros
 from pathlib         import Path
-from pydantic        import BaseModel, computed_field
+from pydantic        import BaseModel, PlainSerializer, computed_field
 from re              import findall, fullmatch
-from typing          import Literal, Self
+from typing          import Annotated, Literal, Self
 from xml.etree.ElementTree import Element, parse
 
-SVG = "{http://www.w3.org/2000/svg}"
+# A length written to a thousandth of a unit, since curve extents differ past it by CPU
+type Units = Annotated[float, PlainSerializer(lambda length: round(length, 3))]
+SVG        = "{http://www.w3.org/2000/svg}"
 
 
 class Box(BaseModel, extra="forbid", frozen=True):
@@ -22,10 +24,10 @@ class Box(BaseModel, extra="forbid", frozen=True):
     from its left edge and its top.
     """
 
-    x0 : float
-    x1 : float
-    y0 : float
-    y1 : float
+    x0 : Units
+    x1 : Units
+    y0 : Units
+    y1 : Units
 
     @property
     def height(self) -> float:
@@ -119,7 +121,7 @@ class Reading(BaseModel, extra="forbid", frozen=True):
     height, and the outlines it is read off, by their place in the file.
     """
 
-    ends     : tuple[float, float]
+    ends     : tuple[Units, Units]
     key      : str
     label    : str
     outlines : list[int]
@@ -128,7 +130,7 @@ class Reading(BaseModel, extra="forbid", frozen=True):
 
     @computed_field
     @property
-    def length(self) -> float:
+    def length(self) -> Units:
         """
         Measures how far apart the length's ends stand, in the file's units.
         """
@@ -142,12 +144,12 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     the letters after it move left to sit past its last stem.
     """
 
-    after: float
+    after: Units
     """
     Where the first letter after the monogram, the a, begins.
     """
 
-    before: float
+    before: Units
     """
     Where the last letter before the monogram, the e, ends.
     """
@@ -174,18 +176,18 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     file draws them.
     """
 
-    shift: float
+    shift: Units
     """
     How far the letters after the monogram move left from where the face
     would set them.
     """
 
-    stems: tuple[float, float]
+    stems: tuple[Units, Units]
     """
     Where the monogram's stem span starts and ends.
     """
 
-    view: tuple[float, float]
+    view: tuple[Units, Units]
     """
     The width and height of the file's own box.
     """

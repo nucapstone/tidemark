@@ -74,7 +74,7 @@ UV_LOCKED                    = "1"
 auto_install = false
 
 [tasks."drafts:lint"]
-description = "Lint a public-bound draft for local paths, banned marks, banned words, and supporting Key Changes bullets"
+description = "Lint a public-bound draft for local paths, banned marks, banned words, supporting Key Changes bullets, and a spec's structure"
 hide        = true
 run         = "uv run --exact --locked python -m drafts.lint"
 

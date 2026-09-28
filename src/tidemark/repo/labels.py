@@ -48,7 +48,7 @@ class LabelCheck(Check):
         that breaks one of the rules above.
         """
         try:
-            labels = Registry.read(self.tree).labels
+            registry = Registry.read(self.tree)
         except ValidationError as invalid:
             for detail in invalid.errors(include_url=False):
                 yield Finding(
@@ -57,8 +57,8 @@ class LabelCheck(Check):
                 )
             return
 
-        declared = {label.name for label in labels}
-        named    = [
+        labels = registry.labels
+        named  = [
             label
             for category in self.tree.parsed(
                 ".github/release.yml"
@@ -69,11 +69,11 @@ class LabelCheck(Check):
         categorized = set(named)
 
         yield from self.listed(
-            categorized - declared,
+            categorized - registry.names,
             "release.yml names labels the registry lacks"
         )
         yield from self.listed(
-            declared - categorized,
+            registry.names - categorized,
             "registry labels in no release.yml category"
         )
         yield from self.listed(

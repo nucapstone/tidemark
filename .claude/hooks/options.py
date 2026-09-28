@@ -61,36 +61,10 @@ class Usage:
 
     def named(self, arg: str) -> tuple[str, str | None]:
         """
-        Splits the option `arg` into the option it names and the value glued
-        to it.
-
-        A long option is read by its exact name or by a prefix of exactly
-        one of `longs`, and takes a value where `valued` names the option.
-        A program reading its options through `getopt` reads a short
-        option cluster such as `-0u` up to its first character whose option
-        `valued` or `optional` names, taking the rest of the word as that
-        option's value, where an option in `optional` never takes the next
-        word. Where `clusters` is off, only a word `valued` names exactly
-        takes a value.
-
-        Returns:
-            The option's name beside its glued value, which is an empty string
-            for an option taking none and `None` for one taking the next word.
+        Splits the option `arg` into the last option it sets and the value
+        glued to it, reading the word as `sets` does.
         """
-        if arg.startswith("--"):
-            name, glued, value = arg.partition("=")
-            known              = [full for full in self.longs if full.startswith(name)]
-            name               = known[0] if len(known) == 1 else name
-            return name, value if glued or name not in self.valued else None
-        if arg in self.valued:
-            return arg, None
-        if self.clusters:
-            for position, letter in enumerate(arg[1:], start=2):
-                if f"-{letter}" in self.optional:
-                    return f"-{letter}", arg[position:]
-                if f"-{letter}" in self.valued:
-                    return f"-{letter}", arg[position:] or None
-        return arg, ""
+        return self.sets(arg)[-1]
 
     def operands(self, args: Sequence[str]) -> Sequence[str]:
         """
@@ -104,8 +78,9 @@ class Usage:
 
     def options(self, args: Sequence[str]) -> Iterator[Option]:
         """
-        Yields each option `args` opens with, reading each word as `named`
-        does, and stops after a `--` or before the first operand.
+        Yields each option `args` opens with, reading each word as `sets`
+        does, so a cluster yields every option it holds, and stops after a
+        `--` or before the first operand.
         """
         # `getopt` needs every option a program takes and raises on one left out of it.
         rest = args
@@ -114,10 +89,11 @@ class Usage:
             if word == "--":
                 yield Option(name=word, rest=rest, value="")
                 return
-            name, value = self.named(word)
+            *ahead, (name, value) = self.sets(word)
             if value is None:
                 value, rest = rest[0] if rest else "", rest[1:]
-            yield Option(name=name, rest=rest, value=value)
+            for option, glued in [*ahead, (name, value)]:
+                yield Option(name=option, rest=rest, value=glued)
 
     def partition(self, args: Sequence[str]) -> tuple[list[Option], Sequence[str]]:
         """
@@ -127,6 +103,47 @@ class Usage:
         read = list(self.options(args))
 
         return read, read[-1].rest if read else args
+
+    def sets(self, arg: str) -> list[tuple[str, str | None]]:
+        """
+        Reads the option `arg` as each option it sets, beside the value
+        glued to each.
+
+        A long option is read by its exact name or by a prefix of exactly
+        one of `longs`, and takes a value where `valued` names the option.
+        A program reading its options through `getopt` reads a short option
+        cluster such as `-0u` one option per character up to its first
+        character whose option `valued` or `optional` names, taking the rest
+        of the word as that option's value, where an option in `optional`
+        never takes the next word. Where `clusters` is off, only a word
+        `valued` names exactly takes a value.
+
+        Returns:
+            Each option's name beside its glued value, which is an empty
+            string for an option taking none and `None` for one taking the
+            next word, which only the last option can take.
+        """
+        if arg.startswith("--"):
+            name, glued, value = arg.partition("=")
+            known              = [full for full in self.longs if full.startswith(name)]
+            name               = known[0] if len(known) == 1 else name
+            return [(name, value if glued or name not in self.valued else None)]
+        if arg in self.valued:
+            return [(arg, None)]
+
+        cluster = arg[1:] if self.clusters else ""
+        for position, letter in enumerate(cluster):
+            ahead = [(f"-{flag}", "") for flag in cluster[:position]]
+            glued = cluster[position + 1 :]
+            if f"-{letter}" in self.optional:
+                return [*ahead, (f"-{letter}", glued)]
+            if f"-{letter}" in self.valued:
+                return [*ahead, (f"-{letter}", glued or None)]
+
+        if not cluster.isalnum():
+            return [(arg, "")]
+
+        return [(f"-{letter}", "") for letter in cluster]
 
 
 def program(word: str) -> str:

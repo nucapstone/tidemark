@@ -26,7 +26,7 @@ The bump merges first each week, because `gha:cut` fails every push to `main` fr
    mise x -- uv run tidemark --version
    ```
 
-3. Sweep `docs/unfiled/` while the worktree is open, filing the folder named for the release's milestone, moving any spec that slipped into the following folder, and discarding what no longer applies, per `.claude/docs/git-workflow.md` → Documentation Ceremony.
+3. Sweep `docs/unfiled/` while the worktree is open, filing the folder named for the release's milestone through `/file`, moving any spec that slipped into the following folder, and discarding what no longer applies, per `.claude/docs/git-workflow.md` → Documentation Ceremony.
 
 4. Land the bump as a conventional commit (*`chore(build): bump version to <version>`*), open the PR under the bump issue's title with the `⛵ tooling` label, squash-merge it ahead of every other pull request that week, and remove the worktree with `/cleanup <N>`.
 
