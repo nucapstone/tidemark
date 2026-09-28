@@ -6,10 +6,10 @@ import { Stack }      from '../stack.ts'
 import { everyValue } from '../values.ts'
 
 /**
- * The words each face is set in on the card, short enough to stand on one line
- * in every face.
+ * The words each face is set in on the card, which the card's sheet sizes to
+ * stand on one line in every face.
  */
-export const SAMPLE = 'SWOT over Maine'
+export const SAMPLE = 'SWOT against Maine’s tide gauges'
 
 /**
  * What one face sets on the site and the package the site loads it from, the

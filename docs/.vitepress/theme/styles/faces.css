@@ -13,10 +13,12 @@
   padding : 14px 16px 12px;
 }
 
+/* The sample stands 27px tall where the card leaves it room, and below that shrinks with the
+   card, so the widest face, JetBrains Mono, still sets it on one line. */
 .tm-faces-sample {
   margin      : 0;
   color       : var(--tm-ink);
-  font-size   : 27px;
+  font-size   : min(27px, 4.6cqi);
   line-height : 1.25;
 }
 
