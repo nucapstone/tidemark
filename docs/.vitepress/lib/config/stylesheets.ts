@@ -1,13 +1,17 @@
 import type { Plugin } from 'vite'
 
+import { facesCss }   from '../shared/faces.ts'
 import { lettersCss } from '../shared/letters.ts'
 import { themedCss }  from '../shared/paint.ts'
 import { paletteCss } from '../shared/palette.ts'
+import { timingCss }  from '../shared/timing.ts'
 
 const SHEETS: Readonly<Record<string, () => string>> = {
+  'virtual:tidemark-faces.css'    : facesCss,
   'virtual:tidemark-letters.css'  : lettersCss,
   'virtual:tidemark-palette.css'  : paletteCss,
-  'virtual:tidemark-recorder.css' : themedCss
+  'virtual:tidemark-recorder.css' : themedCss,
+  'virtual:tidemark-timing.css'   : timingCss
 }
 
 /**

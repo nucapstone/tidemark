@@ -68,14 +68,14 @@
 .tm-orbit-pulse {
   stroke       : var(--tr-pulse);
   stroke-width : 2;
-  animation    : tm-orbit-spread 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation    : tm-orbit-spread var(--tm-time-pulse) var(--tm-glide) forwards;
 }
 
 .tm-orbit-miss {
   stroke           : var(--tr-ink);
   stroke-width     : 1.5;
   stroke-dasharray : 4 4;
-  animation        : tm-orbit-close 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation        : tm-orbit-close var(--tm-time-miss) var(--tm-glide) forwards;
 }
 
 @keyframes tm-orbit-spread {
@@ -88,10 +88,6 @@
   to   { opacity: 0; scale: 0.55; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tm-orbit-pulse, .tm-orbit-miss { animation-duration: 1ms; }
-}
-
 /* The card names the section the pass last read and leads to it. */
 .tm-not-found-card {
   display               : grid;
@@ -101,9 +97,6 @@
   width                 : min(100%, 30rem);
   min-height            : 4.75rem;
   padding               : 0.8rem 1rem;
-  border                : 1px solid var(--vp-c-divider);
-  border-radius         : 10px;
-  background            : var(--vp-c-bg-soft);
   text-align            : left;
 
   a { font-weight: 600; text-decoration: none; }

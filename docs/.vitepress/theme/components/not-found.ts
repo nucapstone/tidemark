@@ -10,7 +10,7 @@ import { OrbitPlate, type Reached } from './orbit.ts'
  * One state of the card, its mark, what leads it, and what it says beneath.
  */
 const shown = (kind: string, mark: string, lead: VNode, says: string): VNode =>
-  h('div', { class: ['tm-not-found-card', kind] }, [
+  h('div', { class: ['tm-card', 'tm-not-found-card', kind] }, [
     h('span', { class: 'tm-not-found-mark' }, mark),
     lead,
     h('p', {}, says)

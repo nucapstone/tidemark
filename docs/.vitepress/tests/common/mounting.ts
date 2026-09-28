@@ -65,3 +65,33 @@ export async function asking(wanted: 'no-preference' | 'reduce'): Promise<void> 
  */
 export const browser = (): DetachedWindowAPI =>
   (window as unknown as { happyDOM: DetachedWindowAPI }).happyDOM
+
+/**
+ * Holds every element a component asks to be told the size of, and hands
+ * back what lays each of them out `width` wide and waits for the page to
+ * answer, since happy-dom lays out nothing and tells no observer anything.
+ */
+export function resizing(): (width: number) => Promise<void> {
+  const observed: [ResizeObserverCallback, Element[]][] = []
+  vi.stubGlobal('ResizeObserver', vi.fn(function observer(told: ResizeObserverCallback) {
+    const elements: Element[] = []
+    observed.push([told, elements])
+    return {
+      disconnect : vi.fn<() => void>(),
+      observe    : (element: Element) => { elements.push(element) },
+      unobserve  : vi.fn<() => void>()
+    }
+  }))
+  return async width => {
+    // An observer is made once the page has drawn, after the tick that mounts the component.
+    await nextTick()
+    for (const [told, elements] of observed.filter(([, watched]) => watched.length > 0)) {
+      told(elements.map(target => ({
+        borderBoxSize  : [{ blockSize: 0, inlineSize: width }],
+        contentBoxSize : [{ blockSize: 0, inlineSize: width }],
+        target         : target
+      })) as unknown as ResizeObserverEntry[], {} as ResizeObserver)
+    }
+    await nextTick()
+  }
+}

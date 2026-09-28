@@ -6,6 +6,7 @@ import { glossaryMark }  from './glossary.ts'
 import { lengthMark }    from './length.ts'
 import { nameMark }      from './name.ts'
 import { placeFigures }  from './placing.ts'
+import { swatchMark }    from './swatch.ts'
 import { wholeMark }     from './whole.ts'
 
 /**
@@ -13,7 +14,8 @@ import { wholeMark }     from './whole.ts'
  * how a single kind of token renders or walks the page as it is parsed, and the
  * glossary rule does both. A walk registered after markdown-it's inline pass
  * lands directly behind it, so the name rule reads the text first, the length
- * rule second, and the glossary last. The rule keeping a run whole and the rule
+ * rule second, and the glossary last. The swatch rule reads only code spans,
+ * which no other rule rewrites. The rule keeping a run whole and the rule
  * placing a drawing each join the end of the walk, the drawing last, so each
  * reads the page after every word is marked.
  *
@@ -26,6 +28,7 @@ export function markdownRules(md: MarkdownRenderer): void {
   glossaryMark(md)
   lengthMark(md)
   nameMark(md)
+  swatchMark(md)
   wholeMark(md)
   placeFigures(md)
 }

@@ -23,7 +23,9 @@ import { placement } from '../lib/shared/seating.ts'
 
 type Mark = HTMLElement | SVGElement
 
-interface Seated {
+// A type, since `mergeProps` takes an object with an index signature, which no interface has.
+type Seated = {
+  class        : string
   'data-above' : '' | undefined
   id           : string
   ref          : Ref<HTMLElement | undefined>
@@ -77,12 +79,14 @@ export class Card<T> {
   }
 
   /**
-   * What the panel element takes, so the card measures it, seats it, and names
-   * it.
+   * What the panel element takes, so the card lays it on the card surface,
+   * measures it, seats it, and names it, which a caller merges with its own
+   * class through `mergeProps`.
    */
   get seated(): Seated {
     const { above, left, top } = this.seat.value
     return {
+      class        : 'tm-card tm-card-seated',
       'data-above' : above ? '' : undefined,
       id           : this.id,
       ref          : this.panel,

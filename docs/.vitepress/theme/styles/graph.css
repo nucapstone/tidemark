@@ -31,7 +31,7 @@
 
 .tm-dag-run,
 .tm-dag-sill,
-.tm-dag-step { transition: opacity 200ms var(--tm-glide); }
+.tm-dag-step { transition: opacity var(--tm-time-fade) var(--tm-glide); }
 
 .tm-dag-run,
 .tm-dag-sill { fill: none; }
@@ -62,7 +62,10 @@
   .tm-dag-run[data-near='1'] {
     opacity          : 1;
     stroke-dasharray : 7 5;
-    animation        : tm-dag-travel 900ms linear infinite;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: tm-dag-travel var(--tm-time-travel) linear infinite;
+    }
   }
 }
 
@@ -141,7 +144,7 @@
   color                      : var(--tm-dag-ink);
   opacity                    : 0;
   transform                  : translateX(5px);
-  transition-duration        : 180ms;
+  transition-duration        : var(--tm-time-move);
   transition-property        : opacity, transform;
   transition-timing-function : var(--tm-glide);
   pointer-events             : none;
@@ -150,11 +153,4 @@
 .tm-dag-key-row:is(:hover, :focus-visible) .tm-dag-key-name {
   opacity   : 1;
   transform : none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tm-dag-key-name,
-  .tm-dag-run,
-  .tm-dag-sill,
-  .tm-dag-step { transition-duration: 1ms; animation: none; }
 }

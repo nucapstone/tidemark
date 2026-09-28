@@ -2,6 +2,7 @@ import fs from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
+import * as swatch          from '../../lib/markdown/swatch.ts'
 import { measurementChain } from '../../lib/shared/drawings.ts'
 import * as paint           from '../../lib/shared/paint.ts'
 import { CHART }            from '../../lib/shared/schemas.ts'
@@ -22,6 +23,8 @@ const WIDGETS = {
   'tm-reading-terminal' : ['--vp-code-block-bg'],
   'tm-strip'            : ['--vp-c-bg']
 } as const
+// VitePress's own steps, at which its default theme rearranges the page, written in rem as it writes them.
+const WIDTHS = new Set(['40rem', '48rem', '60rem'])
 const SHEETS = fs.globSync('*.css', { cwd: STYLES })
   .map(name => fs.readFileSync(new URL(name, STYLES), 'utf8'))
   .join('\n')
@@ -77,6 +80,36 @@ describe('the stylesheets the theme serves', () => {
 
   it('sets a card’s coordinates on the card surface rather than on the name band', () => {
     expect(sheet.declaredFor(SHEETS, 'tm-station-coords').background?.reads).toContain('--vp-c-bg-elv')
+  })
+})
+
+describe('the widths the sheets switch at', () => {
+  it('switches only where VitePress itself rearranges the page, in the unit it writes', () => {
+    expect(sheet.widthsIn(SHEETS).filter(width => !WIDTHS.has(width))).toStrictEqual([])
+  })
+
+  it('reads each width a query asks about, both ends of a range among them', () => {
+    expect(sheet.widthsIn('@media (width < 40rem) { a { b: c } } '
+                        + '@media (60rem <= width < 80rem) { a { b: c } }'))
+      .toStrictEqual(['40rem', '60rem', '80rem'])
+  })
+})
+
+describe('the motion the sheets set', () => {
+  it('takes every duration from the timing record, so reduced motion reaches each one', () => {
+    expect(sheet.timesIn(SHEETS)).toStrictEqual([])
+  })
+
+  it('finds a literal time wherever a transition or an animation writes one', () => {
+    expect(sheet.timesIn('.a { --slow: 300ms; transition: color 200ms var(--slow); '
+                       + 'animation-delay: 1s; }'))
+      .toStrictEqual(['--slow: 300ms', 'transition: 200ms', 'animation-delay: 1000ms'])
+  })
+})
+
+describe('the swatch a hex the palette holds opens on', () => {
+  it('paints the swatch from the color the swatch rule sets on its code span', () => {
+    expect(sheet.declaredFor(SHEETS, swatch.SWATCH_MARK).background?.reads).toStrictEqual([swatch.SWATCH_COLOR])
   })
 })
 

@@ -29,13 +29,6 @@ const RUN               = tokens.bounded(WHOLE.join('|'))
  *   md: The renderer VitePress builds for the site.
  */
 export function wholeMark(md: MarkdownRenderer): void {
-  md.core.ruler.push('tidemark-whole', state => {
-    const { Token } = state
-    tokens.bodyInlines(state, children => tokens.replaceText(children, Token, RUN, (found, run) => [
-      Object.assign(new Token('span_open', 'span', 1), { attrs: [['class', WHOLE_MARK]], level: run.level }),
-      Object.assign(new Token('text', '', 0), { content: found[1]!, level: run.level + 1 }),
-      Object.assign(new Token('span_close', 'span', -1), { level: run.level })
-    ]))
-    return true
-  })
+  tokens.onInlines(md, 'tidemark-whole', (children, { Token }) => tokens.replaceText(children, Token, RUN,
+    (found, run) => tokens.spanned(WHOLE_MARK, found[1]!, run.level, Token)), true)
 }

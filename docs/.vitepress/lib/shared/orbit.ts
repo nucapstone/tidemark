@@ -1,6 +1,6 @@
 import { bearing, resting }  from './circuit.ts'
 import * as marks            from './marks.ts'
-import { ORBIT, type Orbit } from './tuning.ts'
+import { ORBIT, type Orbit } from './orbit-schemas.ts'
 import { of }                from './paint.ts'
 import * as svg              from './svg.ts'
 

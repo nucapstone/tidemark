@@ -74,6 +74,17 @@ const featuresOf = (condition: MediaCondition | null | undefined): string[] => {
   return condition?.type === 'operation' ? condition.conditions.flatMap(featuresOf) : []
 }
 
+/**
+ * Every node of a parsed value, at any depth, that `pick` names, as the name it
+ * gives, where a node `pick` names is not searched further.
+ */
+const picked = (value: unknown, pick: (node: Record<string, unknown>) => string | undefined): string[] => {
+  if (Array.isArray(value)) return value.flatMap(item => picked(item, pick))
+  if (typeof value !== 'object' || value === null) return []
+  const named = pick(value as Record<string, unknown>)
+  return named === undefined ? Object.values(value).flatMap(item => picked(item, pick)) : [named]
+}
+
 const matchedBy = (selector: Selector): Matched[] => selector.flatMap(part =>
   part.type === 'attribute'
     ? [{ name: part.name, value: part.operation?.value }]
@@ -115,6 +126,26 @@ const queriesIn = (rule: Queried): string[][] => rule.query.mediaQueries.map(que
 })
 
 const readsOf = (tokens: TokenOrValue[]): string[] => varsIn(tokens).map(read => read.name.ident)
+
+/**
+ * Every length a parsed value holds at any depth, such as `40rem`.
+ */
+const lengthsIn = (value: unknown): string[] =>
+  picked(value, ({ unit, value: amount }) =>
+    typeof unit === 'string' && typeof amount === 'number' ? `${amount}${unit}` : undefined)
+
+/**
+ * Every time a parsed value holds as a literal at any depth, in whole
+ * milliseconds, as the parser types a duration or a delay, whether the
+ * declaration is left as a token run or parsed into its property's own fields.
+ * Flattening the nesting writes `200ms` back as `.2s`, which reads back a hair
+ * off in single precision, so each time is rounded to the millisecond.
+ */
+const literalTimes = (value: unknown): string[] =>
+  picked(value, ({ type, value: amount }) =>
+    typeof amount === 'number' && (type === 'milliseconds' || type === 'seconds')
+      ? `${Math.round(type === 'seconds' ? amount * 1000 : amount)}ms`
+      : undefined)
 
 const schemed = (rule: Queried): boolean =>
   queriesIn(rule).flat().some(feature => feature.includes('prefers-color-scheme'))
@@ -160,6 +191,18 @@ const unset = (rule: Styled): string[] => settingsIn(rule).flatMap(setting => {
 /**
  * Every `var()` a token run reads, those inside another's fallback included.
  */
+/**
+ * Every width a media condition asks about, however deep in `and`, `or`, and
+ * `not` it sits.
+ */
+const widthsOf = (condition: MediaCondition | null | undefined): string[] => {
+  if (condition?.type === 'feature') {
+    return String(condition.value.name).endsWith('width') ? lengthsIn(condition.value) : []
+  }
+  if (condition?.type === 'not') return widthsOf(condition.value)
+  return condition?.type === 'operation' ? condition.conditions.flatMap(widthsOf) : []
+}
+
 const varsIn = (tokens: TokenOrValue[]): Variable[] => tokens.flatMap(token => {
   if (token.type === 'var') return [token.value, ...varsIn(token.value.fallback ?? [])]
   if (token.type === 'function') return varsIn(token.value.arguments)
@@ -211,6 +254,15 @@ export const readersOf = (css: string, name: string): Set<string> => new Set(sty
 export const readsIn = (css: string): Set<string> => new Set(readsOf(styled(css).flatMap(tokensIn)))
 
 /**
+ * Every literal time a transition, an animation, or a custom property
+ * declares, beside the property that declares it, where a time read from a
+ * custom property is not a literal.
+ */
+export const timesIn = (css: string): string[] => styled(css).flatMap(settingsIn)
+  .filter(setting => /^(?:animation|transition|--)/u.test(declaredBy(setting).name))
+  .flatMap(setting => literalTimes(setting.value).map(time => `${declaredBy(setting).name}: ${time}`))
+
+/**
  * Every class a rule names inside a media query on the reader's color scheme.
  */
 export const schemedIn = (css: string): Set<string> => new Set(parsed(css).media.filter(schemed)
@@ -227,3 +279,11 @@ export const unsetIn = (css: string): { names: string[], queries: string[][] }[]
     queries : queriesIn(rule)
   }))
   .filter(({ names }) => names.length)
+
+/**
+ * Every width the media rules of a sheet ask about, such as `40rem`, a range
+ * reading its two ends.
+ */
+export const widthsIn = (css: string): string[] => parsed(css).media
+  .flatMap(rule => rule.query.mediaQueries)
+  .flatMap(query => widthsOf(query.condition))

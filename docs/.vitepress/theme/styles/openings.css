@@ -54,7 +54,7 @@
 
 .tm-terms-says { text-wrap: balance; }
 
-@media (max-width: 640px) {
+@media (width < 40rem) {
   .tm-ways { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -113,7 +113,7 @@
   margin     : 0;
 }
 
-@media (max-width: 640px) {
+@media (width < 40rem) {
   .tm-terms { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
 }
 
@@ -144,7 +144,7 @@
   background                 : var(--vp-c-bg-alt);
   text-decoration            : none;
   color                      : inherit;
-  transition-duration        : 200ms;
+  transition-duration        : var(--tm-time-fade);
   transition-property        : border-top-color, background;
   transition-timing-function : var(--tm-glide);
 
@@ -181,7 +181,7 @@
   width          : 100%;
   box-sizing     : border-box;
 
-  @media (min-width: 640px) { padding-inline: 3rem; }
+  @media (width >= 40rem) { padding-inline: 3rem; }
 }
 
 /* The words lay the sheer surface across the whole window, so the water shows through beneath
@@ -307,7 +307,7 @@
   color       : var(--tr-accent);
 }
 
-@media (max-width: 640px) {
+@media (width < 40rem) {
   .tm-cadence-late { display: none; }
 }
 
@@ -338,6 +338,6 @@
   margin : 4px 6px 0;
 }
 
-@media (max-width: 640px) {
+@media (width < 40rem) {
   .tm-anchors { grid-template-columns: minmax(0, 1fr); }
 }

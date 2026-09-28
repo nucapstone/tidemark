@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import * as circuit      from '../../lib/shared/circuit.ts'
-import { FLIGHT, ORBIT } from '../../lib/shared/tuning.ts'
+import { FLIGHT, ORBIT } from '../../lib/shared/orbit-schemas.ts'
 import { SECTIONS }      from '../../lib/shared/registries.ts'
 
 const COUNT = SECTIONS.length

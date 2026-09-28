@@ -1,4 +1,4 @@
-import * as tuning from './tuning.ts'
+import * as orbitSchemas from './orbit-schemas.ts'
 
 /**
  * What one frame of the flight shows, meaning where the craft stands, whether
@@ -24,7 +24,7 @@ export const bearing = (index: number, count: number): number => -90 + index * 3
 export const readAt = (
   angle      : number,
   count      : number,
-  { sector } : tuning.Orbit = tuning.ORBIT
+  { sector } : orbitSchemas.Orbit = orbitSchemas.ORBIT
 ): number | null =>
   Array.from({ length: count }, (_, at) => at)
     .find(at => Math.abs(turned(bearing(at, count) - angle)) < sector / 2) ?? null
@@ -48,15 +48,19 @@ export const turned = (degrees: number): number => ((degrees % 360) + 540) % 360
  */
 export class Circuit {
   readonly count  : number
-  readonly flight : tuning.Flight
+  readonly flight : orbitSchemas.Flight
   readonly rest   : number
-  readonly spec   : tuning.Orbit
+  readonly spec   : orbitSchemas.Orbit
 
   angle  : number
   hold   = 0
   target : number
 
-  constructor(count: number, spec: tuning.Orbit = tuning.ORBIT, flight: tuning.Flight = tuning.FLIGHT) {
+  constructor(
+    count  : number,
+    spec   : orbitSchemas.Orbit  = orbitSchemas.ORBIT,
+    flight : orbitSchemas.Flight = orbitSchemas.FLIGHT
+  ) {
     this.count  = count
     this.flight = flight
     this.spec   = spec

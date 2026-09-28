@@ -44,6 +44,7 @@ The CI rows, each a `mise run` of one task:
 
 Each check is a class under `tidemark.repo` that extends `Check`, and its `scan` method yields one `Finding` for each divergence. The task prints every finding as an annotation and fails the row on any error, whereas a warning that `mise tasks validate` reports is printed as a warning and fails nothing. The row fails where:
 
+- A README badge's pill takes a color other than Toronto as `Palette.shipped()` declares it
 - The README's Python badge, the formatter's `target-version`, the `requires-python` the summary task declares, or the minor of the `python` mise pins diverges from the manifest's `requires-python`
 - The `CITATION.cff` version, authors, license, or repository address diverges from the manifest's
 - The title or copyright holders of `LICENSE.md` diverge from the manifest's license or authors
@@ -54,6 +55,8 @@ Each check is a class under `tidemark.repo` that extends `Check`, and its `scan`
 - The label registry and `release.yml` disagree in either direction, or a registry label sits in more than one category
 - The registry carries a key beside its rows, a row leaves out its name, description, or color, a row carries a further key, or a color is not six lowercase hex digits
 - Two labels share a name or a color
+- A label's color is none the palette holds, or a hue the palette keeps for a label alone is one no label wears
+- A mark the palette declares is missing, the hexes it carries differ from the ones the palette names for it, or a drawing in a folder a declared mark sits in is one the palette declares no mark for
 - A workflow ends on no gate job, a gate job sets no name or does not wait for every other job, or a required check names no gate job
 - A job other than a gate, or a step inside a composite action, writes to the step summary
 - An action manifest carries a YAML anchor, which the runner's manifest parser rejects
@@ -80,7 +83,7 @@ Each pull-request workflow ends on a gate job named `⚓ All Clear` that runs `i
 
 ## Workflows Skip With Their Paths
 
-A pull request that touches only the site's content starts no `🌊 CI` run, and one that touches nothing the site reads starts no `🌊 Site` run, so an untouched surface costs no runner at all.
+A pull request that touches only the site's pages or its `docs/.vitepress/` folder, the identity page aside, starts no `🌊 CI` run, and one that touches nothing the site reads starts no `🌊 Site` run, so an untouched surface costs no runner at all.
 
 | **Piece** | **What It Does** |
 |---|---|
@@ -88,7 +91,7 @@ A pull request that touches only the site's content starts no `🌊 CI` run, and
 | `site.yml`'s filter | Names `docs/**`, the site's own tasks and workflow, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
 | The shared gate name | Both workflows end on a job named `⚓ All Clear`, so the ruleset requires one check and whichever workflow ran reports it |
 
-- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, and `docs/package.json`, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason
+- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, `docs/package.json`, the marks and badge glyphs under `docs/assets/` and `docs/public/`, and the identity page, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason
 - Every pull request fires at least one of them, because `ci.yml` excludes only paths `site.yml` names, which is what keeps a required check from stranding on a pull request no workflow ran
 - The gate name is shared rather than distinct, so the ruleset carries one context instead of one per workflow, and the audit's `GateCheck` reads the gate names as a set and holds that set to the contexts the ruleset requires
 - A `workflow_dispatch` run carries no filter and runs every row of the workflow it names
@@ -138,6 +141,8 @@ The things the repository needs on GitHub are written down in the repository and
 | `.github/release.yml` | The release-notes categories in priority order, so a pull request with two labels files under the earlier one | *GitHub, at `--generate-notes` time* | The same check |
 | `.github/rulesets/main.json` | Main-branch protection, meaning a pull request with squash as the only merge method, a linear history, no deletion, no force push, and `⚓ All Clear` required | *`mise run gha:rulesets`, creating each ruleset by `POST` or updating it in place by name through `PUT`* | The gate check in `repo:audit` |
 | `.github/rulesets/tags.json` | Tag protection covering every tag, meaning no update and no deletion | *`mise run gha:rulesets`* | |
+
+A ruleset file is JSON written by hand, so `docs:render` lays it out the way Prose lays out a Python literal and `repo:audit` fails one that drifts, per [`docs-site.md` → Laying Out JSON](docs-site.md#laying-out-json).
 
 Two rulesets the organization owns are already active on this repository and no file here declares them, `classroom50-protect-submission-history` enforcing no force push and no deletion on the default branch and `classroom50-feedback-base-lock` locking a `feedback` branch this repository does not carry, both unbypassable. So the no-deletion and no-force-push rules `main.json` names are enforced twice over, and removing them from the file would not loosen either one.
 

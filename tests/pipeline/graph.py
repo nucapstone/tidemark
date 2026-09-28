@@ -8,7 +8,8 @@ holds, over the one table the stages build.
 """
 
 
-from common.stages              import Coverage, HEIGHT, STAGES, SampleSchema
+from common.stages import Coverage, HEIGHT, STAGES, SampleSchema
+from gc            import collect
 from hamilton.data_quality.base import DataValidationError
 from importlib      import import_module, reload
 from loguru         import logger
@@ -16,6 +17,8 @@ from pathlib        import Path
 from polars         import DataFrame, read_parquet
 from polars.testing import assert_frame_equal
 from pytest         import MonkeyPatch, fixture, raises
+from sqlite3        import ProgrammingError
+from threading      import Thread
 
 from tidemark.pipeline.config  import PipelineConfig
 from tidemark.pipeline.graph   import Graph
@@ -495,3 +498,26 @@ def test_the_shipped_graph_draws_its_own_steps(data: Store):
     ]
     assert {step.name for step in shape if not step.reads} == {"catalog"}
     assert all(step.reads == ("catalog",) for step in shape if step.name != "catalog")
+
+
+def test_the_store_connection_closes_whichever_thread_frees_the_graph(
+    config: PipelineConfig
+):
+    """
+    Asserts the connection the driver's metadata store opened is closed once
+    the graph is collected on another thread, as a worker in a thread pool
+    collects it, where the store's own cleanup closes only that thread's
+    connection.
+    """
+    graph      = Graph.over(config, STAGES)
+    connection = graph.driver.cache.metadata_store.connection
+    cycle      = [graph]
+    cycle.append(cycle)
+    del cycle, graph
+
+    collector = Thread(target=collect)
+    collector.start()
+    collector.join()
+
+    with raises(ProgrammingError):
+        connection.execute("select 1")

@@ -1,0 +1,128 @@
+/* The series, the full chart a pen draws every series' line on and lifts it off, above a switch
+   for each series laid as a small chart of its own, which dims while its series is off. Every
+   chart takes the ground, the ink, and the quiet text the dark scheme sets, which the widget
+   names on its root. */
+.tm-series {
+  container-type : inline-size;
+  display        : grid;
+  gap            : 14px;
+}
+
+.tm-series-plate {
+  display       : block;
+  border        : var(--tm-hairline);
+  border-radius : 6px;
+  overflow      : hidden;
+}
+
+.tm-series-chart,
+.tm-series-small {
+  display : block;
+  width   : 100%;
+  height  : auto;
+}
+
+.tm-series-ground { fill: var(--tm-series-ground); }
+
+.tm-series-rules {
+  stroke       : var(--tm-grid);
+  stroke-width : 1;
+  opacity      : 0.5;
+}
+
+.tm-series-height {
+  fill              : var(--tm-series-quiet);
+  font              : 10px var(--vp-font-family-mono);
+  text-anchor       : end;
+  dominant-baseline : central;
+}
+
+.tm-series-line {
+  fill            : none;
+  stroke-width    : 2.4;
+  stroke-linecap  : round;
+  stroke-linejoin : round;
+}
+
+/* The pen's nib rides the end of the line it draws, and only while the pen moves. */
+.tm-series-nib {
+  stroke       : var(--tm-series-ink);
+  stroke-width : 1.5;
+  opacity      : 0;
+}
+
+.tm-series-moving { opacity: 1; }
+
+/* A series' switch is its small chart, headed by its place in the order and its hue's name,
+   with the switch's own track in the corner. */
+.tm-series-tiles {
+  display               : grid;
+  grid-template-columns : repeat(2, minmax(0, 1fr));
+  gap                   : 8px;
+}
+
+@container (width >= 520px) {
+  .tm-series-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.tm-series-tile {
+  display               : grid;
+  grid-template-columns : minmax(0, 1fr) auto;
+  align-items           : center;
+  gap                   : 5px 8px;
+  min-width             : 0;
+  text-align            : left;
+
+  > .tm-switch-track { grid-area: 1 / 2; }
+
+  > .tm-series-plate {
+    grid-column                : 1 / -1;
+    transition-duration        : var(--tm-time-fade);
+    transition-property        : box-shadow, opacity, filter;
+    transition-timing-function : var(--tm-glide);
+  }
+
+  &:is(:hover, :focus-visible) > .tm-series-plate { box-shadow: 0 0 0 2px var(--tm-link); }
+
+  &[aria-checked='false'] > .tm-series-plate {
+    opacity : 0.35;
+    filter  : grayscale(0.8);
+  }
+}
+
+.tm-series-name {
+  min-width     : 0;
+  overflow      : hidden;
+  color         : var(--tm-quiet);
+  text-overflow : ellipsis;
+  white-space   : nowrap;
+  transition    : color var(--tm-time-move) var(--tm-glide);
+
+  .tm-series-tile[aria-checked='true'] > & { color: var(--tm-ink); }
+}
+
+.tm-series-other {
+  fill         : none;
+  stroke       : var(--tm-grid);
+  stroke-width : 1.2;
+  opacity      : 0.6;
+}
+
+.tm-series-own {
+  fill         : none;
+  stroke-width : 2;
+}
+
+.tm-series-foot {
+  display         : flex;
+  flex-wrap       : wrap;
+  align-items     : center;
+  justify-content : space-between;
+  gap             : 6px 10px;
+}
+
+.tm-series-note {
+  color       : var(--vp-c-text-2);
+  font-size   : 0.875rem;
+  line-height : 1.55;
+}
