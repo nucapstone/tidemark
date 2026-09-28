@@ -80,6 +80,11 @@ class Targets(RootModel[list[Target]]):
                     value = lambda: Catalog.shipped().positions
                 ),
                 Document.json(
+                    name  = "studies",
+                    page  = Path("docs/.vitepress/lib/shared/studies.json"),
+                    value = lambda: Bibliography.shipped().listed
+                ),
+                Document.json(
                     name  = "subcommands",
                     page  = Path("docs/.vitepress/lib/shared/commands.json"),
                     value = lambda: commands().model_dump()

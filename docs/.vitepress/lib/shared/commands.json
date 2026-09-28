@@ -13,6 +13,7 @@
           "left": "Off",
           "name": "--verbose",
           "positional": false,
+          "readings": {},
           "required": false
         }
       ],
@@ -33,6 +34,7 @@
           "left": "Off",
           "name": "--check",
           "positional": false,
+          "readings": {},
           "required": false
         }
       ],
@@ -57,6 +59,7 @@
           "left": "Required",
           "name": "KEYS",
           "positional": true,
+          "readings": {},
           "required": true
         }
       ],
@@ -89,6 +92,7 @@
           "left": "Optional",
           "name": "STATIONS",
           "positional": true,
+          "readings": {},
           "required": false
         },
         {
@@ -100,6 +104,7 @@
           "left": "Required",
           "name": "--start",
           "positional": false,
+          "readings": {},
           "required": true
         },
         {
@@ -111,6 +116,7 @@
           "left": "Required",
           "name": "--end",
           "positional": false,
+          "readings": {},
           "required": true
         }
       ],
@@ -138,6 +144,7 @@
           "left": "Default `24`",
           "name": "--threads",
           "positional": false,
+          "readings": {},
           "required": false
         }
       ],
@@ -162,6 +169,7 @@
           "left": "Off",
           "name": "--check",
           "positional": false,
+          "readings": {},
           "required": false
         }
       ],
@@ -186,6 +194,7 @@
           "left": "Optional",
           "name": "STEPS",
           "positional": true,
+          "readings": {},
           "required": false
         },
         {
@@ -197,6 +206,7 @@
           "left": "Default `SWOT_L2_LR_SSH_D`",
           "name": "--collection-short-name",
           "positional": false,
+          "readings": {},
           "required": false
         },
         {
@@ -213,6 +223,7 @@
           "left": "Default `expert`",
           "name": "--collection-variant",
           "positional": false,
+          "readings": {},
           "required": false
         },
         {
@@ -224,6 +235,7 @@
           "left": "Default `D`",
           "name": "--collection-version",
           "positional": false,
+          "readings": {},
           "required": false
         },
         {
@@ -235,6 +247,7 @@
           "left": "Default `0`",
           "name": "--min-coast-distance-m",
           "positional": false,
+          "readings": {},
           "required": false
         },
         {
@@ -251,6 +264,12 @@
           "left": "Default `good`",
           "name": "--quality-flag",
           "positional": false,
+          "readings": {
+            "bad": "A flag of 2\u00b3\u00b9 or more, which JPL D-56407 reads as bad.",
+            "degraded": "A flag from 2\u00b3\u2070 up to 2\u00b3\u00b9 \u2212 1, which JPL D-56407 reads as degraded.",
+            "good": "A flag of 0, the band the handbook names as the one a reader would normally use.",
+            "suspect": "A flag from 1 up to 2\u00b3\u2070 \u2212 1, which JPL D-56407 reads as suspect."
+          },
           "required": false
         },
         {
@@ -262,6 +281,7 @@
           "left": "Default `5000`",
           "name": "--radius-m",
           "positional": false,
+          "readings": {},
           "required": false
         },
         {
@@ -273,6 +293,7 @@
           "left": "Default `50000`",
           "name": "--reach-m",
           "positional": false,
+          "readings": {},
           "required": false
         },
         {
@@ -287,6 +308,10 @@
           "left": "Default `navd88`",
           "name": "--reference",
           "positional": false,
+          "readings": {
+            "ellipsoid": "The gauge reading converted to a height above the WGS 84 ellipsoid, which the SWOT product reports its own heights against.",
+            "navd88": "The SWOT height converted to NAVD 88, first from the ITRF14 frame to NAD 83(2011), and then through the GEOID18 model."
+          },
           "required": false
         },
         {
@@ -298,6 +323,7 @@
           "left": "Off",
           "name": "--verbose",
           "positional": false,
+          "readings": {},
           "required": false
         }
       ],

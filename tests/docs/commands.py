@@ -17,6 +17,7 @@ from tidemark.cli             import app as command_line
 from tidemark.docs.commands   import CommandOption, Commands, Invocation, Subcommand, TaskWrapper
 from tidemark.docs.inventory  import Targets
 from tidemark.docs.repository import Tasks
+from tidemark.pipeline.config import Quality, Reference
 
 
 class Shade(StrEnum):
@@ -215,6 +216,24 @@ def test_a_task_says_what_it_runs(said: str, task: TaskWrapper):
     assert task.said == said
 
 
+def test_an_option_carries_the_meaning_each_of_its_values_states(shipped: Commands):
+    """
+    Asserts that an option reading a closed set whose members each state
+    a meaning carries every meaning under its value, while one reading a
+    closed set whose members state none, or reading a number, carries no
+    reading at all.
+    """
+    [run]      = [one for one in shipped.subcommands if one.name == "tidemark run"]
+    options    = {option.name: option for option in run.options}
+    bands      = {str(band): band.meaning for band in Quality}
+    references = {str(one): one.meaning for one in Reference}
+
+    assert options["--quality-flag"].readings == bands
+    assert options["--reference"].readings == references
+    assert options["--collection-variant"].readings == {}
+    assert options["--radius-m"].readings == {}
+
+
 def test_an_option_reads_its_help_on_one_line(commands: Commands):
     """
     Asserts an option's help written across several lines of its docstring
@@ -238,29 +257,6 @@ def test_an_option_with_no_help_of_its_own_takes_its_groups(
     """
     assert options["--start"].help == "The days to cover."
     assert options["--start"].cells[3] == "*The days to cover*"
-
-
-def test_each_section_sets_out_what_the_page_promises(shipped: Commands):
-    """
-    Asserts each section opens on its subcommand's heading, carries the
-    paragraphs its help sets beneath the summary, sets the line `--help`
-    opens on above the sentence naming the task that runs it, carries a
-    table of options wherever the subcommand takes one and says it takes
-    none otherwise, and closes on the worked examples its docstring carries.
-    """
-    header = "| **Option** | **Accepts** | **Left Out** | **Meaning** |"
-
-    for section, subcommand in zip(
-        shipped.sections.split("### ")[1:],
-        shipped.subcommands,
-        strict = True
-    ):
-        assert section.startswith(f"`{subcommand.name}`")
-        assert f"```console\n{subcommand.usage}\n```\n\n{subcommand.ran}" in section
-        assert (header in section) == bool(subcommand.options)
-        assert ("It takes no options." in section) != bool(subcommand.options)
-        assert subcommand.description in section
-        assert section.rstrip().endswith(subcommand.examples)
 
 
 @mark.parametrize(
@@ -295,6 +291,29 @@ def test_a_docstring_paragraph_joins_onto_one_line(text: str, unwrapped: str):
     assert Subcommand.unwrapped(text) == unwrapped
 
 
+def test_each_section_sets_out_what_the_page_promises(shipped: Commands):
+    """
+    Asserts each section opens on its subcommand's heading, carries the
+    paragraphs its help sets beneath the summary, sets the line `--help`
+    opens on above the sentence naming the task that runs it, carries a
+    table of options wherever the subcommand takes one and says it takes
+    none otherwise, and closes on the worked examples its docstring carries.
+    """
+    header = "| **Option** | **Accepts** | **Left Out** | **Meaning** |"
+
+    for section, subcommand in zip(
+        shipped.sections.split("### ")[1:],
+        shipped.subcommands,
+        strict = True
+    ):
+        assert section.startswith(f"`{subcommand.name}`")
+        assert f"```console\n{subcommand.usage}\n```\n\n{subcommand.ran}" in section
+        assert (header in section) == bool(subcommand.options)
+        assert ("It takes no options." in section) != bool(subcommand.options)
+        assert subcommand.description in section
+        assert section.rstrip().endswith(subcommand.examples)
+
+
 def test_every_subcommand_the_app_carries_works_an_example():
     """
     Asserts every subcommand of the `tidemark` command closes its docstring
@@ -305,6 +324,17 @@ def test_every_subcommand_the_app_carries_works_an_example():
 
     assert read.subcommands
     assert [one.name for one in read.subcommands if "```bash" not in one.examples] == []
+
+
+@fixture
+def shipped(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Commands:
+    """
+    Reads the `tidemark` command beside the command line of each task the
+    checkout declares, from the repository root, as `docs:render` reads it.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+    tasks = Tasks(page=Path("docs/pages/reference/tasks.md"))
+    return Commands.read(command_line, tasks.invocations(command_line))
 
 
 def test_the_commands_page_heads_every_subcommand_and_states_it_once(shipped: Commands):
@@ -323,17 +353,6 @@ def test_the_commands_page_heads_every_subcommand_and_states_it_once(shipped: Co
     assert [one.name for one in shipped.subcommands if page.count(
         one.summary
     ) != 1] == []
-
-
-@fixture
-def shipped(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Commands:
-    """
-    Reads the `tidemark` command beside the command line of each task the
-    checkout declares, from the repository root, as `docs:render` reads it.
-    """
-    monkeypatch.chdir(pytestconfig.rootpath)
-    tasks = Tasks(page=Path("docs/pages/reference/tasks.md"))
-    return Commands.read(command_line, tasks.invocations(command_line))
 
 
 def test_the_commands_read_the_same_while_a_subcommand_runs():

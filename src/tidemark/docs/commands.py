@@ -7,6 +7,7 @@ panel reads:
 - `Commands`, every subcommand the command carries
 - `Subcommand`, one subcommand beside the task wrapping it
 - `CommandOption`, one option a subcommand takes
+- `Meant`, a value of a closed set that states what it means
 - `TaskWrapper`, the `mise` task wrapping a subcommand
 - `Invocation`, the command line a task's file runs a subcommand with
 """
@@ -17,11 +18,27 @@ from cyclopts.docs.base import iterate_commands
 from cyclopts.help      import create_parameter_help_panel, format_usage
 from cyclopts.help.help import docstring_parse
 from datetime           import date
+from enum               import EnumType
 from pydantic           import BaseModel, Field, computed_field
 from re                 import DOTALL, split, sub
-from typing             import Self
+from typing             import Protocol, Self, runtime_checkable
 
 from tidemark.docs.targets import Table
+
+
+@runtime_checkable
+class Meant(Protocol):
+    """
+    A member of a closed set of values that states what it means, as each
+    member of `Quality` and `Reference` does.
+    """
+
+    @property
+    def meaning(self) -> str:
+        """
+        States what the value means, as one sentence.
+        """
+        ...
 
 
 class CommandOption(
@@ -70,6 +87,12 @@ class CommandOption(
     positional: bool
     """
     Whether the option is read by its position rather than by its name.
+    """
+
+    readings: dict[str, str]
+    """
+    What each value in `choices` means, where the type the option reads
+    states a meaning for each of its members, and nothing otherwise.
     """
 
     required: bool
@@ -137,6 +160,8 @@ class CommandOption(
         )
         if argument.field_info.kind is argument.field_info.VAR_POSITIONAL:
             accepts += ", any number of times"
+        members = argument.hint if isinstance(argument.hint, EnumType) else ()
+        meant   = [member for member in members if isinstance(member, Meant)]
 
         return cls(
             accepts    = accepts,
@@ -146,6 +171,7 @@ class CommandOption(
             help       = " ".join((argument.parameter.help or group.help).split()),
             name       = entry.names[0],
             positional = argument.field_info.is_positional,
+            readings   = {str(member): member.meaning for member in meant},
             required   = entry.required
         )
 

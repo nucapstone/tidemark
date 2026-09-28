@@ -2,6 +2,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 44.1075,
     "longitude": -69.1079,
     "name": "Apprenticeshop, Rockland, ME",
@@ -14,6 +15,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 43.8516,
     "longitude": -69.7717,
     "name": "Back River Bridge, Arrowsic, ME",
@@ -26,6 +28,7 @@
   {
     "anchor": true,
     "datum": null,
+    "erddap": false,
     "latitude": 44.392193,
     "longitude": -68.20428,
     "name": "Bar Harbor",
@@ -38,6 +41,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 44.0072,
     "longitude": -69.8954,
     "name": "Bowdoinham, ME",
@@ -50,6 +54,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 43.1888,
     "longitude": -70.6053,
     "name": "Cape Neddick River at Shore Road, York, ME",
@@ -62,6 +67,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 43.7163,
     "longitude": -70.1265,
     "name": "Chebeague Island, ME",
@@ -74,6 +80,7 @@
   {
     "anchor": true,
     "datum": null,
+    "erddap": false,
     "latitude": 44.6567,
     "longitude": -67.21,
     "name": "Cutler Farris Wharf",
@@ -86,6 +93,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 43.8651,
     "longitude": -69.5837,
     "name": "Damariscotta River, East Boothbay, ME",
@@ -98,6 +106,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 43.8423,
     "longitude": -69.64,
     "name": "Department of Marine Resources, Boothbay Harbor, ME",
@@ -110,6 +119,7 @@
   {
     "anchor": true,
     "datum": null,
+    "erddap": false,
     "latitude": 44.90461,
     "longitude": -66.98289,
     "name": "Eastport",
@@ -122,6 +132,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 43.6614,
     "longitude": -70.31,
     "name": "Fore River, Portland, ME",
@@ -134,6 +145,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 43.755,
     "longitude": -69.7849,
     "name": "Fort Popham, Phippsburg, ME",
@@ -146,6 +158,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 43.6509,
     "longitude": -70.2548,
     "name": "GMRI Pier, Portland, ME",
@@ -158,6 +171,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 44.5131,
     "longitude": -67.8558,
     "name": "Jordan's Pier, Milbridge, ME",
@@ -170,6 +184,7 @@
   {
     "anchor": true,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 44.31861,
     "longitude": -69.77167,
     "name": "Kennebec River at Calumet Bridge at Augusta, ME",
@@ -182,6 +197,7 @@
   {
     "anchor": true,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 44.23028,
     "longitude": -69.76945,
     "name": "Kennebec River at Gardiner, ME",
@@ -194,6 +210,7 @@
   {
     "anchor": true,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 44.2868,
     "longitude": -69.78819,
     "name": "Kennebec River at Hallowell, ME",
@@ -206,6 +223,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 43.3496,
     "longitude": -70.4733,
     "name": "Kennebunkport, ME",
@@ -218,6 +236,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 44.7195,
     "longitude": -67.4496,
     "name": "Machias, ME",
@@ -230,6 +249,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 44.7195,
     "longitude": -67.4496,
     "name": "Machias, ME",
@@ -242,6 +262,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 43.8943,
     "longitude": -69.8148,
     "name": "Maine Maritime Museum, Bath, Maine",
@@ -254,6 +275,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 43.9286,
     "longitude": -69.2603,
     "name": "Port Clyde, St. George, ME",
@@ -266,6 +288,7 @@
   {
     "anchor": true,
     "datum": null,
+    "erddap": false,
     "latitude": 43.658054,
     "longitude": -70.24416,
     "name": "Portland",
@@ -278,6 +301,7 @@
   {
     "anchor": true,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 43.46163,
     "longitude": -70.3817,
     "name": "Saco River at Camp Ellis near Saco, ME",
@@ -290,6 +314,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 43.5451,
     "longitude": -70.3339,
     "name": "Scarborough River, ME",
@@ -302,6 +327,7 @@
   {
     "anchor": true,
     "datum": null,
+    "erddap": false,
     "latitude": 43.079723,
     "longitude": -70.74111,
     "name": "Seavey Island",
@@ -314,6 +340,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 44.154,
     "longitude": -68.6629,
     "name": "Stonington Harbor, ME",
@@ -326,6 +353,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 44.531,
     "longitude": -67.595,
     "name": "Town Pier, Jonesport, ME",
@@ -338,6 +366,7 @@
   {
     "anchor": false,
     "datum": "NAVD88",
+    "erddap": true,
     "latitude": 44.5696,
     "longitude": -68.7882,
     "name": "Verona Bridge, Bucksport, ME",
@@ -350,6 +379,7 @@
   {
     "anchor": true,
     "datum": null,
+    "erddap": false,
     "latitude": 43.32,
     "longitude": -70.5633,
     "name": "Wells",

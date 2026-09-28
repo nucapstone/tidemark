@@ -13,14 +13,6 @@ const FACTS       = ['operator', 'vendor', 'sensor', 'datum', 'retired'] as cons
 export const OPEN = 'data-open'
 const SITES       = gauges.sites()
 const SITE_OF     = new Map(SITES.flatMap(site => site.map(one => [one.station, site] as const)))
-/**
- * How the catalog spells each word it spells with capitals of its own, which is
- * what lets a value the ERDDAP publishes in lower case take the form the
- * catalog already uses for it rather than one written down by hand.
- */
-const SPELLED: ReadonlyMap<string, string> = new Map(
-  gauges.STATIONS.map(station => [station.operator.toLowerCase(), station.operator])
-)
 
 const degrees = (station: gauges.Station): string =>
   `${Math.abs(station.latitude).toFixed(4)}° N, ${Math.abs(station.longitude).toFixed(4)}° W`
@@ -43,7 +35,7 @@ const key = (): VNode => h('div', { class: 'tm-chart-key' }, gauges.KEY.map(mark
 ])))
 
 const listed = (values: readonly (string | null)[]): string | null =>
-  [...new Set(values.filter(one => one !== null).map(written))].join(', ') || null
+  [...new Set(values.filter(one => one !== null).map(gauges.spelled))].join(', ') || null
 
 /**
  * What the chart says under itself before a reader points at a gauge, which
@@ -73,9 +65,6 @@ const stationCard = (site: Site, card: Card<Site>): VNode => {
     h('p', { class: 'tm-station-says' }, gauges.STANDING[gauges.standingOf(place)])
   ])
 }
-
-const written = (value: string): string =>
-  SPELLED.get(value.toLowerCase()) ?? (value === value.toLowerCase() ? capitalize(value) : value)
 
 /**
  * Every gauge the catalog carries, each at its own position, with a card of

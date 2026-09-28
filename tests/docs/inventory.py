@@ -83,9 +83,9 @@ def test_the_palette_file_carries_every_color_the_record_declares():
 def test_the_targets_carry_the_files_the_site_reads():
     """
     Asserts that the task writes the records' fields, the graph, the
-    palette, the station positions, and the subcommands to the paths the
-    site imports them from, so a mistyped path fails the suite rather than
-    the site build.
+    palette, the station positions, the studies, and the subcommands to the
+    paths the site imports them from, so a mistyped path fails the suite
+    rather than the site build.
     """
     pages = {target.name: target.page for target in Targets.shipped()}
 
@@ -93,4 +93,5 @@ def test_the_targets_carry_the_files_the_site_reads():
     assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
     assert pages["palette"] == Path("docs/.vitepress/lib/shared/palette.json")
     assert pages["positions"] == Path("docs/.vitepress/lib/shared/stations.json")
+    assert pages["studies"] == Path("docs/.vitepress/lib/shared/studies.json")
     assert pages["subcommands"] == Path("docs/.vitepress/lib/shared/commands.json")

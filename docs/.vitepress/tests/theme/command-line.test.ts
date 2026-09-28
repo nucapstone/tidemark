@@ -1,139 +1,266 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect }       from 'vitest'
+import { type DOMWrapper, type VueWrapper, flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, vi }                   from 'vitest'
+import { nextTick }                               from 'vue'
 
 import * as commands   from '../../lib/shared/commands.ts'
+import { swatch }      from '../../lib/shared/palette.ts'
+import { ANYTIME }     from '../../lib/shared/sentences.ts'
 import { CommandLine } from '../../theme/components/command-line.ts'
-import { test }        from '../common/mounting.ts'
+import { after, test } from '../common/mounting.ts'
+
+const { sets: pinned } = commands.SUBCOMMANDS.find(subcommand =>
+  subcommand.name === 'tidemark fetch gauges')!.task!
 
 /**
- * The panel on an empty page, with the subcommand named `name` picked.
+ * The panel on an empty page, switched to the stage named `name` where one is
+ * named.
  */
-async function picked(name: string): Promise<VueWrapper> {
-  const panel = mount(CommandLine, { attachTo: document.body })
-  const pick  = panel.findAll('.tm-command-pick').find(button => `tidemark ${button.text()}` === name)!
-  await pick.trigger('click')
-  return panel
+async function panel(name?: string): Promise<VueWrapper> {
+  const shown = mount(CommandLine, { attachTo: document.body })
+  if (name) await stage(shown, name).trigger('click')
+  return shown
 }
 
-const lines = (panel: VueWrapper): string[] => panel.findAll('pre').map(block => block.text())
+const blank = (shown: VueWrapper, option: string): DOMWrapper<HTMLElement> =>
+  shown.find(`.tm-command-says:not(.tm-command-sizer) [data-option="${option}"]`)
 
-const named = (name: string): commands.Subcommand =>
-  commands.SUBCOMMANDS.find(subcommand => subcommand.name === name)!
+const folder = (shown: VueWrapper): DOMWrapper<HTMLElement> => shown.find('.tm-command-folder')
+
+const row = (shown: VueWrapper, value: string): DOMWrapper<HTMLElement> =>
+  shown.find(`.tm-picker-row[data-value="${value}"]`)
+
+const stage = (shown: VueWrapper, name: string): DOMWrapper<HTMLElement> =>
+  shown.findAll<HTMLElement>('.tm-command-tab').find(tab => tab.text() === name)!
+
+const turn = (shown: VueWrapper): DOMWrapper<HTMLElement> =>
+  shown.find('.tm-command-says:not(.tm-command-sizer) .tm-command-turn')
 
 /**
- * The options the task running `tidemark fetch gauges` sets, beside the value
- * its command line gives each.
+ * The line as the copy button copies it, leaving out every word only shown
+ * while a reader points at or opens something.
  */
-const { sets: pinned } = named('tidemark fetch gauges').task!
+function typed(shown: VueWrapper): string {
+  const line = shown.find('pre code').element.cloneNode(true) as HTMLElement
+  for (const shownOnly of line.querySelectorAll('.vp-copy-ignore')) shownOnly.remove()
+  return line.textContent!
+}
 
-describe('the picks', () => {
-  test('offer one button per subcommand, naming it without the command, the first one pressed', () => {
-    const picks = mount(CommandLine).findAll('.tm-command-pick')
-    expect(picks.map(pick => pick.text())).toStrictEqual(
-      commands.SUBCOMMANDS.map(subcommand => subcommand.name.replace('tidemark ', ''))
-    )
-    expect(picks.map(pick => pick.attributes('aria-pressed'))).toStrictEqual(
-      commands.SUBCOMMANDS.map((_, index) => String(index === 0))
-    )
+describe('the route', () => {
+  test('opens on the first stage, pressed, and paints the panel in its hue', async () => {
+    const shown = await panel()
+    expect(shown.findAll('[aria-pressed="true"]').map(tab => tab.text())).toStrictEqual(['login'])
+    expect((shown.element as HTMLElement).style.getPropertyValue('--tm-command-hue'))
+      .toBe(swatch('seacaller'))
   })
 
-  test('start a newly picked subcommand from its own task, and press its pick alone', async () => {
-    const panel = await picked('tidemark catalog')
-    await panel.find('input[aria-label="--check"]').setValue(true)
-    await panel.findAll('.tm-command-pick').find(pick => pick.text() === 'login')!.trigger('click')
-    expect(lines(panel)).toStrictEqual([`${commands.RUNNER} tidemark login`, 'mise run data:login'])
-    expect((panel.find('input[aria-label="--check"]').element as HTMLInputElement).checked).toBe(false)
-    expect(panel.findAll('[aria-pressed="true"]').map(pick => pick.text())).toStrictEqual(['login'])
+  test('starts a stage a reader picks where its task runs it', async () => {
+    expect(typed(await panel('fetch gauges')))
+      .toBe(`${commands.RUNNER} tidemark fetch gauges --start ${pinned['--start']} --end ${pinned['--end']}`)
   })
 
-  test('set the picked subcommand’s summary above its lines', async () => {
-    const panel = await picked('tidemark catalog')
-    expect(panel.find('.tm-command-says').text()).toBe(named('tidemark catalog').summary)
-  })
-})
-
-describe('the lines', () => {
-  test('set each line as the site sets a code block, so VitePress’s own button copies it', async () => {
-    const block = (await picked('tidemark catalog')).find('div.language-bash')
-    expect(block.findAll(':scope > *').map(child => child.element.tagName)).toStrictEqual([
-      'BUTTON', 'SPAN', 'PRE'
-    ])
-    expect(block.find('button').classes()).toContain('copy')
-    expect(block.find('button').attributes()).toMatchObject({ 'data-copied': 'Copied', 'title': 'Copy code' })
-  })
-
-  test('start a subcommand a task runs on that task’s own line', async () => {
-    expect(lines(await picked('tidemark fetch gauges'))).toStrictEqual([
-      `${commands.RUNNER} tidemark fetch gauges --start ${pinned['--start']} --end ${pinned['--end']}`,
-      'mise run data:gauges'
-    ])
-  })
-
-  test('carry a flag the reader turns on into both lines, where the task passes it on', async () => {
-    const panel = await picked('tidemark catalog')
-    await panel.find('input[aria-label="--check"]').setValue(true)
-    expect(lines(panel)).toStrictEqual([
-      `${commands.RUNNER} tidemark catalog --check`,
-      'mise run data:catalog -- --check'
-    ])
-  })
-
-  test('hand the task the gauges a reader names after `--`', async () => {
-    const panel = await picked('tidemark fetch gauges')
-    await panel.find('input[aria-label="STATIONS"]').setValue('Hohonu_tide_Bath_ME')
-    expect(lines(panel)[1]).toBe('mise run data:gauges -- Hohonu_tide_Bath_ME')
+  test('lists the errands in a menu, previewing each one pointed at, and names the one picked '
+     + 'on its tab', async () => {
+    const shown = await panel()
+    await shown.find('.tm-command-errands').trigger('click')
+    expect(shown.findAll('.tm-picker-name').map(name => name.text()))
+      .toStrictEqual(ANYTIME.map(errand => errand.name))
+    await row(shown, 'tidemark cite').trigger('pointerenter')
+    expect(shown.find('.tm-command-peek').text()).toBe('tidemark cite')
+    await row(shown, 'tidemark cite').trigger('click')
+    await nextTick()
+    expect(shown.find('.tm-command-errands').text()).toBe('cite')
+    expect(document.activeElement).toBe(shown.find('.tm-command-errands').element)
+    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark cite`)
   })
 })
 
-describe('the note in place of a task line', () => {
+describe('the sentence', () => {
+  test('sets every subcommand’s sentence unseen beneath the live one, so the panel keeps '
+     + 'one height', async () => {
+    const sizers = (await panel()).findAll('.tm-command-sizer')
+    expect(sizers.map(sizer => sizer.attributes('aria-hidden')))
+      .toStrictEqual(commands.SUBCOMMANDS.map(() => 'true'))
+    expect(sizers.flatMap(sizer => sizer.findAll('button'))).toHaveLength(0)
+  })
+
+  test('reads each blank’s value as a reader knows it', async () => {
+    const shown = await panel('fetch gauges')
+    expect(shown.findAll('.tm-command-says:not(.tm-command-sizer) .tm-command-blank').map(one => one.text()))
+      .toStrictEqual(['every gauge the ERDDAP serves', 'Jan 19, 2023', 'Aug 31, 2026'])
+  })
+
+  test('turns a flag’s words and the line together', async () => {
+    const shown = await panel()
+    await turn(shown).trigger('click')
+    expect(shown.find('.tm-command-says:not(.tm-command-sizer)').text())
+      .toBe('Check the login for NASA Earthdata, writing nothing.')
+    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark login --check`)
+  })
+})
+
+describe('a folder', () => {
+  test('opens under its blank with the option faint in the line and a ribbon to it, and closes '
+     + 'on a second press', async () => {
+    const shown = await panel('run')
+    await blank(shown, '--reference').trigger('click')
+    expect(folder(shown).attributes('hidden')).toBeUndefined()
+    expect(blank(shown, '--reference').attributes('aria-expanded')).toBe('true')
+    expect(shown.findAll('.tm-command-ghost').map(word => word.text()))
+      .toStrictEqual(['--reference', 'navd88'])
+    expect(shown.find('.tm-command-ribbon path').attributes('d')).toMatch(/^M/u)
+    await blank(shown, '--reference').trigger('click')
+    expect(folder(shown).attributes('hidden')).toBeDefined()
+    expect(shown.find('.tm-command-ribbon').exists()).toBe(false)
+  })
+
+  test('previews the value a reader points at, dashed and left out of what the button copies', async () => {
+    const shown = await panel('run')
+    await blank(shown, '--reference').trigger('click')
+    await row(shown, 'ellipsoid').trigger('pointerenter')
+    expect(shown.findAll('.tm-command-peek').map(word => word.text()))
+      .toStrictEqual(['--reference', 'ellipsoid'])
+    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark run`)
+    await shown.find('.tm-picker-rows').trigger('pointerleave')
+  })
+
+})
+
+describe('picking in a folder', () => {
+  test('sets the value a reader picks, then closes and returns them to the blank', async () => {
+    const shown = await panel('run')
+    await blank(shown, '--quality-flag').trigger('click')
+    await row(shown, 'suspect').trigger('click')
+    await nextTick()
+    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark run --quality-flag suspect`)
+    expect(folder(shown).attributes('hidden')).toBeDefined()
+    expect(document.activeElement).toBe(blank(shown, '--quality-flag').element)
+  })
+
+})
+
+describe('closing a folder', () => {
   test.for([
-    { name: 'tidemark fetch gauges', option: '--start', to: '2024-01-01' },
-    { name: 'tidemark login',        option: '--check', to: true         }
-  ])('name no task line once the reader sets $option, and say why', async ({ name, option, to }) => {
-    const panel = await picked(name)
-    await panel.find(`input[aria-label="${option}"]`).setValue(to)
-    expect(lines(panel)).toHaveLength(1)
-    expect(panel.find('.tm-command-untasked').text()).toBe(named(name).ran.replaceAll('`', ''))
+    { leave: 'Escape', left: (shown: VueWrapper) => shown.trigger('keydown', { key: 'Escape' }) },
+    {
+      leave : 'focus moving out',
+      left  : (shown: VueWrapper) => shown.trigger('focusout', { relatedTarget: document.body })
+    },
+    { leave: 'a press outside', left: async () => {
+      await after(1)
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    } }
+  ])('closes on $leave', async ({ left }) => {
+    const shown = await panel('run')
+    await blank(shown, '--quality-flag').trigger('click')
+    await left(shown)
+    await nextTick()
+    expect(folder(shown).attributes('hidden')).toBeDefined()
   })
 
-  test('say so where no task runs the subcommand', async () => {
-    const panel = await picked('tidemark run')
-    expect(lines(panel)).toStrictEqual([`${commands.RUNNER} tidemark run`])
-    expect(panel.find('.tm-command-untasked').text()).toBe('No mise task runs it.')
+  test('stays open on Escape where none is open, and on focus moving within the panel', async () => {
+    const shown = await panel('run')
+    await shown.trigger('keydown', { key: 'Escape' })
+    await blank(shown, '--quality-flag').trigger('click')
+    await shown.trigger('focusout', { relatedTarget: blank(shown, '--reference').element })
+    await shown.trigger('focusout', { relatedTarget: null })
+    expect(folder(shown).attributes('hidden')).toBeUndefined()
+  })
+
+})
+
+describe('the lists', () => {
+  test('names and drops words in a list, previewing each one pointed at, and stays open', async () => {
+    const shown = await panel('fetch gauges')
+    await blank(shown, 'STATIONS').trigger('click')
+    await row(shown, 'Hohonu_tide_Port_Clyde_ME').trigger('pointerenter')
+    expect(shown.find('.tm-command-peek').text()).toBe('Hohonu_tide_Port_Clyde_ME')
+    await row(shown, 'Hohonu_tide_Port_Clyde_ME').trigger('click')
+    expect(typed(shown)).toMatch(/ Hohonu_tide_Port_Clyde_ME$/u)
+    expect(blank(shown, 'STATIONS').text()).toBe('Port Clyde')
+    await row(shown, 'Hohonu_tide_ME_JON').trigger('click')
+    expect(blank(shown, 'STATIONS').text()).toBe('2 gauges')
+    await row(shown, 'Hohonu_tide_Port_Clyde_ME').trigger('click')
+    expect(typed(shown)).toMatch(/ Hohonu_tide_ME_JON$/u)
+    expect(folder(shown).attributes('hidden')).toBeUndefined()
   })
 })
 
-describe('the controls', () => {
-  test('carry a value picked from a closed set into the line', async () => {
-    const panel = await picked('tidemark run')
-    await panel.find('select[aria-label="--quality-flag"]').setValue('suspect')
-    expect(lines(panel)[0]).toBe(`${commands.RUNNER} tidemark run --quality-flag suspect`)
+describe('the numbers and the days', () => {
+  test('takes a number typed into its blank, offering the presets beneath while the blank keeps '
+     + 'the keyboard', async () => {
+    const shown = await panel('run')
+    const field = blank(shown, '--radius-m')
+    field.element.focus()
+    await nextTick()
+    expect(shown.findAll('.tm-picker-name').map(name => name.text())).toContain('20 km')
+    expect(document.activeElement).toBe(field.element)
+    expect((field.element as HTMLInputElement).value).toBe('5000')
+    await field.setValue('3a000')
+    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark run --radius-m 3000`)
+    await field.trigger('blur')
+    expect((field.element as HTMLInputElement).value).toBe('3,000')
   })
 
-  test('show what the line holds', async () => {
-    const gauges = await picked('tidemark fetch gauges')
-    expect((gauges.find('input[aria-label="--start"]').element as HTMLInputElement).value)
-      .toBe(pinned['--start'])
-    const run = await picked('tidemark run')
-    expect((run.find('select[aria-label="--quality-flag"]').element as HTMLSelectElement).value).toBe('good')
+  test('moves the keyboard from a number’s blank into its presets on the down arrow alone', async () => {
+    const shown = await panel('run')
+    const field = blank(shown, '--radius-m')
+    field.element.focus()
+    await nextTick()
+    await field.trigger('keydown', { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(field.element)
+    await field.trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(row(shown, '5000').element)
+  })
+
+  test('picks a day from the calendar', async () => {
+    const shown = await panel('fetch gauges')
+    await blank(shown, '--end').trigger('click')
+    await shown.find('[data-day="2026-08-10"]').trigger('pointerenter')
+    expect(shown.findAll('.tm-command-peek').map(word => word.text())).toStrictEqual(['2026-08-10'])
+    await shown.find('[data-day="2026-08-10"]').trigger('click')
+    expect(blank(shown, '--end').text()).toBe('Aug 10, 2026')
   })
 })
 
-describe('the options', () => {
-  test.for([
-    { name: 'tidemark fetch gauges', takes: 'A date, as YYYY-MM-DD · Required'     },
-    { name: 'tidemark fetch gauges', takes: 'Text, any number of times · Optional' },
-    { name: 'tidemark run',          takes: 'A whole number · Default 5000'        },
-    { name: 'tidemark run',          takes: 'No value · Off'                       }
-  ])('state what each option accepts and comes to when left out, as $takes', async ({ name, takes }) => {
-    const taken = (await picked(name)).findAll('.tm-command-takes').map(row => row.text())
-    expect(taken).toContain(takes)
+describe('the block', () => {
+  test('is set as the site sets a code block, so VitePress’s own button copies the line', async () => {
+    const block = (await panel()).find('div.language-bash')
+    expect(block.findAll(':scope > *').map(child => child.element.tagName))
+      .toStrictEqual(['BUTTON', 'SPAN', 'PRE', 'DIV'])
+    expect(block.find('button').attributes()).toMatchObject({ 'class': 'copy', 'data-copied': 'Copied' })
   })
 
-  test('say so where a subcommand takes none', async () => {
-    const panel = await picked('tidemark clean')
-    expect(panel.find('.tm-command-options').exists()).toBe(false)
-    expect(panel.text()).toContain('It takes no options.')
+  test('offers the task’s own line to copy where it runs exactly what the reader set', async () => {
+    const written = vi.spyOn(navigator.clipboard, 'write').mockResolvedValue()
+    const shown   = await panel('fetch gauges')
+    expect(shown.find('.tm-command-task-line').text()).toBe('mise run data:gauges')
+    await shown.find('.tm-command-copy').trigger('click')
+    await flushPromises()
+    expect(written).toHaveBeenCalledOnce()
+    expect(shown.find('.tm-command-copy').text()).toBe('copied')
+  })
+
+  test('says which of its own settings the reader moved, and sets them back', async () => {
+    const shown = await panel('fetch gauges')
+    await blank(shown, '--start').trigger('click')
+    await shown.find('[data-day="2023-01-20"]').trigger('click')
+    expect(shown.find('.tm-command-task-note').text())
+      .toBe(`mise run data:gauges sets --start ${pinned['--start']}`)
+    await shown.find('.tm-command-use').trigger('click')
+    expect(shown.find('.tm-command-task-line').text()).toBe('mise run data:gauges')
+  })
+
+  test('says what a task handing nothing on cannot run, and drops it', async () => {
+    const shown = await panel()
+    await turn(shown).trigger('click')
+    expect(shown.find('.tm-command-task-note').text()).toBe('mise run data:login runs it without --check')
+    await shown.find('.tm-command-use').trigger('click')
+    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark login`)
+  })
+
+  test('keeps the task row’s room, empty, where no task runs the subcommand', async () => {
+    expect((await panel('run')).find('.tm-command-untasked').text()).toBe('')
   })
 })

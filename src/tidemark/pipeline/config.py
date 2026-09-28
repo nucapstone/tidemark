@@ -43,6 +43,31 @@ class Quality(StrEnum):
     GOOD     = auto()
     SUSPECT  = auto()
 
+    @property
+    def meaning(self) -> str:
+        """
+        States which values of the quality flag fall in the band, as
+        `banded` reads them.
+        """
+        match self:
+            case Quality.BAD:
+                return "A flag of 2³¹ or more, which JPL D-56407 reads as bad."
+            case Quality.DEGRADED:
+                return (
+                    "A flag from 2³⁰ up to 2³¹ − 1, which JPL D-56407 reads as "
+                    "degraded."
+                )
+            case Quality.GOOD:
+                return (
+                    "A flag of 0, the band the handbook names as the one a reader "
+                    "would normally use."
+                )
+            case Quality.SUSPECT:
+                return (
+                    "A flag from 1 up to 2³⁰ − 1, which JPL D-56407 reads as "
+                    "suspect."
+                )
+
     @classmethod
     def banded(cls, flag: str) -> Expr:
         """
@@ -148,13 +173,7 @@ class Span(NamedTuple("Span", [("start", date), ("end", date)])):
 class Reference(StrEnum):
     """
     Names the height reference a SWOT height and a gauge reading are both
-    converted to before they are compared.
-
-    - `ELLIPSOID` converts the gauge reading to a height above the WGS 84
-      ellipsoid, which is the ellipsoid the SWOT product reports its own
-      heights against
-    - `NAVD88` converts the SWOT height to NAVD 88, first from the ITRF14
-      frame to NAD 83(2011), and then through the GEOID18 model
+    converted to before they are compared, which `meaning` states for each.
 
     JPL's `SWOT Reference Frame, Geodetic Coordinates, Reference Surfaces,
     and Tides` states that SWOT products through Version D adopt ITRF14 as
@@ -167,6 +186,25 @@ class Reference(StrEnum):
 
     ELLIPSOID = auto()
     NAVD88    = auto()
+
+    @property
+    def meaning(self) -> str:
+        """
+        States which reading the reference converts and what it converts
+        that reading to.
+        """
+        match self:
+            case Reference.ELLIPSOID:
+                return (
+                    "The gauge reading converted to a height above the WGS 84 "
+                    "ellipsoid, which the SWOT product reports its own heights "
+                    "against."
+                )
+            case Reference.NAVD88:
+                return (
+                    "The SWOT height converted to NAVD 88, first from the ITRF14 "
+                    "frame to NAD 83(2011), and then through the GEOID18 model."
+                )
 
 
 class Variant(StrEnum):

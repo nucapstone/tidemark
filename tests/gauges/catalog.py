@@ -368,6 +368,18 @@ def test_drift_names_the_committed_side_first():
     ]
 
 
+def test_the_positions_flag_each_gauge_the_erddap_publishes():
+    """
+    Asserts that `positions` flags exactly the gauges `erddap` narrows the
+    shipped table to, which are the ones `tidemark fetch gauges` reads.
+    """
+    catalog = Catalog.shipped()
+
+    assert {gauge["station"] for gauge in catalog.positions if gauge["erddap"]} == set(
+        catalog.erddap[KEY]
+    )
+
+
 def test_the_positions_read_an_empty_or_blank_text_cell_as_null():
     """
     Asserts that a datum left empty and a removal date holding only spaces
@@ -421,6 +433,16 @@ def test_the_shipped_table_names_the_gauges_the_erddap_publishes_a_series_for():
     assert {"USGS_tide_Augusta_ME", "USGS_tide_Saco_ME"} < served
 
 
+@mark.network
+def test_the_shipped_table_still_matches_the_services():
+    """
+    Asserts that the committed table still matches what the NERACOOS ERDDAP,
+    the CO-OPS metadata API, and the Hohonu dashboard report today, which is
+    what `tidemark catalog --check` runs by hand before a release.
+    """
+    assert Catalog.shipped().drift(Catalog.assembled()) == []
+
+
 def test_the_shipped_table_separates_the_anchors_from_the_targets():
     """
     Asserts that the shipped table carries both anchors and targets, so the
@@ -430,16 +452,6 @@ def test_the_shipped_table_separates_the_anchors_from_the_targets():
 
     assert not catalog.low_cost.is_empty()
     assert not catalog.reference.is_empty()
-
-
-@mark.network
-def test_the_shipped_table_still_matches_the_services():
-    """
-    Asserts that the committed table still matches what the NERACOOS ERDDAP,
-    the CO-OPS metadata API, and the Hohonu dashboard report today, which is
-    what `tidemark catalog --check` runs by hand before a release.
-    """
-    assert Catalog.shipped().drift(Catalog.assembled()) == []
 
 
 def test_unsurveyed_filters_the_gauges_that_carry_an_elevation():
