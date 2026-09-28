@@ -108,13 +108,15 @@ def test_a_dataset_measures_how_far_another_position_sits_from_its_own():
         ),
         (
             lambda: CoopsStation.model_validate(
-                {"stations": [{
-                    "id"      : "8418150",
-                    "lat"     : 43.658054,
-                    "lng"     : -70.24416,
-                    "name"    : "Portland",
-                    "details" : {"removed": ""}
-                }]}
+                {
+                    "stations": [{
+                        "id"      : "8418150",
+                        "lat"     : 43.658054,
+                        "lng"     : -70.24416,
+                        "name"    : "Portland",
+                        "details" : {"removed": ""}
+                    }]
+                }
             ),
             (-70.24416, 43.658054)
         )

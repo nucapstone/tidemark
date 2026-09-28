@@ -14,7 +14,10 @@ from pytest       import mark, param
 
 @mark.parametrize(
     "check",
-    [param(check, id=name) for name, check in Command.checks().items() if "uv run" in check.run]
+    [param(
+        check,
+        id = name
+    ) for name, check in Command.checks().items() if "uv run" in check.run]
 )
 def test_a_check_running_uv_fails_a_clone_without_a_venv(
     check    : Command,

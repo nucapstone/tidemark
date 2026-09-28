@@ -57,9 +57,7 @@ class Line(BaseModel, extra="forbid", frozen=True):
         """
         return [
             *((kind, mark) for kind, mark in self.marks.items() if mark in self.text),
-            *(
-                ("banned word", word.lower()) for word in self.words.findall(self.text)
-            )
+            *(("banned word", word.lower()) for word in self.words.findall(self.text))
         ]
 
     @property

@@ -41,8 +41,12 @@ class GateCheck(Check):
             for check in rule["parameters"]["required_status_checks"]
         }
         flows    = self.tree.jobs
-        closings = {path: jobs["gate"] for path, jobs in flows.items() if "gate" in jobs}
-        gates    = {closing.name for closing in closings.values() if closing.name}
+        closings = {
+            path: jobs["gate"]
+            for path, jobs in flows.items()
+            if "gate" in jobs
+        }
+        gates = {closing.name for closing in closings.values() if closing.name}
 
         for path in flows:
             if path not in closings:

@@ -287,15 +287,16 @@ class Theme(BaseModel, extra="forbid", frozen=True):
                 "patch.edgecolor"       : ink,
                 "text.color"            : ink,
                 "font.family"           : [self.faces.text.family],
-                **{f"{axis}tick.{key}": value for axis in "xy" for key, value in ticks.items()},
+                **{
+                    f"{axis}tick.{key}": value
+                    for axis in "xy"
+                    for key, value in ticks.items()
+                },
                 **{
                     f"boxplot.{part}": ink
                     for part in (
-                        "boxprops.color",
-                        "capprops.color",
-                        "flierprops.color",
-                        "flierprops.markeredgecolor",
-                        "whiskerprops.color"
+                        "boxprops.color", "capprops.color", "flierprops.color",
+                        "flierprops.markeredgecolor", "whiskerprops.color"
                     )
                 }
             }

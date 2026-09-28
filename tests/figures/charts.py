@@ -81,7 +81,9 @@ def test_label_sets_every_tick_value_in_the_numeral_face(axes: Axes):
     ticks = [*axes.get_xticklabels(), *axes.get_yticklabels()]
 
     assert {tuple(text.get_fontfamily()) for text in ticks} == {("JetBrains Mono",)}
-    assert {tuple(text.get_fontfamily()) for text in axes.get_legend().get_texts()} == {("Literata",)}
+    assert {tuple(
+        text.get_fontfamily()
+    ) for text in axes.get_legend().get_texts()} == {("Literata",)}
 
 
 def test_label_sets_the_title_in_young_serif_and_keeps_the_labels(axes: Axes):

@@ -140,8 +140,10 @@
 
     "groups": [
         {
-            "label": "Series hues",
-            "colors": ["toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"]
+            "label"  : "Series hues",
+            "colors" : [
+                "toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"
+            ]
         },
         {"label": "State hues", "colors": ["apricot", "eureka"]},
         {"label": "Neutrals", "colors": ["ground", "muted", "grid", "dark"]}

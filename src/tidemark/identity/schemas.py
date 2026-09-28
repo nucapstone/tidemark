@@ -20,12 +20,11 @@ from re     import findall
 from typing import Annotated, ClassVar, Literal, Self
 
 # The six lowercase hex digits a color is written in, which a label's color takes bare
-DIGITS = "[0-9a-f]{6}"
-# Each scheme a role holds a value for, the light one first as `light-dark()` takes them
-SCHEMES: tuple[Scheme, ...] = ("light", "dark")
-
 type Hex    = Annotated[str, StringConstraints(pattern=f"^#{DIGITS}$")]
 type Scheme = Literal["dark", "light"]
+DIGITS      = "[0-9a-f]{6}"
+# Each scheme a role holds a value for, the light one first as `light-dark()` takes them
+SCHEMES: tuple[Scheme, ...] = ("light", "dark")
 
 
 def channels(color: str) -> tuple[float, ...]:
@@ -483,10 +482,15 @@ class Report(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Writes the value of each custom property `reads` names, a role's
         against the palette's hexes and a face's as its stack.
         """
-        written = {name: role.switched(
-            self.palette.shade
-        ) for name, role in self.roles.items()}
-        return {name: value for name, value in (written | self.faces).items() if name in self.reads}
+        written = {
+            name: role.switched(self.palette.shade)
+            for name, role in self.roles.items()
+        }
+        return {
+            name: value
+            for name, value in (written | self.faces).items()
+            if name in self.reads
+        }
 
     @property
     def reads(self) -> set[str]:
@@ -554,7 +558,10 @@ class Report(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 "missed-fill" : Mix(color=levels["missed"], dark=50, light=50),
                 "skipped"     : Mix(color="muted", dark=20, light=30)
             },
-            pairs = {level: Pair(dark=hue, light=hue) for level, hue in levels.items()} | {
+            pairs = {level: Pair(
+                dark  = hue,
+                light = hue
+            ) for level, hue in levels.items()} | {
                 "on-mark" : Pair(dark="dark", light="dark"),
                 "string"  : Pair(dark="chambray", light="toronto-deep")
             }
@@ -815,7 +822,9 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Returns:
             Each emblem's hexes under the path of its file.
         """
-        return {path: emblem.hexes(self.colors) for path, emblem in self.emblems.items()}
+        return {path: emblem.hexes(
+            self.colors
+        ) for path, emblem in self.emblems.items()}
 
     @property
     def purposes(self) -> dict[str, str]:
@@ -991,7 +1000,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         declared = {key: color.called(key) for key, color in self.declared.items()}
         named    = declared | {
-            token: f"{declared[rung.color]} {rung.name}" for token, rung in self.steps.items()
+            token: f"{declared[rung.color]} {rung.name}"
+            for token, rung in self.steps.items()
         }
         return {token: name.title() for token, name in named.items()}
 
@@ -1447,7 +1457,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 start = 1
             ))
         ]
-        return {name: [use for color, use in held if color == name] for name in self.colors}
+        return {
+            name: [use for color, use in held if color == name]
+            for name in self.colors
+        }
 
     def written(self, name: str, scheme: Scheme | None = None) -> str:
         """

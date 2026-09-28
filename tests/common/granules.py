@@ -217,8 +217,9 @@ def result(
             "TemporalExtent": {
                 "RangeDateTime": {
                     "BeginningDateTime" : started.isoformat() + "Z",
-                    "EndingDateTime"    :
-                        (started + timedelta(minutes=52)).isoformat() + "Z"
+                    "EndingDateTime"    : (started + timedelta(
+                        minutes = 52
+                    )).isoformat() + "Z"
                 }
             }
         }

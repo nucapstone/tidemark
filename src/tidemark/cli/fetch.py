@@ -69,7 +69,8 @@ def swot(*, threads: int = 24) -> int | str:
     samples it wrote and where, and exits 1 when:
 
     - Earthdata lists no pass over the box around every gauge's reach
-    - A pass has to be downloaded, no login is saved, and no terminal is attached to type one at
+    - A pass has to be downloaded, no login is saved, and no terminal is
+      attached to type one at
     - Earthdata rejects the saved or the typed login
     - A pass fails to download, after the table is written from the rest
 

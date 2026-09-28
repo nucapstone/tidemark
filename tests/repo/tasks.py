@@ -172,9 +172,10 @@ def test_the_render_check_tells_a_broken_page_apart_from_a_stale_one(
     """
     written = tmp_path / "stations.md"
     written.write_text(page, encoding="utf-8")
-    region = Region(name="stations", page=written, rendered=lambda: "fresh")
 
-    annotations = [finding.annotation for finding in RenderCheck(targets=[region]).scan()]
+    annotations = [finding.annotation for finding in RenderCheck(
+        targets = [Region(name="stations", page=written, rendered=lambda: "fresh")]
+    ).scan()]
 
     assert len(annotations) == bool(reported)
     assert "".join(annotations).startswith(reported.format(page=written))

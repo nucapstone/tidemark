@@ -117,7 +117,10 @@ class Identity(BaseModel, extra="forbid", frozen=True):
             [
                 self.tabled(cells=self.purposes(), header="Purpose"),
                 self.tabled(
-                    cells = {token: f"`{mix}`" for token, mix in self.palette.expressions.items()},
+                    cells = {
+                        token: f"`{mix}`"
+                        for token, mix in self.palette.expressions.items()
+                    },
                     header = "Mix"
                 )
             ]

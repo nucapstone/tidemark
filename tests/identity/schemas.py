@@ -70,7 +70,18 @@ def resized(**size: object) -> dict[str, object]:
             id = "emblem-shown-at-no-size"
         ),
         param(
-            {"ramps": {"toronto": {"mid": {"chroma": 0, "hex": "#7c91c4", "share": 27, "toward": "white"}}}},
+            {
+                "ramps": {
+                    "toronto": {
+                        "mid": {
+                            "chroma" : 0,
+                            "hex"    : "#7c91c4",
+                            "share"  : 27,
+                            "toward" : "white"
+                        }
+                    }
+                }
+            },
             "greater than 0",
             id = "chroma-out-of-range"
         ),
@@ -80,12 +91,24 @@ def resized(**size: object) -> dict[str, object]:
             id = "unknown-base"
         ),
         param(
-            {"ramps": {"toronto": {"mid": {"hex": "#7c91c4", "share": 100, "toward": "white"}}}},
+            {
+                "ramps": {
+                    "toronto": {
+                        "mid": {"hex": "#7c91c4", "share": 100, "toward": "white"}
+                    }
+                }
+            },
             "less than 100",
             id = "share-out-of-range"
         ),
         param(
-            {"ramps": {"toronto": {"mid": {"hex": "#7c91c4", "share": 27, "toward": "gray"}}}},
+            {
+                "ramps": {
+                    "toronto": {
+                        "mid": {"hex": "#7c91c4", "share": 27, "toward": "gray"}
+                    }
+                }
+            },
             "'black' or 'white'",
             id = "unknown-end-color"
         ),
@@ -105,12 +128,19 @@ def resized(**size: object) -> dict[str, object]:
             id = "neutral-series"
         ),
         param(
-            {"roles": SHIPPED["roles"] | {"quiet": {"dark": "muted", "light": "slate"}}},
+            {
+                "roles":
+                    SHIPPED["roles"] | {"quiet": {"dark": "muted", "light": "slate"}}
+            },
             "no color is named slate",
             id = "role-of-an-unknown-color"
         ),
         param(
-            {"roles": SHIPPED["roles"] | {"page": {"dark": "dark", "kind": "text", "light": "ground"}}},
+            {
+                "roles": SHIPPED["roles"] | {
+                    "page": {"dark": "dark", "kind": "text", "light": "ground"}
+                }
+            },
             "Input should be 'ground'",
             id = "ground-declared-as-text"
         ),
@@ -120,34 +150,54 @@ def resized(**size: object) -> dict[str, object]:
             id = "color-taking-a-role-name"
         ),
         param(
-            {"neutrals": SHIPPED["neutrals"] | {"rule": {"hex": "#123456", "purpose": ""}}},
+            {
+                "neutrals":
+                    SHIPPED["neutrals"] | {"rule": {"hex": "#123456", "purpose": ""}}
+            },
             "more than one color or role takes the name rule",
             id = "color-taking-the-rule-name"
         ),
         param(
-            {"roles": SHIPPED["roles"] | {"rule": {"color": "slate", "dark": 30, "light": 40}}},
+            {
+                "roles": SHIPPED["roles"] | {
+                    "rule": {"color": "slate", "dark": 30, "light": 40}
+                }
+            },
             "no color is named slate",
             id = "rule-of-an-unknown-color"
         ),
         param(
-            {"roles": SHIPPED["roles"] | {"sheer": {"color": "slate", "dark": 75, "light": 75}}},
+            {
+                "roles": SHIPPED["roles"] | {
+                    "sheer": {"color": "slate", "dark": 75, "light": 75}
+                }
+            },
             "no color is named slate",
             id = "surface-of-an-unknown-color"
         ),
         param(
-            {"roles": SHIPPED["roles"] | {"sheer": {"color": "rule", "dark": 75, "light": 75}}},
+            {
+                "roles": SHIPPED["roles"] | {
+                    "sheer": {"color": "rule", "dark": 75, "light": 75}
+                }
+            },
             "no color is named rule",
             id = "surface-laying-another-mix"
         ),
         param(
-            {"neutrals": SHIPPED["neutrals"] | {"sheer": {"hex": "#123456", "purpose": ""}}},
+            {
+                "neutrals":
+                    SHIPPED["neutrals"] | {"sheer": {"hex": "#123456", "purpose": ""}}
+            },
             "more than one color or role takes the name sheer",
             id = "color-taking-the-surface-name"
         ),
         param(
             {
                 "roles": SHIPPED["roles"] | {
-                    "text": SHIPPED["roles"]["text"] | {"indigo": {"dark": "ube-lift", "light": "ube-ink"}}
+                    "text": SHIPPED["roles"]["text"] | {
+                        "indigo": {"dark": "ube-lift", "light": "ube-ink"}
+                    }
                 }
             },
             "no color is named indigo",
@@ -294,8 +344,9 @@ def test_a_role_taking_one_color_under_both_schemes_is_listed_once():
     """
     palette = Palette.model_validate(
         SHIPPED | {
-            "roles":
-                SHIPPED["roles"] | {"cited": {"dark": "ground", "kind": "text", "light": "ground"}}
+            "roles": SHIPPED["roles"] | {
+                "cited": {"dark": "ground", "kind": "text", "light": "ground"}
+            }
         }
     )
 
@@ -326,7 +377,10 @@ def test_each_description_sits_on_its_own_field():
     another field's name.
     """
     described = {
-        record.__name__: {name: field.description for name, field in record.model_fields.items()}
+        record.__name__: {
+            name: field.description
+            for name, field in record.model_fields.items()
+        }
         for record in (Color, Emblem, Palette, Roles, Sizing, Step)
     }
 
@@ -562,7 +616,10 @@ def test_the_dump_carries_each_name_mix_and_meaning_the_site_reads():
     [
         param(
             "toronto",
-            ["toronto-night", "toronto-deep", "toronto", "toronto-mid", "toronto-haze", "toronto-pale"],
+            [
+                "toronto-night", "toronto-deep", "toronto",
+                "toronto-mid", "toronto-haze", "toronto-pale"
+            ],
             id = "toronto"
         ),
         param("chambray", ["chambray"], id="no-ramp")
@@ -602,7 +659,10 @@ def test_each_color_names_the_ink_that_reads_on_it(color: str, ink: str):
         ),
         param(
             "toronto",
-            ["link · light", "tint · light", "logo.svg", "title.svg", "favicon.svg", "series 1"],
+            [
+                "link · light", "tint · light", "logo.svg",
+                "title.svg", "favicon.svg", "series 1"
+            ],
             id = "marks"
         ),
         param(
@@ -732,7 +792,11 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
         for level in ("missed", "partial")
     } | {"ink on missed-fill": contrast(channels(shade["ink"]), washes["missed-fill"])}
 
-    assert {pair: ratio for pair, ratio in readings.items() if ratio < palette.contrasts["text"]} == {}
+    assert {
+        pair: ratio
+        for pair, ratio in readings.items()
+        if ratio < palette.contrasts["text"]
+    } == {}
 
 
 def test_the_translucent_roles_gather_every_role_laid_over_its_ground():

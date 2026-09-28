@@ -65,7 +65,9 @@ def destination(heading: float, meters: float) -> tuple[float, float]:
     circle.
     """
     apart, bearing, start = meters / Reach.RADIUS, radians(heading), radians(LATITUDE)
-    reached = asin(sin(start) * cos(apart) + cos(start) * sin(apart) * cos(bearing))
+    reached               = asin(
+        sin(start) * cos(apart) + cos(start) * sin(apart) * cos(bearing)
+    )
 
     return degrees(reached), MERIDIAN + degrees(
         atan2(

@@ -261,14 +261,15 @@ class Wrapper(Usage):
 
             "env": Wrapper(
                 flags = {
-                    "--block-signal", "--debug", "--default-signal", "--help",
-                    "--ignore-environment", "--ignore-signal", "--list-signal-handling",
-                    "--null", "--version"
+                    "--block-signal", "--debug", "--default-signal",
+                    "--help", "--ignore-environment", "--ignore-signal",
+                    "--list-signal-handling", "--null", "--version"
                 },
                 splits = {"--split-string", "-S"},
                 valued = {
                     "--argv0", "--chdir", "--env0-from", "--quoting-style",
-                    "--split-string", "--unset", "-C", "-P", "-S", "-a", "-u"
+                    "--split-string", "--unset", "-C", "-P",
+                    "-S", "-a", "-u"
                 }
             ),
 
@@ -290,32 +291,36 @@ class Wrapper(Usage):
 
             "sudo": Wrapper(
                 flags = {
-                    "--askpass", "--background", "--bell", "--edit", "--help", "--list",
-                    "--login", "--no-update", "--non-interactive", "--preserve-env",
-                    "--preserve-groups", "--remove-timestamp", "--reset-timestamp",
-                    "--set-home", "--shell", "--stdin", "--validate", "--version"
+                    "--askpass", "--background", "--bell",
+                    "--edit", "--help", "--list",
+                    "--login", "--no-update", "--non-interactive",
+                    "--preserve-env", "--preserve-groups", "--remove-timestamp",
+                    "--reset-timestamp", "--set-home", "--shell",
+                    "--stdin", "--validate", "--version"
                 },
                 valued = {
                     "--auth-type", "--chdir", "--chroot", "--close-from",
                     "--command-timeout", "--group", "--host", "--login-class",
-                    "--other-user", "--prompt", "--role", "--type", "--user", "-C",
-                    "-D", "-R", "-T", "-U", "-a", "-c", "-g", "-h", "-p", "-r", "-t",
-                    "-u"
+                    "--other-user", "--prompt", "--role", "--type",
+                    "--user", "-C", "-D", "-R",
+                    "-T", "-U", "-a", "-c",
+                    "-g", "-h", "-p",
+                    "-r", "-t", "-u"
                 }
             ),
 
             "time": Wrapper(
                 flags = {
-                    "--append", "--help", "--portability", "--quiet", "--verbose",
-                    "--version"
+                    "--append", "--help", "--portability",
+                    "--quiet", "--verbose", "--version"
                 },
                 valued = {"--format", "--output-file", "-f", "-o"}
             ),
 
             "timeout": Wrapper(
                 flags = {
-                    "--foreground", "--help", "--preserve-status", "--verbose",
-                    "--version"
+                    "--foreground", "--help", "--preserve-status",
+                    "--verbose", "--version"
                 },
                 leading = 1,
                 valued  = {"--kill-after", "--signal", "-k", "-s"}
@@ -323,15 +328,17 @@ class Wrapper(Usage):
 
             "xargs": Wrapper(
                 flags = {
-                    "--eof", "--exit", "--help", "--interactive", "--max-lines",
-                    "--no-run-if-empty", "--null", "--open-tty", "--replace",
-                    "--show-limits", "--verbose", "--version"
+                    "--eof", "--exit", "--help", "--interactive",
+                    "--max-lines", "--no-run-if-empty", "--null", "--open-tty",
+                    "--replace", "--show-limits", "--verbose", "--version"
                 },
                 optional = {"-e", "-i", "-l"},
                 valued   = {
                     "--arg-file", "--delimiter", "--max-args", "--max-chars",
-                    "--max-procs", "--process-slot-var", "-E", "-I", "-J", "-L", "-P",
-                    "-R", "-S", "-a", "-d", "-n", "-s"
+                    "--max-procs", "--process-slot-var", "-E", "-I",
+                    "-J", "-L", "-P",
+                    "-R", "-S", "-a",
+                    "-d", "-n", "-s"
                 }
             )
         }

@@ -602,7 +602,10 @@ def test_the_samples_within_reach_are_marked(
     )
 
     assert subset.reach.near(array([latitude]), array([longitude])).tolist() == [within]
-    assert subset.reach.near(array([latitude]), array([longitude + 360])).tolist() == [within]
+    assert subset.reach.near(
+        array([latitude]),
+        array([longitude + 360])
+    ).tolist() == [within]
 
 
 def test_stopping_a_fetch_partway_cancels_every_cut_not_yet_started(

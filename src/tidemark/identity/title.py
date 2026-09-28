@@ -229,7 +229,9 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         hits  = [
             band for band in range(bands)
             if (
-                inked[:, (xs >= box.x0 + band * step) & (xs < box.x0 + (band + 1) * step)]
+                inked[
+                    :, (xs >= box.x0 + band * step) & (xs < box.x0 + (band + 1) * step)
+                ]
                 .any(axis=1)
                 .sum()
             ) / scale >= fill * box.height

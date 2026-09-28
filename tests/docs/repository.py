@@ -164,9 +164,9 @@ def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
         keys     = [label["name"] for label in declared],
         rendered = table
     )
-    assert [row.split(" | ")[1].removesuffix(" |") for row in table.splitlines()[2:]] == [
-        label["description"] for label in declared
-    ]
+    assert [row.split(" | ")[1].removesuffix(
+        " |"
+    ) for row in table.splitlines()[2:]] == [label["description"] for label in declared]
 
 
 def test_the_tasks_page_opens_a_section_on_every_group_it_tables(rooted: Path):

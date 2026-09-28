@@ -341,7 +341,12 @@ class Reach(Request):
         south                 = latitudes.min() - widened
         north                 = latitudes.max() + widened
         across                = widened / cos(radians(max(abs(south), abs(north))))
-        edges = (longitudes.min() - across, south, longitudes.max() + across, north)
+        edges                 = (
+            longitudes.min() - across,
+            south,
+            longitudes.max() + across,
+            north
+        )
 
         return Box(*map(float, edges))
 

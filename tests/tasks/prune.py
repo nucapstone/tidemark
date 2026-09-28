@@ -175,7 +175,9 @@ def test_delete_reports_whether_github_accepted_it(
         stderr     = "HTTP 404: no such cache"
     )
 
-    assert prune.Entry(**entry("uv-Linux-aaa", cache_id=7, size_bytes=11)).delete() is accepted
+    assert prune.Entry(
+        **entry("uv-Linux-aaa", cache_id=7, size_bytes=11)
+    ).delete() is accepted
     assert reported in capsys.readouterr().out
     assert list(fp.calls) == [["gh", "cache", "delete", "7"]]
 
