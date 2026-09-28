@@ -12,8 +12,8 @@ from pytest_subprocess import FakeProcess
 from tomllib           import loads as from_toml
 
 from tidemark.cli             import app
+from tidemark.docs.outputs    import Region
 from tidemark.docs.repository import Commands, Doctor, Labels, Tasks
-from tidemark.docs.targets    import Region
 from tidemark.repo.schemas    import Task
 from tidemark.repo.tree       import Tree
 

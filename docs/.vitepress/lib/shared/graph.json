@@ -3,7 +3,7 @@
         "kind"  : "table",
         "name"  : "anchors",
         "says"  :
-            "Narrows the catalog to the gauges whose vertical reference an agency has already established, meaning the NOAA reference stations and the USGS gauges, which the comparison holds rather than estimates. `Catalog.reference` defines them",
+            "Narrows the catalog to the gauges whose vertical reference an agency has already established, meaning the NOAA stations and the USGS gauges, which the comparison holds rather than estimates. `Catalog.anchors` defines them",
         "reads" : ["catalog"]
     },
     {
@@ -11,6 +11,13 @@
         "name"  : "catalog",
         "says"  : "Reads the station catalog the package ships from `stations.parquet`",
         "reads" : []
+    },
+    {
+        "kind"  : "table",
+        "name"  : "counts",
+        "says"  :
+            "Counts, for every gauge, the passes of the 21-day orbit whose swath covers it, the pass numbers among them, and the passes in an average cycle, flagging a gauge that one pass number alone covers",
+        "reads" : ["crossings", "stations"]
     },
     {
         "kind"  : "table",
@@ -44,15 +51,8 @@
         "kind"  : "table",
         "name"  : "looks",
         "says"  :
-            "Lists every look the schedule promised each gauge, meaning each cycle of each pass whose swath covers it, from the first crossing the fetch kept to the last, beside whether the record holds that look",
+            "Lists every look due at each gauge, meaning each cycle of each pass whose swath covers it, from the first crossing the fetch kept to the last, beside whether the fetched passes hold that look",
         "reads" : ["crossings", "cycles"]
-    },
-    {
-        "kind"  : "table",
-        "name"  : "schedule",
-        "says"  :
-            "Counts, for every gauge, the passes of the 21-day orbit whose swath covers it, the pass numbers among them, and the passes in an average repeat cycle, flagging a gauge that one pass number alone covers",
-        "reads" : ["crossings", "stations"]
     },
     {
         "kind"  : "table",

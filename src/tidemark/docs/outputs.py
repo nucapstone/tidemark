@@ -25,34 +25,7 @@ from tidemark.citations.schemas import Bibliography
 from tidemark.repo.schemas      import Finding
 
 
-class Table(BaseModel, extra="forbid", frozen=True):
-    """
-    A Markdown table with bold header cells, the form every table under
-    `docs/` takes, built from one list of cells per row.
-    """
-
-    headers : list[str]
-    rows    : list[list[str]]
-
-    def __str__(self) -> str:
-        """
-        Writes the table as Markdown, its header row ruled off from the rows
-        beneath it.
-        """
-        lines = [[f"**{header}**" for header in self.headers], *self.rows]
-        ruled = [f"| {' | '.join(line)} |" for line in lines]
-        return "\n".join([ruled[0], "|" + "---|" * len(self.headers), *ruled[1:]])
-
-    @staticmethod
-    def cell(text: str) -> str:
-        """
-        Writes a description as one table cell holds it, on a single line
-        and without the closing period a docstring carries.
-        """
-        return " ".join(text.split()).removesuffix(".")
-
-
-class Target(BaseModel, extra="forbid", frozen=True):
+class Output(BaseModel, extra="forbid", frozen=True):
     """
     One file the task writes, named for what it holds, where each kind below
     declares in `spliced` what it writes in place of the file's own text.
@@ -148,7 +121,34 @@ class Target(BaseModel, extra="forbid", frozen=True):
         return drifted
 
 
-class Footnotes(Target):
+class Table(BaseModel, extra="forbid", frozen=True):
+    """
+    A Markdown table with bold header cells, the form every table under
+    `docs/` takes, built from one list of cells per row.
+    """
+
+    headers : list[str]
+    rows    : list[list[str]]
+
+    def __str__(self) -> str:
+        """
+        Writes the table as Markdown, its header row ruled off from the rows
+        beneath it.
+        """
+        lines = [[f"**{header}**" for header in self.headers], *self.rows]
+        ruled = [f"| {' | '.join(line)} |" for line in lines]
+        return "\n".join([ruled[0], "|" + "---|" * len(self.headers), *ruled[1:]])
+
+    @staticmethod
+    def cell(text: str) -> str:
+        """
+        Writes a description as one table cell holds it, on a single line
+        and without the closing period a docstring carries.
+        """
+        return " ".join(text.split()).removesuffix(".")
+
+
+class Footnotes(Output):
     """
     The footnote definitions of one tracked Markdown file, each written from
     the study's entry in `bibliography` in the order the file first cites
@@ -193,11 +193,11 @@ class Footnotes(Target):
         """
         return [
             cls(bibliography=bibliography, name="footnotes", page=page)
-            for page in Target.listed("*.md")
+            for page in Output.listed("*.md")
         ]
 
 
-class Layout(Target):
+class Layout(Output):
     """
     One JSON file written by hand, which the task lays out as
     `Document.laid` does, starting from the line breaks its author chose.
@@ -229,21 +229,21 @@ class Layout(Target):
             raise
 
     @classmethod
-    def tracked(cls, rendered: Iterable[Target]) -> list[Self]:
+    def tracked(cls, rendered: Iterable[Output]) -> list[Self]:
         """
         Builds one for every JSON file git tracks that none of `rendered`
         writes from a declaration, so a file added under any directory joins
         with no edit here.
         """
-        written = {target.page for target in rendered}
+        written = {output.page for output in rendered}
         return [
             cls(name="layout", page=page)
-            for page in Target.listed("*.json")
+            for page in Output.listed("*.json")
             if page not in written
         ]
 
 
-class Region(Target):
+class Region(Output):
     """
     One generated region of a page, bracketed by a pair of HTML comments
     named for it.

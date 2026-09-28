@@ -116,7 +116,7 @@ def test_drift_fails_the_label_check(
 
 def test_the_label_check_names_every_malformed_row(audited: Copy):
     """
-    Asserts that one run of the label check names every row that fails the
+    Asserts that one call of the label check names every row that fails the
     parse, so a second malformed color is not hidden behind the first.
     """
     audited.drift(".github/labels.toml", r'"e8c840"', '"orange"')

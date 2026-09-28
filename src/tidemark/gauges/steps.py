@@ -36,14 +36,14 @@ def catalog() -> Catalog:
 def anchors(catalog: Catalog) -> StationFrame:
     """
     Narrows the catalog to the gauges whose vertical reference an agency
-    has already established, meaning the NOAA reference stations and
-    the USGS gauges, which the comparison holds rather than estimates.
-    `Catalog.reference` defines them.
+    has already established, meaning the NOAA stations and the USGS gauges,
+    which the comparison holds rather than estimates. `Catalog.anchors`
+    defines them.
 
     Args:
         catalog: The station catalog the package ships.
     """
-    return catalog.reference
+    return catalog.anchors
 
 
 @cache(behavior="recompute")

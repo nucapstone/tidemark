@@ -1,13 +1,14 @@
 import type { PaletteName, RoleName, Side } from './palette.ts'
 
 /**
- * The contrast curve the palette widget draws for the picked color's steps. The
- * curve stands `height` tall with its plot `inset` from each edge, and it
- * labels the ratios `ticks` up its side, each label standing `gap` off what it
- * names. A point is drawn `point` across and the step picked is ringed at
- * `halo`. The key naming each line runs `key.line` long and sits `key.gap`
- * past the line's last point where `key.room` is left before the plot's edge,
- * and otherwise `key.back` before the point and `key.rise` above or below it.
+ * The contrast curve the palette widget draws for the picked color's ramp
+ * steps. The curve stands `height` tall with its plot `inset` from each edge,
+ * and it labels the ratios `ticks` up its side, each label standing `gap` off
+ * what it names. A point is drawn `point` across and the ramp step picked is
+ * ringed at `halo`. The key naming each line runs `key.line` long and sits
+ * `key.gap` past the line's last point where `key.room` is left before the
+ * plot's edge, and otherwise `key.back` before the point and `key.rise` above
+ * or below it.
  */
 interface Curve {
   gap    : number
@@ -41,10 +42,10 @@ interface Plot {
 
 /**
  * The palette widget, meaning its contrast curve, the drain its swatch and its
- * knot run, and the step it opens on. A step keeping less than all its chroma
- * glides to its whole mix over the first `drain.at` of `drain.length`
- * milliseconds, then drains to the chroma it keeps, and the widget opens on
- * `start`.
+ * knot run, and the ramp step it opens on. A ramp step keeping less than all
+ * its chroma glides to its whole mix over the first `drain.at` of
+ * `drain.length` milliseconds, then drains to the chroma it keeps, and the
+ * widget opens on `start`.
  */
 interface Palette {
   curve : Curve

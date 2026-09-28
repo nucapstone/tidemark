@@ -1,11 +1,10 @@
 """
-Holds the pass record the package ships beside the station catalog, one
-Parquet file for each table the schedule's steps compute, from the start
-of every cycle to every look the schedule promised each gauge. `Timetable`
-reads those files back and builds them again from the passes `tidemark fetch
-swot` kept, which is what `tidemark timetable` and the `data:timetable`
-task run, and `docs:render` writes the record the site's schedule page draws
-from it.
+Holds the pass schedule the package ships beside the station catalog, one
+Parquet file for each table the schedule's steps compute, from the start of
+every cycle to every look due at each gauge. `Schedule` reads those files
+back and computes them again from the passes `tidemark fetch swot` kept,
+which is what `tidemark schedule` and the `data:schedule` task run, and
+`docs:render` writes what the site's schedule page draws from them.
 """
 
 from importlib.resources import files
@@ -14,47 +13,48 @@ from polars              import DataFrame, col, concat_list, format, len as coun
 from pydantic            import BaseModel
 from typing              import Self
 
-from tidemark.docs.targets    import Table
+from tidemark.docs.outputs    import Table
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import Graph
-from tidemark.swot.frames     import CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame, ScheduleFrame
+from tidemark.swot.frames     import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
 from tidemark.swot.schemas    import Reach
 
 
-class Timetable(BaseModel, extra="forbid"):
+class Schedule(BaseModel, extra="forbid"):
     """
-    The pass record, one table under the name of each step that computes it,
-    meaning when each cycle began, where each gauge sits across every pass
-    that runs within 60 km of it, the ground track of each of those passes,
-    every look the schedule promised each gauge, and the schedule itself.
+    The pass schedule, one table under the name of each step that computes
+    it, meaning how many passes cover each gauge, when each cycle began,
+    where each gauge sits across every pass that runs within 60 km of it,
+    the ground track of each of those passes, and every look due at each
+    gauge.
 
     Constructing one validates each table against its schema. A
     member returns:
 
-    - `document`, the record as the site's schedule page reads it
-    - `drift`, one line for each table another record reads differently
+    - `document`, the schedule as the site's schedule page reads it
+    - `drift`, one line for each table another schedule reads differently
     - `sides` and `tally`, the tables the page's two widgets stand over
     """
 
+    counts        : CountFrame
     cycles        : CycleFrame
     distances     : DistanceFrame
     ground_tracks : GroundTrackFrame
     looks         : LookFrame
-    schedule      : ScheduleFrame
 
     @property
     def document(self) -> dict[str, object]:
         """
-        Gathers the record the way the site's schedule page reads it, each
+        Gathers the schedule the way the site's schedule page reads it, each
         instant in milliseconds since the Unix epoch, the time a browser
         counts in.
 
         Returns:
             The start of every cycle, then each gauge with where it sits
-            across every pass near it, every look promised it, and its
-            schedule, then each pass's ground track as longitude and
+            across every pass near it, every look due there, and its
+            counts, then each pass's ground track as longitude and
             latitude pairs beside the direction it flew at the middle line
             of that track, then the radius of the sphere every distance is
             measured on, and last the bounds of a half swath, both in
@@ -79,7 +79,7 @@ class Timetable(BaseModel, extra="forbid"):
                     "distances" : distances.get(gauge[KEY], []),
                     "looks"     : looks.get(gauge[KEY], [])
                 }
-                for gauge in self.schedule.to_dicts()
+                for gauge in self.counts.to_dicts()
             ],
 
             "passes": self.ground_tracks.group_by(
@@ -117,14 +117,14 @@ class Timetable(BaseModel, extra="forbid"):
 
     def drift(self, live: Self) -> list[str]:
         """
-        Compares this record against `live` one table at a time, with this
-        record as the shipped side of every line.
+        Compares this schedule against `live` one table at a time, with this
+        schedule as the shipped side of every line.
 
         Returns:
             One line for each table the two read differently, naming how
             many rows each holds and how many of them the two share, or
             that they share every row in another order, and an empty list
-            where the two records agree.
+            where the two schedules agree.
         """
         return [
             f"{table} holds {len(mine)} rows in the package and {len(theirs)} in a "
@@ -141,13 +141,12 @@ class Timetable(BaseModel, extra="forbid"):
 
     def named(self, catalog: Catalog) -> DataFrame:
         """
-        Pairs each gauge the schedule holds with the name the catalog gives
-        it.
+        Pairs each gauge the counts hold with the name the catalog gives it.
 
         Returns:
-            The schedule beside each gauge's name, ordered by name.
+            The counts beside each gauge's name, ordered by name.
         """
-        return self.schedule.join(
+        return self.counts.join(
             catalog.stations.select(KEY, "name"),
             on = KEY
         ).sort("name", KEY)
@@ -218,22 +217,22 @@ class Timetable(BaseModel, extra="forbid"):
     def tally(self, catalog: Catalog) -> str:
         """
         Writes the table the page's calendar stands over, one row for each
-        place the catalog names that a pass covers, counting the looks the
-        schedule promised it, the looks the record holds, and those held in
-        an average repeat cycle.
+        place the catalog names that a pass covers, counting the looks
+        due there, the looks the fetched passes hold, and those held in an
+        average cycle.
         """
-        counted = self.looks.group_by(KEY).agg(held=col("seen").sum(), promised=count())
+        counted = self.looks.group_by(KEY).agg(due=count(), held=col("seen").sum())
 
         return str(
             Table(
-                headers = ["Gauge", "Pass Numbers", "Promised", "Held", "Per Cycle"],
+                headers = ["Gauge", "Pass Numbers", "Due", "Held", "Per Cycle"],
                 rows    = [
                     list(row)
                     for row in dict.fromkeys(
                         (
                             row["name"],
                             ", ".join(map(str, row["pass_numbers"])),
-                            str(row["promised"]),
+                            str(row["due"]),
                             str(row["held"]),
                             f"{row['passes_per_cycle']:.2f}"
                         )

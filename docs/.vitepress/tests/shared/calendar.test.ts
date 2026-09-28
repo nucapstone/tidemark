@@ -2,30 +2,30 @@ import { describe, expect, it } from 'vitest'
 
 import * as calendar  from '../../lib/shared/calendar.ts'
 import { SCHEDULE }   from '../../lib/shared/schedule-schemas.ts'
-import * as timetable from '../../lib/shared/timetable.ts'
+import * as schedule  from '../../lib/shared/schedule.ts'
 
-const PORTLAND   = timetable.placeOf('NWLON_8418150')
-const STONINGTON = timetable.PLACES.find(place => place.name.startsWith('Stonington'))!
-
-/**
- * A look at `time`, held or lacked, standing in for one the record carries.
- */
-const looked = (time: number, seen = false): timetable.Look => ({ pass_number: 7, seen, time })
+const PORTLAND   = schedule.placeOf('NWLON_8418150')
+const STONINGTON = schedule.PLACES.find(place => place.name.startsWith('Stonington'))!
 
 /**
- * A place whose record lacks `lacked` of the looks it was promised, standing
- * in for one the record carries.
+ * A look at `time`, held or lacked, standing in for one the schedule carries.
  */
-const lacking = (lacked: number): timetable.Place => ({
+const looked = (time: number, seen = false): schedule.Look => ({ pass_number: 7, seen, time })
+
+/**
+ * A place where the fetched passes lack `lacked` of the looks due, standing in
+ * for one the schedule carries.
+ */
+const lacking = (lacked: number): schedule.Place => ({
   ...PORTLAND,
   looks: [
-    looked(timetable.RECORD[0], true),
-    ...Array.from({ length: lacked }, (_, at) => looked(timetable.RECORD[0] + at))
+    looked(schedule.BOUNDS[0], true),
+    ...Array.from({ length: lacked }, (_, at) => looked(schedule.BOUNDS[0] + at))
   ]
 })
 
 describe('the weeks the calendar draws', () => {
-  const first = calendar.sundayOf(timetable.CYCLES[10]!.start)
+  const first = calendar.sundayOf(schedule.CYCLES[10]!.start)
   const weeks = calendar.weeksFrom(first)
   const days  = weeks.flatMap(week => week.days)
 
@@ -54,8 +54,8 @@ describe('the weeks the calendar draws', () => {
     expect(turning.filter(week => week.turn !== undefined).map(week => week.turn)).toStrictEqual([2025])
   })
 
-  it('fades the days before the record opens, which fall in no cycle', () => {
-    const opening = calendar.weeksFrom(calendar.sundayOf(timetable.RECORD[0]) - 7 * calendar.DAY)
+  it('fades the days before the span opens, which fall in no cycle', () => {
+    const opening = calendar.weeksFrom(calendar.sundayOf(schedule.BOUNDS[0]) - 7 * calendar.DAY)
     const before  = opening[0]!.days
     expect(before.every(day => day.out)).toBe(true)
     expect(before[0]!.cycle).toBeUndefined()
@@ -66,21 +66,21 @@ describe('the weeks the calendar draws', () => {
   })
 })
 
-describe('the strip of the whole record', () => {
-  it('lays the record from 0 at its first look to 1 at its last, and reads a share back as an instant', () => {
-    expect(calendar.along(timetable.RECORD[0])).toBe(0)
-    expect(calendar.along(timetable.RECORD[1])).toBe(1)
-    const [first, last] = timetable.RECORD
+describe('the strip of the whole span', () => {
+  it('lays the span from 0 at its first look to 1 at its last, and reads a share back as an instant', () => {
+    expect(calendar.along(schedule.BOUNDS[0])).toBe(0)
+    expect(calendar.along(schedule.BOUNDS[1])).toBe(1)
+    const [first, last] = schedule.BOUNDS
     expect(calendar.at(0.25)).toBeCloseTo(first + 0.25 * (last - first))
   })
 
-  it('rings the looks the record lacks, sharing a ring where they fall close, and leaves out the ones it holds', () => {
-    const span   = timetable.RECORD[1] - timetable.RECORD[0]
+  it('rings the looks the fetched passes lack, sharing a ring where they fall close, and leaves out the ones it holds', () => {
+    const span   = schedule.BOUNDS[1] - schedule.BOUNDS[0]
     const ringed = calendar.ringed([
-      looked(timetable.RECORD[0]),
-      looked(timetable.RECORD[0] + span * SCHEDULE.calendar.merge / 2),
-      looked(timetable.RECORD[0] + span / 2),
-      looked(timetable.RECORD[0] + span / 3, true)
+      looked(schedule.BOUNDS[0]),
+      looked(schedule.BOUNDS[0] + span * SCHEDULE.calendar.merge / 2),
+      looked(schedule.BOUNDS[0] + span / 2),
+      looked(schedule.BOUNDS[0] + span / 3, true)
     ])
     expect(ringed.map(ring => ring.looks.length)).toStrictEqual([2, 1])
     expect(ringed[0]!.at).toBeCloseTo(SCHEDULE.calendar.merge / 4)
@@ -97,13 +97,13 @@ describe('where the calendar opens', () => {
     const missed = PORTLAND.looks.findLast(look => !look.seen)!
     const opens  = calendar.homeOf(PORTLAND)
     const middle = calendar.weeksFrom(opens)[Math.floor(SCHEDULE.calendar.weeks / 2)]!
-    expect(middle.days.map(day => day.key)).toContain(timetable.dayOf(missed.time))
+    expect(middle.days.map(day => day.key)).toContain(schedule.dayOf(missed.time))
   })
 
-  it('opens on the record’s last weeks for a place whose record lacks no look', () => {
+  it('opens on the span’s last weeks for a place where the fetched passes lack no look', () => {
     const opens = calendar.homeOf({ ...PORTLAND, looks: PORTLAND.looks.filter(look => look.seen) })
     const last  = calendar.weeksFrom(opens).at(-1)!
-    expect(last.days.map(day => day.key)).toContain(timetable.dayOf(timetable.RECORD[1]))
+    expect(last.days.map(day => day.key)).toContain(schedule.dayOf(schedule.BOUNDS[1]))
   })
 })
 
@@ -111,7 +111,7 @@ describe('the axis across the swath', () => {
   it('sets each pass where the gauge sits across it, from 0 at the far left edge to 1 at the far right', () => {
     const spots = calendar.spotted(PORTLAND.sides, 600)
     for (const spot of spots) {
-      expect(spot.at).toBeCloseTo((spot.side.cross_track_distance / timetable.SWATH.outer + 1) / 2)
+      expect(spot.at).toBeCloseTo((spot.side.cross_track_distance / schedule.SWATH.outer + 1) / 2)
     }
   })
 
@@ -130,21 +130,21 @@ describe('what the well under the calendar says', () => {
     { lacked: 3, tail: 'find one of the 3 missing.' }
   ])('counts the looks held, and asks for a ring where $lacked are missing', ({ lacked, tail }) => {
     const said = calendar.resting(lacking(lacked))
-    expect(said).toMatch(/^The record holds 1 of the \d+ looks the schedule promised, \d+\.\d{2} a cycle\./u)
+    expect(said).toMatch(/^The fetched passes hold 1 of the \d+ looks due, \d+\.\d{2} a cycle\./u)
     expect(said.endsWith(tail)).toBe(true)
   })
 
-  it('tells of a pass covering the gauge how many of its looks the record holds', () => {
-    const side = STONINGTON.sides.find(one => timetable.covering(one))!
+  it('tells of a pass covering the gauge how many of its looks the fetched passes hold', () => {
+    const side = STONINGTON.sides.find(one => schedule.covering(one))!
     const held = STONINGTON.looks
       .filter(look => look.pass_number === side.pass_number)
       .filter(look => look.seen)
     const said = calendar.passSaid(STONINGTON, side)
-    expect(said.endsWith(`the record holds ${held.length} of its looks.`)).toBe(true)
+    expect(said.endsWith(`the fetched passes hold ${held.length} of its looks.`)).toBe(true)
   })
 
   it('tells of a pass leaving the gauge in its gap that it gives no look', () => {
-    const side = STONINGTON.sides.find(one => !timetable.covering(one))!
+    const side = STONINGTON.sides.find(one => !schedule.covering(one))!
     expect(calendar.passSaid(STONINGTON, side)).toMatch(/^Pass \d+ flies (north|south) with the gauge \d+\.\d km to the (left|right) of its track, inside the gap, so it gives the gauge no look\.$/u)
   })
 })

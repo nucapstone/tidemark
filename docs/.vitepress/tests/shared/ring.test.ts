@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest'
 
 import { footOf, ringPlate } from '../../lib/shared/ring.ts'
 import { SCHEDULE }          from '../../lib/shared/schedule-schemas.ts'
-import * as timetable        from '../../lib/shared/timetable.ts'
+import * as schedule         from '../../lib/shared/schedule.ts'
 
 const PLATE = ringPlate()
 
 describe('the plate the ring map draws on', () => {
   it('stands the ring around every place whole on the plate, inside its margin', () => {
     const { margin } = SCHEDULE.ring
-    for (const place of timetable.PLACES) {
+    for (const place of schedule.PLACES) {
       const [x, y] = PLATE.place(place)
-      const reach  = PLATE.reach(place.latitude, timetable.SWATH.outer)
+      const reach  = PLATE.reach(place.latitude, schedule.SWATH.outer)
       expect(x - reach).toBeGreaterThanOrEqual(margin - 1)
       expect(x + reach).toBeLessThanOrEqual(PLATE.width - margin + 1)
       expect(y - reach).toBeGreaterThanOrEqual(margin - 1)
@@ -24,8 +24,8 @@ describe('the plate the ring map draws on', () => {
     expect(ratio).toBeCloseTo(Math.cos(43 * Math.PI / 180) / Math.cos(45 * Math.PI / 180), 6)
   })
 
-  it('carries a track for every pass the record holds, and traces the shore', () => {
-    expect([...PLATE.tracks.keys()]).toStrictEqual([...timetable.PASSES.keys()])
+  it('carries a track for every pass the schedule holds, and traces the shore', () => {
+    expect([...PLATE.tracks.keys()]).toStrictEqual([...schedule.PASSES.keys()])
     expect(PLATE.shore).toMatch(/^M/u)
     expect(PLATE.trace({ coordinates: [], type: 'MultiPoint' })).toBe('')
   })

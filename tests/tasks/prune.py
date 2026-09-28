@@ -187,7 +187,7 @@ def test_a_failed_listing_stops_the_run_before_any_delete(
     prune : ModuleType
 ):
     """
-    Asserts that a failed `gh cache list` exits the run before any delete,
+    Asserts that a failed `gh cache list` stops the task before any delete,
     carrying the error `gh` reported as a GitHub Actions annotation.
     """
     fp.register(["gh", "cache", "list", fp.any()], returncode=1, stderr="HTTP 403")

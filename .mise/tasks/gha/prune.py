@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# MISE description = "Delete the Actions cache entries newer runs have replaced"
+# MISE description = "Delete the Actions cache entries newer workflow runs replaced"
 """
-Deletes the Actions cache entries that newer runs have replaced, as the
-`gha:prune` task that the `🧹 Prune` job of the `🌊 Warm` workflow runs with
-the runner's own interpreter and the `gh` installed on it. The task reads
-every entry into `Caches` as an `Entry` and keeps the newest version of each
-cache. It deletes the older ones through `gh cache delete`, which needs the
-`actions: write` permission the prune job declares. It prints a line for
-each deleted entry and then the total number of bytes freed.
+Deletes the Actions cache entries that newer workflow runs have replaced, as
+the `gha:prune` task that the `🧹 Prune` job of the `🌊 Warm` workflow runs
+with the runner's own interpreter and the `gh` installed on it. The task
+reads every entry into `Caches` as an `Entry` and keeps the newest version
+of each cache. It deletes the older ones through `gh cache delete`, which
+needs the `actions: write` permission the prune job declares. It prints a
+line for each deleted entry and then the total number of bytes freed.
 """
 
 from dataclasses import dataclass, fields
@@ -45,10 +45,10 @@ class Entry:
         Works out which generation the entry belongs to, where every version
         of the same cache shares one generation.
 
-        Each run that saves a cache writes an entry whose key ends in a hash
-        of the files that decide its contents, so two entries are versions
-        of the same cache when the same branch or pull request saved them
-        and their keys differ only in that hash.
+        Each workflow run that saves a cache writes an entry whose key ends
+        in a hash of the files that decide its contents, so two entries
+        are versions of the same cache when the same branch or pull request
+        saved them and their keys differ only in that hash.
 
         Returns:
             The entry's `ref`, which names the branch or pull request that
@@ -113,7 +113,7 @@ class Caches:
     def listed(cls) -> Self:
         """
         Reads every entry `gh cache list` returns, requesting each field
-        `Entry` declares, and exits the run where the listing fails.
+        `Entry` declares, and stops the task where the listing fails.
         """
         # Without `--limit`, `gh cache list` returns at most 30 entries.
         listing = gh(

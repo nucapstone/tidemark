@@ -65,7 +65,7 @@ describe('rendering a marked word', () => {
       .toBe(`<p>a <${GLOSSARY_TERM} term="datum" class="${WHOLE_MARK}">datum</${GLOSSARY_TERM}></p>\n`)
   })
 
-  it.each(['a tide gauge', 'the CO-OPS record'])('keeps the short phrase in %s to one line', source => {
+  it.each(['a tide gauge', 'the CO-OPS series'])('keeps the short phrase in %s to one line', source => {
     expect(md.render(source)).toContain(`class="${WHOLE_MARK}"`)
   })
 

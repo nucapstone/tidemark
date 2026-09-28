@@ -292,7 +292,7 @@ class ErddapDataset(Positioned):
         return self.title.partition(f" {self.vendor.title()}")[0].rstrip(",")
 
     @property
-    def record(self) -> dict[str, object]:
+    def row(self) -> dict[str, object]:
         """
         Builds the row this dataset contributes to the catalog.
 
@@ -463,8 +463,8 @@ class CoopsRoster(CoopsRecord):
 
 class CoopsStation(CoopsRecord, Positioned):
     """
-    One NOAA reference station, read out of the `stations` list that wraps
-    it and the details block that `expand` folds into the same response.
+    One NOAA station, read out of the `stations` list that wraps it and the
+    details block that `expand` folds into the same response.
 
     The removal date carries no default, so a response fetched without that
     block raises rather than reading a station NOAA has removed as one it
@@ -507,7 +507,7 @@ class CoopsStation(CoopsRecord, Positioned):
         A station NOAA still operates takes the `NWLON_<id>` dataset the
         NERACOOS ERDDAP carries for it. A station NOAA has removed takes its
         bare station id instead, because that server carries no dataset for
-        a record it no longer receives.
+        a station it no longer receives.
 
         Returns:
             Whichever of those two keys this station takes.
@@ -515,7 +515,7 @@ class CoopsStation(CoopsRecord, Positioned):
         return self.identifier if self.retired else f"NWLON_{self.identifier}"
 
     @property
-    def record(self) -> dict[str, object]:
+    def row(self) -> dict[str, object]:
         """
         Builds the row this station contributes to the catalog.
 
@@ -538,7 +538,7 @@ class CoopsStation(CoopsRecord, Positioned):
     def from_identifier(cls, identifier: str) -> Self:
         """
         Asks CO-OPS for one station, requesting the dates that bracket its
-        record in the same response.
+        series in the same response.
 
         Returns:
             The station NOAA publishes under `identifier`.

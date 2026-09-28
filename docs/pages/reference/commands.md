@@ -1,6 +1,6 @@
 # The Command Line
 
-***Tidemark*** ships one command, `tidemark`, and every stage a reader reproduces runs through one of its subcommands. This page names each subcommand, says what it does, and lists what each of its parameters accepts.
+***Tidemark*** ships one command, `tidemark`, and every operation a reader reproduces runs through one of its subcommands. This page names each subcommand, says what it does, and lists what each of its parameters accepts.
 
 ## Running a Subcommand
 
@@ -22,7 +22,7 @@ The subcommands that reach a service or clear what a fetch wrote also have a [`m
 
 ## Every Subcommand
 
-The block below is rendered from the summary and the parameter descriptions in each subcommand's docstring by [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, so a reworded parameter reaches this page through `mise run docs:render`.
+The region below is rendered from the summary and the parameter descriptions in each subcommand's docstring by [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, so a reworded parameter reaches this page through `mise run docs:render`.
 
 <!-- tidemark-commands -->
 
@@ -32,7 +32,7 @@ The block below is rendered from the summary and the parameter descriptions in e
 tidemark COMMAND
 ```
 
-Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records.
+Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against the water levels Maine's tide gauges record.
 
 **Commands**:
 
@@ -40,10 +40,10 @@ Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surfac
 * [`catalog`](#tidemark-catalog): Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
 * [`cite`](#tidemark-cite): Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
 * [`clean`](#tidemark-clean): Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
-* [`fetch`](#tidemark-fetch): Fetches each source's records into its directory under `data/`.
+* [`fetch`](#tidemark-fetch): Fetches what each source publishes into its directory under `data/`.
 * [`login`](#tidemark-login): Logs in to NASA Earthdata, or names the source that already supplies a login.
 * [`run`](#tidemark-run): Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again, and records the settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens.
-* [`timetable`](#tidemark-timetable): Rebuilds the pass record the package ships from the passes `tidemark fetch swot` kept, meaning when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, every look the schedule promised each gauge, and the schedule itself.
+* [`schedule`](#tidemark-schedule): Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.
 
 #### `tidemark cache`
 
@@ -55,7 +55,7 @@ Lists the file under `.cache/hamilton/` holding each step's kept result, and the
 
 **Parameters**:
 
-* `--verbose`: Print the records the analysis steps write to standard error. *[default: False]*
+* `--verbose`: Print the log lines the analysis steps write to standard error. *[default: False]*
 
 #### `tidemark catalog`
 
@@ -100,7 +100,7 @@ Removes every entry under `data/` except `data/provided/`, which holds the stake
 
 #### `tidemark fetch`
 
-Fetches each source's records into its directory under `data/`.
+Fetches what each source publishes into its directory under `data/`.
 
 ##### `tidemark fetch gauges`
 
@@ -118,7 +118,7 @@ fetching anything.
 
 **Arguments**:
 
-* `STATIONS`: The catalog keys of the gauges to fetch, or none for every
+* `GAUGES`: The catalog keys of the gauges to fetch, or none for every
     gauge whose series the NERACOOS ERDDAP publishes.
 
 **Span**:
@@ -242,28 +242,28 @@ partway through a run.
     after testing radii out to 100 km, since the smallest differences from
     the gauges fell between 40 and 60 km. *[default: 50000]*
 * `--reference`: The height reference both readings are converted to before they are
-    compared. The default is NAVD 88, the datum the gauge records already
+    compared. The default is NAVD 88, the datum the gauge series already
     use. *[choices: ellipsoid, navd88]* *[default: navd88]*
-* `--verbose`: Print the records the analysis steps write to standard error. *[default: False]*
+* `--verbose`: Print the log lines the analysis steps write to standard error. *[default: False]*
 
-#### `tidemark timetable`
+#### `tidemark schedule`
 
 ```console
-tidemark timetable [OPTIONS]
+tidemark schedule [OPTIONS]
 ```
 
-Rebuilds the pass record the package ships from the passes `tidemark fetch swot` kept, meaning when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, every look the schedule promised each gauge, and the schedule itself.
+Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.
 
-A rebuild prints a line naming how many looks it wrote and how many of
-them the record holds. Where the fetch has kept no pass, it prints a
-line saying so and exits 1 without writing anything.
+A rebuild prints a line naming how many looks were due and how many
+of them the fetched passes hold. Where the fetch has kept no pass, it
+prints a line saying so and exits 1 without writing anything.
 
 **Parameters**:
 
-* `--check`: Computes the record without writing it, prints one line for
-    each table the rebuild reads differently from the one the
+* `--check`: Computes the schedule without writing it, prints one line
+    for each table the rebuild reads differently from the one the
     package ships, and exits 1 where anything differs. *[default: False]*
-* `--verbose`: Print the records the analysis steps write to standard error. *[default: False]*
+* `--verbose`: Print the log lines the analysis steps write to standard error. *[default: False]*
 
 <!-- /tidemark-commands -->
 
@@ -301,16 +301,16 @@ uv run tidemark login --check
 
 ### Fetching the Gauge Series
 
-`tidemark fetch` groups the commands that fetch a source into `data/`, and `tidemark fetch gauges` fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`. Run it through its task, which [The Gauge Records](../sources/series.md#fetching-the-records) describes in full:
+`tidemark fetch` groups the commands that fetch a source into `data/`, and `tidemark fetch gauges` fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`. Run it through its task, which [The Gauge Series](../sources/series.md#fetching-the-series) describes in full:
 
 ```bash
-mise run data:gauges
+mise run data:fetch:gauges
 ```
 
 Naming gauges after `--` fetches those alone:
 
 ```bash
-mise run data:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
+mise run data:fetch:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
 ```
 
 ### Fetching the SWOT Passes
@@ -318,13 +318,13 @@ mise run data:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
 `tidemark fetch swot` fetches every SWOT pass within reach of a gauge from PO.DAAC's archive into `data/swot/`, beside the table of their samples. Run it through its task, which [The Satellite Passes](../sources/swot.md#fetching-the-passes) describes in full:
 
 ```bash
-mise run data:swot
+mise run data:fetch:swot
 ```
 
 Passing `--threads` after `--` changes how many passes download at once:
 
 ```bash
-mise run data:swot -- --threads 8
+mise run data:fetch:swot -- --threads 8
 ```
 
 ### Computing the Analysis Steps
@@ -341,18 +341,18 @@ Naming a step computes that step and whatever it reads, and a flag changes one s
 uv run tidemark run targets --radius-m 50000
 ```
 
-### Rebuilding the Pass Record
+### Rebuilding the Pass Schedule
 
-`tidemark timetable` computes the pass schedule's tables from the passes `tidemark fetch swot` kept and writes them into the package, where [The Pass Schedule](../methods/schedule.md) draws them. Run it through its task once a fetch has added passes:
+`tidemark schedule` computes the pass schedule's tables from the passes `tidemark fetch swot` kept and writes them into the package, where [The Pass Schedule](../methods/schedule.md) draws them. Run it through its task once a fetch has added passes:
 
 ```bash
-mise run data:timetable
+mise run data:schedule
 ```
 
-Compute the same tables without writing anything, which exits 1 where the record the package ships no longer matches the fetched passes:
+Compute the same tables without writing anything, which exits 1 where the schedule the package ships no longer matches the fetched passes:
 
 ```bash
-mise run data:timetable -- --check
+mise run data:schedule -- --check
 ```
 
 ### Reading the Kept Results

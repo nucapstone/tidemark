@@ -6,7 +6,7 @@ This page sets out how a step is declared, what the project keeps between runs, 
 
 ## Declaring a Step
 
-A step is an ordinary function in the subpackage of whatever it produces, so the step that separates the gauges sits beside the catalog it reads rather than in a central file listing every stage in order. `tidemark run` computes every step the graph declares, and naming one on the command line computes that step and whatever it reads:
+A step is an ordinary function in the subpackage of whatever it produces, so the step that separates the gauges sits beside the catalog it reads rather than in a central file listing every step in order. `tidemark run` computes every step the graph declares, and naming one on the command line computes that step and whatever it reads:
 
 ```bash
 tidemark run targets

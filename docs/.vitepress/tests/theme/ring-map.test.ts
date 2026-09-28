@@ -5,15 +5,15 @@ import { h, nextTick }      from 'vue'
 
 import { ringPlate }             from '../../lib/shared/ring.ts'
 import { SCHEDULE }              from '../../lib/shared/schedule-schemas.ts'
-import * as timetable            from '../../lib/shared/timetable.ts'
+import * as schedule             from '../../lib/shared/schedule.ts'
 import { Menu }                  from '../../theme/menu.ts'
 import { RingMap }               from '../../theme/components/ring-map.ts'
 import { test }                  from '../common/mounting.ts'
 
 const PLATE    = ringPlate()
-const START    = timetable.placeOf(SCHEDULE.ring.start)
-const GAPPED   = timetable.PLACES.find(place => place.sides.some(side => !timetable.covering(side)))!
-const PORTLAND = timetable.placeOf('NWLON_8418150')
+const START    = schedule.placeOf(SCHEDULE.ring.start)
+const GAPPED   = schedule.PLACES.find(place => place.sides.some(side => !schedule.covering(side)))!
+const PORTLAND = schedule.placeOf('NWLON_8418150')
 
 /**
  * The ring map on the page over a table standing for its region, with the
@@ -28,14 +28,14 @@ function ringed() {
   const plate = map.find<SVGSVGElement>('.tm-ring-plate')
   const laid  = DOMRect.fromRect({ height: PLATE.height, width: PLATE.width, x: 0, y: 0 })
   plate.element.getBoundingClientRect = () => laid
-  const at = (place: timetable.Place) => {
+  const at = (place: schedule.Place) => {
     const [clientX, clientY] = PLATE.place(place)
     return { clientX, clientY }
   }
   return {
     map,
     plate,
-    point : (kind: string, place: timetable.Place, pointerType = 'mouse') =>
+    point : (kind: string, place: schedule.Place, pointerType = 'mouse') =>
       plate.element.dispatchEvent(new PointerEvent(kind, { bubbles: true, ...at(place), pointerType })),
     rows  : () => map.findAll('.tm-ring-row')
   }
@@ -46,7 +46,7 @@ describe('the list beside the map', () => {
     const { map, rows } = ringed()
     expect(map.find('.tm-menu-title').text()).toBe(START.title)
     expect(rows()).toHaveLength(START.sides.length)
-    expect(map.find('.visually-hidden').text()).toBe(timetable.sitting(START))
+    expect(map.find('.visually-hidden').text()).toBe(schedule.sitting(START))
   })
 
   test('names each row’s pass, the way it flew, and where its track runs, and marks the gap', async () => {
@@ -151,7 +151,7 @@ describe('naming a place on the map', () => {
 
   test('sets a name on the dot’s left where the plate leaves too little room on its right', async () => {
     const { map } = ringed()
-    const east    = timetable.PLACES.at(-1)!
+    const east    = schedule.PLACES.at(-1)!
     await map.findComponent(Menu).vm.$emit('preview', east.station)
     expect(map.find('.tm-ring-ghost text').attributes('text-anchor')).toBe('end')
   })

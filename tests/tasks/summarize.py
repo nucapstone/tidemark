@@ -1,8 +1,8 @@
 """
 Pins the verdict each workflow gate exits with and the sentence its template
-renders. Each case sets the `needs` context a gate reads and the variables
-the runner sets for the workflow, then checks the status `Gate.summarize`
-returns beside the line it prints.
+holds for that verdict. Each case sets the `needs` context a gate reads
+and the variables the runner sets for the workflow, then checks the status
+`Gate.summarize` returns beside the line it prints.
 """
 
 from collections.abc import Callable
@@ -120,21 +120,22 @@ def summarize(
             "ci",
             jobs(check="success"),
             0,
-            "✅ Run [`0123456`]",
+            "✅ Workflow run [`0123456`]",
             id = "ci-passed"
         ),
         param(
             "ci",
             jobs(check="failure"),
             1,
-            "❌ Run [`0123456`]",
+            "❌ Workflow run [`0123456`]",
             id = "ci-failed"
         ),
         param(
             "ci",
             {"check": job("failure", {"python-coverage": ATTACHED})},
             1,
-            f"The coverage report this run attached: [`python-coverage`]({ATTACHED}).",
+            "The coverage report this workflow run attached: "
+            f"[`python-coverage`]({ATTACHED}).",
             id = "ci-failed-attached"
         ),
         param(
@@ -148,7 +149,7 @@ def summarize(
             "site",
             jobs(check="failure"),
             1,
-            "❌ Run [`0123456`]",
+            "❌ Workflow run [`0123456`]",
             id = "site-failed"
         ),
         param(
@@ -190,8 +191,8 @@ def summarize(
             "pages",
             pages("success", "success"),
             0,
-            f"The coverage reports this run attached: [`python-coverage`]({ATTACHED}), "
-            f"[`site-coverage`]({ATTACHED}).",
+            "The coverage reports this workflow run attached: "
+            f"[`python-coverage`]({ATTACHED}), [`site-coverage`]({ATTACHED}).",
             id = "pages-attached"
         ),
         param(
@@ -224,19 +225,19 @@ def summarize(
             "warm",
             jobs(prune="success", sweep="success"),
             0,
-            "✅ Run [`0123456`]",
+            "✅ Workflow run [`0123456`]",
             id = "warm-passed"
         ),
         param(
             "warm",
             jobs(prune="skipped", sweep="failure"),
             1,
-            "❌ Run [`0123456`]",
+            "❌ Workflow run [`0123456`]",
             id = "warm-sweep-failed"
         )
     ]
 )
-def test_gate_renders_the_outcome_and_exits_with_the_verdict(
+def test_gate_writes_the_outcome_and_exits_with_the_verdict(
     capsys      : CaptureFixture[str],
     code        : int,
     monkeypatch : MonkeyPatch,
@@ -247,7 +248,7 @@ def test_gate_renders_the_outcome_and_exits_with_the_verdict(
 ):
     """
     Asserts that each gate returns the verdict of the jobs it waited on and
-    renders the sentence its template holds for that outcome.
+    writes the sentence its template holds for that outcome.
     """
     running(monkeypatch, workflow)
     monkeypatch.setenv("NEEDS", dumps(needs))
@@ -262,9 +263,9 @@ def test_a_pull_request_summary_names_its_branch_and_head(
     summarize   : ModuleType
 ):
     """
-    Asserts that a run a pull request started names the head of its branch,
-    which the workflow sets as `COMMIT`, and the branch itself, rather than
-    the merge commit and the ref the runner checks out.
+    Asserts that a workflow run a pull request started names the head of
+    its branch, which the workflow sets as `COMMIT`, and the branch itself,
+    rather than the merge commit and the ref the runner checks out.
     """
     running(monkeypatch, "ci")
     monkeypatch.setenv("COMMIT", "fedcba9876543210")
@@ -274,20 +275,20 @@ def test_a_pull_request_summary_names_its_branch_and_head(
 
     assert summarize.Gate.running().summarize() == 0
     assert (
-        "✅ Run [`fedcba9`](https://github.com/nucapstone/tidemark/commit/"
+        "✅ Workflow run [`fedcba9`](https://github.com/nucapstone/tidemark/commit/"
         "fedcba9876543210) on `39/drawing-theme-order`."
     ) in capsys.readouterr().out
 
 
-def test_summary_appends_to_the_step_summary_file(
+def test_summary_appends_to_the_workflow_step_summary_file(
     monkeypatch : MonkeyPatch,
     summarize   : ModuleType,
     tmp_path    : Path
 ):
     """
-    Asserts that rendering a summary appends it to the file that
+    Asserts that writing a summary appends it to the file that
     `$GITHUB_STEP_SUMMARY` names rather than printing it, which is how a
-    gate's verdict appears on the run's summary page.
+    gate's verdict appears on the workflow run's summary page.
     """
     page = tmp_path / "summary.md"
     running(monkeypatch, "ci")
@@ -295,7 +296,7 @@ def test_summary_appends_to_the_step_summary_file(
     monkeypatch.setenv("NEEDS", dumps(jobs(check="success")))
 
     assert summarize.Gate.running().summarize() == 0
-    assert "✅ Run [`0123456`]" in page.read_text(encoding="utf-8")
+    assert "✅ Workflow run [`0123456`]" in page.read_text(encoding="utf-8")
 
 
 @mark.parametrize(
@@ -323,9 +324,9 @@ def test_a_summary_leaves_out_what_its_run_did_not_publish(
     Asserts that a summary names no report where an upload left its output
     empty, as it is on every row of a matrix but the one that attaches a
     report and on a row cancelled before its upload, and sets out no table
-    of totals for a `🌊 Pages` run that did not deploy, even where its build
-    wrote a history, since that history leads with a total the site never
-    published.
+    of totals for a `🌊 Pages` workflow run that did not deploy, even where
+    its build wrote a history, since that history leads with a total the
+    site never published.
     """
     running(monkeypatch, workflow)
     monkeypatch.setenv("NEEDS", dumps(needs))

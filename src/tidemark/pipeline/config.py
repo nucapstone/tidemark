@@ -16,7 +16,7 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
 from typing import Annotated, NamedTuple, Self
 
-from tidemark.storage.cache import Store
+from tidemark.storage.store import Store
 
 type Days       = Annotated[Span, AfterValidator(Span.ordered)]
 type Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.]+$")]
@@ -273,7 +273,7 @@ class PipelineConfig(
     reference: Reference = Reference.NAVD88
     """
     The height reference both readings are converted to before they are
-    compared. The default is NAVD 88, the datum the gauge records already
+    compared. The default is NAVD 88, the datum the gauge series already
     use.
     """
 
@@ -291,11 +291,11 @@ class PipelineConfig(
         `.env` file that pydantic-settings reads by default.
 
         The `pyproject.toml` this reads is the one in the clone the package
-        was installed from, which `Store.repository` resolves through the
-        same install record that locates `data/`, rather than one in the
-        current working directory, which is where pydantic-settings looks by
-        default. A path carrying no `pyproject.toml` leaves every setting on
-        its own default.
+        was installed from rather than one in the current working directory,
+        which is where pydantic-settings looks by default. The clone is the
+        one `Store.repository` resolves through the `direct_url.json` that
+        PEP 610 defines, the same file that locates `data/`. A path carrying
+        no `pyproject.toml` leaves every setting on its own default.
         """
         return (
             init_settings,

@@ -2,9 +2,9 @@
 Declares the tables a SWOT fetch writes and the pass schedule computes,
 meaning `SampleSchema` for the samples `tidemark fetch swot` keeps within
 reach of a gauge and `TrackSchema` for the nadir track of every pass it
-kept, beside the tables `tidemark run` computes from them, from where each
-gauge sits across every pass near it to every look the schedule promised it,
-which `tidemark timetable` writes into the package.
+kept, beside the tables `tidemark run` computes from them, from where
+each gauge sits across every pass near it to every look due there, which
+`tidemark schedule` writes into the package.
 
 A column read out of a pass keeps the name JPL's `SWOT Level 2 KaRIn
 Low Rate Sea Surface Height Product Description`, JPL D-56407, gives the
@@ -81,11 +81,11 @@ def banded(flag: str) -> Any:
 
 def cycled() -> Any:
     """
-    Declares the column naming the repeat cycle a row belongs to, which a
-    granule holds as a global attribute.
+    Declares the column naming the cycle a row belongs to, which a granule
+    holds as a global attribute.
     """
     return sourced(
-        description = "The number of the repeat cycle",
+        description = "The number of the cycle",
         kind        = Held.ATTRIBUTE
     )
 
@@ -111,11 +111,11 @@ def measured(**given: Any) -> Any:
 
 def numbered() -> Any:
     """
-    Declares the column naming a pass within its repeat cycle, which a
-    granule holds as a global attribute.
+    Declares the column naming a pass within its cycle, which a granule
+    holds as a global attribute.
     """
     return sourced(
-        description = "The number of the pass within its repeat cycle",
+        description = "The number of the pass within its cycle",
         kind        = Held.ATTRIBUTE
     )
 
@@ -451,8 +451,8 @@ class CrossingSchema(PassSchema):
 
 class CycleSchema(TableSchema):
     """
-    The cycles table, one row for each repeat cycle of the 21-day orbit from
-    the first the fetch kept a pass from to the last, naming the instant the
+    The cycles table, one row for each cycle of the 21-day orbit from the
+    first the fetch kept a pass from to the last, naming the instant the
     cycle began.
     """
 
@@ -517,28 +517,28 @@ class LookSchema(PassSchema):
     """
     The looks table, one row for each cycle of each pass whose swath covers
     a gauge, from the first crossing the fetch kept to the last, naming when
-    the pass crossed the gauge or was due to and whether the record holds
-    the look.
+    the pass crossed the gauge or was due to and whether the fetched passes
+    hold the look.
     """
 
     seen: bool = Field(
         description = (
-            "Whether the record holds the look, meaning a crossing of that cycle "
-            "whose swath covers the gauge"
+            "Whether the fetched passes hold the look, meaning a crossing of that "
+            "cycle whose swath covers the gauge"
         )
     )
     station : str = catalog_key()
     time    : Datetime("us", "UTC") = Field(
         description = (
             "The instant the swath crossed the gauge, or the instant it was due to "
-            "where the record holds no look, in UTC"
+            "where the fetched passes hold no look, in UTC"
         )
     )
 
 
-class ScheduleSchema(TableSchema):
+class CountSchema(TableSchema):
     """
-    The pass schedule, one row for each gauge the station catalog holds,
+    The counts table, one row for each gauge the station catalog holds,
     counting the passes of the 21-day orbit whose swath covers it.
     """
 
@@ -551,7 +551,7 @@ class ScheduleSchema(TableSchema):
     )
     passes_per_cycle: float = Field(
         description = (
-            "The passes whose swath covered the gauge in an average repeat cycle, "
+            "The passes whose swath covered the gauge in an average cycle, "
             "empty where no pass of the 21-day orbit covers any gauge"
         ),
         ge       = 0,
@@ -566,11 +566,11 @@ class ScheduleSchema(TableSchema):
     station: str = catalog_key()
 
 
+CountFrame       = DataFrame[CountSchema]
 CrossingFrame    = DataFrame[CrossingSchema]
 CycleFrame       = DataFrame[CycleSchema]
 DistanceFrame    = DataFrame[DistanceSchema]
 GroundTrackFrame = DataFrame[GroundTrackSchema]
 LookFrame        = DataFrame[LookSchema]
 SampleFrame      = DataFrame[SampleSchema]
-ScheduleFrame    = DataFrame[ScheduleSchema]
 TrackFrame       = DataFrame[TrackSchema]

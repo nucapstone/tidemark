@@ -13,7 +13,7 @@
 
 ***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures only the distance from its sensor down to the water, so turning that distance into a water surface elevation needs the elevation of the sensor itself, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so every pass over an existing gauge is a second reading of the same water surface.
 
-*Tidemark* compares the two readings at the low-cost gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast. It holds the NOAA reference stations on the open coast and the USGS gauges in its estuaries as the standard, since an agency has already established the vertical reference of each. The [documentation site](https://tidemark.fyi/) explains the problem, the inputs, and how the analysis is computed.
+*Tidemark* compares the two readings at the low-cost gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast. It holds the NOAA stations on the open coast and the USGS gauges in its estuaries as the standard, since an agency has already established the vertical reference of each. The [documentation site](https://tidemark.fyi/) explains the problem, the inputs, and how the analysis is computed.
 
 > [!NOTE]
 > *Tidemark* is early in its development, and the package, the data access, and the comparison method are being built one issue at a time. Each week's release gathers every change merged since the one before it.
@@ -22,13 +22,13 @@
 
 ## 🛰️ Aims
 
-SWOT measures a given stretch of coast only when the satellite passes overhead, so it cannot replace a gauge for forecasting, but every pass over an existing gauge is a second reading of the same water surface. Where a pass crosses a gauge, the satellite's height for that water and the gauge's distance down to it add up to the sensor's elevation, once the two readings are matched in time and place. A pass that also crosses an anchor, meaning a NOAA reference station or a USGS gauge whose elevation an agency has already established, shows how far that pass's own height is off. *Tidemark* asks, in order:
+SWOT measures a given stretch of coast only when the satellite passes overhead, so it cannot replace a gauge for forecasting, but every pass over an existing gauge is a second reading of the same water surface. Where a pass crosses a gauge, the satellite's height for that water and the gauge's distance down to it add up to the sensor's elevation, once the two readings are matched in time and place. A pass that also crosses an anchor, meaning a NOAA station or a USGS gauge whose elevation an agency has already established, shows how far that pass's own height is off. *Tidemark* asks, in order:
 
 1. Whether the water height a satellite pass reports beside an anchor matches the height that anchor records at the same instant closely enough for the comparison to be worth making, once both are brought onto one vertical datum
 2. Whether the elevations the passes give a low-cost gauge's sensor settle on one answer as they accumulate, once each pass is checked against the anchors it crosses, since a single pass is noisy
 3. How far that answer falls from the sensor's surveyed elevation, which is the accuracy a new gauge could expect without a survey crew's visit
 
-The survey protocol the network follows is designed to hold a sensor's vertical uncertainty under **five centimeters**, and since the network's published account[^baranes2026] does not report the uncertainty its surveys reached, that design target is the figure an estimate from orbit has to meet. **[The Unsurveyed Gauge](https://tidemark.fyi/background/network)** sets out where the number comes from, and nothing here claims an answer to any of these questions yet.
+The survey protocol the network follows is designed to hold a sensor's vertical uncertainty under **five centimeters**, and since the network's published account[^baranes2026] does not report the uncertainty its surveys reached, that design goal is the figure an estimate from orbit has to meet. **[The Unsurveyed Gauge](https://tidemark.fyi/background/network)** sets out where the number comes from, and nothing here claims an answer to any of these questions yet.
 
 ---
 
@@ -45,7 +45,7 @@ uv run tidemark
 mise doctor project
 ```
 
-`mise trust` marks the clone's own `.mise/config.toml` as a file mise may read, and `uv run` builds `.venv` from `uv.lock` before running the command, so the package needs no install step of its own. `mise doctor project` then prints a pass or a failure for each thing a clone needs beyond the tools, naming the command that supplies whatever is missing or the status page to read when a service is down. On a machine that has not saved a login yet, the one check still failing is `earthdata`, which passes once `mise run data:login` saves a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login.
+`mise trust` marks the clone's own `.mise/config.toml` as a file mise may read, and `uv run` builds `.venv` from `uv.lock` before running the command, so the package needs no install step of its own. `mise doctor project` then prints a success or a failure for each thing a clone needs beyond the tools, naming the command that supplies whatever is missing or the status page to read when a service is down. On a machine that has not saved a login yet, the one check still failing is `earthdata`, which passes once `mise run data:login` saves a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login.
 
 Each source's files go into a directory of their own under `data/`, which git ignores, so neither what a fetch writes nor a file shared by hand enters the repository. **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** lists every check, how to save the login, and where each source's files go.
 
@@ -55,19 +55,19 @@ Each source's files go into a directory of their own under `data/`, which git ig
 
 ## ⛵ Development
 
-`mise tasks` lists every task a reader runs, and `mise ci` runs on your machine every check GitHub Actions runs on a pull request. The table below names the tasks used most often.
+`mise tasks` lists every task a reader runs, and `mise verify` runs on your machine every check GitHub Actions runs on a pull request. The table below names the tasks used most often.
 
 | **Command** | **What It Does** |
 |---|---|
 | `mise test` | *Runs the test suite* |
-| `mise check` | *Reports every rewrite the formatter would make and every lint finding* |
-| `mise coverage` | *Runs the suite under coverage, fails when the project total falls below **95%**, and writes the HTML report to `.cache/coverage/py/`* |
+| `mise lint` | *Reports every rewrite the formatter would make and every lint finding* |
+| `mise cover` | *Runs the suite under coverage, fails when the project total falls below **95%**, and writes the HTML report to `.cache/coverage/py/`* |
 | `mise format` | *Rewrites the Python source to the house style* |
-| `mise dev` | *Serves the site, reloading a page as it is edited* |
-| `mise build` | *Renders the site exactly as the deployment serves it* |
+| `mise serve` | *Serves the site, reloading a page as it is edited* |
+| `mise build` | *Builds the site exactly as the deployment serves it* |
 | `mise audit` | *Reports every place two files state one value differently, and every install a task runs without its lockfile* |
 
-`mise check`, `mise coverage`, `mise build`, and `mise audit` are also checks GitHub Actions runs on a pull request, so a pull request fails on the same command that fails locally. **[The Task Reference](https://tidemark.fyi/reference/tasks)** names every task beside the aliases above, and **[The Command Line](https://tidemark.fyi/reference/commands)** names each `tidemark` subcommand and what its parameters accept. [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release, and it lists every check a pull request runs.
+`mise lint`, `mise cover`, `mise build`, and `mise audit` are also checks GitHub Actions runs on a pull request, so a pull request fails on the same command that fails locally. **[The Task Reference](https://tidemark.fyi/reference/tasks)** names every task beside the aliases above, and **[The Command Line](https://tidemark.fyi/reference/commands)** names each `tidemark` subcommand and what its parameters accept. [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release, and it lists every check a pull request runs.
 
 
 ---
@@ -91,6 +91,6 @@ Each section of the [site](https://tidemark.fyi/) opens on a page summarizing wh
 
 *Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Professor Bogden. The [Gulf of Maine Research Institute](https://gmri.org/) runs the low-cost gauge network with NERACOOS, and its Coastal Dynamics Lab holds the surveyed sensor elevations and shares them as the project's stakeholder.
 
-SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge records come from the GMRI and NERACOOS coastal flood forecasting network, from the USGS gauges the NERACOOS ERDDAP also serves, and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, the faces the figures are drawn in ship under the SIL Open Font License each one carries beside it in `src/tidemark/figures/fonts/`, and `CITATION.cff` carries the citation.
+SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). Tide gauge series come from the GMRI and NERACOOS coastal flood forecasting network, from the USGS gauges the NERACOOS ERDDAP also serves, and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, the faces the figures are drawn in ship under the SIL Open Font License each one carries beside it in `src/tidemark/figures/fonts/`, and `CITATION.cff` carries the citation.
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>

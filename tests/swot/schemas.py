@@ -22,7 +22,7 @@ from xarray.testing     import assert_identical
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.pipeline.config import PipelineConfig, Quality
-from tidemark.storage.cache   import Store
+from tidemark.storage.store   import Store
 from tidemark.swot.frames     import SampleSchema, TrackSchema
 from tidemark.swot.schemas    import Granule, Listing, Reach, Subset, Tally
 
@@ -100,13 +100,13 @@ def granules() -> list[Granule]:
 @fixture
 def subset(data: Store) -> Subset:
     """
-    Builds the record of a fetch kept around the Bar Harbor gauge, creating
-    its directory under the test's own data root.
+    Builds the manifest of a fetch kept around the Bar Harbor gauge,
+    creating its directory under the test's own data root.
     """
-    record = around()
-    record.prepare()
+    manifest = around()
+    manifest.prepare()
 
-    return record
+    return manifest
 
 
 @fixture
@@ -156,10 +156,10 @@ def test_a_fetch_fills_a_directory_per_collection_and_file(data: Store):
     `data/swot/`, named for the file each pass is read from, with the table
     beside the parts.
     """
-    record = around()
+    subset = around()
 
-    assert record.directory == data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
-    assert record.table == record.directory / "samples.parquet"
+    assert subset.directory == data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
+    assert subset.table == subset.directory / "samples.parquet"
 
 
 def test_a_fetch_keeps_every_variable_on_the_lines_within_reach(
@@ -215,7 +215,7 @@ def test_a_gauge_between_the_outermost_gauges_leaves_every_part_in_place(
     subset   : Subset
 ):
     """
-    Asserts that a record naming one more gauge, no further out than the
+    Asserts that a fetch naming one more gauge, no further out than the
     gauges already held, dumps the manifest the directory already holds, so
     preparing the directory for it keeps every part a fetch cut.
     """
@@ -282,7 +282,7 @@ def test_a_gauge_past_the_outermost_gauges_empties_the_directory(
     subset   : Subset
 ):
     """
-    Asserts that a record naming one more gauge north of every gauge already
+    Asserts that a fetch naming one more gauge north of every gauge already
     held widens the box, so preparing the directory for it removes every
     part cut for the narrower box.
     """
@@ -452,17 +452,17 @@ def test_a_pass_with_no_sample_within_reach_is_kept_empty(
     gauge is kept as a part holding no line, so a later fetch counts it as
     present, and that it reads as no sample at all.
     """
-    record = around().model_copy(
+    subset = around().model_copy(
         update = {"reach": Reach(gauges=((30.0, -80.0),), meters=50_000)}
     )
-    record.prepare()
-    part = landed(granules[0], record)
+    subset.prepare()
+    part = landed(granules[0], subset)
 
     with open_dataset(part, engine="h5netcdf") as kept:
         assert kept.sizes["num_lines"] == 0
 
-    assert record.absent(Listing(granules[:1])) == []
-    assert record.read(part).height == 0
+    assert subset.absent(Listing(granules[:1])) == []
+    assert subset.read(part).height == 0
 
 
 def test_a_position_the_product_filled_with_nothing_is_not_within_reach(subset: Subset):
@@ -717,6 +717,25 @@ def test_the_listing_keeps_passes_in_the_order_they_were_measured(
     ]
 
 
+def test_the_manifest_of_a_fetch_names_the_box_rather_than_each_gauge(subset: Subset):
+    """
+    Asserts that the manifest a fetch writes carries the box and the
+    distance, and no gauge's position.
+    """
+    assert subset.model_dump()["reach"] == {"box": subset.reach.box, "meters": 50_000}
+
+
+@mark.parametrize(("meters", "distance"), [(50_000, "50 km"), (2_500, "2.5 km")])
+def test_a_reach_names_its_distance_in_kilometers(meters: int, distance: str):
+    """
+    Asserts that a reach names its distance in kilometers, keeping a
+    fraction only where the distance carries one.
+    """
+    assert Reach(gauges=(BAR_HARBOR,), meters=meters).over == (
+        f"over the box around every gauge's {distance} reach"
+    )
+
+
 def test_the_parts_a_listing_no_longer_names_are_pruned(
     archive : Archive,
     search  : Search,
@@ -734,25 +753,6 @@ def test_the_parts_a_listing_no_longer_names_are_pruned(
     assert subset.prune(newer) == 1
     assert subset.passes == []
     assert subset.absent(newer) == list(newer)
-
-
-@mark.parametrize(("meters", "distance"), [(50_000, "50 km"), (2_500, "2.5 km")])
-def test_a_reach_names_its_distance_in_kilometers(meters: int, distance: str):
-    """
-    Asserts that a reach names its distance in kilometers, keeping a
-    fraction only where the distance carries one.
-    """
-    assert Reach(gauges=(BAR_HARBOR,), meters=meters).over == (
-        f"over the box around every gauge's {distance} reach"
-    )
-
-
-def test_the_record_of_a_fetch_names_the_box_rather_than_each_gauge(subset: Subset):
-    """
-    Asserts that the record a fetch writes as its manifest carries the box
-    and the distance, and no gauge's position.
-    """
-    assert subset.model_dump()["reach"] == {"box": subset.reach.box, "meters": 50_000}
 
 
 def test_the_samples_table_holds_every_pass_the_directory_holds(

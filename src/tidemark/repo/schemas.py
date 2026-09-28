@@ -62,7 +62,7 @@ class Job(BaseModel, extra="ignore", frozen=True):
     """
     One job of a workflow, holding the name GitHub displays, the ids of the
     jobs it waits for, the variables it sets, the strategy its matrix sits
-    under, and its steps, any of which a job may leave unset.
+    under, and its workflow steps, any of which a job may leave unset.
 
     GitHub writes `needs` as one id or as a list of them and this model
     normalizes both to a list, which the gate check compares against the
@@ -96,9 +96,10 @@ class Job(BaseModel, extra="ignore", frozen=True):
     def tools(self) -> set[str]:
         """
         Gathers every tool subset the job passes to the provisioning action,
-        read from its `TOOLS` variable, a matrix row's `tools`, and a step's
-        own `tools` input. A value holding an expression only forwards one
-        of the others, as `${{ matrix.tools }}` does, so it is left out.
+        read from its `TOOLS` variable, a matrix row's `tools`, and a
+        workflow step's own `tools` input. A value holding an expression
+        only forwards one of the others, as `${{ matrix.tools }}` does, so
+        it is left out.
         """
         return {
             value
@@ -115,7 +116,7 @@ class Label(BaseModel, extra="forbid", frozen=True):
     """
     One row of the label registry, carrying the name, the one-line
     description, and the six lowercase hex digits of the color that `mise
-    run gha:labels` syncs to the repository.
+    run gha:sync:labels` syncs to the repository.
     """
 
     color       : Annotated[str, Field(pattern=f"^{DIGITS}$")]

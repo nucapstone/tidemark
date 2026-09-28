@@ -16,7 +16,8 @@ import { asking, resizing, test } from '../common/mounting.ts'
 const WIDE = 400
 
 /**
- * Where a step stands along the bar, as the style the knot or a tick writes.
+ * Where a color or a ramp step stands along the bar, as the style the knot or a
+ * tick writes.
  */
 const along = (token: palette.PaletteName): string =>
   `--tm-palette-at: ${Math.round(palette.ALONG[token] / 100 * WIDE)}px;`
@@ -67,11 +68,11 @@ function repainted(widget: VueWrapper): { frames: string[], length: unknown, off
 }
 
 describe('the palette’s card', () => {
-  test('opens on its starting step, naming it beside its hex and its mix', async () => {
+  test('opens on its starting ramp step, naming it beside its hex and its mix', async () => {
     const widget = await opened()
     const start  = WIDGETS.palette.start
     expect(card(widget)).toBe([
-      palette.STEPS[start as keyof typeof palette.STEPS].name,
+      palette.RAMP_STEPS[start as keyof typeof palette.RAMP_STEPS].name,
       palette.PALETTE[start],
       palette.NAMES[start],
       palette.RECIPES[start]
@@ -80,7 +81,7 @@ describe('the palette’s card', () => {
       .toBe(palette.NAMES[start])
   })
 
-  test('gives a meter the contrast the step keeps on each scheme’s page', async () => {
+  test('gives a meter the contrast the ramp step keeps on each scheme’s page', async () => {
     const widget = await opened()
     const hex    = palette.PALETTE[WIDGETS.palette.start]
     const meters = widget.findAll('.tm-palette-card [role=meter]')
@@ -94,7 +95,7 @@ describe('the palette’s card', () => {
     expect(card(widget)).toBe(['base', '#5069ad', 'Toronto', 'As declared'].join(' | '))
   })
 
-  test('takes the card to a step picked by its point on the curve', async () => {
+  test('takes the card to a ramp step picked by its point on the curve', async () => {
     const widget = await opened()
     await widget.findAll('.tm-curve-point')[0]!.trigger('click')
     expect(card(widget)).toContain(palette.NAMES[palette.LADDERS.toronto[0]!])
@@ -126,7 +127,7 @@ describe('a reader of the palette’s card', () => {
 })
 
 describe('the palette’s repaint', () => {
-  test('drains a step that keeps less than all its chroma through its whole mix', async () => {
+  test('drains a ramp step that keeps less than all its chroma through its whole mix', async () => {
     const widget = await opened()
     await pick(widget, 'toronto-mid')
     await pick(widget, 'toronto-haze')
@@ -135,7 +136,7 @@ describe('the palette’s repaint', () => {
     expect([length, offsets[1]]).toStrictEqual([WIDGETS.palette.drain.length, WIDGETS.palette.drain.at])
   })
 
-  test('glides a step that keeps all its chroma straight to its color', async () => {
+  test('glides a ramp step that keeps all its chroma straight to its color', async () => {
     const widget = await opened()
     await pick(widget, 'toronto-pale')
     const { frames, length } = repainted(widget)
@@ -152,7 +153,7 @@ describe('the palette’s repaint', () => {
 })
 
 describe('the palette’s bar', () => {
-  test('sets the knot and each tick at its step’s place along the bar, in whole pixels', async () => {
+  test('sets the knot and each tick at its ramp step’s place along the bar, in whole pixels', async () => {
     const widget = await opened()
     expect(widget.get('.tm-palette-knot').attributes('style')).toContain(along(WIDGETS.palette.start))
     expect(widget.findAll('.tm-palette-tick:not(.tm-palette-gone)').map(tick => tick.attributes('style')))
@@ -192,7 +193,7 @@ describe('the palette’s widget over its table', () => {
 })
 
 describe('the foot of the palette’s card', () => {
-  test('lists where the palette sets the step it opens on', async () => {
+  test('lists where the palette sets the ramp step it opens on', async () => {
     const widget = await opened()
     for (const use of palette.USES[WIDGETS.palette.start]) expect(note(widget)).toContain(use)
   })
@@ -209,7 +210,7 @@ describe('the foot of the palette’s card', () => {
     expect(note(widget)).toContain('No role, mark, or series takes it.')
   })
 
-  test('keeps a note for every color and step in one stack, so the card stands still', async () => {
+  test('keeps a note for every color and ramp step in one stack, so the card stands still', async () => {
     expect((await opened()).findAll('.tm-palette-card .tm-stack-layer')).toHaveLength(Object.keys(palette.PALETTE).length)
   })
 })

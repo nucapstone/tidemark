@@ -26,7 +26,7 @@ export interface Placed {
 const AnalysisGraph = defineAsyncComponent(async () => (await import('./analysis-graph.ts')).AnalysisGraph)
 /**
  * The calendar of a gauge's looks, loaded only on the schedule page, since it
- * carries the pass record the page draws from.
+ * carries the pass schedule the page draws from.
  */
 const Calendar = defineAsyncComponent(async () => (await import('./calendar.ts')).Calendar)
 /**
@@ -40,13 +40,13 @@ const Emblems = defineAsyncComponent(async () => (await import('./emblems.ts')).
  */
 const Faces   = defineAsyncComponent(async () => (await import('./faces.ts')).Faces)
 /**
- * The palette's widget, loaded only on the identity page, since its curve
- * reads each step's lightness and contrast through culori.
+ * The palette's widget, loaded only on the identity page, since its curve reads
+ * each ramp step's lightness and contrast through culori.
  */
 const Palette = defineAsyncComponent(async () => (await import('./palette.ts')).Palette)
 /**
  * The ring map, loaded only on the schedule page, since it carries the pass
- * record the page draws from.
+ * schedule the page draws from.
  */
 const RingMap = defineAsyncComponent(async () => (await import('./ring-map.ts')).RingMap)
 /**

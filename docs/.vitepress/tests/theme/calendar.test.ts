@@ -5,14 +5,14 @@ import { h }                    from 'vue'
 
 import * as calendar           from '../../lib/shared/calendar.ts'
 import { SCHEDULE }            from '../../lib/shared/schedule-schemas.ts'
-import * as timetable          from '../../lib/shared/timetable.ts'
+import * as schedule           from '../../lib/shared/schedule.ts'
 import { Calendar }            from '../../theme/components/calendar.ts'
-import { RecordStrip }         from '../../theme/components/calendar-strip.ts'
+import { SpanStrip }         from '../../theme/components/calendar-strip.ts'
 import { Menu }                from '../../theme/menu.ts'
 import { test }                from '../common/mounting.ts'
 
-const START      = timetable.placeOf(SCHEDULE.calendar.start)
-const STONINGTON = timetable.PLACES.find(place => place.name.startsWith('Stonington'))!
+const START      = schedule.placeOf(SCHEDULE.calendar.start)
+const STONINGTON = schedule.PLACES.find(place => place.name.startsWith('Stonington'))!
 
 /**
  * The calendar on the page over a table standing for its region, beside ways
@@ -43,13 +43,13 @@ describe('the calendar at rest', () => {
     const opening           = calendar.sundayOf(calendar.homeOf(START) + calendar.DAY)
     const drawn             = calendar.weeksFrom(opening).flatMap(week => week.days)
     const days              = new Set(drawn.map(day => day.key))
-    const inside            = START.looks.filter(look => days.has(timetable.dayOf(look.time)))
+    const inside            = START.looks.filter(look => days.has(schedule.dayOf(look.time)))
     expect(widget.findAll('.tm-calendar-day')).toHaveLength(SCHEDULE.calendar.weeks * 7)
     expect(looks()).toHaveLength(inside.length)
     expect(widget.findAll('.tm-calendar-missed').length).toBeGreaterThan(0)
   })
 
-  test('says in its well how many looks the record holds, and folds the region’s table beneath it', () => {
+  test('says in its well how many looks the fetched passes hold, and folds the region’s table beneath it', () => {
     const { well, widget } = shown()
     expect(well()).toBe(calendar.resting(START))
     expect(widget.find('details.tm-values table').text()).toBe('every look')
@@ -105,23 +105,23 @@ describe('reaching for a pass on the axis', () => {
   test('tells of a pass whose gap the gauge sits in that it gives no look', async () => {
     const { chip, widget, well } = shown()
     await widget.findComponent(Menu).vm.$emit('update:picked', STONINGTON.station)
-    const gap = STONINGTON.sides.find(side => !timetable.covering(side))!
+    const gap = STONINGTON.sides.find(side => !schedule.covering(side))!
     await chip(gap.pass_number).trigger('focus')
     expect(well()).toMatch(/inside the gap, so it gives the gauge no look\.$/u)
   })
 })
 
-describe('moving through the record', () => {
+describe('moving through the span', () => {
   test('opens a place picked from the menu on its own latest missing look', async () => {
     const { well, widget } = shown()
     await widget.findComponent(Menu).vm.$emit('update:picked', STONINGTON.station)
-    expect(widget.findComponent(RecordStrip).props('from')).toBe(calendar.homeOf(STONINGTON))
+    expect(widget.findComponent(SpanStrip).props('from')).toBe(calendar.homeOf(STONINGTON))
     expect(well()).toBe(calendar.resting(STONINGTON))
   })
 
   test('takes the calendar to a look a ring on the strip stands for, and marks it', async () => {
     const { well, widget } = shown()
-    const ring             = widget.findAll('.tm-record-ring')[0]!
+    const ring             = widget.findAll('.tm-span-ring')[0]!
     await ring.trigger('pointerdown')
     await ring.trigger('click')
     expect(widget.find('.tm-calendar-arrived').exists()).toBe(true)
@@ -130,16 +130,16 @@ describe('moving through the record', () => {
 
   test('steps the window a week at a time with the keys, and names the dates it spans', async () => {
     const { widget } = shown()
-    const window     = widget.find('.tm-record-window')
-    const from       = widget.findComponent(RecordStrip).props('from')
+    const window     = widget.find('.tm-span-window')
+    const from       = widget.findComponent(SpanStrip).props('from')
     await window.trigger('keydown', { key: 'ArrowRight' })
-    expect(widget.findComponent(RecordStrip).props('from')).toBeCloseTo(from + 7 * calendar.DAY)
+    expect(widget.findComponent(SpanStrip).props('from')).toBeCloseTo(from + 7 * calendar.DAY)
     expect(window.attributes('aria-valuetext')).toMatch(/^[A-Z][a-z]{2} \d+, \d{4} to [A-Z][a-z]{2} \d+, \d{4}$/u)
   })
 
-  test('sets the window around a press on the strip, and fades the days past the record at its end', async () => {
+  test('sets the window around a press on the strip, and fades the days past the span at its end', async () => {
     const { widget } = shown()
-    const track      = widget.find<HTMLElement>('.tm-record-track')
+    const track      = widget.find<HTMLElement>('.tm-span-track')
     track.element.getBoundingClientRect = () => DOMRect.fromRect({ height: 30, width: 1000, x: 0, y: 0 })
     track.element.setPointerCapture = vi.fn<(pointer: number) => void>()
     await track.trigger('pointerdown', { button: 0, clientX: 1000, pointerId: 1 })

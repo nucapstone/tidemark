@@ -31,8 +31,8 @@ from types import ModuleType, SimpleNamespace
 from hooks.paths             import Checkout
 from tidemark.figures.theme  import Theme
 from tidemark.gauges.catalog import Catalog
-from tidemark.storage.cache  import Store
-from tidemark.swot.timetable import Timetable
+from tidemark.storage.store  import Store
+from tidemark.swot.schedule  import Schedule
 
 CLEARED = (
     "CLICOLOR", "COLORTERM", "COLUMNS", "COMMIT",
@@ -169,10 +169,10 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     machine running the suite change a result. Some of them set whether a
     console prints color and how wide it lays out a line, some hold a NASA
     Earthdata login, `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY` name the
-    files a GitHub Actions runner collects a step's outputs and a run's
-    summary page from, `COMMIT` names the commit a workflow reports on,
-    and the rest name the directories where a tool keeps its configuration,
-    data, and state, which the XDG convention defines.
+    files a GitHub Actions runner collects a workflow step's outputs and a
+    workflow run's summary page from, `COMMIT` names the commit a workflow
+    reports on, and the rest name the directories where a tool keeps its
+    configuration, data, and state, which the XDG convention defines.
 
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
     from choosing a color system, then points `HOME`, `HOOKS_STATE_DIR`,
@@ -288,17 +288,17 @@ def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
 
 
 @fixture
-def timetabled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+def scheduled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     """
-    Points every read and write of the pass record's Parquet files at copies
-    inside `tmp_path` and returns that directory, so a test rebuilds the
-    record without touching the files the package ships.
+    Points every read and write of the pass schedule's Parquet files at
+    copies inside `tmp_path` and returns that directory, so a test rebuilds
+    the schedule without touching the files the package ships.
     """
-    for table in Timetable.model_fields:
-        Timetable.destination(table).copy(tmp_path / f"{table}.parquet")
+    for table in Schedule.model_fields:
+        Schedule.destination(table).copy(tmp_path / f"{table}.parquet")
 
     monkeypatch.setattr(
-        Timetable,
+        Schedule,
         "destination",
         classmethod(lambda cls, table: tmp_path / f"{table}.parquet")
     )

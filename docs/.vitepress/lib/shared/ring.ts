@@ -3,7 +3,7 @@ import { type GeoPermissibleObjects, geoCircle, geoMercator, geoPath } from 'd3-
 import { SHORE, lonLat }       from './coast.ts'
 import { type Ring, SCHEDULE } from './schedule-schemas.ts'
 import * as svg                from './svg.ts'
-import * as timetable          from './timetable.ts'
+import * as schedule           from './schedule.ts'
 
 /**
  * The plate the ring map draws the coast on, fitted so the ring around every
@@ -23,14 +23,14 @@ export interface RingPlate {
   width  : number
 }
 
-type Located = Pick<timetable.Place, 'latitude' | 'longitude'>
+type Located = Pick<schedule.Place, 'latitude' | 'longitude'>
 
 /**
- * The circle `meters` around a place, on the sphere the record measures every
- * distance on.
+ * The circle `meters` around a place, on the sphere the schedule measures
+ * every distance on.
  */
 const circled = (meters: number, place: Located): GeoJSON.Polygon =>
-  geoCircle().center(lonLat(place)).radius(meters / timetable.RADIUS / svg.DEGREE)()
+  geoCircle().center(lonLat(place)).radius(meters / schedule.RADIUS / svg.DEGREE)()
 
 /**
  * The point on a track nearest `at`, measured on the plate, which is where the
@@ -55,7 +55,7 @@ export function footOf(at: svg.Point, track: readonly svg.Point[]): svg.Point {
  */
 export function ringPlate(spec: Ring = SCHEDULE.ring): RingPlate {
   const rings: GeoJSON.GeometryCollection = {
-    geometries : timetable.PLACES.map(place => circled(timetable.SWATH.outer, place)),
+    geometries : schedule.PLACES.map(place => circled(schedule.SWATH.outer, place)),
     type       : 'GeometryCollection'
   }
   const fitted                = geoMercator().fitWidth(spec.width - 2 * spec.margin, rings)
@@ -66,8 +66,8 @@ export function ringPlate(spec: Ring = SCHEDULE.ring): RingPlate {
   const trace  = (shape: GeoPermissibleObjects): string => traced(shape) ?? ''
   const place  = (at: Located): svg.Point => fitted(lonLat(at))! as svg.Point
   const reach  = (latitude: number, meters: number): number =>
-    fitted.scale() * meters / (timetable.RADIUS * Math.cos(latitude * svg.DEGREE))
-  const tracks = new Map([...timetable.PASSES].map(([number, pass]) =>
+    fitted.scale() * meters / (schedule.RADIUS * Math.cos(latitude * svg.DEGREE))
+  const tracks = new Map([...schedule.PASSES].map(([number, pass]) =>
     [number, pass.track.map(([longitude, latitude]) => place({ latitude, longitude }))]))
   return {
     height : Math.ceil(bottom - top + 2 * spec.margin),

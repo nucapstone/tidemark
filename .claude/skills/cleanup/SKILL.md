@@ -1,10 +1,10 @@
 ---
 name: cleanup
-description: Remove a merged issue's worktree and delete its local branch, after the PR has landed on main. Resolves the target from an issue number, verifies the PR is merged and the worktree is clean, runs `git worktree remove` + `git branch -D`, and clears the issue's scratch under /tmp. Invoke when the user says "cleanup", "clean up the worktree", or reports a PR merged and wants its worktree gone.
+description: Remove a merged issue's worktree and delete its local branch, after the PR has landed on main. Resolves the worktree from an issue number, verifies the PR is merged and the worktree is clean, runs `git worktree remove` + `git branch -D`, and clears the issue's scratch under /tmp. Invoke when the user says "cleanup", "clean up the worktree", or reports a PR merged and wants its worktree gone.
 argument-hint: <an issue number such as 12, or nothing to resolve from the current worktree>
 ---
 
-You are removing a completed issue's worktree and local branch from the `tidemark` bare-clone pool. The target is: **$ARGUMENTS** (*empty means resolve from the current working directory*).
+You are removing a completed issue's worktree and local branch from the `tidemark` bare-clone pool. The worktree to remove is named by: **$ARGUMENTS** (*empty means resolve from the current working directory*).
 
 The user's standing definition governs this skill, wherein *"when I say cleanup, I mean delete the worktree and local branch."* Cleanup runs only after a PR has merged to `main`, so the local branch's work already lives on `main` as the squash commit and the local ref is safe to force-delete. Milestone closing and remote-branch housekeeping remain separate concerns and stay out of this skill unless the user folds them in.
 
@@ -20,7 +20,7 @@ The gates run adversarially, treating every claim about state (*the merge having
 4. All removal commands carry `-C ~/Documents/Projects/tidemark/.bare`, so they operate on the bare clone rather than whichever worktree the shell sits in.
 5. Deleting the remote branch is GitHub-mutating and requires explicit approval per `CLAUDE.md` → Agent Authorization. GitHub deletes the head branch on squash-merge, so this is rarely needed and never automatic.
 
-## Step 1: Resolve the Target
+## Step 1: Resolve the Worktree
 
 List the worktrees and find the one to remove:
 
@@ -28,10 +28,10 @@ List the worktrees and find the one to remove:
 git -C ~/Documents/Projects/tidemark/.bare worktree list --porcelain
 ```
 
-Each entry is a `worktree <path>` line paired with a `branch refs/heads/<name>` line. Match the target against those entries:
+Each entry is a `worktree <path>` line paired with a `branch refs/heads/<name>` line. Match the argument against those entries:
 
 - A numeric issue number (*`12`*) matches the branch `12/<slug>` at worktree `worktrees/12-<slug>`. The branch keeps the slash form while its directory uses the dash form.
-- An empty argument means resolve from the shell's current directory. If the cwd sits inside one of the listed worktrees, that worktree is the target. If it does not, ask the user which issue to clean up rather than guessing.
+- An empty argument means resolve from the shell's current directory. If the cwd sits inside one of the listed worktrees, that worktree is the one to remove. If it does not, ask the user which issue to clean up rather than guessing.
 
 If exactly one worktree matches, record its path and branch name and continue. If zero match, report that nothing matches (*the worktree may already be gone*) and run `git -C ~/Documents/Projects/tidemark/.bare worktree list` to show the user what remains. If more than one matches, list the candidates and ask which to remove.
 
@@ -61,7 +61,7 @@ Empty output means clean, so continue to Step 4, whereas any output means the wo
 
 ## Step 4: Remove Worktree and Branch
 
-With the merge verified and the worktree clean, run the removal from outside the target:
+With the merge verified and the worktree clean, run the removal from outside that worktree:
 
 ```bash
 cd ~/Documents/Projects/tidemark
@@ -99,7 +99,7 @@ Each line it prints opens on `clear`, `busy`, or `cited`, followed by the entry.
 
 ## Step 6: Confirm and Report
 
-Show the resulting pool so the user sees the target is gone:
+Show the resulting pool so the user sees the worktree is gone:
 
 ```bash
 git -C ~/Documents/Projects/tidemark/.bare worktree list

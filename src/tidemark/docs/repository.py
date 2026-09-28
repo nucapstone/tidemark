@@ -18,7 +18,7 @@ from re            import MULTILINE, sub
 from tomllib       import loads as from_toml
 from typing        import ClassVar, Self
 
-from tidemark.docs.targets import Region, Table
+from tidemark.docs.outputs import Region, Table
 from tidemark.repo.schemas import Registry, Task
 from tidemark.repo.tree    import Tree
 

@@ -120,9 +120,9 @@ class Store(BaseModel, extra="forbid"):
         different request.
 
         It then writes the fields of `request` there as JSON with sorted
-        keys, so the same request writes the same text on every run. A fetch
-        that calls this before writing therefore finds the files an earlier
-        run of the same request left, including a partial one.
+        keys, so the same request writes the same text on every fetch. A
+        fetch that calls this before writing therefore finds the files an
+        earlier fetch of the same request left, including a partial one.
 
         A value JSON has no type for passes through `to_text`, which refuses
         a set, whereas `model_dump_json` would write the set in its own
@@ -141,25 +141,25 @@ class Store(BaseModel, extra="forbid"):
                        `directory` is removed.
         """
         manifest = directory / "manifest.json"
-        record   = to_json(
+        text     = to_json(
             request.model_dump(),
             default   = to_text,
             indent    = 2,
             sort_keys = True
         )
 
-        if manifest.is_file() and manifest.read_text(encoding="utf-8") == record:
+        if manifest.is_file() and manifest.read_text(encoding="utf-8") == text:
             return
         if directory.exists():
             rmtree(directory)
         directory.mkdir(parents=True)
-        manifest.write_text(record, encoding="utf-8")
+        manifest.write_text(text, encoding="utf-8")
 
     @classmethod
     def repository(cls) -> Path:
         """
         Finds the clone that `uv sync` installed the package from, reading
-        the install record that PEP 610 defines.
+        the `direct_url.json` that PEP 610 defines.
 
         Returns:
             The repository root, which is what makes every directory below

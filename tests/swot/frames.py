@@ -8,8 +8,8 @@ from pandera.polars import DataFrameModel
 from polars         import DataFrame, lit
 from pytest         import mark
 
-from tidemark.swot.frames import CrossingSchema, CycleSchema, DistanceSchema, GroundTrackSchema, Half, Held, LookSchema
-from tidemark.swot.frames import PartSchema, PassSchema, SampleSchema, ScheduleSchema, TrackSchema
+from tidemark.swot.frames import CountSchema, CrossingSchema, CycleSchema, DistanceSchema, GroundTrackSchema, Half, Held
+from tidemark.swot.frames import LookSchema, PartSchema, PassSchema, SampleSchema, TrackSchema
 
 
 @mark.parametrize(("band", "flag"), SampleSchema.bands().items())
@@ -125,8 +125,8 @@ def test_the_columns_of_each_kind_come_back_sorted(
 @mark.parametrize(
     "schema",
     [
-        CrossingSchema, CycleSchema, DistanceSchema, GroundTrackSchema,
-        LookSchema, SampleSchema, ScheduleSchema, TrackSchema
+        CountSchema, CrossingSchema, CycleSchema, DistanceSchema,
+        GroundTrackSchema, LookSchema, SampleSchema, TrackSchema
     ]
 )
 def test_every_column_carries_a_description(schema: type[DataFrameModel]):

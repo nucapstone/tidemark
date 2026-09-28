@@ -4,7 +4,7 @@ a test can confirm that a failing result stops the run at the step that
 produced it rather than passing it to the steps beneath.
 """
 
-from common.stages    import Coverage, SampleSchema
+from common.steps     import Coverage, SampleSchema
 from hamilton.plugins import h_pydantic
 from polars           import DataFrame, Float64, String
 

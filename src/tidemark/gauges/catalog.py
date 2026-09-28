@@ -1,11 +1,11 @@
 """
 Holds every Maine tide gauge this project compares against SWOT in one
 table the package ships as `stations.parquet`, carrying the low-cost gauges
-the NERACOOS ERDDAP publishes beside the NOAA reference stations and the
-USGS gauges whose datums are already established. `Catalog.shipped` reads
-that table and `Catalog.assembled` builds it again from the services, which
-is what `tidemark catalog` and the `data:catalog` task run. The columns a
-survey supplies stay empty until the stakeholder shares those records.
+the NERACOOS ERDDAP publishes beside the NOAA stations and the USGS gauges
+whose datums are already established. `Catalog.shipped` reads that table
+and `Catalog.assembled` builds it again from the services, which is what
+`tidemark catalog` and the `data:catalog` task run. The columns a survey
+supplies stay empty until the stakeholder shares the survey.
 """
 
 from importlib.resources import files
@@ -39,10 +39,10 @@ class Catalog(BaseModel, extra="forbid"):
     catalog holds a frame whose columns, types, and values that schema
     accepts. A property returns each subset of the table:
 
+    - `anchors`, the NOAA stations and USGS gauges whose vertical
+      references another agency has already established
     - `erddap`, the gauges whose series the NERACOOS ERDDAP publishes
     - `low_cost`, the low-cost gauges among them
-    - `reference`, the NOAA stations and USGS gauges whose vertical
-      references another agency has already established
     - `unsurveyed`, the gauges that carry no surveyed sensor elevation
 
     The other members return:
@@ -57,6 +57,18 @@ class Catalog(BaseModel, extra="forbid"):
 
     stations : StationFrame
     notices  : list[str] = []
+
+    @property
+    def anchors(self) -> StationFrame:
+        """
+        Narrows the table to the gauges whose vertical reference an agency
+        has already established.
+
+        Returns:
+            The gauges whose vertical reference an agency established,
+            which the comparison holds as anchors rather than estimating.
+        """
+        return self.stations.filter(StationSchema.anchored())
 
     @property
     def erddap(self) -> StationFrame:
@@ -109,25 +121,13 @@ class Catalog(BaseModel, extra="forbid"):
         ).to_dicts()
 
     @property
-    def reference(self) -> StationFrame:
-        """
-        Narrows the table to the gauges whose vertical reference an agency
-        has already established.
-
-        Returns:
-            The gauges whose vertical reference an agency established,
-            which the comparison holds as anchors rather than estimating.
-        """
-        return self.stations.filter(StationSchema.anchored())
-
-    @property
     def unsurveyed(self) -> StationFrame:
         """
         Narrows the table to the gauges no survey has reached.
 
         Returns:
             The gauges carrying no surveyed sensor elevation, which is
-            every gauge until the stakeholder shares those records.
+            every gauge until the stakeholder shares the survey.
         """
         return self.stations.filter(~StationSchema.surveyed())
 
@@ -183,7 +183,7 @@ class Catalog(BaseModel, extra="forbid"):
             stations = from_dicts(
                 [
                     *(row for row, _ in gathered),
-                    *(CoopsStation.from_identifier(each).record for each in wanted)
+                    *(CoopsStation.from_identifier(each).row for each in wanted)
                 ],
                 infer_schema_length = None
             ).sort(KEY)
@@ -231,7 +231,7 @@ class Catalog(BaseModel, extra="forbid"):
         """
         supplied = StationSchema.supplied()
         held     = self.stations.filter(col(KEY) == dataset.identifier)
-        row      = dataset.record | next(
+        row      = dataset.row | next(
             iter(held.select(supplied).to_dicts()),
             dict.fromkeys(supplied)
         )

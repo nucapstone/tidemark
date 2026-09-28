@@ -16,18 +16,18 @@ from pydantic import BaseModel, NonNegativeInt
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import checking
-from tidemark.storage.cache   import Source, Store
+from tidemark.storage.store   import Source, Store
 
 # The height a sample may carry in meters, wide enough to hold every tide the
 # Gulf of Maine runs and narrow enough that a datum error falls outside it.
 HEIGHT = (-10.0, 10.0)
 # The module name a test passes to `Graph.over` to import these steps from.
-STAGES = __name__
+MODULE = __name__
 
 
 class Coverage(BaseModel, extra="forbid", use_attribute_docstrings=True):
     """
-    What one run covered, standing in for the record a real stage returns
+    What one run covered, standing in for the record a real step returns
     beside the table it wrote.
     """
 
@@ -42,15 +42,14 @@ class Coverage(BaseModel, extra="forbid", use_attribute_docstrings=True):
     """
 
 
-class StageSchema(DataFrameModel):
+class StepSchema(DataFrameModel):
     """
-    The columns every frame these steps derive carries, which the per-stage
-    schemas below subclass so a column shared by two stages is declared
-    once.
+    The columns every frame these steps derive carries, which the per-step
+    schemas below subclass so a column shared by two steps is declared once.
     """
 
     station: str = Field(
-        description = "The gauge the row belongs to, by the key every stage reads"
+        description = "The gauge the row belongs to, by the key every step reads"
     )
 
     class Config:
@@ -64,7 +63,7 @@ class StageSchema(DataFrameModel):
         strict = True
 
 
-class SampleSchema(StageSchema):
+class SampleSchema(StepSchema):
     """
     The samples table, one row per SWOT sample within reach of a gauge,
     which stands in for the table each later analysis step filters.
@@ -82,7 +81,7 @@ class SampleSchema(StageSchema):
     def the_table_holds_at_least_one_sample(cls, samples: DataFrame) -> bool:
         """
         Checks that the table holds a row, since a search matching nothing
-        produces an empty frame that every later stage would carry as
+        produces an empty frame that every later step would carry as
         silently as a full one.
         """
         return samples.lazyframe.select(len_() > 0)
@@ -105,8 +104,8 @@ def collected(config: PipelineConfig, granules: list[str]) -> list[str]:
     return [f"{config.collection_short_name}/{granule}" for granule in granules]
 
 
-# The installed decorator takes an importance and a target alone, whatever its
-# docstring says about a model argument, so the model is the return annotation.
+# The installed decorator takes an `importance` and a `target` alone, whatever
+# its docstring says about a model argument, so the model is the return annotation.
 @h_pydantic.check_output(importance="fail")
 def coverage(collected: list[str], config: PipelineConfig) -> Coverage:
     """

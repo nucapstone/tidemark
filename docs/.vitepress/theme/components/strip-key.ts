@@ -36,7 +36,7 @@ export const READINGS: readonly Reading[] = [
     mark : 'd',
     name : 'Down to the water',
     says : 'The distance from the sensor down to the water, which is the whole of what the gauge '
-         + 'itself reports and the reason its record cannot be read as a height.'
+         + 'itself reports and the reason its series cannot be read as a height.'
   },
   {
     mark : 'z',

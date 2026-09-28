@@ -19,7 +19,7 @@ from subprocess       import check_output
 from typing           import Annotated, ClassVar, Self
 
 from tidemark.pipeline.config import PipelineConfig
-from tidemark.storage.cache   import Store
+from tidemark.storage.store   import Store
 
 type Hexadecimal = Annotated[
     str, StringConstraints(pattern=r"^[0-9a-f]+$", strip_whitespace=True)

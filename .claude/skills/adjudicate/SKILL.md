@@ -19,7 +19,7 @@ The distinction is the whole point of the skill, and mistaking it produces a rep
 | A name, notation, or pinned value the change uses differently from the pages | A docstring, comment, or formatting finding, which belongs to `/style` |
 | An account of a limitation the change states differently from a published page | An untested branch or a coverage gap, which belongs to the suite and its gate |
 
-A finding that names a line of code rather than a statement the project makes is outside this skill, however real it is, and it goes back to the caller as a note rather than into the report. Reading the diff for bugs is what a code review does, and running one here buries the two findings this pass exists to surface under a list nobody asked it for.
+A finding that names a line of code rather than a statement the project makes is outside this skill, however real it is, and it goes back to the caller as a note rather than into the report. Reading the diff for bugs is what a code review does, and running one here buries the two findings this round exists to surface under a list nobody asked it for.
 
 The team runs agent sessions on this repository independently, and the drift this skill exists to catch is the kind no test and no formatter can detect. A session pins a different product, calls a phenomenon by a new name, writes an expression in a second notation, reshapes the estimator, or tells a different story about what the comparison establishes and where it stops. Each of those reads fine on its own page and contradicts the page beside it, so the pages stop agreeing with each other, and the instructor, the stakeholder, and a teammate each meet a contradiction.
 
@@ -70,7 +70,7 @@ A binary file, a lockfile, and a snapshot fixture carry no prose and are dropped
 
 ## Step 2: Gather the Precedent Corpus
 
-Gather the corpus once, from the sources the table above names, and redirect it to one scratch file under a fresh `mktemp -d /tmp/tidemark-<issue>-precedent.XXXXXX`, dropping the `<issue>-` when no issue owns the scope, so the reading pass greps it repeatedly instead of re-running each sweep. The corpus is a transient read rather than an artifact, so nothing commits it, and the session removes the scratch directory once Step 4's report is out, per `.claude/docs/git-workflow.md` → Clearing Scratch.
+Gather the corpus once, from the sources the table above names, and redirect it to one scratch file under a fresh `mktemp -d /tmp/tidemark-<issue>-precedent.XXXXXX`, dropping the `<issue>-` when no issue owns the scope, so the reading round greps it repeatedly instead of re-running each sweep. The corpus is a transient read rather than an artifact, so nothing commits it, and the session removes the scratch directory once Step 4's report is out, per `.claude/docs/git-workflow.md` → Clearing Scratch.
 
 Gather the whole corpus even when the scope is one file, because the point of comparison is everything the project has said rather than the neighborhood of the change.
 
@@ -78,7 +78,7 @@ Gather the whole corpus even when the scope is one file, because the point of co
 
 The reading is done by an agent that did not make the choices it is auditing, because the session that wrote a sentence reads its own reasoning back into it and sees agreement that a fresh reader would not. Dispatch one `general-purpose` subagent per `/build` → Sub-Agent Prompt Discipline, handing it the roster from Step 1, the scratch corpus from Step 2, the definition of precedent above, and the two report shapes below.
 
-Brief it to mark each finding HIGH, MEDIUM, or LOW and to quote both statements verbatim with their locations. It distrusts its own empty result, re-reads before reporting one, and leaves the judgment to the reader. When the roster is small enough to read in full, read it directly instead, since a dispatch would only re-read what the pass already holds, and then read as an auditor rather than as the author.
+Brief it to mark each finding HIGH, MEDIUM, or LOW and to quote both statements verbatim with their locations. It distrusts its own empty result, re-reads before reporting one, and leaves the judgment to the reader. When the roster is small enough to read in full, read it directly instead, since a dispatch would only re-read what the round already holds, and then read as an auditor rather than as the author.
 
 Verify every returned finding against the actual file before it reaches the user, because a paraphrase that drifts is the one failure that makes this review worse than no review.
 
@@ -114,11 +114,11 @@ The sentence it never supplies: <what a reader following the account would expec
 
 A location cites the path and the line. Where the file is a page under `docs/`, cite the heading anchor beside the line (*`docs/pages/index.md:20` under `The Team`*), so the reference resolves on the deployed site as well as in the diff.
 
-Reaching a verdict is not this skill's job. Report what the two statements are and where they sit, then leave to the reader whether the branch is right and the pages are stale, the pages are right and the branch is wrong, or both readings are defensible and the project has a decision to make. An empty report is stated plainly as an empty report, after the second pass Step 3 requires.
+Reaching a verdict is not this skill's job. Report what the two statements are and where they sit, then leave to the reader whether the branch is right and the pages are stale, the pages are right and the branch is wrong, or both readings are defensible and the project has a decision to make. An empty report is stated plainly as an empty report, after the second round Step 3 requires.
 
 ## Step 5: Hand Off the List
 
-This skill never applies a finding on its own reasoning, so Step 5 names where the verdict comes from. Which path applies depends on who invoked it, and the run continues into that path in the same turn rather than stopping at the rendered list.
+This skill never applies a finding on its own reasoning, so Step 5 names where the verdict comes from. Which path applies depends on who invoked it, and the session continues into that path in the same turn rather than stopping at the rendered list.
 
 When `/build` invoked this skill, the findings return to that caller and the caller's gate decides the apply-set.
 

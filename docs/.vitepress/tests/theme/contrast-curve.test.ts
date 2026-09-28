@@ -9,9 +9,9 @@ import { ContrastCurve }          from '../../theme/components/contrast-curve.ts
 import { asking, resizing, test } from '../common/mounting.ts'
 
 /**
- * The curve of `color`'s steps with `step` picked, on a page that lays it out
- * `width` wide, since happy-dom lays out nothing, once it has drawn itself at
- * that width, beside the steps it writes back.
+ * The curve of `color`'s ramp steps with `step` picked, on a page that lays it
+ * out `width` wide, since happy-dom lays out nothing, once it has drawn itself
+ * at that width, beside the ramp steps it writes back.
  */
 async function curved(color: palette.DeclaredName, step: palette.PaletteName = color, width = 600) {
   const resize = resizing()
@@ -49,7 +49,7 @@ const placesOf = (curve: VueWrapper): string[] =>
 
 describe('the contrast curve', () => {
   test.each(Object.keys(palette.LADDERS) as palette.DeclaredName[])(
-    'draws a point on each scheme’s line for every step of %s',
+    'draws a point on each scheme’s line for every ramp step of %s',
     async color => {
       const { curve } = await curved(color)
       expect(drawn(curve)).toHaveLength(palette.LADDERS[color].length * palette.SCHEMES.length)
@@ -71,7 +71,7 @@ describe('the contrast curve', () => {
     expect(said).toStrictEqual(expect.arrayContaining(['3:1 mark', '4.5:1 text']))
   })
 
-  test('rings the step picked on both lines', async () => {
+  test('rings the ramp step picked on both lines', async () => {
     const { curve } = await curved('toronto', 'toronto-haze')
     const slot      = palette.LADDERS.toronto.indexOf('toronto-haze')
     const places    = placesOf(curve)
@@ -87,13 +87,13 @@ describe('the contrast curve', () => {
 })
 
 describe('a reader on the contrast curve', () => {
-  test('writes back the step a reader picks by its point', async () => {
+  test('writes back the ramp step a reader picks by its point', async () => {
     const { curve, picked } = await curved('toronto')
     await curve.findAll('.tm-curve-point')[0]!.trigger('click')
     expect(picked.value).toStrictEqual([palette.LADDERS.toronto[0]])
   })
 
-  test('lights a step’s point on both lines while the pointer rests on either', async () => {
+  test('lights a ramp step’s point on both lines while the pointer rests on either', async () => {
     const { curve } = await curved('toronto')
     const named     = palette.NAMES[palette.LADDERS.toronto[1]!]
     const hot       = () => curve.findAll('.tm-curve-hot').map(point => point.find('title').text())

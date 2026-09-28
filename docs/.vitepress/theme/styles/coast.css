@@ -36,7 +36,7 @@
 }
 
 /* The hue a gauge's kind takes, on its mark, on its row in the key, on its card, and on the
-   schedule page's chips and rows alike, beside the step of it the kind's words take. */
+   schedule page's chips and rows alike, beside the ramp step of it the kind's words take. */
 :is(.tm-chart-key-row, .tm-pin).tr-anchor,
 .tm-station-anchor,
 .tm-gauge-anchor {

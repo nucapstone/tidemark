@@ -46,7 +46,7 @@ describe('the rules the site adds, against a page the site ships', () => {
 })
 
 describe('the order the rules walk a page in', () => {
-  it('marks words behind the inline pass, then keeps runs whole and places drawings last', async () => {
+  it('marks words behind the inline rules, then keeps runs whole and places drawings last', async () => {
     const built = await renderer()
     const after = vi.spyOn(built.core.ruler, 'after')
     const push  = vi.spyOn(built.core.ruler, 'push')

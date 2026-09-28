@@ -37,8 +37,8 @@ class Script:
     of a nested script following every command of the line that runs
     it. `depths` holds how many subshells enclose each command, a nested
     script's commands sitting one level deeper than every command before
-    them, and `writes` holds each file a redirection or a file-writing
-    command targets as written on the command line.
+    them, and `writes` holds the destination of each redirection and each
+    file-writing command as written on the command line.
     """
 
     commands : tuple[tuple[str, ...], ...]
@@ -345,8 +345,8 @@ class Wrapper(Usage):
 
     def runs(self, args: Sequence[str]) -> tuple[str, ...]:
         """
-        Steps over the wrapper's options in `args` and the value each takes,
-        then over the variables it sets and the operands it reads before the
+        Reads past the wrapper's options in `args` and the value each takes,
+        then past the variables it sets and the operands it reads before the
         command. The string an option in `splits` names is read as the words
         it splits into, standing where the option stood, unless its quote
         never closes.

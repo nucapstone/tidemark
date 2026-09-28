@@ -1,7 +1,7 @@
 """
-Fetches each source's records into its directory under `data/`, one noun
-per source. The `data:gauges` task runs `tidemark fetch gauges`, and the
-`data:swot` task runs `tidemark fetch swot`.
+Fetches each source's files into its directory under `data/`, one noun per
+source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, and the
+`data:fetch:swot` task runs `tidemark fetch swot`.
 """
 
 from concurrent.futures import ProcessPoolExecutor
@@ -16,8 +16,8 @@ from tidemark.swot.schemas    import Granule, Listing, Subset, Tally
 
 
 def gauges(
-    *stations : str,
-    span      : Annotated[
+    *gauges : str,
+    span    : Annotated[
         Days,
         Parameter(
             group = Group(
@@ -39,16 +39,16 @@ def gauges(
     fetching anything.
 
     Args:
-        stations: The catalog keys of the gauges to fetch, or none for every
-                  gauge whose series the NERACOOS ERDDAP publishes.
+        gauges: The catalog keys of the gauges to fetch, or none for every
+                gauge whose series the NERACOOS ERDDAP publishes.
     """
     catalog = Catalog.shipped()
 
-    if unpublished := catalog.unpublished(*stations):
+    if unpublished := catalog.unpublished(*gauges):
         print("\n".join(unpublished))
         return 1
 
-    for series in catalog.series(span, *stations):
+    for series in catalog.series(span, *gauges):
         print(series.fetch())
 
 

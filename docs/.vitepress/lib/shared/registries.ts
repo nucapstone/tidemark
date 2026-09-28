@@ -20,7 +20,7 @@ export const SECTIONS = [
           + 'unanswered',
     label : 'Sources',
     slug  : 'sources',
-    today : 'Follows the station catalog, each gauge’s records, and the satellite passes back to '
+    today : 'Follows the station catalog, each gauge’s series, and the satellite passes back to '
           + 'the services that publish them.'
   },
   {

@@ -20,8 +20,8 @@ interface Drawn {
 
 /**
  * What the curve draws for one scheme, meaning a point per slot, where every
- * slot past the end of the color's ladder repeats the last step's place with
- * no circle, and the ring round the step picked.
+ * slot past the end of the color's ladder repeats the last ramp step's place
+ * with no circle, and the ring round the ramp step picked.
  */
 interface Line {
   halo   : Drawn
@@ -30,8 +30,8 @@ interface Line {
 
 /**
  * What a drawing of the curve reads beyond its size, meaning the color whose
- * steps it draws, the step under the pointer, and what a point calls once a
- * reader picks it.
+ * ramp steps it draws, the ramp step under the pointer, and what a point calls
+ * once a reader picks it.
  */
 interface Painted {
   color : palette.DeclaredName
@@ -40,9 +40,9 @@ interface Painted {
 }
 
 /**
- * The most steps any one color's ladder holds, which is how many points each
- * line keeps, so a line glides from one color's steps to another's point by
- * point.
+ * The most colors any one ladder holds, a declared color beside its ramp steps,
+ * which is how many points each line keeps, so a line glides from one color's
+ * ladder to another's point by point.
  */
 const SLOTS = Math.max(...Object.values(palette.LADDERS).map(ladder => ladder.length))
 /**
@@ -59,13 +59,13 @@ const SPAN  = SLOTS * 3 + 2
 function aimed(color: palette.DeclaredName, step: palette.PaletteName): number[] {
   const ladder = palette.LADDERS[color]
   return palette.SCHEMES.flatMap(scheme => range(0, SLOTS - 1, 1)
-    .flatMap(slot => placed(scheme, stepOf(ladder, slot)).concat(slot < ladder.length ? 1 : 0))
+    .flatMap(slot => placed(scheme, rampStepOf(ladder, slot)).concat(slot < ladder.length ? 1 : 0))
     .concat(placed(scheme, step)))
 }
 
 /**
- * The whole curve at `width`, meaning its frame, a line and its points for
- * each scheme, the rings round the step picked, and the name of each line.
+ * The whole curve at `width`, meaning its frame, a line and its points for each
+ * scheme, the rings round the ramp step picked, and the name of each line.
  */
 function drawing(glided: readonly number[], painted: Painted, width: number): VNode[] {
   const lines = palette.SCHEMES.map((_, at) => lineOf(at, glided, width))
@@ -175,8 +175,8 @@ function pixel(across: number, up: number, width: number): { x: number, y: numbe
 }
 
 /**
- * Where a step stands before the plot's size is known, as its lightness across
- * and its contrast against the page up, each from 0 to 1.
+ * Where a ramp step stands before the plot's size is known, as its lightness
+ * across and its contrast against the page up, each from 0 to 1.
  */
 function placed(scheme: palette.Scheme, token: palette.PaletteName): number[] {
   const color = palette.PALETTE[token]
@@ -184,13 +184,13 @@ function placed(scheme: palette.Scheme, token: palette.PaletteName): number[] {
 }
 
 /**
- * The points one scheme draws, each filled in its step's color and ringed in
- * the scheme's own page, which a reader points at to light and picks.
+ * The points one scheme draws, each filled in its ramp step's color and ringed
+ * in the scheme's own page, which a reader points at to light and picks.
  */
 function points(line: Line, painted: Painted, scheme: palette.Scheme): VNode[] {
   const ladder = palette.LADDERS[painted.color]
   return line.points.map((point, slot) => {
-    const token = stepOf(ladder, slot)
+    const token = rampStepOf(ladder, slot)
     return h('circle', {
       class          : ['tm-curve-point', { 'tm-curve-hot': token === painted.hot.value }],
       cx             : point.x,
@@ -210,14 +210,22 @@ function points(line: Line, painted: Painted, scheme: palette.Scheme): VNode[] {
 }
 
 /**
+ * The ramp step a slot draws, the last one on the ladder for every slot past
+ * its end.
+ */
+const rampStepOf = (ladder: readonly palette.PaletteName[], slot: number): palette.PaletteName =>
+  ladder[Math.min(slot, ladder.length - 1)]!
+
+/**
  * How far up the plot a contrast stands, from 0 at 1:1 to 1 at 21:1 on a
  * logarithmic scale, which is how far apart the thresholds read to the eye.
  */
 const rise = (ratio: number): number => Math.log(ratio) / Math.log(WIDEST)
 
 /**
- * What a point says of its step under the pointer, meaning its contrast on the
- * scheme's page and whether that is enough for words, for a mark, or neither.
+ * What a point says of its ramp step under the pointer, meaning its contrast on
+ * the scheme's page and whether that is enough for words, for a mark, or
+ * neither.
  */
 function said(scheme: palette.Scheme, token: palette.PaletteName): string {
   const reading = contrast(palette.PALETTE[token], palette.shadeOf('page', scheme))
@@ -226,21 +234,14 @@ function said(scheme: palette.Scheme, token: palette.PaletteName): string {
 }
 
 /**
- * The step a slot draws, the last one on the ladder for every slot past its
- * end.
- */
-const stepOf = (ladder: readonly palette.PaletteName[], slot: number): palette.PaletteName =>
-  ladder[Math.min(slot, ladder.length - 1)]!
-
-/**
- * The curve a color's steps draw, each step plotted by its lightness against
+ * The curve a color's ramp steps draw, each plotted by its lightness against
  * its contrast on each scheme's page, one line a scheme, drawn in whole pixels
  * at the width the page gives it. A new color's points slide from the last
  * color's places to their own, a point past either ladder's end growing out of
- * or shrinking into the last one, and the ring round the step picked slides
- * with them, all of which land at once for a reader who prefers reduced
- * motion. A reader picks a step by its point, which the curve writes back as
- * `update:step`.
+ * or shrinking into the last one, and the ring round the ramp step picked
+ * slides with them, all of which land at once for a reader who prefers reduced
+ * motion. A reader picks a ramp step by its point, which the curve writes back
+ * as `update:step`.
  */
 export const ContrastCurve = defineComponent({
   emits : ['update:step'],
@@ -262,7 +263,7 @@ export const ContrastCurve = defineComponent({
     return () => {
       const wide = Math.round(width.value)
       return h('div', { class: 'tm-curve', ref: plate }, [h('svg', {
-        'aria-label' : `The contrast each step of ${palette.NAMES[color.value]} keeps on the light page `
+        'aria-label' : `The contrast each ramp step of ${palette.NAMES[color.value]} keeps on the light page `
                      + 'and on the dark one',
         class        : 'tm-curve-drawing',
         height       : WIDGETS.palette.curve.height,

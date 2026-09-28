@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "build"
 #MISE depends     = ["site:install"]
-#MISE description = "Render docs/ into docs/.vitepress/dist, which the Pages workflow deploys"
+#MISE description = "Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys"
 #MISE dir         = "docs"
 
 node_modules/.bin/vitepress build "$@"

@@ -26,9 +26,9 @@ export interface Ring {
 
 /**
  * The calendar on the schedule page, which opens on the place `start` keys
- * and shows `weeks` weeks of the record at a time. On the strip of the whole
- * record beneath it, looks the record lacks that fall within `merge` of the
- * strip's width of one another share one ring. The passes across the swath
+ * and shows `weeks` weeks of the span at a time. On the strip of the whole
+ * span beneath it, looks the fetched passes lack that fall within `merge` of
+ * the strip's width of one another share one ring. The passes across the swath
  * stand as chips `chip` pixels wide, set on a second lane `lane` pixels down
  * where they would otherwise overlap.
  */

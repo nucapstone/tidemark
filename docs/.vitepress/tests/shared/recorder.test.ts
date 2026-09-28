@@ -16,7 +16,7 @@ const DOWN   = ['cy', 'y1', 'y2']
 const FRAMES = new Set(paint.FOCUSES.map(focus => `error_${focus}`))
 /**
  * Every plate the site draws, as the markup it roots and the box it was built
- * over, with each committed figure written as the file `mise figures` commits.
+ * over, with each committed figure written as the file `mise draw` commits.
  */
 const PLATES: Record<string, () => { box: Box, markup: string }> = {
   ...Object.fromEntries(Object.entries(FIGURES).map(([name, draw]) => [name, () => {

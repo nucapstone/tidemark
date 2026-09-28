@@ -1,10 +1,11 @@
 """
-Holds `Granule`, `Listing`, `Reach`, `Subset`, and `Tally`, the records a
-SWOT fetch reads and keeps. `tidemark fetch swot`, which the `data:swot`
-task runs, lists the passes through `Listing`, fetches the ones not yet
-present through `Subset`, and writes the table of their samples beside them,
-whereas the pass schedule reads the nadir track of each pass back through
-`Subset` and measures each gauge from it on the sphere `Reach` declares.
+Holds `Granule`, `Listing`, `Reach`, `Subset`, and `Tally`, the
+records a SWOT fetch reads and keeps. `tidemark fetch swot`, which the
+`data:fetch:swot` task runs, lists the passes through `Listing`, fetches the
+ones not yet present through `Subset`, and writes the table of their samples
+beside them, whereas the pass schedule reads the nadir track of each pass
+back through `Subset` and measures each gauge from it on the sphere `Reach`
+declares.
 """
 
 from collections.abc    import Callable, Iterable, Iterator, Sequence
@@ -24,7 +25,7 @@ from xarray             import Dataset, decode_cf, open_dataset
 from tidemark.gauges.catalog  import Catalog
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
-from tidemark.storage.cache   import Request, Source, Store
+from tidemark.storage.store   import Request, Source, Store
 from tidemark.swot.frames     import Held, PartSchema, SampleFrame, SampleSchema, TrackFrame, TrackSchema
 
 
@@ -60,7 +61,7 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The repeat cycle the pass belongs to.
+    The cycle the pass belongs to.
     """
 
     end: datetime = Field(
@@ -87,7 +88,7 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The pass within its repeat cycle.
+    The pass within its cycle.
     """
 
     size: int = Field(
@@ -277,9 +278,9 @@ class Reach(Request):
     them within, which decide the box a search sends, the lines a fetch
     keeps of each pass, and the samples the table reads off those lines.
 
-    A record of a fetch dumps the box and the distance rather than each
+    The manifest of a fetch dumps the box and the distance rather than each
     gauge's position, so a gauge the catalog gains inside the box leaves
-    that record as it was. Every distance is the great-circle distance
+    that manifest as it was. Every distance is the great-circle distance
     on a sphere of 6,371,008.8 meters, the mean radius R1 of the Geodetic
     Reference System 1980, which stays within half a percent of the WGS 84
     ellipsoid over the tens of kilometers a reach spans.
@@ -310,8 +311,8 @@ class Reach(Request):
     def around(cls, catalog: Catalog, meters: int) -> Self:
         """
         Builds the reach of `meters` around every gauge `catalog` holds,
-        retired ones included, so a gauge retiring never changes the record
-        of what a fetch keeps.
+        retired ones included, so a gauge retiring never changes the
+        manifest of a fetch.
 
         Returns:
             The reach, naming each gauge by its position.
@@ -415,9 +416,8 @@ class Reach(Request):
 
 class Subset(Request):
     """
-    The record of what a SWOT fetch keeps, written as the `manifest.json` of
-    the directory it fills beside one part per pass and the table of their
-    samples.
+    What a SWOT fetch keeps, written as the `manifest.json` of the directory
+    it fills beside one part per pass and the table of their samples.
 
     Each part holds every variable on the lines of a pass that cross the
     box around the gauges, cut from the whole pass PO.DAAC's archive serves.
@@ -678,12 +678,12 @@ class Subset(Request):
     @classmethod
     def over(cls, catalog: Catalog, config: PipelineConfig) -> Self:
         """
-        Builds the record of a fetch of the collection and the file `config`
-        names, keeping each pass within the reach `config` names of every
-        gauge `catalog` holds.
+        Builds the manifest of a fetch of the collection and the file
+        `config` names, keeping each pass within the reach `config` names of
+        every gauge `catalog` holds.
 
         Returns:
-            The record.
+            The manifest.
         """
         return cls(
             reach      = Reach.around(catalog, config.reach_m),
@@ -694,7 +694,7 @@ class Subset(Request):
 
     def prepare(self):
         """
-        Readies the fetch's directory for this record, emptying it first
+        Readies the fetch's directory for this manifest, emptying it first
         where its `manifest.json` records another.
         """
         Store().prepare(self.directory, self)

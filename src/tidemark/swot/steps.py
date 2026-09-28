@@ -1,11 +1,11 @@
 """
 Declares the pass schedule as steps of the analysis graph, which `tidemark
-run` computes over the passes `tidemark fetch swot` kept. The steps read
-the nadir track of every pass, find where each gauge sits across every pass
-that runs near it, count the passes whose swath covers each gauge, and list
-every look those passes promised each gauge. Every step sets its caching to
-`RECOMPUTE`, because the first reads files the graph did not write and each
-calls code defined outside its own source.
+run` computes over the passes `tidemark fetch swot` kept. The steps read the
+nadir track of every pass, find where each gauge sits across every pass that
+runs near it, count the passes whose swath covers each gauge, and list every
+look due at each gauge. Every step sets its caching to `RECOMPUTE`, because
+the first reads files the graph did not write and each calls code defined
+outside its own source.
 """
 
 from concurrent.futures          import ProcessPoolExecutor
@@ -17,9 +17,9 @@ from tidemark.gauges.frames   import KEY, StationFrame
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import checking
-from tidemark.swot.frames     import CrossingFrame, CrossingSchema, CycleFrame, CycleSchema, DistanceFrame
-from tidemark.swot.frames     import DistanceSchema, GroundTrackFrame, GroundTrackSchema, Half, LookFrame, LookSchema
-from tidemark.swot.frames     import PassSchema, ScheduleFrame, ScheduleSchema, TrackFrame, TrackSchema
+from tidemark.swot.frames     import CountFrame, CountSchema, CrossingFrame, CrossingSchema, CycleFrame, CycleSchema
+from tidemark.swot.frames     import DistanceFrame, DistanceSchema, GroundTrackFrame, GroundTrackSchema, Half, LookFrame
+from tidemark.swot.frames     import LookSchema, PassSchema, TrackFrame, TrackSchema
 from tidemark.swot.schemas    import Reach, Subset
 
 
@@ -191,15 +191,15 @@ def ground_tracks(distances: DistanceFrame, tracks: TrackFrame) -> GroundTrackFr
 @checking(LookSchema)
 def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
     """
-    Lists every look the schedule promised each gauge, meaning each cycle of
-    each pass whose swath covers it, from the first crossing the fetch kept
-    to the last, beside whether the record holds that look.
+    Lists every look due at each gauge, meaning each cycle of each pass
+    whose swath covers it, from the first crossing the fetch kept to the
+    last, beside whether the fetched passes hold that look.
 
     A pass crosses a gauge the same time into every cycle, since it flies
     the same ground track on the same timing, so the median time into its
-    cycle over the looks the record holds dates each look it lacks. A look
-    the record holds carries the instant the swath crossed the gauge, and
-    one it lacks carries the instant it was due, whether the fetch kept no
+    cycle over the looks the fetched passes hold dates each look they lack.
+    A look they hold carries the instant the swath crossed the gauge, and
+    one they lack carries the instant it was due, whether the fetch kept no
     part of that pass or kept one whose swath left the gauge in the gap.
 
     Args:
@@ -214,7 +214,7 @@ def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
         "pass_number",
         crossed = col("time")
     )
-    record = crossings.filter(PassSchema.nominal()).select(
+    fetched = crossings.filter(PassSchema.nominal()).select(
         first = col("time").min(),
         last  = col("time").max()
     )
@@ -226,7 +226,7 @@ def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
         .agg(into=(col("time") - col("start")).median())
         .join(cycles, how="cross")
         .with_columns(time=col("start") + col("into"))
-        .join(record, how="cross")
+        .join(fetched, how="cross")
         .filter(col("time").is_between("first", "last"))
         .join(crossed, how="left", on=[KEY, "cycle_number", "pass_number"])
         .with_columns(
@@ -239,12 +239,12 @@ def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
 
 
 @cache(behavior="recompute")
-@checking(ScheduleSchema)
-def schedule(crossings: CrossingFrame, stations: StationFrame) -> ScheduleFrame:
+@checking(CountSchema)
+def counts(crossings: CrossingFrame, stations: StationFrame) -> CountFrame:
     """
     Counts, for every gauge, the passes of the 21-day orbit whose swath
     covers it, the pass numbers among them, and the passes in an average
-    repeat cycle, flagging a gauge that one pass number alone covers.
+    cycle, flagging a gauge that one pass number alone covers.
 
     JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, gives
     a pass number the same ground track in every cycle of one orbit alone,
@@ -282,7 +282,7 @@ def schedule(crossings: CrossingFrame, stations: StationFrame) -> ScheduleFrame:
             passes_per_cycle   = col("passes") / (counted or None),
             single_pass_number = col("pass_numbers").list.len() == 1
         )
-        .select(ScheduleSchema.columns())
+        .select(CountSchema.columns())
         .sort(KEY)
     )
 

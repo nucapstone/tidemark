@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE alias       = "served"
+#MISE alias       = "proof"
 #MISE depends     = ["site:build"]
 #MISE description = "Check every drawing in the built site against the sheet the build serves beside it"
 #MISE dir         = "docs"

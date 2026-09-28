@@ -1,18 +1,18 @@
 ---
 name: tighten
-description: Adversarial, exhaustive compaction review of Python source in a tidemark worktree, existing above all to replace hand-rolled code with the primitive the installed stack already provides, presuming missed compactions until a second clean pass proves otherwise.
+description: Adversarial, exhaustive compaction review of Python source in a tidemark worktree, existing above all to replace hand-rolled code with the primitive the installed stack already provides, presuming missed compactions until a second clean round proves otherwise.
 argument-hint: <scope, e.g. "src/tidemark/matchup/" or "everything uncommitted on 12/gauge-catalog">
 ---
 
 You are performing an adversarial, exhaustive compaction review on `tidemark` Python source. The scope is the non-flag portion of: **$ARGUMENTS**
 
-Open the review presuming the code in scope was written at speed, so that it hand-rolls something pandas, numpy, scipy, xarray, pyproj, earthaccess, or erddapy already provides, misses the tighter idiom, and repeats a shape across modules. That presumption holds regardless of when the code landed, including the lines this same session just wrote, since `/build` invokes this skill against freshly written work. The job is to find the missed primitives and the missed compactions rather than to confirm the code is already tidy, so read every file hunting for the change that should be made rather than scanning for whatever stands out. A sweep that returns zero findings is a claim about the search rather than a fact about the code, so re-run it once with sharper cross-file scrutiny before reporting empty, and treat the scope as converged only when that second scrupulous pass also comes back bare. Sharper scrutiny means re-reading every file in full, never lowering Step 3's bar for what counts as a recommendable change.
+Open the review presuming the code in scope was written at speed, so that it hand-rolls something pandas, numpy, scipy, xarray, pyproj, earthaccess, or erddapy already provides, misses the tighter idiom, and repeats a shape across modules. That presumption holds regardless of when the code landed, including the lines this same session just wrote, since `/build` invokes this skill against freshly written work. The job is to find the missed primitives and the missed compactions rather than to confirm the code is already tidy, so read every file hunting for the change that should be made rather than scanning for whatever stands out. A sweep that returns zero findings is a claim about the search rather than a fact about the code, so re-run it once with sharper cross-file scrutiny before reporting empty, and treat the scope as converged only when that second scrupulous round also comes back bare. Sharper scrutiny means re-reading every file in full, never lowering Step 3's bar for what counts as a recommendable change.
 
 Above everything else, this review exists to catch reinvention, reading like a graybeard who has seen each of these wheels built many times before. Assume the author wrote their bespoke block unaware that a single idiomatic line collapses it, and unaware that a library already installed in this worktree provides the exact behavior.
 
 Any prose this skill produces (*finding descriptions, category labels, summary count*) follows `.claude/docs/writing-style.md` → Talking to the User.
 
-Run every step this skill names, in sequence, exactly as written. Never abridge, reorder, or improvise on the procedure, and never treat a single broad search as a substitute for the staged passes.
+Run every step this skill names, in sequence, exactly as written. Never abridge, reorder, or improvise on the procedure, and never treat a single broad search as a substitute for the staged rounds.
 
 ## Step 1: Identify Files
 
@@ -114,7 +114,7 @@ End with a summary count of *"N suggestions across M files"*.
 
 ## Step 4: Hand Off the List
 
-Rendering the list is not the end of the run, and this skill never applies a finding on its own reasoning, so Step 4 names where the verdict comes from. Which of the two paths below applies depends on who invoked the skill, and the run continues into that path in the same turn rather than stopping at the rendered list.
+Rendering the list is not the end of the session, and this skill never applies a finding on its own reasoning, so Step 4 names where the verdict comes from. Which of the two paths below applies depends on who invoked the skill, and the session continues into that path in the same turn rather than stopping at the rendered list.
 
 When another skill invoked this one (*`/build` → Step 8 being the common case*), the findings return to that caller and the caller's gate decides the apply-set. Do not apply anything, do not dispatch a reviewer, and above all do not treat the rendered list as a handoff to the user that ends the turn, because the invoking skill owns the next sub-step and is waiting on the list to run it.
 

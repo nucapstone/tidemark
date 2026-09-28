@@ -1,6 +1,6 @@
 import * as coast         from '../../lib/shared/coast.ts'
 import * as gauges        from '../../lib/shared/stations.ts'
-import * as timetable     from '../../lib/shared/timetable.ts'
+import * as schedule      from '../../lib/shared/schedule.ts'
 import type { Offering }  from '../menu.ts'
 
 /**
@@ -11,7 +11,7 @@ import type { Offering }  from '../menu.ts'
  * Args:
  *   covered: Whether to leave out every place no pass covers.
  */
-export const offered = (covered = false): Offering[] => timetable.gathered(covered).map(group => ({
+export const offered = (covered = false): Offering[] => schedule.gathered(covered).map(group => ({
   label   : group.label,
   options : group.places.map(place => ({
     detail : place.locality ?? undefined,
@@ -26,4 +26,4 @@ export const offered = (covered = false): Offering[] => timetable.gathered(cover
 /**
  * The class that tints a place's chip and rows in the hue of its kind.
  */
-export const toneOf = (place: timetable.Place): string => `tm-gauge-${gauges.toneOf(place.kind)}`
+export const toneOf = (place: schedule.Place): string => `tm-gauge-${gauges.toneOf(place.kind)}`

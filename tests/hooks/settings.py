@@ -198,7 +198,7 @@ def test_every_hook_module_is_routed():
 def test_routing_command_replies_as_the_module_does(route: tuple[str, str]):
     """
     Pins that the command Claude Code runs exits zero and prints the reply
-    the routed module renders in process.
+    the routed module builds in process.
     """
     payload = SAMPLES[route]
     assert hook(payload) == (0, payload.reply(payload.verdict()))
@@ -287,7 +287,7 @@ def test_the_project_gates_reach_the_tracked_hooks():
 
     assert (
         ".claude/hooks" in manifest["tool"]["coverage"]["run"]["source"],
-        ".claude" in (tasks / "check").read_text().split(),
+        ".claude" in (tasks / "lint").read_text().split(),
         ".claude" in (tasks / "format").read_text().split()
     ) == (True, True, True)
 

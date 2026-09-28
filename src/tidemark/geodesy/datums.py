@@ -17,7 +17,7 @@ class Datum(StrEnum):
 
     The tidal datums, from mean higher high water down to mean lower low
     water, take the definitions NOAA CO-OPS gives them, each averaging
-    a station's own record over the National Tidal Datum Epoch. The Data
+    a station's own series over the National Tidal Datum Epoch. The Data
     API also answers a request naming `LWI` or `HWI` at some stations,
     and its own error message lists both among the values it offers, but
     the metadata API describes them as the Greenwich low and high water

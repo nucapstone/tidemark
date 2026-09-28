@@ -103,9 +103,9 @@ class SeriesSchema(DataFrameModel):
     A flag column stays empty for a gauge whose dataset publishes no such
     column, which is every USGS gauge and the Hohonu gauge at Scarborough,
     so every series carries the same columns whatever its source. The
-    elevation stays empty where the server wrote its fill value in place
-    of a reading, and each flag stays as the code the test set, so a later
-    stage decides which readings to keep.
+    elevation stays empty where the server wrote its fill value in place of
+    a reading, and each flag stays as the code the test set, so a later step
+    decides which readings to keep.
     """
 
     navd88_meters: float = Field(
@@ -252,7 +252,7 @@ class StationSchema(DataFrameModel):
         metadata = LISTED
     )
     station: str = Field(
-        description = "The key every stage reads a gauge by",
+        description = "The key every step reads a gauge by",
         metadata    = LISTED,
         unique      = True
     )
@@ -301,7 +301,7 @@ class StationSchema(DataFrameModel):
     class Config:
         """
         Sets the options the schema applies to the frame as a whole, filling
-        a column the file no longer carries so every later stage reads the
+        a column the file no longer carries so every later step reads the
         same columns, and refusing a column the schema never declared.
         """
 

@@ -91,7 +91,7 @@ A larger rewrite shows the after state in a fenced block of the file's language,
 | *decision for the user* | Two designs are both defensible, the fix adds a package, or it widens the scope past the spec |
 | *merge note* | The finding concerns how this branch meets another open pull request or a later merge, and nothing on this branch changes |
 
-End on one line naming how many findings the report carries and what the second pass reread, so an empty report states the scope it covered rather than an all-clear.
+End on one line naming how many findings the report carries and what the second round reread, so an empty report states the scope it covered rather than an all-clear.
 
 ## Traps in This Environment
 

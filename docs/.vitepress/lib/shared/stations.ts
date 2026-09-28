@@ -47,7 +47,7 @@ export const standingOf = (station: Pick<Station, 'anchor'>): Standing => statio
 
 /**
  * The tone a mark is painted in. A gauge NOAA has removed takes the anchor's,
- * since the catalog reads a removal date off the CO-OPS record and every
- * station it reads one for is a reference gauge.
+ * since the catalog reads a removal date off the CO-OPS response and every
+ * station it reads one for is an anchor.
  */
 export const toneOf = (mark: Mark): Standing => mark === 'target' ? 'target' : 'anchor'

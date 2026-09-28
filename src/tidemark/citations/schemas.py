@@ -14,7 +14,7 @@ from pathlib  import Path
 from pydantic import BaseModel, Field
 from typing   import ClassVar, Self
 
-from tidemark.storage.cache import Store
+from tidemark.storage.store import Store
 
 
 class Study(BaseModel, extra="ignore", frozen=True):

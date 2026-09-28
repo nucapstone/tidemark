@@ -11,7 +11,7 @@ from pytest   import mark, param, raises
 from re       import findall, search
 
 from tidemark.identity.schemas import (
-    Color, Emblem, Mark, Mix, Pair, Palette, Report, Role, Roles, Sizing, Step, channels, contrast
+    Color, Emblem, Mark, Mix, Pair, Palette, RampStep, Report, Role, Roles, Sizing, channels, contrast
 )
 
 SHIPPED = Palette.shipped().model_dump(exclude_computed_fields=True)
@@ -115,7 +115,7 @@ def resized(**size: object) -> dict[str, object]:
         param(
             {"ramps": {"toronto": {"mid": {"share": 27, "toward": "white"}}}},
             "Field required",
-            id = "step-without-its-color"
+            id = "ramp-step-without-its-color"
         ),
         param(
             {"series": ["toronto", "indigo"]},
@@ -201,7 +201,7 @@ def resized(**size: object) -> dict[str, object]:
                 }
             },
             "no color is named indigo",
-            id = "step-filed-under-an-unknown-color"
+            id = "ramp-step-filed-under-an-unknown-color"
         )
     ]
 )
@@ -271,7 +271,7 @@ def test_a_role_is_switched_with_the_light_scheme_first(role: Role, value: str):
 def test_a_name_takes_title_case_whatever_its_declaration_writes():
     """
     Asserts a neutral declared under a lowercase name reaches the page in
-    title case, and so does every step of its ramp.
+    title case, and so does each of its ramp steps.
     """
     palette  = Palette.shipped()
     lowered  = palette.neutrals["dark"].model_copy(update={"name": "near black"})
@@ -300,8 +300,8 @@ def test_a_role_is_written_under_the_scheme_it_is_named_with():
     [
         param("toronto", "Toronto", id="hue"),
         param("ground", "Cararra", id="neutral"),
-        param("toronto-night", "Toronto Night", id="hue-step"),
-        param("dark-lift", "Near Black Lift", id="neutral-step")
+        param("toronto-night", "Toronto Night", id="hue-ramp-step"),
+        param("dark-lift", "Near Black Lift", id="neutral-ramp-step")
     ]
 )
 def test_each_color_goes_by_one_name(key: str, name: str):
@@ -314,7 +314,7 @@ def test_each_color_goes_by_one_name(key: str, name: str):
 
 
 @mark.parametrize(
-    "step, expression",
+    "ramp_step, expression",
     [
         param(
             "toronto-deep",
@@ -328,13 +328,13 @@ def test_each_color_goes_by_one_name(key: str, name: str):
         )
     ]
 )
-def test_each_step_writes_the_css_that_derives_it(expression: str, step: str):
+def test_each_ramp_step_writes_the_css_that_derives_it(expression: str, ramp_step: str):
     """
-    Asserts a step mixes from its own color toward black or white, and
-    a step keeping part of the mix's chroma scales it through a relative
-    color, so a tool evaluating the expression reaches the step's hex.
+    Asserts a ramp step mixes from its own color toward black or white, and
+    one keeping part of the mix's chroma scales it through a relative color,
+    so a tool evaluating the expression reaches the ramp step's hex.
     """
-    assert Palette.shipped().expressions[step] == expression
+    assert Palette.shipped().expressions[ramp_step] == expression
 
 
 def test_a_role_taking_one_color_under_both_schemes_is_listed_once():
@@ -381,13 +381,13 @@ def test_each_description_sits_on_its_own_field():
             name: field.description
             for name, field in record.model_fields.items()
         }
-        for record in (Color, Emblem, Palette, Roles, Sizing, Step)
+        for record in (Color, Emblem, Palette, RampStep, Roles, Sizing)
     }
 
-    assert "color of the step" in described["Step"]["hex"]
-    assert "factor" in described["Step"]["chroma"]
-    assert "percentage" in described["Step"]["share"]
-    assert "darkens" in described["Step"]["toward"]
+    assert "color of the ramp step" in described["RampStep"]["hex"]
+    assert "factor" in described["RampStep"]["chroma"]
+    assert "percentage" in described["RampStep"]["share"]
+    assert "darkens" in described["RampStep"]["toward"]
     assert "every surface reads" in described["Color"]["hex"]
     assert "files it under a token" in described["Color"]["name"]
     assert "marks on the site" in described["Color"]["purpose"]
@@ -440,9 +440,9 @@ def test_each_emblem_rests_at_a_size_it_can_be_set_to():
 def test_each_role_says_what_it_colors_in_the_order_the_page_lists_it():
     """
     Asserts the meanings run through the named roles in the order their
-    fields are declared, then each color's shown steps and its text steps,
-    each step saying what a page sets in it by its kind's phrase and its
-    color's name.
+    fields are declared, then each color's shown ramp steps and its text
+    ramp steps, each saying what a page sets in it by its kind's phrase and
+    its color's name.
     """
     palette  = Palette.shipped()
     roles    = palette.roles
@@ -577,10 +577,10 @@ def test_each_role_is_written_under_one_scheme_alone(
 
 def test_the_dump_carries_each_name_mix_and_meaning_the_site_reads():
     """
-    Asserts the dump the site reads carries every color's name, every step's
-    expression and the color it mixes from, every role's kind, its color
-    under each scheme, and its meaning on one line, and the schemes in the
-    order `light-dark()` takes them, so the site reads each rather than
+    Asserts the dump the site reads carries every color's name, every ramp
+    step's expression and the color it mixes from, every role's kind, its
+    color under each scheme, and its meaning on one line, and the schemes in
+    the order `light-dark()` takes them, so the site reads each rather than
     working it out again.
     """
     dumped = Palette.shipped().model_dump()
@@ -589,8 +589,8 @@ def test_the_dump_carries_each_name_mix_and_meaning_the_site_reads():
     assert dumped["names"]["toronto-haze"] == "Toronto Haze"
     assert dumped["expressions"]["toronto-deep"] == mix
     assert (
-        dumped["steps"]["toronto-deep"]["color"],
-        dumped["steps"]["toronto-deep"]["name"]
+        dumped["ramp_steps"]["toronto-deep"]["color"],
+        dumped["ramp_steps"]["toronto-deep"]["name"]
     ) == (
         "toronto", "deep"
     )
@@ -625,14 +625,13 @@ def test_the_dump_carries_each_name_mix_and_meaning_the_site_reads():
         param("chambray", ["chambray"], id="no-ramp")
     ]
 )
-def test_each_ladder_runs_a_color_and_its_steps_from_dark_to_light(
+def test_each_ladder_runs_a_color_and_its_ramp_steps_from_dark_to_light(
     color  : str,
     ladder : list[str]
 ):
     """
-    Asserts a color's ladder holds the color among its ramp's steps, from
-    the darkest to the lightest, and a color with no ramp stands alone on
-    it.
+    Asserts a color's ladder holds the color among its ramp steps, from the
+    darkest to the lightest, and a color with no ramp stands alone on it.
     """
     assert Palette.shipped().ladders[color] == ladder
 
@@ -727,7 +726,7 @@ def test_the_series_leave_out_the_state_colors():
 
 def test_the_title_letters_are_toronto_mid_at_half_its_chroma():
     """
-    Asserts the step the title's letters take mixes as Toronto Mid does
+    Asserts the ramp step the title's letters take mixes as Toronto Mid does
     and keeps half its chroma, the color `docs/assets/title.svg` fills its
     letters with.
     """

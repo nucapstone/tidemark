@@ -17,7 +17,7 @@ export const CURVE: [number, number, number, number] = [0.32, 0.72, 0, 1]
  * over `enter`, starting `lag` later, so the old words clear before the new
  * ones settle. Water rises through a key panel over `fill`, uncovering the
  * words beneath it, and the dashes along a lit path of the analysis graph
- * make one pass every `travel`, over and over.
+ * travel the path once every `travel`, over and over.
  */
 export const DURATIONS = {
   enter  : 300,

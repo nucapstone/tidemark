@@ -4,12 +4,12 @@ module declares, which of them a run computes, what a step naming `config`
 receives, how a rerun reads a frame back rather than computing it again,
 what the cache reports afterwards, how a frame outside its schema fails,
 how a record outside its model fails, and what the shape the site draws from
-holds, over the one table the stages build.
+holds, over the one table the steps build.
 """
 
 
-from common.stages import Coverage, HEIGHT, STAGES, SampleSchema
-from gc            import collect
+from common.steps import Coverage, HEIGHT, MODULE, SampleSchema
+from gc           import collect
 from hamilton.data_quality.base import DataValidationError
 from importlib      import import_module, reload
 from loguru         import logger
@@ -24,7 +24,7 @@ from tidemark.pipeline.config  import PipelineConfig
 from tidemark.pipeline.graph   import Graph
 from tidemark.pipeline.runs    import Recorder
 from tidemark.pipeline.schemas import CachedStep
-from tidemark.storage.cache    import Store
+from tidemark.storage.store    import Store
 
 
 @fixture
@@ -45,8 +45,8 @@ def run_twice(config: PipelineConfig) -> list[CachedStep]:
     Args:
         config: The settings every step reads.
     """
-    Graph.over(config, STAGES).compute("saved_samples")
-    graph = Graph.over(config, STAGES)
+    Graph.over(config, MODULE).compute("saved_samples")
+    graph = Graph.over(config, MODULE)
     graph.compute("saved_samples")
 
     return graph.cached
@@ -63,10 +63,10 @@ def test_a_frame_outside_its_schema_fails_at_its_own_step(config: PipelineConfig
 
 def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
     """
-    Asserts that a graph naming no stage module declares no step, which is
-    the graph every stage joins as it lands.
+    Asserts that a graph naming no module declares no step, which is the
+    graph each module of steps joins as it lands.
     """
-    assert Graph(config=config, stages=()).declared == []
+    assert Graph(config=config, modules=()).declared == []
 
 
 def test_a_graph_released_closes_its_cache_connection(data: Store):
@@ -75,7 +75,7 @@ def test_a_graph_released_closes_its_cache_connection(data: Store):
     rather than leaving it to a later collection of the cycle Hamilton's
     cache adapter holds it in, which can run in another test entirely.
     """
-    graph = Graph.over(None, STAGES)
+    graph = Graph.over(None, MODULE)
     graph.compute()
     connection = graph.driver.cache.metadata_store.connection
 
@@ -98,7 +98,7 @@ def test_a_moved_setting_recomputes_the_step_that_reads_it(data: Store):
         """
         graph = Graph.over(
             PipelineConfig(collection_short_name=collection),
-            STAGES
+            MODULE
         )
         graph.compute("samples_path")
 
@@ -118,7 +118,7 @@ def test_a_parquet_kept_result_comes_back_as_the_step_produced_it(
     computing it again, and that the frame it reads carries the same schema
     and the same values as the first run's.
     """
-    graphs = [Graph.over(config, STAGES) for _ in range(2)]
+    graphs = [Graph.over(config, MODULE) for _ in range(2)]
 
     assert_frame_equal(*(graph.compute("samples")["samples"] for graph in graphs))
     assert "samples" not in graphs[1].executed
@@ -154,7 +154,7 @@ def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineCon
     closed up and the full stop dropped, so the drawing takes its words from
     the package.
     """
-    named = {step.name: step.says for step in Graph.over(config, STAGES).shape}
+    named = {step.name: step.says for step in Graph.over(config, MODULE).shape}
 
     assert named["granules"] == (
         "Lists one granule name per pass, standing in for a fetch whose files "
@@ -180,7 +180,7 @@ def test_a_step_delegating_to_a_helper_never_serves_a_stale_result(
     helper = tmp_path / "delegated.py"
     helper.write_text("def derive():\n    return 7\n", encoding="utf-8")
     (tmp_path / "delegating.py").write_text(
-        '"""A stage whose one step delegates to a helper."""\n\n'
+        '"""A module whose one step delegates to a helper."""\n\n'
         "import delegated\n\n"
         "from hamilton.function_modifiers import cache\n\n\n"
         '@cache(behavior="recompute")\n'
@@ -209,7 +209,7 @@ def test_a_step_is_computed_again_when_any_setting_moves(data: Store):
         Computes the path step under `settings` and returns the steps the
         run computed rather than read back.
         """
-        graph = Graph.over(PipelineConfig(**settings), STAGES)
+        graph = Graph.over(PipelineConfig(**settings), MODULE)
         graph.compute("samples_path")
 
         return graph.executed
@@ -227,7 +227,7 @@ def test_a_step_naming_config_receives_it(config: PipelineConfig):
     inside the step.
     """
     chosen  = PipelineConfig(collection_short_name="PROBE_COLLECTION")
-    results = Graph.over(chosen, STAGES).compute("granules")
+    results = Graph.over(chosen, MODULE).compute("granules")
 
     assert results["granules"] == ["PROBE_COLLECTION_000", "PROBE_COLLECTION_001"]
 
@@ -237,7 +237,7 @@ def test_a_summary_names_no_record_where_the_graph_keeps_none(config: PipelineCo
     Asserts that a graph leaving `recorded` unset tallies a run without
     naming a record, since it keeps none.
     """
-    graph = Graph.over(config, STAGES)
+    graph = Graph.over(config, MODULE)
 
     assert "recorded" not in graph.summary(graph.compute("granules"))
 
@@ -262,7 +262,7 @@ def test_a_table_holding_no_sample_fails_at_its_own_step(config: PipelineConfig)
     """
     Asserts that an empty table stops the run at the step that produced it,
     which is what a search matching nothing would otherwise carry into every
-    stage beneath as silently as a full one.
+    step beneath as silently as a full one.
     """
     with raises(DataValidationError, match="unmatched"):
         Graph.over(config, "common.failing").compute("unmatched")
@@ -286,7 +286,7 @@ def test_cached_reports_nothing_before_a_run(config: PipelineConfig):
     Asserts that a cache no run has written reports no entry rather than
     raising.
     """
-    assert Graph(config=config, stages=()).cached == []
+    assert Graph(config=config, modules=()).cached == []
 
 
 def test_compute_reports_each_result_by_step_name(config: PipelineConfig):
@@ -294,7 +294,7 @@ def test_compute_reports_each_result_by_step_name(config: PipelineConfig):
     Asserts that computing the whole graph returns every step the module
     declares and leaves out the nodes the check adds around one.
     """
-    graph   = Graph.over(config, STAGES)
+    graph   = Graph.over(config, MODULE)
     results = graph.compute()
 
     assert sorted(results)                == sorted(graph.declared)
@@ -308,9 +308,9 @@ def test_compute_reports_each_result_by_step_name(config: PipelineConfig):
 def test_compute_runs_only_the_steps_it_is_given(config: PipelineConfig):
     """
     Asserts that naming a step computes that step alone, which is what
-    `tidemark run granules` does.
+    `tidemark run stations` does.
     """
-    assert list(Graph.over(config, STAGES).compute("granules")) == ["granules"]
+    assert list(Graph.over(config, MODULE).compute("granules")) == ["granules"]
 
 
 def test_declared_leaves_out_the_nodes_the_check_adds(config: PipelineConfig):
@@ -319,7 +319,7 @@ def test_declared_leaves_out_the_nodes_the_check_adds(config: PipelineConfig):
     unchecked result and the check's own outcome that `@check_output` adds
     beside each checked step.
     """
-    assert sorted(Graph.over(config, STAGES).declared) == [
+    assert sorted(Graph.over(config, MODULE).declared) == [
         "collected", "coverage", "granules", "samples", "samples_path", "saved_samples"
     ]
 
@@ -339,7 +339,7 @@ def test_describing_the_graph_opens_no_cache(monkeypatch: MonkeyPatch, tmp_path:
         "destination",
         classmethod(lambda cls: tmp_path / "hamilton")
     )
-    Graph.over(None, STAGES).shape
+    Graph.over(None, MODULE).shape
 
     assert list(tmp_path.rglob("*")) == []
 
@@ -367,7 +367,7 @@ def test_save_to_parquet_writes_the_frame_under_data(config: PipelineConfig):
     supplies, which needs the `packaging` dependency that Hamilton's pandas
     plugin imports without declaring.
     """
-    results = Graph.over(config, STAGES).compute("samples_path", "saved_samples")
+    results = Graph.over(config, MODULE).compute("samples_path", "saved_samples")
     written = Path(results["samples_path"])
 
     assert written.is_file()
@@ -387,26 +387,27 @@ def test_the_driver_is_built_once(config: PipelineConfig):
     Asserts that reading the driver twice returns the one object, since
     building it opens the metadata store.
     """
-    graph = Graph.over(config, STAGES)
+    graph = Graph.over(config, MODULE)
 
     assert graph.driver is graph.driver
 
 
-def test_the_graph_records_what_it_builds_and_computes(config: PipelineConfig):
+def test_the_graph_logs_what_it_builds_and_computes(config: PipelineConfig):
     """
-    Asserts that building and computing emit the records `--verbose` routes
-    to standard error, naming the cache directory and the steps asked for.
+    Asserts that building and computing emit the log lines `--verbose`
+    routes to standard error, naming the cache directory and the steps asked
+    for.
     """
-    records = []
+    lines = []
     logger.remove()
-    logger.add(records.append, level="DEBUG")
+    logger.add(lines.append, level="DEBUG")
 
     try:
-        Graph.over(config, STAGES).compute("granules")
+        Graph.over(config, MODULE).compute("granules")
     finally:
         logger.remove()
 
-    written = " ".join(records)
+    written = " ".join(lines)
 
     assert "Building the graph" in written
     assert "Computing granules" in written
@@ -417,7 +418,7 @@ def test_the_report_names_an_empty_cache(config: PipelineConfig):
     Asserts that the report a cache with no run produces names the directory
     rather than printing an empty table.
     """
-    assert Graph(config=config, stages=()).report == [
+    assert Graph(config=config, modules=()).report == [
         f"The cache at {Graph.destination()} holds no run yet."
     ]
 
@@ -433,7 +434,7 @@ def test_the_report_names_nothing_where_a_rerun_reuses_every_step(
     run_twice(config)
 
     assert "Computed by the most recent run: nothing" in "\n".join(
-        Graph.over(config, STAGES).report
+        Graph.over(config, MODULE).report
     )
 
 
@@ -464,7 +465,7 @@ def test_the_settings_reach_the_graph_as_one_input(config: PipelineConfig):
     """
     inputs = {
         variable.name
-        for variable in Graph.over(config, STAGES).variables
+        for variable in Graph.over(config, MODULE).variables
         if variable.is_external_input
     }
 
@@ -477,7 +478,7 @@ def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
     Hamilton holds its nodes, which a release of Hamilton is free to change
     and which sets where the site seats the first layer.
     """
-    shape = Graph.over(config, STAGES).shape
+    shape = Graph.over(config, MODULE).shape
 
     assert [step.name for step in shape] == sorted(step.name for step in shape)
 
@@ -488,7 +489,7 @@ def test_the_shape_names_each_step_and_what_it_reads(config: PipelineConfig):
     node, resolving a dependency that runs through the nodes Hamilton adds
     around a checked step until it reaches a step a reader names.
     """
-    graph = Graph.over(config, STAGES)
+    graph = Graph.over(config, MODULE)
     shape = graph.shape
     named = {step.name: step for step in shape}
 
@@ -510,12 +511,12 @@ def test_the_shipped_graph_draws_its_own_steps(data: Store):
     assert {step.name: step.reads for step in Graph.over().shape} == {
         "anchors"       : ("catalog",),
         "catalog"       : (),
+        "counts"        : ("crossings", "stations"),
         "crossings"     : ("stations", "tracks"),
         "cycles"        : ("tracks",),
         "distances"     : ("crossings",),
         "ground_tracks" : ("distances", "tracks"),
         "looks"         : ("crossings", "cycles"),
-        "schedule"      : ("crossings", "stations"),
         "stations"      : ("catalog",),
         "targets"       : ("catalog",),
         "tracks"        : ("catalog",)
@@ -531,7 +532,7 @@ def test_the_store_connection_closes_whichever_thread_frees_the_graph(
     collects it, where the store's own cleanup closes only that thread's
     connection.
     """
-    graph      = Graph.over(config, STAGES)
+    graph      = Graph.over(config, MODULE)
     connection = graph.driver.cache.metadata_store.connection
     cycle      = [graph]
     cycle.append(cycle)

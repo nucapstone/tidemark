@@ -1,7 +1,7 @@
 import { kindOf }            from './coast.ts'
+import shipped               from './schedule.json' with { type: 'json' }
 import * as gauges           from './stations.ts'
 import { DEGREE, type Point } from './svg.ts'
-import timetable             from './timetable.json' with { type: 'json' }
 
 /**
  * The places a menu lists under one heading, which counts the pass numbers
@@ -13,9 +13,9 @@ export interface Gathered {
 }
 
 /**
- * One look a pass promised a gauge, meaning the pass, whether the record
- * holds the look, and when the swath crossed the gauge or was due to, in
- * milliseconds since the Unix epoch.
+ * One look due at a gauge, meaning the pass, whether the fetched passes hold
+ * the look, and when the swath crossed the gauge or was due to, in milliseconds
+ * since the Unix epoch.
  */
 export type Look = Scheduled['looks'][number]
 
@@ -33,12 +33,12 @@ export interface Pass {
 
 /**
  * One place the catalog names, meaning every gauge at one position under one
- * name, as the gauge map pins it, beside its name without the state every
- * gauge shares, that name's first part and the town after it where the
- * catalog names one, the mark its kind takes, where it sits across every pass
- * near it with the covering passes first and each group nearest the track
- * first, every look promised it, and its schedule. A place takes its first
- * gauge's key, since gauges at one position share every pass.
+ * name, as the gauge map pins it, beside its name without the state every gauge
+ * shares, that name's first part and the town after it where the catalog names
+ * one, the mark its kind takes, where it sits across every pass near it with
+ * the covering passes first and each group nearest the track first, every look
+ * due there, and its counts. A place takes its first gauge's key, since
+ * gauges at one position share every pass.
  */
 export interface Place {
   kind      : gauges.Mark
@@ -54,7 +54,7 @@ export interface Place {
   title     : string
 }
 
-type Scheduled = (typeof timetable.gauges)[number]
+type Scheduled = (typeof shipped.gauges)[number]
 
 /**
  * Where a gauge sits across one pass whose nadir track runs within 60 km of
@@ -65,10 +65,10 @@ type Scheduled = (typeof timetable.gauges)[number]
 export type Side = Scheduled['distances'][number]
 
 /**
- * The start of every cycle of the 21-day orbit the record spans, in the order
- * they began, in milliseconds since the Unix epoch.
+ * The start of every cycle of the 21-day orbit the fetched passes span, in the
+ * order they began, in milliseconds since the Unix epoch.
  */
-export const CYCLES: readonly { cycle: number, start: number }[] = timetable.cycles.map(one => ({
+export const CYCLES: readonly { cycle: number, start: number }[] = shipped.cycles.map(one => ({
   cycle : one.cycle_number,
   start : one.start
 }))
@@ -76,22 +76,22 @@ const KILOMETERS = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1, mi
 /**
  * Every pass whose nadir track runs within 60 km of a gauge, under its number.
  */
-export const PASSES: ReadonlyMap<number, Pass> = new Map(timetable.passes.map(one => [one.pass_number, {
+export const PASSES: ReadonlyMap<number, Pass> = new Map(shipped.passes.map(one => [one.pass_number, {
   heading : one.heading,
   number  : one.pass_number,
   track   : one.track.map(([longitude, latitude]) => [longitude!, latitude!] as const)
 }]))
 /**
- * The radius in meters of the sphere every distance the record holds is
+ * The radius in meters of the sphere every distance in the schedule is
  * measured on.
  */
-export const RADIUS = timetable.radius
-const SCHEDULED     = new Map(timetable.gauges.map(one => [one.station, one]))
+export const RADIUS = shipped.radius
+const SCHEDULED     = new Map(shipped.gauges.map(one => [one.station, one]))
 /**
  * The distances in meters off the nadir track where each half swath begins and
  * ends, from JPL's `SWOT Science Data Products User Handbook`.
  */
-export const SWATH = timetable.swath
+export const SWATH = shipped.swath
 /**
  * The time zone the gauges keep, which every date and hour the page states is
  * written in.
@@ -123,10 +123,10 @@ export const PLACES: readonly Place[] = gauges.sites()
   .map(site => placed(site))
   .toSorted((one, other) => one.longitude - other.longitude)
 /**
- * The first and the last instant a look was promised at any gauge, which
- * bound the record the page draws from.
+ * The first and the last instant a look was due at any gauge, which bound the
+ * span the page draws.
  */
-export const RECORD = [
+export const BOUNDS = [
   Math.min(...PLACES.flatMap(place => place.looks.map(look => look.time))),
   Math.max(...PLACES.flatMap(place => place.looks.map(look => look.time)))
 ] as const
@@ -148,7 +148,7 @@ function nearer(one: Side, other: Side): number {
 
 /**
  * One place, named without the state every gauge shares, beside what the
- * record holds for its first gauge.
+ * schedule holds for its first gauge.
  */
 function placed(site: readonly gauges.Station[]): Place {
   const [first]   = site as readonly [gauges.Station, ...gauges.Station[]]
@@ -217,11 +217,11 @@ export const kilometers = (side: Side): string =>
 
 /**
  * The sentence a screen reader hears for a look, naming the pass and when it
- * came over the gauge, or the day it was due where the record lacks it.
+ * came over the gauge, or the day it was due where the fetched passes lack it.
  */
 export const lookSaid = (look: Look): string => look.seen
   ? `Pass ${look.pass_number} came over ${DATE.format(look.time)} at ${HOUR.format(look.time)}.`
-  : `Pass ${look.pass_number} was due ${DATE.format(look.time)}. The record holds no look from it.`
+  : `Pass ${look.pass_number} was due ${DATE.format(look.time)}. The fetched passes hold no look from it.`
 
 /**
  * Whether a pass flew north over the gauges rather than south.

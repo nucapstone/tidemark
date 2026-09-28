@@ -13,7 +13,7 @@ from pathlib           import Path
 from pytest            import fixture, mark, param, raises
 
 from tidemark.figures.charts import Chart
-from tidemark.storage.cache  import Store
+from tidemark.storage.store  import Store
 
 
 @fixture

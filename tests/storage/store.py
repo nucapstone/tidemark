@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from pytest   import Config, TempPathFactory, mark, param, raises
 
 from tidemark.pipeline.config import Box, Span
-from tidemark.storage.cache   import Request, Source, Store
+from tidemark.storage.store   import Request, Source, Store
 
 
 class Gauge(Request):
@@ -169,8 +169,8 @@ def test_prepare_empties_a_directory_without_a_manifest(data: Store, tmp_path: P
 
 def test_prepare_keeps_files_for_a_reordered_request(data: Store, tmp_path: Path):
     """
-    Asserts that `prepare` treats a request whose mapping holds its keys
-    in another order as the same request, keeping the files an earlier run
+    Asserts that `prepare` treats a request whose mapping holds its keys in
+    another order as the same request, keeping the files an earlier fetch
     wrote.
     """
     temporal = {"start": "2024-01-01", "stop": "2024-02-01"}

@@ -4,7 +4,7 @@ import * as coast              from '../../lib/shared/coast.ts'
 import { footOf, ringPlate }   from '../../lib/shared/ring.ts'
 import { type Ring, SCHEDULE } from '../../lib/shared/schedule-schemas.ts'
 import * as svg                from '../../lib/shared/svg.ts'
-import * as timetable          from '../../lib/shared/timetable.ts'
+import * as schedule           from '../../lib/shared/schedule.ts'
 
 /**
  * What the ring map shows at a moment, meaning the place picked, the pass a
@@ -12,7 +12,7 @@ import * as timetable          from '../../lib/shared/timetable.ts'
  * the place the menu previews.
  */
 export interface Held {
-  picked     : timetable.Place
+  picked     : schedule.Place
   focused?   : number
   hovered?   : string
   previewed? : string
@@ -35,11 +35,11 @@ const PLATE = ringPlate()
 /**
  * The span each half swath covers, as the ring's label names it.
  */
-const SPAN  = `${timetable.SWATH.inner / 1000} to ${timetable.SWATH.outer / 1000} km`
+const SPAN  = `${schedule.SWATH.inner / 1000} to ${schedule.SWATH.outer / 1000} km`
 /**
  * Where each place stands on the plate, under its key.
  */
-const AT    = new Map(timetable.PLACES.map(place => [place.station, PLATE.place(place)]))
+const AT    = new Map(schedule.PLACES.map(place => [place.station, PLATE.place(place)]))
 /**
  * Every pass's ground track, faint, as one path.
  */
@@ -63,7 +63,7 @@ function defined(held: Held, names: Named): VNode {
       h('circle', {
         cx : svg.fmt(x),
         cy : svg.fmt(y),
-        r  : svg.fmt(PLATE.reach(held.picked.latitude, timetable.SWATH.outer))
+        r  : svg.fmt(PLATE.reach(held.picked.latitude, schedule.SWATH.outer))
       })
     ])
   ])
@@ -73,7 +73,7 @@ function defined(held: Held, names: Named): VNode {
  * A place's dot, which grows under the pointer and stands hidden beneath the
  * pin of the place picked.
  */
-function dot(held: Held, place: timetable.Place, spec: Ring = SCHEDULE.ring): VNode {
+function dot(held: Held, place: schedule.Place, spec: Ring = SCHEDULE.ring): VNode {
   const [x, y] = AT.get(place.station)!
   const near   = place.station === held.hovered
   return h('circle', {
@@ -102,7 +102,7 @@ function layered(held: Held, names: Named): (VNode | null)[] {
     ring(names.hatch, held),
     ...tracks(held, names.inside),
     reach(held, held.picked.sides.find(side => side.pass_number === held.focused)),
-    h('g', { class: 'tm-ring-dots' }, timetable.PLACES.map(place => dot(held, place))),
+    h('g', { class: 'tm-ring-dots' }, schedule.PLACES.map(place => dot(held, place))),
     h('g', {
       class     : 'tm-ring-pin',
       innerHTML : coast.markAt(held.picked.kind, [0, 0]),
@@ -139,7 +139,7 @@ function named(
       'text-anchor' : right ? 'start' : 'end',
       'x'           : svg.fmt(right ? x + spec.named : x - spec.named),
       'y'           : svg.fmt(y + 4)
-    }, timetable.placeOf(station).name)
+    }, schedule.placeOf(station).name)
   ])
 }
 
@@ -148,20 +148,20 @@ function named(
  * ending on a dot and marked with the distance, or nothing while no pass is
  * pointed at.
  */
-function reach(held: Held, side: timetable.Side | undefined, spec: Ring = SCHEDULE.ring): VNode | null {
+function reach(held: Held, side: schedule.Side | undefined, spec: Ring = SCHEDULE.ring): VNode | null {
   if (!side) return null
   const at     = AT.get(held.picked.station)!
   const foot   = footOf(at, PLATE.tracks.get(side.pass_number)!)
   const right  = foot[0] >= at[0]
   const middle = [(at[0] + foot[0]) / 2, (at[1] + foot[1]) / 2] as const
-  return h('g', { class: ['tm-ring-reach', { 'tm-ring-gap': !timetable.covering(side) }] }, [
+  return h('g', { class: ['tm-ring-reach', { 'tm-ring-gap': !schedule.covering(side) }] }, [
     h('path', { d: svg.trail([at, foot]) }),
     h('circle', { cx: svg.fmt(foot[0]), cy: svg.fmt(foot[1]), r: spec.foot }),
     h('text', {
       'text-anchor' : right ? 'start' : 'end',
       'x'           : svg.fmt(right ? middle[0] + spec.leader : middle[0] - spec.leader),
       'y'           : svg.fmt(middle[1] - spec.leader)
-    }, `${timetable.kilometers(side)} km`)
+    }, `${schedule.kilometers(side)} km`)
   ])
 }
 
@@ -173,8 +173,8 @@ function reach(held: Held, side: timetable.Side | undefined, spec: Ring = SCHEDU
 function ring(hatch: string, held: Held, spec: Ring = SCHEDULE.ring): VNode {
   const { latitude, station } = held.picked
   const [x, y]                = AT.get(station)!
-  const outer                 = PLATE.reach(latitude, timetable.SWATH.outer)
-  const inner                 = PLATE.reach(latitude, timetable.SWATH.inner)
+  const outer                 = PLATE.reach(latitude, schedule.SWATH.outer)
+  const inner                 = PLATE.reach(latitude, schedule.SWATH.inner)
   const carried               = { transform: `translate(${svg.fmt(x)}px, ${svg.fmt(y)}px)` }
   return h('g', { class: 'tm-ring-ring', style: carried }, [
     h('path', { 'class': 'tm-ring-band', 'd': `${round(outer)} ${round(inner)}`, 'fill-rule': 'evenodd' }),
@@ -211,7 +211,7 @@ function tracks(held: Held, inside: string, spec: Ring = SCHEDULE.ring): VNode[]
     const track     = PLATE.tracks.get(number)!
     const drawn     = svg.trail(track)
     const [fx, fy]  = footOf(at, track)
-    const kind      = timetable.covering(side) ? 'tm-ring-cover' : 'tm-ring-gap'
+    const kind      = schedule.covering(side) ? 'tm-ring-cover' : 'tm-ring-gap'
     const keyed     = `${held.picked.station}-${number}`
     return [
       h('g', {
@@ -224,7 +224,7 @@ function tracks(held: Held, inside: string, spec: Ring = SCHEDULE.ring): VNode[]
           'class'      : 'tm-ring-in',
           'clip-path'  : `url(#${inside})`,
           'd'          : drawn,
-          'pathLength' : timetable.covering(side) ? 1 : undefined
+          'pathLength' : schedule.covering(side) ? 1 : undefined
         })
       ]),
       h('circle', {
@@ -257,7 +257,7 @@ export const RingChart = defineComponent({
       const scale  = PLATE.width / (box.width || PLATE.width)
       const at     = [(event.clientX - box.left) * scale, (event.clientY - box.top) * scale] as const
       const within = touching(event) ? SCHEDULE.ring.touch : SCHEDULE.ring.reach
-      return timetable.PLACES
+      return schedule.PLACES
         .map(place => ({ apart: svg.distance(AT.get(place.station)!, at), station: place.station }))
         .filter(one => one.apart <= within)
         .toSorted((one, other) => one.apart - other.apart)[0]?.station

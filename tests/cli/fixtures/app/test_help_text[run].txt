@@ -56,8 +56,8 @@ run.
 │                          gauges fell between 40 and 60 km. [default: 50000]  │
 │ --reference              The height reference both readings are converted to │
 │                          before they are compared. The default is NAVD 88,   │
-│                          the datum the gauge records already use. [choices:  │
+│                          the datum the gauge series already use. [choices:   │
 │                          ellipsoid, navd88] [default: navd88]                │
-│ --verbose                Print the records the analysis steps write to       │
+│ --verbose                Print the log lines the analysis steps write to     │
 │                          standard error. [default: False]                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯

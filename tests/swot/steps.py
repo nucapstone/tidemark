@@ -2,8 +2,8 @@
 Pins the pass schedule's steps, covering where a gauge sits across the swath
 of a pass and which half swath holds it, the passes each gauge counts and
 the gauges one pass number alone covers, when each cycle began, the ground
-track of each pass near a gauge, every look the schedule promised, and the
-nadir tracks the schedule reads out of the passes a fetch kept.
+track of each pass near a gauge, every look due at a gauge, and the nadir
+tracks the schedule reads out of the passes a fetch kept.
 """
 
 from common.granules import whole
@@ -17,7 +17,7 @@ from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import Graph
-from tidemark.storage.cache   import Store
+from tidemark.storage.store   import Store
 from tidemark.swot            import steps
 from tidemark.swot.frames     import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema
 from tidemark.swot.schemas    import Reach, Subset
@@ -42,6 +42,13 @@ def began(cycle_number: int, pass_number: int, late: float = 0.0) -> dict[str, o
                                + (cycle_number - 1) * PERIOD
                                + timedelta(seconds=(pass_number - 1) * 3_000 + late)
     }
+
+
+def counted(*posed: dict[str, object], stations: tuple[str, ...]) -> DataFrame:
+    """
+    Counts the passes each of `stations` sees among the `posed` crossings.
+    """
+    return steps.counts(crossings(*posed), DataFrame({KEY: list(stations)}))
 
 
 def crossed(
@@ -145,25 +152,18 @@ def opened(*cycles: int) -> DataFrame:
     )
 
 
-def scheduled(*posed: dict[str, object], stations: tuple[str, ...]) -> DataFrame:
-    """
-    Counts the passes each of `stations` sees among the `posed` crossings.
-    """
-    return steps.schedule(crossings(*posed), DataFrame({KEY: list(stations)}))
-
-
 def test_a_crossing_in_the_gap_counts_toward_no_gauge():
     """
     Asserts that a pass whose swath leaves a gauge in the gap beneath the
     satellite counts neither as a pass nor as a cycle for that gauge.
     """
-    schedule = scheduled(
+    counts = counted(
         crossing(1, 7, "gap") | {"cross_track_distance": 4_000.0, "half_swath": None},
         crossing(1, 242, "swath"),
         stations = ("gap", "swath")
     )
 
-    assert schedule.select("passes", "passes_per_cycle").rows() == [(0, 0.0), (1, 1.0)]
+    assert counts.select("passes", "passes_per_cycle").rows() == [(0, 0.0), (1, 1.0)]
 
 
 def test_a_crossing_over_no_fetched_line_is_an_empty_table():
@@ -184,7 +184,7 @@ def test_a_gauge_counts_every_pass_of_the_21_day_orbit_that_covers_it():
     numbers among them in order, and the passes in an average cycle, and
     that a gauge no pass covers counts none.
     """
-    schedule = scheduled(
+    counts = counted(
         crossing(1, 242, "both"),
         crossing(1, 7, "both"),
         crossing(2, 7, "both"),
@@ -192,7 +192,7 @@ def test_a_gauge_counts_every_pass_of_the_21_day_orbit_that_covers_it():
         stations = ("both", "never", "once")
     )
 
-    assert schedule.drop("single_pass_number").rows() == [
+    assert counts.drop("single_pass_number").rows() == [
         ("both", [7, 242], 3, 1.5),
         ("never", [], 0, 0.0),
         ("once", [520], 1, 0.5)
@@ -287,13 +287,24 @@ def test_a_gauge_past_the_swath_is_not_crossed(offset: float):
     assert crossed(offset).is_empty()
 
 
+def test_a_gauge_counts_no_pass_where_nothing_was_fetched():
+    """
+    Asserts that every gauge counts no pass and leaves its passes per cycle
+    empty where nothing has been fetched, rather than dividing by no cycle.
+    """
+    counts = counted(stations=("one", "two"))
+
+    assert counts["passes"].to_list() == [0, 0]
+    assert counts["passes_per_cycle"].to_list() == [None, None]
+
+
 def test_a_gauge_one_pass_number_alone_covers_is_flagged():
     """
     Asserts that the flag marks the gauge a single pass number covers in
     every cycle, and neither the gauge two pass numbers cover nor the one
     none covers.
     """
-    schedule = scheduled(
+    counts = counted(
         crossing(1, 520, "single"),
         crossing(2, 520, "single"),
         crossing(1, 7, "two"),
@@ -301,7 +312,7 @@ def test_a_gauge_one_pass_number_alone_covers_is_flagged():
         stations = ("none", "single", "two")
     )
 
-    assert schedule["single_pass_number"].to_list() == [False, True, False]
+    assert counts["single_pass_number"].to_list() == [False, True, False]
 
 
 def test_a_gauge_sits_at_the_median_distance_its_crossings_of_a_pass_put_it():
@@ -367,12 +378,12 @@ def test_a_ground_track_reads_the_fullest_cycle_of_each_pass_near_a_gauge():
     assert traced["latitude"].is_sorted()
 
 
-def test_a_look_due_outside_the_record_is_promised_nowhere():
+def test_a_look_due_outside_the_fetched_passes_is_listed_nowhere():
     """
     Asserts that a look due before the first crossing the fetch kept or
-    after the last is left out, since the record does not reach it, and
-    that a crossing of the 1-day orbit neither promises a look nor stretches
-    the record.
+    after the last is left out, since the fetched passes do not reach it,
+    and that a crossing of the 1-day orbit neither makes a look due nor
+    stretches the span the fetched passes cover.
     """
     looks = steps.looks(
         crossings(
@@ -393,14 +404,14 @@ def test_a_look_due_outside_the_record_is_promised_nowhere():
     ]
 
 
-def test_a_look_the_record_lacks_is_due_the_same_time_into_its_cycle():
+def test_a_look_the_fetched_passes_lack_is_due_the_same_time_into_its_cycle():
     """
-    Asserts that each cycle of a pass covering a gauge promises a look, held
-    wherever a crossing covers the gauge, and that a look the record lacks
-    is due the same time into its cycle as the looks it holds, whether the
-    fetch kept no part of the pass or kept one that left the gauge in the
-    gap, and that a pass the gauge only ever sits in the gap of promises
-    nothing.
+    Asserts that each cycle of a pass covering a gauge makes a look due,
+    held wherever a crossing covers the gauge, and that a look the fetched
+    passes lack is due the same time into its cycle as the looks they hold,
+    whether the fetch kept no part of the pass or kept one that left the
+    gauge in the gap, and that a pass the gauge only ever sits in the gap of
+    makes no look due.
     """
     looks = steps.looks(
         crossings(
@@ -427,22 +438,6 @@ def test_a_look_the_record_lacks_is_due_the_same_time_into_its_cycle():
     ]
 
 
-def test_a_pass_of_the_1_day_orbit_counts_toward_no_gauge():
-    """
-    Asserts that a crossing from a cycle numbered 400 or above, which the
-    1-day orbit SWOT flew first carries, counts neither as a pass nor as a
-    cycle, since its pass numbers name other ground tracks.
-    """
-    schedule = scheduled(
-        crossing(480, 9, "early"),
-        crossing(1, 7, "late"),
-        crossing(2, 7, "late"),
-        stations = ("early", "late")
-    )
-
-    assert schedule.select("passes", "passes_per_cycle").rows() == [(0, 0.0), (2, 1.0)]
-
-
 @mark.parametrize("latitude", [43.0, 45.0])
 def test_a_gauge_the_lines_stop_short_of_is_not_covered(latitude: float):
     """
@@ -452,7 +447,23 @@ def test_a_gauge_the_lines_stop_short_of_is_not_covered(latitude: float):
     assert crossed(0.4, latitude=latitude).is_empty()
 
 
-def test_a_record_of_no_pass_dates_no_cycle_and_promises_no_look():
+def test_a_pass_of_the_1_day_orbit_counts_toward_no_gauge():
+    """
+    Asserts that a crossing from a cycle numbered 400 or above, which the
+    1-day orbit SWOT flew first carries, counts neither as a pass nor as a
+    cycle, since its pass numbers name other ground tracks.
+    """
+    counts = counted(
+        crossing(480, 9, "early"),
+        crossing(1, 7, "late"),
+        crossing(2, 7, "late"),
+        stations = ("early", "late")
+    )
+
+    assert counts.select("passes", "passes_per_cycle").rows() == [(0, 0.0), (2, 1.0)]
+
+
+def test_a_record_of_no_pass_dates_no_cycle_and_lists_no_look():
     """
     Asserts that a clone that fetched no pass dates no cycle and lists no
     look, in the columns each table declares, rather than failing on an
@@ -473,17 +484,6 @@ def test_a_record_of_no_pass_dates_no_cycle_and_promises_no_look():
     assert cycles.columns == CycleSchema.columns()
     assert looks.is_empty()
     assert looks.columns == LookSchema.columns()
-
-
-def test_a_schedule_over_no_fetched_pass_counts_no_cycle():
-    """
-    Asserts that every gauge counts no pass and leaves its passes per cycle
-    empty where nothing has been fetched, rather than dividing by no cycle.
-    """
-    schedule = scheduled(stations=("one", "two"))
-
-    assert schedule["passes"].to_list() == [0, 0]
-    assert schedule["passes_per_cycle"].to_list() == [None, None]
 
 
 def test_every_cycle_from_the_first_to_the_last_starts_one_period_after_another():
@@ -523,8 +523,7 @@ def test_every_pass_step_is_read_again_on_every_run():
     nodes = graph.nodes
 
     assert set(graph.declared) == {
-        "crossings", "cycles", "distances", "ground_tracks",
-        "looks", "schedule", "tracks"
+        "counts", "crossings", "cycles", "distances", "ground_tracks", "looks", "tracks"
     }
     assert all(
         nodes[step].tags.get(cache.BEHAVIOR_KEY) == "recompute"

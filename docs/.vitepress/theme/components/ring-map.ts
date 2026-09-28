@@ -1,7 +1,7 @@
 import { type SlotsType, type VNode, computed, defineComponent, h, ref } from 'vue'
 
 import { SCHEDULE }             from '../../lib/shared/schedule-schemas.ts'
-import * as timetable           from '../../lib/shared/timetable.ts'
+import * as schedule            from '../../lib/shared/schedule.ts'
 import { Menu }                 from '../menu.ts'
 import { everyValue }           from '../values.ts'
 import { offered, toneOf }      from './places.ts'
@@ -11,7 +11,7 @@ import { type Held, RingChart } from './ring-chart.ts'
  * A small arrow along a pass's heading, which turns with the heading since
  * the plate keeps north up.
  */
-const arrow = (pass: timetable.Pass): VNode => h('svg', {
+const arrow = (pass: schedule.Pass): VNode => h('svg', {
   'aria-hidden' : 'true',
   'class'       : 'tm-ring-arrow',
   'viewBox'     : '0 0 12 12'
@@ -21,11 +21,11 @@ const arrow = (pass: timetable.Pass): VNode => h('svg', {
  * The words a list row reads under, naming the pass, the way it flew, and how
  * far its track runs from the gauge and on which side.
  */
-function heard(pass: timetable.Pass, side: timetable.Side): string {
-  const way = timetable.northbound(pass) ? 'northbound' : 'southbound'
-  const gap = timetable.covering(side) ? '' : ', in the gap'
-  return `Pass ${pass.number}, ${way}, its track ${timetable.kilometers(side)} km from the gauge, `
-       + `which sits to its ${timetable.sideOf(side)}${gap}`
+function heard(pass: schedule.Pass, side: schedule.Side): string {
+  const way = schedule.northbound(pass) ? 'northbound' : 'southbound'
+  const gap = schedule.covering(side) ? '' : ', in the gap'
+  return `Pass ${pass.number}, ${way}, its track ${schedule.kilometers(side)} km from the gauge, `
+       + `which sits to its ${schedule.sideOf(side)}${gap}`
 }
 
 /**
@@ -36,10 +36,10 @@ function heard(pass: timetable.Pass, side: timetable.Side): string {
  * the gap after them, each set under its own heading.
  */
 function sides(held: Held, focus: (pass?: number) => void): VNode {
-  const row = (side: timetable.Side): VNode => {
-    const pass = timetable.PASSES.get(side.pass_number)!
-    const at   = Math.abs(side.cross_track_distance) / timetable.SWATH.outer
-    const gap  = !timetable.covering(side)
+  const row = (side: schedule.Side): VNode => {
+    const pass = schedule.PASSES.get(side.pass_number)!
+    const at   = Math.abs(side.cross_track_distance) / schedule.SWATH.outer
+    const gap  = !schedule.covering(side)
     return h('button', {
       'aria-label'     : heard(pass, side),
       'class'          : ['tm-ring-row', { 'tm-ring-gap': gap, 'tm-ring-hot': held.focused === pass.number }],
@@ -54,10 +54,10 @@ function sides(held: Held, focus: (pass?: number) => void): VNode {
     }, [
       h('span', { class: 'tm-ring-pass' }, [String(pass.number), arrow(pass)]),
       h('span', { class: 'tm-ring-bar' }, [h('i', { class: 'tm-ring-dot' })]),
-      h('span', { class: 'tm-ring-km' }, `${timetable.kilometers(side)} km`)
+      h('span', { class: 'tm-ring-km' }, `${schedule.kilometers(side)} km`)
     ])
   }
-  const set = (label: string, rows: readonly timetable.Side[]): VNode | null => rows.length === 0
+  const set = (label: string, rows: readonly schedule.Side[]): VNode | null => rows.length === 0
     ? null
     : h('div', { 'aria-label': label, 'class': 'tm-ring-set', 'role': 'group' }, [
       h('span', { 'aria-hidden': 'true', 'class': 'tm-caps tm-ring-heading' }, label),
@@ -65,10 +65,10 @@ function sides(held: Held, focus: (pass?: number) => void): VNode {
     ])
   return h('div', {
     class : ['tm-ring-list', { 'tm-ring-focus': held.focused !== undefined }],
-    style : { '--tm-ring-inner': `${(timetable.SWATH.inner / timetable.SWATH.outer * 100).toFixed(2)}%` }
+    style : { '--tm-ring-inner': `${(schedule.SWATH.inner / schedule.SWATH.outer * 100).toFixed(2)}%` }
   }, [
-    set('Covered by', held.picked.sides.filter(side => timetable.covering(side))),
-    set('In the gap of', held.picked.sides.filter(side => !timetable.covering(side)))
+    set('Covered by', held.picked.sides.filter(side => schedule.covering(side))),
+    set('In the gap of', held.picked.sides.filter(side => !schedule.covering(side)))
   ])
 }
 
@@ -89,11 +89,11 @@ export const RingMap = defineComponent({
     const focused   = ref<number>()
     const hovered   = ref<string>()
     const previewed = ref<string>()
-    const station   = ref(timetable.placeOf(SCHEDULE.ring.start).station)
+    const station   = ref(schedule.placeOf(SCHEDULE.ring.start).station)
     const held      = computed((): Held => ({
       focused   : focused.value,
       hovered   : hovered.value,
-      picked    : timetable.placeOf(station.value),
+      picked    : schedule.placeOf(station.value),
       previewed : previewed.value
     }))
     const pick = (key: string): void => {
@@ -121,7 +121,7 @@ export const RingMap = defineComponent({
           })
         ])
       ]),
-      h('p', { 'aria-live': 'polite', 'class': 'visually-hidden' }, timetable.sitting(held.value.picked)),
+      h('p', { 'aria-live': 'polite', 'class': 'visually-hidden' }, schedule.sitting(held.value.picked)),
       everyValue(slots.default)
     ])
   }

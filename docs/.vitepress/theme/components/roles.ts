@@ -29,9 +29,9 @@ const MARKER = {
   '--tm-roles-words'   : `${WIDGETS.roles.marker.words}%`
 }
 /**
- * Every role the widget pages through, meaning each named role in the order
- * the identity page lists them, while the shown and the text steps filed
- * under a color stay in the table beneath.
+ * Every role the widget pages through, meaning each named role in the order the
+ * identity page lists them, while the shown and the text ramp steps filed under
+ * a color stay in the table beneath.
  */
 export const PAGED = palette.MEANINGS.filter(meaning => meaning.color === null)
 

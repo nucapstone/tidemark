@@ -16,7 +16,7 @@ from tidemark.gauges         import steps
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY, StationSchema
 from tidemark.pipeline.graph import Graph
-from tidemark.storage.cache  import Store
+from tidemark.storage.store  import Store
 
 
 def test_a_kept_result_comes_back_as_the_table_it_was(data: Store):
@@ -55,7 +55,7 @@ def test_each_subset_returns_what_its_name_promises():
     catalog = Catalog.shipped()
 
     assert_frame_equal(steps.stations(catalog), catalog.stations)
-    assert_frame_equal(steps.anchors(catalog), catalog.reference)
+    assert_frame_equal(steps.anchors(catalog), catalog.anchors)
     assert_frame_equal(steps.targets(catalog), catalog.low_cost)
     assert len(steps.anchors(catalog)) + len(steps.targets(catalog)) == len(
         catalog.stations
@@ -124,5 +124,5 @@ def test_the_two_kinds_of_gauge_partition_any_table(stations: DataFrame):
     """
     catalog = Catalog(stations=stations)
 
-    assert len(catalog.reference) + len(catalog.low_cost) == len(stations)
-    assert catalog.reference.join(catalog.low_cost, how="semi", on=KEY).is_empty()
+    assert len(catalog.anchors) + len(catalog.low_cost) == len(stations)
+    assert catalog.anchors.join(catalog.low_cost, how="semi", on=KEY).is_empty()

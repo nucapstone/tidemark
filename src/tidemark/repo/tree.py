@@ -48,10 +48,18 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         )
 
     @cached_property
-    def steps(self) -> list[tuple[Path, dict]]:
+    def tasks(self) -> dict[str, Task]:
         """
-        Gathers every step of every workflow job and every composite action,
-        each beside the path of the file declaring it.
+        Indexes every task the checkout declares by its own name, hidden
+        ones included and global ones left out.
+        """
+        return {task.name: task for task in Task.listed()}
+
+    @cached_property
+    def workflow_steps(self) -> list[tuple[Path, dict]]:
+        """
+        Gathers every workflow step of every workflow job and every
+        composite action, each beside the path of the file declaring it.
         """
         return [
             (path, step)
@@ -63,14 +71,6 @@ class Tree(BaseModel, extra="forbid", frozen=True):
             for path in self.manifests
             for step in self.parsed(path)["runs"]["steps"]
         ]
-
-    @cached_property
-    def tasks(self) -> dict[str, Task]:
-        """
-        Indexes every task the checkout declares by its own name, hidden
-        ones included and global ones left out.
-        """
-        return {task.name: task for task in Task.listed()}
 
     @cached_property
     def workflows(self) -> dict[Path, dict]:

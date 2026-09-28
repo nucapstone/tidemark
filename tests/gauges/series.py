@@ -18,7 +18,7 @@ from tidemark.gauges.frames   import KEY, SeriesSchema
 from tidemark.gauges.schemas  import ErddapRecord
 from tidemark.gauges.series   import ErddapRequest, Series, load_series
 from tidemark.pipeline.config import Span
-from tidemark.storage.cache   import Store
+from tidemark.storage.store   import Store
 
 
 @fixture
@@ -341,7 +341,7 @@ def test_a_series_drops_a_reading_the_erddap_repeats_and_keeps_one_that_differs(
     """
     Asserts that a reading the ERDDAP answers with twice, every column
     alike, reads once, whereas two readings at one instant that differ both
-    stay, since choosing between them is a later stage's decision.
+    stay, since choosing between them is a later step's decision.
     """
     erddap_readings([0.259, 0.259, 0.204, 0.21], [0, 0, 6, 6]).write_parquet(
         bath.fetched,

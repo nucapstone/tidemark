@@ -80,13 +80,13 @@ class GateCheck(Check):
 class KitCheck(Check):
     """
     The tool subsets the workflows install are the subsets a `🌊 Warm` job
-    saves, so no job installs its tools afresh on every run for want of a
-    saved archive.
+    saves, so no job installs its tools afresh on every workflow run for
+    want of a saved archive.
 
     A saving job is one that passes `save: 'true'` to the provisioning
     action, as the `🌊 Warm` jobs do. The mise action keys its archive by
     the subset it installed, so a subset no job saves is downloaded afresh
-    on every run, and a saved subset no job installs is never read.
+    on every workflow run, and a saved subset no job installs is never read.
     """
 
     def scan(self) -> Iterator[Finding]:
@@ -113,7 +113,7 @@ class KitCheck(Check):
 class ManifestCheck(Check):
     """
     No composite action manifest carries a YAML anchor, which the runner's
-    manifest parser rejects before any step runs.
+    manifest parser rejects before any workflow step runs.
     """
 
     def scan(self) -> Iterator[Finding]:
@@ -152,7 +152,7 @@ class ProvisionCheck(Check):
         declared = self.tree.parsed(action)["inputs"].keys()
 
         passed = defaultdict(set)
-        for path, step in self.tree.steps:
+        for path, step in self.tree.workflow_steps:
             if step.get("uses") == f"./{action.parent}":
                 passed[path].update(step.get("with", {}))
 
@@ -178,15 +178,15 @@ class ProvisionCheck(Check):
 
 class RowCheck(Check):
     """
-    The tasks the rows of every pull-request workflow run are the tasks
-    `repo:ci` depends on, so the local sweep and a pull request run the same
-    checks however the rows are split across workflows.
+    The rows of every pull-request workflow run exactly the tasks
+    `repo:verify` depends on, so the local sweep and a pull request run the
+    same checks however the rows are split across workflows.
     """
 
     def scan(self) -> Iterator[Finding]:
         """
-        Names each task a pull-request row runs that `repo:ci` does not
-        depend on, and each task `repo:ci` depends on that no row runs,
+        Names each task a pull-request row runs that `repo:verify` does not
+        depend on, and each task `repo:verify` depends on that no row runs,
         reading the rows of every job that carries a matrix.
         """
         ran = {
@@ -196,29 +196,29 @@ class RowCheck(Check):
             for job in jobs.values()
             for row in job.matrix
         }
-        swept = set(self.tree.tasks["repo:ci"].depends)
+        swept = set(self.tree.tasks["repo:verify"].depends)
 
         yield from self.listed(
             ran - swept,
-            "a row runs tasks repo:ci does not depend on"
+            "a row runs tasks repo:verify does not depend on"
         )
-        yield from self.listed(swept - ran, "repo:ci depends on tasks no row runs")
+        yield from self.listed(swept - ran, "repo:verify depends on tasks no row runs")
 
 
 class SummaryCheck(Check):
     """
-    No job other than a gate, and no step inside a composite action, writes
-    to the step summary, so a run's summary page shows the gate's verdict
-    and nothing else.
+    No job other than a gate, and no workflow step inside a composite
+    action, writes to the workflow step summary, so a workflow run's summary
+    page shows the gate's verdict and nothing else.
 
-    A step reaches that page either by naming the variable itself or by
-    running the task that reads it, so both spellings are matched.
+    A workflow step reaches that page either by naming the variable itself
+    or by running the task that reads it, so both spellings are matched.
     """
 
     def scan(self) -> Iterator[Finding]:
         """
         Names each job other than a gate, and each composite action, whose
-        declaration names the step summary.
+        declaration names the workflow step summary.
         """
         writes  = r"GITHUB_STEP_SUMMARY|gha:summarize"
         writers = [
@@ -235,6 +235,6 @@ class SummaryCheck(Check):
         for path, subject in writers:
             yield Finding(
                 file    = path,
-                message = f"{subject} writes to the step summary, "
+                message = f"{subject} writes to the workflow step summary, "
                 "which adds a section beside the gate's verdict"
             )

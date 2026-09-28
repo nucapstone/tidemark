@@ -1,12 +1,12 @@
 import { type Calendar, SCHEDULE } from './schedule-schemas.ts'
-import * as timetable             from './timetable.ts'
+import * as schedule              from './schedule.ts'
 
 /**
  * One day the calendar draws, meaning its date at the gauges as midnight UTC
  * and as the key a look's day is filed under, the words its cell reads and
  * whether they name the month, the cycle it falls in and whether that cycle
  * opens on it, whether its cycle is an odd one, which the calendar tints, and
- * whether it falls outside the record.
+ * whether it falls outside the span.
  */
 export interface Day {
   date   : number
@@ -20,12 +20,12 @@ export interface Day {
 }
 
 /**
- * Looks the record lacks that fall near enough on the strip to share one
- * ring, at their mean share of the way along the record.
+ * Looks the fetched passes lack that fall near enough on the strip to share
+ * one ring, at their mean share of the way along the span.
  */
 export interface Ringed {
   at    : number
-  looks : readonly timetable.Look[]
+  looks : readonly schedule.Look[]
 }
 
 /**
@@ -36,7 +36,7 @@ export interface Ringed {
 export interface Spot {
   at   : number
   lane : number
-  side : timetable.Side
+  side : schedule.Side
 }
 
 /**
@@ -55,23 +55,23 @@ export const DAY = 86_400_000
 const MONTH      = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
 const NARROW     = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'narrow' })
 /**
- * The day the record opens on and the day it closes on, at the gauges.
+ * The day the span opens on and the day it closes on, at the gauges.
  */
-const OPEN = timetable.RECORD.map(time => timetable.dayOf(time))
+const OPEN = schedule.BOUNDS.map(time => schedule.dayOf(time))
 /**
  * The day each cycle opens on at the gauges, beside the cycle.
  */
-const OPENINGS = timetable.CYCLES.map(one => [timetable.dayOf(one.start), one.cycle] as const)
+const OPENINGS = schedule.CYCLES.map(one => [schedule.dayOf(one.start), one.cycle] as const)
 /**
- * The span of the record in milliseconds, which the strip lays out.
+ * The length of the span in milliseconds, which the strip lays out.
  */
-const SPAN = timetable.RECORD[1] - timetable.RECORD[0]
+const SPAN = schedule.BOUNDS[1] - schedule.BOUNDS[0]
 /**
  * The initial of each day of the week from Sunday, as the calendar heads its
  * columns.
  */
 export const WEEKDAYS = Array.from({ length: 7 }, (_, day) =>
-  NARROW.format(sundayOf(timetable.RECORD[0]) + day * DAY))
+  NARROW.format(sundayOf(schedule.BOUNDS[0]) + day * DAY))
 
 /**
  * Midnight UTC on the date a key names, which the calendar counts its days
@@ -103,23 +103,23 @@ function dayAt(date: number, leads: boolean): Day {
 }
 
 /**
- * How far along the record an instant falls, from 0 at its first look to 1 at
+ * How far along the span an instant falls, from 0 at its first look to 1 at
  * its last.
  */
-export const along = (time: number): number => (time - timetable.RECORD[0]) / SPAN
+export const along = (time: number): number => (time - schedule.BOUNDS[0]) / SPAN
 
 /**
- * The instant a share of the way along the record falls at, the inverse of
+ * The instant a share of the way along the span falls at, the inverse of
  * `along`.
  */
-export const at = (share: number): number => timetable.RECORD[0] + share * SPAN
+export const at = (share: number): number => schedule.BOUNDS[0] + share * SPAN
 
 /**
  * How far across the axis of the swath a side puts its gauge, from 0 at the
  * far left edge to 1 at the far right one.
  */
-function shareOf(side: timetable.Side): number {
-  return (side.cross_track_distance + timetable.SWATH.outer) / (2 * timetable.SWATH.outer)
+function shareOf(side: schedule.Side): number {
+  return (side.cross_track_distance + schedule.SWATH.outer) / (2 * schedule.SWATH.outer)
 }
 
 /**
@@ -134,53 +134,54 @@ function weekAt(opening: number, leads: boolean): Week {
 }
 
 /**
- * Every look a place's record holds or lacks under the day it falls on at the
+ * Every look due at a place, held or lacked, under the day it falls on at the
  * gauges.
  */
-export const byDay = (looks: readonly timetable.Look[]): Map<string, timetable.Look[]> =>
-  Map.groupBy(looks, look => timetable.dayOf(look.time))
+export const byDay = (looks: readonly schedule.Look[]): Map<string, schedule.Look[]> =>
+  Map.groupBy(looks, look => schedule.dayOf(look.time))
 
 /**
  * Where the calendar opens for a place, which is the window with the latest
- * look its record lacks in its middle week, or the record's last weeks where
- * it lacks none.
+ * look the fetched passes lack there in its middle week, or the span's last
+ * weeks where they lack none.
  */
-export function homeOf(place: timetable.Place, spec: Calendar = SCHEDULE.calendar): number {
+export function homeOf(place: schedule.Place, spec: Calendar = SCHEDULE.calendar): number {
   const missed = place.looks.findLast(look => !look.seen)
-  return missed ? middled(missed, spec) : sundayOf(timetable.RECORD[1]) - (spec.weeks - 1) * 7 * DAY
+  return missed ? middled(missed, spec) : sundayOf(schedule.BOUNDS[1]) - (spec.weeks - 1) * 7 * DAY
 }
 
 /**
  * The window with the week of a look in its middle, as the Sunday it opens
  * on.
  */
-export const middled = (look: timetable.Look, spec: Calendar = SCHEDULE.calendar): number =>
+export const middled = (look: schedule.Look, spec: Calendar = SCHEDULE.calendar): number =>
   sundayOf(look.time) - Math.floor(spec.weeks / 2) * 7 * DAY
 
 /**
  * What the well under the calendar says of a pass near a place, meaning the
  * way it flies, where the place sits off its track, and how many of its looks
- * the record holds, or that it gives no look where the place sits in its gap.
+ * the fetched passes hold, or that it gives no look where the place sits in its
+ * gap.
  */
-export function passSaid(place: timetable.Place, side: timetable.Side): string {
-  const pass = timetable.PASSES.get(side.pass_number)!
-  const way  = timetable.northbound(pass) ? 'north' : 'south'
-  const sits = `Pass ${pass.number} flies ${way} with the gauge ${timetable.kilometers(side)} km to the `
-             + `${timetable.sideOf(side)} of its track`
-  if (!timetable.covering(side)) return `${sits}, inside the gap, so it gives the gauge no look.`
+export function passSaid(place: schedule.Place, side: schedule.Side): string {
+  const pass = schedule.PASSES.get(side.pass_number)!
+  const way  = schedule.northbound(pass) ? 'north' : 'south'
+  const sits = `Pass ${pass.number} flies ${way} with the gauge ${schedule.kilometers(side)} km to the `
+             + `${schedule.sideOf(side)} of its track`
+  if (!schedule.covering(side)) return `${sits}, inside the gap, so it gives the gauge no look.`
   const held = place.looks.filter(look => look.pass_number === pass.number && look.seen).length
-  return `${sits}, and the record holds ${held} of its looks.`
+  return `${sits}, and the fetched passes hold ${held} of its looks.`
 }
 
 /**
- * What the well under the calendar says before a reader reaches for a look or
- * a pass, meaning how many of the looks the schedule promised the record
- * holds, how many that comes to a cycle, and how to find a look it lacks.
+ * What the well under the calendar says before a reader reaches for a look or a
+ * pass, meaning how many of the looks due at the gauge the fetched passes hold,
+ * how many that comes to a cycle, and how to find a look they lack.
  */
-export function resting(place: timetable.Place): string {
+export function resting(place: schedule.Place): string {
   const held   = place.looks.filter(look => look.seen).length
   const lacked = place.looks.length - held
-  const holds  = `The record holds ${held} of the ${place.looks.length} looks the schedule promised, `
+  const holds  = `The fetched passes hold ${held} of the ${place.looks.length} looks due, `
                + `${place.perCycle.toFixed(2)} a cycle.`
   if (lacked === 0) return holds
   const find = lacked === 1
@@ -190,12 +191,12 @@ export function resting(place: timetable.Place): string {
 }
 
 /**
- * The looks a place's record lacks, gathered where they fall within
+ * The looks the fetched passes lack at a place, gathered where they fall within
  * `spec.merge` of the strip of one another, each gathering at the mean of
  * where its looks fall.
  */
-export function ringed(looks: readonly timetable.Look[], spec: Calendar = SCHEDULE.calendar): Ringed[] {
-  const groups: timetable.Look[][] = []
+export function ringed(looks: readonly schedule.Look[], spec: Calendar = SCHEDULE.calendar): Ringed[] {
+  const groups: schedule.Look[][] = []
   for (const look of looks.filter(one => !one.seen)) {
     const last = groups.at(-1)
     if (last && along(look.time) - along(last[0]!.time) < spec.merge) last.push(look)
@@ -213,7 +214,7 @@ export function ringed(looks: readonly timetable.Look[], spec: Calendar = SCHEDU
  * is how wide the axis stands on the page.
  */
 export function spotted(
-  sides : readonly timetable.Side[],
+  sides : readonly schedule.Side[],
   width : number,
   spec  : Calendar = SCHEDULE.calendar
 ): Spot[] {
@@ -232,7 +233,7 @@ export function spotted(
  * midnight UTC on that date.
  */
 export function sundayOf(time: number): number {
-  const date = dateOf(timetable.dayOf(time))
+  const date = dateOf(schedule.dayOf(time))
   return date - new Date(date).getUTCDay() * DAY
 }
 

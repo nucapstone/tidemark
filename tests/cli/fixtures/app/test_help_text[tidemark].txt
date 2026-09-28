@@ -1,7 +1,7 @@
 Usage: tidemark COMMAND
 
 Estimates a coastal tide gauge's sensor elevation by comparing SWOT water       
-surface heights against Maine's tide gauge records.
+surface heights against the water levels Maine's tide gauges record.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
 │ cache        Lists the file under .cache/hamilton/ holding each step's kept  │
@@ -17,7 +17,8 @@ surface heights against Maine's tide gauge records.
 │              holds the stakeholder's files, data/runs/, which holds the      │
 │              record of each run, and .gitkeep, which keeps the directory in  │
 │              git.                                                            │
-│ fetch        Fetches each source's records into its directory under data/.   │
+│ fetch        Fetches what each source publishes into its directory under     │
+│              data/.                                                          │
 │ login        Logs in to NASA Earthdata, or names the source that already     │
 │              supplies a login.                                               │
 │ run          Computes every analysis step, or only the steps named on the    │
@@ -25,11 +26,11 @@ surface heights against Maine's tide gauge records.
 │              rather than computing it again, and records the settings and    │
 │              the revision of the code that computed it under data/runs/,     │
 │              which mise run data:browse opens.                               │
-│ timetable    Rebuilds the pass record the package ships from the passes      │
-│              tidemark fetch swot kept, meaning when each cycle began, where  │
-│              each gauge sits across every pass that runs within 60 km of it, │
-│              the ground track of each of those passes, every look the        │
-│              schedule promised each gauge, and the schedule itself.          │
+│ schedule     Rebuilds the pass schedule the package ships from the passes    │
+│              tidemark fetch swot kept, meaning how many passes cover each    │
+│              gauge, when each cycle began, where each gauge sits across      │
+│              every pass that runs within 60 km of it, the ground track of    │
+│              each of those passes, and every look due at each gauge.         │
 │ --help (-h)  Display this message and exit.                                  │
 │ --version    Display application version.                                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯

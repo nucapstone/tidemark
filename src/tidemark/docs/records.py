@@ -13,7 +13,7 @@ from pathlib        import Path
 from pydantic       import BaseModel, Field
 from typing         import ClassVar, Self
 
-from tidemark.docs.targets     import Region, Table
+from tidemark.docs.outputs     import Region, Table
 from tidemark.figures.theme    import Faces
 from tidemark.gauges           import schemas
 from tidemark.identity.schemas import Palette

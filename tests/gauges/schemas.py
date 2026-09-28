@@ -130,7 +130,7 @@ def test_every_position_reads_longitude_first(
     """
     Asserts that a position is `(longitude, latitude)`, which is the
     order this package uses wherever a pair is passed and the order
-    `always_xy=True` expects, so the geodesy stage never has to guess which
+    `always_xy=True` expects, so the geodesy step never has to guess which
     way round it is.
     """
     assert record().position == expected
@@ -193,8 +193,8 @@ def test_coops_station_keys_itself_by_whether_it_operates(
     station = CoopsStation.from_identifier("8419317")
 
     assert station.key == key
-    assert station.record["retired"] == retired
-    assert station.record["source"] == "coops"
+    assert station.row["retired"] == retired
+    assert station.row["source"] == "coops"
 
 
 @mark.parametrize(

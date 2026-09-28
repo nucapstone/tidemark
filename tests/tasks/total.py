@@ -1,7 +1,7 @@
 """
 Pins the pooled total the README badge reads, adding both suites' counts as
 coverage.py adds its own, and the history of recent totals the `🌊 Pages`
-run extends from what the deployed site already holds.
+workflow run extends from what the deployed site already holds.
 """
 
 from collections.abc       import Callable
@@ -84,8 +84,8 @@ def site(covered: int, statements: int, *, branches: int = 0, taken: int = 0) ->
 @fixture(autouse=True)
 def commit(monkeypatch: MonkeyPatch):
     """
-    Sets `COMMIT` as a workflow sets it, naming the commit a run publishes
-    its total for.
+    Sets `COMMIT` as a workflow sets it, naming the commit a workflow run
+    publishes its total for.
     """
     monkeypatch.setenv("COMMIT", COMMIT)
 
@@ -119,7 +119,7 @@ def total(load_task: Callable[[str], ModuleType]) -> ModuleType:
     """
     Loads the total task script.
     """
-    return load_task(".mise/tasks/repo/total.py")
+    return load_task(".mise/tasks/repo/tally.py")
 
 
 @mark.parametrize(
@@ -201,7 +201,7 @@ def test_a_failed_read_of_the_history_writes_nothing(
     """
     Asserts any failure to read the history other than its absence, a
     history the site serves in a shape the task cannot read included, stops
-    the run before either file is written, so a history the site holds is
+    the task before either file is written, so a history the site holds is
     never replaced by one that lost it.
     """
     answering(total.History, answer)
@@ -271,10 +271,11 @@ def test_publishing_puts_the_run_ahead_of_the_history_the_site_holds(
 ):
     """
     Asserts the published total is the whole number the badge reads, and
-    that the history leads with this run's commit and total ahead of the
-    most recent the deployed site holds, twenty in all, a site answering
-    `404` before the first run publishes one leaving this run alone and a
-    second run on the same commit replacing that commit's earlier total.
+    that the history leads with this workflow run's commit and total ahead
+    of the most recent the deployed site holds, twenty in all, a site
+    answering `404` before the first workflow run publishes one leaving this
+    workflow run's total alone and a second workflow run on the same commit
+    replacing that commit's earlier total.
     """
     session = answering(total.History, answer)
     output  = tmp_path / "output"

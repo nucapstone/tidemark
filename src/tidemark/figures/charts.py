@@ -16,7 +16,7 @@ from pydantic          import BaseModel, Field
 from typing            import Any
 
 from tidemark.figures.theme import Theme
-from tidemark.storage.cache import Store
+from tidemark.storage.store import Store
 
 
 class Chart(BaseModel, extra="forbid", frozen=True):

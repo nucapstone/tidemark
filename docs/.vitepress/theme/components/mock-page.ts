@@ -41,7 +41,7 @@ const WATER = contoursAt(0, 0)
  */
 const body = ({ ground, words }: Painter): VNode => ground('surface', 'tm-mock-main', 'page', [
   h('div', { class: 'tm-mock-title' }, [
-    words('ink', 'The Gauge Records'),
+    words('ink', 'The Gauge Series'),
     ground('card', 'tm-mock-badge', 'tint', 'new')
   ]),
   h('div', {}, [

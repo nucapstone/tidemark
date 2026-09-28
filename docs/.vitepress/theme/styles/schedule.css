@@ -315,10 +315,10 @@
   from { opacity: 0; }
 }
 
-/* The calendar of a gauge's looks, nine weeks at a time over a strip of the whole record, then a
+/* The calendar of a gauge's looks, nine weeks at a time over a strip of the whole span, then a
    well that tells of whatever a reader reaches for, then the axis across the swath. A circle
-   filled in Apricot is a look the record holds, and a dashed one a look the schedule promised
-   that the record lacks. Alternate cycles take a tint, so a reader sees where each one opens. */
+   filled in Apricot is a look the fetched passes hold, and a dashed one a look due that they
+   lack. Alternate cycles take a tint, so a reader sees where each one opens. */
 .tm-calendar { container-type: inline-size; }
 
 .tm-calendar-frame {
@@ -499,14 +499,14 @@
 
   .tm-calendar-well { min-height: 121px; }
 
-  .tm-record-ends { visibility: hidden; }
+  .tm-span-ends { visibility: hidden; }
 }
 
-/* The whole record as one strip, a tick for each look the record holds, a dashed ring for each
-   it lacks, and a window over the weeks the calendar shows. */
-.tm-record { padding: 2px 14px 0; }
+/* The whole span as one strip, a tick for each look the fetched passes hold, a dashed ring for
+   each they lack, and a window over the weeks the calendar shows. */
+.tm-span { padding: 2px 14px 0; }
 
-.tm-record-track {
+.tm-span-track {
   position : relative;
   height   : 30px;
   cursor   : pointer;
@@ -521,7 +521,7 @@
   }
 }
 
-.tm-record-ticks {
+.tm-span-ticks {
   position : absolute;
   top      : 18px;
   left     : 0;
@@ -538,7 +538,7 @@
   }
 }
 
-.tm-record-year {
+.tm-span-year {
   position    : absolute;
   top         : 6px;
   height      : 25px;
@@ -552,7 +552,7 @@
   }
 }
 
-.tm-record-window {
+.tm-span-window {
   position      : absolute;
   top           : 2px;
   height        : 28px;
@@ -567,9 +567,9 @@
   }
 }
 
-.tm-record-sweep { transition: left var(--tm-time-settle) var(--tm-glide); }
+.tm-span-sweep { transition: left var(--tm-time-settle) var(--tm-glide); }
 
-.tm-record-ring {
+.tm-span-ring {
   position      : absolute;
   top           : 5px;
   width         : 11px;
@@ -596,7 +596,7 @@
   }
 }
 
-.tm-record-count {
+.tm-span-count {
   position  : absolute;
   bottom    : 100%;
   left      : 50%;
@@ -605,7 +605,7 @@
   font      : 500 0.52rem var(--vp-font-family-mono);
 }
 
-.tm-record-ends {
+.tm-span-ends {
   display         : flex;
   justify-content : space-between;
   height          : 14px;

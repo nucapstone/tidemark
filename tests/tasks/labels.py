@@ -20,7 +20,7 @@ def test_stray_names_only_the_labels_the_registry_does_not_declare(
     """
     fp.register(["gh", "api", "--paginate", fp.any()], stdout="🐚 shell\nretired\n")
 
-    assert load_task(".mise/tasks/gha/labels.py").Mirror(
+    assert load_task(".mise/tasks/gha/sync/labels.py").Mirror(
         labels = [
             {"color": "0a0b0c", "description": "Shells", "name": "🐚 shell"},
             {"color": "0d0e0f", "description": "Crabs", "name": "🦀 crab"}

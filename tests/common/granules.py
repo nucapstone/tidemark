@@ -128,8 +128,8 @@ class Search:
 
 def around() -> Subset:
     """
-    Builds the record of a fetch kept within 50 km of the Bar Harbor gauge
-    alone, which fills a directory under whichever data root the store
+    Builds the manifest of a fetch kept within 50 km of the Bar Harbor
+    gauge alone, which fills a directory under whichever data root the store
     points at, so a test taking the `data` fixture keeps it under its own.
     """
     return Subset(

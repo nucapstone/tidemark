@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from tidemark.pipeline.graph import Graph
 from tidemark.pipeline.runs  import Recorder, Revision, Run
-from tidemark.storage.cache  import Store
+from tidemark.storage.store  import Store
 
 
 def records(store: Store) -> list[RunMetadata]:

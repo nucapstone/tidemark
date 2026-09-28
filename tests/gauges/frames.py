@@ -33,7 +33,7 @@ def readings(**columns: list[object]) -> DataFrame:
 
 def test_a_column_of_qartod_codes_filters_by_member():
     """
-    Asserts that a column holding the codes a gauge record carries compares
+    Asserts that a column holding the codes a gauge series carries compares
     against a member directly, so a filter names the flag rather than its
     number.
     """
@@ -44,9 +44,9 @@ def test_a_column_of_qartod_codes_filters_by_member():
 
 def test_a_series_carries_a_reading_the_server_left_empty():
     """
-    Asserts that an elevation the server wrote as its fill value passes
-    the schema, so the reading and its flags reach the stage that decides
-    whether to keep it.
+    Asserts that an elevation the server wrote as its fill value passes the
+    schema, so the reading and its flags reach the step that decides whether
+    to keep it.
     """
     series = SeriesSchema.validate(readings(navd88_meters=[0.259, float("nan")]))
 
@@ -83,7 +83,7 @@ def test_a_series_refuses_a_code_or_a_column_it_does_not_declare(
     """
     Asserts that a flag code outside the ones QARTOD sets and a column the
     schema never declared both fail, so a server that starts writing either
-    raises rather than handing a later stage a value it cannot read.
+    raises rather than handing a later step a value it cannot read.
     """
     with raises(SchemaError):
         SeriesSchema.validate(readings(**stray))
@@ -130,8 +130,8 @@ def test_every_column_the_schema_declares_carries_a_description(
 def test_the_schema_fills_a_supplied_column_the_table_lost():
     """
     Asserts that a column no service publishes comes back empty rather than
-    absent when the file no longer carries it, so every later stage reads
-    the same columns whatever the file holds.
+    absent when the file no longer carries it, so every later step reads the
+    same columns whatever the file holds.
     """
     stations = Catalog.shipped().stations.drop("survey_geoid")
 
@@ -175,8 +175,8 @@ def test_the_schema_raises_what_it_cannot_coerce_or_name(stray: Callable):
 def test_the_schema_refuses_a_noaa_row_missing_its_station_id():
     """
     Asserts that a row the CO-OPS metadata API supplied fails without the
-    station id NOAA operates it under, since that id is how the record is
-    fetched again.
+    station id NOAA operates it under, since that id is how the station's
+    metadata is fetched again.
     """
     with raises(ValidationError):
         Catalog(
@@ -188,8 +188,8 @@ def test_the_schema_refuses_a_noaa_row_missing_its_station_id():
 
 def test_the_schema_refuses_a_station_that_appears_twice():
     """
-    Asserts that a repeated station id fails, since every later stage reads
-    a gauge by that key and two rows under one key would read as one.
+    Asserts that a repeated station id fails, since every later step reads a
+    gauge by that key and two rows under one key would read as one.
     """
     stations = Catalog.shipped().stations
 

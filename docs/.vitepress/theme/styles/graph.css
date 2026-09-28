@@ -1,6 +1,6 @@
-/* The analysis graph, as the steps the package declares. A step is a box, a run is a line
-   drawn from the color of the step it leaves into the color of the step it reaches, and
-   each run lays a short bar on the border it leaves from and the one it lands on. */
+/* The analysis graph, as the steps the package declares. A step is a box, an edge is a
+   line drawn from the color of the step it leaves into the color of the step it reaches,
+   and each edge lays a short bar on the border it leaves from and the one it lands on. */
 .tm-dag-frame {
   position      : relative;
   border        : var(--tm-hairline);
@@ -29,14 +29,14 @@
   dominant-baseline : central;
 }
 
-.tm-dag-run,
+.tm-dag-edge,
 .tm-dag-sill,
 .tm-dag-step { transition: opacity var(--tm-time-fade) var(--tm-glide); }
 
-.tm-dag-run,
+.tm-dag-edge,
 .tm-dag-sill { fill: none; }
 
-.tm-dag-run {
+.tm-dag-edge {
   stroke-width    : 3;
   stroke-linecap  : round;
   stroke-linejoin : round;
@@ -57,9 +57,9 @@
 .tm-dag[data-lit='1'] {
   .tm-dag-step[data-near='0'] { opacity: 0.2; }
 
-  :is(.tm-dag-run, .tm-dag-sill)[data-near='0'] { opacity: 0.07; }
+  :is(.tm-dag-edge, .tm-dag-sill)[data-near='0'] { opacity: 0.07; }
 
-  .tm-dag-run[data-near='1'] {
+  .tm-dag-edge[data-near='1'] {
     opacity          : 1;
     stroke-dasharray : 7 5;
 

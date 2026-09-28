@@ -8,9 +8,9 @@ page a free account is registered on, which the command's own help names.
 
 `earthaccess` attaches no handler of its own and reports a rejected login
 through `logger.exception` where no exception is being handled, so Python's
-handler of last resort writes that record to standard error with a bare
-`NoneType: None` beneath it. The handler attached below receives those
-records and discards them.
+handler of last resort writes that log line to standard error with a bare
+`NoneType: None` beneath it. The handler attached below receives those log
+lines and discards them.
 """
 
 from collections.abc        import Mapping

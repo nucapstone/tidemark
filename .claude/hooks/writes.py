@@ -20,20 +20,20 @@ def destinations(names: list[str], values: dict[str, str]) -> list[str]:
     destination is `.` or `..` or ends in `/`, or several sources share it,
     and otherwise the destination itself.
     """
-    folder  = values.get("-t") or values.get("--target-directory")
-    sources = [name for name in names if name != folder] if folder else names[:-1]
-    target  = folder or (names[-1] if names else "")
-    if folder or target.rpartition("/")[2] in {"", ".", ".."} or len(sources) > 1:
+    folder      = values.get("-t") or values.get("--target-directory")
+    sources     = [name for name in names if name != folder] if folder else names[:-1]
+    destination = folder or (names[-1] if names else "")
+    if folder or destination.rpartition("/")[2] in {"", ".", ".."} or len(sources) > 1:
         return [
-            str(PurePosixPath(target, PurePosixPath(source).name))
+            str(PurePosixPath(destination, PurePosixPath(source).name))
             for source in sources
         ]
-    return [target]
+    return [destination]
 
 
 def edits(args: tuple[str, ...]) -> list[str]:
     """
-    Lists the files a file-writing command targets, meaning the operands of
+    Lists the files a file-writing command writes, meaning the operands of
     `tee` and `touch` past any option that takes a value, what `cp`, `mv`,
     `install`, and `ln` write, and the files `sed -i` and `perl -i` rewrite
     in place.

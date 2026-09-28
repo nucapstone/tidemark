@@ -22,7 +22,7 @@ describe('a length’s letter among words', () => {
     expect(new Set(classes.map(([, named]) => named)).size).toBe(LENGTHS.length)
   })
 
-  it('serves the italic of the drawings’ serif, each length in the text step the palette holds at 4.5:1', () => {
+  it('serves the italic of the drawings’ serif, each length in the text ramp step the palette holds at 4.5:1', () => {
     expect(letters.lettersCss()).toMatchInlineSnapshot(`
       ".tm-length { font-family: var(--tm-font-serif); font-style: italic; }
       .tm-length-d { color: var(--tm-celadon-text); }

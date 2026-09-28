@@ -1,39 +1,39 @@
 import { describe, expect, it } from 'vitest'
 
 import * as gauges    from '../../lib/shared/stations.ts'
-import * as timetable from '../../lib/shared/timetable.ts'
+import * as schedule  from '../../lib/shared/schedule.ts'
 
 const MACHIAS = 'Hohonu_tide_Machias_radar'
 
 /**
- * A place with the sides given, standing in for one the record carries, so a
+ * A place with the sides given, standing in for one the schedule carries, so a
  * sentence can be read off each mix of passes.
  */
-const posed = (...halves: (string | null)[]): timetable.Place => ({
-  ...timetable.placeOf(MACHIAS),
+const posed = (...halves: (string | null)[]): schedule.Place => ({
+  ...schedule.placeOf(MACHIAS),
   name  : 'Posed',
   sides : halves.map((half, at) => ({ cross_track_distance: 20_000, half_swath: half, pass_number: at + 1 }))
 })
 
-describe('the places the record draws', () => {
+describe('the places the schedule draws', () => {
   it('holds each place the catalog names once, from west to east', () => {
-    const longitudes = timetable.PLACES.map(place => place.longitude)
-    expect(timetable.PLACES).toHaveLength(gauges.sites().length)
+    const longitudes = schedule.PLACES.map(place => place.longitude)
+    expect(schedule.PLACES).toHaveLength(gauges.sites().length)
     expect(longitudes).toStrictEqual(longitudes.toSorted((one, other) => one - other))
   })
 
   it('names a place without the state and splits it at its first comma into a title and a town', () => {
-    const place = timetable.PLACES.find(one => one.name.startsWith('Port Clyde'))!
+    const place = schedule.PLACES.find(one => one.name.startsWith('Port Clyde'))!
     expect([place.name, place.title, place.locality])
       .toStrictEqual(['Port Clyde, St. George', 'Port Clyde', 'St. George'])
-    expect(timetable.placeOf('NWLON_8418150').locality).toBeNull()
+    expect(schedule.placeOf('NWLON_8418150').locality).toBeNull()
   })
 
   it('lists the passes covering a place before those leaving it in the gap, each nearest the track first', () => {
-    for (const place of timetable.PLACES) {
-      const covered = place.sides.map(side => timetable.covering(side))
+    for (const place of schedule.PLACES) {
+      const covered = place.sides.map(side => schedule.covering(side))
       const reach   = (covering: boolean): number[] => place.sides
-        .filter(side => timetable.covering(side) === covering)
+        .filter(side => schedule.covering(side) === covering)
         .map(side => Math.abs(side.cross_track_distance))
       expect(covered).toStrictEqual(covered.toSorted((one, other) => Number(other) - Number(one)))
       for (const covering of [true, false]) {
@@ -43,27 +43,27 @@ describe('the places the record draws', () => {
   })
 
   it('files a key the catalog lacks under the first place, so a stale key still draws a place', () => {
-    expect(timetable.placeOf('no such gauge')).toBe(timetable.PLACES[0])
+    expect(schedule.placeOf('no such gauge')).toBe(schedule.PLACES[0])
   })
 
-  it('bounds the record by the first and the last look promised anywhere', () => {
-    const times = timetable.PLACES.flatMap(place => place.looks.map(look => look.time))
-    expect(timetable.RECORD).toStrictEqual([Math.min(...times), Math.max(...times)])
+  it('bounds the span by the first and the last look due anywhere', () => {
+    const times = schedule.PLACES.flatMap(place => place.looks.map(look => look.time))
+    expect(schedule.BOUNDS).toStrictEqual([Math.min(...times), Math.max(...times)])
   })
 })
 
 describe('the menu’s gatherings', () => {
   it('gathers every place under the count of passes covering it, the most first', () => {
-    const gathered = timetable.gathered()
+    const gathered = schedule.gathered()
     const counts   = gathered.map(group => group.places[0]!.numbers.length)
-    expect(gathered.flatMap(group => group.places)).toHaveLength(timetable.PLACES.length)
+    expect(gathered.flatMap(group => group.places)).toHaveLength(schedule.PLACES.length)
     expect(counts).toStrictEqual(counts.toSorted((one, other) => other - one))
     expect(gathered.map(group => group.label)).toContain('Covered by 1 pass')
     expect(gathered.at(-1)!.label).toBe('Covered by no pass')
   })
 
   it('leaves out the places no pass covers where asked to', () => {
-    const offered = timetable.gathered(true).flatMap(group => group.places)
+    const offered = schedule.gathered(true).flatMap(group => group.places)
     expect(offered.every(place => place.numbers.length > 0)).toBe(true)
   })
 })
@@ -77,38 +77,38 @@ describe('the words the widgets read', () => {
     },
     { halves: [null, null],      said: 'Posed sits in the gap of 2 passes, so no pass covers it.' }
   ])('says of a place with sides $halves that $said', ({ halves, said }) => {
-    expect(timetable.sitting(posed(...halves))).toBe(said)
+    expect(schedule.sitting(posed(...halves))).toBe(said)
   })
 
-  it('dates a look the record holds to the minute and one it lacks to the day, both at the gauges', () => {
-    expect(timetable.lookSaid({ pass_number: 270, seen: true, time: Date.UTC(2023, 6, 30, 20, 26) }))
+  it('dates a look the fetched passes hold to the minute and one they lack to the day, both at the gauges', () => {
+    expect(schedule.lookSaid({ pass_number: 270, seen: true, time: Date.UTC(2023, 6, 30, 20, 26) }))
       .toBe('Pass 270 came over Sun, Jul 30, 2023 at 4:26 PM EDT.')
-    expect(timetable.lookSaid({ pass_number: 313, seen: false, time: Date.UTC(2024, 0, 2, 3) }))
-      .toBe('Pass 313 was due Mon, Jan 1, 2024. The record holds no look from it.')
+    expect(schedule.lookSaid({ pass_number: 313, seen: false, time: Date.UTC(2024, 0, 2, 3) }))
+      .toBe('Pass 313 was due Mon, Jan 1, 2024. The fetched passes hold no look from it.')
   })
 
   it('writes a side’s distance in kilometers to one place, on the side the sign names', () => {
     const side = { cross_track_distance: -16_139.04, half_swath: 'left', pass_number: 270 }
-    expect([timetable.kilometers(side), timetable.sideOf(side)]).toStrictEqual(['16.1', 'left'])
-    expect(timetable.sideOf({ ...side, cross_track_distance: 1 })).toBe('right')
+    expect([schedule.kilometers(side), schedule.sideOf(side)]).toStrictEqual(['16.1', 'left'])
+    expect(schedule.sideOf({ ...side, cross_track_distance: 1 })).toBe('right')
   })
 
   it('reads a pass as northbound where its heading points north of east and west', () => {
-    const pass = timetable.PASSES.values().next().value!
-    expect(timetable.northbound({ ...pass, heading: 14 })).toBe(true)
-    expect(timetable.northbound({ ...pass, heading: 194 })).toBe(false)
+    const pass = schedule.PASSES.values().next().value!
+    expect(schedule.northbound({ ...pass, heading: 14 })).toBe(true)
+    expect(schedule.northbound({ ...pass, heading: 194 })).toBe(false)
   })
 })
 
-describe('the cycles the record spans', () => {
+describe('the cycles the fetched passes span', () => {
   it('places an instant in the last cycle to begin at or before it, and none before the first', () => {
-    const [first, second] = timetable.CYCLES
-    expect(timetable.cycleOf(second!.start - 1)).toBe(first!.cycle)
-    expect(timetable.cycleOf(second!.start)).toBe(second!.cycle)
-    expect(timetable.cycleOf(first!.start - 1)).toBeUndefined()
+    const [first, second] = schedule.CYCLES
+    expect(schedule.cycleOf(second!.start - 1)).toBe(first!.cycle)
+    expect(schedule.cycleOf(second!.start)).toBe(second!.cycle)
+    expect(schedule.cycleOf(first!.start - 1)).toBeUndefined()
   })
 
   it('dates an instant by the day it falls on at the gauges', () => {
-    expect(timetable.dayOf(Date.UTC(2024, 0, 2, 3))).toBe('2024-01-01')
+    expect(schedule.dayOf(Date.UTC(2024, 0, 2, 3))).toBe('2024-01-01')
   })
 })

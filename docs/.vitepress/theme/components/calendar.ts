@@ -2,10 +2,10 @@ import { type SlotsType, type VNode, computed, defineComponent, h, ref, shallowR
 
 import * as calendar       from '../../lib/shared/calendar.ts'
 import { SCHEDULE }        from '../../lib/shared/schedule-schemas.ts'
-import * as timetable      from '../../lib/shared/timetable.ts'
+import * as schedule       from '../../lib/shared/schedule.ts'
 import { Menu }            from '../menu.ts'
 import { everyValue }      from '../values.ts'
-import { RecordStrip }     from './calendar-strip.ts'
+import { SpanStrip }     from './calendar-strip.ts'
 import { SwathSpots }      from './calendar-spots.ts'
 import { offered, toneOf } from './places.ts'
 
@@ -16,12 +16,12 @@ import { offered, toneOf } from './places.ts'
  * sentence the well reads in place of its resting one.
  */
 class Reading {
-  readonly arrived = shallowRef<timetable.Look>()
+  readonly arrived = shallowRef<schedule.Look>()
   readonly lit     = ref<number>()
   readonly pinned  = ref<number>()
-  readonly station = ref(timetable.placeOf(SCHEDULE.calendar.start).station)
+  readonly station = ref(schedule.placeOf(SCHEDULE.calendar.start).station)
   readonly told    = ref<string>()
-  readonly place   = computed(() => timetable.placeOf(this.station.value))
+  readonly place   = computed(() => schedule.placeOf(this.station.value))
   readonly from    = ref(calendar.homeOf(this.place.value))
 
   /**
@@ -46,9 +46,9 @@ class Reading {
   /**
    * Tells when a look came over the gauge or was due, and lights its pass.
    */
-  readonly lookOn = (look: timetable.Look): void => {
+  readonly lookOn = (look: schedule.Look): void => {
     this.lit.value  = look.pass_number
-    this.told.value = timetable.lookSaid(look)
+    this.told.value = schedule.lookSaid(look)
   }
 
   /**
@@ -76,7 +76,7 @@ class Reading {
   /**
    * Takes the calendar to a look the strip rings, marks it, and tells of it.
    */
-  readonly reach = (look: timetable.Look): void => {
+  readonly reach = (look: schedule.Look): void => {
     this.from.value    = calendar.middled(look)
     this.arrived.value = look
     this.lookOn(look)
@@ -92,7 +92,7 @@ class Reading {
  * One day of the calendar, its date in its corner, the cycle's number on the
  * day a cycle opens, and a circle for each look that falls on it.
  */
-function dayOf(day: calendar.Day, looks: readonly timetable.Look[], reading: Reading): VNode {
+function dayOf(day: calendar.Day, looks: readonly schedule.Look[], reading: Reading): VNode {
   const tinted = { 'tm-calendar-odd': day.odd, 'tm-calendar-out': day.out }
   return h('div', { class: ['tm-calendar-day', tinted] }, [
     h('span', { class: ['tm-calendar-date', { 'tm-calendar-named': day.named }] }, day.label),
@@ -106,14 +106,14 @@ function dayOf(day: calendar.Day, looks: readonly timetable.Look[], reading: Rea
 }
 
 /**
- * One look as a circle carrying its pass's number, filled where the record
- * holds it and dashed where it lacks it, which tells of itself under the
- * pointer, the focus, or a press.
+ * One look as a circle carrying its pass's number, filled where the fetched
+ * passes hold it and dashed where they lack it, which tells of itself under
+ * the pointer, the focus, or a press.
  */
-function lookOf(look: timetable.Look, stacked: number, reading: Reading): VNode {
+function lookOf(look: schedule.Look, stacked: number, reading: Reading): VNode {
   const hot = reading.lit.value === look.pass_number
   return h('button', {
-    'aria-label'     : timetable.lookSaid(look),
+    'aria-label'     : schedule.lookSaid(look),
     'class'          : ['tm-calendar-look', {
       'tm-calendar-arrived' : reading.arrived.value === look,
       'tm-calendar-hot'     : hot,
@@ -155,11 +155,11 @@ function weeksOf(reading: Reading): VNode {
 
 /**
  * The calendar of a gauge's looks, nine weeks at a time, over a strip of the
- * whole record and a well that tells of whatever a reader reaches for, above
- * the axis across the swath each pass near the gauge takes. A circle stands
- * on each day a pass came over the gauge, dashed where the record lacks the
- * look the schedule promised, and alternate cycles take a tint. The region's
- * table stands folded shut beneath the widget.
+ * whole span and a well that tells of whatever a reader reaches for, above
+ * the axis across the swath each pass near the gauge takes. A circle stands on
+ * each day a pass came over the gauge, dashed where the fetched passes lack
+ * the look that was due, and alternate cycles take a tint. The region's table
+ * stands folded shut beneath the widget.
  */
 export const Calendar = defineComponent({
   name  : 'Calendar',
@@ -188,8 +188,8 @@ export const Calendar = defineComponent({
           ]),
           weeksOf(reading),
           h('div', { class: 'tm-caps tm-calendar-note', style: { visibility: faded ? 'visible' : 'hidden' } },
-            'Faded days fall outside the record'),
-          h(RecordStrip, {
+            'Faded days fall before the first look due or after the last'),
+          h(SpanStrip, {
             'from'          : reading.from.value,
             'looks'         : place.looks,
             'onReach'       : reading.reach,

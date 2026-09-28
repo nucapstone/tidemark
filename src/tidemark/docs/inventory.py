@@ -1,5 +1,5 @@
 """
-Holds `Targets`, every file `docs:render` writes, which the task and the
+Holds `Outputs`, every file `docs:render` writes, which the task and the
 audit's `RenderCheck` both read, so the list is declared once.
 """
 
@@ -11,29 +11,29 @@ from typing          import Self
 
 from tidemark.citations.schemas import Bibliography
 from tidemark.cli               import app
+from tidemark.docs.outputs      import Document, Footnotes, Layout, Output, Region
 from tidemark.docs.records      import Columns, Identity, Records
 from tidemark.docs.repository   import Commands, Doctor, Labels, Tasks
-from tidemark.docs.targets      import Document, Footnotes, Layout, Region, Target
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import StationSchema
 from tidemark.identity.schemas  import Report
 from tidemark.pipeline.graph    import Graph
 from tidemark.repo.tree         import Tree
-from tidemark.swot.timetable    import Timetable
+from tidemark.swot.schedule     import Schedule
 
 # The directory holding each JSON file the site reads and `docs:render` writes
 SHARED = Path("docs/.vitepress/lib/shared")
 
 
-class Targets(RootModel[list[Target]]):
+class Outputs(RootModel[list[Output]]):
     """
     The files `docs:render` writes, in the order the task writes them, each
     naming the path it is written to.
     """
 
-    def __iter__(self) -> Iterator[Target]:
+    def __iter__(self) -> Iterator[Output]:
         """
-        Reads the targets in the order the task writes them.
+        Reads the outputs in the order the task writes them.
         """
         return iter(self.root)
 
@@ -84,9 +84,9 @@ class Targets(RootModel[list[Target]]):
                 value = lambda: Catalog.shipped().positions
             ),
             Document.json(
-                name  = "timetable",
-                page  = SHARED / "timetable.json",
-                value = lambda: Timetable.shipped().document
+                name  = "schedule",
+                page  = SHARED / "schedule.json",
+                value = lambda: Schedule.shipped().document
             ),
             Document.json(
                 name  = "title",
@@ -117,12 +117,12 @@ class Targets(RootModel[list[Target]]):
             Region(
                 name     = "schedule-looks",
                 page     = Path("docs/pages/methods/schedule.md"),
-                rendered = lambda: Timetable.shipped().tally(Catalog.shipped())
+                rendered = lambda: Schedule.shipped().tally(Catalog.shipped())
             ),
             Region(
                 name     = "schedule-sides",
                 page     = Path("docs/pages/methods/schedule.md"),
-                rendered = lambda: Timetable.shipped().sides(Catalog.shipped())
+                rendered = lambda: Schedule.shipped().sides(Catalog.shipped())
             ),
             Region(
                 name     = "stations",

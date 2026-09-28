@@ -14,7 +14,7 @@ The message checks run adversarially, presuming the draft cites a forbidden path
 
 Do not commit without explicit user approval, because the user reviews all work on `tidemark` before it lands in git. Draft the commit message and the list of files to stage, then present the full plan to the user and wait for approval before running `git add` or `git commit`, since staging ahead of approval is itself overreach per `CLAUDE.md` → Agent Authorization.
 
-The one exception is a commit `/build --no-user` invokes, meaning the build's own commit once every pass through its Step 13b is complete and each revision its Step 14a lands. There, the plan still renders as the message and the commit runs without the modal wherever `.cache/build/<issue>.json` in the worktree names `"mode": "no-user"`. The `<issue>` in that path is the number leading the branch that `git branch --show-current` prints. A commit the user asks for by typing `/commit` keeps its modal in every mode. A push and every other write to GitHub keep their approval under either.
+The one exception is a commit `/build --no-user` invokes, meaning the build's own commit once every round through its Step 13b is complete and each revision its Step 14a lands. There, the plan still renders as the message and the commit runs without the modal wherever `.cache/build/<issue>.json` in the worktree names `"mode": "no-user"`. The `<issue>` in that path is the number leading the branch that `git branch --show-current` prints. A commit the user asks for by typing `/commit` keeps its modal in every mode. A push and every other write to GitHub keep their approval under either.
 
 ## Rules
 

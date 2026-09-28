@@ -11,7 +11,7 @@ from pytest     import fixture, mark, param, raises
 from subprocess import CalledProcessError
 
 from tidemark.citations.schemas import Bibliography
-from tidemark.docs.targets      import Document, Footnotes, Layout, Region, Table
+from tidemark.docs.outputs      import Document, Footnotes, Layout, Region, Table
 
 
 @fixture

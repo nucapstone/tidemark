@@ -32,16 +32,16 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 
 ## Check the Machine
 
-`mise doctor project` runs one check for each thing a clone needs beyond the tools, and prints a pass or a failure for each. The checks only look at the machine and never install or change anything, so on a fresh clone the `venv` check fails until `uv run` has built `.venv`, and the `earthdata` check fails until the login below is saved. When a check fails, `mise` prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
+`mise doctor project` runs one check for each thing a clone needs beyond the tools, and prints a success or a failure for each. The checks only look at the machine and never install or change anything, so on a fresh clone the `venv` check fails until `uv run` has built `.venv`, and the `earthdata` check fails until the login below is saved. When a check fails, `mise` prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
 
 <!-- tidemark-checks -->
 
 | **Check** | **What It Confirms** | **When It Fails** |
 |---|---|---|
 | `clone` | *The clone carries its full history rather than a shallow copy of it* | Run `git fetch --unshallow origin` to download the rest of the history |
-| `coops` | *The NOAA CO-OPS Data API answers, so a fetch can read the reference gauge records* | Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning the fetch |
+| `coops` | *The NOAA CO-OPS Data API answers, so a catalog rebuild can read each NOAA station's metadata* | Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning `mise run data:catalog` |
 | `earthdata` | *A NASA Earthdata login is available and has not expired* | Once the `urs` and `venv` checks pass, run `mise run data:login` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well |
-| `erddap` | *The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauge records* | Check https://data.neracoos.org/erddap/status.html for an outage before rerunning the fetch |
+| `erddap` | *The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauges' series* | Check https://data.neracoos.org/erddap/status.html for an outage before rerunning the fetch |
 | `hohonu` | *The Hohonu dashboard answers, so a catalog rebuild can read each gauge's sensor type and position* | Check https://dashboard.hohonu.io/ for an outage before rerunning `mise run data:catalog` |
 | `lockfile` | *`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare* | Run `mise run lock:sync` to re-resolve every lockfile against its manifest |
 | `podaac` | *PO.DAAC's archive answers, so a fetch can download the SWOT passes near the gauges* | Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch |
@@ -102,16 +102,15 @@ Each source's files, and the record of each run, sit in their own directory unde
 |---|---|---|
 | SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | `data/swot/` | *A fetch, with the login above* |
 | The [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | `data/gauges/` | *A fetch from the public [ERDDAP](https://data.neracoos.org/erddap/)* |
-| NOAA [CO-OPS](https://tidesandcurrents.noaa.gov/) reference stations | `data/coops/` | *A fetch from the public API* |
 | The station catalog | `src/tidemark/gauges/stations.parquet` | *Shipped in the package, as [Inside the Station Catalog](../sources/stations.md) explains* |
-| The pass record | `src/tidemark/swot/` | *Shipped in the package, as [The Pass Schedule](../methods/schedule.md) explains* |
+| The pass schedule | `src/tidemark/swot/` | *Shipped in the package, as [The Pass Schedule](../methods/schedule.md) explains* |
 | The stakeholder | `data/provided/` | *Requested from the authors and placed by hand* |
 | The record of each run | `data/runs/` | *Written by every `tidemark run`, as [The Record of Each Run](../methods/graph.md#the-record-of-each-run) explains* |
 
 - Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas a changed request empties the directory before the fetch writes.
 - `mise run data:clean` removes everything under `data/` except `data/provided/` and `data/runs/`, after a confirmation prompt.
 - `mise run data:catalog -- --check` reads the services behind the station catalog and reports how far their live answer has drifted from the committed table without writing anything, and [The Service Records](../reference/records.md) lists what each of those services returns.
-- `mise run data:gauges` fetches every gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, as [The Gauge Records](../sources/series.md) sets out.
-- `mise run data:swot` fetches every SWOT pass within reach of a gauge from PO.DAAC's archive into `data/swot/`, and asks for the Earthdata login once where none is saved yet, as [The Satellite Passes](../sources/swot.md) sets out.
-- `mise run data:timetable` rebuilds the pass record the package ships from the passes `data/swot/` holds, and under `-- --check` reports each of its tables that a rebuild would read differently without writing anything, as [The Pass Schedule](../methods/schedule.md) sets out.
-- A provided file comes from the stakeholder rather than from a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. A gauge's record goes in `data/provided/gauges/`, named for the gauge, in the form [A Record the Stakeholder Provides](../sources/series.md#a-record-the-stakeholder-provides) sets out.
+- `mise run data:fetch:gauges` fetches every gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, as [The Gauge Series](../sources/series.md) sets out.
+- `mise run data:fetch:swot` fetches every SWOT pass within reach of a gauge from PO.DAAC's archive into `data/swot/`, and asks for the Earthdata login once where none is saved yet, as [The Satellite Passes](../sources/swot.md) sets out.
+- `mise run data:schedule` rebuilds the pass schedule the package ships from the passes `data/swot/` holds, and under `-- --check` reports each of its tables that a rebuild would read differently without writing anything, as [The Pass Schedule](../methods/schedule.md) sets out.
+- A provided file comes from the stakeholder rather than from a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. A gauge's series goes in `data/provided/gauges/`, named for the gauge, in the form [A Series the Stakeholder Provides](../sources/series.md#a-series-the-stakeholder-provides) sets out.

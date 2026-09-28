@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE alias       = "cruft"
+#MISE alias       = "scour"
 #MISE depends     = ["site:install"]
-#MISE description = "Report the site's unused files, exports, and dependencies and its import cycles"
+#MISE description = "Scour the site for unused files, exports, and dependencies and for import cycles"
 #MISE dir         = "docs"
 
 node_modules/.bin/knip \

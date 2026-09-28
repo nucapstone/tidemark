@@ -4,18 +4,18 @@ description: File an unfiled tidemark spec as a GitHub issue, or replace the bod
 argument-hint: <an unfiled spec's path such as docs/unfiled/0.3/landing-page.md, or an issue number such as 12>
 ---
 
-You are filing an issue spec for `tidemark`, or replacing the body of an issue already filed. The target is **$ARGUMENTS**, where a path names an unfiled spec under the parent-level `docs/unfiled/` and a number names an issue on `nucapstone/tidemark`.
+You are filing an issue spec for `tidemark`, or replacing the body of an issue already filed. The argument is **$ARGUMENTS**, where a path names an unfiled spec under the parent-level `docs/unfiled/` and a number names an issue on `nucapstone/tidemark`.
 
 This skill is the one route by which an issue is filed or its body is edited. The Bash hook therefore denies a `gh issue create` or a `gh issue edit` whose body arrives inline, through the editor, through the browser, or through a `gh api` write, and one whose `--body-file` fails the checks `drafts:lint` holds a spec to. A folder sweep runs this skill once per spec, filing each spec's blockers before the spec that names them.
 
-The draft is published prose and takes the full conventions at `.claude/docs/writing-style.md` and `.claude/docs/spec-writing.md`, whereas a report to the user takes the narrower set at Talking to the User. The checks run adversarially, presuming the draft carries one violation the lint catches and one it cannot, so the reading pass in Step 1 runs even when the lint prints `clean`.
+The draft is published prose and takes the full conventions at `.claude/docs/writing-style.md` and `.claude/docs/spec-writing.md`, whereas a report to the user takes the narrower set at Talking to the User. The checks run adversarially, presuming the draft carries one violation the lint catches and one it cannot, so the reading round in Step 1 runs even when the lint prints `clean`.
 
 ## Hard Rules
 
 1. Nothing reaches GitHub before the approval modal in Step 2 returns its lead option, because creating an issue, replacing a body, and adding or removing a blocking edge each modify GitHub per `CLAUDE.md` → Agent Authorization, and no mode of any skill lifts that approval.
 2. A teammate's issue stands as filed, so a number naming an issue opened by anyone other than the login `gh api user --jq .login` prints is refused before anything else runs.
 3. The body travels as a file through `--body-file` and never inside a tool parameter, because a spec's `### Requirements` heading is a line opening on `#` after a newline, which `CLAUDE.md` → Hard Rules forbids in any tool parameter.
-4. Every file this skill creates sits in one `mktemp -d /tmp/tidemark-<N>-file.XXXXXX` directory per run, with the `<N>-` dropped for a spec not yet filed, and no step runs `rm`. The Bash tool keeps no variable between calls, so each later command names that directory by the path `mktemp` printed.
+4. Every file this skill creates sits in one `mktemp -d /tmp/tidemark-<N>-file.XXXXXX` directory per invocation, with the `<N>-` dropped for a spec not yet filed, and no step runs `rm`. The Bash tool keeps no variable between calls, so each later command names that directory by the path `mktemp` printed.
 
 ## The Draft
 

@@ -1,5 +1,5 @@
-import { type Run, routed } from '../../lib/shared/analysis-runs.ts'
-import * as analysis        from '../../lib/shared/analysis.ts'
+import { type Route, routed } from '../../lib/shared/analysis-routes.ts'
+import * as analysis          from '../../lib/shared/analysis.ts'
 
 export const CHAIN: analysis.Step[] = [
   { kind: 'object', name: 'source', reads: [],                   says: 'Returns the rows' },
@@ -57,8 +57,8 @@ export const GRAPHS: readonly [string, analysis.Step[]][] = [
   ['a dangling read', DANGLING]
 ]
 
-export const between = (runs: readonly Run[], from: string, to: string): Run =>
-  runs.find(run => run.from === from && run.to === to)!
+export const between = (routes: readonly Route[], from: string, to: string): Route =>
+  routes.find(route => route.from === from && route.to === to)!
 
 export const crossedBy = (plan: analysis.Laid, x: number, top: number, foot: number): analysis.Seat[] =>
   [...plan.at.values()].filter(seat => top < seat.y && seat.y < foot && seat.left < x && x < seat.right)
@@ -68,10 +68,10 @@ export const crossedBy = (plan: analysis.Laid, x: number, top: number, foot: num
  */
 export const lone = (name: string): analysis.Step[] => [{ kind: 'object', name, reads: [], says: '' }]
 
-export const seats = (steps: analysis.Step[] = CHAIN): { plan: analysis.Laid, runs: Run[] } => {
+export const seats = (steps: analysis.Step[] = CHAIN): { plan: analysis.Laid, routes: Route[] } => {
   const plan = analysis.laid(steps)
-  return { plan, runs: routed(plan) }
+  return { plan, routes: routed(plan) }
 }
 
-export const spanning = (plan: analysis.Laid, runs: readonly Run[]): Run[] =>
-  runs.filter(run => plan.at.get(run.to)!.depth > plan.at.get(run.from)!.depth + 1)
+export const spanning = (plan: analysis.Laid, routes: readonly Route[]): Route[] =>
+  routes.filter(route => plan.at.get(route.to)!.depth > plan.at.get(route.from)!.depth + 1)

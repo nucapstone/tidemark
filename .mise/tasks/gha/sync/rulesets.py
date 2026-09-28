@@ -2,8 +2,8 @@
 # MISE confirm     = "Apply the rulesets and the repository settings on GitHub?"
 # MISE description = "Apply the rulesets and the repository settings they leave out"
 """
-Creates or updates every ruleset `.github/rulesets/*.json` declares, as
-the `gha:rulesets` task, on the repository `gh` resolves, which is the one
+Creates or updates every ruleset `.github/rulesets/*.json` declares, as the
+`gha:sync:rulesets` task, on the repository `gh` resolves, which is the one
 `GH_REPO` names when it is set and the working tree's otherwise. The task
 reads the rulesets as `Rulesets`, and it then sets the merge, homepage,
 Actions, and Pages settings the rulesets leave to the repository itself.

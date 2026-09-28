@@ -55,7 +55,8 @@
 
 /* A meter, the contrast one color keeps against a ground, filled to its ratio on a logarithmic
    track and marked where WCAG's asks of a mark and of text fall, the fill taking Celadon's text
-   step once it reaches text, Celadon's mark step once it reaches a mark, and Apricot's below. */
+   ramp step once it reaches text, Celadon's shown ramp step once it reaches a mark, and Apricot's
+   below. */
 .tm-meter {
   display : grid;
   gap     : 4px;

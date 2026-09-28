@@ -1,5 +1,5 @@
 """
-Holds the look every chart the site embeds shares, gathered on `Theme`
+Holds the style every chart the site embeds shares, gathered on `Theme`
 from three records of its own, meaning the palette's colors and series, the
 `Faces` a chart sets its words in, and the `Chrome` the site's drawings set
 for their axis lines, ticks, line weight, and markers. A figure is drawn
@@ -268,7 +268,7 @@ class Theme(BaseModel, extra="forbid", frozen=True):
                 "axes.labelcolor"   : ink,
                 "axes.labelsize"    : "large",
                 "axes.linewidth"    : self.chrome.rail,
-                "axes.prop_cycle"   : cycler(color=self.palette.cycle),
+                "axes.prop_cycle"   : cycler(color=self.palette.series_hexes),
                 "axes.spines.right" : False,
                 "axes.spines.top"   : False,
                 "axes.titlesize"    : "x-large",

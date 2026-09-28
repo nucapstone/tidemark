@@ -39,7 +39,7 @@ Optional and usually absent. Keep only what a reviewer has to know before readin
 | Labels | Travel as one `--label` flag apiece, carrying whatever the issue already sets |
 | Dividers | A single `---` between sections |
 | Anchors | The project marks in order, 🌊 on Quick Summary, 🗺️ on Key Changes, 🔭 on Implementation Notes, 🪢 on Related Issues |
-| Page References | A page on the site or one of its sections the body names or changes, written as a bold link to its address (*"Adds **[The Gauge Records](https://tidemark.fyi/sources/series)** page to the site's **[Sources](https://tidemark.fyi/sources/)** section"*), per `.claude/docs/writing-style.md` → Site References |
+| Page References | A page on the site or one of its sections the body names or changes, written as a bold link to its address (*"Adds **[The Gauge Series](https://tidemark.fyi/sources/series)** page to the site's **[Sources](https://tidemark.fyi/sources/)** section"*), per `.claude/docs/writing-style.md` → Site References |
 | Related Issues | `- Closes #N` lines and nothing else, because a *"Builds on"*, *"Depends on"*, *"Related to"*, or *"Extends"* bullet describes a dependency that belongs in GitHub's native issue dependencies |
 | Citations | A study the body cites takes a Markdown footnote named for its key in `docs/references.bib`, the definitions after the Related Issues list in the form `.github/CONTRIBUTING.md` → Citing a Study sets out |
 
@@ -50,20 +50,20 @@ A PR body describes only what changed, because the reader has the diff and wants
 | **Section** | **Carries** | **Never Carries** |
 |---|---|---|
 | Quick Summary | Two or three plain sentences naming what the PR delivers, opening on a verb that varies across PRs, preferring the issue title's own (*`Build` becoming "Builds"*) and reaching for *"Introduces"*, *"Ships"*, *"Delivers"*, or *"Establishes"* where it does not fit | Rationale, a verb that opened the last three summaries |
-| Key Changes | One change someone outside the diff notices per bullet, per Choosing the Key Changes below, in active present tense (*"adds", "pins"*), a blank line between bullets, and one sentence of about 20 to 35 words that stops at what changed, where it lives, and what a reader notices | Parenthetical rationale, the imperative form commit messages use, a test, a helper rename, or an instruction-file record listed apart from the change it supports, and the mechanism the diff already shows, meaning the steps a change runs, each file an exception is written into, and the reason behind each choice |
-| Implementation Notes | A point a reviewer has to know before reading the diff and that no bullet absorbs, one `####` subsection in title case per point, each as long as the point needs, and the one note that reliably earns its place here is a data-access constraint a reader has to know before the quickstart runs | A boundary or a visible side effect one bullet carries as a clause, a summary of how the code behaves (*a fetch run's file counts, a before-and-after statistic, a note that nothing regressed, a verification report*), a design choice the diff makes obvious, a bullet restated at length, alternatives considered, an accounting for an untouched file, a citation of the spec, the issue, or a numbered requirement, a thing provisioned and then removed within the branch |
+| Key Changes | One change someone outside the diff notices per bullet, per Choosing the Key Changes below, in active present tense (*"adds", "pins"*), a blank line between bullets, and one sentence of about 20 to 35 words that stops at what changed, where it lives, and what a reader notices | Parenthetical rationale, the imperative form commit messages use, a test, a helper rename, or an instruction-file edit listed apart from the change it supports, and the mechanism the diff already shows, meaning the steps a change runs, each file an exception is written into, and the reason behind each choice |
+| Implementation Notes | A point a reviewer has to know before reading the diff and that no bullet absorbs, one `####` subsection in title case per point, each as long as the point needs, and the one note that reliably earns its place here is a data-access constraint a reader has to know before the quickstart runs | A boundary or a visible side effect one bullet carries as a clause, a summary of how the code behaves (*a fetch's file counts, a before-and-after statistic, a note that nothing regressed, a verification report*), a design choice the diff makes obvious, a bullet restated at length, alternatives considered, an accounting for an untouched file, a citation of the spec, the issue, or a numbered requirement, a thing provisioned and then removed within the branch |
 | Every section | What the diff does, the PR's assignee standing for who did it | A teammate's name, which appears only in the files that must name the authors (*`LICENSE.md`, `CITATION.cff`, the README's Attribution section*) |
 
 ### Choosing the Key Changes
 
-A Key Changes bullet names a change someone outside the diff notices, meaning a new task, subcommand, record, or report, a change to what the site, the badge, or a run's summary shows, or a change to how a workflow, a gate, or a command behaves. Whatever exists to make such a change work is named inside the bullet of the change it serves or left out of the body, since the diff carries it for a reviewer who wants it.
+A Key Changes bullet names a change someone outside the diff notices, meaning a new task, subcommand, record, or report, a change to what the site, the badge, or a workflow run's summary shows, or a change to how a workflow, a gate, or a command behaves. Whatever exists to make such a change work is named inside the bullet of the change it serves or left out of the body, since the diff carries it for a reviewer who wants it.
 
 | **Stays a Bullet** | **Named Inside Its Change or Left Out** |
 |---|---|
-| A new task, subcommand, record, or report (*`repo:total`, `Roles` on `Palette`*) | The tests that pin a change |
-| A change to what a reader of the site, the badge, or a run's summary sees | A rename inside a test helper or a fixture |
-| A change to how a workflow, a gate, or a command behaves | A record kept current in `.claude/CLAUDE.md` or `.claude/docs/`, and a page's wording brought in line with the code |
-| A dependency added or removed | A configuration read, a template filter, or a palette step one of the key changes needs |
+| A new task, subcommand, record, or report (*`repo:tally`, `Roles` on `Palette`*) | The tests that pin a change |
+| A change to what a reader of the site, the badge, or a workflow run's summary sees | A rename inside a test helper or a fixture |
+| A change to how a workflow, a gate, or a command behaves | An entry kept current in `.claude/CLAUDE.md` or `.claude/docs/`, and a page's wording brought in line with the code |
+| A dependency added or removed | A configuration read, a template filter, or a palette ramp step one of the key changes needs |
 
 - Two bullets describing two halves of one change merge into one
 - A bullet is one sentence that stops at the change and its effect, so the mechanism a reviewer reads in the diff (*the order of the steps a skill runs, every file an exception is written into, the flags and values a command takes, the reason behind each choice*) stays out of it, and a second sentence is the sign the bullet has started explaining how the change works rather than what it is
@@ -72,20 +72,20 @@ A Key Changes bullet names a change someone outside the diff notices, meaning a 
 
 | **Explains the Mechanism** | **Stops at the Change** |
 |---|---|
-| *"Adds `--no-user` to `/build` in `.claude/skills/build/SKILL.md`, whose Unattended Mode section takes Approve all at every gate and the lead option at each handoff, renders every findings list before applying it, starts only from an existing worktree, and rereads its setting from an ignored JSON file in the worktree's cache at every pass, so a summarized context resumes in the same mode"* | *"Adds `--no-user` to `/build`, which takes the lead option at every gate, rereads its mode from an ignored file each pass, and logs every choice it makes in the user's place for `/deliver` to set out"* |
+| *"Adds `--no-user` to `/build` in `.claude/skills/build/SKILL.md`, whose Unattended Mode section takes Approve all at every gate and the lead option at each handoff, renders every findings list before applying it, starts only from an existing worktree, and rereads its setting from an ignored JSON file in the worktree's cache at every round, so a summarized context resumes in the same mode"* | *"Adds `--no-user` to `/build`, which takes the lead option at every gate, rereads its mode from an ignored file each round, and logs every choice it makes in the user's place for `/deliver` to set out"* |
 
 ### Keeping a Note
 
 A drafted note faces two tests in order, and failing either deletes the note rather than shortening it, however interesting the fact it carries:
 
 1. Does a reviewer have to know the point before reading the diff
-2. Does a bullet carry it neatly, wherein a pass folds what the note holds into that bullet and drops the section
+2. Does a bullet carry it neatly, wherein an edit folds what the note holds into that bullet and drops the section
 
 The second test runs by writing the note as one clause of the bullet nearest it, and the note survives only when that clause will not fit, because the two shapes a note most often takes both fold:
 
 | **Note** | **Folds As** |
 |---|---|
-| A boundary around what one change guarantees (*a history read through a cache that can miss the previous deploy's total*) | A *"where"* or *"since"* clause closing that change's bullet (*"…, where a run starting within ten minutes of the last deploy can miss that deploy's total"*) |
+| A boundary around what one change guarantees (*a history read through a cache that can miss the previous deploy's total*) | A *"where"* or *"since"* clause closing that change's bullet (*"…, where a workflow run starting within ten minutes of the last deploy can miss that deploy's total"*) |
 | A visible change reaching past the issue's scope (*the site's body text repainting under a coverage issue*) | The values that change, named in the bullet of the change that causes them (*"…, setting the site's light body text in the near black"*) |
 
 What survives is a point no single bullet owns, such as a data-access constraint a reader has to know before the quickstart runs, or a boundary spanning several bullets that none of them states alone, and where nothing survives the section is omitted.
