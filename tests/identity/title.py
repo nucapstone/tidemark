@@ -8,7 +8,7 @@ from matplotlib.path       import Path as Outline
 from pytest                import fixture, mark, param, raises
 from xml.etree.ElementTree import Element
 
-from tidemark.identity.title import Box, Glyph, Title
+from tidemark.identity.title import Box, Glyph, Reading, Title
 
 
 @fixture(scope="module")
@@ -43,6 +43,27 @@ def test_each_length_the_page_states_is_read_off_the_file(
     value the page states.
     """
     assert {reading.key: reading.value for reading in title.readings}[key] == value
+
+
+def test_a_length_is_written_to_a_thousandth_of_a_unit():
+    """
+    Pins that a reading keeps each length whole while writing it, and the
+    length its ends measure, to a thousandth of a unit, since the extents
+    matplotlib reads off a curve differ past that from one processor to
+    another.
+    """
+    reading = Reading(
+        ends     = (0.0, 1.23456),
+        key      = "span",
+        label    = "Stem span",
+        outlines = [0],
+        says     = "The monogram's stems stand across these columns.",
+        value    = "1.2"
+    )
+    written = reading.model_dump()
+
+    assert reading.ends[1] == 1.23456
+    assert (written["ends"], written["length"]) == ((0.0, 1.235), 1.235)
 
 
 def test_a_move_holding_further_pairs_draws_lines_to_them():
