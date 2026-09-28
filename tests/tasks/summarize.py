@@ -1,8 +1,8 @@
 """
 Pins the verdict each workflow gate exits with and the sentence its template
 renders. Each case sets the `needs` context a gate reads and the variables
-the runner sets for the workflow, then checks the status `gate` returns
-beside the line it prints.
+the runner sets for the workflow, then checks the status `Gate.summarize`
+returns beside the line it prints.
 """
 
 from collections.abc import Callable
@@ -11,6 +11,8 @@ from pathlib         import Path
 from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
 from types           import ModuleType
 from yaml            import safe_load
+
+ATTACHED = "https://github.com/nucapstone/tidemark/actions/runs/1/artifacts/2"
 
 
 def cut(state: str, result: str = "success") -> dict:
@@ -22,8 +24,18 @@ def cut(state: str, result: str = "success") -> dict:
         That context, in the shape a workflow hands the summary.
     """
     release = "https://github.com/nucapstone/tidemark/releases/tag/0.2.0"
-    outputs = {"state": state, "url": release, "version": "0.2.0"}
-    return {"cut": {"outputs": outputs, "result": result}}
+    return {"cut": job(result, {"state": state, "url": release, "version": "0.2.0"})}
+
+
+def job(result: str, outputs: dict | None = None) -> dict:
+    """
+    Poses one job of a `needs` context.
+
+    Returns:
+        That job, finished with `result` and declaring `outputs`, or no
+        output where none is given.
+    """
+    return {"outputs": outputs or {}, "result": result}
 
 
 def jobs(**results: str) -> dict:
@@ -34,7 +46,7 @@ def jobs(**results: str) -> dict:
         That context, each job finished with the result its value names
         and declaring no outputs.
     """
-    return {job: {"result": result, "outputs": {}} for job, result in results.items()}
+    return {name: job(result) for name, result in results.items()}
 
 
 def pages(build: str, deploy: str) -> dict:
@@ -42,11 +54,24 @@ def pages(build: str, deploy: str) -> dict:
     Poses a `needs` context for the pages workflow.
 
     Returns:
-        That context, its `build` job finished with `build` and its
-        `deploy` job, naming the published address, with `deploy`.
+        That context, its `build` job, naming both coverage reports it
+        attached and the history of two recent totals, finished with
+        `build`, and its `deploy` job, naming the published address, with
+        `deploy`.
     """
-    address = {"url": "https://tidemark.fyi/"}
-    return jobs(build=build) | {"deploy": {"outputs": address, "result": deploy}}
+    history = [
+        {"commit": "f" * 40, "total": 99.67},
+        {"commit": "e" * 40, "total": 99.5}
+    ]
+    built = {
+        "history"         : dumps(history),
+        "python-coverage" : ATTACHED,
+        "site-coverage"   : ATTACHED
+    }
+    return {
+        "build"  : job(build, built),
+        "deploy" : job(deploy, {"url": "https://tidemark.fyi/"})
+    }
 
 
 def running(monkeypatch: MonkeyPatch, workflow: str):
@@ -68,23 +93,19 @@ def running(monkeypatch: MonkeyPatch, workflow: str):
 def summarize(
     load_task    : Callable[[str], ModuleType],
     monkeypatch  : MonkeyPatch,
-    pytestconfig : Config,
-    tmp_path     : Path
+    pytestconfig : Config
 ) -> ModuleType:
     """
     Loads the summarize task script with the variables every summary reads
     set as a push to `main` sets them and the worktree root entered, so the
     template loader resolves its directory.
 
-    The pull-request variables are cleared, since the suite itself runs
-    under a pull request on GitHub Actions, where the runner's own would
-    otherwise reach the summary.
+    The pull-request variable is cleared, since the suite itself runs under
+    a pull request on GitHub Actions, where the runner's own would otherwise
+    reach the summary.
     """
-    event = tmp_path / "event.json"
-    event.write_text("{}", encoding="utf-8")
     monkeypatch.chdir(pytestconfig.rootpath)
     monkeypatch.delenv("GITHUB_HEAD_REF", raising=False)
-    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
     monkeypatch.setenv("GITHUB_REF_NAME", "main")
     monkeypatch.setenv("GITHUB_REPOSITORY", "nucapstone/tidemark")
     monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
@@ -108,6 +129,13 @@ def summarize(
             1,
             "❌ Run [`0123456`]",
             id = "ci-failed"
+        ),
+        param(
+            "ci",
+            {"check": job("failure", {"python-coverage": ATTACHED})},
+            1,
+            f"The coverage report this run attached: [`python-coverage`]({ATTACHED}).",
+            id = "ci-failed-attached"
         ),
         param(
             "site",
@@ -141,7 +169,7 @@ def summarize(
             "draft",
             cut("denied", result="failure"),
             1,
-            "is already published, so bump `[project].version`",
+            "is already published, so run `mise bump`",
             id = "draft-denied"
         ),
         param(
@@ -157,6 +185,26 @@ def summarize(
             0,
             "✅ Deployed [`0123456`]",
             id = "pages-deployed"
+        ),
+        param(
+            "pages",
+            pages("success", "success"),
+            0,
+            f"The coverage reports this run attached: [`python-coverage`]({ATTACHED}), "
+            f"[`site-coverage`]({ATTACHED}).",
+            id = "pages-attached"
+        ),
+        param(
+            "pages",
+            pages("success", "success"),
+            0,
+            "| **Commit** | **Pooled Total** | **Change** |\n"
+            "|---|---|---|\n"
+            "| [`fffffff`](https://github.com/nucapstone/tidemark/commit/"
+            f"{'f' * 40}) | 99.67% | +0.17 |\n"
+            "| [`eeeeeee`](https://github.com/nucapstone/tidemark/commit/"
+            f"{'e' * 40}) | 99.50% |  |\n",
+            id = "pages-trend"
         ),
         param(
             "pages",
@@ -204,33 +252,27 @@ def test_gate_renders_the_outcome_and_exits_with_the_verdict(
     running(monkeypatch, workflow)
     monkeypatch.setenv("NEEDS", dumps(needs))
 
-    assert summarize.gate() == code
+    assert summarize.Gate.running().summarize() == code
     assert sentence in capsys.readouterr().out
 
 
 def test_a_pull_request_summary_names_its_branch_and_head(
     capsys      : CaptureFixture[str],
     monkeypatch : MonkeyPatch,
-    summarize   : ModuleType,
-    tmp_path    : Path
+    summarize   : ModuleType
 ):
     """
     Asserts that a run a pull request started names the head of its branch,
-    read from the event the runner writes, and the branch itself, rather
-    than the merge commit and the ref the runner checks out.
+    which the workflow sets as `COMMIT`, and the branch itself, rather than
+    the merge commit and the ref the runner checks out.
     """
-    event = tmp_path / "pull.json"
-    event.write_text(
-        dumps({"pull_request": {"head": {"sha": "fedcba9876543210"}}}),
-        encoding = "utf-8"
-    )
     running(monkeypatch, "ci")
-    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("COMMIT", "fedcba9876543210")
     monkeypatch.setenv("GITHUB_HEAD_REF", "39/drawing-theme-order")
     monkeypatch.setenv("GITHUB_REF_NAME", "46/merge")
     monkeypatch.setenv("NEEDS", dumps(jobs(check="success")))
 
-    assert summarize.gate() == 0
+    assert summarize.Gate.running().summarize() == 0
     assert (
         "✅ Run [`fedcba9`](https://github.com/nucapstone/tidemark/commit/"
         "fedcba9876543210) on `39/drawing-theme-order`."
@@ -252,5 +294,41 @@ def test_summary_appends_to_the_step_summary_file(
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
     monkeypatch.setenv("NEEDS", dumps(jobs(check="success")))
 
-    assert summarize.gate() == 0
+    assert summarize.Gate.running().summarize() == 0
     assert "✅ Run [`0123456`]" in page.read_text(encoding="utf-8")
+
+
+@mark.parametrize(
+    "workflow, needs, absent",
+    [
+        param(
+            "site",
+            {"check": job("cancelled", {"site-coverage": ""})},
+            "attached",
+            id = "upload-left-empty"
+        ),
+        param("pages", pages("failure", "skipped"), "Pooled Total", id="build-failed"),
+        param("pages", pages("success", "failure"), "Pooled Total", id="deploy-failed")
+    ]
+)
+def test_a_summary_leaves_out_what_its_run_did_not_publish(
+    absent      : str,
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch,
+    needs       : dict,
+    summarize   : ModuleType,
+    workflow    : str
+):
+    """
+    Asserts that a summary names no report where an upload left its output
+    empty, as it is on every row of a matrix but the one that attaches a
+    report and on a row cancelled before its upload, and sets out no table
+    of totals for a `🌊 Pages` run that did not deploy, even where its build
+    wrote a history, since that history leads with a total the site never
+    published.
+    """
+    running(monkeypatch, workflow)
+    monkeypatch.setenv("NEEDS", dumps(needs))
+
+    assert summarize.Gate.running().summarize() == 1
+    assert absent not in capsys.readouterr().out

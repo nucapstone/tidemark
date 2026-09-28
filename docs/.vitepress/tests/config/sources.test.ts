@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { CLOSES }           from '../../lib/config/openings.ts'
 import { SOURCES, besides } from '../../lib/config/sources.ts'
 import { FOCUSES }          from '../../lib/shared/paint.ts'
-import { PAGES, pageFile }  from '../common/pages.ts'
+import { pageFile }         from '../common/pages.ts'
 
 describe('the four sources', () => {
   it('holds one for each source the drawing numbers', () => {
@@ -17,7 +17,7 @@ describe('the four sources', () => {
   })
 
   it.each(SOURCES)('$title leads to a page the site builds, under the name its route reads', source => {
-    expect(PAGES).toContain(source.file)
+    expect(source.page).toLeadToAPage()
     expect(pageFile(source.page)).toBe(source.file)
   })
 

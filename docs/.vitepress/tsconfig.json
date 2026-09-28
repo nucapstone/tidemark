@@ -1,10 +1,10 @@
 {
-  "compilerOptions" : {
-    "erasableSyntaxOnly"       : true,
-    "lib"                      : ["ESNext", "DOM", "DOM.Iterable"],
-    "noUncheckedIndexedAccess" : true,
-    "types"                    : ["node", "vite/client"]
-  },
-  "extends"         : "@vue/tsconfig/tsconfig.dom.json",
-  "include"         : ["**/*.ts", "**/*.vue"]
+    "extends"         : "@vue/tsconfig/tsconfig.dom.json",
+    "compilerOptions" : {
+        "erasableSyntaxOnly"       : true,
+        "noUncheckedIndexedAccess" : true,
+        "lib"   : ["ESNext", "DOM", "DOM.Iterable"],
+        "types" : ["node", "vite/client"]
+    },
+    "include"         : ["**/*.ts", "**/*.vue"]
 }

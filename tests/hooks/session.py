@@ -1,28 +1,15 @@
 """
 Pins what `hooks.session` adds when a session starts, how it names a missing
-entry where the `.claude` above the checkout holds no linked skills, and how
-it resets the ledger of shown advisories.
+entry where the `.claude` above the checkout holds no linked agents or
+skills, and how it resets the ledger of shown advisories.
 """
 
 from common.hooks import Payload
 from pathlib      import Path
-from pytest       import MonkeyPatch, fixture, mark
+from pytest       import MonkeyPatch, mark
 
 from hooks.paths    import Checkout
 from hooks.protocol import Verdict
-
-
-@fixture
-def linked(workspace: Path) -> Path:
-    """
-    Returns a workspace carrying the `.claude` directory a session started
-    there reads its settings, hooks, and skills from, which is the state a
-    case starts in unless it poses a workspace with no linked skills or a
-    checkout with no workspace above it.
-    """
-    (workspace / ".claude" / "skills").mkdir(parents=True)
-
-    return workspace
 
 
 @mark.parametrize("source", ["startup", "resume", "clear", "compact"])
@@ -42,6 +29,20 @@ def test_session_keeps_the_ledger_across_a_resume(linked: Path):
     Payload.from_agent().context("commit")
     Payload.session("resume", identifier="s1").verdict()
     assert Payload.from_agent().context("commit") is None
+
+
+@mark.parametrize("present", ["agents", "skills"])
+def test_session_names_an_entry_missing_one_link(present: str, workspace: Path):
+    """
+    Pins that a session is told what relinks the entry where its workspace
+    holds one of the `agents` and `skills` links but not the other, since a
+    session started there then lists either no skill or no `graybeard`.
+    """
+    (workspace / ".claude" / present).mkdir(parents=True)
+
+    assert Payload.session("startup").verdict() == Verdict(
+        advice = ("session", "entry")
+    )
 
 
 def test_session_names_an_entry_the_workspace_is_missing(workspace: Path):

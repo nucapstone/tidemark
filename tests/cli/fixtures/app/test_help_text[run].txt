@@ -14,26 +14,19 @@ run.
 │ STEPS  The names of the steps to compute, or none for every step.            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
-│ --bounding-box.west      The box the SWOT search covers, in decimal degrees, │
-│                          which by default spans the Maine coast from         │
-│                          Eastport to Wells.                                  │
-│ --bounding-box.south     The box the SWOT search covers, in decimal degrees, │
-│                          which by default spans the Maine coast from         │
-│                          Eastport to Wells.                                  │
-│ --bounding-box.east      The box the SWOT search covers, in decimal degrees, │
-│                          which by default spans the Maine coast from         │
-│                          Eastport to Wells.                                  │
-│ --bounding-box.north     The box the SWOT search covers, in decimal degrees, │
-│                          which by default spans the Maine coast from         │
-│                          Eastport to Wells.                                  │
 │ --collection-short-name  The Earthdata name of the SWOT data collection      │
-│                          every granule is taken from. The default names      │
+│                          every pass is taken from. The default names         │
 │                          PO.DAAC's SWOT Level 2 KaRIn Low Rate Sea Surface   │
-│                          Height Data Product - Expert, Version D, which      │
-│                          carries every variable the mission publishes for a  │
-│                          pass beside the corrections applied to it, chosen   │
-│                          while the choice among SWOT's products is still     │
-│                          open. [default: SWOT_L2_LR_SSH_EXPERT_D]            │
+│                          Height Data Product, Version D, which holds all     │
+│                          four files the mission writes for each pass and     │
+│                          lists passes that the collection of each file alone │
+│                          leaves out. [default: SWOT_L2_LR_SSH_D]             │
+│ --collection-variant     The file each pass is read from, among the four the │
+│                          collection holds for every pass. The default is the │
+│                          Expert file, which carries every variable the Basic │
+│                          and WindWave files hold beside the terms of each    │
+│                          correction applied to it. [choices: basic, expert,  │
+│                          unsmoothed, windwave] [default: expert]             │
 │ --collection-version     The version of the collection that Earthdata        │
 │                          publishes, which the granule search sends beside    │
 │                          the collection's name. PO.DAAC ends each Version D  │
@@ -43,28 +36,27 @@ run.
 │                          [default: D]                                        │
 │ --min-coast-distance-m   The distance in meters from the nearest coast that  │
 │                          a SWOT sample has to exceed to be compared against  │
-│                          a gauge. The default of zero admits every sample    │
-│                          until a distance is measured from the data.         │
+│                          a gauge. The default of zero admits every sample.   │
 │                          [default: 0]                                        │
-│ --quality-flag           The quality a SWOT sample has to carry to be        │
-│                          compared against a gauge, named as the SWOT         │
-│                          product's own quality flag names it. The default    │
-│                          admits the good samples alone, which the handbook   │
-│                          names as the ones a reader would normally use.      │
-│                          [choices: bad, degraded, good, suspect] [default:   │
-│                          good]                                               │
+│ --quality-flag           The quality band a SWOT sample has to fall in to be │
+│                          compared against a gauge, read from the integer of  │
+│                          its height's quality flag. The default admits the   │
+│                          good samples alone, which the handbook names as the │
+│                          ones a reader would normally use. [choices: bad,    │
+│                          degraded, good, suspect] [default: good]            │
 │ --radius-m               The distance in meters from a gauge within which a  │
 │                          SWOT sample is compared against that gauge. The     │
-│                          default of 5,000 meters is a placeholder rather     │
-│                          than a measured choice, and the distance that lands │
-│                          here is the one the comparison settles by testing a │
-│                          range of distances against the data. [default:      │
-│                          5000]                                               │
+│                          default is 5,000 meters. [default: 5000]            │
+│ --reach-m                The distance in meters from a gauge within which a  │
+│                          fetch keeps a SWOT sample, which bounds every       │
+│                          radius the comparison can test. The default of      │
+│                          50,000 meters is the radius Vega-Gimenez and        │
+│                          colleagues settled on after testing radii out to    │
+│                          100 km, since the smallest differences from the     │
+│                          gauges fell between 40 and 60 km. [default: 50000]  │
 │ --reference              The height reference both readings are converted to │
 │                          before they are compared. The default is NAVD 88,   │
-│                          which the gauge records already use, and it stands  │
-│                          until converting one gauge's record in both         │
-│                          directions shows which direction to use. [choices:  │
+│                          the datum the gauge records already use. [choices:  │
 │                          ellipsoid, navd88] [default: navd88]                │
 │ --verbose                Print the records the analysis steps write to       │
 │                          standard error. [default: False]                    │

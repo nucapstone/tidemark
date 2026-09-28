@@ -1,7 +1,7 @@
 ---
 name: cleanup
-description: Remove a merged issue's worktree and delete its local branch, after the PR has landed on main. Resolves the target from an issue number or release version, verifies the PR is merged and the worktree is clean, runs `git worktree remove` + `git branch -D`, and clears the issue's scratch under /tmp. Invoke when the user says "cleanup", "clean up the worktree", or reports a PR merged and wants its worktree gone.
-argument-hint: <an issue number such as 12, a release version such as 0.2.0, or nothing to resolve from the current worktree>
+description: Remove a merged issue's worktree and delete its local branch, after the PR has landed on main. Resolves the target from an issue number, verifies the PR is merged and the worktree is clean, runs `git worktree remove` + `git branch -D`, and clears the issue's scratch under /tmp. Invoke when the user says "cleanup", "clean up the worktree", or reports a PR merged and wants its worktree gone.
+argument-hint: <an issue number such as 12, or nothing to resolve from the current worktree>
 ---
 
 You are removing a completed issue's worktree and local branch from the `tidemark` bare-clone pool. The target is: **$ARGUMENTS** (*empty means resolve from the current working directory*).
@@ -31,12 +31,9 @@ git -C ~/Documents/Projects/tidemark/.bare worktree list --porcelain
 Each entry is a `worktree <path>` line paired with a `branch refs/heads/<name>` line. Match the target against those entries:
 
 - A numeric issue number (*`12`*) matches the branch `12/<slug>` at worktree `worktrees/12-<slug>`. The branch keeps the slash form while its directory uses the dash form.
-- A release version (*`0.2.0`*) matches the branch `release/0.2.0` at worktree `worktrees/release-0.2.0`, dots preserved on both sides.
 - An empty argument means resolve from the shell's current directory. If the cwd sits inside one of the listed worktrees, that worktree is the target. If it does not, ask the user which issue to clean up rather than guessing.
 
 If exactly one worktree matches, record its path and branch name and continue. If zero match, report that nothing matches (*the worktree may already be gone*) and run `git -C ~/Documents/Projects/tidemark/.bare worktree list` to show the user what remains. If more than one matches, list the candidates and ask which to remove.
-
-A release cycle leaves two worktrees behind, the shipping issue's worktree and the `release-<version>` worktree. When the user is closing out a release, confirm whether both should go and resolve each in turn.
 
 ## Step 2: Verify the PR Merged
 
@@ -72,39 +69,33 @@ git -C ~/Documents/Projects/tidemark/.bare worktree remove ../worktrees/<NN>-<sl
 git -C ~/Documents/Projects/tidemark/.bare branch -D <NN>/<slug>
 ```
 
-Substitute the resolved directory and branch names, where release targets use `../worktrees/release-<version>` and `release/<version>`. The two commands may be `&&`-chained.
+Substitute the resolved directory and branch names. The two commands may be `&&`-chained.
 
-This deletion proceeds without a fresh approval prompt, because the user already authorized cleanup by reporting the merge and invoking this skill, and Steps 2 and 3 confirmed nothing is at stake. Asking again here would be redundant. Stop and surface only when a gate fails.
+This deletion proceeds without a fresh approval prompt, because the user already authorized cleanup by reporting the merge and invoking this skill, and Steps 2 and 3 confirmed nothing is at stake. Asking again here would be redundant. Stop and report to the user only when a gate fails.
 
-### Build Output That Blocks Removal
+### A Removal That Stops Partway
 
-A worktree that has been synced and tested carries gitignored `.venv/` and `.cache/` directories, and `git worktree remove` refuses them with `error: failed to delete '<path>': Directory not empty`, because it removes the tracked files and leaves the ignored output in place. Most cleanups hit this, since `/build` runs `uv sync` and `mise ci`. The failure is not atomic, in that the command still strips the worktree's gitdir metadata from `.bare/worktrees/`, leaving the directory absent from `git worktree list` with its `.git` file pointing at a missing gitdir, so `worktree remove --force` no longer works as a retry.
+`git worktree remove` removes a worktree's ignored build output, such as `.venv/`, `.cache/`, and `docs/node_modules/`, along with its tracked files. Where it still stops with `error: failed to delete '<path>': Directory not empty`, the failure is not atomic, in that the command still strips the worktree's gitdir metadata from `.bare/worktrees/`. The directory then drops out of `git worktree list` while its `.git` file points at a missing gitdir, so `worktree remove --force` no longer works as a retry.
 
-Recovery runs only after Step 3 confirmed `git status --porcelain` is empty, which establishes that the sole blocker is disposable build output rather than work at stake:
+Recovery runs only after Step 3 confirmed `git status --porcelain` is empty, which establishes that what remains is disposable build output rather than work at stake. It moves the de-registered directory into scratch under a name ending in `.junk` rather than removing it, since `hooks.bash` denies an `rm`, and the sweep removes it when the turn ends:
 
 ```bash
 git -C ~/Documents/Projects/tidemark/.bare worktree prune
-rm -rf ~/Documents/Projects/tidemark/worktrees/<NN>-<slug>
+mv ~/Documents/Projects/tidemark/worktrees/<NN>-<slug> "$(mktemp -u /tmp/tidemark-<NN>-worktree.XXXXXX).junk"
 git -C ~/Documents/Projects/tidemark/.bare branch -D <NN>/<slug>
 ```
 
-The `rm -rf` names the exact de-registered directory and nothing above it.
+The `mv` names the exact de-registered directory and nothing above it.
 
 ## Step 5: Clear the Issue's Scratch
 
-The sessions that worked the issue named their scratch `/tmp/tidemark-<NN>-<purpose>.XXXXXX`, per `.claude/docs/git-workflow.md` → Clearing Scratch, so the issue number finds what they left. Run the sweep from the parent directory, so the parent-level `docs/unfiled/` is at hand. It skips a directory written in the last 90 minutes, since a session may still be writing there, and one an unfiled spec cites as evidence:
+The sessions that worked on the issue named their scratch `/tmp/tidemark-<NN>-<purpose>.XXXXXX`, per `.claude/docs/git-workflow.md` → Scratch Work and Shared-Clone Hazards, so a match on the issue number finds what they left. Run the sweep through the `hooks:sweep` task of the checkout the workspace's `.claude` links to, since `hooks.bash` denies an `rm` and the task removes through the same code the hooks run. It removes every entry named for the issue whatever its age, but keeps one an unfiled spec cites as evidence and one changed in the last 90 minutes, since a session may still be writing there:
 
 ```bash
-cd ~/Documents/Projects/tidemark
-find /private/tmp -maxdepth 1 -name 'tidemark-<NN>-*' | while IFS= read -r d; do
-  if find "$d" -mmin -90 -print -quit | grep -q .; then echo "busy   $d"
-  elif grep -rqF "$(basename "$d")" docs/unfiled; then echo "cited  $d"
-  else rm -rf -- "$d" && echo "clear  $d"
-  fi
-done
+mise -C "$(cd -P ~/Documents/Projects/tidemark/.claude/hooks/../.. && pwd)" run hooks:sweep -- <NN>
 ```
 
-Release targets carry `release-<version>` in place of the number. The sweep proceeds without a fresh approval prompt for the same reason Step 4 does, and a directory it reports as busy or cited stays for the user to decide.
+Each line it prints opens on `clear`, `busy`, or `cited`, followed by the entry. The sweep proceeds without a fresh approval prompt for the same reason Step 4 does, and a directory it reports as busy or cited stays for the user to decide.
 
 ## Step 6: Confirm and Report
 

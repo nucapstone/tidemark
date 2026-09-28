@@ -1,7 +1,8 @@
 import { type VNode, defineComponent, h, ref } from 'vue'
 
 import * as contours from '../../lib/shared/contours.ts'
-import * as schemas  from '../../lib/shared/schemas.ts'
+import { DEPTHS }    from '../../lib/shared/front-schemas.ts'
+import { swatch }    from '../../lib/shared/palette.ts'
 import { useDriven } from '../motion.ts'
 
 /**
@@ -18,9 +19,8 @@ const drawing = (face: Element): ((travel: number, roll: number) => void) => {
 }
 
 /**
- * One contour's path. The shallowest takes the scheme's brand blue, which the
- * dark ground lifts a step, so it stands out from the paler lines beneath it in
- * both schemes.
+ * One contour's path, in the stroke `inkAt` gives it, so the shallowest stands
+ * out from the paler lines beneath it in both schemes.
  */
 const line = (d: string, index: number): VNode => {
   const ink = contours.inkAt(index)
@@ -28,7 +28,7 @@ const line = (d: string, index: number): VNode => {
     d                : d,
     fill             : 'none',
     opacity          : ink.opacity.toFixed(3),
-    stroke           : index === 0 ? 'var(--vp-c-brand-1)' : 'var(--tm-toronto-pale)',
+    stroke           : swatch(ink.stroke),
     'stroke-linecap' : 'round',
     'stroke-width'   : ink.width
   })
@@ -50,7 +50,7 @@ export const Contours = defineComponent({
       h('svg', {
         preserveAspectRatio : 'none',
         ref                 : face,
-        viewBox             : `0 0 ${schemas.DEPTHS.span} ${schemas.DEPTHS.height}`
+        viewBox             : `0 0 ${DEPTHS.span} ${DEPTHS.height}`
       }, contours.contoursAt(0, 0).map(line))
     ])
   }

@@ -16,7 +16,7 @@ The drawing below cuts the satellite and the swaths it images the sea in out of 
 
 ## Its Measured Size
 
-The in-flight figures come from comparing SWOT's heights across the swath with each other and with the satellite's nadir altimeter (*a conventional radar looking straight down*), a test that cannot detect an error both instruments share, such as one in the orbit[^ubelmann2024]. The Bass Strait buoys give an absolute check, because they observe the sea surface in the satellite's own reference frame, and against them the earlier product version had a mean of −102.2 mm and a standard deviation of 58.7 mm[^hay2025]. Drift is the part left open, in that none of the SWOT studies estimates a change in its heights over the years. Comparisons with the tide gauge network have exposed instrument problems in past altimeter records, a drifting water vapor radiometer among them[^ray2023].
+The in-flight figures come from comparing SWOT's heights across the swath with each other and with the satellite's nadir altimeter (*a conventional radar looking straight down*), a test that cannot detect an error both instruments share, such as one in the orbit[^ubelmann2024]. The Bass Strait buoys give an absolute check, because they observe the sea surface in the satellite's own reference frame, and against them the earlier product version had a mean of −102.2 mm and a standard deviation of 58.7 mm[^hay2025]. None of the SWOT studies estimates a change in its heights over the years. Comparisons with the tide gauge network have exposed instrument problems in past altimeter records, a drifting water vapor radiometer among them[^ray2023].
 
 ## Workarounds in the Studies
 
@@ -33,6 +33,6 @@ The correction is fitted at **crossovers**, the regions where a northbound and a
 
 [^ubelmann2024]: Ubelmann et al. 2024. "Data-Driven Calibration of SWOT's Systematic Errors: First In-Flight Assessment." *Remote Sensing* 16(19): 3558. <https://doi.org/10.3390/rs16193558>
 
-[^gomezenri2026]: Gómez-Enri et al. 2026. "Validation of the Surface Water and Ocean Topography (SWOT) KaRIn Sea Level Data." *IEEE Transactions on Geoscience and Remote Sensing* 64: 4205911. <https://doi.org/10.1109/TGRS.2026.3679467>
-
 [^ray2023]: Ray et al. 2023. "Offsets in Tide-Gauge Reference Levels Detected by Satellite Altimetry: Ten Case Studies." *Journal of Geodesy* 97(12): 110. <https://doi.org/10.1007/s00190-023-01800-7>
+
+[^gomezenri2026]: Gómez-Enri et al. 2026. "Validation of the Surface Water and Ocean Topography (SWOT) KaRIn Sea Level Data." *IEEE Transactions on Geoscience and Remote Sensing* 64: 4205911. <https://doi.org/10.1109/TGRS.2026.3679467>

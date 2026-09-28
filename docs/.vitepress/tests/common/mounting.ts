@@ -35,6 +35,17 @@ export async function after(milliseconds: number): Promise<void> {
 }
 
 /**
+ * Runs the browser's clock for `seconds` at sixty frames a second, on a page
+ * whose frames never fire of themselves, handing each frame to the callback
+ * the page asked for last.
+ */
+export function frames(seconds: number): void {
+  for (let at = 1; at <= seconds * 60; at += 1) {
+    vi.mocked(requestAnimationFrame).mock.lastCall![0](at * 1000 / 60)
+  }
+}
+
+/**
  * Sets whether the reader prefers reduced motion, and waits for the page to
  * answer.
  *
@@ -54,3 +65,33 @@ export async function asking(wanted: 'no-preference' | 'reduce'): Promise<void> 
  */
 export const browser = (): DetachedWindowAPI =>
   (window as unknown as { happyDOM: DetachedWindowAPI }).happyDOM
+
+/**
+ * Holds every element a component asks to be told the size of, and hands
+ * back what lays each of them out `width` wide and waits for the page to
+ * answer, since happy-dom lays out nothing and tells no observer anything.
+ */
+export function resizing(): (width: number) => Promise<void> {
+  const observed: [ResizeObserverCallback, Element[]][] = []
+  vi.stubGlobal('ResizeObserver', vi.fn(function observer(told: ResizeObserverCallback) {
+    const elements: Element[] = []
+    observed.push([told, elements])
+    return {
+      disconnect : vi.fn<() => void>(),
+      observe    : (element: Element) => { elements.push(element) },
+      unobserve  : vi.fn<() => void>()
+    }
+  }))
+  return async width => {
+    // An observer is made once the page has drawn, after the tick that mounts the component.
+    await nextTick()
+    for (const [told, elements] of observed.filter(([, watched]) => watched.length > 0)) {
+      told(elements.map(target => ({
+        borderBoxSize  : [{ blockSize: 0, inlineSize: width }],
+        contentBoxSize : [{ blockSize: 0, inlineSize: width }],
+        target         : target
+      })) as unknown as ResizeObserverEntry[], {} as ResizeObserver)
+    }
+    await nextTick()
+  }
+}

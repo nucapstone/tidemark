@@ -7,7 +7,7 @@ import * as graphs   from '../common/graphs.ts'
 import * as markup   from '../common/markup.ts'
 
 const marked = (drawn: string, mark: string): markup.Held[] =>
-  markup.elementsIn(drawn).filter(one => markup.classesOf(one.node).includes(mark))
+  markup.marked(markup.elementsIn(drawn), mark)
 
 const read = (held: readonly markup.Held[], named: string): (string | undefined)[] =>
   held.map(one => markup.attributeOf(one.node, named))

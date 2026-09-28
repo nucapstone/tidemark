@@ -1,21 +1,21 @@
 """
-Pins what the `workspace:link` task links into the directory holding every
-worktree, what it leaves out of it, what stops it short of linking anything,
-and what the `workspace` check in `mise doctor project` reports before and
-after it runs.
+Pins what the `workspace:link` task links into the `.claude` directory above
+the worktrees, what it leaves out of it, what stops it short of linking
+anything, and what the `workspace` check in `mise doctor project` reports
+before and after it runs.
 
-Each case runs the task or the check out of `.mise/config.toml` as a
-`Command` inside a `Layout` of checkouts, so a case cannot drift from the
-declaration it is about.
+Each case runs the task out of `.mise/tasks/workspace/link` or the check out
+of `.mise/config.toml` as a `Command` inside a `Layout` of checkouts, so a
+case cannot drift from the declaration it is about.
 """
 
-from common.hooks import Command
+from common.hooks import Command, ROOT
 from dataclasses  import dataclass
 from pathlib      import Path
 from pytest       import fixture, mark, param
 from shutil       import rmtree
 
-PIECES = ["hooks", "settings.json", "skills"]
+PIECES = ["agents", "hooks", "settings.json", "skills"]
 
 
 @dataclass(frozen=True)
@@ -53,8 +53,8 @@ class Layout:
             slug   : The name of the checkout's own directory.
         """
         claude = self.root / parent / slug / ".claude"
-        (claude / "hooks").mkdir(exist_ok=True, parents=True)
-        (claude / "skills").mkdir(exist_ok=True)
+        for piece in ("agents", "hooks", "skills"):
+            (claude / piece).mkdir(exist_ok=True, parents=True)
 
         for name in ("CLAUDE.md", "settings.json"):
             (claude / name).touch()
@@ -83,7 +83,26 @@ def link() -> Command:
     """
     Reads the `workspace:link` task.
     """
-    return Command.tasks()["workspace:link"]
+    return Command((ROOT / ".mise/tasks/workspace/link").read_text(encoding="utf-8"))
+
+
+@mark.parametrize("present", ["agents", "skills"])
+def test_the_doctor_check_fails_an_entry_missing_one_link(
+    check   : Command,
+    layout  : Layout,
+    present : str
+):
+    """
+    Pins that the check fails an entry carrying one of the `agents` and
+    `skills` links but not the other, since a session started above the
+    worktrees then lists either no skill or no `graybeard` until the task
+    runs again.
+    """
+    root = layout.checkout()
+    layout.entry.mkdir()
+    (layout.entry / present).symlink_to(root / ".claude" / present)
+
+    assert check.ran(root).returncode == 1
 
 
 def test_the_doctor_check_fails_an_entry_whose_worktree_is_gone(
@@ -182,24 +201,22 @@ def test_the_task_stops_on_a_directory_where_a_link_belongs(
     link   : Command
 ):
     """
-    Pins that a real directory sitting where a link belongs stops the
-    task and names the piece to move aside, since `ln` would otherwise put
-    the link inside it and exit zero, leaving a session started above the
-    worktrees reading nothing.
+    Pins that a real directory sitting where a link belongs stops the task
+    before it links any piece and names the piece to move aside. Without
+    that stop, `ln` would put the link inside the directory and exit zero,
+    leaving a session started above the worktrees reading nothing.
     """
     (layout.entry / "skills").mkdir(parents=True)
 
     stopped = link.ran(layout.checkout())
 
-    assert (
-        stopped.returncode,
-        "A skills directory already sits in" in stopped.stderr
-    ) == (1, True)
+    assert (stopped.returncode, "skills is not a link" in stopped.stderr) == (1, True)
+    assert [path.name for path in layout.entry.iterdir()] == ["skills"]
     assert not (layout.entry / "skills" / "skills").exists()
 
 
 @mark.parametrize(
-    ("parent", "linked", "status"),
+    ("parent", "joined", "status"),
     [
         param("worktrees", True, 0, id="a-worktree-whose-workspace-is-linked"),
         param("worktrees", False, 1, id="a-worktree-whose-workspace-is-not"),
@@ -208,9 +225,9 @@ def test_the_task_stops_on_a_directory_where_a_link_belongs(
 )
 def test_the_doctor_check_passes_only_where_an_entry_is_wanted(
     check  : Command,
+    joined : bool,
     layout : Layout,
     link   : Command,
-    linked : bool,
     parent : str,
     status : int
 ):
@@ -221,7 +238,20 @@ def test_the_doctor_check_passes_only_where_an_entry_is_wanted(
     """
     root = layout.checkout(parent)
 
-    if linked:
+    if joined:
         link.ran(root)
 
     assert check.ran(root).returncode == status
+
+
+def test_the_task_stops_on_a_file_where_a_link_belongs(layout: Layout, link: Command):
+    """
+    Pins that a real `settings.json` sitting where its link belongs stops
+    the task and stays a file, since `ln -sfn` would otherwise replace a
+    file a developer keeps in that `.claude` directory.
+    """
+    layout.entry.mkdir()
+    (layout.entry / "settings.json").write_text("{}", encoding="utf-8")
+
+    assert link.ran(layout.checkout()).returncode == 1
+    assert not (layout.entry / "settings.json").is_symlink()

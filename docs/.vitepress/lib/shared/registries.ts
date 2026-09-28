@@ -20,8 +20,8 @@ export const SECTIONS = [
           + 'unanswered',
     label : 'Sources',
     slug  : 'sources',
-    today : 'The station catalog is the input these pages take today, and the satellite passes and the '
-          + 'gauge records join as their fetches land.'
+    today : 'Follows the station catalog, each gauge’s records, and the satellite passes back to '
+          + 'the services that publish them.'
   },
   {
     asks  : 'How other teams have measured and worked around each place an error can enter the comparison',
@@ -46,7 +46,7 @@ export const SECTIONS = [
     asks  : 'How to get from an empty directory to a machine ready to fetch the data',
     label : 'Reproduce',
     slug  : 'reproduce',
-    today : 'Installs the toolchain, checks the machine, and saves the one login the satellite data needs. '
-          + 'The fetches join as they land.'
+    today : 'Installs the toolchain, checks the machine, saves the one login the satellite data needs, and '
+          + 'says where each fetch writes.'
   }
 ] as const

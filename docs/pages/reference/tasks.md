@@ -28,7 +28,9 @@ The `data:` group reaches the services the project reads and clears what a fetch
 | `mise run data:browse` | `data:browse` | *Open Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`* |
 | `mise run data:catalog` | `data:catalog` | *Rebuild the station catalog from the services that publish the gauge metadata* |
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
+| `mise run data:gauges` | `data:gauges` | *Fetch each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, or only the gauges named after `--`* |
 | `mise run data:login` | `data:login` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
+| `mise run data:swot` | `data:swot` | *Fetch every SWOT pass within reach of a gauge from PO.DAAC's archive into `data/swot/`, beside the table of their samples* |
 
 <!-- /tidemark-tasks-data -->
 
@@ -40,7 +42,7 @@ The `docs:` group rewrites every block a page renders from a declaration the rep
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise render` | `docs:render` | *Render each page's tables from the repository's declarations* |
+| `mise render` | `docs:render` | *Render each page's tables and footnotes from the declarations* |
 
 <!-- /tidemark-tasks-docs -->
 
@@ -75,30 +77,32 @@ The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the l
 
 ### Python
 
-The `py:` group is the inner loop, covering the test suite, the suite under coverage, the coverage total the README badge reads, and the formatter in both its rewriting and its reporting modes. Every task here carries a one-word alias.
+The `py:` group is the inner loop, covering the test suite, the list of test names the suite collects, the suite under coverage, and the formatter in both its rewriting and its reporting modes. Every task here carries a one-word alias.
 
 <!-- tidemark-tasks-py -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise check` | `py:check` | *Report every formatting rewrite and lint finding, as annotations under GitHub Actions* |
-| `mise coverage` | `py:coverage` | *Run the test suite under coverage, failing below `fail_under` and passing any further arguments to `pytest`* |
+| `mise collect` | `py:collect` | *Print the name of every test the suite collects in sorted order, passing any further arguments to `pytest`* |
+| `mise coverage` | `py:coverage` | *Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports, and passing any further arguments to `pytest`* |
 | `mise format` | `py:format` | *Rewrite the Python source to the house style, passing any further arguments to the formatter* |
 | `mise test` | `py:test` | *Run the test suite, passing any further arguments to `pytest`* |
-| `mise total` | `py:total` | *Print the last coverage run's project total as the whole number the README badge reads* |
 
 <!-- /tidemark-tasks-py -->
 
 ### Repository
 
-The `repo:` group holds the gates. `repo:audit` checks the invariants no other gate covers, and `repo:ci` runs the full local sweep that mirrors what GitHub Actions runs on a pull request.
+The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release. `repo:audit` checks the invariants no other gate covers, `repo:ci` runs the full local sweep that mirrors what GitHub Actions runs on a pull request, and `repo:total` pools both suites' coverage into the whole number the README badge reads. `repo:bump` moves the version in `pyproject.toml` to the next minor release (*`0.2.0` to `0.3.0`*) and writes the same version into `uv.lock` and `CITATION.cff`. The citation also records the date that release ships, which the task reads from the due date of the release's milestone on GitHub (*`0.3` for `0.3.0`*), so until that milestone has a due date the task changes no file.
 
 <!-- tidemark-tasks-repo -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise audit` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
+| `mise bump` | `repo:bump` | *Move the version to the next minor release wherever it is written* |
 | `mise ci` | `repo:ci` | *Run the full local CI sweep* |
+| `mise total` | `repo:total` | *Print the pooled coverage total the README badge reads* |
 
 <!-- /tidemark-tasks-repo -->
 
@@ -116,7 +120,7 @@ The `site:` group builds, serves, and checks the VitePress site under `docs/`, c
 | `mise dev` | `site:dev` | *Serve docs/ with hot reloading for local editing* |
 | `mise figures` | `site:figures` | *Write each drawing a page embeds to docs/pages/figures/ from the module that draws it* |
 | `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
-| `mise links` | `site:links` | *Check every link and fragment in the built site and in the README against what exists* |
+| `mise links` | `site:links` | *Check every link and fragment written into the built site, the README, and the contributing guide against what exists* |
 | `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint`, as annotations under GitHub Actions* |
 | `mise served` | `site:served` | *Check every drawing in the built site against the sheet the build serves beside it* |
 | `mise run site:test` | `site:test` | *Run the site suite with `vitest`, forwarding any further arguments* |
@@ -126,12 +130,12 @@ The `site:` group builds, serves, and checks the VitePress site under `docs/`, c
 
 ### Workspace
 
-The `workspace:` group reaches the directory that holds every worktree, which is not itself a checkout. Its task links this checkout's settings, hooks, and skills into that directory, so a session started there reads the same configuration a session inside a worktree reads.
+The `workspace:` group reaches the directory that holds every worktree, which is not itself a checkout. Its task links what a session reads from this checkout's `.claude/` into that directory, so a session started there reads the same configuration as one inside a worktree.
 
 <!-- tidemark-tasks-workspace -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise run workspace:link` | `workspace:link` | *Link this checkout's settings, hooks, and skills into the directory holding every worktree* |
+| `mise run workspace:link` | `workspace:link` | *Link this checkout's agents, settings, hooks, and skills into the `.claude` directory above the worktrees* |
 
 <!-- /tidemark-tasks-workspace -->

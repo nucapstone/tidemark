@@ -1,18 +1,240 @@
 import source from './palette.json' with { type: 'json' }
 
+/**
+ * A palette color or a role, as the site names the custom property it declares
+ * for either.
+ */
+export type ColorName = PaletteName | RoleName
+
+/**
+ * A color the palette declares rather than mixes, as a hue, a label's hue, or a
+ * neutral.
+ */
+export type DeclaredName = keyof typeof source.ladders
+
+/**
+ * A mark the project sets, as the path of its file.
+ */
+export type EmblemPath = keyof typeof source.emblems
+
 export type PaletteName = keyof typeof source.colors
 
-export const PALETTE = source.colors as Record<PaletteName, string>
-export const RAMPS   = source.ramps
+export type RoleName = keyof typeof source.roles.pairs
+
+/**
+ * One of the two color schemes each role holds a color for.
+ */
+export type Scheme = keyof Pair
+
+/**
+ * The side a mark's size measures.
+ */
+export type Side = 'height' | 'width'
+
+type StepName = keyof typeof source.steps
+
+/**
+ * A role laid over whatever sits beneath it, as the site names the custom
+ * property it declares for it.
+ */
+export type TranslucentName = keyof typeof source.roles.translucent
+
+/**
+ * One mark the project sets, with the sizes the identity page shows it at.
+ */
+interface Emblem {
+  size: Sizing
+}
+
+/**
+ * One row of colors the identity page sets out together, under the caption the
+ * row takes.
+ */
+interface Group {
+  colors : DeclaredName[]
+  label  : string
+}
+
+/**
+ * A role holding one palette color per scheme, beside whether it is a ground,
+ * a mark, or words, as its type in `tidemark.identity.schemas` declares.
+ */
+interface Kinded extends Pair {
+  kind : 'ground' | 'mark' | 'text'
+}
+
+/**
+ * What one role colors, as one sentence under the name of the role's custom
+ * property, beside the color a shown or a text step is filed under, which a
+ * named role leaves empty.
+ */
+interface Meaning {
+  color : DeclaredName | null
+  role  : RoleName | TranslucentName
+  says  : string
+}
+
+/**
+ * One color laid over whatever sits beneath it, at the share each scheme sets,
+ * named as a palette color or as a role that holds one color per scheme.
+ */
+interface Mix {
+  color : ColorName
+  dark  : number
+  light : number
+}
+
+/**
+ * The palette color one role takes under each scheme.
+ */
+export interface Pair {
+  dark  : PaletteName
+  light : PaletteName
+}
+
+/**
+ * One ramp step beside the color it mixes from and its own name.
+ */
+interface Rung {
+  color : PaletteName
+  name  : string
+  step  : Step
+}
+
+/**
+ * The sizes the identity page shows one mark at, in CSS pixels along the side
+ * that sizes it, from the least a reader can set it to up to the most, and the
+ * size it rests at, as `Sizing` in `tidemark.identity.schemas` declares them.
+ */
+interface Sizing {
+  least : number
+  most  : number
+  shown : number
+  side  : Side
+}
+
+/**
+ * The mix toward black or white that produces one ramp step, beside the color
+ * it produces.
+ */
+export interface Step {
+  chroma : number
+  hex    : string
+  share  : number
+  toward : 'black' | 'white'
+}
+
+/**
+ * Where each color stands on a rule running from black through its own color
+ * to white, as the percentage of the way from black, under the color.
+ */
+export const ALONG       = source.along as Record<PaletteName, number>
+/**
+ * The least contrast WCAG asks of a mark and of text against the ground
+ * beneath it.
+ */
+export const CONTRASTS   = source.contrasts
+/**
+ * Each mark the project sets, under the path of its file, in the order the
+ * palette files them.
+ */
+export const EMBLEMS     = source.emblems as Record<EmblemPath, Emblem>
+/**
+ * The CSS that derives each ramp step from its color, under the step.
+ */
+export const EXPRESSIONS = source.expressions as Partial<Record<PaletteName, string>>
+/**
+ * The rows the identity page sets the declared colors out in, in its order.
+ */
+export const GROUPS      = source.groups as readonly Group[]
+/**
+ * Whichever of body text's two colors reads on each color, under the color.
+ */
+export const INKS        = source.inks as Record<PaletteName, PaletteName>
+/**
+ * Each declared color beside its ramp's steps, from the darkest to the
+ * lightest, under the color.
+ */
+export const LADDERS     = source.ladders as Record<DeclaredName, readonly PaletteName[]>
+/**
+ * What each role colors, in the order the identity page lists the roles, the
+ * named roles first and each color's shown and text steps after them.
+ */
+export const MEANINGS    = source.meanings as readonly Meaning[]
+export const NAMES       = source.names as Record<PaletteName, string>
+export const PALETTE     = source.colors as Record<PaletteName, string>
+/**
+ * The value of every custom property the site declares on its root, a color's
+ * hex or a role's value written against the properties it names, as
+ * `Palette.properties` in `tidemark.identity.schemas` writes each one.
+ */
+const PROPERTIES         = source.properties as Record<string, string>
+/**
+ * What each declared color is for, under the color.
+ */
+/**
+ * How each color is made, a declared color as declared and a ramp step as its
+ * mix in words, under the color.
+ */
+export const RECIPES     = source.recipes as Record<PaletteName, string>
+export const ROLES       = source.roles.pairs as Record<RoleName, Kinded>
+/**
+ * Each scheme a role holds a color for, the light one first as `light-dark()`
+ * takes them.
+ */
+export const SCHEMES     = source.schemes as readonly Scheme[]
+/**
+ * The value every role's custom property takes under each scheme alone,
+ * written against the properties it names, under the scheme.
+ */
+const SCOPED             = source.scoped as Record<Scheme, Record<string, string>>
+/**
+ * The hues a chart colors its series with, in the order a chart takes them.
+ */
+export const SERIES      = source.series as readonly DeclaredName[]
+/**
+ * The hex each role holding one color per scheme takes under each scheme.
+ */
+const SHADES             = source.shades as Record<Scheme, Record<RoleName, string>>
+export const SHOWN       = source.roles.shown as Record<keyof typeof source.roles.shown, Pair>
+export const STEPS       = source.steps as Record<StepName, Rung>
+/**
+ * The role each color's text step takes, under the color's name.
+ */
+export const TEXT        = source.roles.worded as Record<keyof typeof source.roles.worded, RoleName>
+export const TRANSLUCENT = source.roles.translucent as Record<TranslucentName, Mix>
+/**
+ * Where the palette sets each color, under the color, as each role and the
+ * scheme it takes the color under, each mark, and each place in the series.
+ */
+export const USES        = source.uses as Record<PaletteName, readonly string[]>
 
 const property = (name: string): string => `--tm-${name}`
 
-export function paletteCss(palette: Record<string, string> = PALETTE): string {
-  const lines = Object.entries(palette).map(([name, hex]) => `  ${property(name)}: ${hex};`)
+/**
+ * Writes every custom property the palette declares onto the root.
+ */
+export function paletteCss(properties: Readonly<Record<string, string>> = PROPERTIES): string {
+  const lines = Object.entries(properties).map(([name, value]) => `  ${property(name)}: ${value};`)
   return `:root {\n${lines.join('\n')}\n}\n`
 }
 
 /**
- * A palette color as the custom property the site declares for it.
+ * Every role's custom property as `scheme` alone sets it, which a part of a
+ * page drawn under that scheme declares for itself, whichever scheme the site
+ * shows, since the root settles each role on the site's own.
  */
-export const swatch = (name: PaletteName): string => `var(${property(name)})`
+export const scopedTo = (scheme: Scheme): Record<string, string> =>
+  Object.fromEntries(Object.entries(SCOPED[scheme]).map(([name, value]) => [property(name), value]))
+
+/**
+ * A palette color, or a role holding one color per scheme, as the hex it takes
+ * under `scheme`.
+ */
+export const shadeOf = (name: ColorName, scheme: Scheme): string =>
+  name in SHADES[scheme] ? SHADES[scheme][name as RoleName] : PALETTE[name as PaletteName]
+
+/**
+ * A palette color or a role as the custom property the site declares for it.
+ */
+export const swatch = (name: ColorName | TranslucentName): string => `var(${property(name)})`

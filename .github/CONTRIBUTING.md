@@ -12,7 +12,7 @@
 | Branch | `N/two-or-three-terms`, cut from `main` | The commits |
 | Pull request | `[N] Title`, mirroring the issue's labels, assignee, and milestone | The review, gated by `🌊 CI` |
 | Squash merge | `main` | One commit per pull request |
-| Release | `release/<version>`, once a week | The drafted notes and the tag |
+| Release | GitHub Releases, drafted when the week's version bump merges and published once a week | The notes and the tag |
 
 ---
 
@@ -22,11 +22,11 @@ The Quickstart in `.github/README.md` covers installing mise, the pinned interpr
 
 | **Convention** | **Rule** |
 |---|---|
-| Diagnostics | `mise doctor project` runs the checks that `.mise/config.toml` declares under `[doctor.checks]`, which the table on the site's [From a Fresh Clone](https://tidemark.fyi/reproduce/clone) page lists. A stage that later needs something else from the machine, such as the geoid grid the datum transform will read, adds its own check under `[doctor.checks]` in the same pull request as the code that reads it, with a `description` saying what the check confirms and a `hint` naming what fixes a failure, and `mise run docs:render` writes both into that table. No workflow runs these checks, because a runner holds no NASA Earthdata login, and a check that reaches a live service would fail a pull request whenever that service is down |
+| Diagnostics | `mise doctor project` runs the checks that `.mise/config.toml` declares under `[doctor.checks]`, which the table on the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page lists. A stage that later needs something else from the machine, such as the geoid grid the datum transform will read, adds its own check under `[doctor.checks]` in the same pull request as the code that reads it, with a `description` saying what the check confirms and a `hint` naming what fixes a failure, and `mise run docs:render` writes both into that table. No workflow runs these checks, because a runner holds no NASA Earthdata login, and a check that reaches a live service would fail a pull request whenever that service is down |
 | Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so every cache sits under that one directory, covering `.cache/pytest`, `.cache/coverage`, `.cache/prose`, `.cache/pycache`, `.cache/hamilton`, `.cache/hypothesis`, `.cache/node`, and `.cache/ledger` for the package, and `.cache/bun`, `.cache/vitepress`, and `.cache/vitest` for the site |
 | Environment | Every command runs through its mise task or `mise x --`, which applies the `[env]` block, so `uv` builds `.venv` from `uv.lock` on the interpreter mise pins |
-| Data | Nothing under `data/` is committed and no credential enters the repository, with the site's [From a Fresh Clone](https://tidemark.fyi/reproduce/clone#the-data-directory) page naming each source's directory and what `mise run data:clean` removes |
-| Agent tooling | `.claude/` is tracked, so a clone carries the project instructions, the skills, and the hook modules that check each editing tool call. A plain clone provisions nothing further for them, in that `uv sync` installs the parsing libraries they read as part of the dev group, `[tool.pytest].pythonpath` reaches them without an install, and `mise test` and `mise check` cover them beside the rest of the tree. A bare clone takes one step more, `mise run workspace:link`, per `.claude/docs/git-workflow.md` → Setting Up the Bare Clone, which links a worktree's `hooks`, `settings.json`, and `skills` into the directory holding every worktree so a session started there reads them, and the `workspace` check reports when nothing is linked there or when the worktree it named is gone |
+| Data | Nothing under `data/` is committed and no credential enters the repository, with the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone#the-data-directory)** page naming each source's directory and what `mise run data:clean` removes |
+| Agent tooling | `.claude/` is tracked, so a clone carries the project instructions, the skills, the review agent the unattended build launches, and the hook modules that check each editing tool call. A plain clone provisions nothing further for them, in that `uv sync` installs the parsing libraries they read as part of the dev group, `[tool.pytest].pythonpath` reaches them without an install, and `mise test` and `mise check` cover them beside the rest of the tree. A bare clone takes one step more, `mise run workspace:link`, per `.claude/docs/git-workflow.md` → Setting Up the Bare Clone, which links what a session reads from a worktree's `.claude/` into the directory holding every worktree, and the `workspace` check reports when nothing is linked there or when the worktree it named is gone |
 | Tasks | `mise tasks` lists every task a reader runs, `mise test`, `mise coverage`, and `mise format` pass further arguments to the tool they wrap (*`mise test tests/storage/cache.py -k prepare`, `mise format -- --diff`*), and `mise ci` runs every check a pull request runs |
 
 ---
@@ -35,7 +35,7 @@ The Quickstart in `.github/README.md` covers installing mise, the pinned interpr
 
 Filing a new one in the browser starts from a template, where `Issue spec` opens on the problem and the change it needs and `Bug` arrives already carrying the bug label.
 
-1. Take an issue from the open milestone and assign yourself. One milestone is open at a time, named for the minor line the week's release opens (*`0.2` for the `0.2.0` release and any patch on it*).
+1. Take an issue from the open milestone and assign yourself. One milestone is open at a time, named for the minor line the week's release opens (*`0.2` for the `0.2.0` release*) and due on the Thursday that release ships.
 2. Confirm the issue carries at least one label from the registry below, since the release notes sort by them.
 3. Cut a branch from an up-to-date `main` named `N/two-or-three-terms` (*`12/gauge-catalog`, `31/swot-pass-finder`*).
 4. Build and commit on that branch, and open the pull request when `mise ci` is green.
@@ -55,6 +55,7 @@ Filing a new one in the browser starts from a template, where `Issue spec` opens
 | `⛵ tooling` | Packaging, dependencies, CI, and release plumbing |
 | `🐟 classroom` | Work the project carries for the course rather than for the research |
 | `🦞 bug` | Wrong output or a broken run, in any domain |
+| `✨ discovery` | Work that ends in a finding rather than a change to the code |
 
 <!-- /tidemark-labels -->
 
@@ -76,7 +77,7 @@ type(scope): concise description
 | **Part** | **Rule** |
 |---|---|
 | Type | `feat`, `fix`, `refactor`, `chore`, `docs`, or `test` |
-| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `identity`, `pipeline`, `storage`*) |
+| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `citations`, `identity`, `pipeline`, `repo`, `storage`*) |
 | Title | Lowercase after the prefix, encompassing and descriptive |
 | Body | One hyphen bullet per thematic change, opening on a capitalized imperative verb unless it opens on a backticked identifier, near fifteen words counting a backticked token as one, never hand-wrapped |
 | One bullet | Folds into a stronger title instead of standing alone |
@@ -139,8 +140,8 @@ Optional and usually absent, kept only for a point no Key Changes bullet can abs
 | **Section** | **What It Holds** |
 |---|---|
 | 🌊 Quick Summary | Two or three sentences naming what the pull request delivers |
-| 🗺️ Key Changes | One concrete change per bullet in the present tense, with a blank line between bullets |
-| 🔭 Implementation Notes | Optional and usually absent, kept for a point no bullet can absorb, such as a data-access constraint the reviewer has to know |
+| 🗺️ Key Changes | One change a reviewer or a reader of the site notices per bullet, in one present-tense sentence that stops at what changed and what a reader notices, with a blank line between bullets and the tests and records that support it named inside it |
+| 🔭 Implementation Notes | Optional and usually absent, kept for a point no bullet can absorb, such as a data-access constraint the reviewer has to know, since a boundary or a visible side effect folds into its bullet as a clause |
 | 🪢 Related Issues | `Closes #N` lines and nothing else |
 
 When GitHub generates the release notes, it reads a pull request's labels in the order `.github/release.yml` lists its categories, so a pull request carrying two labels files under the earlier category, and one carrying none files under *Other*.
@@ -149,18 +150,18 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 ## ⛵ Checks Every Pull Request Runs
 
-`mise ci` runs locally the same checks a pull request runs, one row apiece, split across `🌊 CI` for the package and `🌊 Site` for the frontend. Each workflow ends on the `⚓ All Clear` gate the branch ruleset requires, which passes only when every row of that run does. Each also carries the path filter its own rows read, so a pull request touching only the site's content starts no `🌊 CI` run and one touching nothing the site reads starts no `🌊 Site` run, while every pull request still fires one of the two.
+`mise ci` runs locally the same checks a pull request runs, one row apiece, split across `🌊 CI` for the package and `🌊 Site` for the frontend. Each workflow ends on the `⚓ All Clear` gate the branch ruleset requires, which passes only when every row of that run does. Each also carries the path filter its own rows read, so a pull request touching only the site's pages or its `docs/.vitepress/` folder, the identity page aside, starts no `🌊 CI` run and one touching nothing the site reads starts no `🌊 Site` run, while every pull request still fires one of the two.
 
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests |
-| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the task tree, the flags that hold every install to its lockfile, and every block `docs:render` writes from the declaration it mirrors, each check named in the audit task's own report |
+| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the task tree, the flags that hold every install to its lockfile, and every block `docs:render` writes from the declaration it mirrors, each check a class under `src/tidemark/repo/` |
 | `🪻 Prose` | `mise check` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
-| `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml` |
+| `🤿 Suite` | `mise coverage` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml`, with the HTML report attached to the run as `python-coverage` |
 | `🪚 Build` | `mise build` | VitePress renders every page under `docs/`, failing on a link between pages that leads nowhere |
 | `🧽 Lint` | `mise run site:lint` | Oxlint reports no finding in the site's TypeScript |
 | `🚩 Types` | `mise typecheck` | `tsc` reports no type error in the site's TypeScript |
-| `🥽 Vitest` | `mise run site:coverage` | The site's suite passes under coverage, which stays at or above **95%** on statements, branches, functions, and lines |
+| `🥽 Vitest` | `mise run site:coverage` | The site's suite passes under coverage, which stays at or above **95%** on statements, branches, functions, and lines, with the HTML report attached to the run as `site-coverage` |
 | `🪣 Cruft` | `mise cruft` | knip reports no unused file, export, or dependency in the site and no import cycle |
 | `⛓️ Links` | `mise links` | Every link, asset, and heading fragment in the built site names a file or a heading the build wrote |
 | `🪟 Served` | `mise served` | Every mark a page in the built site carries has a rule in the sheet served beside it, that sheet sets the drawings' colors again under the dark class, no query on the reader's color scheme paints a drawing's mark, no page reaches a drawing through an image, and a page carries a drawing inside the prose container the sheet sizes it in |
@@ -192,24 +193,28 @@ The dev server reads the pages under `docs/pages/` directly, so a page shows its
 
 ## 🌕 Releasing Every Week
 
-A release ships once a week ahead of the Thursday class and carries whatever merged since the last one. The version lives in `pyproject.toml` alone, and a week's release takes the next minor (*`0.1.0`, then `0.2.0`*) whereas a fix shipped mid-week takes a patch.
+A release ships once a week ahead of the Thursday class and carries whatever merged since the last one. The version lives in `pyproject.toml`, and `mise bump` moves it to the next minor release (*`0.1.0`, then `0.2.0`*) at the start of each week. That change merges before any other, so the draft for the week's release exists before the first of the week's changes lands, and its notes list each pull request as it merges.
 
-1. Cut `release/<version>` from an up-to-date `main`, with no `v` prefix (*`release/0.2.0`*).
-2. Bump `[project].version` in `pyproject.toml` to `<version>`.
-3. Run `mise relock`, so `uv.lock` records the new version, and then `mise ci`.
-4. Commit the bump as `chore(build): bump version to <version>` and open `[N] Finalize <version> release` with the `⛵ tooling` label, `N` being the issue that tracks the release.
-5. Squash-merge the pull request. Every merge to `main` fires the `🌊 Draft` workflow, which creates the draft for the version in `pyproject.toml` when no release carries that version. When a draft already carries it, the workflow rewrites that draft's notes so the list covers every pull request merged since the last published release, and when the version is already published, it fails the run and names the version bump as the fix. The notes are grouped by the categories in `.github/release.yml`, and the draft records `main` as the place its tag will be written, so publishing writes the tag at whatever `main` holds at that moment.
-6. Open the draft, write two or three sentences of context above the generated list naming what the week delivered, and publish it. Anything written above that list stays in place after a later merge, because the `🌊 Draft` run that merge fires replaces only the list beneath it. Publishing lands the bare-semver tag (*`0.2.0`*), which the tag ruleset then keeps from moving or being deleted.
-7. Close the milestone and open the next one, named for the next minor line, with a description that opens on one line saying what the release is and then carries a `### 🌊 Tidings` header over one sentence per issue it holds, each opening on the deliverable and ending on what the rest of the project gets from it.
-8. Present the release in class from its notes.
+1. Take the bump issue from the open milestone, titled for the version it moves to, and create its branch the same way as for any other issue (*`63/version-bump`*).
+2. Run `mise bump`, then `mise ci`. `mise bump` changes three files:
+   - `pyproject.toml`, where `[project].version` moves to the next minor release
+   - `uv.lock`, which records the same version
+   - `CITATION.cff`, which takes the same version and, as the date the release ships, the due date of the open milestone named for that release (*`0.3` for `0.3.0`*)
+
+   When no open milestone of that name has a due date, `mise bump` changes no file and names the milestone it looked for.
+3. Commit the bump as `chore(build): bump version to <version>`, open the pull request under the issue's title with the `⛵ tooling` label, and squash-merge it ahead of every other pull request that week. Every merge to `main` fires the `🌊 Draft` workflow, which creates the draft for the version in `pyproject.toml` when no release carries that version. When a draft already carries it, the workflow rewrites that draft's notes so the list covers every pull request merged since the last published release, and when the version is already published, it fails the run and names the version bump as the fix. The notes are grouped by the categories in `.github/release.yml`, and the draft records `main` as the place its tag will be written, so publishing writes the tag at whatever `main` holds at that moment.
+4. On release day, open the draft, write two or three sentences of context above the generated list naming what the week delivered, and publish it. Anything written above that list stays in place after a later merge, because the `🌊 Draft` run that merge fires replaces only the list beneath it. Publishing lands the bare-semver tag (*`0.2.0`*), which the tag ruleset then keeps from moving or being deleted.
+5. Close the milestone and open the next one, named for the next minor line and due on the following Thursday, with a description that opens on one line saying what the release is and then carries a `### 🌊 Tidings` header over a few bullets naming the major changes a reader would notice, each opening on the deliverable and ending on what the rest of the project gets from it.
+
+A fix merged mid-week ships in that week's release, because the version on `main` already names that release from the moment the bump merges.
 
 | **Item** | **Convention** |
 |---|---|
-| Branch | `release/<version>` |
+| Bump | `mise bump`, merged ahead of every other pull request that week |
 | Version | Bare semver in `[project].version`, with no `v` prefix and no pre-release suffix |
-| Pull request | `[N] Finalize <version> release`, labeled `⛵ tooling` |
+| Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
 | Tag | Landed by publishing the draft, never pushed by hand |
-| Milestone | Named for the minor line (*`0.2`*), one open at a time |
+| Milestone | Named for the minor line (*`0.2`*), one open at a time, due on the Thursday its release ships |
 
 ---
 
@@ -238,11 +243,11 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
 | Socket guard | `--disable-socket` stops every test from opening a network connection, and a test carrying the `network` mark can reach a live service again through pytest-socket's `enable_socket` mark |
 | Hypothesis profiles | The built-in `ci` profile, which Hypothesis loads on a CI runner, runs two hundred examples with a fixed seed and no deadline, and the `default` profile runs twenty-five locally |
-| Coverage | `pytest-cov` measures the suite in the `🤿 Suite` row, and the `🌊 Pages` workflow publishes `main`'s total for the README's badge after each merge |
+| Coverage | `pytest-cov` measures the suite in the `🤿 Suite` row, and the `🌊 Pages` workflow pools its total with the site suite's and publishes it for the README's badge after each merge, its summary linking both HTML reports and the recent totals |
 
 `mise test -- --hypothesis-profile=ci` reproduces on a laptop a Hypothesis failure the runner found, because the `ci` profile draws the same examples on every run. The [Hypothesis pytest plugin](https://hypothesis.readthedocs.io/en/latest/reference/integrations.html) loads that profile after `tests/conftest.py` has raised its example count to two hundred, so the laptop runs as many examples as the runner.
 
-A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests hold one case per check proving the check can still fail, plus the verdict each workflow gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it.
+A task under `.mise/tasks/` runs in CI on every pull request and sits outside coverage, so its tests pin what a run cannot show, such as what the task decides from its inputs and the verdict each workflow gate exits with. Any further logic a task needs moves into `src/tidemark/`, where coverage measures it, the way the audit's checks sit in `tidemark.repo` with their cases under `tests/repo/`.
 
 A change carries its tests in the same pull request as the code, and a figure a change produces is committed under `docs/pages/figures/`, which the repository view and the published site both render.
 
@@ -264,13 +269,15 @@ A change carries its tests in the same pull request as the code, and a figure a 
 
 ## 📚 Citing a Study
 
-When a sentence in an issue, a pull request, a comment, the README, or a page under `docs/` rests on a published study, it gets a footnote named after that study's key in `docs/references.bib`. Neither renderer shows the key itself, so two branches adding citations to one page never give a single label to two different studies. The definitions are written in the order their claims first appear, which keeps the source reading the way the page does, since GitHub and the published site both number a footnote from its first reference and neither one reads the order the definitions sit in. The footnote marker goes right after the claim, and its definition, written once per page, is the full citation:
+When a sentence in an issue, a pull request, a comment, the README, or a page under `docs/` rests on a published study, it gets a footnote named after that study's key in `docs/references.bib`. Neither renderer shows the key itself, so two branches adding citations to one page never give a single label to two different studies. The published site also names the address of each note for its key (*`#footnote-lichtman2025`*) rather than its number, so a link to a note still reaches it after another citation is added above it. The footnote marker goes right after the claim, and its definition, written once per page, is the full citation:
 
 ```markdown
 Against the water level gauges around the Severn Estuary, SWOT's water levels showed a root mean square difference of 0.14 m[^lichtman2025].
 
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 ```
+
+A tracked Markdown file carries the marker alone, because `mise run docs:render` writes the definition of every study the file cites from that study's entry. The task writes the definitions at the end of the file in the order the claims first cite each study, which keeps the source reading the way the page does, and the `🦈 Audit` row fails a pull request where a definition has drifted from its entry. A label in the form of a key (*lowercase letters and four digits, with an optional letter after them, such as `lichtman2025`*) must name an entry in `docs/references.bib`, or the task fails, whereas any other label (*`[^note]`*) stays as it is written. An issue, a pull request, or a comment takes the definitions `tidemark cite <key>...` prints, one per key, because GitHub shows a marker with no definition as its bare label.
 
 The citation takes each part from the study's BibTeX entry:
 
@@ -304,4 +311,4 @@ A study is added to `docs/references.bib` only after someone on the team has rea
 | Name | A single lowercase verb naming the operation (*`tidemark catalog`, `tidemark run`*), taking a noun argument where the verb has one (*`tidemark run targets`*) |
 | Parameters | Typed, with defaults, so the help lists each one with its type and the tokens it accepts |
 | Help | `--help` on the app and on every subcommand, and `--version` from the package metadata |
-| Reference | [The Command Line](../docs/pages/reference/commands.md) carries a section per subcommand rendered from that docstring, which `mise run docs:render` brings forward and the `🦈 Audit` row gates against drift |
+| Reference | **[The Command Line](https://tidemark.fyi/reference/commands)** carries a section per subcommand rendered from that docstring, which `mise run docs:render` brings forward and the `🦈 Audit` row gates against drift |

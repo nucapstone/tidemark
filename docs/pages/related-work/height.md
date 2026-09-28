@@ -6,7 +6,7 @@ At Rodrigues in the Indian Ocean, two calibration cables switched during a site 
 
 ## The Error Itself
 
-Every height a gauge yields rests on [one surveyed number](../background/network.md), the elevation of its sensor above a **datum** (*the reference level that heights are measured from*). An error in that number is the same at every reading, so a gauge installed wrong is wrong constantly, and nothing in its own record reveals it. Against a satellite, it appears as a fixed offset at that gauge[^lichtman2025]. The studies read such an offset as a change in a number a survey has already fixed, whereas *Tidemark* sets out to estimate the number itself, which [The Four Error Sources](errors.md#taking-the-sources-together) records as the question the published work leaves open.
+Every height a gauge yields rests on [one surveyed number](../background/network.md), the elevation of its sensor above a **datum** (*the reference level that heights are measured from*). An error in that number is the same at every reading, so a gauge installed wrong is wrong constantly, and nothing in its own record reveals it. Against a satellite, it appears as a fixed offset at that gauge[^lichtman2025]. The studies read such an offset as a change in a number a survey has already fixed, whereas the number itself is what *Tidemark* estimates.
 
 Other constant errors look the same, as 12 NOAA gauges along the US East Coast show. Once moved onto SWOT's reference with [VDatum](https://vdatum.noaa.gov/) and its companion tools, each kept a mean difference of its own (*gauge minus SWOT*), from −0.371 m at Mayport to +0.252 m at Lake Worth Pier, which the authors put down to land in the radar's view, to the datum conversion, and to pixels as far as 50 km from the gauge[^fan2026].
 
@@ -28,12 +28,12 @@ The studies either send someone back to the site or keep the offset inside the a
 
 However the offset is handled, it limits the error budget. At Bass Strait, the standard error of each altimeter's mean bias came to 2 to 4 mm, whereas the realistic total was 16 to 20 mm, dominated by errors in the reference's own datum, which do not average away[^watson2011].
 
+[^ray2023]: Ray et al. 2023. "Offsets in Tide-Gauge Reference Levels Detected by Satellite Altimetry: Ten Case Studies." *Journal of Geodesy* 97(12): 110. <https://doi.org/10.1007/s00190-023-01800-7>
+
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
+
+[^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>
 
 [^watson2011]: Watson et al. 2011. "Absolute Calibration in Bass Strait, Australia: TOPEX, Jason-1 and OSTM/Jason-2." *Marine Geodesy* 34(3–4): 242–260. <https://doi.org/10.1080/01490419.2011.584834>
 
-[^ray2023]: Ray et al. 2023. "Offsets in Tide-Gauge Reference Levels Detected by Satellite Altimetry: Ten Case Studies." *Journal of Geodesy* 97(12): 110. <https://doi.org/10.1007/s00190-023-01800-7>
-
 [^piecuch2017]: Piecuch et al. 2017. "Comparison of Full and Empirical Bayes Approaches for Inferring Sea-Level Changes From Tide-Gauge Data." *Journal of Geophysical Research: Oceans* 122(3): 2243–2258. <https://doi.org/10.1002/2016JC012506>
-
-[^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>

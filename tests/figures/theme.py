@@ -15,10 +15,10 @@ from matplotlib.font_manager  import FontProperties, findfont, fontManager, ttfF
 from matplotlib.ft2font       import FT2Font
 from matplotlib.layout_engine import ConstrainedLayoutEngine
 from pathlib import Path
-from pytest  import MonkeyPatch, mark
+from pytest  import MonkeyPatch, mark, param
 
 from tidemark.figures.theme    import Chrome, Faces, Theme
-from tidemark.identity.schemas import Palette
+from tidemark.identity.schemas import Color, Palette
 
 
 @mark.parametrize(
@@ -31,7 +31,7 @@ def test_a_chart_stands_on_two_rails(axes: Axes, side: str, shown: bool):
     point wide in the muted gray, and drops the top and the right.
     """
     spine = axes.spines[side]
-    muted = to_rgba(Palette.shipped().neutrals["muted"])
+    muted = to_rgba(Palette.shipped().colors["muted"])
 
     assert spine.get_visible() is shown
     assert (spine.get_linewidth(), spine.get_edgecolor()) == (1, muted)
@@ -45,7 +45,7 @@ def test_a_chart_carries_a_dotted_grid_in_the_grid_gray(axes: Axes):
 
     assert (grid.get_visible(), grid.get_linestyle(), grid.get_color()) == (
         True, ":",
-        Palette.shipped().neutrals["grid"]
+        Palette.shipped().colors["grid"]
     )
 
 
@@ -73,7 +73,7 @@ def test_a_figure_is_one_plate_wide_on_the_dark_ground(axes: Axes):
     figure = axes.get_figure()
 
     assert list(figure.get_size_inches() * 72) == [960, 540]
-    assert figure.get_facecolor() == to_rgba(Palette.shipped().neutrals["dark"])
+    assert figure.get_facecolor() == to_rgba(Palette.shipped().colors["dark"])
     assert isinstance(figure.get_layout_engine(), ConstrainedLayoutEngine)
 
 
@@ -106,7 +106,7 @@ def test_each_axis_carries_the_ladder_of_ticks(axes: Axes, axis: str):
     """
     Asserts each axis carries a long tick at every labeled value and short
     ones between, each pointing in toward the chart, the ticks in Cashmere
-    and the values they label in the muted gray.
+    and the values they label in the dark scheme's quiet text.
     """
     palette = Palette.shipped()
     ruled   = getattr(axes, axis)
@@ -123,8 +123,8 @@ def test_each_axis_carries_the_ladder_of_ticks(axes: Axes, axis: str):
         minor.tick1line.get_markeredgewidth()
     ) == (1, 0.75)
     assert (major.tick1line.get_color(), major.label1.get_color()) == (
-        palette.hues["cashmere"],
-        palette.neutrals["muted"]
+        palette.colors["cashmere"],
+        palette.shades["dark"]["quiet"]
     )
 
 
@@ -152,20 +152,6 @@ def test_a_shipped_face_wins_over_a_copy_the_machine_has_installed(
         manager.findfont(FontProperties(family="Literata"), fallback_to_default=False)
     )
     assert found == shipped
-
-
-def test_chrome_names_each_width_for_the_mark_paint_declares_it_on():
-    """
-    Asserts `marks` names each width as `paint.ts` names the mark it sets,
-    the long tick among them under its hyphenated name.
-    """
-    assert Chrome().marks == {
-        "rail"     : 1,
-        "ring"     : 1.5,
-        "tick"     : 0.75,
-        "tick-top" : 1,
-        "trace"    : 2.5
-    }
 
 
 def test_every_color_the_theme_sets_is_one_the_palette_carries():
@@ -204,6 +190,23 @@ def test_no_default_the_theme_leaves_draws_in_black():
     ] == []
 
 
+def test_the_faces_run_from_the_titles_down_to_the_numerals():
+    """
+    Asserts the faces run in `order` from the title face down to the
+    numerals, naming every kind of face once, and the dump carries that
+    order beside the page Fontsource keeps for each face.
+    """
+    faces  = Faces()
+    dumped = faces.model_dump(mode="json")
+
+    assert [face.family for face in faces.ordered] == [
+        "Young Serif", "Literata", "JetBrains Mono"
+    ]
+    assert sorted(faces.order) == sorted(Faces.model_fields)
+    assert dumped["order"] == faces.order
+    assert dumped["text"]["listing"] == "https://fontsource.org/fonts/literata"
+
+
 def test_the_theme_reads_each_color_from_the_palette_it_is_given():
     """
     Asserts a palette whose dark ground differs moves the chart's ground
@@ -211,7 +214,9 @@ def test_the_theme_reads_each_color_from_the_palette_it_is_given():
     """
     shipped = Palette.shipped()
     palette = shipped.model_copy(
-        update = {"neutrals": shipped.neutrals | {"dark": "#000000"}}
+        update = {
+            "neutrals": shipped.neutrals | {"dark": Color(hex="#000000", purpose="")}
+        }
     )
 
     assert Theme(palette=palette).params["axes.facecolor"] == "#000000"
@@ -223,9 +228,24 @@ def test_the_theme_reads_its_widths_and_faces_from_the_records_it_is_given():
     its lines and sets its words in them, so the theme follows its records
     rather than a copy.
     """
-    params = Theme(chrome=Chrome(trace=3), faces=Faces(text="Young Serif")).params
+    params = Theme(chrome=Chrome(trace=3), faces=Faces(text=Faces().title)).params
 
     assert (params["lines.linewidth"], params["font.family"]) == (3, ["Young Serif"])
+
+
+@mark.parametrize(
+    "kind, css",
+    [
+        param("text", "Literata Variable", id="variable"),
+        param("title", "Young Serif", id="static")
+    ]
+)
+def test_each_face_takes_the_family_its_package_serves(css: str, kind: str):
+    """
+    Asserts a face its package serves as a variable font takes the family
+    Fontsource names with `Variable` after it, and a static face its own.
+    """
+    assert getattr(Faces(), kind).css == css
 
 
 def test_the_theme_registers_each_face_the_package_ships():

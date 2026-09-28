@@ -1,45 +1,89 @@
 """
-Checks each `Bash` tool command against the git and file rules the project
-keeps, denying a shallow fetch or a pathspec checkout inside the workspace,
-a push to main or a forced push, a stash another session can reach, and
-a notebook write, and otherwise returning the commit advisory and the
-advisories the files it writes call for.
+Checks each `Bash` tool command against the git and file rules the
+project keeps. It denies a shallow fetch or a pathspec checkout inside the
+workspace, a push to main or a forced push, a stash another session can
+reach, a notebook write, any command that removes a file, and an issue filed
+or edited around `/file`. Otherwise it returns the commit advisory, the
+merge advisory when a command merges `main` into the branch, the PR body
+advisory ahead of a draft lint, a `gh pr create`, or a `gh pr edit`, and the
+advisory the path rules attach to each file the command writes.
 """
 
-from pathlib import Path
+from collections.abc import Iterator
+from itertools       import takewhile
+from pathlib         import Path
+from shlex           import join
 
+from hooks.gh       import Gh
 from hooks.git      import Git
+from hooks.options  import program
 from hooks.paths    import Checkout
 from hooks.protocol import Request, Verdict
 from hooks.shell    import Script
 
 
-def denial(calls: list[tuple[Git, Path]], shared: Path) -> str | None:
+def executed(args: tuple[str, ...]) -> Iterator[tuple[str, ...]]:
     """
-    Returns the `[deny]` key for the first `git` call the project forbids,
-    given each call beside the directory it runs in, or `None`.
+    Yields each command a `find` runs through `-exec`, `-execdir`, `-ok`,
+    or `-okdir`, parsed again as a shell script, which reads past a wrapper
+    such as `sudo` and into a script handed to `sh -c`.
+    """
+    for index, flag in enumerate(args):
+        if flag in {"-exec", "-execdir", "-ok", "-okdir"}:
+            words = takewhile(
+                lambda word: word not in {"+", ";"},
+                args[index + 1 :]
+            )
+            yield from Script.parsed(join(words)).commands
 
-    A call counts as live when it runs inside the tree `shared` names, since
-    the bare clone and the sibling worktrees are the shared state these
-    denials guard.
+
+def merges(calls: list[tuple[Git, Path]]) -> bool:
+    """
+    Tells whether any call merges `main` into the branch, given each call
+    beside the directory it runs in. Such a call is a `merge`, a `pull`,
+    or a `rebase` naming `main` or `origin/main`, other than a `merge` or a
+    `pull` run with `--ff-only`, or a `commit` or a `merge --continue` in a
+    checkout where a merge is in progress.
     """
     for call, directory in calls:
-        live = directory.is_relative_to(shared)
-        match call.subcommand:
-            case "fetch" | "pull" if live and call.shallow : return "shallow"
-            case "checkout" if live and call.pathspec      : return "pathspec"
-            case "push" if call.forced             : return "push"
-            case "stash" if live and call.untagged : return "stash"
-    return None
+        match call.subcommand, call.args:
+            case "merge" | "pull" | "rebase", rest if (
+                {"main", "origin/main"} & set(rest) and "--ff-only" not in rest
+            ):
+                return True
+            case ("commit", _) | ("merge", ("--continue",)) if (
+                Checkout.holding(directory).merging
+            ):
+                return True
+    return False
+
+
+def removes(args: tuple[str, ...]) -> bool:
+    """
+    Tells whether a command removes a file, meaning any of the following:
+
+    - An `rm`, an `rmdir`, or an `unlink`
+    - A `find` carrying `-delete`, or running a command that removes a
+      file through `-exec`, `-execdir`, `-ok`, or `-okdir`
+    - A `git clean` that is not a dry run
+    """
+    name = program(args[0])
+
+    match name, Git.from_argv(args):
+        case _, _ if name in {"rm", "rmdir", "unlink"}: return True
+        case "find", _: return "-delete" in args or any(map(removes, executed(args)))
+        case _, Git(subcommand="clean") as call: return call.cleans
+
+    return False
 
 
 def run(request: Request) -> Verdict:
     """
-    Returns the verdict for the command in a `Bash` payload, reading each
-    `git` call's directory from its `-C` options and any `cd` before it,
-    where a bare `cd` moves to the home directory, `cd -` and `popd` move
-    back to the directory before it, and a subshell keeps its own scope that
-    closes at its end, the way a shell reads each.
+    Decides the verdict for the command in a `Bash` payload, reading each
+    `git` call's directory from its `-C` options and any `cd` before it, the
+    way a shell reads each. A bare `cd` moves to the home directory, `cd -`
+    and `popd` move back to the directory before it, and a subshell keeps
+    its own scope that closes at its end.
 
     The payload's own directory is resolved before anything compares against
     it, since a session under a symlinked path would otherwise report a
@@ -50,6 +94,7 @@ def run(request: Request) -> Verdict:
     script   = Script.parsed(request.arguments.command)
     here     = request.cwd.resolve()
     calls    = []
+    issues   = []
     previous = here
     scopes   = []
 
@@ -67,11 +112,24 @@ def run(request: Request) -> Verdict:
             case ("popd", *_), _: here, previous = previous, here
             case _, Git(directory=directory) as call:
                 calls.append((call, resolve(here, directory) if directory else here))
+            case _, None if issue := Gh.from_argv(args, here): issues.append(issue)
 
     commits = any(call.subcommand == "commit" for call, _ in calls)
+    drafts  = any(
+        args[:3] in {("gh", "pr", "create"), ("gh", "pr", "edit")}
+        or (args[:1] == ("mise",) and "drafts:lint" in args)
+        for args in script.commands
+    )
 
     return Verdict.merged(
-        Verdict(deny=denial(calls, checkout.shared)),
+        *(
+            Verdict(deny=call.denial(directory.is_relative_to(checkout.shared)))
+            for call, directory in calls
+        ),
+        Verdict(deny="remove") if any(map(removes, script.commands)) else Verdict(),
+        *(Verdict(deny=issue.denial()) for issue in issues),
         Verdict(advice=("commit",)) if commits else Verdict(),
+        Verdict(advice=("merge",)) if merges(calls) else Verdict(),
+        Verdict(advice=("pr",)) if drafts else Verdict(),
         *(checkout.rule(resolve(here, path)) for path in script.writes)
     )

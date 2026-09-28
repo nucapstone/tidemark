@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import * as contours         from '../../lib/shared/contours.ts'
-import { DEPTHS }            from '../../lib/shared/schemas.ts'
+import { DEPTHS }            from '../../lib/shared/front-schemas.ts'
 import { type Point, range } from '../../lib/shared/svg.ts'
 import { spread }            from '../common/measure.ts'
 

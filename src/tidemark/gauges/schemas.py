@@ -7,13 +7,9 @@ gauge. Each record carries the request that returns it and reads the values
 the catalog stores out of its own fields through a property. `tidemark
 catalog` and the `data:catalog` task make those requests when they rebuild
 `stations.parquet`.
-
-`QartodFlag` names the codes the QARTOD tests write beside the water level
-of each low-cost gauge that runs them.
 """
 
 from datetime           import date
-from enum               import IntEnum
 from erddapy            import ERDDAP
 from functools          import cache
 from importlib.metadata import metadata
@@ -25,7 +21,7 @@ from requests           import Response, Session
 from requests.adapters  import HTTPAdapter, Retry
 from typing             import Annotated, ClassVar, Self
 
-from tidemark.gauges.frames import COOPS, NERACOOS
+from tidemark.gauges.frames import COOPS, KEY, NERACOOS, SeriesSchema
 
 # The CO-OPS metadata API writes an absent removal date as an empty string.
 Retired = Annotated[date | None, BeforeValidator(lambda given: given or None)]
@@ -206,25 +202,6 @@ class Positioned(BaseModel, extra="ignore", use_attribute_docstrings=True):
         return max(
             abs(mine - given) for mine, given in zip(self.position, other.position)
         )
-
-
-class QartodFlag(IntEnum):
-    """
-    The flag each of the QARTOD quality tests sets beside a gauge's water
-    level, one member per code, named and numbered as the `flag_meanings`
-    and `flag_values` attributes the NERACOOS ERDDAP publishes on the QARTOD
-    columns of the low-cost gauges.
-
-    Those columns carry the results of the gross range, rate of change,
-    spike, and flat line tests beside the aggregate flag the server names
-    `qartod_qc_rollup`, and all five carry the same codes.
-    """
-
-    FAIL    = 4
-    GOOD    = 1
-    MISSING = 9
-    SUSPECT = 3
-    UNKNOWN = 2
 
 
 class CoopsRecord(Fetched):
@@ -747,6 +724,22 @@ class ErddapVariables(ErddapRecord):
             Whether the datum the dataset names is NAVD 88.
         """
         return self.datum == "NAVD88"
+
+    @property
+    def series(self) -> list[str]:
+        """
+        Names the columns of a gauge's series that this dataset publishes,
+        meaning the time, the water surface elevation, and each QARTOD flag
+        column it carries.
+
+        Returns:
+            Those names in sorted order, leaving out `station`, which the
+            series takes from the station catalog rather than from the
+            server.
+        """
+        return sorted(
+            SeriesSchema.to_schema().columns.keys() & self.attributes.keys() - {KEY}
+        )
 
     @classmethod
     def from_dataset(cls, identifier: str) -> Self:

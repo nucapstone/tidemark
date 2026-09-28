@@ -7,7 +7,7 @@ so no test runs `gh`.
 
 from collections.abc   import Callable
 from json              import dumps
-from pytest            import CaptureFixture, Config, fixture, mark
+from pytest            import CaptureFixture, Config, fixture, mark, raises
 from pytest_subprocess import FakeProcess
 from runpy             import run_path
 from types             import ModuleType
@@ -137,9 +137,11 @@ def test_replaced_returns_all_but_the_newest_entry_of_each_generation(
     generation replaces, and never returns the newest entry of a generation
     or an entry whose key holds no hash to remove.
     """
-    entries = [entry(key, created=created) for key, created in records]
+    entries = [prune.Entry(**entry(key, created=created)) for key, created in records]
 
-    assert [replaced["key"] for replaced in prune.replaced(entries)] == replaced_keys
+    assert [
+        replaced.key for replaced in prune.Caches(entries).replaced
+    ] == replaced_keys
 
 
 @mark.parametrize(
@@ -173,9 +175,49 @@ def test_delete_reports_whether_github_accepted_it(
         stderr     = "HTTP 404: no such cache"
     )
 
-    assert prune.delete(entry("uv-Linux-aaa", cache_id=7, size_bytes=11)) is accepted
+    assert prune.Entry(**entry("uv-Linux-aaa", cache_id=7, size_bytes=11)).delete() is accepted
     assert reported in capsys.readouterr().out
     assert list(fp.calls) == [["gh", "cache", "delete", "7"]]
+
+
+def test_a_failed_listing_stops_the_run_before_any_delete(
+    fp    : FakeProcess,
+    prune : ModuleType
+):
+    """
+    Asserts that a failed `gh cache list` exits the run before any delete,
+    carrying the error `gh` reported as a GitHub Actions annotation.
+    """
+    fp.register(["gh", "cache", "list", fp.any()], returncode=1, stderr="HTTP 403")
+
+    with raises(SystemExit, match="^::error::gh cache list failed, HTTP 403$"):
+        prune.Caches.listed().prune()
+
+    assert len(fp.calls) == 1
+
+
+def test_a_refused_delete_is_neither_counted_nor_freed(
+    capsys : CaptureFixture[str],
+    fp     : FakeProcess,
+    prune  : ModuleType
+):
+    """
+    Asserts that the closing line counts only the deletes GitHub accepted,
+    so a refused one frees no bytes.
+    """
+    fp.register(["gh", "cache", "delete", "1"], returncode=1, stderr="HTTP 404")
+    prune.Caches(
+        [
+            prune.Entry(**entry("uv-Linux-aaa", size_bytes=5)),
+            prune.Entry(
+                **entry("uv-Linux-bbb", cache_id=2, created="2026-09-02T00:00:00.000Z")
+            )
+        ]
+    ).prune()
+
+    assert capsys.readouterr().out.endswith(
+        "0 of 1 replaced entries deleted, 0 bytes freed\n"
+    )
 
 
 def test_replaced_keeps_entries_saved_by_different_refs_apart(prune: ModuleType):
@@ -194,7 +236,7 @@ def test_replaced_keeps_entries_saved_by_different_refs_apart(prune: ModuleType)
         )
     ]
 
-    assert prune.replaced(entries) == []
+    assert prune.Caches([prune.Entry(**each) for each in entries]).replaced == []
 
 
 def test_running_the_task_lists_every_field_and_deletes_only_replaced_entries(

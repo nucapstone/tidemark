@@ -23,6 +23,7 @@ TOOLS = mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])
     ("relative", "advice"),
     [
         param(".claude/CLAUDE.md", ("instructions",), id="claude-md"),
+        param(".claude/agents/graybeard.md", ("instructions",), id="agent-definition"),
         param(".claude/docs/ci.md", ("instructions",), id="agents-reference"),
         param(".claude/skills/build/SKILL.md", ("instructions",), id="skill-file"),
         param(

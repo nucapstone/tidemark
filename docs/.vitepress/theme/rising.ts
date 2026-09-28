@@ -1,9 +1,9 @@
-import { usePreferredReducedMotion, useRafFn, useResizeObserver, useTimeoutFn } from '@vueuse/core'
-import { type ComputedRef, type Ref, computed, onMounted, shallowRef }           from 'vue'
+import { usePreferredReducedMotion, useResizeObserver, useTimeoutFn }  from '@vueuse/core'
+import { type ComputedRef, type Ref, computed, onMounted, shallowRef } from 'vue'
 
+import { ticking }   from '../lib/shared/frames.ts'
 import { RISE }      from '../lib/shared/front-schemas.ts'
 import * as recorder from '../lib/shared/recorder.ts'
-import { TIMING }    from '../lib/shared/strip-schemas.ts'
 import { fmt }       from '../lib/shared/svg.ts'
 import { useDriven } from './motion.ts'
 
@@ -96,17 +96,16 @@ export function useRising(
     draw()
   }
   const measure = (): void => { laid.value = laidOut(staff.value!) }
-  const frame   = useRafFn(({ delta }) => {
-    const seconds = Math.min(TIMING.stall, delta / 1000)
-    clock        += seconds
-    level         = recorder.risen(level, laid.value!.tops[at.value]!, seconds)
+  const clocked = ticking(seconds => {
+    clock += seconds
+    level  = recorder.risen(level, laid.value!.tops[at.value]!, seconds)
     draw()
-  }, { immediate: false })
+  })
 
-  useDriven(() => ({ start: frame.resume, stop: frame.pause }), staff)
+  useDriven(() => clocked, staff)
   useResizeObserver(staff, () => {
     measure()
-    if (!frame.isActive.value) settle()
+    if (!clocked.active.value) settle()
   })
   onMounted(() => {
     measure()

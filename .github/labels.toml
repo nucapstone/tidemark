@@ -52,3 +52,8 @@ name        = "🐟 classroom"
 color       = "e8876f"
 description = "Wrong output or a broken run, in any domain"
 name        = "🦞 bug"
+
+[[labels]]
+color       = "233112"
+description = "Work that ends in a finding rather than a change to the code"
+name        = "✨ discovery"

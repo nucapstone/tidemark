@@ -1,14 +1,22 @@
 """
-Describes the station table the package ships as `stations.parquet`, so
-every read and write of that table is checked against one declaration of its
-columns, the type each one holds, and the values each one accepts. `Catalog`
-holds a frame this schema validated, and `tidemark catalog` writes one.
+Describes the station table the package ships as `stations.parquet` and the
+water level series each gauge publishes, so every read and write of either
+table is checked against one declaration of its columns, the type each one
+holds, and the values each one accepts. `Catalog` holds a station table this
+schema validated, and `tidemark catalog` writes one, whereas `load_series`
+returns a series.
+
+`QartodFlag` names the codes the QARTOD tests write beside the water surface
+elevation of each low-cost gauge that runs them, which every flag column of
+a series accepts.
 """
 
-from pandera.polars        import DataFrameModel, Field, dataframe_check
-from pandera.typing.polars import DataFrame
-from polars                import Expr, LazyFrame, col
-from typing                import Any
+from enum import IntEnum
+from pandera.engines.polars_engine import DateTime
+from pandera.polars                import DataFrameModel, Field, dataframe_check
+from pandera.typing.polars         import DataFrame
+from polars import Expr, LazyFrame, col
+from typing import Any
 
 # `LATITUDE` and `LONGITUDE` hold Maine's extent in decimal degrees, which
 # brackets every gauge this catalog covers and which a swapped pair falls outside.
@@ -21,12 +29,109 @@ NERACOOS  = "neracoos"
 SUPPLIED  = {"source": "The previous table", "supplied": True}
 
 
+class QartodFlag(IntEnum):
+    """
+    The flag each of the QARTOD quality tests sets beside a gauge's
+    water surface elevation, one member per code, named and numbered as
+    the `flag_meanings` and `flag_values` attributes the NERACOOS ERDDAP
+    publishes on the QARTOD columns of the low-cost gauges.
+
+    Those columns carry the results of the gross range, rate of change,
+    spike, and flat line tests beside the aggregate flag the server names
+    `qartod_qc_rollup`, and all five carry the same codes.
+    """
+
+    FAIL    = 4
+    GOOD    = 1
+    MISSING = 9
+    SUSPECT = 3
+    UNKNOWN = 2
+
+
+def flagged(test: str) -> Any:
+    """
+    Declares a column holding the code one QARTOD test set on each reading,
+    which stays empty for a gauge whose dataset publishes no such column.
+
+    Args:
+        test: What the test checks, in the words its description opens on.
+    """
+    return optional(
+        description = f"The QARTOD flag the {test} test set on the reading",
+        isin        = list(QartodFlag)
+    )
+
+
 def optional(**given: Any) -> Any:
     """
-    Returns a column that stays empty until something fills it, coerced to
+    Declares a column that stays empty until something fills it, coerced to
     its own type, with `given` naming the rest of what the column declares.
     """
     return Field(coerce=True, default=None, nullable=True, **given)
+
+
+class SeriesSchema(DataFrameModel):
+    """
+    One gauge's water level series, one row per reading, with the water
+    surface elevation and each QARTOD flag named as the NERACOOS ERDDAP
+    names them on the gauge's own dataset.
+
+    A flag column stays empty for a gauge whose dataset publishes no such
+    column, which is every USGS gauge and the Hohonu gauge at Scarborough,
+    so every series carries the same columns whatever its source. The
+    elevation stays empty where the server wrote its fill value in place
+    of a reading, and each flag stays as the code the test set, so a later
+    stage decides which readings to keep.
+    """
+
+    navd88_meters: float = Field(
+        description =
+            "The water surface elevation the network publishes, in meters above "
+            "NAVD 88",
+        nullable = True
+    )
+    navd88_meters_qartod_flat_line_test      : int = flagged("flat line")
+    navd88_meters_qartod_gross_range_test    : int = flagged("gross range")
+    navd88_meters_qartod_rate_of_change_test : int = flagged("rate of change")
+    navd88_meters_qartod_spike_test          : int = flagged("spike")
+    qartod_qc_rollup: int = optional(
+        description = (
+            "The aggregate QARTOD flag, which summarizes the four tests' flags on "
+            "the reading"
+        ),
+        isin = list(QartodFlag)
+    )
+    station: str = Field(
+        description = "The key the station catalog files the gauge under"
+    )
+    time: DateTime = Field(
+        coerce       = True,
+        description  = "The instant the reading was taken, in UTC",
+        dtype_kwargs = {"time_unit": "us", "time_zone": "UTC"}
+    )
+
+    class Config:
+        """
+        Sets the options the schema applies to the series as a whole,
+        filling a flag column the gauge's dataset never published so every
+        series carries the same columns, and refusing a column the schema
+        never declared.
+        """
+
+        add_missing_columns = True
+        strict              = True
+
+    @classmethod
+    def columns(cls) -> list[str]:
+        """
+        Orders the columns a series carries, the `station` key and the
+        instant leading the elevation and the flags read at that instant.
+
+        Returns:
+            Those columns, the elevation and the flags in the order the schema
+            declares them.
+        """
+        return list(dict.fromkeys([KEY, "time", *cls.to_schema().columns]))
 
 
 class StationSchema(DataFrameModel):
@@ -110,8 +215,8 @@ class StationSchema(DataFrameModel):
     )
     sensor_navd88_m: float = optional(
         description = (
-            "The surveyed elevation of the sensor in meters above NAVD 88, which "
-            "stays empty until a survey establishes it"
+            "The surveyed elevation of the sensor in meters above NAVD 88, empty "
+            "where the table carries no survey"
         ),
         metadata = SUPPLIED
     )
@@ -125,40 +230,40 @@ class StationSchema(DataFrameModel):
         metadata = LISTED
     )
     station: str = Field(
-        description = "The key every later stage reads a gauge by",
+        description = "The key every stage reads a gauge by",
         metadata    = LISTED,
         unique      = True
     )
     survey_date: str = optional(
         description =
-            "The date the survey ran, which stays empty until one has run",
+            "The date the survey ran, empty where the table carries no survey",
         metadata = SUPPLIED
     )
     survey_frame: str = optional(
         description = (
-            "The reference frame the survey worked in, which stays empty until a "
-            "survey has run"
+            "The reference frame the survey worked in, empty where the table "
+            "carries no survey"
         ),
         metadata = SUPPLIED
     )
     survey_geoid: str = optional(
         description = (
-            "The geoid model the survey read its height above sea level from, which "
-            "stays empty until a survey has run"
+            "The geoid model the survey read its height above sea level from, empty "
+            "where the table carries no survey"
         ),
         metadata = SUPPLIED
     )
     survey_method: str = optional(
         description = (
-            "How the survey established the elevation, which stays empty until one "
-            "has run"
+            "How the survey established the elevation, empty where the table "
+            "carries no survey"
         ),
         metadata = SUPPLIED
     )
     survey_uncertainty_m: float = optional(
         description = (
-            "The vertical uncertainty the survey reports in meters, which stays empty "
-            "until a survey has run"
+            "The vertical uncertainty the survey reports in meters, empty where the "
+            "table carries no survey"
         ),
         metadata = SUPPLIED
     )
@@ -203,11 +308,11 @@ class StationSchema(DataFrameModel):
     @classmethod
     def columns(cls) -> list[str]:
         """
-        Returns the columns `stations.parquet` writes, the `station` key
+        Lists the columns `stations.parquet` holds, the `station` key
         leading the columns it keys and the rest in the order the schema
         declares them.
         """
-        return [KEY, *(name for name in cls.to_schema().columns if name != KEY)]
+        return list(dict.fromkeys([KEY, *cls.to_schema().columns]))
 
     @classmethod
     def supplied(cls) -> list[str]:
@@ -233,4 +338,5 @@ class StationSchema(DataFrameModel):
         return col("sensor_navd88_m").is_not_null()
 
 
+SeriesFrame  = DataFrame[SeriesSchema]
 StationFrame = DataFrame[StationSchema]

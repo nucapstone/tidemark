@@ -9,10 +9,9 @@ The recipes below are the executable procedure for the bare-clone-and-worktrees 
 | `.bare/` | The bare clone, the source of truth, so no worktree is permanent |
 | `worktrees/main/` | A worktree on `main`, materialized only when wanted, via `git -C .bare worktree add ../worktrees/main main` |
 | `worktrees/<issue>-<slug>/` | One worktree per issue branch `<issue>/<slug>`, dash-separated where the branch is slash-separated |
-| `worktrees/release-<version>/` | The worktree for the branch `release/<version>`, the dots preserved |
-| `.claude/` | The `hooks`, `settings.json`, and `skills` of one worktree, linked here by `mise run workspace:link` so a session started at this level reads them |
+| `.claude/` | Links into one worktree's `.claude/`, which `mise run workspace:link` writes here so a session started at this level reads what a session in that worktree reads |
 
-The parent `tidemark/` directory is not itself a git repository. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute, so the clone and every build directory stay out of iCloud sync and a new worktree inherits the exclusion from its parent with no per-worktree step, whereas the parent-level `docs/` syncs because nothing in it is on GitHub. `.claude/` is tracked in the repository, so every worktree checks out its own copy and a session launched there reads the settings, hooks, and skills from that checkout. A session launched at the parent reads them through the `.claude/` that `mise run workspace:link` links into it from one worktree, and `.claude/hooks/hook.sh` then resolves each payload against the checkout its `cwd` sits in.
+The parent `tidemark/` directory is not itself a git repository. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute, so the clone and every build directory stay out of iCloud sync and a new worktree inherits the exclusion from its parent with no per-worktree step, whereas the parent-level `docs/` syncs because nothing in it is on GitHub. `.claude/` is tracked in the repository, so every worktree checks out its own copy and a session launched there reads the paths `CLAUDE.md` → The Paths Claude Code Reads names from that checkout. A session launched at the parent reads those paths through the `.claude/` that `mise run workspace:link` links into it from one worktree, and `.claude/hooks/hook.sh` then resolves each payload against the checkout its `cwd` sits in.
 
 ## Setting Up the Bare Clone
 
@@ -39,16 +38,17 @@ GitHub holds every published artifact, so no local copy of one is kept, because 
 
 | **Artifact** | **Lives** | **Read Back With** | **Local Copy** |
 |---|---|---|---|
-| An unfiled spec | `docs/unfiled/<milestone>/<slug>.md`, the folder named for the milestone the spec is planned for and the file by a kebab-case subject slug rather than a number | The file itself | Deleted once `gh issue create` returns the number, the filed body becoming the only copy |
+| An unfiled spec | `docs/unfiled/<milestone>/<slug>.md`, the folder named for the milestone the spec is planned for and the file by a kebab-case subject slug rather than a number | The file itself | Moved out of `docs/unfiled/` by `/file` once the filed issue reads back against it, the filed body becoming the only copy |
 | A filed issue's body, labels, milestone | GitHub | `.claude/docs/gh-retrieval.md` | None |
-| A PR body | A scratch file under `/tmp` while drafting, then GitHub | `.claude/docs/gh-retrieval.md` | Deleted the moment `gh` returns |
+| A PR body | A scratch file under `/tmp` while drafting, then GitHub | `.claude/docs/gh-retrieval.md` | Renamed to end in `.junk` once `gh` returns, for the sweep to remove, per Clearing Scratch below |
 | Release notes | Drafted in the conversation, then the GitHub Release body above the generated list | `.claude/docs/gh-retrieval.md` | None |
 | A milestone description, a comment | GitHub | `.claude/docs/gh-retrieval.md` | None |
 
 The rules governing every draft that passes through disk:
 
 - A spec is written against `.claude/docs/spec-writing.md`, above all its cap on lead length
-- Every release-shipping PR sweeps `docs/unfiled/` before merge, filing the folder whose milestone opens next, moving any spec that slipped into the following folder, and discarding what no longer applies, so the cycle never closes with stale planning artifacts
+- A spec is filed, and a filed issue's body replaced, only through `/file` at `.claude/skills/file/`, which runs `drafts:lint` over the draft and reads it against `.claude/docs/spec-writing.md`, raises the approval modal, wires each `depends` entry as a blocking edge, and reads the issue back, while the Bash hook denies a `gh issue create` or `gh issue edit` whose body goes around it
+- Every version bump's PR sweeps `docs/unfiled/` before merge, filing the folder named for the milestone its release belongs to through `/file` one spec at a time, each spec's blockers before it, moving any spec that slipped into the following folder, and discarding what no longer applies, so each week starts without stale planning artifacts
 - A PR body is drafted in the conversation against `.claude/docs/pr-template.md`, linted through `mise run drafts:lint`, and reviewed by the user there before any of it reaches GitHub
 - A PR body publishes through a scratch file and `gh pr create --body-file` rather than an inline HEREDOC, because every body opens its sections with `###` anchors and the hard rule in `CLAUDE.md` forbids a `#`-prefixed line after a newline inside any tool parameter. The scratch file lives outside the worktree, so no stray draft can be committed
 - A body amended after follow-up commits takes the same path, drafted and presented in the conversation, linted, and only then pushed with `gh pr edit --body-file`, because the conversation is the only review surface a published body has
@@ -85,20 +85,9 @@ Before the recipe runs, confirm on GitHub that the issue carries an assignee and
    mise x -- uv sync
    ```
 
-### Release-Shipping Worktree
-
-The same steps run with `release/<version>` as the branch and `release-<version>` as the directory, against the filed finalize issue, because `gh issue develop --name <anything>` links the branch whatever the slug's shape:
-
-```bash
-cd ~/Documents/Projects/tidemark/.bare && gh issue develop <N> --name release/0.2.0 --base main --repo nucapstone/tidemark
-gh issue develop --list <N> --repo nucapstone/tidemark
-git -C ~/Documents/Projects/tidemark/.bare fetch origin
-git -C ~/Documents/Projects/tidemark/.bare worktree add -b release/0.2.0 ../worktrees/release-0.2.0 origin/release/0.2.0
-```
-
 ## Removing a Worktree
 
-Removal runs through `/cleanup <issue>` at `.claude/skills/cleanup/`, which resolves the worktree and branch from an issue number or release version, verifies the PR merged and the worktree is clean, and only then runs the two commands below. Reach for the skill rather than the raw commands, because the merge-verification and clean-worktree gates are what make the force `branch -D` safe.
+Removal runs through `/cleanup <issue>` at `.claude/skills/cleanup/`, which resolves the worktree and branch from an issue number, verifies the PR merged and the worktree is clean, and only then runs the two commands below. Reach for the skill rather than the raw commands, because the merge-verification and clean-worktree gates are what make the force `branch -D` safe.
 
 ```bash
 git -C ~/Documents/Projects/tidemark/.bare worktree remove ../worktrees/12-gauge-catalog
@@ -109,11 +98,27 @@ Where the worktree removed is the one the level above links into, `mise run work
 
 ## Resolving a Mid-Flight Main Merge
 
-When PRs have merged to `main` since the branch was cut, which happens whenever a teammate's PR lands first:
+When pull requests have merged to `main` since the branch was cut, which happens whenever a teammate's pull request lands first, merge the new `main` into the branch before its own pull request opens or updates. `hooks.bash` returns these steps as the `merge` advisory whenever a `git merge`, `git pull`, or `git rebase` names `main`, other than a merge or a pull run with `--ff-only`, and again on a commit or a `git merge --continue` while the merge is in progress.
 
-1. Bring the new `main` into the worktree before opening or updating the PR
-2. Resolve the conflicts, presenting each resolution for review before pushing
-3. Hunt the duplication the changed `main` created, presuming a helper that just landed on `main` now subsumes work on the branch until the sweep proves otherwise
+1. Run `git fetch origin` and then `git merge --no-ff --no-commit origin/main`, never a rebase, so the branch's own commits keep the hashes already pushed, cited, or read
+2. Keep both flags, since without `--no-commit` a merge with no conflicts commits at once under git's default message, and without `--no-ff` a branch with no commits of its own fast-forwards and leaves no merge commit to hold the consolidation
+3. Resolve each conflict hunk by hunk, keeping what both sides changed. Never resolve through `git checkout --ours` or `--theirs` on a file, which drops the other side's clean hunks in it, or through `-s ours`, which drops every change `main` made
+4. List what landed on `main` since the merge base with `git diff HEAD...MERGE_HEAD`, and sweep the whole tree against it rather than only the conflicted files, since a fact the branch and a pull request that just landed both declare rarely conflicts as text
+5. Keep one declaration of each helper, record, constant, fixture, advisory, or fact that the branch and an incoming pull request, or two incoming pull requests, both declare, and have every other place read it
+6. Regenerate the rendered pages with `mise run docs:render`, since a page may render from a declaration either side changed
+7. Run `mise ci`, and present the resolution to the user before committing it through `/commit`
+8. Land the merge as one commit of its own in the form below. Then read it back with `git show --remerge-diff HEAD`, which shows only what the resolution changed, and sweep that output for a duplicate the resolution left
+
+```text
+chore: take `main` into the branch after <what landed on main> landed
+
+- Take `<sha>`, `<sha>`, and `<sha>` into the branch, conflicting in <count> files
+- Keep `main`'s <piece> beside this branch's <piece>
+- <One consolidation per bullet, opening on an imperative verb>
+- Regenerate <the pages> through `docs:render`
+```
+
+Where the merge carried a consolidation worth naming, the title closes on it after an *"and"* instead, such as ``chore: take `main` into the branch and fetch the gauges and the SWOT passes through one `fetch` group``. The first bullet names every commit taken and how many files conflicted, and each bullet after it names one consolidation, one hunk kept from `main`, or one regeneration. A merge commit with no conflict and no consolidation carries the title alone.
 
 ## Opening the PR
 
@@ -134,7 +139,7 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
 3. Write the reviewed body to a scratch file, composing the section anchors from a variable so no `#`-prefixed line sits in the tool parameter:
 
    ```bash
-   DRAFT=$(mktemp /tmp/tidemark-pr-body.XXXXXX)
+   DRAFT=$(mktemp /tmp/tidemark-<N>-pr-body.XXXXXX)
    python3 - "$DRAFT" <<'PY'
    import sys
    anchor = '#' * 3
@@ -149,7 +154,7 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
    PY
    ```
 
-4. Lint the draft, open the PR against it, and delete the file the moment `gh` returns:
+4. Lint the draft, open the PR against it, and rename the file to end in `.junk` once `gh` returns, per Clearing Scratch below:
 
    ```bash
    mise run drafts:lint "$DRAFT"
@@ -160,7 +165,7 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
      --assignee <login> \
      --body-file "$DRAFT"
 
-   rm -f "$DRAFT"
+   mv "$DRAFT" "$DRAFT.junk"
    ```
 
 5. Append the milestone by number, reading the PR number off the URL `gh pr create` returned, and confirm the result:
@@ -179,37 +184,44 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
 
 ## Scratch Work and Shared-Clone Hazards
 
-Investigation, probes, data samples, and patches live under a fresh `mktemp -d /tmp/tidemark-<issue>-<purpose>.XXXXXX` rather than in a worktree, the repository root, or a job's own temp directory, with the `<issue>-` dropped for work no issue owns, so `/cleanup` finds a branch's scratch by its number. A background job told to keep its temporary files under `$CLAUDE_JOB_DIR/tmp` uses this directory instead, because the suffix `mktemp` adds already keeps parallel jobs apart, and a job's directory is deleted along with the job while another session may still need the files.
+Every experiment, probe, data sample, and patch starts in a fresh `mktemp -d /tmp/tidemark-<issue>-<purpose>.XXXXXX`, never as a throwaway file in a worktree, the repository root, or `tests/`, because a file made there has to be removed again by hand. The `<issue>-` is dropped for work no issue owns, so `/cleanup` finds a branch's scratch by its number. A background job told to keep its temporary files under `$CLAUDE_JOB_DIR/tmp` uses this directory instead, because the suffix `mktemp` adds already keeps parallel jobs apart, and a job's directory is deleted along with the job while another session may still need the files.
 
 | **Need** | **Recipe** |
 |---|---|
 | A probe that imports the package | `mise x -- uv run --locked python <path>` from the worktree, so the package's bytecode lands under `.cache/pycache` rather than beside its source |
 | A scratch checkout | `git clone --shared` or `git archive` into the scratch directory, never `worktree add` |
-| A deliverable for a peer session | A patch or tarball under `/tmp` |
+| A deliverable for a peer session | A patch or tarball under `/tmp`, which the peer reads within the three days Clearing Scratch below gives it |
 | Finding what sits in `/tmp` on macOS | Look under `/private/tmp`, because `/tmp` is a symlink and a `find /tmp -maxdepth 1` sweep reports nothing |
-| Whether a directory is still in use | `find <dir> -mmin -90 -print -quit`, which prints a path when anything under it changed in the last 90 minutes, whereas `find` here is bfs, which rejects a relative `-newermt '-90 minutes'` as an invalid timestamp and exits nonzero, so a sweep that discards errors reads every directory as idle |
+| Whether a directory is still in use | `find <dir> -mmin -90 -print -quit`, which prints a path when anything under it changed in the last 90 minutes. The `find` here is bfs, which rejects a relative `-newermt '-90 minutes'` as an invalid timestamp and exits nonzero, so a sweep that discards errors reads every directory as idle |
 
 Some git operations and the `EnterWorktree` tool alter the shared clone silently, and each has a safe form:
 
 | **Hazard** | **What It Does** | **Safe Form** |
 |---|---|---|
 | `git fetch --depth=1` from any worktree | Writes `.bare/shallow` and turns every worktree shallow, so a plain fast-forward push is rejected as behind its remote and `git rev-parse --is-shallow-repository` prints `true` | *Smoke-test a depth-fetching command from a scratch clone, and repair with `git fetch --unshallow origin`* |
-| The `EnterWorktree` tool | Fails from the parent, which is not a git repository, and from inside a worktree registers a new one under `.claude/worktrees/` on a branch cut from `origin/main`, so the shared clone gains a worktree and a branch that no issue is linked to and no recipe removes | *Create the worktree through the recipe under Creating an Issue Worktree and address it by absolute path* |
+| The `EnterWorktree` tool | Fails from the parent, which is not a git repository. From inside a worktree it registers a new one under `.claude/worktrees/` on a branch cut from `origin/main`, so the shared clone gains a worktree and a branch that no issue is linked to and no recipe removes | *Create the worktree through the recipe under Creating an Issue Worktree and address it by absolute path* |
 | `git checkout <ref> -- <pathspec>`, or the same without the `--` | Stages that ref's tree into the live index without moving `HEAD` and leaves behind the files that ref no longer carries | *`git show <ref>:<path>`, `git ls-tree`, or `git diff <ref> -- <path>`, bracing the variable as `"${ref}:<path>"` because zsh reads a bare `$ref:c` as the `:c` history modifier* |
 | A bare `git stash`, a `git stash pop`, or a `git stash drop` or `git stash branch` that names no entry | Reaches a stash stack every worktree and every session shares | *Park work as a temporary WIP commit* |
-| `rm -rf a/* b/*` in zsh | Aborts the whole command when either glob matches nothing | *Name the paths or use `find`* |
-| `for d in $list` in zsh | Reads a newline-separated list as one word, because zsh never splits an unquoted variable, so a removal loop matches no path and reports nothing | *Feed the list through `while IFS= read -r d`* |
+| A command naming two globs in zsh (*`mv a/* b/* "$S"`*) | Aborts the whole command when either glob matches nothing | *Name the paths or use `find`* |
+| `for d in $list` in zsh | Reads a newline-separated list as one word, because zsh never splits an unquoted variable, so a loop over the list matches no path and reports nothing | *Feed the list through `while IFS= read -r d`* |
 
 ### Clearing Scratch
 
-macOS clears `/tmp` only at a reboot, so scratch left for the system piles up across every session on the machine until the data volume fills and every build on it stops. The session that made a scratch directory therefore clears it, on the schedule below.
+No session removes a file, whether its own scratch, a stray file in a worktree, or a file the change drops, because each removal waits on the user's approval. `hooks.bash` therefore denies `rm`, `rmdir`, `unlink`, a `find` that deletes, and a `git clean` that is not a dry run, and names the routes below in its reason. Once a scratch directory's work is done, meaning its figures are quoted, its findings sent, its patch applied, or its report written, the session that made it renames it with `mv "$S" "$S.junk"`, which is a rename rather than a removal.
 
-| **Scratch** | **Cleared** |
+The sweep in `.claude/hooks/sweep.py` runs whenever a session starts and whenever a turn ends, and removes the project's scratch in a detached process, so neither waits on a large clone:
+
+- Every `/tmp/tidemark-*.junk` entry, at once
+- Every other `/tmp/tidemark-*` entry that holds no file changed in three days, which is the rule macOS 14 and later applies to each file under `/tmp` through `tmp_cleaner`, per `man 8 tmp_cleaner`, and which the sweep applies on Linux and under WSL 2 as well
+
+The sweep keeps an entry changed in the last 90 minutes, and one a spec under the parent-level `docs/unfiled/` names, whatever its age. `/cleanup <issue>` runs the same sweep for one issue once its pull request merges, removing that issue's scratch whatever its age. The limits the sweep reads sit in the `[scratch]` table of `.claude/hooks/advice.toml`.
+
+| **What** | **Where It Goes** |
 |---|---|
-| A session's own `/tmp/tidemark-<issue>-<purpose>.XXXXXX` | By that session, without asking, once its figures are quoted, its findings sent, or its patch applied |
-| A study clone or a staged corpus | Once the read it serves is reported |
-| A measurement arm | Nothing is left to clear, because an arm runs in the issue's worktree against the dependencies already installed there rather than in a fresh clone, which is a second full install of `node_modules` and `.venv` |
+| A session's own scratch under `/tmp/tidemark-<issue>-*`, whether a directory holding a study clone or a staged corpus, or a PR body draft | Renamed to end in `.junk` once its work is done, and otherwise left for the sweep once three days pass with nothing in it changed |
+| A stray file a session left in a worktree | Moves into a fresh scratch directory with `mv` |
+| A tracked file the change removes | Moves into a fresh scratch directory with `mv` as well, which leaves the deletion unstaged for `/commit`. `git rm` would stage it, and staging waits for the user's approval |
+| A measurement arm | Nothing is left to clear, because an arm runs in the issue's worktree against the dependencies already installed there, whereas a fresh clone would need a second full install of `node_modules` and `.venv` |
 | A worktree's `.venv/`, `.cache/`, `docs/node_modules/`, and `docs/.vitepress/dist/` | With the worktree, through `/cleanup` once its PR merges |
-| Another session's scratch | Only once that session confirms it has finished, or the user says so |
 
-A path that an unfiled spec, an open review, or a pending decision cites as evidence stays until that work closes, whoever made it. Before a job stages a large copy, such as the fresh clone `/deliver` runs or a study clone, check the room left with `df -h /System/Volumes/Data`.
+The macOS cleaner deletes file by file, so a scratch clone nobody touches for three days is left half deleted rather than gone. Anything that has to outlive three untouched days, such as a patch a peer session has not read yet or a file an unfiled spec, an open review, or a pending decision cites as evidence, therefore lives outside `/tmp`, under the `.cache/` of the worktree the work happens in, which `.gitignore` excludes. Before a job stages a large copy, such as the fresh clone `/deliver` runs or a study clone, check the room left with `df -h /System/Volumes/Data`. A session that starts on a data volume with less free space than the floor the `[scratch]` table sets is told so, with the largest scratch entries named beside their sizes and each worktree's build folders named after them, because a volume that fills stops every build on the machine.

@@ -103,15 +103,15 @@ class Payload:
     @cached_property
     def request(self) -> Request:
         """
-        Returns this payload read as the record every hook reads, so a case
-        exercises the same validation `hooks.route` runs.
+        Parses this payload as the record every hook reads, through the same
+        validation `hooks.route` runs.
         """
         return Request.parsed(self.body)
 
     @property
     def route(self) -> str:
         """
-        Returns the hook module `advice.toml` names for this payload's event
+        Finds the hook module `advice.toml` names for this payload's event
         and tool.
         """
         return Advice.declared().routed(self.request)
@@ -119,15 +119,17 @@ class Payload:
     @classmethod
     def bash(cls, command: str, cwd: Path) -> Self:
         """
-        Returns a `Bash` payload running `command` from `cwd`.
+        Builds a `Bash` payload running `command` from `cwd`.
         """
         return cls.tool_call("Bash", {"command": command}, cwd=str(cwd))
 
     def context(self, *keys: str) -> str | None:
         """
-        Returns the context this payload's reply adds for the `[context]`
-        entries `keys` names, or `None` when it adds nothing, recording them
-        as delivered the way `hooks.route` does.
+        Delivers the `[context]` entries `keys` names under this payload,
+        recording them as delivered the way `hooks.route` does.
+
+        Returns:
+            The context the reply adds, or `None` when it adds nothing.
         """
         reply = Verdict(advice=keys).delivered(self.request)
 
@@ -136,7 +138,7 @@ class Payload:
     @classmethod
     def edit(cls, path: Path, tool: str = "Edit") -> Self:
         """
-        Returns an `Edit` payload for `path`, or the `Write` or
+        Builds an `Edit` payload for `path`, or the `Write` or
         `NotebookEdit` one `tool` names, under the input field that tool
         writes its path to.
         """
@@ -147,7 +149,7 @@ class Payload:
     @classmethod
     def from_agent(cls, **fields: str) -> Self:
         """
-        Returns the bare `PreToolUse` payload of one session's main agent,
+        Builds the bare `PreToolUse` payload of one session's main agent,
         beside any other top-level `fields` such as `agent_id`, so a ledger
         case poses a second agent or a second session.
         """
@@ -155,7 +157,7 @@ class Payload:
 
     def reply(self, verdict: Verdict) -> dict | None:
         """
-        Returns the reply Claude Code reads for `verdict` under this
+        Renders the reply Claude Code reads for `verdict` under this
         payload.
         """
         return verdict.reply(self.request)
@@ -163,8 +165,8 @@ class Payload:
     @classmethod
     def session(cls, source: str, *, identifier: str = "") -> Self:
         """
-        Returns a `SessionStart` payload from `source`, carrying a session
-        id when `identifier` names one.
+        Builds a `SessionStart` payload from `source`, carrying a session id
+        when `identifier` names one.
         """
         return cls(
             {
@@ -176,14 +178,14 @@ class Payload:
     @classmethod
     def skill(cls, name: str, *, args: str = "") -> Self:
         """
-        Returns a `Skill` payload running the skill `name` with `args`.
+        Builds a `Skill` payload running the skill `name` with `args`.
         """
         return cls.tool_call("Skill", {"args": args, "skill": name})
 
     @classmethod
     def slash(cls, name: str, *, args: str = "", kind: str = "slash_command") -> Self:
         """
-        Returns a `UserPromptExpansion` payload for typing `/name args`.
+        Builds a `UserPromptExpansion` payload for typing `/name args`.
         """
         return cls(
             {
@@ -198,7 +200,7 @@ class Payload:
     @classmethod
     def tool_call(cls, tool: str, tool_input: dict, **fields: str) -> Self:
         """
-        Returns a `PreToolUse` payload calling `tool` with `tool_input`,
+        Builds a `PreToolUse` payload calling `tool` with `tool_input`,
         beside any other top-level `fields` such as `cwd`.
         """
         return cls(
@@ -211,7 +213,7 @@ class Payload:
 
     def verdict(self) -> Verdict:
         """
-        Returns the verdict the hook module this payload routes to returns
-        for it, recording nothing in the ledger.
+        Runs the hook module this payload routes to and returns the verdict
+        it decides, recording nothing in the ledger.
         """
         return import_module(f"hooks.{self.route}").run(self.request)
