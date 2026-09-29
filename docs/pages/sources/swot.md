@@ -44,6 +44,20 @@ Each height's quality flag is a set of bits naming what lowered the quality rath
 
 Near the coast, land in the radiometer's view contaminates its reading, whereas a weather model's water vapor correction agreed with the gauges as well and kept many more valid samples, in a study that left out everything within 5 km of the coast, where every gauge sits[^gomezenri2026]. The two studies of the Severn Estuary read AVISO's Level 3 products, which AVISO builds from these heights, and applied none of their quality flags, one because the flags removed most of the measurements near the coast[^lichtman2025] and the other because fill values there ruled them out[^rong2026].
 
+## Level 3 Beside Level 2
+
+AVISO builds its Level 3 product from the same Level 2 low rate product, in its Version C baselines up to cycle 32, pass 223, and in Version D after it, applying the corrections to one sea surface height anomaly, calibrating each pass against the nadir altimeters, and reducing each pixel's flags to a single value, so a height read from it differs from a row of the samples table in the ways below. Each difference is drawn from the [DUACS Level 3 handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) for version 3.0 of the product, which also lists the product's known limitations near a coast.
+
+| **Difference** | **In the Samples Table** | **In the Level 3 Expert File** |
+|---|---|---|
+| The corrections | *Each a column of its own beside the two heights above the ellipsoid* | *Applied to `ssha_unfiltered`, with the ocean tide, `dac`, and the internal tide each kept as a variable a reader adds back* |
+| The ocean tide | *`ocean_tide_fes`, which already includes the short-period load tide and the long-period equilibrium tide, beside `ocean_tide_non_eq` and `load_tide_fes`* | *`ocean_tide`, the geocentric sum of the ocean tide and its load tide, with the equilibrium and non-equilibrium long-period tides included* |
+| The water vapor | *The radiometer's in `ssh_karin`, a weather model's in `ssh_karin_2`* | *A weather model's, the only one applied* |
+| The mean sea surface | *`mean_sea_surface_cnescls`* | *`mss`, a beta of the CNES_CLS_2025 surface, which the handbook states is not optimized for coastal areas* |
+| The systematic error | *`height_cor_xover`, added to no height* | *`calibration`, the phase screen and the cross-calibration against the nadir altimeters, already applied to the anomaly* |
+| The quality | *Each height's bits, such as `ssh_karin_2_qual`* | *`quality_flag`, one value per pixel that is 0 where the pixel is valid, 3 on an eclipse transition the edited anomaly keeps, and otherwise names why it was rejected, where the handbook recommends keeping 0 through 3* |
+| The Level 2 processing | *Version D for every pass* | *Version C up to cycle 32, pass 223, and Version D after it* |
+
 [^vegagimenez2025]: Vega-Gimenez et al. 2025. "Expanding the Coastal Observation Frontier: SWOT Reveals the Spatial Footprint of Storm Surges." *Geophysical Research Letters* 52(24): e2025GL117299. <https://doi.org/10.1029/2025GL117299>
 
 [^gomezenri2026]: Gómez-Enri et al. 2026. "Validation of the Surface Water and Ocean Topography (SWOT) KaRIn Sea Level Data." *IEEE Transactions on Geoscience and Remote Sensing* 64: 4205911. <https://doi.org/10.1109/TGRS.2026.3679467>

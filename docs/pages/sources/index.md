@@ -8,6 +8,6 @@ Every comparison ***Tidemark*** makes rests on data another organization publish
 
 [The Gauge Series](series.md) follows each gauge's water level from the ERDDAP into one table, covering what a reading holds, how the series are fetched, and where a series the stakeholder provides goes.
 
-[The Satellite Passes](swot.md) follows each SWOT pass near a gauge from PO.DAAC's archive into one table of samples, covering which passes are kept, what each one keeps, and how they are fetched.
+[The Satellite Passes](swot.md) follows each SWOT pass near a gauge from PO.DAAC's archive into one table of samples, covering which passes are kept, what each one keeps, how they are fetched, and how a sample differs from the Level 3 height AVISO builds from the same pass.
 
 The [Reference](../reference/index.md) section lists each service's response as a lookup table, one row per field, for a reader who already knows which service they are asking about.
