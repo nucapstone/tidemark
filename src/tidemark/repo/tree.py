@@ -8,6 +8,7 @@ the package, so this module imports only inside a checkout.
 """
 
 from functools     import cached_property
+from os            import X_OK, access
 from pathlib       import Path
 from pydantic      import BaseModel, PrivateAttr
 from pydantic_core import from_json
@@ -54,10 +55,13 @@ class Tree(BaseModel, extra="forbid", frozen=True):
     def scripts(self) -> list[Path]:
         """
         Finds every script in the directory the `_.path` of the `[env]`
-        block in `.mise/config.toml` puts on the path.
+        block in `.mise/config.toml` puts on the path, meaning each file
+        there a shell can run, which leaves out a `.DS_Store` or an editor's
+        swap file beside them.
         """
+        folder = Path(self.parsed(".mise/config.toml")["env"]["_"]["path"])
         return sorted(
-            Path(self.parsed(".mise/config.toml")["env"]["_"]["path"]).iterdir()
+            path for path in folder.iterdir() if path.is_file() and access(path, X_OK)
         )
 
     @cached_property

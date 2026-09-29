@@ -4,7 +4,7 @@
 
 ## Running a Subcommand
 
-Every subcommand runs through `.mise/bin/tidemark`, a script that passes it to `uv run --exact --locked`, so the environment is built from `uv.lock` before anything runs. `mise` puts the script on the path of a shell set up as [From a Fresh Clone](../reproduce/clone.md) describes:
+A subcommand a reader types runs through `.mise/bin/tidemark`, a script that passes it to `uv run --exact --locked`, so the environment is built from `uv.lock` before anything runs. `mise` puts the script on the path of a shell set up as [From a Fresh Clone](../reproduce/clone.md) describes:
 
 ```bash
 tidemark catalog

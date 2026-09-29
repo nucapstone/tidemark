@@ -281,6 +281,11 @@ def test_the_sync_check_passes_an_inline_task_that_invokes_no_uv(audited: Copy):
             "#!/usr/bin/env\nuv run x\n",
             [(1, "#!/usr/bin/env")],
             id = "shebang-naming-no-program"
+        ),
+        param(
+            "#!/usr/bin/env fish\nuv run x\n",
+            [(1, "#!/usr/bin/env fish")],
+            id = "shell-no-interpreter-declares"
         )
     ]
 )
@@ -291,8 +296,10 @@ def test_the_sync_check_reads_the_lines_a_shell_runs(
 ):
     """
     Asserts that `scripted` yields each line of a bash task or a POSIX `sh`
-    script with its line number, only the shebang of a Python task, whose
-    body no shell runs, and nothing for an empty task.
+    script with its line number, and only the shebang of a Python task,
+    whose body no shell runs, of a shebang naming no program, or of a script
+    for a shell `Interpreter` does not declare, and nothing for an empty
+    task.
     """
     task = tmp_path / "task"
     task.write_text(text, encoding="utf-8")
@@ -336,10 +343,10 @@ def test_the_sync_check_places_each_finding_in_the_file_declaring_it(audited: Co
         "uv run python -m drafts.lint"
     )
 
-    assert {(finding.file, finding.line) for finding in SyncCheck().scan()} == {
+    assert [(finding.file, finding.line) for finding in SyncCheck().scan()] == [
         (Path(".mise/bin/tidemark"), 2),
         (Path(".mise/config.toml"), None)
-    }
+    ]
 
 
 def test_the_task_check_passes_on_a_warning_and_fails_on_an_error(fp: FakeProcess):

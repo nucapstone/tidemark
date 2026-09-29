@@ -66,8 +66,7 @@ class SyncCheck(Check):
     def filed(self) -> Iterator[Finding]:
         """
         Names each command `unsynced` reports at its line in a script under
-        `.mise/bin/` or in a task file, each read for its shebang and its
-        body.
+        `.mise/bin/` or in a task file, reading each line `scripted` yields.
         """
         files = [task.declared for task in self.tree.tasks.values() if task.file]
         for path in [*self.tree.scripts, *files]:

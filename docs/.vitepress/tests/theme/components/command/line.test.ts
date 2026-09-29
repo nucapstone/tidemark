@@ -55,8 +55,10 @@ describe('the tabs', () => {
   })
 
   test('starts a tab a reader picks where its task runs it', async () => {
-    expect(typed(await panel('fetch gauges')))
-      .toBe(`tidemark fetch gauges --start ${pinned['--start']} --end ${pinned['--end']}`)
+    const shown = await panel('fetch gauges')
+    const line  = `tidemark fetch gauges --start ${pinned['--start']} --end ${pinned['--end']}`
+    expect(shown.find('pre code').text()).toBe(line)
+    expect(typed(shown)).toBe(line)
   })
 
   test('lists the errands in a menu, previewing each one pointed at, and names the one picked '
@@ -67,6 +69,7 @@ describe('the tabs', () => {
       .toStrictEqual(ANYTIME.map(errand => errand.name))
     await row(shown, 'tidemark cite').trigger('pointerenter')
     expect(shown.find('.tm-command-peek').text()).toBe('tidemark cite')
+    expect(shown.find('pre code').text()).toBe('tidemark cite')
     await row(shown, 'tidemark cite').trigger('click')
     await nextTick()
     expect(shown.find('.tm-command-errands').text()).toBe('cite')

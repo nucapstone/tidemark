@@ -419,7 +419,9 @@ def test_the_routing_script_sets_the_environment_the_mise_config_declares(
     `[env]` block declares, with `{{config_root}}` read as the checkout
     and each value replacing one the session already set, which is what
     `mise run` hands a task. The block's `_` table holds directives such as
-    `_.path`, which mise reads rather than exports, so it is left out.
+    `_.path`, which name no variable and which the routing script's pattern
+    skips, so the script's `PATH` never gains `.mise/bin` and the table is
+    left out.
     """
     lines = launched(
         Payload.bash("ls", stand_in),
