@@ -189,6 +189,14 @@ ADVISORIES = [
     param("gh pr edit 55 --body-file body.md", ROOT, ("pr",), id="pr-edit"),
     param("mise run drafts:lint body.md", ROOT, ("pr",), id="draft-lint"),
     param("gh pr view 55", ROOT, (), id="pr-view"),
+    param("gh issue edit 12 --add-assignee @me", ROOT, (), id="issue-assigned"),
+    param("gh issue view 12 --json body", ROOT, (), id="issue-viewed"),
+    param(
+        "gh api -X PATCH repos/nucapstone/tidemark/issues/12 -F milestone=2",
+        ROOT,
+        (),
+        id = "issue-milestone-patched"
+    ),
     param("mise run py:test", ROOT, (), id="test-task"),
     param("ls", ROOT, (), id="ls"),
     param(
@@ -260,6 +268,12 @@ ADVISORIES = [
     param("git clean -n", ROOT, (), id="git-clean-dry-run"),
     param("git clean --dry-run -d", ROOT, (), id="git-clean-long-dry-run"),
     param("git clean --dry -d", ROOT, (), id="git-clean-dry-run-by-prefix"),
+    param(
+        "git clean -ne '*.log'",
+        ROOT,
+        (),
+        id = "git-clean-dry-run-clustered-ahead-of-an-exclude"
+    ),
     param("find . -name '*.pyc'", ROOT, (), id="find-without-delete"),
     param("find . -exec grep rm {} +", ROOT, (), id="find-exec-naming-rm"),
     param(
@@ -376,7 +390,7 @@ DENIALS = [
         "git push > log.txt --force origin main",
         ROOT,
         "push",
-        id = "push-after-redirect-target"
+        id = "push-after-redirect-destination"
     ),
     param(
         "git --attr-source HEAD push --force",
@@ -785,6 +799,60 @@ DENIALS = [
         "push",
         id = "push-force-in-heredoc-after-zsh-emulate"
     ),
+    param(
+        "gh issue create --title x --body y",
+        ROOT,
+        "issue",
+        id = "issue-created-inline"
+    ),
+    param(
+        "bash -c 'gh issue edit 12 --body y'",
+        ROOT,
+        "issue",
+        id = "issue-edited-inline-inside-bash-c"
+    ),
+    param(
+        "timeout 5 gh issue create --title x --body y",
+        ROOT,
+        "issue",
+        id = "issue-created-inline-behind-a-wrapper"
+    ),
+    param(
+        "gh api -X PATCH repos/nucapstone/tidemark/issues/12 -f body=x",
+        ROOT,
+        "issue",
+        id = "issue-body-through-the-api"
+    ),
+    param(
+        "gh issue create --title x --body-file absent.md",
+        SCRATCH,
+        "spec",
+        id = "issue-body-file-unreadable"
+    ),
+    param(
+        "gh issue -R nucapstone/tidemark create --title x --body y",
+        ROOT,
+        "issue",
+        id = "issue-created-behind-the-repo-option"
+    ),
+    param(
+        "gh -R nucapstone/tidemark issue create --title x --body y",
+        ROOT,
+        "issue",
+        id = "issue-created-behind-a-repo-option-before-issue"
+    ),
+    param(
+        "gh issue create --title x --body-file /dev/stdin",
+        ROOT,
+        "issue",
+        id = "issue-created-from-dev-stdin"
+    ),
+    param(
+        "gh api -X PATCH https://api.github.com/repos/o/r/issues/12 -f body=x",
+        ROOT,
+        "issue",
+        id = "issue-body-through-a-full-api-address"
+    ),
     param("git stash", ROOT, "stash", id="stash-bare"),
     param(
         f"cd {SCRATCH} && git -C{ROOT} stash pop",
@@ -1081,3 +1149,25 @@ def test_bash_returns_the_merge_advisory_while_a_merge_stands_open(
         )
 
     assert Payload.bash(command, checkout / "src").verdict() == Verdict(advice=advice)
+
+
+@mark.parametrize(
+    ("lead", "deny"),
+    [
+        param("A lead naming what is wrong.", None, id="short"),
+        param("word " * 170, "spec", id="long")
+    ]
+)
+def test_bash_reads_a_body_file_from_the_directory_the_command_reaches(
+    deny     : str | None,
+    lead     : str,
+    tmp_path : Path
+):
+    """
+    Pins that the body file a `gh issue create` names is read from the
+    directory a `cd` before it moved to, and held to the lint there.
+    """
+    (tmp_path / "body.md").write_text(f"{lead}\n", encoding="utf-8")
+    command = f"cd {tmp_path} && gh issue create --title x --body-file body.md"
+
+    assert Payload.bash(command, ROOT).verdict() == Verdict(deny=deny)

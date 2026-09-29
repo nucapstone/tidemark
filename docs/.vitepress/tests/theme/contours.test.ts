@@ -2,7 +2,7 @@
 import { mount }                                   from '@vue/test-utils'
 import { type MockInstance, describe, expect, vi } from 'vitest'
 
-import { DEPTHS }       from '../../lib/shared/schemas.ts'
+import { DEPTHS }       from '../../lib/shared/front-schemas.ts'
 import { Contours }     from '../../theme/components/contours.ts'
 import { asking, test } from '../common/mounting.ts'
 
@@ -27,9 +27,9 @@ describe('the water at the foot of the splash', () => {
     expect((await water()).paths).toHaveLength(DEPTHS.lines)
   })
 
-  test('picks the shallowest line out from the rest in the brand color', async () => {
+  test('picks the shallowest line out from the rest in the link color', async () => {
     const [first, second] = (await water()).paths
-    expect(first!.attributes('stroke')).toBe('var(--vp-c-brand-1)')
+    expect(first!.attributes('stroke')).toBe('var(--tm-link)')
     expect(second!.attributes('stroke')).toBe('var(--tm-toronto-pale)')
   })
 

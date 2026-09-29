@@ -77,7 +77,7 @@ A workaround for a library or data-product defect earns a comment naming the def
 
 | **A `#` Comment Lands On** | **Example** |
 |---|---|
-| A non-obvious step | A regex, a comprehension that filters and transforms at once, a reshape whose target shape is not evident |
+| A non-obvious line | A regex, a comprehension that filters and transforms at once, a reshape whose result shape is not evident |
 | A non-default parameter | `window=timedelta(minutes=30)` because the gauge reports every six minutes |
 | The shape of a non-trivial array | `# (n_pixels, n_passes)` |
 | A physical constant or a reference surface named inline | An EPSG code, a geoid model, a tolerance in meters, because the number alone says nothing to a reader six months on |

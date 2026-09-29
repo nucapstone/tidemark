@@ -1,6 +1,7 @@
 import { type VNode, defineComponent, h } from 'vue'
 
 import * as commands from '../../lib/shared/commands.ts'
+import { Stack }     from '../stack.ts'
 import { folder }    from './command-folder.ts'
 import { Panel }     from './command-panel.ts'
 import * as parts    from './command-parts.ts'
@@ -34,11 +35,9 @@ export const CommandLine = defineComponent({
       ref        : panel.root,
       style      : { '--tm-command-hue': parts.hueOf(panel.current.value.name) }
     }, [
-      parts.route(panel),
-      h('div', { class: 'tm-command-stack' }, [
-        ...commands.SUBCOMMANDS.map(subcommand => parts.sentence(panel, subcommand, false)),
-        parts.sentence(panel, panel.current.value, true)
-      ]),
+      parts.tabs(panel),
+      h(Stack, { shown: panel.current.value.name }, () => commands.SUBCOMMANDS.map(subcommand =>
+        parts.sentence(panel, subcommand, subcommand.name === panel.current.value.name))),
       h('div', { class: 'tm-command-stage' }, [
         h('div', { class: 'language-bash tm-command-block' }, [
           h('button', { 'class': 'copy', 'data-copied': 'Copied', 'title': 'Copy code' }),

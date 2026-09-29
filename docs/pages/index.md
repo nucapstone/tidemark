@@ -21,7 +21,7 @@ Each section answers one kind of question and opens on the page named with it.
 
 ## Reproducing the Work
 
-Every stage runs from the command line, where [The Command Line](reference/commands.md) names each `tidemark` subcommand and what its options accept, and [The Task Reference](reference/tasks.md) names each `mise` task the development loop runs.
+Every operation runs from the command line, where [The Command Line](reference/commands.md) names each `tidemark` subcommand and what its options accept, and [The Task Reference](reference/tasks.md) names each `mise` task the development loop runs.
 
 ## The Team
 

@@ -81,6 +81,20 @@ from tidemark.repo.labels import LabelCheck
             'color       = "e8c840"',
             "label colors shared by more than one label: e8c840",
             id = "labels-color-shared"
+        ),
+        param(
+            ".github/labels.toml",
+            r'color       = "c08597"',
+            'color       = "c08598"',
+            "label colors the palette lacks: #c08598",
+            id = "labels-color-off-palette"
+        ),
+        param(
+            ".github/labels.toml",
+            r'color       = "e6e6ff"',
+            'color       = "535353"',
+            "hues the palette keeps for a label that no label wears: titan-white",
+            id = "labels-hue-unworn"
         )
     ]
 )
@@ -102,7 +116,7 @@ def test_drift_fails_the_label_check(
 
 def test_the_label_check_names_every_malformed_row(audited: Copy):
     """
-    Asserts that one run of the label check names every row that fails the
+    Asserts that one call of the label check names every row that fails the
     parse, so a second malformed color is not hidden behind the first.
     """
     audited.drift(".github/labels.toml", r'"e8c840"', '"orange"')

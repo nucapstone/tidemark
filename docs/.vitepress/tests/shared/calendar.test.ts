@@ -1,69 +1,147 @@
 import { describe, expect, it } from 'vitest'
 
-import * as calendar from '../../lib/shared/calendar.ts'
+import * as calendar  from '../../lib/shared/calendar.ts'
+import * as dates     from '../../lib/shared/dates.ts'
+import { SCHEDULE }   from '../../lib/shared/schedule-schemas.ts'
+import * as schedule  from '../../lib/shared/schedule.ts'
 
-const AUGUST = { month: 7, year: 2026 }
+const PORTLAND   = schedule.placeOf('NWLON_8418150')
+const STONINGTON = schedule.PLACES.find(place => place.name.startsWith('Stonington'))!
 
 /**
- * A banded day as its date, with `<` where the band starts on it and `>` where
- * the band stops.
+ * A look at `time`, held or lacked, standing in for one the schedule carries.
  */
-const banded = (cell: calendar.Cell): string =>
-  `${cell.day.slice(8)}${cell.from ? '<' : ''}${cell.to ? '>' : ''}`
+const looked = (time: number, seen = false): schedule.Look => ({ pass_number: 7, seen, time })
 
-describe('a month on the grid', () => {
-  const cells = calendar.cells(AUGUST, ['2026-08-05', '2026-08-12'])
+/**
+ * A place where the fetched passes lack `lacked` of the looks due, standing in
+ * for one the schedule carries.
+ */
+const lacking = (lacked: number): schedule.Place => ({
+  ...PORTLAND,
+  looks: [
+    looked(schedule.BOUNDS[0], true),
+    ...Array.from({ length: lacked }, (_, at) => looked(schedule.BOUNDS[0] + at))
+  ]
+})
 
-  it('fills six weeks from Sunday, with empty cells before the first and after the last', () => {
-    expect(cells).toHaveLength(42)
-    expect(cells.findIndex(Boolean)).toBe(6)
-    expect(cells.filter(Boolean)).toHaveLength(31)
+describe('the weeks the calendar draws', () => {
+  const first = calendar.sundayOf(schedule.CYCLES[10]!.start)
+  const weeks = calendar.weeksFrom(first)
+  const days  = weeks.flatMap(week => week.days)
+
+  it('draws the weeks the tuning names, seven days each, from a Sunday', () => {
+    expect(weeks).toHaveLength(SCHEDULE.calendar.weeks)
+    expect(days).toHaveLength(SCHEDULE.calendar.weeks * 7)
+    expect(new Date(first).getUTCDay()).toBe(0)
+    expect(days.map(day => day.date)).toStrictEqual(days.map((_, at) => first + at * dates.DAY))
   })
 
-  it('marks where the band of the span starts and stops on each row it crosses', () => {
-    expect(cells.filter(cell => cell?.in).map(cell => banded(cell!)))
-      .toStrictEqual(['05<', '06', '07', '08>', '09<', '10', '11', '12>'])
+  it('names the month on the first day it draws and on the first of every month', () => {
+    const named = days.filter(day => day.named)
+    expect(named[0]).toBe(days[0])
+    expect(named.slice(1).every(day => day.key.endsWith('-01'))).toBe(true)
+    expect(named.every(day => /^[A-Z][a-z]{2} \d+$/u.test(day.label))).toBe(true)
   })
 
-  it('sets no band where the span is not whole', () => {
-    expect(calendar.cells(AUGUST, ['2026-08-05']).some(cell => cell?.in)).toBe(false)
+  it('marks the day each cycle opens, and tints every other cycle', () => {
+    const opens = days.filter(day => day.opens)
+    expect(opens.map(day => day.cycle)).toContain(11)
+    expect(days.every(day => day.odd === (Number(day.cycle) % 2 === 1))).toBe(true)
+  })
+
+  it('names the year beside the week a new year opens in, and beside no other', () => {
+    const turning = calendar.weeksFrom(calendar.sundayOf(Date.UTC(2024, 11, 20)))
+    expect(turning.filter(week => week.turn !== undefined).map(week => week.turn)).toStrictEqual([2025])
+  })
+
+  it('fades the days before the span opens, which fall in no cycle', () => {
+    const opening = calendar.weeksFrom(calendar.sundayOf(schedule.BOUNDS[0]) - 7 * dates.DAY)
+    const before  = opening[0]!.days
+    expect(before.every(day => day.out)).toBe(true)
+    expect(before[0]!.cycle).toBeUndefined()
   })
 })
 
-describe('the months in view', () => {
-  it.each([
-    { count: 2, late: true, shown: ['2026-07', '2026-08'] },
-    { count: 2, late: false, shown: ['2026-08', '2026-09'] },
-    { count: 1, late: true, shown: ['2026-08'] }
-  ])('set $count months with the day’s own last where late is $late', ({ count, late, shown }) => {
-    expect(calendar.shown('2026-08-31', count, late).map(month => calendar.dayOf(month, 1).slice(0, 7)))
-      .toStrictEqual(shown)
+describe('the strip of the whole span', () => {
+  it('lays the span from 0 at its first look to 1 at its last, and reads a share back as an instant', () => {
+    expect(calendar.along(schedule.BOUNDS[0])).toBe(0)
+    expect(calendar.along(schedule.BOUNDS[1])).toBe(1)
+    const [first, last] = schedule.BOUNDS
+    expect(calendar.at(0.25)).toBeCloseTo(first + 0.25 * (last - first))
   })
 
-  it('turn over across a year in either direction', () => {
-    expect(calendar.shifted({ month: 0, year: 2026 }, -1)).toStrictEqual({ month: 11, year: 2025 })
-    expect(calendar.shifted({ month: 11, year: 2025 }, 13)).toStrictEqual({ month: 0, year: 2027 })
+  it('rings the looks the fetched passes lack, sharing a ring where they fall close, and leaves out the ones it holds', () => {
+    const span   = schedule.BOUNDS[1] - schedule.BOUNDS[0]
+    const ringed = calendar.ringed([
+      looked(schedule.BOUNDS[0]),
+      looked(schedule.BOUNDS[0] + span * SCHEDULE.calendar.merge / 2),
+      looked(schedule.BOUNDS[0] + span / 2),
+      looked(schedule.BOUNDS[0] + span / 3, true)
+    ])
+    expect(ringed.map(ring => ring.looks.length)).toStrictEqual([2, 1])
+    expect(ringed[0]!.at).toBeCloseTo(SCHEDULE.calendar.merge / 4)
   })
 
-  it('hold a day only where one of them is its month', () => {
-    expect(calendar.holds([AUGUST], '2026-08-31')).toBe(true)
-    expect(calendar.holds([AUGUST], '2026-09-01')).toBe(false)
+  it('files every look under the day it falls on at the gauges', () => {
+    const late = looked(Date.UTC(2024, 0, 2, 3))
+    expect([...calendar.byDay([late]).keys()]).toStrictEqual(['2024-01-01'])
   })
 })
 
-describe('the words and the keys', () => {
-  it('write a day as the sentence reads it and a month as its title reads', () => {
-    expect(calendar.said('2023-01-19')).toBe('Jan 19, 2023')
-    expect(calendar.titled(AUGUST)).toBe('August 2026')
+describe('where the calendar opens', () => {
+  it('opens on the window with a place’s latest missing look in its middle week', () => {
+    const missed = PORTLAND.looks.findLast(look => !look.seen)!
+    const opens  = calendar.homeOf(PORTLAND)
+    const middle = calendar.weeksFrom(opens)[Math.floor(SCHEDULE.calendar.weeks / 2)]!
+    expect(middle.days.map(day => day.key)).toContain(schedule.dayOf(missed.time))
   })
 
+  it('opens on the span’s last weeks for a place where the fetched passes lack no look', () => {
+    const opens = calendar.homeOf({ ...PORTLAND, looks: PORTLAND.looks.filter(look => look.seen) })
+    const last  = calendar.weeksFrom(opens).at(-1)!
+    expect(last.days.map(day => day.key)).toContain(schedule.dayOf(schedule.BOUNDS[1]))
+  })
+})
+
+describe('the axis across the swath', () => {
+  it('sets each pass where the gauge sits across it, from 0 at the far left edge to 1 at the far right', () => {
+    const spots = calendar.spotted(PORTLAND.sides, 600)
+    for (const spot of spots) {
+      expect(spot.at).toBeCloseTo((spot.side.cross_track_distance / schedule.SWATH.outer + 1) / 2)
+    }
+  })
+
+  it('sets a chip on the second lane where it would overlap one already set', () => {
+    const [one] = PORTLAND.sides
+    const near  = { ...one!, cross_track_distance: one!.cross_track_distance + 1 }
+    expect(calendar.spotted([one!, near], 600).map(spot => spot.lane)).toStrictEqual([0, 1])
+    expect(calendar.spotted([one!, near, near], 600).map(spot => spot.lane)).toStrictEqual([0, 1, 1])
+  })
+})
+
+describe('what the well under the calendar says', () => {
   it.each([
-    { day: '2026-08-31', key: 'ArrowRight', to: '2026-09-01' },
-    { day: '2026-08-01', key: 'ArrowLeft', to: '2026-07-31' },
-    { day: '2026-08-03', key: 'ArrowUp', to: '2026-07-27' },
-    { day: '2026-08-28', key: 'ArrowDown', to: '2026-09-04' },
-    { day: '2026-08-28', key: 'Enter', to: null }
-  ])('move from $day on $key to $to', ({ day, key, to }) => {
-    expect(calendar.stepped(day, key)).toBe(to)
+    { lacked: 0, tail: 'a cycle.' },
+    { lacked: 1, tail: 'find the one missing.' },
+    { lacked: 3, tail: 'find one of the 3 missing.' }
+  ])('counts the looks held, and asks for a ring where $lacked are missing', ({ lacked, tail }) => {
+    const said = calendar.resting(lacking(lacked))
+    expect(said).toMatch(/^The fetched passes hold 1 of the \d+ looks due, \d+\.\d{2} a cycle\./u)
+    expect(said.endsWith(tail)).toBe(true)
+  })
+
+  it('tells of a pass covering the gauge how many of its looks the fetched passes hold', () => {
+    const side = STONINGTON.sides.find(one => schedule.covering(one))!
+    const held = STONINGTON.looks
+      .filter(look => look.pass_number === side.pass_number)
+      .filter(look => look.seen)
+    const said = calendar.passSaid(STONINGTON, side)
+    expect(said.endsWith(`the fetched passes hold ${held.length} of its looks.`)).toBe(true)
+  })
+
+  it('tells of a pass leaving the gauge in its gap that it gives no look', () => {
+    const side = STONINGTON.sides.find(one => !schedule.covering(one))!
+    expect(calendar.passSaid(STONINGTON, side)).toMatch(/^Pass \d+ flies (north|south) with the gauge \d+\.\d km to the (left|right) of its track, inside the gap, so it gives the gauge no look\.$/u)
   })
 })

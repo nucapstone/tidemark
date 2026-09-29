@@ -6,6 +6,16 @@ export type Mark = (typeof KEY)[number]['mark']
 
 type Standing = 'anchor' | 'target'
 
+/**
+ * A gauge's name without the state every gauge shares, beside the place that
+ * name opens on and the town after it, where the catalog names one.
+ */
+export interface Names {
+  locality : string | null
+  name     : string
+  title    : string
+}
+
 export interface Station {
   anchor    : boolean
   datum     : string | null
@@ -25,7 +35,7 @@ export const STANDING: Readonly<Record<Standing, string>> = {
   anchor : 'Its vertical reference is already established, so the comparison '
          + 'holds it as an anchor.',
   target : 'Its sensor elevation is the number this project is after. Some targets have a GNSS survey '
-         + 'to judge an estimate against, and others have none yet.'
+         + 'to judge an estimate against.'
 }
 // No cast, so a column the render task stops writing fails to compile here.
 export const STATIONS: readonly Station[] = stations
@@ -58,10 +68,20 @@ export const standingOf = (station: Pick<Station, 'anchor'>): Standing => statio
 
 /**
  * The tone a mark is painted in. A gauge NOAA has removed takes the anchor's,
- * since the catalog reads a removal date off the CO-OPS record and every
- * station it reads one for is a reference gauge.
+ * since the catalog reads a removal date off the CO-OPS response and every
+ * station it reads one for is an anchor.
  */
 export const toneOf = (mark: Mark): Standing => mark === 'target' ? 'target' : 'anchor'
+
+/**
+ * Names a gauge without the state every gauge shares, split into the place the
+ * name opens on and the town after it.
+ */
+export function namesOf(station: Pick<Station, 'name'>): Names {
+  const name    = station.name.replace(/,\s*(?:ME|Maine)$/u, '')
+  const [title] = name.split(', ') as [string]
+  return { locality: name.slice(title.length + 2) || null, name, title }
+}
 
 /**
  * Spells a value the catalog holds as the catalog spells it elsewhere, so a

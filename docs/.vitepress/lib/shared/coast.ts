@@ -22,13 +22,17 @@ interface Placed {
 }
 
 /**
- * Maine's shore, in degrees, as one ring for the mainland and one for each
- * island, taken from the cartographic boundary the United States Census Bureau
- * publishes for the state at 1:500,000. That file is clipped to the shoreline,
- * unlike the legal boundary, which runs offshore and would place every gauge
- * inland of it. Points nearer than about sixty meters to the line between their
- * neighbors are dropped, which is under a pixel at the scale this map is drawn
- * to, and a rock too small to read at that scale is left out.
+ * The land around the Gulf of Maine, in degrees, as one ring for the mainland
+ * and one for each island, merged from the cartographic boundaries the United
+ * States Census Bureau publishes at 1:500,000 for Maine, New Hampshire, and
+ * Massachusetts and those Statistics Canada publishes for New Brunswick,
+ * Quebec, and Nova Scotia, with the lines between them removed and the whole
+ * cut to a box wider than any map the site draws. Both agencies' files are
+ * clipped to the shoreline, unlike the legal boundary, which runs offshore and
+ * would place every gauge inland of it. Points nearer than about sixty meters
+ * to the line between their neighbors are dropped, which is under a pixel at
+ * the scale the maps are drawn to, and a rock too small to read at that scale
+ * is left out.
  */
 export const COASTLINE: readonly (readonly svg.Point[])[] = coastline as unknown as svg.Point[][]
 const PLATE = 'tm-coast-plate'
@@ -51,9 +55,6 @@ function crowds(at: readonly svg.Point[], spec: Chart): number[][] {
     .filter((crowd, index) => Math.min(...crowd) === index)
     .map(crowd => Array.from(crowd))
 }
-
-const kindOf = (site: readonly gauges.Station[]): gauges.Mark =>
-  site.some(one => one.retired) ? 'retired' : gauges.standingOf(site[0]!)
 
 /**
  * The line a pin the map moved off its own position runs back to where the
@@ -236,6 +237,20 @@ export function keyMark(mark: gauges.Mark): string {
     stand(mark, middle, sized.mark)
   ])
 }
+
+/**
+ * The mark a place takes, the cross turned onto its corner where NOAA has
+ * removed any gauge standing there, and otherwise the mark of its standing.
+ */
+export const kindOf = (site: readonly gauges.Station[]): gauges.Mark =>
+  site.some(one => one.retired) ? 'retired' : gauges.standingOf(site[0]!)
+
+/**
+ * A place's mark on its seat at `at`, drawn as the map draws a gauge, for a
+ * drawing that stands one place on a plate of its own.
+ */
+export const markAt = (kind: gauges.Mark, at: svg.Point, { pin: sized } = CHART): string =>
+  svg.el('g', { class: marked(kind) }, [seat(at, sized), stand(kind, at, sized.mark)])
 
 export const lonLat = ({ latitude, longitude }: Located): [number, number] => [longitude, latitude]
 

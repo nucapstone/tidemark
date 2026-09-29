@@ -25,21 +25,69 @@ export interface Placed {
  */
 const AnalysisGraph = defineAsyncComponent(async () => (await import('./analysis-graph.ts')).AnalysisGraph)
 /**
+ * The calendar of a gauge's looks, loaded only on the schedule page, since it
+ * carries the pass schedule the page draws from.
+ */
+const Calendar = defineAsyncComponent(async () => (await import('./calendar.ts')).Calendar)
+/**
  * The command panel, loaded only on the page that carries it, since it reads
  * every subcommand the command reference holds.
  */
 const CommandLine = defineAsyncComponent(async () => (await import('./command-line.ts')).CommandLine)
+/**
+ * The marks' widget, loaded only on the identity page, since it carries each
+ * mark's file inline.
+ */
+const Emblems = defineAsyncComponent(async () => (await import('./emblems.ts')).Emblems)
+/**
+ * The faces' widget, loaded only on the identity page, as every widget of that
+ * page is.
+ */
+const Faces   = defineAsyncComponent(async () => (await import('./faces.ts')).Faces)
+/**
+ * The palette's widget, loaded only on the identity page, since its curve reads
+ * each ramp step's lightness and contrast through culori.
+ */
+const Palette = defineAsyncComponent(async () => (await import('./palette.ts')).Palette)
+/**
+ * The ring map, loaded only on the schedule page, since it carries the pass
+ * schedule the page draws from.
+ */
+const RingMap = defineAsyncComponent(async () => (await import('./ring-map.ts')).RingMap)
+/**
+ * The roles' widget, loaded only on the identity page, since the contrast its
+ * cards give each role is measured through culori.
+ */
+const Roles   = defineAsyncComponent(async () => (await import('./roles.ts')).Roles)
+/**
+ * The series' widget, loaded only on the identity page, as each widget of
+ * that page is.
+ */
+const Series  = defineAsyncComponent(async () => (await import('./series.ts')).Series)
+/**
+ * The widget on how the title is built, loaded only on the identity page, as
+ * each widget of that page is.
+ */
+const Title   = defineAsyncComponent(async () => (await import('./title.ts')).Title)
 const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   anchors         : anchors,
   cadence         : ways.cadence,
+  calendar        : ({ words }) => h(Calendar, null, { default: words }),
   coast           : () => h(CoastMap),
   'command-line'  : () => h(CommandLine),
+  emblems         : ({ words }) => h(Emblems, null, { default: words }),
+  faces           : ({ words }) => h(Faces, null, { default: words }),
   graph           : () => h(AnalysisGraph),
   identity        : ways.identity,
   inputs          : ({ words }) => inputs(words),
+  palette         : ({ words }) => h(Palette, null, { default: words }),
   'reading-order' : () => h(ReadingOrder),
+  ring            : ({ words }) => h(RingMap, null, { default: words }),
+  roles           : ({ words }) => h(Roles, null, { default: words }),
+  series          : () => h(Series),
   sources         : ({ at }) => sources(at),
   team            : ({ words }) => h(Team, null, { default: words }),
+  title           : () => h(Title),
   'two-ways'      : ways.twoWays
 }
 

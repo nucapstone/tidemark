@@ -9,12 +9,14 @@ from collections        import defaultdict
 from collections.abc    import Iterator
 from importlib.metadata import version
 from packaging          import requirements
+from pathlib            import Path
 from re                 import fullmatch, search
 from urllib.parse       import urljoin
 
-from tidemark.figures.theme import Theme
-from tidemark.repo.checks   import Check
-from tidemark.repo.schemas  import Finding, Parity
+from tidemark.figures.theme    import Theme
+from tidemark.identity.schemas import DIGITS, Palette
+from tidemark.repo.checks      import Check
+from tidemark.repo.schemas     import Finding, Parity
 
 
 class LockCheck(Check):
@@ -80,12 +82,12 @@ class ParityCheck(Check):
 
     The manifest's `requires-python` is compared with three values:
 
-    - The Python version Prose targets, which Prose reads from its own table
-      alone
+    - The `target-version` Prose formats for, which Prose reads from its own
+      table alone
     - The summarize script's own `requires-python`
     - The major and minor of the `python` mise pins, which catches the
       interpreter moving above the floor, since uv's `only-system`
-      preference already stops a run on one below it
+      preference already stops a uv command on one below it
 
     The site's coverage provider is compared with `vitest`, because the
     provider's peer range is that exact version and Bun installs a mismatch
@@ -100,24 +102,29 @@ class ParityCheck(Check):
     naming one address, which the site reads out of the manifest rather
     than restating.
 
+    The color each README badge sets its pill in, for each glyph under
+    `docs/assets/badges/`, is compared with Toronto as `Palette.shipped()`
+    declares it, since shields.io takes that color as a hex the README
+    spells out.
+
     Each width the chart theme's `Chrome` record declares is compared with
     the width `paint.ts` gives the mark it is named for, and the theme's
     plate width with the width `schemas.ts` gives a drawing's plate, because
     the theme writes those numbers in Python where the drawings write them
     in TypeScript. The runner image each job names is compared with the
     first job's across every workflow, and each third-party action's pin
-    with the pin its first step names.
+    with the pin its first workflow step names.
     """
 
     @property
     def actions(self) -> list[Parity]:
         """
-        Pairs the commit each later step pins a third-party action to with
-        the commit the first step using that action pins, across every
-        workflow and composite action.
+        Pairs the commit each later workflow step pins a third-party action
+        to with the commit the first workflow step using that action pins,
+        across every workflow and composite action.
         """
         homes = defaultdict(list)
-        for path, step in self.tree.steps:
+        for path, step in self.tree.workflow_steps:
             action, _, pin = step.get("uses", "").partition("@")
             if pin:
                 homes[action].append((path, pin))
@@ -126,6 +133,51 @@ class ParityCheck(Check):
             Parity(label=f"{action} in {first} ↔ {home}", left=pin, right=repeat)
             for action, [(first, pin), *rest] in sorted(homes.items())
             for home, repeat in rest
+        ]
+
+    @property
+    def badges(self) -> list[Parity]:
+        """
+        Pairs the color each README badge sets its pill in, one badge per
+        glyph under `docs/assets/badges/`, with Toronto as the palette
+        declares it.
+        """
+        readme  = self.tree.parsed("pyproject.toml")["project"]["readme"]
+        landing = self.tree.read(readme)
+        toronto = Palette.shipped().colors["toronto"].removeprefix("#")
+
+        return [
+            Parity(
+                label = f"{readme} {badge} badge color ↔ Palette toronto",
+                left  = self.extract(
+                    message = f"{readme} carries no {badge} badge color",
+                    pattern = rf"{badge}\.svg[^\n]*?(?:-|color=)({DIGITS})\b",
+                    text    = landing
+                ),
+                right = toronto
+            )
+            for badge in sorted(
+                glyph.stem for glyph in Path("docs/assets/badges").glob("*.svg")
+            )
+        ]
+
+    @property
+    def faces(self) -> list[Parity]:
+        """
+        Pairs the Fontsource package each face the chart theme's `Faces`
+        record declares with the one `docs/package.json` pins under the same
+        name, which the site loads the face from.
+        """
+        site = self.tree.parsed("docs/package.json")["devDependencies"]
+
+        return [
+            Parity(
+                label = f"src/tidemark/figures/theme.py Faces {kind} package ↔ "
+                "docs/package.json",
+                left  = face.package,
+                right = face.package if face.package in site else "no such package"
+            )
+            for kind, face in Theme().faces
         ]
 
     @property
@@ -266,6 +318,8 @@ class ParityCheck(Check):
                 right = f"=={tools['uv']}"
             ),
             *self.actions,
+            *self.badges,
+            *self.faces,
             *self.runners,
             *self.widths
         ]

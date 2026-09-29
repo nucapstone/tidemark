@@ -1,8 +1,4 @@
 :root {
-  --tm-font-display     : 'Young Serif', var(--tm-font-serif);
-  --vp-font-family-base : 'Literata Variable', var(--tm-font-serif);
-  --vp-font-family-mono : 'JetBrains Mono Variable', var(--tm-font-mono);
-
   --vp-c-bg      : var(--tm-page);
   --vp-c-bg-alt  : var(--tm-sunken);
   --vp-c-bg-elv  : var(--tm-elevated);
@@ -11,10 +7,7 @@
   --vp-c-brand-1    : var(--tm-link);
   --vp-c-brand-2    : var(--tm-deep);
   --vp-c-brand-3    : var(--tm-toronto);
-  --vp-c-brand-soft : light-dark(
-    color-mix(in srgb, var(--tm-toronto) 14%, transparent),
-    color-mix(in srgb, var(--tm-toronto-mid) 16%, transparent)
-  );
+  --vp-c-brand-soft : var(--tm-tint);
 
   --vp-c-divider : var(--tm-rule);
   --vp-c-text-1  : var(--tm-ink);
@@ -29,10 +22,13 @@
 
   --vp-nav-logo-height: 1.75rem;
 
-  --tm-glide: cubic-bezier(0.32, 0.72, 0, 1);
+  /* The edge a frame draws. */
+  --tm-hairline: 1px solid var(--vp-c-divider);
+}
 
-  /* The edge a frame or a card draws, the lift a card floats on, and the well its foot sinks into. */
-  --tm-card-shadow : 0 0 0 1px var(--vp-c-divider), 0 18px 38px -22px rgb(0 0 0 / 0.55);
-  --tm-hairline    : 1px solid var(--vp-c-divider);
-  --tm-well-shadow : inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 1px 0 0 var(--vp-c-divider);
+/* Where a reader asks for more contrast, or for less transparency in a browser that reports it,
+   the sheer surface is left unset, so each widget that lays it takes the opaque ground its own
+   rule names beside it. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root { --tm-sheer: initial; }
 }

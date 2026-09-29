@@ -39,7 +39,7 @@ const key = (marks: readonly analysis.Mark[]): VNode => h('div', {
 const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tide === mark)
 
 /**
- * Marks every step and run with whether the held step touches it, and raises
+ * Marks every step and edge with whether the held step touches it, and raises
  * the tide behind it. Passing no name sets the whole drawing back.
  *
  * Args:
@@ -56,8 +56,8 @@ export function light(drawn: SVGSVGElement, name: string | null, plan: analysis.
     step.dataset.near = flag(!lit || lit.has(own))
     step.dataset.on   = flag(own === name)
   })
-  drawn.querySelectorAll<SVGElement>('[data-from]').forEach(run => {
-    run.dataset.near = flag(!lit || (lit.has(run.dataset.from!) && lit.has(run.dataset.to!)))
+  drawn.querySelectorAll<SVGElement>('[data-from]').forEach(edge => {
+    edge.dataset.near = flag(!lit || (lit.has(edge.dataset.from!) && lit.has(edge.dataset.to!)))
   })
 
   const raised = name ? plate.tide(name, plan) : { over: '', under: '' }

@@ -23,7 +23,7 @@ from pydantic           import BaseModel, Field, computed_field
 from re                 import DOTALL, split, sub
 from typing             import Protocol, Self, runtime_checkable
 
-from tidemark.docs.targets import Table
+from tidemark.docs.outputs import Table
 
 
 @runtime_checkable
@@ -201,7 +201,7 @@ class Invocation(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
     def read(cls, app: App, *, task: str, words: Sequence[str]) -> Self:
         """
         Reads the line the task named `task` hands `app`, separating the
-        subcommand it runs from the words it passes that subcommand.
+        subcommand it runs from the words it hands that subcommand.
 
         Args:
             app   : The `tidemark` command.
@@ -223,15 +223,15 @@ class TaskWrapper(
     file hands `tidemark`.
     """
 
-    name: str
-    """
-    The task's name, which `mise run` takes.
-    """
-
-    passes: bool
+    forwards: bool
     """
     Whether the task hands the subcommand whatever a reader types after the
     task's name, as a command line closing on `"$@"` does.
+    """
+
+    name: str
+    """
+    The task's name, which `mise run` takes.
     """
 
     sets: dict[str, str]
@@ -240,24 +240,6 @@ class TaskWrapper(
     that option, which is empty for a flag, in the order the line writes
     them.
     """
-
-    @property
-    def said(self) -> str:
-        """
-        Says that the task runs the subcommand, naming the options its
-        command line sets and whether it passes on what a reader types after
-        the task's name.
-        """
-        setting = " ".join(
-            f"{key} {value}".rstrip() for key, value in self.sets.items()
-        )
-        passing = "whatever follows `--`" if self.passes else "nothing typed after it"
-
-        return (
-            f"`mise run {self.name}` runs it"
-            + (f" with `{setting}`" if setting else "")
-            + f", passing on {passing}."
-        )
 
     @classmethod
     def read(cls, invocation: Invocation, options: Sequence[CommandOption]) -> Self:
@@ -281,7 +263,7 @@ class TaskWrapper(
             key, _, value = word.partition("=")
             sets[key]     = "" if named[key].flag else value or next(pinned)
 
-        return cls(name=invocation.task, passes="$@" in invocation.words, sets=sets)
+        return cls(forwards="$@" in invocation.words, name=invocation.task, sets=sets)
 
 
 class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -333,9 +315,9 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
         """
         Sets the subcommand out under a heading the page's outline lists,
         holding the summary and the paragraphs its help sets beneath it,
-        the line `--help` opens on beside the task that runs it, a table of
-        what each option accepts and comes to when left out, and the worked
-        examples its docstring closes on.
+        the line `--help` opens on, a table of what each option accepts and
+        comes to when left out, and the worked examples its docstring closes
+        on.
         """
         return "\n\n".join(
             filter(
@@ -344,7 +326,6 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
                     f"{'#' * 3} `{self.name}`",
                     self.summary, self.description,
                     f"```console\n{self.usage}\n```",
-                    self.ran,
                     str(
                         Table(
                             headers = ["Option", "Accepts", "Left Out", "Meaning"],
@@ -357,16 +338,6 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
                 ]
             )
         )
-
-    @computed_field
-    @property
-    def ran(self) -> str:
-        """
-        Says which `mise` task runs the subcommand, or that none does, which
-        the command page sets beneath the subcommand's usage and the site's
-        panel sets wherever no task runs what a reader has set.
-        """
-        return self.task.said if self.task else "No `mise` task runs it."
 
     @classmethod
     def read(

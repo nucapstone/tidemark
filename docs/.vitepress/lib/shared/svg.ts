@@ -1,3 +1,5 @@
+import { requireString } from './require-string.ts'
+
 export type Attributes = Readonly<Record<string, Value>>
 
 export type Box = readonly [left: number, top: number, across: number, down: number]
@@ -6,7 +8,24 @@ export type Point = readonly [x: number, y: number]
 
 type Value = number | string
 
+/**
+ * What an SVG file draws, meaning its own box, how wide and how tall that box
+ * is, and every element inside it but the sheet that colors them.
+ */
+export interface Drawn {
+  across  : number
+  down    : number
+  inked   : string
+  viewBox : string
+}
+
+export const DEGREE                   = Math.PI / 180
 const ESCAPES: Record<string, string> = { '"': '&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }
+/**
+ * A file's own box and everything it draws, where its opening tag ends at the
+ * first `>`.
+ */
+const FILED = /^<svg[^>]*\bviewBox="([^"]+)"[^>]*>(.*)<\/svg>\s*$/su
 /**
  * An id a drawing declares, or a reference to one, split into what leads it
  * and the id itself.
@@ -17,6 +36,7 @@ const REFERENCED = /(\bid="|url\(#|href="#)([^")]+)/gu
  * absorbs the drift of adding a step many times over.
  */
 const SAME                            = 1e-9
+const SHEET                           = /<style>.*?<\/style>/su
 export const TAU                      = Math.PI * 2
 const XMLNS                           = 'http://www.w3.org/2000/svg'
 
@@ -28,6 +48,20 @@ export function clamp(value: number, low = 0, high = 1): number {
 }
 
 export const distance = ([ax, ay]: Point, [bx, by]: Point): number => Math.hypot(ax - bx, ay - by)
+
+/**
+ * Reads an SVG file's box, how wide and how tall that box is, and what the file
+ * draws, leaving its sheet behind, so a page setting the drawing inline colors
+ * it from its own classes and nothing the file declares reaches the rest of the
+ * page.
+ */
+export function drawnIn(file: string): Drawn {
+  const [, box, inked]             = FILED.exec(file) ?? []
+  const viewBox                    = requireString(box, 'the file carries no viewBox')
+  const [, , across = 0, down = 0] = viewBox.split(' ').map(Number)
+  const drawn                      = requireString(inked, 'the file draws nothing').replace(SHEET, '')
+  return { across, down, inked: drawn, viewBox }
+}
 
 /**
  * Turns the corners of a path with a small arc, so an angle reads as one taken
@@ -87,6 +121,13 @@ export const fmt = (value: Value): string => fixed(value, 1)
 export const level = (y: number, from: number, to: number): string => `M${xy([from, y])} H${fmt(to)}`
 
 export const plumb = (x: number, from: number, to: number): string => `M${xy([x, from])} V${fmt(to)}`
+
+/**
+ * The point standing `radius` from `middle` at `degrees`, clockwise from three
+ * o'clock as a drawing's downward y turns them.
+ */
+export const polar = ([x, y]: Point, radius: number, degrees: number): Point =>
+  [x + radius * Math.cos(degrees * DEGREE), y + radius * Math.sin(degrees * DEGREE)]
 
 export const polygon = (points: readonly Point[]): string => `${trail(points)} Z`
 

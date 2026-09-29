@@ -1,11 +1,11 @@
 import type { PropType, Ref, VNode } from 'vue'
 import { computed, defineComponent, h, nextTick, onMounted, ref, withDirectives } from 'vue'
 
-import * as calendar from '../../lib/shared/calendar.ts'
-import { vFit }      from '../fitting.ts'
+import * as dates from '../../lib/shared/dates.ts'
+import { vFit }    from '../fitting.ts'
 
 /**
- * What the calendar is given, as `Calendar` declares it.
+ * What the calendar is given, as `CommandCalendar` declares it.
  */
 interface Given {
   count   : number
@@ -26,7 +26,6 @@ interface Told {
   point : (day: string | null) => void
 }
 
-const DAY = 86_400_000
 
 /**
  * The months a reader looks through and the day they have reached, which is
@@ -36,25 +35,25 @@ class Days {
   readonly focused = ref<string | null>(null)
   readonly given   : Given
   readonly grid    = ref<HTMLElement>()
-  readonly home    : Ref<calendar.Month>
+  readonly home    : Ref<dates.Month>
   readonly told    : Told
 
   readonly months = computed(() =>
-    calendar.shown(calendar.dayOf(this.home.value, 1), this.given.count, this.given.late))
+    dates.shown(dates.dayIn(this.home.value, 1), this.given.count, this.given.late))
 
   /**
    * The day that takes the keyboard's focus, the one last reached or picked
    * where it is in view, and otherwise the first day of the day's own month.
    */
   readonly aim = computed(() => [this.focused.value, this.given.value]
-    .find(day => day && calendar.holds(this.months.value, day))
-    ?? calendar.dayOf(this.months.value[this.given.late ? this.months.value.length - 1 : 0]!, 1))
+    .find(day => day && dates.holds(this.months.value, day))
+    ?? dates.dayIn(this.months.value[this.given.late ? this.months.value.length - 1 : 0]!, 1))
 
   constructor(given: Given, told: Told) {
     const opening = given.value || given.pinned || new Date().toISOString().slice(0, 10)
     this.given = given
     this.told  = told
-    this.home  = ref<calendar.Month>({
+    this.home  = ref<dates.Month>({
       month : Number(opening.slice(5, 7)) - 1,
       year  : Number(opening.slice(0, 4))
     })
@@ -74,10 +73,10 @@ class Days {
    */
   keyed(event: KeyboardEvent): void {
     const day  = (event.target as HTMLElement).dataset.day
-    const next = day ? calendar.stepped(day, event.key) : null
+    const next = day ? dates.moved(day, event.key) : null
     if (!day || !next) return
     event.preventDefault()
-    if (!calendar.holds(this.months.value, next)) this.shift(next < day ? -1 : 1)
+    if (!dates.holds(this.months.value, next)) this.shift(next < day ? -1 : 1)
     void this.focus(next)
   }
 
@@ -94,7 +93,7 @@ class Days {
    * Turns the months over by `by`, back where it is negative.
    */
   shift(by: number): void {
-    this.home.value = calendar.shifted(this.home.value, by)
+    this.home.value = dates.shifted(this.home.value, by)
   }
 }
 
@@ -103,18 +102,18 @@ class Days {
  * and ringed where it is the day the task sets, on the band where the span
  * holds it.
  */
-const day = (days: Days, cell: calendar.Cell): VNode => h('button', {
+const day = (days: Days, cell: dates.Cell): VNode => h('button', {
   'aria-current'   : cell.day === days.given.value ? 'date' : undefined,
   'aria-label'     : [
-    calendar.said(cell.day),
+    dates.said(cell.day),
     cell.in ? 'in the fetch' : '',
     cell.day === days.given.pinned ? days.given.taskDay : ''
   ].filter(Boolean).join(', '),
-  'class'          : ['tm-calendar-day', {
-    'tm-calendar-from' : cell.from,
-    'tm-calendar-in'   : cell.in,
-    'tm-calendar-task' : cell.day === days.given.pinned,
-    'tm-calendar-to'   : cell.to
+  'class'          : ['tm-command-calendar-day', {
+    'tm-command-calendar-from' : cell.from,
+    'tm-command-calendar-in'   : cell.in,
+    'tm-command-calendar-task' : cell.day === days.given.pinned,
+    'tm-command-calendar-to'   : cell.to
   }],
   'data-day'       : cell.day,
   'onClick'        : () => days.told.pick(cell.day),
@@ -128,36 +127,36 @@ const day = (days: Days, cell: calendar.Cell): VNode => h('button', {
  * The row beneath the months, which sets out the span in words and, where the
  * task sets another day than the one picked, offers that day.
  */
-const legend = (days: Days): VNode => h('div', { class: 'tm-calendar-legend' }, [
+const legend = (days: Days): VNode => h('div', { class: 'tm-command-calendar-legend' }, [
   withDirectives(
-    h('span', { class: 'tm-caps tm-calendar-span' }),
+    h('span', { class: 'tm-caps tm-command-calendar-span' }),
     [[vFit, { readings: spanned(days.given.span) }]]
   ),
   days.given.pinned && days.given.pinned !== days.given.value ? h('button', {
-    'aria-label' : `Use ${days.given.taskDay}, ${calendar.said(days.given.pinned)}`,
-    'class'      : 'tm-caps tm-calendar-use',
+    'aria-label' : `Use ${days.given.taskDay}, ${dates.said(days.given.pinned)}`,
+    'class'      : 'tm-caps tm-command-calendar-use',
     'onClick'    : () => days.told.pick(days.given.pinned!),
     'type'       : 'button'
-  }, [h('i', { 'aria-hidden': 'true', 'class': 'tm-calendar-ring' }), 'use the task’s day']) : null
+  }, [h('i', { 'aria-hidden': 'true', 'class': 'tm-command-calendar-ring' }), 'use the task’s day']) : null
 ])
 
 /**
  * One month, its title, the days of the week, and six weeks of days.
  */
-const month = (days: Days, shown: calendar.Month): VNode => h('div', { class: 'tm-calendar-month' }, [
-  h('strong', { class: 'tm-calendar-title' }, calendar.titled(shown)),
-  h('div', { 'aria-hidden': 'true', 'class': 'tm-calendar-weekdays' },
-    ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(one => h('span', {}, one))),
-  h('div', { class: 'tm-calendar-days' }, calendar.cells(shown, days.given.span).map(cell =>
-    cell ? day(days, cell) : h('span', { 'aria-hidden': 'true', 'class': 'tm-calendar-blank' })))
+const month = (days: Days, shown: dates.Month): VNode => h('div', { class: 'tm-command-calendar-month' }, [
+  h('strong', { class: 'tm-command-calendar-title' }, dates.titled(shown)),
+  h('div', { 'aria-hidden': 'true', 'class': 'tm-command-calendar-weekdays' },
+    dates.WEEKDAYS.map(one => h('span', {}, one))),
+  h('div', { class: 'tm-command-calendar-days' }, dates.cells(shown, days.given.span).map(cell =>
+    cell ? day(days, cell) : h('span', { 'aria-hidden': 'true', 'class': 'tm-command-calendar-blank' })))
 ])
 
 /**
- * A step through the months, a year or a month back or on.
+ * A move through the months, a year or a month back or on.
  */
 const nav = (days: Days, label: string, glyph: string, by: number): VNode => h('button', {
   'aria-label' : label,
-  'class'      : 'tm-calendar-nav',
+  'class'      : 'tm-command-calendar-nav',
   'onClick'    : () => days.shift(by),
   'type'       : 'button'
 }, glyph)
@@ -169,9 +168,9 @@ const nav = (days: Days, label: string, glyph: string, by: number): VNode => h('
 function spanned(span: readonly string[]): string[] {
   const [start, end] = span.toSorted()
   if (start === undefined || end === undefined) return []
-  const count = (Date.parse(end) - Date.parse(start)) / DAY + 1
+  const count = (Date.parse(end) - Date.parse(start)) / dates.DAY + 1
   const held  = `${count.toLocaleString('en-US')} ${count === 1 ? 'day' : 'days'}`
-  return [`${calendar.said(start)} to ${calendar.said(end)}, ${held}`, held]
+  return [`${dates.said(start)} to ${dates.said(end)}, ${held}`, held]
 }
 
 /**
@@ -180,8 +179,8 @@ function spanned(span: readonly string[]): string[] {
  * running through them, and the day the task sets ringed, with a shortcut to it
  * wherever it differs from the day picked.
  */
-export const Calendar = defineComponent({
-  name: 'Calendar',
+export const CommandCalendar = defineComponent({
+  name: 'CommandCalendar',
 
   props: {
     count   : { required: true, type: Number },
@@ -204,18 +203,18 @@ export const Calendar = defineComponent({
       point : pointed => emit('point', pointed)
     })
     onMounted(() => days.focus(days.aim.value))
-    return (): VNode => h('div', { 'aria-label': props.label, 'class': 'tm-calendar', 'role': 'dialog' }, [
+    return (): VNode => h('div', { 'aria-label': props.label, 'class': 'tm-command-calendar', 'role': 'dialog' }, [
       h('div', {
-        class          : 'tm-calendar-months',
+        class          : 'tm-command-calendar-months',
         onKeydown      : (event: KeyboardEvent) => days.keyed(event),
         onPointerleave : () => days.point(null),
         ref            : days.grid
       }, [
-        h('span', { class: 'tm-calendar-navs tm-calendar-back' }, [
+        h('span', { class: 'tm-command-calendar-navs tm-command-calendar-back' }, [
           nav(days, 'Previous year', '«', -12),
           nav(days, 'Previous month', '‹', -1)
         ]),
-        h('span', { class: 'tm-calendar-navs tm-calendar-on' }, [
+        h('span', { class: 'tm-command-calendar-navs tm-command-calendar-on' }, [
           nav(days, 'Next month', '›', 1),
           nav(days, 'Next year', '»', 12)
         ]),

@@ -175,7 +175,9 @@ def test_delete_reports_whether_github_accepted_it(
         stderr     = "HTTP 404: no such cache"
     )
 
-    assert prune.Entry(**entry("uv-Linux-aaa", cache_id=7, size_bytes=11)).delete() is accepted
+    assert prune.Entry(
+        **entry("uv-Linux-aaa", cache_id=7, size_bytes=11)
+    ).delete() is accepted
     assert reported in capsys.readouterr().out
     assert list(fp.calls) == [["gh", "cache", "delete", "7"]]
 
@@ -185,7 +187,7 @@ def test_a_failed_listing_stops_the_run_before_any_delete(
     prune : ModuleType
 ):
     """
-    Asserts that a failed `gh cache list` exits the run before any delete,
+    Asserts that a failed `gh cache list` stops the task before any delete,
     carrying the error `gh` reported as a GitHub Actions annotation.
     """
     fp.register(["gh", "cache", "list", fp.any()], returncode=1, stderr="HTTP 403")

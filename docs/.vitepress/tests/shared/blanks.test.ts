@@ -9,7 +9,7 @@ const optionOf = (name: string): commands.Option =>
 
 describe('the picker a blank opens', () => {
   it.each([
-    { kind: 'words', name: 'STATIONS' },
+    { kind: 'words', name: 'GAUGES' },
     { kind: 'date', name: '--start' },
     { kind: 'number', name: '--radius-m' },
     { kind: 'choice', name: '--quality-flag' }
@@ -25,9 +25,9 @@ describe('what a blank reads', () => {
     { name: '--radius-m', reads: '20,000', value: '20000' },
     { name: '--radius-m', reads: '', value: '' },
     { name: '--quality-flag', reads: 'suspect', value: 'suspect' },
-    { name: 'STATIONS', reads: 'every gauge the ERDDAP serves', value: '' },
-    { name: 'STATIONS', reads: 'Port Clyde', value: 'Hohonu_tide_Port_Clyde_ME' },
-    { name: 'STATIONS', reads: '2 gauges', value: 'Hohonu_tide_Port_Clyde_ME  Hohonu_tide_ME_JON' },
+    { name: 'GAUGES', reads: 'every gauge the ERDDAP serves', value: '' },
+    { name: 'GAUGES', reads: 'Port Clyde', value: 'Hohonu_tide_Port_Clyde_ME' },
+    { name: 'GAUGES', reads: '2 gauges', value: 'Hohonu_tide_Port_Clyde_ME  Hohonu_tide_ME_JON' },
     { name: 'KEYS', reads: 'nobody2020', value: 'nobody2020' }
   ])('reads “$reads” for $name holding “$value”', ({ name, reads, value }) => {
     expect(blanks.labelOf(optionOf(name), value)).toBe(reads)
@@ -38,7 +38,7 @@ describe('what a blank reads', () => {
   })
 
   it.each([
-    '--start', '--radius-m', '--quality-flag', 'STATIONS', 'KEYS', 'STEPS'
+    '--start', '--radius-m', '--quality-flag', 'GAUGES', 'KEYS', 'STEPS'
   ])('reads its widest for %s', name => {
     const option = optionOf(name)
     const held   = {
@@ -59,7 +59,7 @@ describe('what a blank reads', () => {
 describe('the words a blank lends the line', () => {
   it('shows a resting option by its name and default, and an argument by its placeholder', () => {
     expect(blanks.ghostOf(optionOf('--radius-m'))).toStrictEqual(['--radius-m', '5000'])
-    expect(blanks.ghostOf(optionOf('STATIONS'))).toStrictEqual(['<stations>'])
+    expect(blanks.ghostOf(optionOf('GAUGES'))).toStrictEqual(['<gauges>'])
   })
 
   it('reads the words a list holds in the order a reader named them', () => {

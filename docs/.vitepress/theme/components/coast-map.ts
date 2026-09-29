@@ -1,9 +1,9 @@
-import { type VNode, capitalize, defineComponent, h, watch, withKeys, withModifiers } from 'vue'
+import { type VNode, capitalize, defineComponent, h, mergeProps, watch, withKeys, withModifiers } from 'vue'
 
 import * as coast   from '../../lib/shared/coast.ts'
 import { of }       from '../../lib/shared/paint.ts'
-import { CARDS }    from '../../lib/shared/schemas.ts'
 import * as gauges  from '../../lib/shared/stations.ts'
+import { PAUSES }   from '../../lib/shared/timing.ts'
 import { Card }     from '../card.ts'
 import { reaching } from '../reaching.ts'
 
@@ -52,17 +52,20 @@ const resting = (): string => SITES.length === gauges.STATIONS.length
  * the sensor each one reads, so the card states the rest once.
  */
 const stationCard = (site: Site, card: Card<Site>): VNode => {
-  const [place] = site as readonly [gauges.Station, ...gauges.Station[]]
-  return h('div', { class: ['tm-station', `tm-station-${gauges.standingOf(place)}`], ...card.seated }, [
+  const [place]  = site as readonly [gauges.Station, ...gauges.Station[]]
+  const standing = gauges.standingOf(place)
+  return h('div', mergeProps({ class: ['tm-station', `tm-station-${standing}`] }, card.seated), [
     h('div', { class: 'tm-station-one' }, [
-      h('span', { class: 'tm-station-name' }, place.name),
-      h('span', { class: 'tm-station-where' }, [h('span', { class: 'tm-station-coords' }, degrees(place))]),
+      h('span', { class: 'tm-station-name tm-card-band' }, place.name),
+      h('span', { class: 'tm-station-where tm-card-band' }, [
+        h('span', { class: 'tm-station-coords' }, degrees(place))
+      ]),
       h('dl', { class: 'tm-station-facts' }, FACTS.flatMap(fact => {
         const held = listed(site.map(one => one[fact]))
         return held ? [h('dt', { class: 'tm-caps' }, capitalize(fact)), h('dd', {}, held)] : []
       }))
     ]),
-    h('p', { class: 'tm-station-says' }, gauges.STANDING[gauges.standingOf(place)])
+    h('p', { class: 'tm-station-says tm-card-well' }, gauges.STANDING[standing])
   ])
 }
 
@@ -76,7 +79,7 @@ export const CoastMap = defineComponent({
   name: 'CoastMap',
 
   setup() {
-    const card  = new Card<Site>(CARDS.station)
+    const card  = new Card<Site>(PAUSES.station)
     const chart = coast.coastChart()
 
     watch(card.mark, (now, was) => {

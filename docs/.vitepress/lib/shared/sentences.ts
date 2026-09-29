@@ -1,8 +1,8 @@
 import type { PaletteName } from './palette.ts'
 
 /**
- * A subcommand a reader reaches for at any time rather than at a stage of the
- * route, under the words the panel's menu names it by.
+ * A subcommand a reader reaches for at any time rather than at one of the
+ * panel's tabs, under the words the panel's menu names it by.
  */
 interface Errand {
   name       : string
@@ -20,7 +20,7 @@ interface Blank {
 }
 
 /**
- * The words that open a subcommand's sentence, set in its stage's color.
+ * The words that open a subcommand's sentence, set in its tab's color.
  */
 interface Lead { lead: string }
 
@@ -46,9 +46,10 @@ interface Scale {
 }
 
 /**
- * A stage of the route from a fresh clone to a computed run, painted in `hue`.
+ * One tab of the panel, a subcommand between a fresh clone and a computed
+ * run, painted in `hue`.
  */
-interface Stage {
+interface Tab {
   hue        : PaletteName
   subcommand : string
 }
@@ -74,7 +75,8 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'See what was kept', subcommand: 'tidemark cache' },
   { name: 'Rebuild the catalog', subcommand: 'tidemark catalog' },
   { name: 'Empty the data', subcommand: 'tidemark clean' },
-  { name: 'Cite a study', subcommand: 'tidemark cite' }
+  { name: 'Cite a study', subcommand: 'tidemark cite' },
+  { name: 'Rebuild the schedule', subcommand: 'tidemark schedule' }
 ]
 export const ANYTIME_HUE: PaletteName = 'cashmere'
 /**
@@ -83,7 +85,7 @@ export const ANYTIME_HUE: PaletteName = 'cashmere'
  */
 export const LISTS: Readonly<Record<string, List>> = {
   KEYS     : { empty: 'a study', noun: 'study', nouns: 'studies' },
-  STATIONS : { empty: 'every gauge the ERDDAP serves', noun: 'gauge', nouns: 'gauges' },
+  GAUGES : { empty: 'every gauge the ERDDAP serves', noun: 'gauge', nouns: 'gauges' },
   STEPS    : { empty: 'every step', noun: 'step', nouns: 'steps' }
 }
 /**
@@ -103,11 +105,11 @@ export const PRESETS: Readonly<Record<string, Scale>> = {
   }
 }
 /**
- * The stages from a fresh clone to a computed run, in the order
+ * The panel's tabs from a fresh clone to a computed run, in the order
  * `reproduce/clone.md` takes them, each in the color its data wears across the
  * site.
  */
-export const ROUTE: readonly Stage[] = [
+export const TABS: readonly Tab[] = [
   { hue: 'seacaller', subcommand: 'tidemark login' },
   { hue: 'celadon', subcommand: 'tidemark fetch gauges' },
   { hue: 'apricot', subcommand: 'tidemark fetch swot' },
@@ -134,7 +136,7 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
     { lead: 'Empty `data/`' }, ' of everything but the stakeholder’s files and the record of each run.'
   ],
   'tidemark fetch gauges': [
-    { lead: 'Fetch the water levels' }, ' of ', { blank: 'STATIONS' }, ' from ', { blank: '--start' },
+    { lead: 'Fetch the water levels' }, ' of ', { blank: 'GAUGES' }, ' from ', { blank: '--start' },
     ' through ', { blank: '--end' }, '.'
   ],
   'tidemark fetch swot': [
@@ -143,6 +145,11 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   'tidemark login': [
     { flag: '--check', off: 'Log in to', on: 'Check the login for', turns: true },
     { lead: ' NASA Earthdata' }, { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
+  ],
+  'tidemark schedule': [
+    { flag: '--check', off: 'Rebuild', on: 'Check', turns: true }, ' ', { lead: 'the pass schedule' },
+    { flag: '--check', off: ' from', on: ' against', turns: false }, ' the passes the fetch kept',
+    { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
   ],
   'tidemark run': [
     { lead: 'Compute' }, ' ', { blank: 'STEPS' }, ', comparing each gauge with the ',

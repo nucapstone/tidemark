@@ -28,8 +28,7 @@ def catalog(*, check: bool = False) -> int | str:
         mise run data:catalog
         ```
 
-        Read those same services without writing anything, which is what to
-        run before a release:
+        Read those same services without writing anything:
 
         ```bash
         mise run data:catalog -- --check

@@ -3,12 +3,12 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { h }                    from 'vue'
 
-import { CARDS }        from '../../lib/shared/schemas.ts'
+import { PAUSES }       from '../../lib/shared/timing.ts'
 import { GlossaryTerm } from '../../theme/components/glossary-term.ts'
 import { after, test }  from '../common/mounting.ts'
 
 const LEAVING = ['pointerleave', 'blur']
-const SHUT    = CARDS.glossary
+const SHUT    = PAUSES.glossary
 
 /**
  * VitePress resolves this against the site's own base only inside a build.

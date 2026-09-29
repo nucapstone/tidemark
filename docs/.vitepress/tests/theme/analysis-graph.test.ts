@@ -31,7 +31,7 @@ const graph = () => {
   }
 }
 
-const joined = (run: SVGElement): string => `${run.dataset.from}>${run.dataset.to}`
+const joined = (edge: SVGElement): string => `${edge.dataset.from}>${edge.dataset.to}`
 
 const keyed = (): string[] => mount(AnalysisGraph).findAll('.tm-dag-key-name').map(name => name.text())
 
@@ -44,8 +44,8 @@ const named = (step: SVGElement): string => step.dataset.step!
  */
 function plated(steps: readonly analysis.Step[] = analysis.STEPS): {
   drawn  : SVGSVGElement,
+  edges  : SVGElement[],
   hold   : (name: string | null) => void,
-  runs   : SVGElement[],
   steps  : SVGElement[],
   washed : () => string[]
 } {
@@ -54,15 +54,15 @@ function plated(steps: readonly analysis.Step[] = analysis.STEPS): {
   const drawn             = document.body.querySelector('svg')!
   return {
     drawn  : drawn,
+    edges  : [...drawn.querySelectorAll<SVGElement>('.tm-dag-edge')],
     hold   : name => { light(drawn, name, plan) },
-    runs   : [...drawn.querySelectorAll<SVGElement>('.tm-dag-run')],
     steps  : [...drawn.querySelectorAll<SVGElement>('[data-step]')],
     washed : () => [plate.WASH, plate.OVER].map(pane => drawn.querySelector(`.${pane}`)!.innerHTML)
   }
 }
 
-const touching = (runs: SVGElement[], lit: ReadonlySet<string>): string[] =>
-  runs.filter(run => lit.has(run.dataset.from!) && lit.has(run.dataset.to!)).map(joined)
+const touching = (edges: SVGElement[], lit: ReadonlySet<string>): string[] =>
+  edges.filter(edge => lit.has(edge.dataset.from!) && lit.has(edge.dataset.to!)).map(joined)
 
 describe('reaching for a step', () => {
   test('holds every step that one touches and sets the rest back', () => {
@@ -78,10 +78,10 @@ describe('reaching for a step', () => {
     expect(flagged(steps, 'on').map(named)).toEqual([ROOT])
   })
 
-  test('holds a run only where it touches the step at both ends', () => {
-    const { hold, runs } = plated()
+  test('holds an edge only where it touches the step at both ends', () => {
+    const { edges, hold } = plated()
     hold(LEAF)
-    expect(flagged(runs, 'near').map(joined)).toEqual(touching(runs, analysis.kin(LEAF)))
+    expect(flagged(edges, 'near').map(joined)).toEqual(touching(edges, analysis.kin(LEAF)))
   })
 
   test('reads what a step touches from the graph it was handed, not the shipped one', () => {
@@ -100,13 +100,13 @@ describe('reaching for a step', () => {
 })
 
 describe('leaving the drawing', () => {
-  test('sets every step and run back rather than leaving the last one lit', () => {
-    const { drawn, hold, runs, steps } = plated()
+  test('sets every step and edge back rather than leaving the last one lit', () => {
+    const { drawn, edges, hold, steps } = plated()
     hold(ROOT)
     hold(null)
     expect(drawn.dataset.lit).toBe('0')
     expect(flagged(steps, 'near')).toHaveLength(steps.length)
-    expect(flagged(runs, 'near')).toHaveLength(runs.length)
+    expect(flagged(edges, 'near')).toHaveLength(edges.length)
     expect(flagged(steps, 'on')).toEqual([])
   })
 

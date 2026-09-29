@@ -122,7 +122,7 @@ def test_each_path_runs_the_gh_commands_its_snapshot_holds(
     """
     Asserts that each path runs exactly the `gh` commands its snapshot
     holds, one per line. The snapshots pin the paginated listing read, the
-    notes GitHub generates and the `main` target on a created draft, the
+    notes GitHub generates and the `--target main` on a created draft, the
     context a refreshed draft keeps above its freshly generated notes, and
     the absence of any write when a published release carries the version.
     """
@@ -184,7 +184,7 @@ def test_the_outputs_land_in_the_file_the_runner_names(
     tmp_path    : Path
 ):
     """
-    Asserts that the version, the state the run ends in, and the release's
+    Asserts that the version, the state `gha:cut` ends in, and the release's
     URL are written as `key=value` lines to the file `$GITHUB_OUTPUT` names,
     which the draft workflow's summary reads.
     """

@@ -1,5 +1,5 @@
 /* The panel on the command page, where a reader completes each subcommand as a sentence and
-   reads the line to type, each tint mixed from the hue of the subcommand's stage. */
+   reads the line to type, each tint mixed from the hue of the subcommand's tab. */
 .tm-command {
   --tm-command-hue    : var(--tm-toronto);
   --tm-command-ink    : color-mix(in oklab, var(--tm-command-hue) 58%, var(--vp-c-text-1));
@@ -19,9 +19,9 @@
   & p { margin: 0; }
 }
 
-/* The route, a tab per stage from a fresh clone to a computed run, and a menu of the
+/* The tabs from a fresh clone to a computed run, and a menu of the
    subcommands a reader runs at any time. */
-.tm-command-route {
+.tm-command-tabs {
   display        : flex;
   flex-wrap      : wrap;
   gap            : 0.15rem 1.1rem;
@@ -30,13 +30,15 @@
 }
 
 .tm-command-tab {
-  display       : inline-flex;
-  align-items   : baseline;
-  padding       : 0.15rem 0;
-  border-bottom : 2px solid transparent;
-  color         : var(--vp-c-text-2);
-  font          : 13px/1.6 var(--vp-font-family-mono);
-  transition    : color 200ms var(--tm-glide), border-color 200ms var(--tm-glide);
+  display                    : inline-flex;
+  align-items                : baseline;
+  padding                    : 0.15rem 0;
+  border-bottom              : 2px solid transparent;
+  color                      : var(--vp-c-text-2);
+  font                       : 13px/1.6 var(--vp-font-family-mono);
+  transition-duration        : var(--tm-time-fade);
+  transition-property        : color, border-color;
+  transition-timing-function : var(--tm-glide);
 
   & .tm-command-pip { background-color: var(--tm-command-tab); }
 
@@ -71,24 +73,13 @@
   color          : var(--tm-command-ink);
   font-size      : 0.6em;
   vertical-align : 0.2em;
-  transition     : transform 200ms var(--tm-glide);
+  transition     : transform var(--tm-time-move) var(--tm-glide);
 }
 
 [aria-expanded='true'] > .tm-command-caret::after { transform: rotate(180deg); }
 
 /* The sentence, stacked over an unseen copy of every subcommand's sentence at its widest, so
    the panel takes the height of the tallest whichever is shown. */
-.tm-command-stack {
-  display : grid;
-
-  & > * { grid-area: 1 / 1; }
-}
-
-.tm-command-sizer {
-  visibility     : hidden;
-  pointer-events : none;
-}
-
 .tm-command .tm-command-says {
   position    : relative;
   z-index     : 2;
@@ -118,7 +109,7 @@
   text-align       : center;
   vertical-align   : top;
   white-space      : nowrap;
-  transition       : background-color 220ms var(--tm-glide);
+  transition       : background-color var(--tm-time-fade) var(--tm-glide);
 
   &:hover, &:focus-visible, &[aria-expanded='true'] {
     background-color : var(--tm-command-lift);
@@ -157,7 +148,7 @@
 .tm-command div.tm-command-block {
   margin     : 0;
   overflow   : visible;
-  transition : background-color 240ms var(--tm-glide);
+  transition : background-color var(--tm-time-fade) var(--tm-glide);
 
   & pre {
     height              : var(--tm-command-room);
@@ -174,7 +165,7 @@
     white-space  : pre-wrap;
   }
 
-  & > span.lang { transition: opacity 200ms var(--tm-glide); }
+  & > span.lang { transition: opacity var(--tm-time-fade) var(--tm-glide); }
 }
 
 .tm-command-open div.tm-command-block {
@@ -184,11 +175,13 @@
 }
 
 .tm-command-token {
-  display       : inline-block;
-  border-radius : 3px;
-  text-indent   : 0;
-  white-space   : nowrap;
-  transition    : background-color 200ms var(--tm-glide), color 200ms var(--tm-glide);
+  display                    : inline-block;
+  border-radius              : 3px;
+  text-indent                : 0;
+  white-space                : nowrap;
+  transition-duration        : var(--tm-time-fade);
+  transition-property        : background-color, color;
+  transition-timing-function : var(--tm-glide);
 
   & .tm-command-pip {
     width          : 10px;
@@ -198,7 +191,7 @@
   }
 }
 
-.tm-command-runner { color: var(--vp-c-text-3); }
+.tm-command-runner { color: var(--vp-c-text-2); }
 
 .tm-command-on {
   background-color : color-mix(in srgb, var(--tm-command-hue) 20%, transparent);
@@ -207,7 +200,7 @@
 }
 
 .tm-command-ghost {
-  color      : var(--vp-c-text-3);
+  color      : var(--vp-c-text-2);
   font-style : italic;
   opacity    : 0.7;
 }
@@ -271,7 +264,7 @@
   border-radius : 999px;
   color         : var(--tm-command-ink);
   cursor        : pointer;
-  transition    : background-color 160ms var(--tm-glide);
+  transition    : background-color var(--tm-time-hover) var(--tm-glide);
 
   &:hover, &:focus-visible {
     background-color : var(--tm-command-wash);
@@ -297,7 +290,7 @@
   border-radius : 0 0 8px 8px;
   background    : var(--tm-command-pocket);
   box-shadow    : var(--tm-card-shadow);
-  animation     : tm-command-fold 320ms var(--tm-glide);
+  animation     : tm-command-fold var(--tm-time-enter) var(--tm-glide);
 }
 
 @keyframes tm-command-fold {
@@ -317,9 +310,6 @@
   & path { fill: var(--tm-command-pocket); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tm-command-folder { animation: none; }
-}
 
 @container (max-width: 480px) {
   .tm-command-stage { --tm-command-room: 160px; }
@@ -329,7 +319,7 @@
 
 /* The rows a folder holds, each naming a value the way a reader knows it, above a foot that
    reads the pointed one in full. */
-.tm-picker {
+.tm-command-picker {
   display        : flex;
   flex-direction : column;
   box-sizing     : border-box;
@@ -337,7 +327,7 @@
   padding        : 10px 4px 8px;
 }
 
-.tm-picker-find {
+.tm-command-picker-find {
   display       : flex;
   flex          : none;
   align-items   : baseline;
@@ -349,7 +339,7 @@
   & .tm-caps { color: var(--tm-command-ink); }
 }
 
-.tm-picker-query {
+.tm-command-picker-query {
   flex        : 1;
   min-width   : 0;
   border      : 0;
@@ -361,23 +351,23 @@
   &:focus { outline: none; }
 }
 
-.tm-picker-count {
+.tm-command-picker-count {
   flex  : none;
-  color : var(--vp-c-text-3);
+  color : var(--vp-c-text-2);
   font  : 11px/1 var(--vp-font-family-mono);
 }
 
-.tm-picker-rows {
+.tm-command-picker-rows {
   flex                : none;
   height              : calc(5 * 28px);
   overflow-y          : auto;
   overscroll-behavior : contain;
   scrollbar-width     : thin;
 
-  .tm-picker-searched & { height: calc(4 * 28px); }
+  .tm-command-picker-searched & { height: calc(4 * 28px); }
 }
 
-.tm-picker-row {
+.tm-command-picker-row {
   display       : flex;
   align-items   : center;
   gap           : 6px;
@@ -391,27 +381,27 @@
   color         : var(--vp-c-text-1);
   text-align    : left;
   cursor        : pointer;
-  transition    : background-color 140ms var(--tm-glide);
+  transition    : background-color var(--tm-time-hover) var(--tm-glide);
 
-  &.tm-picker-pointed, &:focus-visible {
+  &.tm-command-picker-pointed, &:focus-visible {
     background-color : color-mix(in srgb, var(--tm-command-hue) 20%, transparent);
     outline          : none;
   }
 }
 
-.tm-picker-mark {
+.tm-command-picker-mark {
   flex       : none;
   width      : 12px;
   color      : var(--tm-command-ink);
   font       : 700 12px/1 var(--vp-font-family-mono);
   text-align : center;
 
-  .tm-picker-pointed > &::before { content: '›'; }
+  .tm-command-picker-pointed > &::before { content: '›'; }
 
   [aria-selected='true'] > &::before { content: '✓'; }
 }
 
-.tm-picker-name {
+.tm-command-picker-name {
   flex        : 1 1 auto;
   min-width   : 0;
   overflow    : hidden;
@@ -427,13 +417,13 @@
   }
 }
 
-.tm-picker-row:has(.tm-picker-bar) .tm-picker-name {
+.tm-command-picker-row:has(.tm-command-picker-bar) .tm-command-picker-name {
   flex       : none;
   width      : 4.5em;
   text-align : right;
 }
 
-.tm-picker-bar {
+.tm-command-picker-bar {
   flex             : none;
   width            : 96px;
   height           : 4px;
@@ -448,23 +438,23 @@
   }
 }
 
-.tm-picker-default {
+.tm-command-picker-default {
   flex          : none;
   margin-left   : auto;
   padding       : 3px 5px;
   border-radius : 3px;
   box-shadow    : inset 0 0 0 1px color-mix(in srgb, var(--tm-command-ink) 30%, transparent);
-  color         : var(--vp-c-text-3);
+  color         : var(--vp-c-text-2);
   font-size     : 0.56rem;
 }
 
-.tm-command .tm-picker-none {
+.tm-command .tm-command-picker-none {
   padding : 4px 20px;
   color   : var(--vp-c-text-2);
   font    : italic 14px/20px var(--vp-font-family-base);
 }
 
-.tm-command .tm-picker-foot {
+.tm-command .tm-command-picker-foot {
   flex        : none;
   box-sizing  : border-box;
   height      : 43px;
@@ -485,7 +475,7 @@
 
 /* The calendar, a range picker of one month or two side by side, with the span's days on one
    band and a legend row beneath. */
-.tm-calendar {
+.tm-command-calendar {
   display        : flex;
   flex-direction : column;
   gap            : 6px;
@@ -494,7 +484,7 @@
   padding        : 8px 16px 6px 20px;
 }
 
-.tm-calendar-months {
+.tm-command-calendar-months {
   position        : relative;
   display         : grid;
   grid-auto-columns : minmax(0, 1fr);
@@ -502,30 +492,30 @@
   column-gap      : 28px;
 }
 
-.tm-calendar-month {
+.tm-command-calendar-month {
   display            : grid;
   grid-template-rows : 20px 14px auto;
   min-width          : 0;
 }
 
-.tm-calendar-title {
+.tm-command-calendar-title {
   color       : var(--vp-c-text-1);
   font        : 500 14px/20px var(--vp-font-family-base);
   text-align  : center;
 }
 
-.tm-calendar-navs {
+.tm-command-calendar-navs {
   position : absolute;
   top      : 0;
   z-index  : 1;
   display  : flex;
 }
 
-.tm-calendar-back { left: -4px; }
+.tm-command-calendar-back { left: -4px; }
 
-.tm-calendar-on { right: -4px; }
+.tm-command-calendar-on { right: -4px; }
 
-.tm-calendar-nav {
+.tm-command-calendar-nav {
   width         : 20px;
   height        : 20px;
   padding       : 0;
@@ -542,20 +532,20 @@
   }
 }
 
-.tm-calendar-weekdays, .tm-calendar-days {
+.tm-command-calendar-weekdays, .tm-command-calendar-days {
   display               : grid;
   grid-template-columns : repeat(7, minmax(0, 1fr));
 }
 
-.tm-calendar-weekdays span {
-  color      : var(--vp-c-text-3);
+.tm-command-calendar-weekdays span {
+  color      : var(--vp-c-text-2);
   font       : 500 9px/14px var(--vp-font-family-mono);
   text-align : center;
 }
 
-.tm-calendar-days { grid-auto-rows: 21px; }
+.tm-command-calendar-days { grid-auto-rows: 21px; }
 
-.tm-calendar-day {
+.tm-command-calendar-day {
   position    : relative;
   display     : grid;
   place-items : center;
@@ -568,15 +558,17 @@
   cursor      : pointer;
 
   & > span {
-    position             : relative;
-    z-index              : 1;
-    display              : grid;
-    place-items          : center;
-    width                : 21px;
-    height               : 21px;
-    border-radius        : 50%;
-    font-variant-numeric : tabular-nums;
-    transition           : background-color 140ms var(--tm-glide), box-shadow 140ms var(--tm-glide);
+    position                   : relative;
+    z-index                    : 1;
+    display                    : grid;
+    place-items                : center;
+    width                      : 21px;
+    height                     : 21px;
+    border-radius              : 50%;
+    font-variant-numeric       : tabular-nums;
+    transition-duration        : var(--tm-time-hover);
+    transition-property        : background-color, box-shadow;
+    transition-timing-function : var(--tm-glide);
   }
 
   &:hover > span, &:focus-visible > span { box-shadow: inset 0 0 0 1.5px var(--tm-command-ink); }
@@ -590,7 +582,7 @@
   }
 }
 
-.tm-calendar-in::before {
+.tm-command-calendar-in::before {
   content          : '';
   position         : absolute;
   top              : 1.5px;
@@ -600,24 +592,24 @@
   background-color : color-mix(in srgb, var(--tm-command-hue) 26%, transparent);
 }
 
-.tm-calendar-from::before {
+.tm-command-calendar-from::before {
   left          : calc(50% - 10.5px);
   border-radius : 9px 0 0 9px;
 }
 
-.tm-calendar-to::before {
+.tm-command-calendar-to::before {
   right         : calc(50% - 10.5px);
   border-radius : 0 9px 9px 0;
 }
 
-.tm-calendar-from.tm-calendar-to::before { border-radius: 9px; }
+.tm-command-calendar-from.tm-command-calendar-to::before { border-radius: 9px; }
 
-.tm-calendar-task > span {
+.tm-command-calendar-task > span {
   outline        : 1.25px dashed color-mix(in srgb, var(--tm-command-ink) 70%, transparent);
   outline-offset : -1.25px;
 }
 
-.tm-calendar-legend {
+.tm-command-calendar-legend {
   display     : flex;
   align-items : center;
   gap         : 16px;
@@ -629,14 +621,14 @@
   white-space : nowrap;
 }
 
-.tm-calendar-span {
+.tm-command-calendar-span {
   flex      : 1 1 auto;
   min-width : 0;
   overflow  : hidden;
-  color     : var(--vp-c-text-3);
+  color     : var(--vp-c-text-2);
 }
 
-.tm-calendar-use {
+.tm-command-calendar-use {
   display       : inline-flex;
   flex          : none;
   align-items   : center;
@@ -655,7 +647,7 @@
   }
 }
 
-.tm-calendar-ring {
+.tm-command-calendar-ring {
   width          : 10px;
   height         : 10px;
   border-radius  : 50%;
@@ -664,5 +656,5 @@
 }
 
 @container (max-width: 480px) {
-  .tm-calendar { padding-inline: 12px; }
+  .tm-command-calendar { padding-inline: 12px; }
 }

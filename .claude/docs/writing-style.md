@@ -11,7 +11,7 @@ The rules differ by audience rather than by topic.
 | **Audience** | **Covers** | **Takes** |
 |---|---|---|
 | Published prose | *The README, a page under the repository's `docs/`, an issue spec, a PR body, a release note, a commit message, a docstring, a skill or agent file, a hook advisory string* | The full conventions in this file, because a teammate, the instructor, and the stakeholder read them |
-| Conversation with the user | *A findings list, a pass report, a status summary, the answer to a direct question* | The narrower set under Talking to the User, without the ornamental conventions (*italicized parentheticals, bolded metrics, the ban on the sub-eight-word opener, the preference for flowing prose over bullets*) |
+| Conversation with the user | *A findings list, a round report, a status summary, the answer to a direct question* | The narrower set under Talking to the User, without the ornamental conventions (*italicized parentheticals, bolded metrics, the ban on the sub-eight-word opener, the preference for flowing prose over bullets*) |
 
 These rules bind both audiences, because each is about precision rather than register:
 
@@ -41,7 +41,7 @@ The repertoire to draw from, varied across paragraphs so no single word becomes 
 
 ### Acceptable Colon Uses
 
-1. Introducing a list (*"the three stages: fetch, match, compare"*)
+1. Introducing a list (*"the three steps: fetch, match, compare"*)
 2. Introducing a label or title (*"Figure 1: Water level at Portland across the pass"*)
 3. A mid-heading separator for a numbered step (*"Step 1: Read Context"*)
 
@@ -62,8 +62,8 @@ The single test behind every rule here is whether an engineer would actually say
 - Keep the fixed idioms every engineer says without thinking (*a function "expects" two arguments, the interpreter "complains"*), and cut attributed desire, intent, or belief
 - No casual software jargon or startup-deck metaphor for code behavior (*a surface "painting from" a source, a change "riding" a refactor, a PR that "takes the opening to" act, a transform that "works in" a gap, a model that "buys" accuracy*), and reach for the literal verb (*reads, removes, moves, includes, is declared, addresses, yields*)
 - Plain location idioms stay (*a value "lives in" a file, a default "baked into" the config*), gated by the same test
-- No made-up verb or compressed shorthand no engineer would say out loud (*a value "open-coded" into a function, several call sites sharing "a config read"*), so say it plain with the real terms and symbol names kept (*"each stage reads `config.radius` directly", "the three loaders duplicated this fetch"*)
-- A verb that doubles as the literal operation stays (*a task "fetches" the granules, a helper is "threaded through" three stages*)
+- No made-up verb or compressed shorthand no engineer would say out loud (*a value "open-coded" into a function, several call sites sharing "a config read"*), so say it plain with the real terms and symbol names kept (*"each step reads `config.radius` directly", "the three loaders duplicated this fetch"*)
+- A verb that doubles as the literal operation stays (*a task "fetches" the granules, a helper is "threaded through" three steps*)
 
 Precision in measurement stays, whereas compression in language goes, and four compressions recur:
 
@@ -101,7 +101,7 @@ A sentence in this voice opens on its subject and the literal verb of the operat
 
 The comma discipline leans heavy, one notch back from maximal, so the bullets below name where a comma lands and where it is skipped.
 
-- Always set off an introductory adverbial phrase or clause (*"Before fixing a radius, we looked...", "On the Portland record, the residual..."*)
+- Always set off an introductory adverbial phrase or clause (*"Before fixing a radius, we looked...", "On the Portland series, the residual..."*)
 - Take the optional comma at a genuine pause, including after a short transitional opener (*"So, the fetch runs first"*), before a coordinating conjunction joining two independent clauses, around a mild parenthetical, and after a transitional adverb
 - Skip the mid-sentence comma-pair interruption, so *"the answer, to me, is..."* becomes *"the answer to me is..."* or *"I think the answer is..."*
 - A comma plus a connective word replaces the em-dash or semicolon, never a bare comma joining two independent clauses
@@ -179,6 +179,12 @@ A sentence states what holds now, so it never pins itself to the day a choice wa
 
 ---
 
+## What the Code Does
+
+A docstring, a comment, and a site page describe the machinery the package runs, meaning what the code does and why it does it that way, and leave out what it does not do, an option no step takes, a case no input reaches, and what a later change would need, since each such sentence spends a reader's attention on nothing they can run. An exclusion the code itself makes stays, because stating it describes the code (*`series` leaving out `station`, which the series takes from the station catalog*).
+
+---
+
 ## Backtick Punctuation Tokens
 
 When prose names a punctuation token as a thing-the-code-uses rather than a thing-the-sentence-uses, render it in backticks so the mono face signals the syntactic role, so *"Align `:`, `=`, and `as` vertically across grouped items"* rather than the bare marks. The same applies to operator tokens (*`` `:=` ``, `` `->` ``*) and to short syntactic phrases referenced as code shapes (*`` `from … import …` ``*).
@@ -204,7 +210,7 @@ Backticks wrap file paths, module and package names, function and method names, 
 |---|---|---|
 | The project in body prose | Italic and capitalized, bold as well on its first mention in a README or a site page | *Tidemark*, `***Tidemark***` |
 | The package, the command, the repository | Code | `tidemark`, `tidemark --version`, `nucapstone/tidemark` |
-| A task or a config key | Code | `mise ci`, `[tool.prose]`, `[project].version` |
+| A task or a config key | Code | `mise verify`, `[tool.prose]`, `[project].version` |
 | The class | Unspaced and capitalized, never with a space | DS5500 |
 | The formatter as a tool | Italic | *Prose* |
 | The formatter's commands and package | Code | `prose format`, `prose check`, `prose-formatter` |
@@ -214,7 +220,7 @@ Backticks wrap file paths, module and package names, function and method names, 
 
 ## Math Notation
 
-A genuinely mathematical expression renders as inline math (*`$...$`*) rather than inline code, covering equations, dimension products, and intervals, with display math reserved for an equation a section is actually about. A code-shaped token such as `radius_m=500` stays in backticks even when it carries a number.
+A genuinely mathematical expression renders as inline math (*`$...$`*) rather than inline code, covering equations, dimension products, and intervals, with display math reserved for an equation a section is actually about. A code-shaped token such as `radius_m=500` stays in backticks even when it carries a number. A length a sentence names on its own, such as the water's height *h*, is an italic letter (*`*h*`*), which GitHub shows plainly and the site sets as `docs-site.md` → Marking a Page's Own Words describes.
 
 ---
 
@@ -262,7 +268,7 @@ No hard line wraps in Markdown prose, because hard-wrapped Markdown produces awk
 
 | **Shape to Avoid** | **Replacement** |
 |---|---|
-| A run of clipped sentences carrying one line of reasoning (*"The network has twenty gauges. They report every six minutes. The records are in meters."*) | *"The network's twenty gauges report every six minutes, with each record a water level in meters above the sensor's own datum."* |
+| A run of clipped sentences carrying one line of reasoning (*"The network has twenty gauges. They report every six minutes. The readings are in meters."*) | *"The network's twenty gauges report every six minutes, with each reading a water level in meters above the sensor's own datum."* |
 | Verbless noun phrases hung off a framing clause (*"We work the matchup in two steps, first one pass over Portland, then the gauge interpolation"*) | Each action with its own verb (*"We start by reading one pass over Portland, then interpolate the gauge to the pass instant"*) |
 | A stacked premodifier pile (*"a 500-meter radius pixel subset"*) | A plain of-phrase (*"the pixels within 500 meters of the gauge"*) |
 
@@ -303,9 +309,9 @@ A findings page under the repository's `docs/` presents what the data show, with
 
 | **Shape** | **Rule** | **Example** |
 |---|---|---|
-| An instruction | Imperative and reproducible, naming the task or command a reader pastes | *"Recreate the figure with `mise run data:swot` followed by `mise run figures:plot`"*, once those land |
+| An instruction | Imperative and reproducible, naming the task or command a reader pastes | *"Rebuild the schedule with `mise run data:fetch:swot` followed by `mise run data:schedule`"* |
 | A result or interpretation | First person plural, since the team signs the work together, within what the data and the figure show, naming the limitation worth flagging | *"We noticed the residual at Bar Harbor grows with the tidal range and checked the interpolation window before reading it as a datum error"* |
-| Length | Three to four sentences per figure is the cap rather than the target | |
+| Length | Three to four sentences per figure is the cap rather than the aim | |
 | Vocabulary | The mission documentation's and the stakeholder's terms (*water surface elevation, water surface height, vertical datum, sensor elevation*), introduced once in plain words on a general-audience page and then used | |
 
 A trap sits on each side of the vocabulary, in that straying outward reaches for denser synonyms that add friction, whereas simplifying back to lay terms loses precision.
@@ -333,7 +339,7 @@ A message to the user answers them rather than demonstrating thoroughness, so it
 
 Prose that reaches GitHub from outside the site's own pages links the site wherever it names one of those pages or sections, so a reader reaches the documentation from wherever the project mentions it. That covers the README, `CONTRIBUTING.md`, a PR body, an issue spec, a milestone's tidings, and the instruction files.
 
-- A page's title or a section's heading is written as a bold link to its address on `tidemark.fyi` (*`**[The Gauge Records](https://tidemark.fyi/sources/series)**`, `**[On Windows](https://tidemark.fyi/reproduce/clone#on-windows)**`*), and a section of the site links its folder (*`**[Methods](https://tidemark.fyi/methods/)**`*)
+- A page's title or a section's heading is written as a bold link to its address on `tidemark.fyi` (*`**[The Gauge Series](https://tidemark.fyi/sources/series)**`, `**[On Windows](https://tidemark.fyi/reproduce/clone#on-windows)**`*), and a section of the site links its folder (*`**[Methods](https://tidemark.fyi/methods/)**`*)
 - A PR body or an issue describing a change to a page or a section names it this way rather than through its file path alone, and a page the change adds is linked at the address it takes once the change merges
 - A file path stays in backticks beside the link rather than inside it
 - A page on the site links another page with a plain relative link, since the site's own pages are the documentation
@@ -359,13 +365,13 @@ A reference to another file takes a Markdown link with the relative path, or an 
 | The structure of a PR body | `pr-template.md` |
 | What an unfiled spec carries and how it reads | `spec-writing.md` |
 | Wiring a spec's `depends` frontmatter into GitHub | `issue-deps.md` |
-| The weekly release cycle from version bump to published tag | `release.md` |
+| The weekly release from version bump to published tag | `release.md` |
 | The workflows, the rows, the gate, and the decisions behind them | `ci.md` |
 | The shape of a file under `.mise/tasks/` | `bash-style.md` |
 | Labels, module names, config keys, and CLI subcommands | `taxonomy.md` |
 | The palette, the typography, and the tagline | `visual-identity.md` |
 | What the repository's `docs/` carries and how a page reads | `docs-site.md` |
-| The shapes a review pass reports that are not defects | `false-positives.md` |
+| The shapes a review round reports that are not defects | `false-positives.md` |
 
 ---
 
@@ -385,6 +391,7 @@ Before publishing any Markdown file at the parent level or in the repository, sc
 - [ ] Backticks used for code-shaped tokens and punctuation tokens referenced as syntactic elements
 - [ ] No hardcoded counts of project-internal cardinalities
 - [ ] No date on when a choice was made or a figure measured, only dates in the domain's own history
+- [ ] No sentence on what the code does not do, an option it never takes, or a case no input reaches
 - [ ] Revisions of earlier work read as refine, expand, or set aside rather than fix or correct
 - [ ] Headings in title case, two to five words, no trailing punctuation
 - [ ] Bullets parallel in shape, no hard line wraps in prose
@@ -418,6 +425,6 @@ The instruction files are the one place these rules cannot lapse, because a docu
 
 1. Run the grep recipes above, which catch only what a regex can match
 2. Dispatch one agent to read the instruction files in full against these rules and return a `file:line`, rule, and fix list, naming the sanctioned formats below in its brief so it does not report them, since an author goes blind to their own tics and a stem such as *"ride"* slips past a literal *"rides"* grep every time
-3. When a hook changed, run `mise test`, which runs the cases pinning each hook's verdict and fails on any advisory carrying an em-dash, a semicolon, or a path or flag outside backticks, and `mise check`, which lints the package against the house style
+3. When a hook changed, run `mise test`, which runs the cases pinning each hook's verdict and fails on any advisory carrying an em-dash, a semicolon, or a path or flag outside backticks, and `mise lint`, which lints the package against the house style
 
 The sanctioned formats are the ` — ` separating a title from its hook in a `MEMORY.md` index, the semicolon joining clauses inside a `MEMORY.md` hook line, an em-dash separating cells in a Markdown table, and an em-dash named as the literal character a rule discusses.

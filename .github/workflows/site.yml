@@ -40,14 +40,14 @@ jobs:
             name    : 🧽 Lint
           - command : mise run site:typecheck
             name    : 🚩 Types
-          - command : mise run site:coverage
+          - command : mise run site:cover
             name    : 🥽 Vitest
             report  : site-coverage
-          - command : mise run site:cruft
+          - command : mise run site:scour
             name    : 🪣 Cruft
-          - command : mise run site:links
+          - command : mise run site:linkcheck
             name    : ⛓️ Links
-          - command : mise run site:served
+          - command : mise run site:proof
             name    : 🪟 Served
 
     steps:

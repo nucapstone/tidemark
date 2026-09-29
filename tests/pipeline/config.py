@@ -22,7 +22,7 @@ from pydantic   import TypeAdapter, ValidationError
 from pytest     import mark, param, raises
 
 from tidemark.pipeline.config import Box, Days, Names, PipelineConfig, Quality, Reference, Span, Variant, to_kebab
-from tidemark.storage.cache   import Store
+from tidemark.storage.store   import Store
 
 
 def settings(table: str):

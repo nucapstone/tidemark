@@ -4,11 +4,11 @@ a test can confirm that a failing result stops the run at the step that
 produced it rather than passing it to the steps beneath.
 """
 
-from common.stages    import Coverage, SampleSchema
+from common.steps     import Coverage, HeightFrame
 from hamilton.plugins import h_pydantic
 from polars           import DataFrame, Float64, String
 
-from tidemark.pipeline.graph import checking
+from tidemark.pipeline.graph import checked
 
 
 @h_pydantic.check_output(importance="fail")
@@ -22,16 +22,16 @@ def miscounted() -> Coverage:
     return {"collection": "FAILING_COLLECTION", "granules": -1}
 
 
-@checking(SampleSchema)
-def strays() -> DataFrame:
+@checked
+def strays() -> HeightFrame:
     """
     Builds a table whose height lies outside the range the schema allows.
     """
     return DataFrame({"height_m": [99.0], "station": ["out-of-range"]})
 
 
-@checking(SampleSchema)
-def unmatched() -> DataFrame:
+@checked
+def unmatched() -> HeightFrame:
     """
     Builds a table with no rows, which is what a search matching nothing
     produces and what the schema's frame-level rule refuses.

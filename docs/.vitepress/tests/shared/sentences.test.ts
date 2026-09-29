@@ -88,21 +88,21 @@ describe('the blanks', () => {
   })
 })
 
-describe('the route and the errands', () => {
+describe('the tabs and the errands', () => {
   it('reach every subcommand exactly once between them', () => {
-    const reached = [...sentences.ROUTE, ...sentences.ANYTIME].map(stage => stage.subcommand)
+    const reached = [...sentences.TABS, ...sentences.ANYTIME].map(tab => tab.subcommand)
     expect(reached.toSorted())
       .toStrictEqual(commands.SUBCOMMANDS.map(subcommand => subcommand.name).toSorted())
   })
 
-  it('paint each stage and the errands in a hue the palette declares', () => {
-    expect([...sentences.ROUTE.map(stage => stage.hue), sentences.ANYTIME_HUE].every(hue => hue in PALETTE))
+  it('paint each tab and the errands in a hue the palette declares', () => {
+    expect([...sentences.TABS.map(tab => tab.hue), sentences.ANYTIME_HUE].every(hue => hue in PALETTE))
       .toBe(true)
   })
 
   it('name each errand as a menu row names it', () => {
     expect(sentences.ANYTIME.map(errand => errand.name)).toStrictEqual([
-      'See what was kept', 'Rebuild the catalog', 'Empty the data', 'Cite a study'
+      'See what was kept', 'Rebuild the catalog', 'Empty the data', 'Cite a study', 'Rebuild the schedule'
     ])
   })
 })

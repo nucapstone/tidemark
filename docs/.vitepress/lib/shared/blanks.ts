@@ -1,5 +1,5 @@
-import * as calendar  from './calendar.ts'
 import type * as commands from './commands.ts'
+import * as dates     from './dates.ts'
 import { listed }     from './readings.ts'
 import * as sentences from './sentences.ts'
 
@@ -46,7 +46,7 @@ export function labelOf(
 ): string {
   const text = String(value)
   switch (kindOf(option)) {
-    case 'date'   : return text ? calendar.said(text) : 'a day'
+    case 'date'   : return text ? dates.said(text) : 'a day'
     case 'number' : return text ? Number(text).toLocaleString('en-US') : ''
     case 'choice' : return labels[text] ?? text
     case 'words'  : {
@@ -70,7 +70,7 @@ export const namedIn = (value: commands.Setting): string[] => String(value).spli
  */
 export function widestOf(option: commands.Option, labels: Readonly<Record<string, string>> = {}): string {
   switch (kindOf(option)) {
-    case 'date'   : return calendar.said('2026-09-30')
+    case 'date'   : return dates.said('2026-09-30')
     case 'number' : return longest(
       sentences.PRESETS[option.name]!.values.map(value => value.toLocaleString('en-US'))
     )

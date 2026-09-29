@@ -1,6 +1,6 @@
 Usage: tidemark fetch COMMAND
 
-Fetches each source's records into its directory under data/.
+Fetches what each source publishes into its directory under data/.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
 │ gauges  Fetches each gauge's water level series over the span's days from    │

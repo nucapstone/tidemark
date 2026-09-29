@@ -13,28 +13,28 @@ const { sets: pinned } = commands.SUBCOMMANDS.find(subcommand =>
   subcommand.name === 'tidemark fetch gauges')!.task!
 
 /**
- * The panel on an empty page, switched to the stage named `name` where one is
+ * The panel on an empty page, switched to the tab named `name` where one is
  * named.
  */
 async function panel(name?: string): Promise<VueWrapper> {
   const shown = mount(CommandLine, { attachTo: document.body })
-  if (name) await stage(shown, name).trigger('click')
+  if (name) await tabNamed(shown, name).trigger('click')
   return shown
 }
 
 const blank = (shown: VueWrapper, option: string): DOMWrapper<HTMLElement> =>
-  shown.find(`.tm-command-says:not(.tm-command-sizer) [data-option="${option}"]`)
+  shown.find(`.tm-stack-now .tm-command-says [data-option="${option}"]`)
 
 const folder = (shown: VueWrapper): DOMWrapper<HTMLElement> => shown.find('.tm-command-folder')
 
 const row = (shown: VueWrapper, value: string): DOMWrapper<HTMLElement> =>
-  shown.find(`.tm-picker-row[data-value="${value}"]`)
+  shown.find(`.tm-command-picker-row[data-value="${value}"]`)
 
-const stage = (shown: VueWrapper, name: string): DOMWrapper<HTMLElement> =>
+const tabNamed = (shown: VueWrapper, name: string): DOMWrapper<HTMLElement> =>
   shown.findAll<HTMLElement>('.tm-command-tab').find(tab => tab.text() === name)!
 
 const turn = (shown: VueWrapper): DOMWrapper<HTMLElement> =>
-  shown.find('.tm-command-says:not(.tm-command-sizer) .tm-command-turn')
+  shown.find('.tm-stack-now .tm-command-says .tm-command-turn')
 
 /**
  * The line as the copy button copies it, leaving out every word only shown
@@ -46,15 +46,15 @@ function typed(shown: VueWrapper): string {
   return line.textContent!
 }
 
-describe('the route', () => {
-  test('opens on the first stage, pressed, and paints the panel in its hue', async () => {
+describe('the tabs', () => {
+  test('opens on the first tab, pressed, and paints the panel in its hue', async () => {
     const shown = await panel()
     expect(shown.findAll('[aria-pressed="true"]').map(tab => tab.text())).toStrictEqual(['login'])
     expect((shown.element as HTMLElement).style.getPropertyValue('--tm-command-hue'))
       .toBe(swatch('seacaller'))
   })
 
-  test('starts a stage a reader picks where its task runs it', async () => {
+  test('starts a tab a reader picks where its task runs it', async () => {
     expect(typed(await panel('fetch gauges')))
       .toBe(`${commands.RUNNER} tidemark fetch gauges --start ${pinned['--start']} --end ${pinned['--end']}`)
   })
@@ -63,7 +63,7 @@ describe('the route', () => {
      + 'on its tab', async () => {
     const shown = await panel()
     await shown.find('.tm-command-errands').trigger('click')
-    expect(shown.findAll('.tm-picker-name').map(name => name.text()))
+    expect(shown.findAll('.tm-command-picker-name').map(name => name.text()))
       .toStrictEqual(ANYTIME.map(errand => errand.name))
     await row(shown, 'tidemark cite').trigger('pointerenter')
     expect(shown.find('.tm-command-peek').text()).toBe('tidemark cite')
@@ -76,24 +76,23 @@ describe('the route', () => {
 })
 
 describe('the sentence', () => {
-  test('sets every subcommand’s sentence unseen beneath the live one, so the panel keeps '
-     + 'one height', async () => {
-    const sizers = (await panel()).findAll('.tm-command-sizer')
-    expect(sizers.map(sizer => sizer.attributes('aria-hidden')))
-      .toStrictEqual(commands.SUBCOMMANDS.map(() => 'true'))
-    expect(sizers.flatMap(sizer => sizer.findAll('button'))).toHaveLength(0)
+  test('lays every subcommand’s sentence in one stack, each but the live one inert and '
+     + 'holding no control, so the panel keeps one height', async () => {
+    const unseen = (await panel()).findAll('.tm-stack-layer:not(.tm-stack-now)')
+    expect(unseen.map(layer => layer.attributes('inert'))).toStrictEqual(commands.SUBCOMMANDS.slice(1).map(() => ''))
+    expect(unseen.flatMap(layer => layer.findAll('button'))).toHaveLength(0)
   })
 
   test('reads each blank’s value as a reader knows it', async () => {
     const shown = await panel('fetch gauges')
-    expect(shown.findAll('.tm-command-says:not(.tm-command-sizer) .tm-command-blank').map(one => one.text()))
+    expect(shown.findAll('.tm-stack-now .tm-command-says .tm-command-blank').map(one => one.text()))
       .toStrictEqual(['every gauge the ERDDAP serves', 'Jan 19, 2023', 'Aug 31, 2026'])
   })
 
   test('turns a flag’s words and the line together', async () => {
     const shown = await panel()
     await turn(shown).trigger('click')
-    expect(shown.find('.tm-command-says:not(.tm-command-sizer)').text())
+    expect(shown.find('.tm-stack-now .tm-command-says').text())
       .toBe('Check the login for NASA Earthdata, writing nothing.')
     expect(typed(shown)).toBe(`${commands.RUNNER} tidemark login --check`)
   })
@@ -121,7 +120,7 @@ describe('a folder', () => {
     expect(shown.findAll('.tm-command-peek').map(word => word.text()))
       .toStrictEqual(['--reference', 'ellipsoid'])
     expect(typed(shown)).toBe(`${commands.RUNNER} tidemark run`)
-    await shown.find('.tm-picker-rows').trigger('pointerleave')
+    await shown.find('.tm-command-picker-rows').trigger('pointerleave')
   })
 
 })
@@ -173,14 +172,14 @@ describe('closing a folder', () => {
 describe('the lists', () => {
   test('names and drops words in a list, previewing each one pointed at, and stays open', async () => {
     const shown = await panel('fetch gauges')
-    await blank(shown, 'STATIONS').trigger('click')
+    await blank(shown, 'GAUGES').trigger('click')
     await row(shown, 'Hohonu_tide_Port_Clyde_ME').trigger('pointerenter')
     expect(shown.find('.tm-command-peek').text()).toBe('Hohonu_tide_Port_Clyde_ME')
     await row(shown, 'Hohonu_tide_Port_Clyde_ME').trigger('click')
     expect(typed(shown)).toMatch(/ Hohonu_tide_Port_Clyde_ME$/u)
-    expect(blank(shown, 'STATIONS').text()).toBe('Port Clyde')
+    expect(blank(shown, 'GAUGES').text()).toBe('Port Clyde')
     await row(shown, 'Hohonu_tide_ME_JON').trigger('click')
-    expect(blank(shown, 'STATIONS').text()).toBe('2 gauges')
+    expect(blank(shown, 'GAUGES').text()).toBe('2 gauges')
     await row(shown, 'Hohonu_tide_Port_Clyde_ME').trigger('click')
     expect(typed(shown)).toMatch(/ Hohonu_tide_ME_JON$/u)
     expect(folder(shown).attributes('hidden')).toBeUndefined()
@@ -194,7 +193,7 @@ describe('the numbers and the days', () => {
     const field = blank(shown, '--radius-m')
     field.element.focus()
     await nextTick()
-    expect(shown.findAll('.tm-picker-name').map(name => name.text())).toContain('20 km')
+    expect(shown.findAll('.tm-command-picker-name').map(name => name.text())).toContain('20 km')
     expect(document.activeElement).toBe(field.element)
     expect((field.element as HTMLInputElement).value).toBe('5000')
     await field.setValue('3a000')
@@ -235,7 +234,7 @@ describe('the block', () => {
   test('offers the task’s own line to copy where it runs exactly what the reader set', async () => {
     const written = vi.spyOn(navigator.clipboard, 'write').mockResolvedValue()
     const shown   = await panel('fetch gauges')
-    expect(shown.find('.tm-command-task-line').text()).toBe('mise run data:gauges')
+    expect(shown.find('.tm-command-task-line').text()).toBe('mise run data:fetch:gauges')
     await shown.find('.tm-command-copy').trigger('click')
     await flushPromises()
     expect(written).toHaveBeenCalledOnce()
@@ -247,9 +246,9 @@ describe('the block', () => {
     await blank(shown, '--start').trigger('click')
     await shown.find('[data-day="2023-01-20"]').trigger('click')
     expect(shown.find('.tm-command-task-note').text())
-      .toBe(`mise run data:gauges sets --start ${pinned['--start']}`)
+      .toBe(`mise run data:fetch:gauges sets --start ${pinned['--start']}`)
     await shown.find('.tm-command-use').trigger('click')
-    expect(shown.find('.tm-command-task-line').text()).toBe('mise run data:gauges')
+    expect(shown.find('.tm-command-task-line').text()).toBe('mise run data:fetch:gauges')
   })
 
   test('says what a task handing nothing on cannot run, and drops it', async () => {

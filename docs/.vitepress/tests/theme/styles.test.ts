@@ -2,6 +2,7 @@ import fs from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
+import * as swatch          from '../../lib/markdown/swatch.ts'
 import { measurementChain } from '../../lib/shared/drawings.ts'
 import * as paint           from '../../lib/shared/paint.ts'
 import { CHART }            from '../../lib/shared/schemas.ts'
@@ -10,6 +11,20 @@ import { stylesIn }         from '../common/markup.ts'
 import * as sheet           from '../common/sheet.ts'
 
 const STYLES = new URL('../../theme/styles/', import.meta.url)
+/**
+ * Every widget the front page sets over the water, by the class its surface
+ * rule names, beside the opaque ground it carried before the sheer surface.
+ */
+const WIDGETS = {
+  'tm-input'            : ['--vp-c-bg-soft'],
+  'tm-opening'          : ['--vp-c-bg'],
+  'tm-reading-record'   : ['--tr-ground'],
+  'tm-reading-sketch'   : ['--tr-ground'],
+  'tm-reading-terminal' : ['--vp-code-block-bg'],
+  'tm-strip'            : ['--vp-c-bg']
+} as const
+// VitePress's own steps, at which its default theme rearranges the page, written in rem as it writes them.
+const WIDTHS = new Set(['40rem', '48rem', '60rem'])
 const SHEETS = fs.globSync('*.css', { cwd: STYLES })
   .map(name => fs.readFileSync(new URL(name, STYLES), 'utf8'))
   .join('\n')
@@ -68,6 +83,92 @@ describe('the stylesheets the theme serves', () => {
   })
 })
 
+describe('the widths the sheets switch at', () => {
+  it('switches only where VitePress itself rearranges the page, in the unit it writes', () => {
+    expect(sheet.widthsIn(SHEETS).filter(width => !WIDTHS.has(width))).toStrictEqual([])
+  })
+
+  it('reads each width a query asks about, both ends of a range among them', () => {
+    expect(sheet.widthsIn('@media (width < 40rem) { a { b: c } } '
+                        + '@media (60rem <= width < 80rem) { a { b: c } }'))
+      .toStrictEqual(['40rem', '60rem', '80rem'])
+  })
+})
+
+describe('the motion the sheets set', () => {
+  it('takes every duration from the timing record, so reduced motion reaches each one', () => {
+    expect(sheet.timesIn(SHEETS)).toStrictEqual([])
+  })
+
+  it('finds a literal time wherever a transition or an animation writes one', () => {
+    expect(sheet.timesIn('.a { --slow: 300ms; transition: color 200ms var(--slow); '
+                       + 'animation-delay: 1s; }'))
+      .toStrictEqual(['--slow: 300ms', 'transition: 200ms', 'animation-delay: 1000ms'])
+  })
+})
+
+describe('the swatch a hex the palette holds opens on', () => {
+  it('paints the swatch from the color the swatch rule sets on its code span', () => {
+    expect(sheet.declaredFor(SHEETS, swatch.SWATCH_MARK).background?.reads).toStrictEqual([swatch.SWATCH_COLOR])
+  })
+})
+
+describe('a length’s letter a component sets', () => {
+  it.each(['tm-key-letter', 'tm-terms-letter'])('leaves the face of %s to the letter’s own mark', name => {
+    const set = Object.keys(sheet.declaredFor(SHEETS, name))
+    expect(set.filter(one => ['font', 'font-family', 'font-style'].includes(one))).toStrictEqual([])
+  })
+})
+
+describe('the sheer surface', () => {
+  const laid    = sheet.readersOf(SHEETS, '--tm-sheer')
+  const grounds = sheet.fallbacksOf(SHEETS, '--tm-sheer')
+
+  it.each(Object.keys(WIDGETS))('lays the sheer surface under %s', widget => {
+    expect(laid).toContain(widget)
+  })
+
+  it.each(Object.entries(WIDGETS))(
+    'falls back under %s on the opaque ground it carried before',
+    (widget, ground) => {
+      // A later rule naming the widget replaces an earlier one, as the terminal's own rule does.
+      expect(Object.fromEntries(grounds)[widget]).toStrictEqual(ground)
+    }
+  )
+
+  it('names one opaque ground wherever a rule reads the sheer surface', () => {
+    expect(grounds.filter(([, ground]) => ground.length !== 1)).toStrictEqual([])
+  })
+
+  it('leaves the sheer surface unset where a reader asks for less transparency or more contrast', () => {
+    expect(sheet.unsetIn(SHEETS)).toContainEqual({
+      names   : ['--tm-sheer'],
+      queries : [['prefers-reduced-transparency: reduce'], ['prefers-contrast: more']]
+    })
+  })
+
+  it('reads the default theme’s faintest gray only off the front page, in the cadence and graph', () => {
+    expect(sheet.readersOf(SHEETS, '--vp-c-text-3'))
+      .toStrictEqual(new Set(['tm-cadence-label', 'tm-caps', 'tm-dag-waterline', 'vp-doc']))
+  })
+
+  it.each([
+    { names: ['tm-reading-sketch', 'tr-plate'], sets: 'background' },
+    { names: ['tm-reading-sketch', 'tr-paper'], sets: 'fill'       },
+    { names: ['tm-reading-terminal'],           sets: 'background' }
+  ])('clears the ground laid last under $names', ({ names, sets }) => {
+    expect(sheet.declaredFor(SHEETS, ...names)[sets]?.reads).toStrictEqual([])
+  })
+
+  it.each([
+    { mark: 'tm-input-title', reads: '--vp-c-brand-2'     },
+    { mark: 'tm-stamp',       reads: '--tm-cashmere-text' },
+    { mark: 'tm-sum-op',      reads: '--vp-c-text-2'      }
+  ])('sets the words $mark marks on the sheer surface in $reads', ({ mark, reads }) => {
+    expect(sheet.declaredFor(SHEETS, mark).color?.reads).toStrictEqual([reads])
+  })
+})
+
 describe('the classes a sheet reads', () => {
   it('takes no class a selector asks an element to lack', () => {
     expect(sheet.declaredFor(':not(.dark) .tr { --tr-ground: red }', 'dark', 'tr')).toStrictEqual({})
@@ -75,5 +176,20 @@ describe('the classes a sheet reads', () => {
 
   it('reads a percentage as the round figure the sheet wrote', () => {
     expect(sheet.declaredFor('.tr-plate { width: 2% }', 'tr-plate').width?.percent).toBe(2)
+  })
+
+  it('reads what each reading of a property falls back on, beside each class its rule names', () => {
+    expect(sheet.fallbacksOf('.a, .b { color: var(--x, var(--y)) } .a { background: var(--x) }', '--x'))
+      .toStrictEqual([['a', ['--y']], ['b', ['--y']], ['a', []]])
+  })
+
+  it('reads a property a query leaves unset beside the features it asks about, and no other value', () => {
+    expect(sheet.unsetIn('@media (prefers-contrast: more) { :root { --x: initial; --y: red } }'))
+      .toStrictEqual([{ names: ['--x'], queries: [['prefers-contrast: more']] }])
+  })
+
+  it('marks each feature a `not` negates, whether the `not` leads the query or wraps the feature', () => {
+    expect(sheet.unsetIn('@media not all and (hover: hover), (not (color)) { :root { --x: initial } }'))
+      .toStrictEqual([{ names: ['--x'], queries: [['not hover: hover'], ['not color']] }])
   })
 })

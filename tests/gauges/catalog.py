@@ -236,8 +236,8 @@ def test_assembled_reconciles_every_service_into_one_table(
     """
     Asserts that a rebuild reads all three services, carries each gauge's
     Hohonu station forward out of the shipped table, reads the sensor off
-    the dashboard, files the reference stations beside the low-cost gauges,
-    and notices only the gauge whose sensor type it could not read.
+    the dashboard, files the NOAA stations beside the low-cost gauges, and
+    notices only the gauge whose sensor type it could not read.
     """
     answering(CoopsRoster, coops_listing(("8418150", "ME")))
     answering(
@@ -329,25 +329,25 @@ def test_drift_names_a_station_on_only_one_side():
 
 
 @mark.parametrize(
-    "record",
+    "row",
     [
-        lambda: erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME").record,
-        lambda: CoopsStation.from_identifier("8419317").record
+        lambda: erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME").row,
+        lambda: CoopsStation.from_identifier("8419317").row
     ],
     ids = ["erddap", "coops"]
 )
-def test_every_record_key_is_a_column_the_catalog_writes(
+def test_every_row_key_is_a_column_the_catalog_writes(
     answering : Callable,
-    record    : Callable
+    row       : Callable
 ):
     """
-    Asserts that each service's record contributes only columns the table
-    names, since a key the column list leaves out is dropped when the frame
-    is widened rather than raising, so a mistyped key goes unnoticed.
+    Asserts that the row each service contributes holds only columns the
+    table names, since a key the column list leaves out is dropped when the
+    frame is widened rather than raising, so a mistyped key goes unnoticed.
     """
     answering(CoopsStation, coops_station())
 
-    assert set(record()) <= set(StationSchema.columns())
+    assert set(row()) <= set(StationSchema.columns())
 
 
 def test_drift_names_the_committed_side_first():
@@ -446,12 +446,12 @@ def test_the_shipped_table_still_matches_the_services():
 def test_the_shipped_table_separates_the_anchors_from_the_targets():
     """
     Asserts that the shipped table carries both anchors and targets, so the
-    comparison has gauges to estimate and references to hold them to.
+    comparison has gauges to estimate and anchors to hold them to.
     """
     catalog = Catalog.shipped()
 
     assert not catalog.low_cost.is_empty()
-    assert not catalog.reference.is_empty()
+    assert not catalog.anchors.is_empty()
 
 
 def test_unsurveyed_filters_the_gauges_that_carry_an_elevation():

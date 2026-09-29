@@ -1,12 +1,12 @@
 import { type VNode, h } from 'vue'
 
-import * as blanks    from '../../lib/shared/blanks.ts'
-import * as commands  from '../../lib/shared/commands.ts'
-import * as readings  from '../../lib/shared/readings.ts'
-import * as sentences from '../../lib/shared/sentences.ts'
-import { Calendar }   from './command-calendar.ts'
+import * as blanks         from '../../lib/shared/blanks.ts'
+import * as commands       from '../../lib/shared/commands.ts'
+import * as readings       from '../../lib/shared/readings.ts'
+import * as sentences      from '../../lib/shared/sentences.ts'
+import { CommandCalendar } from './command-calendar.ts'
 import { ERRANDS, NAMED, type Panel } from './command-panel.ts'
-import { Picker }     from './command-picker.ts'
+import { CommandPicker }   from './command-picker.ts'
 
 type Blank = Extract<sentences.Piece, { blank: string }>
 
@@ -16,7 +16,7 @@ type Blank = Extract<sentences.Piece, { blank: string }>
  */
 function calendarOf(panel: Panel, option: commands.Option): VNode {
   const late = option.name === '--end'
-  return h(Calendar, {
+  return h(CommandCalendar, {
     count   : panel.count.value,
     label   : `Pick the day for ${option.name}`,
     late,
@@ -33,7 +33,7 @@ function calendarOf(panel: Panel, option: commands.Option): VNode {
  * The menu of the subcommands a reader runs at any time, where picking one
  * switches the panel to it.
  */
-const errands = (panel: Panel): VNode => h(Picker, {
+const errands = (panel: Panel): VNode => h(CommandPicker, {
   help     : 'The subcommands a reader runs whenever one is needed.',
   label    : 'Any time',
   onPick   : (value: string) => {
@@ -68,17 +68,17 @@ export function folder(panel: Panel): VNode | null {
   }
   switch (kind) {
     case 'date'   : return calendarOf(panel, option)
-    case 'words'  : return h(Picker, {
+    case 'words'  : return h(CommandPicker, {
       ...shared,
       noun     : sentences.LISTS[option.name]!.noun,
       readings : readings.listed(option.name)
     })
-    case 'number' : return h(Picker, {
+    case 'number' : return h(CommandPicker, {
       ...shared,
       bars     : true,
       focus    : false,
       readings : readings.presets(option)
     })
-    case 'choice' : return h(Picker, { ...shared, readings: readings.choices(option, labels) })
+    case 'choice' : return h(CommandPicker, { ...shared, readings: readings.choices(option, labels) })
   }
 }

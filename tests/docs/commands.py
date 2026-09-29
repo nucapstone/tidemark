@@ -8,14 +8,13 @@ runs it.
 from cyclopts import App, Group, Parameter
 from datetime import date
 from enum     import StrEnum, auto
-from pathlib  import Path
 from pytest   import Config, MonkeyPatch, fixture, mark, param, raises
 from re       import MULTILINE, findall
 from typing   import Annotated
 
-from tidemark.cli             import app as command_line
+from tidemark.cli             import app
 from tidemark.docs.commands   import CommandOption, Commands, Invocation, Subcommand, TaskWrapper
-from tidemark.docs.inventory  import Targets
+from tidemark.docs.inventory  import Outputs
 from tidemark.docs.repository import Tasks
 from tidemark.pipeline.config import Quality, Reference
 
@@ -56,7 +55,7 @@ def commands() -> Commands:
     """
     Reads the reference of a toy app carrying a group of its own, a command
     it hides from the help, and a task for each subcommand it shows, one
-    setting options and passing on what follows it, and one setting nothing.
+    setting options and forwarding what follows it, and one setting nothing.
     """
     rooms = App(help="Works on the rooms.", name="rooms")
     rooms.command(plan)
@@ -92,19 +91,6 @@ def options(planned: Subcommand) -> dict[str, CommandOption]:
     Keys the toy subcommand's options by their own names.
     """
     return {option.name: option for option in planned.options}
-
-
-def test_a_subcommand_no_task_runs_says_so(commands: Commands):
-    """
-    Asserts a subcommand whose task passes on nothing still names the task,
-    and one with no task says that none runs it.
-    """
-    swept = commands.subcommands[1]
-
-    assert swept.ran == (
-        "`mise run house:sweep` runs it, passing on nothing typed after it."
-    )
-    assert swept.model_copy(update={"task": None}).ran == "No `mise` task runs it."
 
 
 def test_a_subcommand_reads_its_help_as_the_help_screen_does(planned: Subcommand):
@@ -166,18 +152,18 @@ def test_a_task_reads_what_its_command_line_sets(planned: Subcommand):
     """
     Asserts a task's options read whether written apart or joined by an
     equals sign, a flag taking no value, and that a line closing on the
-    shell's own arguments passes on what a reader types.
+    shell's own arguments forwards what a reader types.
     """
     assert planned.task == TaskWrapper(
-        name   = "house:plan",
-        passes = True,
-        sets   = {"--coats": "3", "--dry": "", "--shade": "dark"}
+        forwards = True,
+        name     = "house:plan",
+        sets     = {"--coats": "3", "--dry": "", "--shade": "dark"}
     )
 
 
 def test_a_task_setting_a_word_no_option_names_is_refused():
     """
-    Asserts a task line passing an argument by its position is refused
+    Asserts a task line handing an argument by its position is refused
     rather than read as an option's value, since the reference names only
     the options a line sets.
     """
@@ -186,34 +172,6 @@ def test_a_task_setting_a_word_no_option_names_is_refused():
             Invocation(path=("rooms", "plan"), task="house:plan", words=("hall",)),
             []
         )
-
-
-@mark.parametrize(
-    "task, said",
-    [
-        param(
-            TaskWrapper(
-                name   = "house:plan",
-                passes = True,
-                sets   = {"--coats": "3", "--dry": ""}
-            ),
-            "`mise run house:plan` runs it with `--coats 3 --dry`, passing on "
-            "whatever follows `--`.",
-            id = "sets-and-passes"
-        ),
-        param(
-            TaskWrapper(name="house:sweep", passes=False, sets={}),
-            "`mise run house:sweep` runs it, passing on nothing typed after it.",
-            id = "bare"
-        )
-    ]
-)
-def test_a_task_says_what_it_runs(said: str, task: TaskWrapper):
-    """
-    Asserts the sentence naming a task names each option its line sets and
-    whether a reader's own words reach the subcommand.
-    """
-    assert task.said == said
 
 
 def test_an_option_carries_the_meaning_each_of_its_values_states(shipped: Commands):
@@ -307,7 +265,7 @@ def test_each_section_sets_out_what_the_page_promises(shipped: Commands):
         strict = True
     ):
         assert section.startswith(f"`{subcommand.name}`")
-        assert f"```console\n{subcommand.usage}\n```\n\n{subcommand.ran}" in section
+        assert f"```console\n{subcommand.usage}\n```" in section
         assert (header in section) == bool(subcommand.options)
         assert ("It takes no options." in section) != bool(subcommand.options)
         assert subcommand.description in section
@@ -320,7 +278,7 @@ def test_every_subcommand_the_app_carries_works_an_example():
     on a worked example, so a subcommand added later reaches the page's
     examples rather than only its table.
     """
-    read = Commands.read(command_line, [])
+    read = Commands.read(app, [])
 
     assert read.subcommands
     assert [one.name for one in read.subcommands if "```bash" not in one.examples] == []
@@ -333,8 +291,7 @@ def shipped(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Commands:
     checkout declares, from the repository root, as `docs:render` reads it.
     """
     monkeypatch.chdir(pytestconfig.rootpath)
-    tasks = Tasks(page=Path("docs/pages/reference/tasks.md"))
-    return Commands.read(command_line, tasks.invocations(command_line))
+    return Commands.read(app, Tasks().invocations(app))
 
 
 def test_the_commands_page_heads_every_subcommand_and_states_it_once(shipped: Commands):
@@ -344,7 +301,7 @@ def test_the_commands_page_heads_every_subcommand_and_states_it_once(shipped: Co
     the page once, rather than again in a list above the sections.
     """
     page = next(
-        target for target in Targets.shipped() if target.name == "commands"
+        output for output in Outputs.shipped() if output.name == "commands"
     ).committed
 
     assert findall(r"^### `(.+)`$", page, MULTILINE) == [
@@ -361,10 +318,10 @@ def test_the_commands_read_the_same_while_a_subcommand_runs():
     stack as it does from the root, since cyclopts reads a subcommand's
     usage and defaults through that stack.
     """
-    read = Commands.read(command_line, [])
+    read = Commands.read(app, [])
 
-    with command_line.app_stack([command_line, command_line["cite"]]):
-        assert Commands.read(command_line, []) == read
+    with app.app_stack([app, app["cite"]]):
+        assert Commands.read(app, []) == read
 
 
 def test_the_site_reads_neither_the_description_nor_the_examples(commands: Commands):
@@ -378,7 +335,7 @@ def test_the_site_reads_neither_the_description_nor_the_examples(commands: Comma
 
     assert set(dumped) == {"runner", "subcommands"}
     assert set(dumped["subcommands"][0]) == {
-        "name", "options", "ran", "summary", "task", "usage"
+        "name", "options", "summary", "task", "usage"
     }
     assert "left" in dumped["subcommands"][0]["options"][0]
 

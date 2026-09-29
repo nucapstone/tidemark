@@ -32,7 +32,7 @@ describe('the inputs', () => {
       ])
   })
 
-  test('stamps the reference gauges once for each agency', () => {
+  test('stamps the anchor gauges once for each agency', () => {
     expect(INPUTS[3]!.stamps).toStrictEqual(['NOAA · Public API', 'USGS · Public ERDDAP'])
   })
 

@@ -14,7 +14,7 @@ interface Told {
 }
 
 /**
- * What the rows are given, as `Picker` declares it.
+ * What the rows are given, as `CommandPicker` declares it.
  */
 interface Given {
   bars     : boolean
@@ -27,7 +27,7 @@ interface Given {
   readings : readonly Reading[]
 }
 
-const STEPS: Readonly<Partial<Record<string, number>>> = {
+const MOVES: Readonly<Partial<Record<string, number>>> = {
   ArrowDown : 1,
   ArrowUp   : -1,
   End       : Infinity,
@@ -56,13 +56,13 @@ class Rows {
   }
 
   /**
-   * Moves the pointer `step` rows along the rows the search leaves, keeping the
+   * Moves the pointer `by` rows along the rows the search leaves, keeping the
    * caret in the search row where there is one.
    */
-  aim(step: number): void {
+  aim(by: number): void {
     const values = this.found.value.map(reading => reading.value)
     const from   = this.pointed.value ? values.indexOf(this.pointed.value) : -1
-    const next   = values[Math.max(0, Math.min(values.length - 1, from + step))]
+    const next   = values[Math.max(0, Math.min(values.length - 1, from + by))]
     if (next === undefined) return
     this.point(next)
     this.row(next)?.scrollIntoView({ block: 'nearest' })
@@ -75,10 +75,10 @@ class Rows {
    * dropping the last word named.
    */
   keyed(event: KeyboardEvent): void {
-    const step = STEPS[event.key]
-    if (step !== undefined && !(this.given.noun && Math.abs(step) === Infinity)) {
+    const move = MOVES[event.key]
+    if (move !== undefined && !(this.given.noun && Math.abs(move) === Infinity)) {
       event.preventDefault()
-      this.aim(step)
+      this.aim(move)
     }
     if (!this.given.noun) return
     const dropped = event.key === 'Backspace' && !this.query.value && !event.repeat
@@ -124,7 +124,7 @@ function share(value: string, readings: readonly Reading[]): number {
  * The search row above a list of words, which keeps the caret while the arrows
  * move the pointer.
  */
-const finder = (rows: Rows): VNode => h('label', { class: 'tm-picker-find' }, [
+const finder = (rows: Rows): VNode => h('label', { class: 'tm-command-picker-find' }, [
   h('span', { class: 'tm-caps' }, 'find'),
   h('input', {
     'aria-activedescendant' : rows.pointed.value ? `${rows.id}-${rows.pointed.value}` : undefined,
@@ -133,7 +133,7 @@ const finder = (rows: Rows): VNode => h('label', { class: 'tm-picker-find' }, [
     'aria-expanded'         : 'true',
     'aria-label'            : `Find a ${rows.given.noun}`,
     'autocomplete'          : 'off',
-    'class'                 : 'tm-picker-query',
+    'class'                 : 'tm-command-picker-query',
     'onInput'               : (event: Event) => {
       rows.query.value = (event.target as HTMLInputElement).value
       rows.point(rows.found.value[0]?.value ?? null)
@@ -145,7 +145,7 @@ const finder = (rows: Rows): VNode => h('label', { class: 'tm-picker-find' }, [
     'type'                  : 'text',
     'value'                 : rows.query.value
   }),
-  h('span', { class: 'tm-picker-count' }, rows.query.value
+  h('span', { class: 'tm-command-picker-count' }, rows.query.value
     ? `${rows.found.value.length} found`
     : `${rows.given.picked.length} named`)
 ])
@@ -156,7 +156,7 @@ const finder = (rows: Rows): VNode => h('label', { class: 'tm-picker-find' }, [
  */
 const row = (rows: Rows, reading: Reading): VNode => h('button', {
   'aria-selected'  : String(rows.given.picked.includes(reading.value)),
-  'class'          : ['tm-picker-row', { 'tm-picker-pointed': rows.pointed.value === reading.value }],
+  'class'          : ['tm-command-picker-row', { 'tm-command-picker-pointed': rows.pointed.value === reading.value }],
   'data-value'     : reading.value,
   'id'             : `${rows.id}-${reading.value}`,
   'onClick'        : () => rows.told.pick(reading.value),
@@ -169,15 +169,15 @@ const row = (rows: Rows, reading: Reading): VNode => h('button', {
   'tabindex'       : -1,
   'type'           : 'button'
 }, [
-  h('span', { 'aria-hidden': 'true', 'class': 'tm-picker-mark' }),
+  h('span', { 'aria-hidden': 'true', 'class': 'tm-command-picker-mark' }),
   withDirectives(
-    h('span', { class: 'tm-picker-name' }),
+    h('span', { class: 'tm-command-picker-name' }),
     [[vFit, { last: true, marks: rows.marks.value, readings: reading.names }]]
   ),
-  rows.given.bars ? h('span', { 'aria-hidden': 'true', 'class': 'tm-picker-bar' }, [
+  rows.given.bars ? h('span', { 'aria-hidden': 'true', 'class': 'tm-command-picker-bar' }, [
     h('i', { style: { width: `${(share(reading.value, rows.given.readings) * 100).toFixed(1)}%` } })
   ]) : null,
-  reading.value === rows.given.fallback ? h('span', { class: 'tm-caps tm-picker-default' }, 'default') : null
+  reading.value === rows.given.fallback ? h('span', { class: 'tm-caps tm-command-picker-default' }, 'default') : null
 ])
 
 /**
@@ -189,14 +189,14 @@ function picker(rows: Rows): VNode {
   const read      = given.readings.find(reading =>
     reading.value === (rows.pointed.value ?? (given.noun ? null : given.picked[0])))
   return h('div', {
-    class     : ['tm-picker', { 'tm-picker-searched': given.noun }],
+    class     : ['tm-command-picker', { 'tm-command-picker-searched': given.noun }],
     onKeydown : (event: KeyboardEvent) => rows.keyed(event)
   }, [
     given.noun ? finder(rows) : null,
     h('div', {
       'aria-label'           : given.label,
       'aria-multiselectable' : given.noun ? 'true' : undefined,
-      'class'                : 'tm-picker-rows',
+      'class'                : 'tm-command-picker-rows',
       'id'                   : `${rows.id}-rows`,
       'onPointerleave'       : () => rows.point(
         given.noun ? null : (document.activeElement as HTMLElement | null)?.dataset.value ?? null
@@ -205,9 +205,9 @@ function picker(rows: Rows): VNode {
       'role'                 : 'listbox'
     }, rows.found.value.length > 0
       ? rows.found.value.map(reading => row(rows, reading))
-      : [h('p', { class: 'tm-picker-none' },
+      : [h('p', { class: 'tm-command-picker-none' },
         `No ${given.noun ?? 'value'} matches “${rows.query.value}”.`)]),
-    withDirectives(h('p', { 'aria-hidden': 'true', 'class': 'tm-picker-foot' }), [
+    withDirectives(h('p', { 'aria-hidden': 'true', 'class': 'tm-command-picker-foot' }), [
       [vFit, { readings: read ? [...read.readings, ''] : [given.help] }]
     ])
   ])
@@ -219,8 +219,8 @@ function picker(rows: Rows): VNode {
  * `noun` names what the rows are, a search row above them narrows them to the
  * ones every word typed appears in, and a reader names as many as they want.
  */
-export const Picker = defineComponent({
-  name: 'Picker',
+export const CommandPicker = defineComponent({
+  name: 'CommandPicker',
 
   props: {
     bars     : { default: false, type: Boolean },

@@ -40,7 +40,7 @@ def test_session_names_an_entry_missing_one_link(present: str, workspace: Path):
     """
     (workspace / ".claude" / present).mkdir(parents=True)
 
-    assert Payload.session("startup").verdict() == Verdict(
+    assert Payload.session().verdict() == Verdict(
         advice = ("session", "entry")
     )
 
@@ -51,7 +51,7 @@ def test_session_names_an_entry_the_workspace_is_missing(workspace: Path):
     puts one there, since a session started above the worktrees would
     otherwise read no settings and run under no hook.
     """
-    assert Payload.session("startup").verdict() == Verdict(
+    assert Payload.session().verdict() == Verdict(
         advice = ("session", "entry")
     )
 
@@ -65,7 +65,7 @@ def test_session_names_an_entry_whose_links_no_longer_reach_a_checkout(workspace
     """
     (workspace / ".claude").mkdir()
 
-    assert Payload.session("startup").verdict() == Verdict(
+    assert Payload.session().verdict() == Verdict(
         advice = ("session", "entry")
     )
 
@@ -99,4 +99,4 @@ def test_session_names_no_entry_in_a_plain_clone(
         classmethod(lambda cls: tmp_path / "checkouts" / "tidemark")
     )
 
-    assert Payload.session("startup").verdict() == Verdict(advice=("session",))
+    assert Payload.session().verdict() == Verdict(advice=("session",))

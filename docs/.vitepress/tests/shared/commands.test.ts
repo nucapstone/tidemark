@@ -15,14 +15,12 @@ const OPTION = {
 }
 /**
  * A subcommand taking an option of every kind, which a task runs with the
- * first day set and the wait for each coat on, passing on the rest.
+ * first day set and the wait for each coat on, forwarding the rest.
  */
 const PLAN: commands.Subcommand = {
   name    : 'paint rooms plan',
-  ran     : '`mise run house:plan` runs it with `--dry --start 2026-01-01`, passing on '
-    + 'whatever follows `--`.',
   summary : 'Plans a coat of paint for each room named.',
-  task    : { name: 'house:plan', passes: true, sets: { '--dry': '', '--start': '2026-01-01' } },
+  task    : { forwards: true, name: 'house:plan', sets: { '--dry': '', '--start': '2026-01-01' } },
   usage   : 'paint rooms plan --start DATE [OPTIONS] [ARGS...]',
 
   options: [
@@ -87,8 +85,8 @@ describe('the task line beside it', () => {
     expect(commands.tasked(PLAN, chosen)).toBeNull()
   })
 
-  it('names no task once the reader sets more than a task that passes nothing on runs', () => {
-    const sealed = { ...PLAN, task: { ...PLAN.task!, passes: false } }
+  it('names no task once the reader sets more than a task that forwards nothing runs', () => {
+    const sealed = { ...PLAN, task: { ...PLAN.task!, forwards: false } }
     expect(commands.tasked(sealed, commands.started(sealed))).toBe('mise run house:plan')
     expect(commands.tasked(sealed, { ...commands.started(sealed), '--coats': '3' })).toBeNull()
   })
@@ -113,7 +111,7 @@ describe('the order the line sets options out in', () => {
 })
 
 describe('how the task stands beside the line', () => {
-  const sealed = { ...PLAN, task: { ...PLAN.task!, passes: false } }
+  const sealed = { ...PLAN, task: { ...PLAN.task!, forwards: false } }
 
   it('runs the line as it stands where the reader has set nothing the task would not', () => {
     expect(commands.taskState(PLAN, STARTED)).toStrictEqual({ kind: 'same', line: 'mise run house:plan' })
@@ -121,13 +119,13 @@ describe('how the task stands beside the line', () => {
 
   it('holds each option the reader moved off where the task sets it', () => {
     expect(commands.taskState(PLAN, { ...STARTED, '--dry': false, '--start': '2026-02-01' })).toMatchObject({
-      kind    : 'held',
+      kind    : 'fixed',
       options : [{ name: '--dry' }, { name: '--start' }],
       task    : 'house:plan'
     })
   })
 
-  it('leaves out each option a task that passes nothing on cannot hand over', () => {
+  it('leaves out each option a task that forwards nothing cannot hand over', () => {
     expect(commands.taskState(sealed, { ...commands.started(sealed), '--coats': '3', 'ROOMS': 'hall' }))
       .toMatchObject({
         kind    : 'sealed',
@@ -140,12 +138,12 @@ describe('how the task stands beside the line', () => {
     expect(commands.taskState({ ...PLAN, task: null }, STARTED)).toStrictEqual({ kind: 'none' })
   })
 
-  it('sets back each value the task sets and keeps the rest where the task passes them on', () => {
+  it('sets back each value the task sets and keeps the rest where the task forwards them', () => {
     expect(commands.toTask(PLAN, { ...STARTED, '--coats': '3', '--start': '2026-02-01' }))
       .toStrictEqual({ ...STARTED, '--coats': '3' })
   })
 
-  it('sets everything back where the task starts it where the task passes nothing on', () => {
+  it('sets everything back where the task starts it where the task forwards nothing', () => {
     expect(commands.toTask(sealed, { ...commands.started(sealed), '--coats': '3' }))
       .toStrictEqual(commands.started(sealed))
   })

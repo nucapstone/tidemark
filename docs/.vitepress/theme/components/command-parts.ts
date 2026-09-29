@@ -50,7 +50,7 @@ function blank(panel: Panel, option: commands.Option, labels: Labels = {}): VNod
     'onKeydown'  : (event: KeyboardEvent) => {
       if (event.key !== 'ArrowDown') return
       event.preventDefault()
-      panel.root.value?.querySelector<HTMLElement>('.tm-picker-row[aria-selected="true"]')?.focus()
+      panel.root.value?.querySelector<HTMLElement>('.tm-command-picker-row[aria-selected="true"]')?.focus()
     },
     'type'       : 'text',
     'value'      : typed ? String(value) : blanks.labelOf(option, value)
@@ -133,11 +133,11 @@ function wordsOf(panel: Panel, option: commands.Option): (VNode | string)[] {
 }
 
 /**
- * The hue a subcommand is painted in, its stage's on the route and the errands'
+ * The hue a subcommand is painted in, its tab's where it has one and the errands'
  * otherwise.
  */
 export const hueOf = (name: string): string =>
-  swatch(sentences.ROUTE.find(stage => stage.subcommand === name)?.hue ?? sentences.ANYTIME_HUE)
+  swatch(sentences.TABS.find(tab => tab.subcommand === name)?.hue ?? sentences.ANYTIME_HUE)
 
 /**
  * The words of the line, the runner and the subcommand, then each option's
@@ -165,20 +165,20 @@ export function line(panel: Panel): (VNode | string)[] {
 }
 
 /**
- * The route, a tab per stage from a fresh clone to a computed run, and the menu
+ * The tabs from a fresh clone to a computed run, and the menu
  * of the subcommands a reader runs at any time.
  */
-export function route(panel: Panel): VNode {
+export function tabs(panel: Panel): VNode {
   const current = panel.current.value.name
-  const errand  = !sentences.ROUTE.some(stage => stage.subcommand === current)
-  return h('nav', { 'aria-label': 'Subcommands', 'class': 'tm-command-route' }, [
-    ...sentences.ROUTE.map(stage => h('button', {
-      'aria-pressed' : String(stage.subcommand === current),
+  const errand  = !sentences.TABS.some(tab => tab.subcommand === current)
+  return h('nav', { 'aria-label': 'Subcommands', 'class': 'tm-command-tabs' }, [
+    ...sentences.TABS.map(tab => h('button', {
+      'aria-pressed' : String(tab.subcommand === current),
       'class'        : 'tm-command-tab',
-      'onClick'      : () => panel.switched(NAMED.get(stage.subcommand)!),
-      'style'        : { '--tm-command-tab': swatch(stage.hue) },
+      'onClick'      : () => panel.switched(NAMED.get(tab.subcommand)!),
+      'style'        : { '--tm-command-tab': swatch(tab.hue) },
       'type'         : 'button'
-    }, [pip(), stage.subcommand.replace(/^tidemark /u, '')])),
+    }, [pip(), tab.subcommand.replace(/^tidemark /u, '')])),
     h('button', {
       'aria-controls' : `${panel.id}-folder`,
       'aria-expanded' : String(panel.opened.value === ERRANDS),
@@ -197,12 +197,13 @@ export function route(panel: Panel): VNode {
 }
 
 /**
- * A subcommand's sentence, live or as the unseen copy that holds the panel's
- * height.
+ * A subcommand's sentence, keyed by its name for the stack the panel lays every
+ * sentence in, whose blanks and flags a reader sets where it is `live` and
+ * which reads as plain words otherwise.
  */
 export const sentence = (panel: Panel, subcommand: commands.Subcommand, live: boolean): VNode => h('p', {
-  'aria-hidden' : live ? undefined : 'true',
-  'class'       : ['tm-command-says', { 'tm-command-sizer': !live }]
+  class : 'tm-command-says',
+  key   : subcommand.name
 }, sentences.SENTENCES[subcommand.name]!.flatMap(part => piece(panel, subcommand, part, live)))
 
 /**
@@ -228,7 +229,7 @@ export function task(panel: Panel): VNode {
   }
   const run   = `\`mise run ${state.task}\``
   const named = state.options.map(option => `\`${option.name}\``)
-  const forms = state.kind === 'held'
+  const forms = state.kind === 'fixed'
     ? [
       `${run} sets ${listing(state.options.map(option =>
         `\`${[option.name, current.task!.sets[option.name]].filter(Boolean).join(' ')}\``), 'conjunction')}`,
@@ -244,6 +245,6 @@ export function task(panel: Panel): VNode {
         panel.chosen.value = commands.toTask(current, panel.chosen.value)
       },
       type    : 'button'
-    }, state.kind === 'held' ? 'use it' : 'drop it')
+    }, state.kind === 'fixed' ? 'use it' : 'drop it')
   ])
 }

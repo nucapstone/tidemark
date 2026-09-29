@@ -1,22 +1,36 @@
-import type { Placement } from '../shared/content-schemas.ts'
-import { FRONT_PAGE }     from '../shared/constants.ts'
-import { sectionPage }    from '../shared/routes.ts'
+import type { Opening, Placement } from '../shared/content-schemas.ts'
+import { FRONT_PAGE }               from '../shared/constants.ts'
+import { sectionPage }              from '../shared/routes.ts'
 
-export const FIGURE = 'TidemarkFigure'
+export const FIGURE   = 'TidemarkFigure'
+/**
+ * The widgets the identity page sets, each over the region `docs:render`
+ * writes under its name, so a region's tables and its widget share one name.
+ */
+export const IDENTITY = [
+  'palette', 'roles', 'series', 'faces', 'emblems', 'title'
+] as const satisfies readonly Opening[]
 /**
  * Which drawings sit inside which sections of which page, matched on the
- * heading's own words, so renaming a section moves its drawing or fails the
+ * heading's own words, or over which region, matched on the name its markers
+ * carry, so renaming a section or a region moves its drawing or fails the
  * suite. Two drawings in one section follow each other in the order listed.
  */
 export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('methods', 'graph')]      : [{ after: 'Declaring a Step', draw: 'graph' }],
   [sectionPage('reference', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
+  [sectionPage('reference', 'identity')] : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('sources', 'coverage')]   : [{ after: 'The Two Filters', draw: 'coast' }],
 
   [sectionPage('background', 'network')]: [
     { after: 'Distance and Survey',   draw: 'identity' },
     { after: 'Distance and Survey',   draw: 'cadence'  },
     { after: 'The Height From Orbit', draw: 'anchors'  }
+  ],
+
+  [sectionPage('methods', 'schedule')]: [
+    { draw: 'calendar', region: 'schedule-looks' },
+    { draw: 'ring',     region: 'schedule-sides' }
   ],
 
   [FRONT_PAGE]: [

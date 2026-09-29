@@ -38,6 +38,32 @@ def test_named_splits_a_word_into_its_option_and_value(
 
 
 @mark.parametrize(
+    ("arg", "read"),
+    [
+        param("-Eu", [("-E", ""), ("-u", None)], id="letter-ahead-of-a-valued-one"),
+        param(
+            "-0Euroot",
+            [("-0", ""), ("-E", ""), ("-u", "root")],
+            id = "letters-ahead-of-a-glued-value"
+        ),
+        param("-EF", [("-E", ""), ("-F", "")], id="cluster-taking-no-value"),
+        param("-W.x", [("-W.x", "")], id="word-holding-punctuation"),
+        param("--user=root", [("--user", "root")], id="long-option")
+    ]
+)
+def test_sets_reads_every_option_a_cluster_holds(
+    arg  : str,
+    read : list[tuple[str, str | None]]
+):
+    """
+    Pins that a short option cluster sets each option it holds, where every
+    letter ahead of the one taking a value takes none, and that a word
+    holding punctuation reads whole.
+    """
+    assert Usage(valued=VALUED).sets(arg) == read
+
+
+@mark.parametrize(
     ("arg", "parts"),
     [
         param("--us", ("--user", None), id="unique-prefix-of-a-valued-option"),

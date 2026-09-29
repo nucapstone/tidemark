@@ -14,7 +14,7 @@ const valued = (found: readonly readings.Reading[], value: string): readings.Rea
   found.find(reading => reading.value === value)!
 
 describe('the gauges', () => {
-  const found = readings.listed('STATIONS')
+  const found = readings.listed('GAUGES')
 
   it('offer every gauge the ERDDAP serves and no other, in the order of their names', () => {
     expect(found.map(reading => reading.value))
@@ -110,7 +110,7 @@ describe('the closed sets, the numbers, and the errands', () => {
 })
 
 describe('matching a search', () => {
-  const clyde = valued(readings.listed('STATIONS'), 'Hohonu_tide_Port_Clyde_ME')
+  const clyde = valued(readings.listed('GAUGES'), 'Hohonu_tide_Port_Clyde_ME')
 
   it.each([
     { query: '', matched: true },

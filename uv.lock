@@ -1387,16 +1387,16 @@ wheels = [
 
 [[package]]
 name = "prose-formatter"
-version = "0.9.1"
+version = "0.10.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/b6/73/733b411d6555612d486d89ad8846cabdb6d0da6e800b7d6363e8387a1268/prose_formatter-0.9.1.tar.gz", hash = "sha256:e56efe710acf5bd76c6a566fab6bbbad0bb94758285cc54a9709bfe9818a74a1", size = 1168172, upload-time = "2026-09-13T01:28:38.267Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/61/f2/7f7a24a3040dcb663e0faff75758952fee3da50279b34fdff8a54f0279e5/prose_formatter-0.10.0.tar.gz", hash = "sha256:8884e9a132913951125fe6eb55513e6f4ff285415594b26dc77da766dab189e5", size = 1300626, upload-time = "2026-09-28T03:12:57.141Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7b/c2/5223f108e5faa77299d079479dbb91f2dfced9cb9d4aca709121cee90199/prose_formatter-0.9.1-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:467bd5a6728238090175599bc9ac530143549f1aecba3d65dc8e1a5498c5b2d4", size = 3803219, upload-time = "2026-09-13T01:28:25.961Z" },
-    { url = "https://files.pythonhosted.org/packages/21/70/b878574bf1ae53be57d373faf8ae0560bb9752884826edf34fc8e1a19274/prose_formatter-0.9.1-py3-none-macosx_11_0_arm64.whl", hash = "sha256:2bb833148b39f3161dc23c6385392aab0c84a265ff77f716f443e5c100660b27", size = 3517065, upload-time = "2026-09-13T01:28:28.191Z" },
-    { url = "https://files.pythonhosted.org/packages/40/56/0148721ee606370a39e86e38350ee26b839eb213887392ce139be0748068/prose_formatter-0.9.1-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:64c7a8cfe78a2ec7786ceb24f90ab3d3cf3876490d5848b96f7b7e589b2d65f0", size = 3718122, upload-time = "2026-09-13T01:28:30.128Z" },
-    { url = "https://files.pythonhosted.org/packages/b1/77/be6ae6289f92463460c174f2a53096c09b12a19269347b12c865b764dde0/prose_formatter-0.9.1-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:d9429f2a440c1e8f793cf300fd4b533df535c3a6a584db9160980fcd458c7cd5", size = 3946635, upload-time = "2026-09-13T01:28:32.316Z" },
-    { url = "https://files.pythonhosted.org/packages/a3/20/77e8242e7962f795f346f48750fbce58a84a1f9afb64ba8f764f3041d85f/prose_formatter-0.9.1-py3-none-win_amd64.whl", hash = "sha256:1205adbd744e0a6bfc07167923c18b6676b85cb9144b02ff22b238d6d60f3f27", size = 3686870, upload-time = "2026-09-13T01:28:34.335Z" },
-    { url = "https://files.pythonhosted.org/packages/25/84/b747dad8af65a471594c670515e5ae7ebbc788e4cf9f7517d6d44b5c7321/prose_formatter-0.9.1-py3-none-win_arm64.whl", hash = "sha256:cebe02c38ee944cde9d2766218cafcf95cd86250e5357d2d12bf5f6116709d46", size = 3492557, upload-time = "2026-09-13T01:28:36.252Z" },
+    { url = "https://files.pythonhosted.org/packages/fa/91/4c3baf2ecd3baf34c21ff7ec266357630601e38ff32c7b44d95f916e89dd/prose_formatter-0.10.0-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:e7703750b841a9447a981d94f88b89e34b60462a724725c7395c454a54ebc7ff", size = 3993964, upload-time = "2026-09-28T03:12:46.723Z" },
+    { url = "https://files.pythonhosted.org/packages/40/5b/a0443c9d62cbdbd5c8caf00d9758b35e052b24ac310e9ed6d031ea632fd1/prose_formatter-0.10.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:4a2743bafb7fbcbc320821df0fed26b9ccdfb2ff59877f2298246ea48403ae0e", size = 3667102, upload-time = "2026-09-28T03:12:48.642Z" },
+    { url = "https://files.pythonhosted.org/packages/63/ab/48355b0b03778cee16a678b9b94cd5bdfeadb09afeb745c245572610e237/prose_formatter-0.10.0-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:e693dc08eb35312e6529a64419dcb9c080eded84e84b77f0ac4a6ad9954e26ec", size = 3897672, upload-time = "2026-09-28T03:12:50.347Z" },
+    { url = "https://files.pythonhosted.org/packages/75/e3/9b63636e205e5dab9f6c419342b73201e78d77190d001275a4fdccebbe6d/prose_formatter-0.10.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:b58006b16fa9b411e45781df68f4c337b9ca53eabacc5d0c9db899d2182f3f0c", size = 4152662, upload-time = "2026-09-28T03:12:52.076Z" },
+    { url = "https://files.pythonhosted.org/packages/54/13/a40b361546b644ef0656462a3759aa965d27bf396501eac0df9468848b97/prose_formatter-0.10.0-py3-none-win_amd64.whl", hash = "sha256:6b3c48e4fbd18ce0c6c9994f4e36e55bc9bd7f89badc23c197f9b0ef85e5b26d", size = 3880247, upload-time = "2026-09-28T03:12:53.72Z" },
+    { url = "https://files.pythonhosted.org/packages/29/5b/478bcb161c4392d2867b26abab940adeae5c0abf800a8129f946a6bd7e19/prose_formatter-0.10.0-py3-none-win_arm64.whl", hash = "sha256:b815f321688f29dc457798d63e76b1ba25f8352cdf96d454a0f9d75c2e9da769", size = 3655595, upload-time = "2026-09-28T03:12:55.725Z" },
 ]
 
 [[package]]

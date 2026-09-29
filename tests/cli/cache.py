@@ -5,7 +5,7 @@ what it says before one has happened.
 
 from common.cli import invoke
 
-from tidemark.storage.cache import Store
+from tidemark.storage.store import Store
 
 
 def test_cache_leaves_out_the_nodes_the_check_adds(clone: Store):

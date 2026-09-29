@@ -3,7 +3,7 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
-import { Calendar } from '../../theme/components/command-calendar.ts'
+import { CommandCalendar } from '../../theme/components/command-calendar.ts'
 import { test }     from '../common/mounting.ts'
 
 /**
@@ -11,7 +11,7 @@ import { test }     from '../common/mounting.ts'
  * 2026-08-31, once it has taken the keyboard's focus.
  */
 async function opened(props: Record<string, unknown> = {}): Promise<VueWrapper> {
-  const days = mount(Calendar, {
+  const days = mount(CommandCalendar, {
     attachTo : document.body,
     props    : {
       count   : 2,
@@ -29,7 +29,7 @@ async function opened(props: Record<string, unknown> = {}): Promise<VueWrapper> 
   return days
 }
 
-const titles = (days: VueWrapper): string[] => days.findAll('.tm-calendar-title').map(title => title.text())
+const titles = (days: VueWrapper): string[] => days.findAll('.tm-command-calendar-title').map(title => title.text())
 
 const day = (days: VueWrapper, on: string) => days.find(`[data-day="${on}"]`)
 
@@ -69,10 +69,10 @@ describe('the days', () => {
     const days = await opened({ value: '2026-08-15' })
     expect(day(days, '2026-08-15').attributes('aria-current')).toBe('date')
     expect(day(days, '2026-08-31').classes())
-      .toStrictEqual(expect.arrayContaining(['tm-calendar-task', 'tm-calendar-to']))
+      .toStrictEqual(expect.arrayContaining(['tm-command-calendar-task', 'tm-command-calendar-to']))
     expect(day(days, '2026-08-31').attributes('aria-label'))
       .toBe('Aug 31, 2026, in the fetch, the task’s last day')
-    expect(day(days, '2026-07-05').classes()).toContain('tm-calendar-from')
+    expect(day(days, '2026-07-05').classes()).toContain('tm-command-calendar-from')
   })
 
   test('take the keyboard to the day picked, and pick a day a reader clicks', async () => {
@@ -99,36 +99,36 @@ describe('the days', () => {
   test('leave the keyboard where it is on a key that moves nothing', async () => {
     const days = await opened()
     await day(days, '2026-08-31').trigger('keydown', { key: 'Enter' })
-    await days.find('.tm-calendar-months').trigger('keydown', { key: 'ArrowRight' })
+    await days.find('.tm-command-calendar-months').trigger('keydown', { key: 'ArrowRight' })
     expect(titles(days)).toStrictEqual(['July 2026', 'August 2026'])
   })
 
   test('tell the panel each day the pointer reaches, and nothing once it leaves them', async () => {
     const days = await opened()
     await day(days, '2026-08-10').trigger('pointerenter')
-    await days.find('.tm-calendar-months').trigger('pointerleave')
+    await days.find('.tm-command-calendar-months').trigger('pointerleave')
     expect(days.emitted('point')!.slice(-2)).toStrictEqual([['2026-08-10'], [null]])
   })
 })
 
 describe('the legend', () => {
   test('sets out the span in words', async () => {
-    expect((await opened()).find('.tm-calendar-span').text()).toBe('Jan 19, 2023 to Aug 31, 2026, 1,321 days')
+    expect((await opened()).find('.tm-command-calendar-span').text()).toBe('Jan 19, 2023 to Aug 31, 2026, 1,321 days')
   })
 
   test('sets out nothing where the span is not whole', async () => {
-    expect((await opened({ span: ['2026-08-31'] })).find('.tm-calendar-span').text()).toBe('')
+    expect((await opened({ span: ['2026-08-31'] })).find('.tm-command-calendar-span').text()).toBe('')
   })
 
   test('offers the task’s day where it differs from the day picked, and picks it', async () => {
     const days = await opened({ value: '2026-08-15' })
-    const use  = days.find('.tm-calendar-use')
+    const use  = days.find('.tm-command-calendar-use')
     expect(use.attributes('aria-label')).toBe('Use the task’s last day, Aug 31, 2026')
     await use.trigger('click')
     expect(days.emitted('pick')).toStrictEqual([['2026-08-31']])
   })
 
   test('offers no shortcut where the day picked is the task’s own', async () => {
-    expect((await opened()).find('.tm-calendar-use').exists()).toBe(false)
+    expect((await opened()).find('.tm-command-calendar-use').exists()).toBe(false)
   })
 })

@@ -4,7 +4,7 @@ import path from 'node:path'
 import type { PageData } from 'vitepress'
 
 import { FRONT_KEY, type Front }  from '../shared/content-schemas.ts'
-import { FRONT_PAGE }             from '../shared/constants.ts'
+import { FRONT_PAGE, TAGLINE }    from '../shared/constants.ts'
 import { projectFacts }           from '../shared/manifest.ts'
 import { pageRoute, sectionPage } from '../shared/routes.ts'
 import { rendering }              from './rendering.ts'
@@ -31,7 +31,7 @@ export function frontPage(metaUrl: string, setup: string): PageData['frontmatter
     layout      : 'home',
 
     hero: {
-      tagline : 'Satellite altimetry against Maine’s tide gauges.',
+      tagline : TAGLINE,
       actions : [
         { link: pageRoute('background', 'network'), text: 'Read the Background', theme: 'brand' },
         { link: pageRoute('reproduce', 'clone'),    text: 'Reproduce the Work',  theme: 'alt'   }

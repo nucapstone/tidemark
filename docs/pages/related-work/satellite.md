@@ -8,15 +8,15 @@ Over Bass Strait, the correction SWOT's product supplies for its tilt across the
 
 ## The Error Itself
 
-The errors in question come from the spacecraft rather than from the water. Imperfect knowledge of the satellite's roll to one side, of the radar's phase and timing, or of its mast's length becomes a height error with a known shape, meaning an offset for each half of the swath, a tilt, and a shallow curve[^dibarboure2022]. In flight, the tilt dominated, at about **60 cm** in its slow changes over the 120-day cycle of the Sun's angle to the orbit and about 15 cm at the period of one orbit, and the errors mattered only for patterns longer than about 1,000 km along the track[^ubelmann2024]. We read that as the gauges on one pass sharing most of whatever error is left.
+Imperfect knowledge of the satellite's roll to one side, of the radar's phase and timing, or of its mast's length becomes a height error with a known shape, meaning an offset for each half of the swath, a tilt, and a shallow curve[^dibarboure2022]. In flight, the tilt dominated, at about **60 cm** in its slow changes over the 120-day period of the Sun's angle to the orbit and about 15 cm at the period of one orbit, and the errors mattered only for patterns longer than about 1,000 km along the track[^ubelmann2024]. We read that as the gauges on one pass sharing most of whatever error is left.
 
-The drawing below cuts the satellite and the swaths it images the sea in out of the coast on [The Four Error Sources](errors.md), and `mise figures` writes it from the module that draws it.
+The drawing below cuts the satellite and the swaths it images the sea in out of the coast on [The Four Error Sources](errors.md), and `mise draw` writes it from the module that draws it.
 
 ![The satellite and the swaths it images the sea in at full strength, with the rest of the coast faded.](../figures/error_satellite.svg)
 
 ## Its Measured Size
 
-The in-flight figures come from comparing SWOT's heights across the swath with each other and with the satellite's nadir altimeter (*a conventional radar looking straight down*), a test that cannot detect an error both instruments share, such as one in the orbit[^ubelmann2024]. The Bass Strait buoys give an absolute check, because they observe the sea surface in the satellite's own reference frame, and against them the earlier product version had a mean of −102.2 mm and a standard deviation of 58.7 mm[^hay2025]. None of the SWOT studies estimates a change in its heights over the years. Comparisons with the tide gauge network have exposed instrument problems in past altimeter records, a drifting water vapor radiometer among them[^ray2023].
+The in-flight figures come from comparing SWOT's heights across the swath with each other and with the satellite's nadir altimeter (*a conventional radar looking straight down*), a test that cannot detect an error both instruments share, such as one in the orbit[^ubelmann2024]. The Bass Strait buoys give an absolute check, because they observe the sea surface in the satellite's own reference frame, and against them the earlier product version had a mean of −102.2 mm and a standard deviation of 58.7 mm[^hay2025]. None of the SWOT studies estimates a change in its heights over the years. Comparisons with the tide gauge network have exposed instrument problems in past altimeter series, a drifting water vapor radiometer among them[^ray2023].
 
 ## Workarounds in the Studies
 

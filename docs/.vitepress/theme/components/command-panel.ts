@@ -55,7 +55,7 @@ function ribbonOf(box: DOMRect, blank: DOMRect, block: DOMRect, words: readonly 
 export class Panel {
   readonly chosen    = ref<commands.Chosen>({})
   readonly clipboard = useClipboard()
-  readonly current   = shallowRef(NAMED.get(sentences.ROUTE[0]!.subcommand)!)
+  readonly current   = shallowRef(NAMED.get(sentences.TABS[0]!.subcommand)!)
   readonly id        = useId()
   readonly opened    = ref<string | null>(null)
   readonly peeked    = shallowRef<Peek | null>(null)

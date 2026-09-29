@@ -1,13 +1,13 @@
 import { geoContains, geoDistance } from 'd3-geo'
 import { describe, expect, it }     from 'vitest'
 
-import * as coast               from '../../lib/shared/coast.ts'
-import { of }                   from '../../lib/shared/paint.ts'
-import { CHART }                from '../../lib/shared/schemas.ts'
-import * as gauges              from '../../lib/shared/stations.ts'
-import { type Point, distance } from '../../lib/shared/svg.ts'
-import * as markup              from '../common/markup.ts'
-import { spread }               from '../common/measure.ts'
+import * as coast  from '../../lib/shared/coast.ts'
+import { of }      from '../../lib/shared/paint.ts'
+import { CHART }   from '../../lib/shared/schemas.ts'
+import * as gauges from '../../lib/shared/stations.ts'
+import * as svg    from '../../lib/shared/svg.ts'
+import * as markup from '../common/markup.ts'
+import { spread }  from '../common/measure.ts'
 
 const { place, trace } = coast.mapping()
 const drawing          = coast.coastChart()
@@ -19,15 +19,15 @@ const apart = (one: gauges.Station, other: gauges.Station): number =>
   EARTH * geoDistance(coast.lonLat(one), coast.lonLat(other))
 
 const far = (one: gauges.Station, other: gauges.Station): number =>
-  distance(place(one), place(other))
+  svg.distance(place(one), place(other))
 
 const marks = (id: string): string => markup.attributeOf(pin(id).node, 'class')!
 
 const pin = (id: string): markup.Held => markup.carrying(DRAWN, 'data-station', id)
 
-const seat = (id: string): Point => {
-  const found = within(pin(id), 'circle').find(one => markup.classesOf(one.node).includes('tm-pin-seat'))!
-  return [Number(markup.attributeOf(found.node, 'cx')), Number(markup.attributeOf(found.node, 'cy'))]
+const seat = (id: string): svg.Point => {
+  const [x, y] = markup.placed(markup.partsOf(within(pin(id), 'circle'), 'tm-pin-seat')[0]!, 'cx', 'cy')
+  return [x!, y!]
 }
 
 const shape = (mark: gauges.Mark): string => markup.elementsIn(coast.keyMark(mark))
@@ -63,6 +63,18 @@ describe('the catalog the map reads', () => {
   })
 })
 
+describe('a gauge’s names', () => {
+  it.each([
+    {
+      name  : 'Apprenticeshop, Rockland, ME',
+      named : { locality: 'Rockland', name: 'Apprenticeshop, Rockland', title: 'Apprenticeshop' }
+    },
+    { name: 'Portland, Maine', named: { locality: null, name: 'Portland', title: 'Portland' } }
+  ])('drop the state every gauge shares and split $name at its town', ({ name, named }) => {
+    expect(gauges.namesOf({ name })).toStrictEqual(named)
+  })
+})
+
 describe('projecting the coast', () => {
   it('keeps every gauge inside the plate it is drawn on', () => {
     const strays = gauges.STATIONS.filter(station => {
@@ -92,7 +104,7 @@ describe('projecting the coast', () => {
   it('keeps the bearing between two gauges as it is on the ground', () => {
     const [one, other] = [gauges.STATIONS[0]!, gauges.STATIONS.at(-1)!]
     const ground       = Math.atan2(
-      (other.longitude - one.longitude) * Math.cos((one.latitude + other.latitude) * Math.PI / 360),
+      (other.longitude - one.longitude) * Math.cos((one.latitude + other.latitude) / 2 * svg.DEGREE),
       other.latitude - one.latitude
     )
     const plate = Math.atan2(place(other)[0] - place(one)[0], place(one)[1] - place(other)[1])
@@ -126,7 +138,7 @@ describe('the shore behind the gauges', () => {
     expect(drawing).toContain(of('ground'))
   })
 
-  it('holds the shore inside the plate, so the state never spills past the paper', () => {
+  it('holds the shore inside the plate, so the land never spills past the paper', () => {
     expect(drawing).toContain('clip-path="url(#tm-coast-plate)"')
   })
 
@@ -135,12 +147,19 @@ describe('the shore behind the gauges', () => {
     const [x, y]          = place({ latitude: first[1]!, longitude: first[0]! })
     const line            = trace({ coordinates: [[...first], [...second]], type: 'LineString' })
     const [, left, top]   = /^M(-?[\d.]+),(-?[\d.]+)/u.exec(line)!
-    expect(distance([Number(left), Number(top)], [x, y])).toBeLessThan(0.1)
+    expect(svg.distance([Number(left), Number(top)], [x, y])).toBeLessThan(0.1)
   })
 
   it('carries the islands beside the mainland, since the gauges sit among them', () => {
     expect(coast.COASTLINE.length).toBeGreaterThan(50)
     expect(coast.COASTLINE[0]!.length).toBeGreaterThan(1000)
+  })
+
+  it.each([
+    { at: [-70.76, 43.07], name: 'Portsmouth, New Hampshire' },
+    { at: [-66.93, 44.88], name: 'Campobello Island, New Brunswick' }
+  ] as const)('carries the land past Maine, so $name reads as land', ({ at }) => {
+    expect(geoContains(coast.SHORE, [...at])).toBe(true)
   })
 
   it('takes the shore from a boundary clipped to it, which puts the water off the land', () => {
@@ -159,7 +178,7 @@ describe('the shore behind the gauges', () => {
 
 describe('the pins the map draws', () => {
   it('draws two gauges that would cover one another far enough apart to reach each', () => {
-    expect(distance(seat('Hohonu_tide_GMRI_Pier_Portland_ME'), seat('NWLON_8418150'))).toBeGreaterThan(15)
+    expect(svg.distance(seat('Hohonu_tide_GMRI_Pier_Portland_ME'), seat('NWLON_8418150'))).toBeGreaterThan(15)
   })
 
   it.each(gauges.sites().map(([first]) => first!))(
@@ -196,14 +215,14 @@ describe('the pins the map draws', () => {
 
 describe('where the map seats its pins', () => {
   it('draws a leader beneath the pins rather than inside one, so its dot holds still as a pin grows', () => {
-    const leaders = DRAWN.filter(one => markup.classesOf(one.node).includes(of('leader')))
+    const leaders = markup.marked(DRAWN, of('leader'))
     expect(leaders.length).toBeGreaterThan(0)
     expect(leaders.filter(one => PINS.some(held => one.above.includes(held.node)))).toStrictEqual([])
   })
 
   it('seats no pin over another, so every one can be reached at its own center', () => {
     const seats = PINS.map(one => seat(markup.attributeOf(one.node, 'data-station')!))
-    const gaps  = seats.flatMap((one, index) => seats.slice(index + 1).map(other => distance(one, other)))
+    const gaps  = seats.flatMap((one, index) => seats.slice(index + 1).map(other => svg.distance(one, other)))
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(2 * CHART.pin.seat)
   })
 

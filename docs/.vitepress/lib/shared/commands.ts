@@ -31,13 +31,11 @@ export interface Option {
 export type Setting = boolean | string
 
 /**
- * One subcommand a reader can run, as the render task writes it, where `ran`
- * says which task runs it or that none does.
+ * One subcommand a reader can run, as the render task writes it.
  */
 export interface Subcommand {
   name    : string
   options : readonly Option[]
-  ran     : string
   summary : string
   task    : Task | null
   usage   : string
@@ -45,13 +43,13 @@ export interface Subcommand {
 
 /**
  * The `mise` task that runs a subcommand, where `sets` holds each option its
- * command line sets and `passes` whether it hands on what a reader types after
+ * command line sets and `forwards` whether it hands on what a reader types after
  * the task's name.
  */
 interface Task {
-  name   : string
-  passes : boolean
-  sets   : Readonly<Partial<Record<string, string>>>
+  forwards : boolean
+  name     : string
+  sets     : Readonly<Partial<Record<string, string>>>
 }
 
 /**
@@ -61,7 +59,7 @@ interface Task {
  * nothing where no task runs the subcommand.
  */
 export type TaskState =
-  | { kind: 'held' | 'sealed', options: readonly Option[], task: string }
+  | { kind: 'fixed' | 'sealed', options: readonly Option[], task: string }
   | { kind: 'none' }
   | { kind: 'same', line: string }
 
@@ -129,25 +127,25 @@ export const started = (subcommand: Subcommand): Chosen =>
  * The `mise` task line that runs exactly what the reader has set, which holds
  * every option the task sets where the task sets it and hands the rest on
  * after `--`, or nothing where no task runs the subcommand, where the reader
- * has moved an option the task sets, or where the task passes nothing on and
+ * has moved an option the task sets, or where the task forwards nothing and
  * the reader has set more.
  */
 export function tasked(subcommand: Subcommand, chosen: Chosen): string | null {
   const { task } = subcommand
   if (!task) return null
   const pinned                   = started(subcommand)
-  const { free = [], held = [] } = Object.groupBy(subcommand.options, option =>
-    option.name in task.sets ? 'held' : 'free')
-  if (held.some(option => valueOf(chosen, option) !== pinned[option.name])) return null
+  const { fixed = [], free = [] } = Object.groupBy(subcommand.options, option =>
+    option.name in task.sets ? 'fixed' : 'free')
+  if (fixed.some(option => valueOf(chosen, option) !== pinned[option.name])) return null
   const rest = argued({ ...subcommand, options: free }, chosen)
-  if (rest.length > 0 && !task.passes) return null
+  if (rest.length > 0 && !task.forwards) return null
   return [`mise run ${task.name}`, ...rest.length > 0 ? ['--', ...rest] : []].join(' ')
 }
 
 /**
  * How the task running a subcommand stands beside what a reader has set, per
  * `TaskState`, naming every option the reader moved off where the task sets
- * it, or where the task passes nothing on, every option the reader set that it
+ * it, or where the task forwards nothing, every option the reader set that it
  * cannot hand over.
  */
 export function taskState(subcommand: Subcommand, chosen: Chosen): TaskState {
@@ -156,10 +154,10 @@ export function taskState(subcommand: Subcommand, chosen: Chosen): TaskState {
   const ran = tasked(subcommand, chosen)
   if (ran) return { kind: 'same', line: ran }
   const pinned = started(subcommand)
-  const held   = subcommand.options.filter(option =>
+  const fixed  = subcommand.options.filter(option =>
     option.name in task.sets && valueOf(chosen, option) !== pinned[option.name])
-  return held.length > 0
-    ? { kind: 'held', options: held, task: task.name }
+  return fixed.length > 0
+    ? { kind: 'fixed', options: fixed, task: task.name }
     : {
       kind    : 'sealed',
       options : ordered(subcommand.options).filter(option =>
@@ -171,9 +169,9 @@ export function taskState(subcommand: Subcommand, chosen: Chosen): TaskState {
 /**
  * What a reader has set, moved back to where the subcommand's task runs it,
  * which sets each option the task sets as the task sets it and, where the task
- * passes nothing on, returns every other option to rest.
+ * forwards nothing, returns every other option to rest.
  */
-export const toTask = (subcommand: Subcommand, chosen: Chosen): Chosen => subcommand.task?.passes === false
+export const toTask = (subcommand: Subcommand, chosen: Chosen): Chosen => subcommand.task?.forwards === false
   ? started(subcommand)
   : { ...chosen, ...Object.fromEntries(Object.entries(started(subcommand))
     .filter(([name]) => name in subcommand.task!.sets)) }

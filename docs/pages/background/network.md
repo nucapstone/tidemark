@@ -16,14 +16,14 @@ A gauge a few towns away is a poor stand-in, because the shape of the coast limi
 
 ## Two Kinds of Gauge
 
-NOAA's [National Water Level Observation Network](https://oceanservice.noaa.gov/facts/nwlon.html) (*NWLON*) is the standard every other gauge is judged against. Its stations are built to track sea level rise to the millimeter, which makes them costly, and Maine has five of them. The low-cost gauges that [Hohonu](https://www.hohonu.io/) and Greenstream make strike a different bargain, giving up that precision for a price a town can carry.
+NOAA's [National Water Level Observation Network](https://oceanservice.noaa.gov/facts/nwlon.html) (*NWLON*) is the standard every other gauge is judged against. Its stations are built to track sea level rise to the millimeter, which makes them costly, and Maine has five of them. The low-cost gauges that [Hohonu](https://www.hohonu.io/) and Greenstream make give up that precision for a price a town can carry.
 
 | **Gauge** | **Built For** | **Installation** | **Yearly Upkeep** |
 |---|---|---|---|
 | An NWLON station | *Long-term sea level trends and tidal datums* | $75,000 to more than $1,000,000 | $25,000 to $50,000 |
 | A low-cost gauge | *Flood monitoring, forecasting, and local flood thresholds* | A sensor costing hundreds of dollars, beside the siting, the survey, and the staff time around it | For a Hohonu gauge, a subscription under which the maker replaces or upgrades a failing sensor |
 
-The saving has a price the network's own team states plainly, in that a low-cost record cannot measure long-term sea level change and may not be reliable enough for a high-consequence operational use. The network runs the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests, which flag a value that falls out of range, spikes, changes too fast, or sits flat, and every gauge but the one at Scarborough publishes those flags beside the reading on the NERACOOS ERDDAP rather than dropping what they catch. [Inside the Station Catalog](../sources/stations.md) describes how the project reads those gauges.
+The network's own team states that a low-cost series cannot measure long-term sea level change and may not be reliable enough for a high-consequence operational use. It runs the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests, which flag a value that falls out of range, spikes, changes too fast, or sits flat, and publishes the flags beside each reading on the NERACOOS ERDDAP rather than dropping what they catch, as [The Gauge Series](../sources/series.md#a-reading-and-its-flags) sets out gauge by gauge. [Inside the Station Catalog](../sources/stations.md) describes how the project reads those gauges.
 
 ## Distance and Survey
 
@@ -35,13 +35,13 @@ The network's crews establish that elevation by survey, following the protocol t
 2. Measure the sensor against a benchmark, either an established one of the National Spatial Reference System or a new one fixed by a long static measurement processed afterward.
 3. Tie in three control points on stable ground around the site.
 
-The result places the sensor on the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml) (*NAVD 88*), the reference surveyors use for heights on land, and the protocol is designed to hold the total vertical uncertainty under **five centimeters**. The paper does not report the uncertainty its own surveys reached, so five centimeters is the design target an estimate from orbit has to meet rather than a measured figure.
+The result places the sensor on the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml) (*NAVD 88*), the reference surveyors use for heights on land, and the protocol is designed to hold the total vertical uncertainty under **five centimeters**. The paper does not report the uncertainty its own surveys reached, so five centimeters is the design goal an estimate from orbit has to meet rather than a measured figure.
 
 ## Two Datums in Play
 
-A surveyed gauge reports heights above NAVD 88, whereas the Weather Service's guidance gives the water level above mean lower low water (*MLLW*), one of the [tidal datums](https://tidesandcurrents.noaa.gov/datum_options.html) NOAA defines, which averages the lower of each day's two low tides. Correcting a forecast with a gauge therefore needs the offset between the two datums at that spot. Where a gauge stays wet through the whole tide, the team computed the offset from the gauge's own record with NOAA's [Tidal Analysis Datum Calculator](https://tidesandcurrents.noaa.gov/education/tech-assist/tools/). At Machias, where the site drains at low tide, they took it from NOAA's [VDatum](https://vdatum.noaa.gov/) model instead[^baranes2026].
+A surveyed gauge reports heights above NAVD 88, whereas the Weather Service's guidance gives the water level above mean lower low water (*MLLW*), one of the [tidal datums](https://tidesandcurrents.noaa.gov/datum_options.html) NOAA defines, which averages the lower of each day's two low tides. Correcting a forecast with a gauge therefore needs the offset between the two datums at that spot. Where a gauge stays wet through the whole tide, the team computed the offset from the gauge's own series with NOAA's [Tidal Analysis Datum Calculator](https://tidesandcurrents.noaa.gov/education/tech-assist/tools/). At Machias, where the site drains at low tide, they took it from NOAA's [VDatum](https://vdatum.noaa.gov/) model instead[^baranes2026].
 
-The two sources do not always agree. At Bath, which sits on a tidal river, the offset measured from the record came out **32 centimeters** smaller than the one VDatum gives, and the authors could not yet say whether the river, the model's resolution, or something else explains the gap. We take that as a caution for our own work, since a height moved from one datum to another carries whatever error the offset does.
+The two sources do not always agree. At Bath, which sits on a tidal river, the offset measured from the series came out **32 centimeters** smaller than the one VDatum gives, and the authors could not yet say whether the river, the model's resolution, or something else explains the gap. We take that as a caution for our own work, since a height moved from one datum to another carries whatever error the offset does.
 
 ## The Height From Orbit
 
@@ -49,8 +49,8 @@ The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) sa
 
 ![A satellite above a stretch of water and a sensor on a dock, with the water’s height and the sensor’s reading stacked beside the dashed height the two of them add up to.](../figures/measurement_sum.svg)
 
-The drawing above stacks those two lengths against the height they add up to, marking the water’s height above the datum `h`, the gauge’s distance down to the surface `d`, and the sensor’s elevation `z`, so that `h` and `d` together give `z`. `mise figures` writes the drawing from the module that draws it.
+The drawing above marks the water’s height above the datum *h*, the gauge’s distance down to the surface *d*, and the sensor’s elevation *z* the two add up to. `mise draw` writes it from the module that draws it.
 
-A single pass is noisy, and a pass that also crosses an [anchor](../sources/coverage.md#anchors-and-targets), a NOAA reference station or a USGS gauge whose elevation an agency has already established, shows how far that pass's own height is off. Whether enough passes, each checked against the anchors it crosses, settle on an answer inside the survey's five centimeters is the question *Tidemark* exists to test. The [front page](../index.md) sets out the question in brief, and the [Sources](../sources/index.md) section follows each input back to the service that publishes it.
+A single pass is noisy, and a pass that also crosses an [anchor](../sources/coverage.md#anchors-and-targets), a NOAA station or a USGS gauge whose elevation an agency has already established, shows how far that pass's own height is off. *Tidemark* tests whether enough passes, each checked against the anchors it crosses, settle on an answer inside the survey's five centimeters, as the [front page](../index.md) sets out in brief, and the [Sources](../sources/index.md) section follows each input back to the service that publishes it.
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>

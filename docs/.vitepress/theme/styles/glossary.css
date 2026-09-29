@@ -23,35 +23,26 @@
 }
 
 .tm-term-card {
-  position       : fixed;
-  z-index        : 100;
+  --tm-card-hue  : var(--tm-term);
   display        : flex;
   flex-direction : column;
   max-width      : min(23rem, calc(100vw - 1.5rem));
-  border-radius  : 6px;
-  overflow       : hidden;
-  box-shadow     : var(--tm-card-shadow);
   font-size      : 0.85rem;
   line-height    : 1.55;
 }
 
 .tm-term-word {
-  padding    : 0.5rem 0.9rem 0.45rem;
-  background : color-mix(in srgb, var(--tm-term) 16%, var(--vp-c-bg-elv));
-  color      : var(--tm-term-text);
+  padding : 0.5rem 0.9rem 0.45rem;
+  color   : var(--tm-term-text);
 }
 
-
 .tm-term-says {
-  padding    : 0.7rem 0.9rem 0.75rem;
-  background : var(--vp-c-bg-elv);
-  color      : var(--vp-c-text-2);
+  padding : 0.7rem 0.9rem 0.75rem;
+  color   : var(--vp-c-text-2);
 }
 
 .tm-term-more {
   padding         : 0.5rem 0.9rem;
-  background      : var(--vp-c-bg);
-  box-shadow      : var(--tm-well-shadow);
   color           : var(--vp-c-brand-1);
   text-decoration : none;
 

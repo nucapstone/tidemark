@@ -2,21 +2,21 @@
 Loads each gauge's water level series into one frame, reading the Parquet
 file the NERACOOS ERDDAP answered with beside any file the stakeholder
 provides for the same gauge. `tidemark fetch gauges`, which the
-`data:gauges` task runs, fetches the file, and `load_series` reads it.
+`data:fetch:gauges` task runs, fetches the file, and `load_series` reads it.
 """
 
 from datetime import timedelta
 from erddapy  import ERDDAP
 from pathlib  import Path
-from polars   import DataFrame, Datetime, any_horizontal, col, concat, lit, read_parquet, scan_parquet
+from polars   import DataFrame, any_horizontal, col, concat, lit, read_parquet, scan_parquet
 from pydantic import BaseModel
 from requests import HTTPError
 from typing   import Self
 
-from tidemark.gauges.frames   import KEY, SeriesFrame, SeriesSchema
+from tidemark.gauges.frames   import Instant, KEY, SeriesFrame, SeriesSchema
 from tidemark.gauges.schemas  import ErddapRecord, ErddapVariables
 from tidemark.pipeline.config import Days, Identifier, Names
-from tidemark.storage.cache   import Request, Source, Store
+from tidemark.storage.store   import Request, Source, Store
 
 
 class ErddapRequest(Request):
@@ -153,7 +153,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
             )
 
         supplied = self.supplied
-        # An hour spans four fifteen-minute steps, the coarsest step a gauge reads at.
+        # An hour spans four fifteen-minute intervals, the coarsest a gauge reads at.
         stretches = (
             supplied.sort("time")
                     .group_by(
@@ -167,7 +167,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
                     .agg(first=col("time").min(), last=col("time").max())
         )
         covered = any_horizontal(
-            lit(False),
+            False,
             *(
                 col("time").is_between(first, last)
                 for first, last in stretches.select("first", "last").iter_rows()
@@ -237,7 +237,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
 
         return (
             read_parquet(self.provided)
-            .with_columns(col("time").cast(Datetime("us", "UTC")))
+            .with_columns(col("time").cast(Instant))
             .filter(col("time").is_between(*self.span.instants, closed="left"))
         )
 
@@ -248,8 +248,8 @@ class Series(BaseModel, extra="forbid", frozen=True):
         gauge's dataset.
 
         A directory whose `manifest.json` records the same request and
-        already holds the file is left as it is, so a rerun fetches only
-        the stations and spans no earlier run finished. The file is written
+        already holds the file is left as it is, so a rerun fetches only the
+        stations and spans no earlier fetch finished. The file is written
         under a temporary name and then renamed, so an interrupted fetch
         never leaves a partial file under the name a rerun reads as done.
 

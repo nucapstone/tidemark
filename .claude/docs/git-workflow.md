@@ -38,7 +38,7 @@ GitHub holds every published artifact, so no local copy of one is kept, because 
 
 | **Artifact** | **Lives** | **Read Back With** | **Local Copy** |
 |---|---|---|---|
-| An unfiled spec | `docs/unfiled/<milestone>/<slug>.md`, the folder named for the milestone the spec is planned for and the file by a kebab-case subject slug rather than a number | The file itself | Deleted once `gh issue create` returns the number, the filed body becoming the only copy |
+| An unfiled spec | `docs/unfiled/<milestone>/<slug>.md`, the folder named for the milestone the spec is planned for and the file by a kebab-case subject slug rather than a number | The file itself | Moved out of `docs/unfiled/` by `/file` once the filed issue reads back against it, the filed body becoming the only copy |
 | A filed issue's body, labels, milestone | GitHub | `.claude/docs/gh-retrieval.md` | None |
 | A PR body | A scratch file under `/tmp` while drafting, then GitHub | `.claude/docs/gh-retrieval.md` | Renamed to end in `.junk` once `gh` returns, for the sweep to remove, per Clearing Scratch below |
 | Release notes | Drafted in the conversation, then the GitHub Release body above the generated list | `.claude/docs/gh-retrieval.md` | None |
@@ -47,7 +47,8 @@ GitHub holds every published artifact, so no local copy of one is kept, because 
 The rules governing every draft that passes through disk:
 
 - A spec is written against `.claude/docs/spec-writing.md`, above all its cap on lead length
-- Every version bump's PR sweeps `docs/unfiled/` before merge, filing the folder named for the milestone its release belongs to, moving any spec that slipped into the following folder, and discarding what no longer applies, so each week starts without stale planning artifacts
+- A spec is filed, and a filed issue's body replaced, only through `/file` at `.claude/skills/file/`, which runs `drafts:lint` over the draft and reads it against `.claude/docs/spec-writing.md`, raises the approval modal, wires each `depends` entry as a blocking edge, and reads the issue back, while the Bash hook denies a `gh issue create` or `gh issue edit` whose body goes around it
+- Every version bump's PR sweeps `docs/unfiled/` before merge, filing the folder named for the milestone its release belongs to through `/file` one spec at a time, each spec's blockers before it, moving any spec that slipped into the following folder, and discarding what no longer applies, so each week starts without stale planning artifacts
 - A PR body is drafted in the conversation against `.claude/docs/pr-template.md`, linted through `mise run drafts:lint`, and reviewed by the user there before any of it reaches GitHub
 - A PR body publishes through a scratch file and `gh pr create --body-file` rather than an inline HEREDOC, because every body opens its sections with `###` anchors and the hard rule in `CLAUDE.md` forbids a `#`-prefixed line after a newline inside any tool parameter. The scratch file lives outside the worktree, so no stray draft can be committed
 - A body amended after follow-up commits takes the same path, drafted and presented in the conversation, linted, and only then pushed with `gh pr edit --body-file`, because the conversation is the only review surface a published body has
@@ -104,8 +105,8 @@ When pull requests have merged to `main` since the branch was cut, which happens
 3. Resolve each conflict hunk by hunk, keeping what both sides changed. Never resolve through `git checkout --ours` or `--theirs` on a file, which drops the other side's clean hunks in it, or through `-s ours`, which drops every change `main` made
 4. List what landed on `main` since the merge base with `git diff HEAD...MERGE_HEAD`, and sweep the whole tree against it rather than only the conflicted files, since a fact the branch and a pull request that just landed both declare rarely conflicts as text
 5. Keep one declaration of each helper, record, constant, fixture, advisory, or fact that the branch and an incoming pull request, or two incoming pull requests, both declare, and have every other place read it
-6. Regenerate the rendered pages with `mise run docs:render`, since a page may render from a declaration either side changed
-7. Run `mise ci`, and present the resolution to the user before committing it through `/commit`
+6. Regenerate the rendered pages with `mise run docs:render`, since a page may take a region from a declaration either side changed
+7. Run `mise verify`, and present the resolution to the user before committing it through `/commit`
 8. Land the merge as one commit of its own in the form below. Then read it back with `git show --remerge-diff HEAD`, which shows only what the resolution changed, and sweep that output for a duplicate the resolution left
 
 ```text
@@ -121,7 +122,7 @@ Where the merge carried a consolidation worth naming, the title closes on it aft
 
 ## Opening the PR
 
-Every command below that reaches GitHub waits for explicit approval per `CLAUDE.md` → Agent Authorization, and the branch is pushed only once `mise ci` is green, since the local gate is the union of every check CI runs rather than the one test that last failed.
+Every command below that reaches GitHub waits for explicit approval per `CLAUDE.md` → Agent Authorization, and the branch is pushed only once `mise verify` is green, since the local gate is the union of every check CI runs rather than the one test that last failed.
 
 1. Confirm the assignee and the milestone the PR mirrors from the issue:
 

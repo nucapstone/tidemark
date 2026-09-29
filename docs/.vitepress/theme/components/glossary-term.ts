@@ -1,24 +1,24 @@
 import { withBase } from 'vitepress'
-import { type VNode, computed, defineComponent, h, ref, withKeys } from 'vue'
+import { type VNode, computed, defineComponent, h, mergeProps, ref, withKeys } from 'vue'
 
 import { GLOSSARY, GLOSSARY_TERM } from '../../lib/glossary/entries.ts'
 import type { Entry }              from '../../lib/shared/content-schemas.ts'
-import { CARDS }                   from '../../lib/shared/schemas.ts'
+import { PAUSES }                  from '../../lib/shared/timing.ts'
 import { Card }                    from '../card.ts'
 
 /**
  * The card that names a word, states what it means, and leads to more on it.
  */
 function opened(term: string, entry: Entry, card: Card<Entry>): VNode {
-  return h('span', { class: 'tm-term-card', ...card.seated }, [
-    h('span', { class: 'tm-caps tm-term-word' }, term),
+  return h('span', mergeProps({ class: 'tm-term-card' }, card.seated), [
+    h('span', { class: 'tm-caps tm-term-word tm-card-band' }, term),
     h('span', { class: 'tm-term-says' }, entry.definition),
     entry.href
-      ? h('a', { class: 'tm-caps tm-term-more', href: withBase(entry.href) }, 'Read the page')
+      ? h('a', { class: 'tm-caps tm-term-more tm-card-well', href: withBase(entry.href) }, 'Read the page')
       : null,
     entry.source
       ? h('a', {
-        class  : 'tm-caps tm-term-more tm-term-source',
+        class  : 'tm-caps tm-term-more tm-term-source tm-card-well',
         href   : entry.source.url,
         rel    : 'noreferrer',
         target : '_blank'
@@ -36,7 +36,7 @@ export const GlossaryTerm = defineComponent({
   props : { term: { required: true, type: String } },
 
   setup(props, { slots }) {
-    const card  = new Card<Entry>(CARDS.glossary)
+    const card  = new Card<Entry>(PAUSES.glossary)
     const entry = computed(() => GLOSSARY[props.term])
     const word  = ref<HTMLElement>()
     const show  = (): void => { card.open(entry.value!, word.value) }

@@ -108,13 +108,15 @@ def test_a_dataset_measures_how_far_another_position_sits_from_its_own():
         ),
         (
             lambda: CoopsStation.model_validate(
-                {"stations": [{
-                    "id"      : "8418150",
-                    "lat"     : 43.658054,
-                    "lng"     : -70.24416,
-                    "name"    : "Portland",
-                    "details" : {"removed": ""}
-                }]}
+                {
+                    "stations": [{
+                        "id"      : "8418150",
+                        "lat"     : 43.658054,
+                        "lng"     : -70.24416,
+                        "name"    : "Portland",
+                        "details" : {"removed": ""}
+                    }]
+                }
             ),
             (-70.24416, 43.658054)
         )
@@ -128,7 +130,7 @@ def test_every_position_reads_longitude_first(
     """
     Asserts that a position is `(longitude, latitude)`, which is the
     order this package uses wherever a pair is passed and the order
-    `always_xy=True` expects, so the geodesy stage never has to guess which
+    `always_xy=True` expects, so the geodesy step never has to guess which
     way round it is.
     """
     assert record().position == expected
@@ -160,15 +162,24 @@ def test_a_place_drops_whichever_maker_the_title_names(expected: str, title: str
     assert erddap_dataset(f"{vendor}_tide_ME_X", title).place == expected
 
 
-def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Callable):
+def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
     """
-    Asserts that a page carrying no `__NEXT_DATA__` element raises an error
-    naming the address, rather than failing later on an empty body.
+    Asserts that a dataset whose information table names no water level is
+    still asked for the time and the elevation, so the server refuses the
+    request.
     """
-    answering(HohonuStation, hohonu_page(embedded=False))
+    variables = ErddapVariables.model_validate(
+        {
+            "table": {
+                "columnNames": [
+                    "Row Type", "Variable Name", "Attribute Name", "Data Type", "Value"
+                ],
+                "rows": [["attribute", "NC_GLOBAL", "institution", "String", "GMRI"]]
+            }
+        }
+    )
 
-    with raises(ValueError, match="service.test/asked carries no __NEXT_DATA__"):
-        HohonuStation.from_station("hohonu-246")
+    assert variables.series == ["navd88_meters", "time"]
 
 
 @mark.parametrize(
@@ -191,8 +202,8 @@ def test_coops_station_keys_itself_by_whether_it_operates(
     station = CoopsStation.from_identifier("8419317")
 
     assert station.key == key
-    assert station.record["retired"] == retired
-    assert station.record["source"] == "coops"
+    assert station.row["retired"] == retired
+    assert station.row["source"] == "coops"
 
 
 @mark.parametrize(
@@ -252,6 +263,17 @@ def test_hohonu_station_reads_the_sensor_its_page_lists(
     assert HohonuStation.from_station("hohonu-246").sensed == expected
 
 
+def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Callable):
+    """
+    Asserts that a page carrying no `__NEXT_DATA__` element raises an error
+    naming the address, rather than failing later on an empty body.
+    """
+    answering(HohonuStation, hohonu_page(embedded=False))
+
+    with raises(ValueError, match="service.test/asked carries no __NEXT_DATA__"):
+        HohonuStation.from_station("hohonu-246")
+
+
 def test_coops_roster_keeps_the_maine_stations(answering: Callable):
     """
     Asserts that the roster reports the identifier of every Maine station in
@@ -303,48 +325,6 @@ def test_hohonu_position_reads_longitude_first(answering: Callable):
     assert HohonuStation.from_station("hohonu-246").position == (-68.6629, 44.154)
 
 
-def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
-    answering: Callable
-):
-    """
-    Asserts that the listing searches the server by the CF standard name
-    every water level on it carries rather than by a pattern the dataset ids
-    follow, reads each one it found out of `allDatasets`, and keeps only the
-    Maine gauges.
-
-    The search answers with a Maine gauge beside a New Hampshire one, so the
-    Maine subset has something to leave out, and `allDatasets` answers with
-    a third the search never found, so the filter has something to drop.
-    """
-    listing = "\n".join(
-        [
-            "minLatitude,minLongitude,institution,title,datasetID",
-            "degrees_north,degrees_east,,,",
-            "43.8943,-69.8148,Gulf of Maine Research Institute,"
-            '"Maine Maritime Museum, Bath, Maine",Hohonu_tide_Bath_ME',
-            "43.0921,-70.8644,Gulf of Maine Research Institute,"
-            '"Adams Point, NH tide gauge",Hohonu_tide_Adams_Point_NH',
-            "43.8943,-69.8148,Gulf of Maine Research Institute,"
-            '"Maine Maritime Museum, Bath, Maine",Hohonu_temperature_Bath_ME'
-        ]
-    )
-    server = answering(
-        ErddapCatalog,
-        Answered(
-            text = "Dataset ID\nHohonu_tide_Bath_ME\nHohonu_tide_Adams_Point_NH\n"
-        ),
-        Answered(text=listing)
-    )
-    carried = ErddapCatalog.from_service()
-
-    assert "sea_surface_height_above_geopotential_datum" in server.calls[0]["url"]
-    assert "allDatasets" in server.calls[1]["url"]
-    assert [dataset.identifier for dataset in carried.datasets] == [
-        "Hohonu_tide_Bath_ME", "Hohonu_tide_Adams_Point_NH"
-    ]
-    assert [dataset.identifier for dataset in carried.maine] == ["Hohonu_tide_Bath_ME"]
-
-
 @mark.parametrize(
     "named, navd88",
     [("NAVD88", True), ("MLLW", False), (None, False)],
@@ -392,6 +372,48 @@ def test_a_dataset_names_the_series_columns_it_publishes(
     answering(ErddapVariables, erddap_info(flagged=flagged, platform=platform))
 
     assert ErddapVariables.from_dataset("Greenstream_tide_ME_BKS").series == expected
+
+
+def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
+    answering: Callable
+):
+    """
+    Asserts that the listing searches the server by the CF standard name
+    every water level on it carries rather than by a pattern the dataset ids
+    follow, reads each one it found out of `allDatasets`, and keeps only the
+    Maine gauges.
+
+    The search answers with a Maine gauge beside a New Hampshire one, so the
+    Maine subset has something to leave out, and `allDatasets` answers with
+    a third the search never found, so the filter has something to drop.
+    """
+    listing = "\n".join(
+        [
+            "minLatitude,minLongitude,institution,title,datasetID",
+            "degrees_north,degrees_east,,,",
+            "43.8943,-69.8148,Gulf of Maine Research Institute,"
+            '"Maine Maritime Museum, Bath, Maine",Hohonu_tide_Bath_ME',
+            "43.0921,-70.8644,Gulf of Maine Research Institute,"
+            '"Adams Point, NH tide gauge",Hohonu_tide_Adams_Point_NH',
+            "43.8943,-69.8148,Gulf of Maine Research Institute,"
+            '"Maine Maritime Museum, Bath, Maine",Hohonu_temperature_Bath_ME'
+        ]
+    )
+    server = answering(
+        ErddapCatalog,
+        Answered(
+            text = "Dataset ID\nHohonu_tide_Bath_ME\nHohonu_tide_Adams_Point_NH\n"
+        ),
+        Answered(text=listing)
+    )
+    carried = ErddapCatalog.from_service()
+
+    assert "sea_surface_height_above_geopotential_datum" in server.calls[0]["url"]
+    assert "allDatasets" in server.calls[1]["url"]
+    assert [dataset.identifier for dataset in carried.datasets] == [
+        "Hohonu_tide_Bath_ME", "Hohonu_tide_Adams_Point_NH"
+    ]
+    assert [dataset.identifier for dataset in carried.maine] == ["Hohonu_tide_Bath_ME"]
 
 
 @mark.parametrize(

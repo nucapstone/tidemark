@@ -1,13 +1,17 @@
-import { type VNode, h } from 'vue'
+import { type VNode, type VNodeArrayChildren, h } from 'vue'
 
-import * as marks            from '../../lib/shared/marks.ts'
-import { type Length, tone } from '../../lib/shared/paint.ts'
+import { isLength, LETTER_TAG, lettered } from '../../lib/shared/letters.ts'
+import * as marks                         from '../../lib/shared/marks.ts'
+import { type Length }                    from '../../lib/shared/paint.ts'
 
+/**
+ * One entry of the strip's key, as the swatch it draws, where a length's
+ * swatch also sets that length's letter beside its name.
+ */
 interface Reading {
-  mark    : marks.Swatch
-  name    : string
-  says    : string
-  letter? : Length
+  mark : marks.Swatch
+  name : string
+  says : string
 }
 
 /**
@@ -17,31 +21,28 @@ interface Reading {
 export interface Row {
   drawn   : string
   name    : string
-  says    : string
+  says    : string | VNodeArrayChildren
   letter? : Length
 }
 
 export const READINGS: readonly Reading[] = [
   {
-    letter : 'h',
-    mark   : 'above',
-    name   : 'Above the datum',
-    says   : 'The water’s height above the datum, which the pass reads in the instant its track '
-           + 'comes over the dock and never between one crossing and the next.'
+    mark : 'h',
+    name : 'Above the datum',
+    says : 'The water’s height above the datum, which the pass reads in the instant its track '
+         + 'comes over the dock and never between one crossing and the next.'
   },
   {
-    letter : 'd',
-    mark   : 'below',
-    name   : 'Down to the water',
-    says   : 'The distance from the sensor down to the water, which is the whole of what the gauge '
-           + 'itself reports and the reason its record cannot be read as a height.'
+    mark : 'd',
+    name : 'Down to the water',
+    says : 'The distance from the sensor down to the water, which is the whole of what the gauge '
+         + 'itself reports and the reason its series cannot be read as a height.'
   },
   {
-    letter : 'z',
-    mark   : 'solve',
-    name   : 'The sum nobody has',
-    says   : 'The sensor’s own height above the datum, which is the two lengths above added '
-           + 'together and the figure a survey crew would otherwise have to come out and supply.'
+    mark : 'z',
+    name : 'The sum nobody has',
+    says : 'The sensor’s own height above the datum, which is the two lengths above added '
+         + 'together and the figure a survey crew would otherwise have to come out and supply.'
   },
   {
     mark : 'place',
@@ -57,22 +58,29 @@ export const READINGS: readonly Reading[] = [
   }
 ]
 
-const entry = (reading: Reading): VNode => keyRow({ ...reading, drawn: marks.key(reading.mark) })
+const entry = ({ mark, ...reading }: Reading): VNode =>
+  keyRow({ ...reading, drawn: marks.key(mark), ...isLength(mark) ? { letter: mark } : {} })
 
 export const keyRow = ({ drawn, letter, name, says }: Row): VNode => h('div', { class: 'tm-key' }, [
   h('i', { class: 'tm-key-mark', innerHTML: drawn }),
   h('p', { class: 'tm-key-head' }, [
-    letter ? h('em', { class: ['tm-key-letter', tone(letter)] }, letter) : null,
+    letter ? spelled(letter, 'tm-key-letter') : null,
     h('span', { class: 'tm-caps tm-key-name' }, name)
   ]),
   h('p', { class: 'tm-key-says' }, says)
 ])
 
 /**
+ * A length's letter where words set it rather than a drawing, beside any class
+ * a component sizes it by.
+ */
+export const spelled = (letter: Length, ...classes: string[]): VNode =>
+  h(LETTER_TAG, { class: [...classes, lettered(letter)] }, letter)
+
+/**
  * The strip's key, which writes out what every mark on the drawing records. All
  * of them stand at once, since a reader meets the drawing and the words for it
- * together rather than reaching for one mark at a time. Each letter takes the
- * hue its length is drawn in, which the drawings' slots supply.
+ * together rather than reaching for one mark at a time.
  */
 export const StripKey = (): VNode =>
-  h('div', { class: 'tr tm-key-rack' }, READINGS.map(entry))
+  h('div', { class: 'tm-key-rack' }, READINGS.map(entry))

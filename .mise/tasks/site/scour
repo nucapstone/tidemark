@@ -1,0 +1,14 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "scour"
+#MISE depends     = ["site:install"]
+#MISE description = "Scour the site for unused files, exports, and dependencies and for import cycles"
+#MISE dir         = "docs"
+
+node_modules/.bin/knip \
+  --config .vitepress/knip.ts \
+  --cycles \
+  --dependencies \
+  --exports \
+  --files \
+  --treat-config-hints-as-errors \
+  "$@"

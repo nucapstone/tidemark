@@ -27,7 +27,6 @@ interface Study {
   year    : string
 }
 
-const NAMED = /, (?:ME|Maine)$/u
 // No cast, so a field the render task stops writing fails to compile here.
 const STUDIES: readonly Study[] = studies
 
@@ -45,9 +44,7 @@ const clauseOf = (text: string): string => `${text.split(/,\s/u)[0]!.replace(/\.
  * already established.
  */
 function gaugeOf(station: gauges.Station, twins: ReadonlySet<string>): Reading {
-  const [place = '', ...rest] = station.name.replace(NAMED, '').split(', ')
-  const town   = rest.join(', ')
-  const where  = [place, town].filter(Boolean).join(', ')
+  const { name: where, title: place } = gauges.namesOf(station)
   const twin   = twins.has(station.name) ? `, ${station.sensor ?? station.vendor}` : ''
   const kind   = [station.vendor && gauges.spelled(station.vendor), station.sensor].filter(Boolean).join(' ')
   const runs   = station.vendor && gauges.spelled(station.vendor) === station.operator
@@ -126,7 +123,7 @@ export const errands = (): Reading[] => sentences.ANYTIME.map(errand => ({
  * steps the analysis graph declares, and the studies the bibliography holds.
  */
 export function listed(name: string): Reading[] {
-  if (name === 'STATIONS') {
+  if (name === 'GAUGES') {
     const served = gauges.STATIONS.filter(station => station.erddap)
     const twins  = new Set(
       served.map(station => station.name).filter((one, index, all) => all.indexOf(one) !== index)

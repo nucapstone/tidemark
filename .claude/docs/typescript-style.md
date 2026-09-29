@@ -1,6 +1,6 @@
 # TypeScript Style Guide
 
-This guide covers the TypeScript the site under `docs/` carries, meaning the VitePress configuration, the modules under `docs/.vitepress/lib/`, the theme, and the suite. No formatter reads this surface, so where `mise format` settles Python's mechanical form by running a tool, the shapes below are kept by hand and reviewed by eye. Correctness is gated instead, in that `site:lint` runs Oxlint with its correctness, pedantic, performance, and suspicious categories denied, `site:typecheck` runs `tsc` under the strict settings `@vue/tsconfig` sets, and `site:cruft` runs knip over unused files, exports, and dependencies. Oxlint's style, restriction, and nursery categories stay off, so no lint sorts a key or an import. The prose conventions at `writing-style.md` and the comment rules at `code-comments.md` bind a docstring and a comment here exactly as they bind one in Python.
+This guide covers the TypeScript the site under `docs/` carries, meaning the VitePress configuration, the modules under `docs/.vitepress/lib/`, the theme, and the suite. No formatter reads this surface, so where `mise format` settles Python's mechanical form by running a tool, the shapes below are kept by hand and reviewed by eye. Correctness is gated instead, in that `site:lint` runs Oxlint with its correctness, pedantic, performance, and suspicious categories denied, `site:typecheck` runs `tsc` under the strict settings `@vue/tsconfig` sets, and `site:scour` runs knip over unused files, exports, and dependencies. Oxlint's style, restriction, and nursery categories stay off, so no lint sorts a key or an import. The prose conventions at `writing-style.md` and the comment rules at `code-comments.md` bind a docstring and a comment here exactly as they bind one in Python.
 
 The site declares every component as a `.ts` module returning `h()`, and `site:typecheck` stops on a `.vue` file until `vue-tsc` can read one again, so the guide carries no rules for a single-file component yet.
 
@@ -19,7 +19,7 @@ const STATION = {
   datum : 'NAVD88',
   id    : '8418150',
   name  : 'Portland',
-  note  : 'The reference station the comparison anchors on'
+  note  : 'The NOAA station the comparison anchors on'
 }
 ```
 
@@ -32,7 +32,7 @@ An object or array literal written across rows goes back onto one row, unpadded 
 Where an array of short atomic values runs past the budget, it breaks to several values per row, each row packed to roughly 90 characters, with `[` ending the statement's row and `]` standing alone on the last. It never breaks to one value per row, because that turns data a reader scans as a table into a column of fragments.
 
 ```ts
-const REFERENCE_STATIONS = [
+const NOAA_STATIONS = [
   '8410140', '8411060', '8413320', '8415490', '8418150', '8419317', '8419870', '8423898',
   '8443970', '8447930', '8449130', '8452660'
 ]
@@ -99,6 +99,8 @@ Inside an object literal, the entries whose values fit on one row come first and
 
 Consecutive entries whose values fit on one row form one alignment group, padded so every colon lands at a shared column. A string wrapped by concatenation stays inside that group, because it reads as one scalar rather than as a structural value. A single multi-line entry aligns its colon with the scalars above it, taking no blank line, so the literal reads as one block. Once a second multi-line entry appears, a blank line separates the scalar group from the nested ones and sits between each nested entry, and a group holding one entry writes its key with no padding before the colon.
 
+A JSON file under `docs/` is held to Prose's rules for a Python literal rather than to this section, since `docs:render` lays out every JSON file git tracks, per [`docs-site.md` → Laying Out JSON](docs-site.md#laying-out-json).
+
 ```ts
 export default {
   Layout  : () => h(DefaultTheme.Layout, null, SLOTS),
@@ -116,7 +118,7 @@ export default {
 
 Inside an aligned group the explicit form stays, so an entry never collapses to the shorthand and a parameter never drops its annotation, because one compact row among aligned rows breaks the block the alignment exists to make. An inline object type separates its members with commas rather than semicolons, matching the value literals it types.
 
-Wherever code iterates over an object's keys, their order is the order the output is written in, so a key moves there only once that output is checked. `svg.el` writes an attribute object's keys in order, and `rules` in `lib/shared/paint.ts` writes the entries of `MARKS` and `LENGTHS`, and the keys of each style, into the drawings' stylesheet in order, so sorting any of them changes the bytes of the committed drawings, which `mise figures` then writes again, with a look at each render confirming the pictures unchanged.
+Wherever code iterates over an object's keys, their order is the order the output is written in, so a key moves there only once that output is checked. `svg.el` writes an attribute object's keys in order, and `rules` in `lib/shared/paint.ts` writes the entries of `MARKS` and `LENGTHS`, and the keys of each style, into the drawings' stylesheet in order, so sorting any of them changes the bytes of the committed drawings, which `mise draw` then writes again, with a look at each render confirming the pictures unchanged.
 
 ---
 
@@ -197,7 +199,7 @@ No pair of parentheses wraps a whole arrow body, returned value, initializer, ar
 
 ## Structured Config
 
-A value that tunes an operation lives inside a record the function receives as an argument rather than as a module-scope constant the function reads out of its closure, so a test can pass its own record. The parameter defaults to a module-private record, which leaves every existing call site unchanged, and a function handing the tuning on to a helper passes the record whole rather than the fields it unpacked, so the helper reads the same record its caller was given. The test to apply is whether a test could legitimately patch the value to reach a branch, and a genuinely fixed invariant stays a banded constant.
+A value that tunes an operation lives inside a record the function receives as an argument rather than as a module-scope constant the function reads out of its closure, so a test can pass its own record. The parameter defaults to the record its module declares, or to the one a drawing’s tuning file exports, which leaves every existing call site unchanged, and a function handing the tuning on to a helper passes the record whole rather than the fields it unpacked, so the helper reads the same record its caller was given. The test to apply is whether a test could legitimately patch the value to reach a branch, and a genuinely fixed invariant stays a banded constant.
 
 ---
 
@@ -209,11 +211,11 @@ The format a shared fact takes follows which surfaces have to read it, and three
 
 | **Format** | **Python** | **TypeScript** | **A Workflow** |
 |---|---|---|---|
-| JSON | *`json`, in the standard library* | *Imported by the bundler with no plugin* | *`fromJSON`, or `jq` in a step* |
+| JSON | *`json`, in the standard library* | *Imported by the bundler with no plugin* | *`fromJSON`, or `jq` in a workflow step* |
 | TOML | *`tomllib`, in the standard library, and mise reads its own* | *Only through a parser the manifest declares, since the config loader cannot import one* | *Only through a parser* |
 | YAML | *`pyyaml`, a runtime dependency* | *Only through a parser* | *The workflow's own syntax* |
 
-A fact that has to reach all three therefore lands in JSON. The coverage total does, in that the `🌊 Pages` workflow writes the total `repo:total` pools into `docs/public/coverage.json` and the badge reads it off the deployed site, and so does the palette, which `Palette.shipped()` in `tidemark.identity.schemas` declares once as a Pydantic record and `docs:render` writes to `lib/shared/palette.json` for `lib/shared/palette.ts` to import, with `repo:audit` failing where the file has drifted from the declaration. Vite also tracks an imported JSON file as a dependency of the configuration, so the dev server restarts on a palette edit with no watch code. A fact one manifest already owns is read from that manifest instead of being copied into a second file.
+A fact that has to reach all three therefore lands in JSON. The coverage total does, in that the `🌊 Pages` workflow writes the total `repo:tally` pools into `docs/public/coverage.json` and the badge reads it off the deployed site, and so does the palette, which `Palette.shipped()` in `tidemark.identity.schemas` declares once as a Pydantic record and `docs:render` writes to `lib/shared/palette.json` for `lib/shared/palette.ts` to import, with `repo:audit` failing where the file has drifted from the declaration. Vite also tracks an imported JSON file as a dependency of the configuration, so the dev server restarts on a palette edit with no watch code. A fact one manifest already owns is read from that manifest instead of being copied into a second file.
 
 ---
 
@@ -260,7 +262,7 @@ A doc comment keeps `/**` and `*/` on rows of their own with every row of text b
 
 ## Test Tree
 
-The site's tests live under `docs/.vitepress/tests/` in directories mirroring the modules under test (*`tests/shared/paths.test.ts` for `lib/shared/paths.ts`, `tests/theme/index.test.ts` for `theme/index.ts`*), with the shared harness files under `tests/common/`, as the package's own suite keeps them, so every file at a level of the tree is a test. `tests/common/checkout.ts` extends `test` with a `checkout` fixture that writes a scratch repository and returns the `import.meta.url` a module inside it would carry, which works because every function under `lib/` that reads the disk takes that URL as a parameter rather than reading its own. A component test mounts its component into a happy-dom document through `mount` from `@vue/test-utils` and reads it back through the wrapper that returns, whereas `tests/common/mounting.ts` holds what every component test shares beyond that, such as the stopped clock and the frame that never fires. `tests/common/renderer.ts` hands a test the Markdown renderer the site builds, releasing the one VitePress keeps for the whole process first, and `tests/common/markup.ts` and `tests/common/sheet.ts` read an element tree and a stylesheet through a parser rather than a pattern, which is how the `🪟 Served` gate reads the built site as well. `tests/common/graphs.ts` holds the analysis graphs several suites lay out and route, each built to strain a different part of the routing. `tests/common/pages.ts` lists every page the site builds, `tests/common/matchers.ts` holds the matchers the suite registers, such as `toBeHouseSentence`, and `tests/common/measure.ts` holds `spread`. An artifact sits beside what it pins rather than collecting in a directory named for the tool, so a snapshot lands next to its test file and an input corpus lands in a `fixtures/` directory inside the suite's own directory.
+The site's tests live under `docs/.vitepress/tests/` in directories mirroring the modules under test (*`tests/shared/paths.test.ts` for `lib/shared/paths.ts`, `tests/theme/index.test.ts` for `theme/index.ts`*), with the shared harness files under `tests/common/`, as the package's own suite keeps them, so every file at a level of the tree is a test. `tests/common/checkout.ts` extends `test` with a `checkout` fixture that writes a scratch repository and returns the `import.meta.url` a module inside it would carry, which works because every function under `lib/` that reads the disk takes that URL as a parameter rather than reading its own. A component test mounts its component into a happy-dom document through `mount` from `@vue/test-utils` and reads it back through the wrapper that returns, whereas `tests/common/mounting.ts` holds what every component test shares beyond that, such as the stopped clock, the frame that never fires, and the observer that tells a component the width a test lays it out at. `tests/common/renderer.ts` hands a test the Markdown renderer the site builds, releasing the one VitePress keeps for the whole process first, and `tests/common/markup.ts` and `tests/common/sheet.ts` read an element tree and a stylesheet through a parser rather than a pattern, which is how the `🪟 Served` gate reads the built site as well. `tests/common/graphs.ts` holds the analysis graphs several suites lay out and route, each built to strain a different part of the routing. `tests/common/pages.ts` lists every page the site builds, `tests/common/matchers.ts` holds the matchers the suite registers, such as `toBeHouseSentence`, and `tests/common/measure.ts` holds `spread`. `tests/common/sheer.ts` builds the grounds the sheer surface lays over the water's lines, which the palette and paint suites hold their words and marks against. An artifact sits beside what it pins rather than collecting in a directory named for the tool, so a snapshot lands next to its test file and an input corpus lands in a `fixtures/` directory inside the suite's own directory.
 
 A suite reads as one expression over a table of cases rather than as copied blocks, the same discipline `testing.md` keeps for the Python suite, where `pytest.mark.parametrize` replaces a loop. The counterpart to reach for is `it.each` for a table of cases, `test.for` where a case also needs a fixture, since `it.each` spreads each row into the arguments and leaves no place for the test context, a custom matcher wherever one assertion shape repeats, an inline snapshot for a derived value a diff should review, and a fixture through `test.extend` wherever several files set the same ground up, which is how a scratch repository and a stopped clock are both supplied. The default theme imports virtual modules only a VitePress build provides, so a theme test mocks `vitepress/theme-without-fonts` and pins what the theme adds, leaving `site:build` to prove the real one loads.
 
@@ -277,7 +279,7 @@ A suite reads as one expression over a table of cases rather than as copied bloc
 - [ ] A relative import of three or more symbols becomes a namespace import
 - [ ] Import bands run node builtins, then packages, then relative modules, each band aligning on its own, and a side-effect import never moves
 - [ ] Object entries on one row sort ahead of entries spanning rows, each group by key, and a group of one takes no padding before its colon
-- [ ] Moving a key that `svg.el` or the drawings' stylesheet writes out is followed by `mise figures` and a look at each render
+- [ ] Moving a key that `svg.el` or the drawings' stylesheet writes out is followed by `mise draw` and a look at each render
 - [ ] Interface members list required before optional, each group by name, and an inline object type separates its members with commas
 - [ ] A run of bindings aligns its `=`, a wrapped binding closing the run and a lone binding unpadded
 - [ ] A signature that fits sits on one line, and one past the budget breaks one parameter per line with its colons and defaults aligned and the return type on its own line
