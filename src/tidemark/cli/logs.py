@@ -1,9 +1,10 @@
 """
-Holds the `--verbose` flag that `tidemark run` and `tidemark cache` share:
+Holds the `--verbose` flag every command that reaches the analysis
+steps shares:
 
 - `Verbose`, the annotation each command gives the flag, so the help a
   reader sees is written once rather than once per command
-- `listen`, which sends the records the analysis steps write to standard
+- `listen`, which sends the log lines the analysis steps write to standard
   error while the flag is set, and sends them nowhere while it is not
 
 The help sits in the annotation rather than in a command's `Args` block,
@@ -19,21 +20,21 @@ from typing   import Annotated
 
 type Verbose = Annotated[
     bool,
-    Parameter(help="Print the records the analysis steps write to standard error.")
+    Parameter(help="Print the log lines the analysis steps write to standard error.")
 ]
 
 
 def listen(verbose: bool):
     """
-    Removes every place loguru writes its records, then, when `verbose` is
+    Removes every place loguru writes its log lines, then, when `verbose` is
     set, adds standard error as the one place it writes them.
 
     Standard error is read inside the call rather than imported beside the
-    module, so the records reach whatever stream is current when a command
+    module, so the log lines reach whatever stream is current when a command
     runs rather than the one that was current when this module loaded.
 
     Args:
-        verbose: Whether the records the analysis steps write reach the
+        verbose: Whether the log lines the analysis steps write reach the
                  terminal.
     """
     from sys import stderr

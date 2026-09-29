@@ -12,7 +12,7 @@ import { wholeMark }     from './whole.ts'
 /**
  * Every rule the site adds to VitePress's renderer. Each one either replaces
  * how a single kind of token renders or walks the page as it is parsed, and the
- * glossary rule does both. A walk registered after markdown-it's inline pass
+ * glossary rule does both. A walk registered after markdown-it's inline rules
  * lands directly behind it, so the name rule reads the text first, the length
  * rule second, and the glossary last. The swatch rule reads only code spans,
  * which no other rule rewrites. The rule keeping a run whole and the rule

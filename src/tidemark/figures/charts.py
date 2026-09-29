@@ -16,7 +16,7 @@ from pydantic          import BaseModel, Field
 from typing            import Any
 
 from tidemark.figures.theme import Theme
-from tidemark.storage.cache import Store
+from tidemark.storage.store import Store
 
 
 class Chart(BaseModel, extra="forbid", frozen=True):
@@ -83,17 +83,15 @@ class Chart(BaseModel, extra="forbid", frozen=True):
 
     def save(self, figure: Figure):
         """
-        Writes `figure` to `path`, then closes it, so a builder drawing many
-        figures holds none it has finished.
+        Writes `figure` to `path`, then closes it.
         """
         figure.savefig(self.path)
         close(figure)
 
     def themed(self) -> AbstractContextManager[None]:
         """
-        Holds the theme in force for a figure seaborn builds itself, such as
-        a `FacetGrid`, whose `figure` is passed to `save` before the block
-        ends.
+        Holds the theme in force until the block ends, which `drawn` draws
+        its figure inside.
 
         Returns:
             A context that puts the theme in force until it closes.

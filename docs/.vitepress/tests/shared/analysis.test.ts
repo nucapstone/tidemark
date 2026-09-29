@@ -24,8 +24,8 @@ describe('the layers a graph falls into', () => {
 
   it.each(graphs.GRAPHS)('sets every step of %s below every step it reads', (_, steps) => {
     const depth = depths(analysis.laid(steps))
-    for (const run of analysis.edges(steps)) {
-      expect(depth.get(run.to)).toBeGreaterThan(depth.get(run.from)!)
+    for (const edge of analysis.edges(steps)) {
+      expect(depth.get(edge.to)).toBeGreaterThan(depth.get(edge.from)!)
     }
   })
 
@@ -46,8 +46,9 @@ describe('the layers a graph falls into', () => {
   })
 
   it('keeps steps reading and read by the same steps in the order the package declares them', () => {
-    const [, tables] = analysis.laid().bands
-    expect(tables!.map(step => step.name)).toEqual(['anchors', 'stations', 'targets'])
+    const read    = new Set(analysis.STEPS.flatMap(step => step.reads))
+    const [, row] = analysis.laid().bands
+    expect(row!.filter(step => !read.has(step.name)).map(step => step.name)).toEqual(['anchors', 'targets'])
     expect(analysis.laid(graphs.CHAIN).bands[1]!.map(step => step.name)).toEqual(['left', 'right'])
   })
 
@@ -95,9 +96,11 @@ describe('the plate the steps are laid on', () => {
     expect(empty.height).toBeGreaterThan(0)
   })
 
-  it('sets a step over the middle of a row it alone feeds, so a row of one sits over a row of three', () => {
-    const plan = analysis.laid()
-    expect(plan.at.get('catalog')!.x).toBe(plan.at.get('stations')!.x)
+  it('sets a step over the middle of the row it alone feeds', () => {
+    const plan    = analysis.laid(graphs.FANNED)
+    const [, row] = plan.bands
+    const centers = row!.map(step => plan.at.get(step.name)!.x)
+    expect(plan.at.get('root')!.x).toBe((Math.min(...centers) + Math.max(...centers)) / 2)
   })
 })
 
@@ -111,19 +114,19 @@ describe('where each box stands on the plate', () => {
   })
 })
 
-describe('the runs a graph declares', () => {
-  it('draws one run per dependency naming a step the graph holds', () => {
+describe('the edges a graph declares', () => {
+  it('draws one edge per dependency naming a step the graph holds', () => {
     expect(analysis.edges(graphs.CHAIN)).toHaveLength(graphs.CHAIN.flatMap(step => step.reads).length)
   })
 
-  it('draws no run for a read the graph holds no step for', () => {
+  it('draws no edge for a read the graph holds no step for', () => {
     expect(analysis.edges(graphs.DANGLING)).toEqual([{ from: 'here', to: 'also' }])
   })
 
-  it.each(graphs.GRAPHS)('stands a column under every run of %s spanning more than one layer', (_, steps) => {
+  it.each(graphs.GRAPHS)('stands a column under each edge of %s spanning more than one layer', (_, steps) => {
     const plan = analysis.laid(steps)
-    const deep = plan.runs.filter(run =>
-      plan.at.get(run.to)!.depth > plan.at.get(run.from)!.depth + 1)
+    const deep = plan.edges.filter(edge =>
+      plan.at.get(edge.to)!.depth > plan.at.get(edge.from)!.depth + 1)
     expect([...plan.columns.keys()]).toEqual(deep)
   })
 })
@@ -181,9 +184,9 @@ describe('the marks the drawing paints', () => {
 })
 
 describe('what the drawing says to a reader who cannot see it', () => {
-  it('counts the steps, the layers, and the runs rather than stating them', () => {
+  it('counts the steps, the layers, and the edges rather than stating them', () => {
     expect(analysis.label(analysis.laid(graphs.CHAIN))).toBe(
-        'The 5 steps of the analysis graph in 4 layers, with 6 runs between them, '
+        'The 5 steps of the analysis graph in 4 layers, with 6 edges between them, '
       + 'each drawn from the step it leaves into the step it reaches'
     )
   })

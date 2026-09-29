@@ -9,11 +9,11 @@ from common.tables     import tabulated
 from pathlib           import Path
 from pytest            import Config, MonkeyPatch, fixture
 from pytest_subprocess import FakeProcess
-from tomllib           import loads as from_toml
+from tomllib           import loads
 
 from tidemark.cli             import app
+from tidemark.docs.outputs    import Region
 from tidemark.docs.repository import Commands, Doctor, Labels, Tasks
-from tidemark.docs.targets    import Region
 from tidemark.repo.schemas    import Task
 from tidemark.repo.tree       import Tree
 
@@ -154,7 +154,7 @@ def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
     `.github/labels.toml` declares, in the order declared, so a label added
     there reaches `.github/CONTRIBUTING.md` without a second edit.
     """
-    declared = from_toml(
+    declared = loads(
         (rooted / ".github/labels.toml").read_text(encoding="utf-8")
     )["labels"]
     table = Labels.read().table
@@ -164,9 +164,9 @@ def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
         keys     = [label["name"] for label in declared],
         rendered = table
     )
-    assert [row.split(" | ")[1].removesuffix(" |") for row in table.splitlines()[2:]] == [
-        label["description"] for label in declared
-    ]
+    assert [row.split(" | ")[1].removesuffix(
+        " |"
+    ) for row in table.splitlines()[2:]] == [label["description"] for label in declared]
 
 
 def test_the_tasks_page_opens_a_section_on_every_group_it_tables(rooted: Path):

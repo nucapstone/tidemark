@@ -13,13 +13,13 @@ from re              import findall, fullmatch
 from typing          import Annotated, Literal, Self
 from xml.etree.ElementTree import Element, parse
 
-SVG = "{http://www.w3.org/2000/svg}"
-
-# A length written to a thousandth of a unit, since curve extents differ past it by CPU
+# `Units` is a length written to a thousandth of a unit, since curve extents
+# differ past it by CPU.
 type Units = Annotated[float, PlainSerializer(lambda length: round(length, 3))]
+SVG        = "{http://www.w3.org/2000/svg}"
 
 
-class Box(BaseModel, extra="forbid", frozen=True):
+class Extent(BaseModel, extra="forbid", frozen=True):
     """
     The box one or more outlines fill, in the file's own units, measured
     from its left edge and its top.
@@ -155,12 +155,12 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     Where the last letter before the monogram, the e, ends.
     """
 
-    ink: Box
+    ink: Extent
     """
     The box every outline of the file fills together.
     """
 
-    monogram: Box
+    monogram: Extent
     """
     The box the monogram fills, both of its halves together.
     """
@@ -220,7 +220,7 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         glyphs  = [Glyph.read(element) for element in root.iter(f"{SVG}path")]
         marks   = [glyph.outline for glyph in glyphs if glyph.mark]
         letters = [glyph for glyph in glyphs if not glyph.mark]
-        box     = Box.around(marks)
+        box     = Extent.around(marks)
         xs      = arange(box.x0, box.x1, 1 / scale) + 0.5 / scale
         ys      = arange(box.y0, box.y1, 1 / scale) + 0.5 / scale
         grid    = column_stack([axis.ravel() for axis in meshgrid(xs, ys)])
@@ -232,7 +232,9 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         hits  = [
             band for band in range(bands)
             if (
-                inked[:, (xs >= box.x0 + band * step) & (xs < box.x0 + (band + 1) * step)]
+                inked[
+                    :, (xs >= box.x0 + band * step) & (xs < box.x0 + (band + 1) * step)
+                ]
                 .any(axis=1)
                 .sum()
             ) / scale >= fill * box.height
@@ -255,7 +257,7 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return cls(
             after    = extents[a].x0,
             before   = extents[e].x1,
-            ink      = Box.around([glyph.outline for glyph in glyphs]),
+            ink      = Extent.around([glyph.outline for glyph in glyphs]),
             monogram = box,
             nearest  = (e, a),
             parts    = parts,

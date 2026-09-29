@@ -1,7 +1,7 @@
 """
 Pins what `drafts.lint` reports for a draft bound for GitHub, covering each
 local path prefix, each banned mark and word, the spans it reads past, and
-the exit status each run returns.
+the exit status each call returns.
 
 Most cases write a draft to a file and run `Body.checked` over it, the call
 the `drafts:lint` task makes for each path, because a finding that call
@@ -22,11 +22,11 @@ CLEARED = [
     param("See https://example.com/a?b=1;c=2", id="link-carrying-a-semicolon"),
     param(
         "See [the docs](https://example.com/docs/unfiled/x) first",
-        id = "link-target-carrying-a-prefix"
+        id = "link-address-carrying-a-prefix"
     ),
     param(
         "See [the docs](https://x.org/a;b) first",
-        id = "link-target-carrying-a-semicolon"
+        id = "link-address-carrying-a-semicolon"
     ),
     param("The call `a; b` runs", id="semicolon-in-a-code-span"),
     param("Align ``;`` and ``->`` tokens", id="semicolon-in-a-double-backtick-span"),
@@ -196,7 +196,7 @@ SPEC_FINDINGS = [
 ]
 
 
-def specced(body: str, frontmatter: str, tmp_path: Path) -> str:
+def specced(body: str, tmp_path: Path, frontmatter: str = "title : x") -> str:
     """
     Writes a spec under `tmp_path` opening on `frontmatter` above `body`,
     giving its path.
@@ -221,7 +221,7 @@ def test_a_candidate_beside_a_finding_still_fails_the_lint(tmp_path: Path):
     """
     body = "A footgun.\n\n### Requirements\n\n1. " + "word " * 61 + "\n2. Two\n3. Three"
 
-    assert main([specced(body, "title : x", tmp_path)]) == 1
+    assert main([specced(body, tmp_path)]) == 1
 
 
 @mark.parametrize("line", CLEARED)
@@ -235,11 +235,11 @@ def test_a_line_the_rules_clear_reports_nothing(line: str, tmp_path: Path):
 def test_a_code_span_counts_as_one_word_of_a_title(tmp_path: Path):
     """
     Pins that a title backticking a long command still counts it as one
-    word, so twelve words pass.
+    word, so twelve words stay within the limit.
     """
     title = "Deny `git push --force --with-lease origin main` " + "word " * 10
 
-    assert Body.checked(specced("A lead.", f"title : {title}", tmp_path)) == []
+    assert Body.checked(specced("A lead.", tmp_path, f"title : {title}")) == []
 
 
 def test_a_draft_without_frontmatter_takes_no_spec_check(tmp_path: Path):
@@ -310,10 +310,10 @@ def test_a_long_requirement_prints_as_a_candidate_and_passes(
 ):
     """
     Pins that a requirement past its limit is reported and still leaves the
-    lint's exit status at zero, since the reading pass settles it.
+    lint's exit status at zero, since the reading round settles it.
     """
     body  = "A lead.\n\n### Requirements\n\n1. " + "word " * 61 + "\n2. Two\n3. Three"
-    draft = specced(body, "title : x", tmp_path)
+    draft = specced(body, tmp_path)
 
     assert (main([draft]), capfd.readouterr().out.split(" -> ")[0]) == (
         0,
@@ -428,7 +428,7 @@ def test_every_banned_word_on_one_line_is_reported(tmp_path: Path):
         ),
         param(
             "`src/tidemark/x.py`",
-            "the `repo:total` task",
+            "the `repo:tally` task",
             [],
             id = "bullet-naming-no-path"
         ),
@@ -514,7 +514,7 @@ def test_main_without_a_draft_prints_the_usage_and_returns_two(
     monkeypatch: MonkeyPatch
 ):
     """
-    Pins the status a bare run returns and the usage line it prints to the
+    Pins the status a bare call returns and the usage line it prints to the
     error stream.
     """
     usage = StringIO()
@@ -536,7 +536,7 @@ def test_each_spec_fault_reports_its_kind_and_token(
     """
     Pins the kind and the token every check a spec takes reports.
     """
-    findings = Body.checked(specced(body, frontmatter, tmp_path))
+    findings = Body.checked(specced(body, tmp_path, frontmatter))
 
     assert [(found.kind, found.token) for found in findings] == [(kind, token)]
 
@@ -546,7 +546,7 @@ def test_a_spec_shape_the_rules_allow_reports_nothing(body: str, tmp_path: Path)
     """
     Pins each shape a spec may take that reads like a fault and is not one.
     """
-    assert Body.checked(specced(body, "title : x", tmp_path)) == []
+    assert Body.checked(specced(body, tmp_path)) == []
 
 
 @mark.parametrize(
@@ -560,11 +560,11 @@ def test_the_lead_holds_at_its_limit_and_fails_past_it(
 ):
     """
     Pins that the lead fails only past its declared limit, named at the line
-    on which its words pass the limit.
+    on which its words exceed the limit.
     """
     body = "word " * 100 + "\n\n" + "word " * (words - 100)
 
-    assert Body.checked(specced(body, "title : x", tmp_path)) == (
+    assert Body.checked(specced(body, tmp_path)) == (
         [
             Violation(
                 kind    = "long lead",
@@ -661,7 +661,7 @@ def test_a_frontmatter_fault_names_the_line_it_sits_on(
     Pins that a fault in the frontmatter names the line of the field it sits
     in, the line a reader fixes.
     """
-    findings = Body.checked(specced("A lead.", frontmatter, tmp_path))
+    findings = Body.checked(specced("A lead.", tmp_path, frontmatter))
 
     assert [(found.number, found.kind) for found in findings] == [(number, kind)]
 
@@ -680,7 +680,7 @@ def test_a_requirement_holds_at_its_limit_and_is_a_candidate_past_it(
     then as a candidate.
     """
     body  = "A lead.\n\n### Requirements\n\n1. " + "word " * words + "\n2. b\n3. c"
-    found = Body.checked(specced(body, "title : x", tmp_path))
+    found = Body.checked(specced(body, tmp_path))
 
     assert [(violation.token, violation.candidate) for violation in found] == [
         (token, True) for token in tokens

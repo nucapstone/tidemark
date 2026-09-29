@@ -4,8 +4,7 @@ the file holding each step's result and the steps the most recent run
 computed.
 
 The help for `--verbose` sits in its annotation, for the reason
-`tidemark.cli.logs` sets out. The command takes no setting, because nothing
-it reports depends on one.
+`tidemark.cli.logs` sets out.
 """
 
 from tidemark.cli.logs       import Verbose, listen

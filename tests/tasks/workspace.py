@@ -169,8 +169,8 @@ def test_the_task_repoints_an_entry_another_worktree_made(
     link   : Command
 ):
     """
-    Pins that a run from a second worktree moves each link onto that
-    worktree rather than writing inside the link the first run left there.
+    Pins that a call from a second worktree moves each link onto that
+    worktree rather than writing inside the link the first call left there.
     """
     second = layout.checkout(slug="28-other")
 

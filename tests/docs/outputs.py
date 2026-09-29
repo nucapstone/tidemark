@@ -5,13 +5,13 @@ document written whole, the footnotes of a Markdown file, and the form every
 table the task writes shares.
 """
 
-from json       import loads as from_json
-from pathlib    import Path
-from pytest     import fixture, mark, param, raises
-from subprocess import CalledProcessError
+from pathlib       import Path
+from pydantic_core import from_json
+from pytest        import fixture, mark, param, raises
+from subprocess    import CalledProcessError
 
 from tidemark.citations.schemas import Bibliography
-from tidemark.docs.targets      import Document, Footnotes, Layout, Region, Table
+from tidemark.docs.outputs      import Document, Footnotes, Layout, Region, Table
 
 
 @fixture

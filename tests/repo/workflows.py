@@ -68,30 +68,30 @@ from tidemark.repo.workflows import (
         param(
             SummaryCheck,
             ".github/workflows/pages.yml",
-            r"run  : mise run py:coverage\n",
-            "run  : mise run py:coverage -- --cov-report "
+            r"run  : mise run py:cover\n",
+            "run  : mise run py:cover -- --cov-report "
             '"markdown-append:$GITHUB_STEP_SUMMARY"\n',
-            "writes to the step summary",
+            "writes to the workflow step summary",
             id = "summaries-written"
         ),
         param(
             SummaryCheck,
             ".github/workflows/pages.yml",
-            r"run  : mise run py:coverage\n",
+            r"run  : mise run py:cover\n",
             "run  : mise run gha:summarize\n",
-            "the build job writes to the step summary",
+            "the build job writes to the workflow step summary",
             id = "summaries-task"
         ),
         param(
             SummaryCheck,
             ".github/actions/provision/action.yml",
             r"    - name : Install mise tools",
-            "    - name  : Note the run\n"
+            "    - name  : Note the workflow run\n"
             "      shell : bash\n"
             '      run   : echo done >> "$GITHUB_STEP_SUMMARY"\n'
             "\n"
             "    - name : Install mise tools",
-            "the action writes to the step summary",
+            "the action writes to the workflow step summary",
             id = "summaries-action"
         ),
         param(
@@ -108,7 +108,7 @@ from tidemark.repo.workflows import (
             r"with : \{ tools: python uv \}",
             "with : { tools: python }",
             "jobs install tool subsets no 🌊 Warm job saves: python",
-            id = "kits-step-input-unsaved"
+            id = "kits-workflow-step-input-unsaved"
         ),
         param(
             KitCheck,
@@ -145,17 +145,17 @@ from tidemark.repo.workflows import (
         param(
             RowCheck,
             ".github/workflows/site.yml",
-            r" +- command : mise run site:cruft\n +name +: \S+ \w+\n",
+            r" +- command : mise run site:scour\n +name +: \S+ \w+\n",
             "",
-            "repo:ci depends on tasks no row runs: site:cruft",
+            "repo:verify depends on tasks no row runs: site:scour",
             id = "rows-dropped-from-the-matrix"
         ),
         param(
             RowCheck,
-            ".mise/tasks/repo/ci",
+            ".mise/tasks/repo/verify",
             r'#MISE   "site:lint",\n',
             "",
-            "a row runs tasks repo:ci does not depend on: site:lint",
+            "a row runs tasks repo:verify does not depend on: site:lint",
             id = "rows-dropped-from-the-sweep"
         )
     ]
@@ -192,8 +192,8 @@ def test_the_gate_check_reads_a_yaml_workflow(audited: Copy):
 def test_the_kit_check_reads_past_a_job_calling_a_reusable_workflow(audited: Copy):
     """
     Asserts that the kit check reads a job calling a reusable workflow,
-    which has no steps of its own, as installing and saving no tool subset,
-    and reports nothing for it.
+    which has no workflow steps of its own, as installing and saving no tool
+    subset, and reports nothing for it.
     """
     audited.drift(
         ".github/workflows/pages.yml",

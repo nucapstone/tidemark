@@ -33,7 +33,7 @@ dependencies    = [
     "tinynetrc",
     "xarray"
 ]
-description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
+description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against the water levels Maine's tide gauges record."
 license         = "MIT AND OFL-1.1"
 license-files   = ["LICENSE.md", "src/tidemark/figures/fonts/*/OFL.txt"]
 name            = "tidemark"

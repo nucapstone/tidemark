@@ -13,7 +13,7 @@ disk has drifted from what it renders:
 from abc             import abstractmethod
 from collections.abc import Callable, Iterable
 from difflib         import unified_diff
-from json            import dumps as to_json
+from json            import dumps
 from pathlib         import Path
 from pydantic        import BaseModel
 from subprocess      import CalledProcessError, check_output, run
@@ -25,34 +25,7 @@ from tidemark.citations.schemas import Bibliography
 from tidemark.repo.schemas      import Finding
 
 
-class Table(BaseModel, extra="forbid", frozen=True):
-    """
-    A Markdown table with bold header cells, the form every table under
-    `docs/` takes, built from one list of cells per row.
-    """
-
-    headers : list[str]
-    rows    : list[list[str]]
-
-    def __str__(self) -> str:
-        """
-        Writes the table as Markdown, its header row ruled off from the rows
-        beneath it.
-        """
-        lines = [[f"**{header}**" for header in self.headers], *self.rows]
-        ruled = [f"| {' | '.join(line)} |" for line in lines]
-        return "\n".join([ruled[0], "|" + "---|" * len(self.headers), *ruled[1:]])
-
-    @staticmethod
-    def cell(text: str) -> str:
-        """
-        Writes a description as one table cell holds it, on a single line
-        and without the closing period a docstring carries.
-        """
-        return " ".join(text.split()).removesuffix(".")
-
-
-class Target(BaseModel, extra="forbid", frozen=True):
+class Output(BaseModel, extra="forbid", frozen=True):
     """
     One file the task writes, named for what it holds, where each kind below
     declares in `spliced` what it writes in place of the file's own text.
@@ -148,7 +121,34 @@ class Target(BaseModel, extra="forbid", frozen=True):
         return drifted
 
 
-class Footnotes(Target):
+class Table(BaseModel, extra="forbid", frozen=True):
+    """
+    A Markdown table with bold header cells, the form every table under
+    `docs/` takes, built from one list of cells per row.
+    """
+
+    headers : list[str]
+    rows    : list[list[str]]
+
+    def __str__(self) -> str:
+        """
+        Writes the table as Markdown, its header row ruled off from the rows
+        beneath it.
+        """
+        lines = [[f"**{header}**" for header in self.headers], *self.rows]
+        ruled = [f"| {' | '.join(line)} |" for line in lines]
+        return "\n".join([ruled[0], "|" + "---|" * len(self.headers), *ruled[1:]])
+
+    @staticmethod
+    def cell(text: str) -> str:
+        """
+        Writes a description as one table cell holds it, on a single line
+        and without the closing period a docstring carries.
+        """
+        return " ".join(text.split()).removesuffix(".")
+
+
+class Footnotes(Output):
     """
     The footnote definitions of one tracked Markdown file, each written from
     the study's entry in `bibliography` in the order the file first cites
@@ -188,16 +188,15 @@ class Footnotes(Target):
     def tracked(cls, bibliography: Bibliography) -> list[Self]:
         """
         Builds one for every Markdown file git tracks, each held to
-        `bibliography`, so a page added under any directory joins with no
-        edit here.
+        `bibliography`.
         """
         return [
             cls(bibliography=bibliography, name="footnotes", page=page)
-            for page in Target.listed("*.md")
+            for page in Output.listed("*.md")
         ]
 
 
-class Layout(Target):
+class Layout(Output):
     """
     One JSON file written by hand, which the task lays out as
     `Document.laid` does, starting from the line breaks its author chose.
@@ -229,21 +228,20 @@ class Layout(Target):
             raise
 
     @classmethod
-    def tracked(cls, rendered: Iterable[Target]) -> list[Self]:
+    def tracked(cls, rendered: Iterable[Output]) -> list[Self]:
         """
         Builds one for every JSON file git tracks that none of `rendered`
-        writes from a declaration, so a file added under any directory joins
-        with no edit here.
+        writes from a declaration.
         """
-        written = {target.page for target in rendered}
+        written = {output.page for output in rendered}
         return [
             cls(name="layout", page=page)
-            for page in Target.listed("*.json")
+            for page in Output.listed("*.json")
             if page not in written
         ]
 
 
-class Region(Target):
+class Region(Output):
     """
     One generated region of a page, bracketed by a pair of HTML comments
     named for it.
@@ -328,8 +326,7 @@ class Region(Target):
         one opening marker followed by one closing marker.
 
         Each marker is counted across the whole page, so a page whose prose
-        names a marker of its own, in backticks for instance, is refused
-        rather than split at that mention with the text after it lost.
+        names a marker of its own, in backticks for instance, is refused.
         """
         counted = text.count(self.opens) == text.count(self.closes) == 1
         if not counted or text.index(self.opens) > text.index(self.closes):
@@ -358,7 +355,7 @@ class Document(Region):
         return cls(
             name     = name,
             page     = page,
-            rendered = lambda: cls.laid(f"{to_json(value(), ensure_ascii=False)}\n")
+            rendered = lambda: cls.laid(f"{dumps(value(), ensure_ascii=False)}\n")
         )
 
     @staticmethod

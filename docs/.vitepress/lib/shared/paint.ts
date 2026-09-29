@@ -105,9 +105,9 @@ const MARKS = {
 } as const satisfies Record<string, Style>
 /**
  * What each slot is painted in. A slot naming a palette color takes that
- * color's shown step, which reads as a mark on each scheme's ground, and every
- * other slot takes a pair, either a role every surface shares or the drawings'
- * own for the hand-built ink, the leg a pin stands on, and the shore.
+ * color's shown ramp step, which reads as a mark on each scheme's ground, and
+ * every other slot takes a pair, either a role every surface shares or the
+ * drawings' own for the hand-built ink, the leg a pin stands on, and the shore.
  */
 export const PAINTED = {
   accent : 'apricot',
@@ -215,7 +215,7 @@ function tinted(slot: Slot, share: number): string {
 /**
  * Splits a table of what paints each slot into the palette name each scheme
  * gives each slot, where a slot that names a color alone takes that color's
- * shown step.
+ * shown ramp step.
  */
 function schemes(painted: typeof PAINTED): Record<Scheme, Record<Slot, PaletteName>> {
   const pairs = Object.entries(painted)
@@ -257,7 +257,7 @@ export const filled = (gradient: keyof typeof GRADIENTS): string => `url(#${GRAD
 export const of = (mark: Mark): string => `tr-${mark}`
 
 /**
- * A drawing as the file `mise figures` commits. A browser reads this file
+ * A drawing as the file `mise draw` commits. A browser reads this file
  * inside an `<img>` element as a document of its own, which cannot reach the
  * site's stylesheet, so the file carries its own paper, the slots for both
  * color schemes as hexes, and the one rule set that reads them.

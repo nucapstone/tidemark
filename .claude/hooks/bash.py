@@ -106,9 +106,11 @@ def run(request: Request) -> Verdict:
 
         match args, Git.from_argv(args):
             case ("cd" | "pushd", *rest), _:
-                target         = rest[0] if rest else "~"
-                moved          = previous if target == "-" else resolve(here, target)
-                here, previous = moved, here
+                destination    = rest[0] if rest else "~"
+                here, previous = (
+                    previous if destination == "-" else resolve(here, destination),
+                    here
+                )
             case ("popd", *_), _: here, previous = previous, here
             case _, Git(directory=directory) as call:
                 calls.append((call, resolve(here, directory) if directory else here))

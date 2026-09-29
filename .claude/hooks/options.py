@@ -68,8 +68,8 @@ class Usage:
 
     def operands(self, args: Sequence[str]) -> Sequence[str]:
         """
-        Steps over each leading option in `args` beside the value it takes,
-        read as `options` reads them, and over a `--` separator.
+        Reads past each leading option in `args` beside the value it takes,
+        read as `options` reads them, and past a `--` separator.
 
         Returns:
             The words of `args` from its first operand on.

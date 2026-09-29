@@ -66,7 +66,7 @@ function shadesOf(name: palette.DeclaredName, shades: Choice<palette.PaletteName
       class        : 'tm-picker-shade',
       style        : painted(token),
       type         : 'button'
-    }), [h('span', {}, palette.STEPS[token as keyof typeof palette.STEPS]?.name ?? 'base')])))
+    }), [h('span', {}, palette.RAMP_STEPS[token as keyof typeof palette.RAMP_STEPS]?.name ?? 'base')])))
 }
 
 /**

@@ -146,8 +146,8 @@
   }
 }
 
-/* The palette's widget, the palette's rows above a curve of the picked color's steps and a card for
-   the color or step picked, which stays in place as a reader picks. */
+/* The palette's widget, the palette's rows above a curve of the picked color's ramp steps and a
+   card for the color or ramp step picked, which stays in place as a reader picks. */
 .tm-palette {
   container-type : inline-size;
   display        : grid;
@@ -237,8 +237,8 @@
   pointer-events : none;
 }
 
-/* The card, a swatch of the step beside its name, its mix, and a meter for each scheme's page,
-   over the bar that sets the step between black and white. */
+/* The card, a swatch of the ramp step beside its name, its mix, and a meter for each scheme's page,
+   over the bar that sets the ramp step between black and white. */
 .tm-palette-face {
   display               : grid;
   grid-template-columns : 92px minmax(0, 1fr);
@@ -318,8 +318,8 @@
 .tm-palette-cross-enter-from,
 .tm-palette-cross-leave-to { opacity: 0; }
 
-/* The bar, a rule from black through the picked color to white in the oklch space the steps mix
-   in, whose middle glides to a newly picked color as a registered color does. The knot and the
+/* The bar, a rule from black through the picked color to white in the oklch space the ramp steps
+   mix in, whose middle glides to a newly picked color as a registered color does. The knot and the
    ticks glide to their places along it, and jump there once the page lays the bar out anew. */
 @property --tm-palette-middle {
   syntax        : '<color>';
@@ -405,8 +405,8 @@
   .tm-palette-meters { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* The foot of the card, which lists where the palette sets the color or step picked, at the height
-   of the longest list so the card stands still. */
+/* The foot of the card, which lists where the palette sets the color or ramp step picked, at the
+   height of the longest list so the card stands still. */
 .tm-palette-note {
   display     : flex;
   flex-wrap   : wrap;

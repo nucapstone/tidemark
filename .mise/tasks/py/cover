@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE alias       = "coverage"
+#MISE alias       = "cover"
 #MISE description = "Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports, and passing any further arguments to `pytest`"
 
 uv run --exact --locked pytest --cov --cov-report html --cov-report json --cov-report term "$@"

@@ -14,9 +14,9 @@ from erddapy            import ERDDAP
 from functools          import cache
 from importlib.metadata import metadata
 from io                 import StringIO
-from json               import loads as from_json
 from polars             import DataFrame, col, read_csv
 from pydantic           import AliasPath, BaseModel, BeforeValidator, Field
+from pydantic_core      import from_json
 from requests           import Response, Session
 from requests.adapters  import HTTPAdapter, Retry
 from typing             import Annotated, ClassVar, Self
@@ -27,7 +27,15 @@ from tidemark.gauges.frames import COOPS, KEY, NERACOOS, SeriesSchema
 Retired = Annotated[date | None, BeforeValidator(lambda given: given or None)]
 
 
-class CoopsEntry(BaseModel, extra="ignore", use_attribute_docstrings=True):
+class Retrieved(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
+    """
+    The options every record read out of a service's response shares,
+    passing over any field the service adds beyond the record's own and
+    holding each value as the service gave it.
+    """
+
+
+class CoopsEntry(Retrieved):
     """
     One station in the CO-OPS listing, which reports only the stations NOAA
     still operates.
@@ -45,7 +53,7 @@ class CoopsEntry(BaseModel, extra="ignore", use_attribute_docstrings=True):
     """
 
 
-class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
+class Fetched(Retrieved):
     """
     A record that one request to a public service returns.
 
@@ -55,9 +63,7 @@ class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
     service answers at, and names how to read the values out of the response
     where they do not arrive as plain JSON.
 
-    A record whose own class and bases all leave the address unset raises
-    `AttributeError` rather than requesting the bare service address, and
-    a response the service refuses raises `HTTPError` before any field is
+    A response the service refuses raises `HTTPError` before any field is
     read.
     """
 
@@ -149,7 +155,7 @@ class Fetched(BaseModel, extra="ignore", use_attribute_docstrings=True):
         return response.json()
 
 
-class HohonuSensor(BaseModel, extra="ignore", use_attribute_docstrings=True):
+class HohonuSensor(Retrieved):
     """
     One water level sensor the Hohonu dashboard lists against a gauge.
     """
@@ -160,7 +166,7 @@ class HohonuSensor(BaseModel, extra="ignore", use_attribute_docstrings=True):
     """
 
 
-class Positioned(BaseModel, extra="ignore", use_attribute_docstrings=True):
+class Positioned(Retrieved):
     """
     A record naming where its gauge sits.
 
@@ -256,13 +262,9 @@ class ErddapDataset(Positioned):
     @property
     def anchor(self) -> bool:
         """
-        Sorts this gauge onto the anchor side of the comparison or the
-        target side.
-
-        The network this project places without a survey is the one the
-        Gulf of Maine Research Institute operates, so a gauge another agency
-        operates arrives with a reference that agency established and serves
-        the comparison as an anchor rather than as a target.
+        Sorts this gauge by its operator, where a gauge an agency other
+        than the Gulf of Maine Research Institute operates arrives with a
+        vertical reference that agency established.
 
         Returns:
             Whether an agency has already established this gauge's
@@ -292,7 +294,7 @@ class ErddapDataset(Positioned):
         return self.title.partition(f" {self.vendor.title()}")[0].rstrip(",")
 
     @property
-    def record(self) -> dict[str, object]:
+    def row(self) -> dict[str, object]:
         """
         Builds the row this dataset contributes to the catalog.
 
@@ -463,8 +465,8 @@ class CoopsRoster(CoopsRecord):
 
 class CoopsStation(CoopsRecord, Positioned):
     """
-    One NOAA reference station, read out of the `stations` list that wraps
-    it and the details block that `expand` folds into the same response.
+    One NOAA station, read out of the `stations` list that wraps it and the
+    details block that `expand` folds into the same response.
 
     The removal date carries no default, so a response fetched without that
     block raises rather than reading a station NOAA has removed as one it
@@ -507,7 +509,7 @@ class CoopsStation(CoopsRecord, Positioned):
         A station NOAA still operates takes the `NWLON_<id>` dataset the
         NERACOOS ERDDAP carries for it. A station NOAA has removed takes its
         bare station id instead, because that server carries no dataset for
-        a record it no longer receives.
+        a station it no longer receives.
 
         Returns:
             Whichever of those two keys this station takes.
@@ -515,7 +517,7 @@ class CoopsStation(CoopsRecord, Positioned):
         return self.identifier if self.retired else f"NWLON_{self.identifier}"
 
     @property
-    def record(self) -> dict[str, object]:
+    def row(self) -> dict[str, object]:
         """
         Builds the row this station contributes to the catalog.
 
@@ -538,7 +540,7 @@ class CoopsStation(CoopsRecord, Positioned):
     def from_identifier(cls, identifier: str) -> Self:
         """
         Asks CO-OPS for one station, requesting the dates that bracket its
-        record in the same response.
+        series in the same response.
 
         Returns:
             The station NOAA publishes under `identifier`.
@@ -552,9 +554,8 @@ class ErddapCatalog(ErddapRecord):
     `allDatasets`, the table the server keeps about its own holdings.
 
     This one reads its two tables through the session every record shares,
-    building each address with `erddapy` rather than by hand, so the whole
-    catalog reaches every service over one connection under one retry
-    policy.
+    building each address with `erddapy`, so the whole catalog reaches every
+    service over one connection under one retry policy.
     """
 
     datasets: list[ErddapDataset]
@@ -728,9 +729,10 @@ class ErddapVariables(ErddapRecord):
     @property
     def series(self) -> list[str]:
         """
-        Names the columns of a gauge's series that this dataset publishes,
-        meaning the time, the water surface elevation, and each QARTOD flag
-        column it carries.
+        Names the columns of a gauge's series to request of this dataset,
+        meaning the time and the water surface elevation, which the request
+        names even where the dataset does not, so the server refuses it,
+        beside each QARTOD flag column the dataset publishes.
 
         Returns:
             Those names in sorted order, leaving out `station`, which the
@@ -738,7 +740,8 @@ class ErddapVariables(ErddapRecord):
             server.
         """
         return sorted(
-            SeriesSchema.to_schema().columns.keys() & self.attributes.keys() - {KEY}
+            {"navd88_meters", "time"}
+            | SeriesSchema.to_schema().columns.keys() & self.attributes.keys() - {KEY}
         )
 
     @classmethod

@@ -53,7 +53,7 @@ def test_route_prints_nothing_when_the_verdict_adds_nothing(
     assert printed(capsys, monkeypatch, Payload.edit(ROOT / "LICENSE.md")) is None
 
 
-def test_route_prints_the_reply_the_module_renders(
+def test_route_prints_the_reply_the_module_returns(
     capsys      : CaptureFixture[str],
     monkeypatch : MonkeyPatch
 ):

@@ -27,6 +27,11 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'The Height From Orbit', draw: 'anchors'  }
   ],
 
+  [sectionPage('methods', 'schedule')]: [
+    { draw: 'calendar', region: 'schedule-looks' },
+    { draw: 'ring',     region: 'schedule-sides' }
+  ],
+
   [FRONT_PAGE]: [
     { after: 'Reading Order', draw: 'reading-order'             },
     { after: 'The Data',      draw: 'inputs',        wraps: true },

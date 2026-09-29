@@ -3,7 +3,7 @@
         "kind"  : "table",
         "name"  : "anchors",
         "says"  :
-            "Narrows the catalog to the gauges whose vertical reference an agency has already established, meaning the NOAA reference stations and the USGS gauges, which the comparison holds rather than estimates. `Catalog.reference` defines them",
+            "Narrows the catalog to the gauges whose vertical reference an agency has already established, meaning the NOAA stations and the USGS gauges. `Catalog.anchors` defines them",
         "reads" : ["catalog"]
     },
     {
@@ -14,16 +14,64 @@
     },
     {
         "kind"  : "table",
-        "name"  : "stations",
+        "name"  : "counts",
         "says"  :
-            "Gathers every gauge the catalog covers, which is the table the subsets below are drawn from",
+            "Counts, for every gauge, the passes of the 21-day orbit whose swath covers it, the pass numbers among them, and the passes in an average cycle, flagging a gauge that one pass number alone covers",
+        "reads" : ["crossings", "stations"]
+    },
+    {
+        "kind"  : "table",
+        "name"  : "crossings",
+        "says"  :
+            "Finds, for every pass and every gauge, how far the gauge sits from the pass's nadir track, which half swath holds it, and when the swath crossed it, keeping each pass whose nadir track runs within 60 km of the gauge, the outer edge of either half swath",
+        "reads" : ["stations", "tracks"]
+    },
+    {
+        "kind"  : "table",
+        "name"  : "cycles",
+        "says"  :
+            "Dates the start of every cycle of the 21-day orbit, from the first the fetch kept a pass from to the last, from the instant each pass it kept began",
+        "reads" : ["tracks"]
+    },
+    {
+        "kind"  : "table",
+        "name"  : "distances",
+        "says"  :
+            "Measures how far each gauge sits from the nadir track of every pass of the 21-day orbit that runs within 60 km of it, and which half swath holds it, as the median over the cycles the fetch kept, since a pass flies the same ground track in every cycle to within about a kilometer",
+        "reads" : ["crossings"]
+    },
+    {
+        "kind"  : "table",
+        "name"  : "ground_tracks",
+        "says"  :
+            "Traces the ground track of every pass of the 21-day orbit whose nadir track runs within 60 km of a gauge, reading every line of the cycle the fetch kept the most lines of that pass from, the earliest such cycle where two keep as many, in the order the satellite flew them",
+        "reads" : ["distances", "tracks"]
+    },
+    {
+        "kind"  : "table",
+        "name"  : "looks",
+        "says"  :
+            "Lists every look due at each gauge, meaning each cycle of each pass whose swath covers it, from the first crossing the fetch kept to the last, beside whether the fetched passes hold that look",
+        "reads" : ["crossings", "cycles"]
+    },
+    {
+        "kind"  : "table",
+        "name"  : "stations",
+        "says"  : "Gathers every gauge the catalog covers",
         "reads" : ["catalog"]
     },
     {
         "kind"  : "table",
         "name"  : "targets",
         "says"  :
-            "Narrows the catalog to the low-cost gauges whose sensor elevation this project exists to estimate without a survey, some of which already have a GNSS survey to judge an estimate against. `Catalog.low_cost` defines them",
+            "Narrows the catalog to the low-cost gauges, whose vertical reference no agency has established. `Catalog.low_cost` defines them",
+        "reads" : ["catalog"]
+    },
+    {
+        "kind"  : "table",
+        "name"  : "tracks",
+        "says"  :
+            "Reads the nadir track of every pass `tidemark fetch swot` kept, from the collection and the file the settings name, one row per line of each pass, reading the passes on every processor core at once",
         "reads" : ["catalog"]
     }
 ]

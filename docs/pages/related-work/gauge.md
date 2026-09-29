@@ -2,19 +2,19 @@
 
 A tide gauge brings an error of its own to the comparison before any satellite enters it, in the scatter of each reading and in whatever shift the conditions around its sensor add.
 
-Around the Severn Estuary in the United Kingdom, the Level 3 heights that [AVISO](https://www.aviso.altimetry.fr/) builds from SWOT's own differed from a network of water level gauges by a root mean square (*the typical size of the gap between two records*) of **0.137 m** across every gauge compared, and by **0.102 m** once the network's low-cost gauges were left out[^lichtman2025].
+Around the Severn Estuary in the United Kingdom, the Level 3 heights that [AVISO](https://www.aviso.altimetry.fr/) builds from SWOT's own differed from a network of water level gauges by a root mean square (*the typical size of the gap between two series*) of **0.137 m** across every gauge compared, and by **0.102 m** once the network's low-cost gauges were left out[^lichtman2025].
 
 ## The Error Itself
 
 A gauge's reading scatters around the true water level from one sample to the next, and it may also shift with the conditions around the sensor, which matters more, since such an error repeats rather than averaging away. Maine's low-cost gauges are ultrasonic and radar sensors that report the distance down to the water[^baranes2026], as [the station catalog](../sources/coverage.md#reading-the-sensor-type) records gauge by gauge, and an ultrasonic sensor's distance depends on the air beneath it, whereas a radar sensor's does not. The Severn study's low-cost gauges instead read the water level from navigation-satellite signals reflected off the surface[^lichtman2025], so the size of their scatter does not carry over.
 
-The drawing below cuts the gauge and the cone it reads down through out of the coast on [The Four Error Sources](errors.md), and `mise figures` writes it from the module that draws it.
+The drawing below cuts the gauge and the cone it reads down through out of the coast on [The Four Error Sources](errors.md), and `mise draw` writes it from the module that draws it.
 
 ![The gauge and the cone it reads down through at full strength, with the rest of the coast faded.](../figures/error_gauge.svg)
 
 ## Its Measured Size
 
-Every approach in the studies needs a second record of the same water. In Bass Strait, Australia, pairs of GNSS buoys (*floats that fix the sea surface's height from navigation satellites*) moored less than 400 m apart differed by a standard deviation of **6.5 mm**[^hay2025]. Along the coast of East Asia, triple collocation, which solves for the random error of each of three independent records without taking any as the truth, gave hourly tide gauges an error variance of 0.005 m² beside 0.010 m² for SWOT[^zhu2025].
+Every approach in the studies needs a second series of the same water. In Bass Strait, Australia, pairs of GNSS buoys (*floats that fix the sea surface's height from navigation satellites*) moored less than 400 m apart differed by a standard deviation of **6.5 mm**[^hay2025]. Along the coast of East Asia, triple collocation, which solves for the random error of each of three independent series without taking any as the truth, gave hourly tide gauges an error variance of 0.005 m² beside 0.010 m² for SWOT[^zhu2025].
 
 Temperature appears once, as *"unresolved temperature related effects within the tide gauge"* among the possible causes of a **27 mm** residual between an acoustic tide gauge in Bass Strait and a mooring offshore[^watson2011]. None of the studies measures what temperature or humidity does to an ultrasonic or a radar gauge, and the published account of Maine's network reports no accuracy figure for its sensors[^baranes2026].
 

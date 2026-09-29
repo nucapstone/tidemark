@@ -1,6 +1,6 @@
 import { type Oklch, formatHex, interpolate, oklch, wcagContrast } from 'culori'
 
-import { CONTRASTS, type Step } from './palette.ts'
+import { CONTRASTS, type RampStep } from './palette.ts'
 
 /**
  * The contrast WCAG measures between a color and the ground beneath it,
@@ -29,14 +29,14 @@ export function contrast(color: string, ground: string): Contrast {
 export const lightness = (color: string): number => oklch(color)!.l
 
 /**
- * Mixes `base` toward black or white at the share `step` gives, as a browser
- * computes `color-mix(in oklch, <base>, <toward> <share>%)`, with the mix's
- * chroma scaled by the step's `chroma`, as the relative color
- * `Step.expression` in `tidemark.identity.schemas` writes scales it.
+ * Mixes `base` toward black or white at the share a ramp step gives, as a
+ * browser computes `color-mix(in oklch, <base>, <toward> <share>%)`, with the
+ * mix's chroma scaled by the ramp step's `chroma`, as the relative color
+ * `RampStep.expression` in `tidemark.identity.schemas` writes scales it.
  */
 export function mixed(
   base                      : string,
-  { chroma, share, toward } : Pick<Step, 'chroma' | 'share' | 'toward'>
+  { chroma, share, toward } : Pick<RampStep, 'chroma' | 'share' | 'toward'>
 ): Oklch {
   const mix = oklch(interpolate([base, toward], 'oklch')(share / 100))
   return { ...mix, c: mix.c * chroma }
@@ -44,8 +44,8 @@ export function mixed(
 
 /**
  * Mixes `base` as `mixed` does while keeping the whole of the mix's chroma,
- * which is the color a step that keeps less of it passes through, written as
- * a hex.
+ * which is the color a ramp step that keeps less of it passes through, written
+ * as a hex.
  */
-export const unscaled = (base: string, { share, toward }: Pick<Step, 'share' | 'toward'>): string =>
+export const unscaled = (base: string, { share, toward }: Pick<RampStep, 'share' | 'toward'>): string =>
   formatHex(mixed(base, { chroma: 1, share: share, toward: toward }))

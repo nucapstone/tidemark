@@ -22,7 +22,7 @@ export const STANDING: Readonly<Record<Standing, string>> = {
   anchor : 'Its vertical reference is already established, so the comparison '
          + 'holds it as an anchor.',
   target : 'Its sensor elevation is the number this project is after. Some targets have a GNSS survey '
-         + 'to judge an estimate against, and others have none yet.'
+         + 'to judge an estimate against.'
 }
 // No cast, so a column the render task stops writing fails to compile here.
 export const STATIONS: readonly Station[] = stations
@@ -47,7 +47,7 @@ export const standingOf = (station: Pick<Station, 'anchor'>): Standing => statio
 
 /**
  * The tone a mark is painted in. A gauge NOAA has removed takes the anchor's,
- * since the catalog reads a removal date off the CO-OPS record and every
- * station it reads one for is a reference gauge.
+ * since the catalog reads a removal date off the CO-OPS response and every
+ * station it reads one for is an anchor.
  */
 export const toneOf = (mark: Mark): Standing => mark === 'target' ? 'target' : 'anchor'

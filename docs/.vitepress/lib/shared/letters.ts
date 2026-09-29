@@ -26,9 +26,9 @@ export const lettered = (length: paint.Length): string => `${LETTER} ${LETTER}-$
 
 /**
  * The rules a length's letter takes wherever words set it, in the italic of the
- * drawings' serif and in the text step of the color its slot is painted in.
- * That step holds the 4.5:1 WCAG asks of words, whereas the shown step a
- * drawing's marks take holds the 3:1 of a mark.
+ * drawings' serif and in the text ramp step of the color its slot is painted
+ * in. That ramp step holds the 4.5:1 WCAG asks of words, whereas the shown ramp
+ * step a drawing's marks take holds the 3:1 of a mark.
  */
 export function lettersCss(): string {
   const colors = Object.entries(paint.LENGTHS)

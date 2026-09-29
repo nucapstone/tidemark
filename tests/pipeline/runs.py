@@ -11,7 +11,7 @@ from subprocess import CalledProcessError, check_output
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.runs   import Recorder, Revision, Run
-from tidemark.storage.cache   import Store
+from tidemark.storage.store   import Store
 
 
 def test_a_clean_clone_reads_as_its_commit_and_its_lockfile(clone: Store):

@@ -31,7 +31,7 @@ def test_a_slash_command_name_keeps_its_leading_slash_out():
     """
     Pins that a leading slash on the command name is dropped.
     """
-    assert Payload.slash("/tighten", args="12").verdict() == Verdict(advice=("skill",))
+    assert Payload.slash("/tighten").verdict() == Verdict(advice=("skill",))
 
 
 @mark.parametrize("name", SKILLS)
@@ -41,8 +41,8 @@ def test_every_project_skill_gets_the_skill_advisory(name: str):
     """
     advisory = Verdict(advice=("skill",))
     assert (
-        Payload.skill(name, args="12").verdict(),
-        Payload.slash(name, args="12").verdict()
+        Payload.skill(name).verdict(),
+        Payload.slash(name).verdict()
     ) == (advisory, advisory)
 
 
@@ -53,8 +53,8 @@ def test_a_name_outside_the_project_skills_adds_nothing(name: str):
     folder each add no advisory, through either route.
     """
     assert (
-        Payload.skill(name, args="12").verdict(),
-        Payload.slash(name, args="12").verdict()
+        Payload.skill(name).verdict(),
+        Payload.slash(name).verdict()
     ) == (Verdict(), Verdict())
 
 
@@ -71,7 +71,7 @@ def test_an_expansion_other_than_a_slash_command_adds_nothing():
     """
     Pins that an MCP prompt named like a skill adds nothing.
     """
-    assert Payload.slash("tighten", args="12", kind="mcp_prompt").verdict() == Verdict()
+    assert Payload.slash("tighten", kind="mcp_prompt").verdict() == Verdict()
 
 
 def test_skills_folder_holds_the_project_skills():

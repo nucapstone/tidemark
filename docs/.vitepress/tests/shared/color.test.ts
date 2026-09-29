@@ -33,7 +33,7 @@ describe('lightness', () => {
     expect(lightness(color)).toBeCloseTo(expected, 6)
   })
 
-  it('reads each of a ladder’s steps lighter than the one before it', () => {
+  it('reads each of a ladder’s ramp steps lighter than the one before it', () => {
     const read = palette.LADDERS.toronto.map(token => lightness(palette.PALETTE[token]))
     expect(read.toSorted((a, b) => a - b)).toStrictEqual(read)
   })
@@ -41,8 +41,8 @@ describe('lightness', () => {
 
 describe('unscaled', () => {
   // Haze mixes as Mid does and keeps half its chroma, so its whole mix is Mid itself.
-  it('passes a step that keeps half its chroma through the whole mix it scales', () => {
-    const { color, step } = palette.STEPS['toronto-haze']
+  it('passes a ramp step that keeps half its chroma through the whole mix it scales', () => {
+    const { color, step } = palette.RAMP_STEPS['toronto-haze']
     expect(unscaled(palette.PALETTE[color], step)).toBe(palette.PALETTE['toronto-mid'])
   })
 })

@@ -37,7 +37,7 @@ The CO-OPS listing of every water level station NOAA still operates.
 
 ### `CoopsStation`
 
-One NOAA reference station, read out of the `stations` list that wraps it and the details block that `expand` folds into the same response.
+One NOAA station, read out of the `stations` list that wraps it and the details block that `expand` folds into the same response.
 
 | **Field** | **Holds** | **Meaning** |
 |---|---|---|

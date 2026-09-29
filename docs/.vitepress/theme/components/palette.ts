@@ -9,8 +9,8 @@ import { ContrastCurve }      from './contrast-curve.ts'
 
 /**
  * The palette's widget, where a reader picks a color from the palette's rows
- * and then one of its steps, whether among the open row's shades or by its
- * point on the curve beneath, which plots each step's contrast on both
+ * and then one of its ramp steps, whether among the open row's shades or by its
+ * point on the curve beneath, which plots each ramp step's contrast on both
  * schemes' pages. The card under the curve stays in place for every pick, and
  * the region's own tables fold shut beneath it all.
  */

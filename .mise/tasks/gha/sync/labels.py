@@ -3,7 +3,7 @@
 # MISE description = "Sync the GitHub labels to the registry at `.github/labels.toml`"
 """
 Creates or updates every label `.github/labels.toml` declares, as the
-`gha:labels` task, on the repository `gh` resolves, which is the one
+`gha:sync:labels` task, on the repository `gh` resolves, which is the one
 `GH_REPO` names when it is set and the working tree's otherwise. The task
 reads the registry as a `Mirror`.
 

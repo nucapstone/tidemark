@@ -1,9 +1,9 @@
 #!/usr/bin/env -S uv run --exact --locked
-# MISE alias       = "total"
+# MISE alias       = "tally"
 # MISE description = "Print the pooled coverage total the README badge reads"
 """
 Pools the coverage of the Python suite and the site's suite into the one
-total the README badge reads, as the `repo:total` task, from the JSON
+total the README badge reads, as the `repo:tally` task, from the JSON
 summary each suite's last coverage run left. The task adds both suites as
 coverage.py's own `Numbers`, whose total the coverage.py FAQ defines as the
 statements and branches executed divided by every statement and branch the
@@ -11,24 +11,24 @@ suite could have executed, so the pooled total rounds exactly as coverage.py
 rounds its own. Each suite fails below 95% on its own, so the pooled total
 never falls below 95% either. With `--publish-to`, `History.publish` writes
 the total into that directory beside the history of recent totals, extended
-with this run's.
+with this workflow run's.
 """
 
 from contextlib       import nullcontext
 from coverage         import Coverage
 from coverage.results import Numbers, display_covered
 from cyclopts         import App
-from json             import loads as from_json
 from os               import environ
 from pathlib          import Path
 from pydantic         import BaseModel, RootModel
-from tomllib          import loads as from_toml
+from pydantic_core    import from_json
+from tomllib          import loads
 from typing           import ClassVar, Self
 from urllib.parse     import urljoin
 
 from tidemark.gauges.schemas import Fetched
 
-app = App(name="repo:total", version_flags=())
+app = App(name="repo:tally", version_flags=())
 
 
 class Counted(BaseModel, extra="ignore"):
@@ -51,7 +51,7 @@ class Counted(BaseModel, extra="ignore"):
 class CoverageSummary(BaseModel, extra="ignore"):
     """
     The totals coverage.py writes for the Python suite, as the JSON report
-    `py:coverage` leaves carries them.
+    `py:cover` leaves carries them.
     """
 
     missing_branches : int
@@ -74,8 +74,8 @@ class CoverageSummary(BaseModel, extra="ignore"):
     @classmethod
     def read(cls) -> Self:
         """
-        Reads the totals the last run wrote from the JSON report at the path
-        coverage.py's own configuration names.
+        Reads the totals the last coverage run wrote from the JSON report at
+        the path coverage.py's own configuration names.
         """
         report = Path(Coverage().get_option("json:output"))
         return cls.model_validate(from_json(report.read_bytes())["totals"])
@@ -83,7 +83,7 @@ class CoverageSummary(BaseModel, extra="ignore"):
 
 class Total(BaseModel, extra="forbid", frozen=True):
     """
-    One run's pooled total beside the commit it measured.
+    One workflow run's pooled total beside the commit it measured.
     """
 
     commit : str
@@ -134,21 +134,21 @@ class History(RootModel[list[Total]]):
 
     def led_by(self, latest: Total) -> Self:
         """
-        Builds a copy of this history led by `latest`, keeping twenty totals
-        in all and replacing any earlier total for the same commit, as a
-        second run on a commit that already deployed would otherwise repeat
-        it.
+        Builds a copy of this history led by `latest`, keeping twenty
+        totals in all and replacing any earlier total for the same commit,
+        as a second workflow run on a commit that already deployed would
+        otherwise repeat it.
         """
-        kept = [run for run in self.root if run.commit != latest.commit]
+        kept = [entry for entry in self.root if entry.commit != latest.commit]
         return type(self)([latest, *kept][:20])
 
     def publish(self, directory: Path, numbers: Numbers):
         """
         Writes `numbers` as a whole number into `coverage.json` in
-        `directory`, and writes this history, led by this run's total,
-        into `coverage-history.json` beside it. It also emits that extended
-        history as `history=` to `$GITHUB_OUTPUT` when the variable is set,
-        and to stdout otherwise.
+        `directory`, and writes this history, led by this workflow run's
+        total, into `coverage-history.json` beside it. It also emits that
+        extended history as `history=` to `$GITHUB_OUTPUT` when the variable
+        is set, and to stdout otherwise.
         """
         totals = self.led_by(Total.measured(numbers)).model_dump_json()
         (directory / "coverage.json").write_text(
@@ -165,7 +165,7 @@ class History(RootModel[list[Total]]):
 class VitestSummary(BaseModel, extra="ignore"):
     """
     The totals Vitest writes for the site's suite, as the `json-summary`
-    report `site:coverage` leaves carries them.
+    report `site:cover` leaves carries them.
     """
 
     branches   : Counted
@@ -188,7 +188,7 @@ class VitestSummary(BaseModel, extra="ignore"):
     @classmethod
     def read(cls) -> Self:
         """
-        Reads the totals the last run wrote from the summary under
+        Reads the totals the last coverage run wrote from the summary under
         `.cache/coverage/site/`.
         """
         summary = Path(".cache/coverage/site/coverage-summary.json")
@@ -207,7 +207,7 @@ def main(*, publish_to: Path | None = None):
     """
     numbers = CoverageSummary.read().numbers + VitestSummary.read().numbers
     if publish_to:
-        manifest = from_toml(Path("pyproject.toml").read_text(encoding="utf-8"))
+        manifest = loads(Path("pyproject.toml").read_text(encoding="utf-8"))
         History.from_site(
             urljoin(manifest["project"]["urls"]["Homepage"], History.file)
         ).publish(publish_to, numbers)

@@ -34,11 +34,11 @@ jobs:
         with : { caches: bun }
 
       - name : Run the suite under coverage
-        run  : mise run py:coverage
+        run  : mise run py:cover
 
       - name : Run the site's suite under coverage
         if   : ${{ !cancelled() }}
-        run  : mise run site:coverage
+        run  : mise run site:cover
 
       - name : Attach the Python coverage report
         id   : python
@@ -54,7 +54,7 @@ jobs:
 
       - name : Write the pooled total and its history into the site source
         id   : total
-        run  : mise run repo:total -- --publish-to docs/public
+        run  : mise run repo:tally -- --publish-to docs/public
 
       - name : Build the site
         run  : mise run site:build

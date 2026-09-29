@@ -38,15 +38,15 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         where the file carries no match, so a case whose pattern has gone
         stale fails rather than passing over an unchanged file.
         """
-        target        = self.root / path
+        copied        = self.root / path
         edited, count = subn(
             pattern,
             replacement,
-            target.read_text(encoding="utf-8"),
+            copied.read_text(encoding="utf-8"),
             count = 1
         )
         assert count == 1
-        target.write_text(edited, encoding="utf-8")
+        copied.write_text(edited, encoding="utf-8")
 
     @classmethod
     def made(cls, checkout: Path, root: Path) -> Self:

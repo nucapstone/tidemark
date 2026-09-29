@@ -36,10 +36,10 @@ jobs:
           - command : mise run repo:audit
             name    : 🦈 Audit
             tools   : &package-tools python uv
-          - command : mise run py:check
+          - command : mise run py:lint
             name    : 🪻 Prose
             tools   : *package-tools
-          - command : mise run py:coverage
+          - command : mise run py:cover
             name    : 🤿 Suite
             report  : python-coverage
             tools   : *package-tools

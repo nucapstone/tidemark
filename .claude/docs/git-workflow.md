@@ -105,8 +105,8 @@ When pull requests have merged to `main` since the branch was cut, which happens
 3. Resolve each conflict hunk by hunk, keeping what both sides changed. Never resolve through `git checkout --ours` or `--theirs` on a file, which drops the other side's clean hunks in it, or through `-s ours`, which drops every change `main` made
 4. List what landed on `main` since the merge base with `git diff HEAD...MERGE_HEAD`, and sweep the whole tree against it rather than only the conflicted files, since a fact the branch and a pull request that just landed both declare rarely conflicts as text
 5. Keep one declaration of each helper, record, constant, fixture, advisory, or fact that the branch and an incoming pull request, or two incoming pull requests, both declare, and have every other place read it
-6. Regenerate the rendered pages with `mise run docs:render`, since a page may render from a declaration either side changed
-7. Run `mise ci`, and present the resolution to the user before committing it through `/commit`
+6. Regenerate the rendered pages with `mise run docs:render`, since a page may take a region from a declaration either side changed
+7. Run `mise verify`, and present the resolution to the user before committing it through `/commit`
 8. Land the merge as one commit of its own in the form below. Then read it back with `git show --remerge-diff HEAD`, which shows only what the resolution changed, and sweep that output for a duplicate the resolution left
 
 ```text
@@ -122,7 +122,7 @@ Where the merge carried a consolidation worth naming, the title closes on it aft
 
 ## Opening the PR
 
-Every command below that reaches GitHub waits for explicit approval per `CLAUDE.md` → Agent Authorization, and the branch is pushed only once `mise ci` is green, since the local gate is the union of every check CI runs rather than the one test that last failed.
+Every command below that reaches GitHub waits for explicit approval per `CLAUDE.md` → Agent Authorization, and the branch is pushed only once `mise verify` is green, since the local gate is the union of every check CI runs rather than the one test that last failed.
 
 1. Confirm the assignee and the milestone the PR mirrors from the issue:
 

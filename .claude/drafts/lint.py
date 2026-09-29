@@ -73,7 +73,7 @@ class Violation(BaseModel, extra="forbid", frozen=True):
 
     candidate: bool = False
     """
-    Whether a reading pass settles the violation, which then prints beside
+    Whether a reading round settles the violation, which then prints beside
     the findings and fails neither the lint nor a filing.
     """
 
@@ -154,7 +154,8 @@ class Body(BaseModel, extra="forbid", frozen=True):
         Names each Key Changes bullet whose every path is a test or an
         instruction file, where another bullet names a path outside them,
         and gives the bullet's first path as the token. Such a bullet lists
-        a step that the bullet for the change it supports can name instead.
+        a piece of work that the bullet for the change it supports can name
+        instead.
         """
         if all(bullet.instructs for bullet in self.bullets):
             return []
@@ -330,8 +331,8 @@ class Spec(Body):
     @property
     def failing(self) -> list[Violation]:
         """
-        Keeps each finding a reading pass cannot settle, which is what fails
-        the lint and denies a filing.
+        Keeps each finding a reading round cannot settle, which is what
+        fails the lint and denies a filing.
         """
         return [violation for violation in self.findings if not violation.candidate]
 
@@ -408,7 +409,11 @@ class Spec(Body):
         carries no such section.
         """
         return next(
-            (number for number, line in self.body if line.strip() == "### Requirements"),
+            (
+                number
+                for number, line in self.body
+                if line.strip() == "### Requirements"
+            ),
             None
         )
 
@@ -430,8 +435,8 @@ class Spec(Body):
     def lengths(self) -> list[Violation]:
         """
         Names the title, the lead, and each numbered requirement past its
-        limit, the lead at the line on which its words pass the limit and a
-        requirement as a candidate.
+        limit, the lead at the line on which its words exceed the limit and
+        a requirement as a candidate.
         """
         flagged = []
 
@@ -610,7 +615,7 @@ class Spec(Body):
 def main(arguments: list[str]) -> int:
     """
     Prints every finding across the drafts `arguments` names and returns the
-    exit status, `2` for no arguments, `1` for any finding a reading pass
+    exit status, `2` for no arguments, `1` for any finding a reading round
     cannot settle, and `0` otherwise, printing `clean` where nothing fired.
     """
     if not arguments:

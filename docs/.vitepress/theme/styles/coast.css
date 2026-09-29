@@ -35,16 +35,18 @@
   }
 }
 
-/* The hue a gauge's kind takes, on its mark, on its row in the key, and on its card alike,
-   beside the step of it the kind's words take. */
+/* The hue a gauge's kind takes, on its mark, on its row in the key, on its card, and on the
+   schedule page's chips and rows alike, beside the ramp step of it the kind's words take. */
 :is(.tm-chart-key-row, .tm-pin).tr-anchor,
-.tm-station-anchor {
+.tm-station-anchor,
+.tm-gauge-anchor {
   --tm-stand      : var(--tm-celadon-shown);
   --tm-stand-text : var(--tm-celadon-text);
 }
 
 :is(.tm-chart-key-row, .tm-pin).tr-target,
-.tm-station-target {
+.tm-station-target,
+.tm-gauge-target {
   --tm-stand      : var(--tm-apricot-shown);
   --tm-stand-text : var(--tm-apricot-text);
 }
@@ -123,14 +125,12 @@
 }
 
 /* The water carries the tone and the land is left as paper, so the gauges sit on the edge
-   between the two, which is where they are. */
-.tm-coast-sea {
-  fill: color-mix(in oklch, var(--tm-toronto) 9%, var(--vp-c-bg));
-}
+   between the two, which is where they are. Words set on a map take the water as their halo. */
+:root { --tm-coast-water: color-mix(in oklch, var(--tm-toronto) 9%, var(--vp-c-bg)); }
 
-.dark .tm-coast-sea {
-  fill: color-mix(in oklch, var(--tm-toronto) 22%, var(--vp-c-bg));
-}
+.dark { --tm-coast-water: color-mix(in oklch, var(--tm-toronto) 22%, var(--vp-c-bg)); }
+
+.tm-coast-sea { fill: var(--tm-coast-water); }
 
 .tm-coast-land { fill: var(--vp-c-bg); }
 

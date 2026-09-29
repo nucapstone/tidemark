@@ -140,8 +140,10 @@
 
     "groups": [
         {
-            "label": "Series hues",
-            "colors": ["toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"]
+            "label"  : "Series hues",
+            "colors" : [
+                "toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"
+            ]
         },
         {"label": "State hues", "colors": ["apricot", "eureka"]},
         {"label": "Neutrals", "colors": ["ground", "muted", "grid", "dark"]}
@@ -497,6 +499,217 @@
         "ube-lift"      : "#9e97d5",
         "ube-shown"     : "light-dark(var(--tm-ube-ink), var(--tm-ube-lift))",
         "ube-text"      : "light-dark(var(--tm-ube-ink), var(--tm-ube-lift))"
+    },
+
+    "ramp_steps": {
+        "apricot-deep": {
+            "color" : "apricot",
+            "name"  : "deep",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#8a4e3f",
+                "share"  : 32,
+                "toward" : "black"
+            }
+        },
+
+        "apricot-ink": {
+            "color" : "apricot",
+            "name"  : "ink",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#bb6c58",
+                "share"  : 15,
+                "toward" : "black"
+            }
+        },
+
+        "cashmere-deep": {
+            "color" : "cashmere",
+            "name"  : "deep",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#5c4e40",
+                "share"  : 48,
+                "toward" : "black"
+            }
+        },
+
+        "cashmere-ink": {
+            "color" : "cashmere",
+            "name"  : "ink",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#7f6c59",
+                "share"  : 35,
+                "toward" : "black"
+            }
+        },
+
+        "celadon-deep": {
+            "color" : "celadon",
+            "name"  : "deep",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#364f40",
+                "share"  : 48,
+                "toward" : "black"
+            }
+        },
+
+        "celadon-ink": {
+            "color" : "celadon",
+            "name"  : "ink",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#4c6d59",
+                "share"  : 35,
+                "toward" : "black"
+            }
+        },
+
+        "dark-lift": {
+            "color" : "dark",
+            "name"  : "lift",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#232323",
+                "share"  : 5,
+                "toward" : "white"
+            }
+        },
+
+        "dark-sink": {
+            "color" : "dark",
+            "name"  : "sink",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#0e0e0e",
+                "share"  : 25,
+                "toward" : "black"
+            }
+        },
+
+        "ground-lift": {
+            "color" : "ground",
+            "name"  : "lift",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#f8f8f6",
+                "share"  : 50,
+                "toward" : "white"
+            }
+        },
+
+        "muted-ink": {
+            "color" : "muted",
+            "name"  : "ink",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#848484",
+                "share"  : 10,
+                "toward" : "black"
+            }
+        },
+
+        "muted-lift": {
+            "color" : "muted",
+            "name"  : "lift",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#a3a3a3",
+                "share"  : 10,
+                "toward" : "white"
+            }
+        },
+
+        "seacaller-lift": {
+            "color" : "seacaller",
+            "name"  : "lift",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#78a2a5",
+                "share"  : 25,
+                "toward" : "white"
+            }
+        },
+
+        "toronto-deep": {
+            "color" : "toronto",
+            "name"  : "deep",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#37497b",
+                "share"  : 22,
+                "toward" : "black"
+            }
+        },
+
+        "toronto-haze": {
+            "color" : "toronto",
+            "name"  : "haze",
+            "step"  : {
+                "chroma" : 0.5,
+                "hex"    : "#8792ac",
+                "share"  : 27,
+                "toward" : "white"
+            }
+        },
+
+        "toronto-mid": {
+            "color" : "toronto",
+            "name"  : "mid",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#7c91c4",
+                "share"  : 27,
+                "toward" : "white"
+            }
+        },
+
+        "toronto-night": {
+            "color" : "toronto",
+            "name"  : "night",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#1f2a4b",
+                "share"  : 45,
+                "toward" : "black"
+            }
+        },
+
+        "toronto-pale": {
+            "color" : "toronto",
+            "name"  : "pale",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#9babd3",
+                "share"  : 45,
+                "toward" : "white"
+            }
+        },
+
+        "ube-ink": {
+            "color" : "ube",
+            "name"  : "ink",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#5a5387",
+                "share"  : 26,
+                "toward" : "black"
+            }
+        },
+
+        "ube-lift": {
+            "color" : "ube",
+            "name"  : "lift",
+            "step"  : {
+                "chroma" : 1,
+                "hex"    : "#9e97d5",
+                "share"  : 18,
+                "toward" : "white"
+            }
+        }
     },
 
     "ramps": {
@@ -906,217 +1119,6 @@
             "toronto-shown"   : "#37497b",
             "ube-shown"       : "#5a5387",
             "ube-text"        : "#5a5387"
-        }
-    },
-
-    "steps": {
-        "apricot-deep": {
-            "color" : "apricot",
-            "name"  : "deep",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#8a4e3f",
-                "share"  : 32,
-                "toward" : "black"
-            }
-        },
-
-        "apricot-ink": {
-            "color" : "apricot",
-            "name"  : "ink",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#bb6c58",
-                "share"  : 15,
-                "toward" : "black"
-            }
-        },
-
-        "cashmere-deep": {
-            "color" : "cashmere",
-            "name"  : "deep",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#5c4e40",
-                "share"  : 48,
-                "toward" : "black"
-            }
-        },
-
-        "cashmere-ink": {
-            "color" : "cashmere",
-            "name"  : "ink",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#7f6c59",
-                "share"  : 35,
-                "toward" : "black"
-            }
-        },
-
-        "celadon-deep": {
-            "color" : "celadon",
-            "name"  : "deep",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#364f40",
-                "share"  : 48,
-                "toward" : "black"
-            }
-        },
-
-        "celadon-ink": {
-            "color" : "celadon",
-            "name"  : "ink",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#4c6d59",
-                "share"  : 35,
-                "toward" : "black"
-            }
-        },
-
-        "dark-lift": {
-            "color" : "dark",
-            "name"  : "lift",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#232323",
-                "share"  : 5,
-                "toward" : "white"
-            }
-        },
-
-        "dark-sink": {
-            "color" : "dark",
-            "name"  : "sink",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#0e0e0e",
-                "share"  : 25,
-                "toward" : "black"
-            }
-        },
-
-        "ground-lift": {
-            "color" : "ground",
-            "name"  : "lift",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#f8f8f6",
-                "share"  : 50,
-                "toward" : "white"
-            }
-        },
-
-        "muted-ink": {
-            "color" : "muted",
-            "name"  : "ink",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#848484",
-                "share"  : 10,
-                "toward" : "black"
-            }
-        },
-
-        "muted-lift": {
-            "color" : "muted",
-            "name"  : "lift",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#a3a3a3",
-                "share"  : 10,
-                "toward" : "white"
-            }
-        },
-
-        "seacaller-lift": {
-            "color" : "seacaller",
-            "name"  : "lift",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#78a2a5",
-                "share"  : 25,
-                "toward" : "white"
-            }
-        },
-
-        "toronto-deep": {
-            "color" : "toronto",
-            "name"  : "deep",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#37497b",
-                "share"  : 22,
-                "toward" : "black"
-            }
-        },
-
-        "toronto-haze": {
-            "color" : "toronto",
-            "name"  : "haze",
-            "step"  : {
-                "chroma" : 0.5,
-                "hex"    : "#8792ac",
-                "share"  : 27,
-                "toward" : "white"
-            }
-        },
-
-        "toronto-mid": {
-            "color" : "toronto",
-            "name"  : "mid",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#7c91c4",
-                "share"  : 27,
-                "toward" : "white"
-            }
-        },
-
-        "toronto-night": {
-            "color" : "toronto",
-            "name"  : "night",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#1f2a4b",
-                "share"  : 45,
-                "toward" : "black"
-            }
-        },
-
-        "toronto-pale": {
-            "color" : "toronto",
-            "name"  : "pale",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#9babd3",
-                "share"  : 45,
-                "toward" : "white"
-            }
-        },
-
-        "ube-ink": {
-            "color" : "ube",
-            "name"  : "ink",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#5a5387",
-                "share"  : 26,
-                "toward" : "black"
-            }
-        },
-
-        "ube-lift": {
-            "color" : "ube",
-            "name"  : "lift",
-            "step"  : {
-                "chroma" : 1,
-                "hex"    : "#9e97d5",
-                "share"  : 18,
-                "toward" : "white"
-            }
         }
     },
 

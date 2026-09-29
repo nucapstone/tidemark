@@ -232,7 +232,7 @@ class Ledger:
 
     def forget(self):
         """
-        Removes this agent's record, so every advisory shows again the next
+        Removes this agent's ledger, so every advisory shows again the next
         time it applies.
         """
         if self.directory is not None:

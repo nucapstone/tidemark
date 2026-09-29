@@ -4,11 +4,11 @@ length the identity page states, which part of the title each outline draws,
 and how one path element becomes an outline where the file has moved it.
 """
 
-from matplotlib.path       import Path as Outline
+from matplotlib.path       import Path
 from pytest                import fixture, mark, param, raises
 from xml.etree.ElementTree import Element
 
-from tidemark.identity.title import Box, Glyph, Reading, Title
+from tidemark.identity.title import Extent, Glyph, Reading, Title
 
 
 @fixture(scope="module")
@@ -74,7 +74,7 @@ def test_a_move_holding_further_pairs_draws_lines_to_them():
     glyph = Glyph.read(Element("path", {"d": "M0 0 4 0 4 3Z"}))
 
     assert glyph.outline.codes.tolist() == [
-        Outline.MOVETO, Outline.LINETO, Outline.LINETO, Outline.CLOSEPOLY
+        Path.MOVETO, Path.LINETO, Path.LINETO, Path.CLOSEPOLY
     ]
 
 
@@ -101,8 +101,7 @@ def test_a_path_reads_each_command_into_its_moved_outline():
         [2, 3]
     ]
     assert glyph.outline.codes.tolist() == [
-        Outline.MOVETO, Outline.LINETO, Outline.LINETO,
-        Outline.CURVE3, Outline.CURVE3, Outline.CLOSEPOLY
+        Path.MOVETO, Path.LINETO, Path.LINETO, Path.CURVE3, Path.CURVE3, Path.CLOSEPOLY
     ]
 
 
@@ -115,13 +114,13 @@ def test_a_path_without_a_translation_stays_where_it_is_drawn():
 
     assert glyph.mark is False
     assert glyph.moved == 0.0
-    assert Box.around([glyph.outline]) == Box(
+    assert Extent.around([glyph.outline]) == Extent(
         x0 = 1,
         x1 = 4,
         y0 = 1,
         y1 = 5
     )
-    assert Box.around([glyph.outline]).height == 4
+    assert Extent.around([glyph.outline]).height == 4
 
 
 @mark.parametrize(

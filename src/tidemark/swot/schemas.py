@@ -1,28 +1,32 @@
 """
-Holds `Granule`, `Listing`, `Reach`, `Subset`, and `Tally`, the records a
-SWOT fetch reads and keeps. `tidemark fetch swot`, which the `data:swot`
-task runs, lists the passes through `Listing`, fetches the ones not yet
-present through `Subset`, and writes the table of their samples beside them.
+Holds `Granule`, `Listing`, `Reach`, `Subset`, and `Tally`, the
+records a SWOT fetch reads and keeps. `tidemark fetch swot`, which the
+`data:fetch:swot` task runs, lists the passes through `Listing`, fetches the
+ones not yet present through `Subset`, and writes the table of their samples
+beside them, whereas the pass schedule reads the nadir track of each pass
+back through `Subset` and measures each gauge from it on the sphere `Reach`
+declares.
 """
 
-from collections.abc    import Iterator, Sequence
+from collections.abc    import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import Executor, FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime           import datetime
 from earthaccess        import download, search_data
 from h5netcdf           import File
-from numpy              import arcsin, array, cos, degrees, ndarray, radians, sin, sqrt, zeros
+from numpy              import array, cos, degrees, ndarray, radians, zeros
 from operator           import attrgetter
 from pathlib            import Path
-from polars             import DataFrame, Series, String, col, concat, lit
+from polars             import DataFrame, Expr, Int64, Series, String, col, concat
 from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
 from shutil             import rmtree
 from typing             import ClassVar, Self
 from xarray             import Dataset, decode_cf, open_dataset
 
 from tidemark.gauges.catalog  import Catalog
+from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
-from tidemark.storage.cache   import Request, Source, Store
-from tidemark.swot.frames     import Held, SampleFrame, SampleSchema
+from tidemark.storage.store   import Request, Source, Store
+from tidemark.swot.frames     import Held, PartSchema, SampleFrame, SampleSchema, TrackFrame, TrackSchema
 
 
 class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
@@ -57,7 +61,7 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The repeat cycle the pass belongs to.
+    The cycle the pass belongs to.
     """
 
     end: datetime = Field(
@@ -84,7 +88,7 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The pass within its repeat cycle.
+    The pass within its cycle.
     """
 
     size: int = Field(
@@ -274,9 +278,9 @@ class Reach(Request):
     them within, which decide the box a search sends, the lines a fetch
     keeps of each pass, and the samples the table reads off those lines.
 
-    A record of a fetch dumps the box and the distance rather than each
+    The manifest of a fetch dumps the box and the distance rather than each
     gauge's position, so a gauge the catalog gains inside the box leaves
-    that record as it was. Every distance is the great-circle distance
+    that manifest as it was. Every distance is the great-circle distance
     on a sphere of 6,371,008.8 meters, the mean radius R1 of the Geodetic
     Reference System 1980, which stays within half a percent of the WGS 84
     ellipsoid over the tens of kilometers a reach spans.
@@ -307,8 +311,8 @@ class Reach(Request):
     def around(cls, catalog: Catalog, meters: int) -> Self:
         """
         Builds the reach of `meters` around every gauge `catalog` holds,
-        retired ones included, so a gauge retiring never changes the record
-        of what a fetch keeps.
+        retired ones included, so a gauge retiring never changes the
+        manifest of a fetch.
 
         Returns:
             The reach, naming each gauge by its position.
@@ -338,16 +342,22 @@ class Reach(Request):
         south                 = latitudes.min() - widened
         north                 = latitudes.max() + widened
         across                = widened / cos(radians(max(abs(south), abs(north))))
-        edges = (longitudes.min() - across, south, longitudes.max() + across, north)
+        edges                 = (
+            longitudes.min() - across,
+            south,
+            longitudes.max() + across,
+            north
+        )
 
         return Box(*map(float, edges))
 
     @staticmethod
-    def centered(longitude: ndarray) -> ndarray:
+    def centered(longitude: ndarray | Expr) -> ndarray | Expr:
         """
-        Reads a longitude written from 0 to 360 degrees, as the product
-        writes it, as the -180 to 180 a gauge's takes, leaving one already
-        written that way as it was.
+        Reads each longitude in `longitude`, an array or a polars column,
+        written from 0 to 360 degrees, as the product writes it, as the
+        -180 to 180 a gauge's takes, leaving one already written that way as
+        it was.
         """
         return (longitude + 180) % 360 - 180
 
@@ -381,10 +391,9 @@ class Reach(Request):
         longitude and a position filled with nothing as `covers` does.
 
         The distance is measured only for a position `covers` marks, since
-        no position outside the box can sit within reach of a gauge, and it
-        is read through the haversine formula, which gives the great-circle
-        distance between two positions from the haversine of the angle
-        between them.
+        no position outside the box can sit within reach of a gauge, and
+        it is the angle `Position.separation` gives, taken on the sphere's
+        radius.
 
         Args:
             latitude  : Latitudes in decimal degrees, in any shape.
@@ -395,26 +404,20 @@ class Reach(Request):
         """
         inside = self.covers(latitude, longitude)
         near   = zeros(latitude.shape, dtype=bool)
-        gauges = radians(array(self.gauges))
-        phi    = radians(latitude[inside])[:, None]
-        lam    = radians(self.centered(longitude)[inside])[:, None]
-        angle  = (
-            sin((gauges[:, 0] - phi) / 2) ** 2
-            + cos(phi) * cos(gauges[:, 0]) * sin((gauges[:, 1] - lam) / 2) ** 2
-        )
+        apart  = Position(
+            latitude[inside][:, None],
+            self.centered(longitude)[inside][:, None]
+        ).separation(Position(*array(self.gauges).T))
 
-        near[inside] = (2 * self.RADIUS * arcsin(sqrt(angle))).min(
-            axis = 1
-        ) <= self.meters
+        near[inside] = (self.RADIUS * apart).min(axis=1) <= self.meters
 
         return near
 
 
 class Subset(Request):
     """
-    The record of what a SWOT fetch keeps, written as the `manifest.json` of
-    the directory it fills beside one part per pass and the table of their
-    samples.
+    What a SWOT fetch keeps, written as the `manifest.json` of the directory
+    it fills beside one part per pass and the table of their samples.
 
     Each part holds every variable on the lines of a pass that cross the
     box around the gauges, cut from the whole pass PO.DAAC's archive serves.
@@ -552,6 +555,30 @@ class Subset(Request):
 
         return part
 
+    @staticmethod
+    def decoded(names: Iterable[str], path: Path) -> Dataset:
+        """
+        Reads the variables `names` lists out of one part a fetch kept,
+        beside the part's own global attributes, through `h5netcdf`, and
+        decodes each one through `xarray.decode_cf` as the product describes
+        it, so a fill value reads as missing and a packed integer as the
+        value it stands for.
+        """
+        with File(path, "r") as part:
+            stored = Dataset(
+                {
+                    name: (
+                        part.variables[name].dimensions,
+                        part.variables[name][...],
+                        dict(part.variables[name].attrs)
+                    )
+                    for name in names
+                },
+                attrs = dict(part.attrs)
+            )
+
+        return decode_cf(stored)
+
     def fetched(
         self,
         cores    : Executor,
@@ -618,6 +645,28 @@ class Subset(Request):
 
             rmtree(scratch, ignore_errors=True)
 
+    def gathered(
+        self,
+        cores  : Executor,
+        read   : Callable[[Path], DataFrame],
+        schema : type[PartSchema]
+    ) -> DataFrame:
+        """
+        Reads every part the directory holds through `read`, reading the
+        parts on `cores` at once, and joins them into one table checked
+        against `schema`, widening a type a part holds narrower than
+        `schema` declares, such as a 16-bit cycle number.
+
+        Returns:
+            The table, holding no row where the directory holds no part.
+        """
+        return schema.validate(
+            concat(
+                [schema.empty(), *cores.map(read, self.passes, chunksize=16)],
+                how = "vertical_relaxed"
+            )
+        )
+
     def keep(self, granule: Granule, part: Path) -> Path:
         """
         Moves the part `cut` wrote into the fetch's directory, under the
@@ -629,25 +678,37 @@ class Subset(Request):
         return part.move(self.directory / granule.name)
 
     @classmethod
-    def over(cls, catalog: Catalog, config: PipelineConfig) -> Self:
+    def over(
+        cls,
+        catalog : Catalog | None        = None,
+        config  : PipelineConfig | None = None
+    ) -> Self:
         """
-        Builds the record of a fetch of the collection and the file `config`
-        names, keeping each pass within the reach `config` names of every
-        gauge `catalog` holds.
+        Builds the manifest of a fetch of the collection and the file
+        `config` names, keeping each pass within the reach `config` names of
+        every gauge `catalog` holds.
+
+        Args:
+            catalog : The gauges, or nothing to take the catalog the package
+                      ships.
+            config  : The settings, or nothing to take the default each
+                      setting declares.
 
         Returns:
-            The record.
+            The manifest.
         """
+        settings = config or PipelineConfig()
+
         return cls(
-            reach      = Reach.around(catalog, config.reach_m),
-            short_name = config.collection_short_name,
-            variant    = config.collection_variant,
-            version    = config.collection_version
+            reach      = Reach.around(catalog or Catalog.shipped(), settings.reach_m),
+            short_name = settings.collection_short_name,
+            variant    = settings.collection_variant,
+            version    = settings.collection_version
         )
 
     def prepare(self):
         """
-        Readies the fetch's directory for this record, emptying it first
+        Readies the fetch's directory for this manifest, emptying it first
         where its `manifest.json` records another.
         """
         Store().prepare(self.directory, self)
@@ -677,9 +738,12 @@ class Subset(Request):
 
         The part is read through `h5netcdf` and decoded through
         `xarray.decode_cf`, taking only the variables the table holds.
-        Samples beyond reach, positions the product filled with nothing, and
-        lines carrying no instant are left out, and longitude is read from 0
-        to 360 degrees as -180 to 180.
+        Samples beyond reach, positions the product filled with nothing,
+        and lines carrying no instant are left out, and longitude is read
+        from 0 to 360 degrees as -180 to 180. Each quality mask is read back
+        as an integer, because decoding turns a mask whose fill value the
+        product declares into floating point, so a mask the product filled
+        stays empty.
 
         Args:
             path: A part `cut` wrote.
@@ -690,21 +754,7 @@ class Subset(Request):
             from the file's own global attributes.
         """
         names = [*SampleSchema.held(Held.COORDINATE), *SampleSchema.held(Held.VARIABLE)]
-
-        with File(path, "r") as part:
-            stored = Dataset(
-                {
-                    name: (
-                        part.variables[name].dimensions,
-                        part.variables[name][...],
-                        dict(part.variables[name].attrs)
-                    )
-                    for name in names
-                },
-                attrs = dict(part.attrs)
-            )
-
-        decoded = decode_cf(stored)
+        decoded = self.decoded(names, path)
         stacked = decoded.stack(create_index=False, sample=("num_lines", "num_pixels"))
         samples = DataFrame(
             {name: stacked[name].values for name in names},
@@ -715,10 +765,6 @@ class Subset(Request):
             for name in names
             if "flag_values" in decoded[name].attrs
         }
-        attributes = [
-            lit(decoded.attrs[name]).alias(name)
-            for name in SampleSchema.held(Held.ATTRIBUTE)
-        ]
 
         within = self.reach.near(
             samples["latitude"].to_numpy(),
@@ -726,11 +772,12 @@ class Subset(Request):
         )
 
         return samples.filter(Series(within), col("time").is_not_null()).with_columns(
-            *attributes,
+            *SampleSchema.attributed(decoded.attrs),
             *(
                 Quality.banded(flag).alias(band)
                 for band, flag in SampleSchema.bands().items()
             ),
+            *(col(flag).cast(Int64) for flag in SampleSchema.bands().values()),
             *(
                 col(name).replace_strict(
                     attrs["flag_values"],
@@ -739,9 +786,53 @@ class Subset(Request):
                 )
                 for name, attrs in flags.items()
             ),
-            longitude = (col("longitude") + 180) % 360 - 180,
+            longitude = Reach.centered(col("longitude")),
             time      = col("time").dt.replace_time_zone("UTC")
         ).select(SampleSchema.columns())
+
+    def track(self, path: Path) -> DataFrame:
+        """
+        Reads the nadir track out of one part the fetch kept, one row per
+        line, naming where the point beneath the satellite sat, which way it
+        flew, and when the line was measured.
+
+        A line carrying no instant is left out, longitude is read from 0 to
+        360 degrees as -180 to 180, and the instant the pass began is read
+        from the text the granule gives it as an instant in UTC.
+
+        Args:
+            path: A part `cut` wrote.
+
+        Returns:
+            The lines in the columns `TrackSchema` declares, beside the pass's
+            cycle and pass, each read from the file's own global attributes.
+        """
+        names   = TrackSchema.held(Held.VARIABLE)
+        decoded = self.decoded(names, path)
+
+        return DataFrame(
+            {name: decoded[name].values for name in names},
+            nan_to_null = True
+        ).filter(col("time").is_not_null()).with_columns(
+            *TrackSchema.attributed(decoded.attrs),
+            longitude_nadir = Reach.centered(col("longitude_nadir")),
+            time            = col("time").dt.replace_time_zone("UTC")
+        ).with_columns(
+            time_coverage_start = col("time_coverage_start").str.to_datetime(
+                time_zone = "UTC"
+            )
+        ).select(TrackSchema.columns())
+
+    def tracks(self, cores: Executor) -> TrackFrame:
+        """
+        Reads the nadir track of every part the directory holds into one
+        table, reading the parts on `cores` at once.
+
+        Returns:
+            One row per line of every pass, checked against `TrackSchema`,
+            and a table holding no line where the directory holds no part.
+        """
+        return self.gathered(cores, self.track, TrackSchema)
 
     def whole(self, granule: Granule, scratch: Path) -> Path:
         """
@@ -771,15 +862,13 @@ class Subset(Request):
             One row per sample within reach of a gauge across every pass,
             checked against `SampleSchema`.
         """
-        samples = SampleSchema.validate(
-            concat(cores.map(self.read, self.passes, chunksize=16))
-        )
+        samples = self.gathered(cores, self.read, SampleSchema)
         samples.write_parquet(self.table)
 
         return samples
 
 
-class Tally(BaseModel, frozen=True, use_attribute_docstrings=True):
+class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     What one fetch did, counted pass by pass, which `tidemark fetch swot`
     prints as its last line.

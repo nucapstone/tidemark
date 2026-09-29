@@ -15,10 +15,10 @@ from functools     import cached_property, partial
 from pathlib       import Path
 from pydantic      import BaseModel
 from re            import MULTILINE, sub
-from tomllib       import loads as from_toml
+from tomllib       import loads
 from typing        import ClassVar, Self
 
-from tidemark.docs.targets import Region, Table
+from tidemark.docs.outputs import Region, Table
 from tidemark.repo.schemas import Registry, Task
 from tidemark.repo.tree    import Tree
 
@@ -57,7 +57,7 @@ class Doctor(BaseModel, extra="forbid", frozen=True):
         Reads the checks the mise configuration at `path` declares.
         """
         return cls(
-            declared = from_toml(path.read_text(encoding="utf-8"))["doctor"]["checks"]
+            declared = loads(path.read_text(encoding="utf-8"))["doctor"]["checks"]
         )
 
 

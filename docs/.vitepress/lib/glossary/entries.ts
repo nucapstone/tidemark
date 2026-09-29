@@ -17,7 +17,7 @@ export const GLOSSARY: Record<string, Entry> = {
 
   'CO-OPS': {
     aliases    : ['Center for Operational Oceanographic Products and Services'],
-    definition : 'The NOAA office that runs the national network of reference tide gauges and '
+    definition : 'The NOAA office that runs the national network of tide stations and '
                + 'publishes their water levels. Its Maine stations have datums an agency has already '
                + 'established, which is why they serve here as anchors beside the USGS gauges.',
     href       : pageRoute('sources', 'stations'),
@@ -30,6 +30,14 @@ export const GLOSSARY: Record<string, Entry> = {
                + 'the same surface is measured twice a short time apart. The difference between '
                + 'the two is what a crossover correction reduces.',
     href       : pageRoute('related-work', 'satellite')
+  },
+
+  cycle: {
+    aliases    : ['cycles'],
+    definition : 'One full repeat of the satellite’s ground track, in which each of the 584 '
+               + 'passes SWOT numbers flies once and in the same order. SWOT numbers its cycles '
+               + 'from the first, and a pass keeps its number from one cycle to the next.',
+    href       : pageRoute('methods', 'schedule')
   },
 
   datum: {
@@ -153,7 +161,7 @@ export const GLOSSARY: Record<string, Entry> = {
 
   NERACOOS: {
     aliases    : ['Northeastern Regional Association of Coastal Ocean Observing Systems'],
-    definition : 'The regional observing association that publishes the Maine gauge records this '
+    definition : 'The regional observing association that publishes the Maine gauge series this '
                + 'project reads, serving them through an ERDDAP server.',
     href       : pageRoute('sources', 'stations'),
     source     : { said: 'Visit NERACOOS', url: 'https://neracoos.org/' }
@@ -161,7 +169,7 @@ export const GLOSSARY: Record<string, Entry> = {
 
   NWLON: {
     aliases    : ['National Water Level Observation Network'],
-    definition : 'NOAA’s national network of reference tide gauges, built to track sea level '
+    definition : 'NOAA’s national network of tide stations, built to track sea level '
                + 'to the millimeter and costly for that reason. Maine has five of them, and they '
                + 'anchor the comparison beside the USGS gauges, since an agency has already '
                + 'established their vertical reference.',
@@ -186,11 +194,15 @@ export const GLOSSARY: Record<string, Entry> = {
   },
 
   'repeat orbit': {
-    aliases    : ['repeat cycle', 'repeat period'],
-    definition : 'The time the satellite takes to fly its whole ground track and begin it again, '
-               + 'so a given stretch of coast is covered on the same schedule. It sets how fast '
-               + 'passes over one gauge can accumulate.',
-    href       : pageRoute('related-work', 'satellite')
+    definition : 'An orbit whose whole ground track the satellite flies again in every cycle, so '
+               + 'a given stretch of coast is covered on the same schedule.',
+    href       : pageRoute('methods', 'schedule')
+  },
+
+  'repeat period': {
+    definition : 'The time one cycle takes, about 21 days for SWOT, which sets how fast passes '
+               + 'over one gauge can accumulate.',
+    href       : pageRoute('methods', 'schedule')
   },
 
   residual: {
@@ -203,7 +215,7 @@ export const GLOSSARY: Record<string, Entry> = {
 
   'root mean square': {
     aliases    : ['RMS'],
-    definition : 'The typical size of the gap between two records, worked out by squaring every '
+    definition : 'The typical size of the gap between two series, worked out by squaring every '
                + 'difference, averaging those, and taking the square root. It is the figure a '
                + 'published study reports when it says how far a satellite height sat from a '
                + 'gauge reading.',
@@ -259,7 +271,7 @@ export const GLOSSARY: Record<string, Entry> = {
 
   VDatum: {
     definition : 'The NOAA model that converts a height between vertical datums at a place, which '
-               + 'is what supplies an offset where a gauge’s own record cannot.',
+               + 'is what supplies an offset where a gauge’s own series cannot.',
     source     : { said: 'Visit VDatum', url: 'https://vdatum.noaa.gov/' }
   },
 

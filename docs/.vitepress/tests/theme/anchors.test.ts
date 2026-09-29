@@ -39,9 +39,9 @@ describe('the anchors', () => {
     expect(surveyed.findAll('.tr-unknown')).toHaveLength(0)
   })
 
-  test('says in the key what the two miss by, and that nothing here claims an answer', () => {
+  test('says in the key what the two miss by, and that a survey is held aside as the judge', () => {
     expect(panels[0]!.get('.tm-key-says').text()).toContain('how far that pass’s own height is off')
-    expect(panels[1]!.get('.tm-key-says').text()).toContain('Nothing here claims one yet.')
+    expect(panels[1]!.get('.tm-key-says').text()).toContain('held aside as the judge')
   })
 
   test('sets each length the key names at an anchor as a page sets it', () => {

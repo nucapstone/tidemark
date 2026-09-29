@@ -37,8 +37,8 @@ class Script:
     of a nested script following every command of the line that runs
     it. `depths` holds how many subshells enclose each command, a nested
     script's commands sitting one level deeper than every command before
-    them, and `writes` holds each file a redirection or a file-writing
-    command targets as written on the command line.
+    them, and `writes` holds the destination of each redirection and each
+    file-writing command as written on the command line.
     """
 
     commands : tuple[tuple[str, ...], ...]
@@ -261,14 +261,15 @@ class Wrapper(Usage):
 
             "env": Wrapper(
                 flags = {
-                    "--block-signal", "--debug", "--default-signal", "--help",
-                    "--ignore-environment", "--ignore-signal", "--list-signal-handling",
-                    "--null", "--version"
+                    "--block-signal", "--debug", "--default-signal",
+                    "--help", "--ignore-environment", "--ignore-signal",
+                    "--list-signal-handling", "--null", "--version"
                 },
                 splits = {"--split-string", "-S"},
                 valued = {
                     "--argv0", "--chdir", "--env0-from", "--quoting-style",
-                    "--split-string", "--unset", "-C", "-P", "-S", "-a", "-u"
+                    "--split-string", "--unset", "-C", "-P",
+                    "-S", "-a", "-u"
                 }
             ),
 
@@ -290,32 +291,36 @@ class Wrapper(Usage):
 
             "sudo": Wrapper(
                 flags = {
-                    "--askpass", "--background", "--bell", "--edit", "--help", "--list",
-                    "--login", "--no-update", "--non-interactive", "--preserve-env",
-                    "--preserve-groups", "--remove-timestamp", "--reset-timestamp",
-                    "--set-home", "--shell", "--stdin", "--validate", "--version"
+                    "--askpass", "--background", "--bell",
+                    "--edit", "--help", "--list",
+                    "--login", "--no-update", "--non-interactive",
+                    "--preserve-env", "--preserve-groups", "--remove-timestamp",
+                    "--reset-timestamp", "--set-home", "--shell",
+                    "--stdin", "--validate", "--version"
                 },
                 valued = {
                     "--auth-type", "--chdir", "--chroot", "--close-from",
                     "--command-timeout", "--group", "--host", "--login-class",
-                    "--other-user", "--prompt", "--role", "--type", "--user", "-C",
-                    "-D", "-R", "-T", "-U", "-a", "-c", "-g", "-h", "-p", "-r", "-t",
-                    "-u"
+                    "--other-user", "--prompt", "--role", "--type",
+                    "--user", "-C", "-D", "-R",
+                    "-T", "-U", "-a", "-c",
+                    "-g", "-h", "-p",
+                    "-r", "-t", "-u"
                 }
             ),
 
             "time": Wrapper(
                 flags = {
-                    "--append", "--help", "--portability", "--quiet", "--verbose",
-                    "--version"
+                    "--append", "--help", "--portability",
+                    "--quiet", "--verbose", "--version"
                 },
                 valued = {"--format", "--output-file", "-f", "-o"}
             ),
 
             "timeout": Wrapper(
                 flags = {
-                    "--foreground", "--help", "--preserve-status", "--verbose",
-                    "--version"
+                    "--foreground", "--help", "--preserve-status",
+                    "--verbose", "--version"
                 },
                 leading = 1,
                 valued  = {"--kill-after", "--signal", "-k", "-s"}
@@ -323,23 +328,25 @@ class Wrapper(Usage):
 
             "xargs": Wrapper(
                 flags = {
-                    "--eof", "--exit", "--help", "--interactive", "--max-lines",
-                    "--no-run-if-empty", "--null", "--open-tty", "--replace",
-                    "--show-limits", "--verbose", "--version"
+                    "--eof", "--exit", "--help", "--interactive",
+                    "--max-lines", "--no-run-if-empty", "--null", "--open-tty",
+                    "--replace", "--show-limits", "--verbose", "--version"
                 },
                 optional = {"-e", "-i", "-l"},
                 valued   = {
                     "--arg-file", "--delimiter", "--max-args", "--max-chars",
-                    "--max-procs", "--process-slot-var", "-E", "-I", "-J", "-L", "-P",
-                    "-R", "-S", "-a", "-d", "-n", "-s"
+                    "--max-procs", "--process-slot-var", "-E", "-I",
+                    "-J", "-L", "-P",
+                    "-R", "-S", "-a",
+                    "-d", "-n", "-s"
                 }
             )
         }
 
     def runs(self, args: Sequence[str]) -> tuple[str, ...]:
         """
-        Steps over the wrapper's options in `args` and the value each takes,
-        then over the variables it sets and the operands it reads before the
+        Reads past the wrapper's options in `args` and the value each takes,
+        then past the variables it sets and the operands it reads before the
         command. The string an option in `splits` names is read as the words
         it splits into, standing where the option stood, unless its quote
         never closes.

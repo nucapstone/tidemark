@@ -49,7 +49,7 @@ Everything before the `### Requirements` header is the lead, and it stays compac
 |---|---|
 | Another local file, whether a reference to another unfiled spec by filename or a narration of local-file housekeeping (*"this absorbs spec X", "supersedes Z"*) | *A spec becomes the issue body verbatim, and supersession is tracked by deleting the absorbed file* |
 | A task that updates an internal convention document, such as *"update the plotting reference with a map convention"* | *The update still happens at build time in the change that needs it, whereas the spec carries only what the research work must deliver* |
-| The buildout, such as a sentence about the cadence a `/build` run keeps | *A spec describes what changes and what must hold afterward, never how the build runs* |
+| The buildout, such as a sentence about the cadence a `/build` session keeps | *A spec describes what changes and what must hold afterward, never how the build runs* |
 | The class as the reason | *The tracker is the research project's rather than the course's, so where a ticket exists because the class asks for it, the `🐟 classroom` label carries that fact and the lead describes the work in the project's own terms* |
 
 The sentence assigning such a task comes out of the spec entirely rather than being reworded to drop the path. A spec whose own focus is that convention names it freely.
@@ -80,7 +80,7 @@ A `### Requirements` header and its numbered scaffold earn their place only when
 | Lead | More words than the lead limit before `### Requirements`, or across the whole body where no such section appears, which is the lint's reading of the cap near 150 words under The Spec Lead, with a code span counting as one word and a fenced block, a link's address, and a footnote definition counting as none |
 | Requirements | A `### Requirements` section holding fewer than three numbered requirements |
 | Nested list | A lead-in that does not end in `:`, a child off the three-space indent, and siblings that disagree on a trailing period, per `.claude/docs/writing-style.md` → Lists |
-| Long requirement | A numbered requirement past the requirement limit, reported as a candidate for a nested list, which the reading pass in `/file` settles, so it fails neither the lint nor a filing |
+| Long requirement | A numbered requirement past the requirement limit, reported as a candidate for a nested list, which the reading round in `/file` settles, so it fails neither the lint nor a filing |
 | Site link | A link to `tidemark.fyi` written outside bold, per `.claude/docs/writing-style.md` → Site References |
 
 ## Naming What a Spec Proposes

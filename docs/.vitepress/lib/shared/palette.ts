@@ -19,6 +19,8 @@ export type EmblemPath = keyof typeof source.emblems
 
 export type PaletteName = keyof typeof source.colors
 
+type RampStepName = keyof typeof source.ramp_steps
+
 export type RoleName = keyof typeof source.roles.pairs
 
 /**
@@ -30,8 +32,6 @@ export type Scheme = keyof Pair
  * The side a mark's size measures.
  */
 export type Side = 'height' | 'width'
-
-type StepName = keyof typeof source.steps
 
 /**
  * A role laid over whatever sits beneath it, as the site names the custom
@@ -65,8 +65,8 @@ interface Kinded extends Pair {
 
 /**
  * What one role colors, as one sentence under the name of the role's custom
- * property, beside the color a shown or a text step is filed under, which a
- * named role leaves empty.
+ * property, beside the color a shown or a text ramp step is filed under, which
+ * a named role leaves empty.
  */
 interface Meaning {
   color : DeclaredName | null
@@ -93,12 +93,23 @@ export interface Pair {
 }
 
 /**
+ * The mix toward black or white that produces one ramp step, beside the color
+ * it produces.
+ */
+export interface RampStep {
+  chroma : number
+  hex    : string
+  share  : number
+  toward : 'black' | 'white'
+}
+
+/**
  * One ramp step beside the color it mixes from and its own name.
  */
 interface Rung {
   color : PaletteName
   name  : string
-  step  : Step
+  step  : RampStep
 }
 
 /**
@@ -111,17 +122,6 @@ interface Sizing {
   most  : number
   shown : number
   side  : Side
-}
-
-/**
- * The mix toward black or white that produces one ramp step, beside the color
- * it produces.
- */
-export interface Step {
-  chroma : number
-  hex    : string
-  share  : number
-  toward : 'black' | 'white'
 }
 
 /**
@@ -140,7 +140,8 @@ export const CONTRASTS   = source.contrasts
  */
 export const EMBLEMS     = source.emblems as Record<EmblemPath, Emblem>
 /**
- * The CSS that derives each ramp step from its color, under the step.
+ * The CSS that derives each ramp step from its color, under the ramp step's
+ * token.
  */
 export const EXPRESSIONS = source.expressions as Partial<Record<PaletteName, string>>
 /**
@@ -152,13 +153,13 @@ export const GROUPS      = source.groups as readonly Group[]
  */
 export const INKS        = source.inks as Record<PaletteName, PaletteName>
 /**
- * Each declared color beside its ramp's steps, from the darkest to the
- * lightest, under the color.
+ * Each declared color beside its ramp steps, from the darkest to the lightest,
+ * under the color.
  */
 export const LADDERS     = source.ladders as Record<DeclaredName, readonly PaletteName[]>
 /**
  * What each role colors, in the order the identity page lists the roles, the
- * named roles first and each color's shown and text steps after them.
+ * named roles first and each color's shown and text ramp steps after them.
  */
 export const MEANINGS    = source.meanings as readonly Meaning[]
 export const NAMES       = source.names as Record<PaletteName, string>
@@ -169,6 +170,7 @@ export const PALETTE     = source.colors as Record<PaletteName, string>
  * `Palette.properties` in `tidemark.identity.schemas` writes each one.
  */
 const PROPERTIES         = source.properties as Record<string, string>
+export const RAMP_STEPS  = source.ramp_steps as Record<RampStepName, Rung>
 /**
  * What each declared color is for, under the color.
  */
@@ -197,9 +199,8 @@ export const SERIES      = source.series as readonly DeclaredName[]
  */
 const SHADES             = source.shades as Record<Scheme, Record<RoleName, string>>
 export const SHOWN       = source.roles.shown as Record<keyof typeof source.roles.shown, Pair>
-export const STEPS       = source.steps as Record<StepName, Rung>
 /**
- * The role each color's text step takes, under the color's name.
+ * The role each color's text ramp step takes, under the color's name.
  */
 export const TEXT        = source.roles.worded as Record<keyof typeof source.roles.worded, RoleName>
 export const TRANSLUCENT = source.roles.translucent as Record<TranslucentName, Mix>
