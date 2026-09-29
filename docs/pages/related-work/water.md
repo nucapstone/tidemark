@@ -6,7 +6,7 @@ In the Severn Estuary, the tidal range grows by more than **1.5 m** between the 
 
 ## The Error Itself
 
-The satellite and the gauge never measure the same water at the same instant. An altimeter cannot measure right at the coast, whereas a gauge often sits in a harbor or a river mouth[^lichtman2025], so sloping water separates the two. At Mayport in Florida, the nearest valid pixel lay only 1.06 km from a gauge in the lower estuary of the St. Johns River, yet the two differed by a root mean square of 0.459 m[^fan2026].
+The satellite and the gauge never read the same water, since an altimeter cannot measure right at the coast whereas a gauge often sits in a harbor or a river mouth[^lichtman2025], so sloping water separates the two. At Mayport in Florida, the nearest valid pixel lay only 1.06 km from a gauge in the lower estuary of the St. Johns River, yet the two differed by a root mean square of 0.459 m[^fan2026].
 
 Waves affect the radar and the gauge in different ways. The troughs of waves bias the radar's measured range, which the **sea state bias** correction removes[^lichtman2025]. SWOT's sampling can also cross a train of waves, which left bands of difference from the LiDAR of up to ±2 m at single pixels, whereas the standard deviation fell from 37 cm at pixels to 9 cm over areas of 1 km²[^rong2026]. At a gauge itself, breaking waves can raise the water, as at the atoll of Minamitorishima, where a gauge behind a reef saw wave setup at the meter level and was later moved[^ray2023]. None of the studies measures how waves beneath a downward-looking ultrasonic or radar gauge change its reading.
 

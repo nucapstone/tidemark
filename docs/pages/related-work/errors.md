@@ -1,12 +1,12 @@
 # The Four Error Sources
 
-A satellite can set a tide gauge's elevation only as well as the two instruments can be compared. ***Tidemark*** sets the height the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite reports for a patch of water beside the distance a low-cost gauge measures down to it, checks each pass against [NOAA's stations](https://tidesandcurrents.noaa.gov/) and the USGS gauges in the estuaries, whose elevations are already known, and measures how far each low-cost gauge's answer falls from its own survey. An error can enter that comparison through the gauge's own measurement, the satellite's measurement, the height the sensor was installed at, or the water moving between the two readings. This page reports how published studies measured each one and worked around it. None of it is a *Tidemark* result.
+A satellite can set a tide gauge's elevation only as well as the two instruments can be compared. ***Tidemark*** sets the height the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite reports for a patch of water beside the distance a low-cost gauge measures down to it, checks each pass against [NOAA's stations](https://tidesandcurrents.noaa.gov/) and the USGS gauges in the estuaries, whose elevations are already known, and measures how far each low-cost gauge's answer falls from its own survey. An error can enter that comparison through the gauge's own measurement, the satellite's measurement, the height the sensor was installed at, or the water moving between the two readings, and this page reports how published studies measured each one and worked around it, none of it a *Tidemark* result.
 
 One drawing holds all four, numbered as the table below numbers them, and `mise draw` writes it from the module that draws it.
 
 ![A satellite images the sea in two swaths that stop short of a pier, where a sensor reads the distance down to the same water. The water’s height is drawn solid and the sensor’s height dashed from a datum, numbered 1 to 4 where each error in the table below enters.](../figures/error_sources.svg)
 
-The table sets the sources side by side, and each section below expands one row.
+Each row of the table links the page that takes its source in full.
 
 | **#** | **Error Source** | **How It Shows Up in the Data** | **How Studies Handle It** | **Studies** |
 |---|---|---|---|---|
@@ -19,9 +19,9 @@ The table sets the sources side by side, and each section below expands one row.
 
 The sources divide by whether more passes help, which is the division the Bass Strait error budget makes between errors that average with time and errors that do not[^watson2011]. Scatter in the gauge, noise in a single pass, and waves belong to the first kind, whereas an installed height that is off, a bias in the satellite, a datum conversion, and a mean slope between the gauge and its pixels all leave one constant offset[^lichtman2025]. That constant is what a comparison like *Tidemark*'s has to read as the sensor's elevation, so the work lies in ruling out the other constants. A gauge's own reading sits on both sides of that division, since its scatter averages away while the shift the conditions around its sensor produce repeats instead, which [The Gauge’s Reading](gauge.md) takes in full.
 
-A gauge whose elevation is already known shows what the comparison leaves over when the installation is not in doubt, which is the role [the station catalog](../sources/coverage.md#anchors-and-targets) gives the NOAA stations and the USGS gauges alike. An error that every gauge on a pass shares can also be solved for across a whole network at once, as one sky-wide fit did for every night's calibration and every star's brightness, with the caution that a fit built on differences cannot set the overall level without references of known value[^padmanabhan2008].
+The gauges whose elevations are already known, which [the station catalog](../sources/coverage.md#anchors-and-targets) holds as anchors, show what the comparison leaves over when the installation is not in doubt. An error that every gauge on a pass shares can also be solved for across a whole network at once, as one sky-wide fit did for every night's calibration and every star's brightness, with the caution that a fit built on differences cannot set the overall level without references of known value[^padmanabhan2008].
 
-None of the studies read here measures how temperature and humidity, or the waves beneath a gauge, change what a low-cost ultrasonic or radar gauge records, and none estimates whether SWOT's heights drift over the years. None of them sets a gauge's level from orbit rather than checking it for a change from a number a survey already fixed.
+None of the studies read here measures what temperature, humidity, or the waves beneath a gauge do to a low-cost ultrasonic or radar gauge's reading, estimates whether SWOT's heights drift over the years, or sets a gauge's level from orbit rather than checking it for a change from a number a survey already fixed.
 
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 

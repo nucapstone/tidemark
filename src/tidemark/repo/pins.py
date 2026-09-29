@@ -350,7 +350,7 @@ class ParityCheck(Check):
         plate width with the width `schemas.ts` gives a drawing's plate.
         """
         theme = Theme()
-        paint = self.tree.read("docs/.vitepress/lib/shared/paint.ts")
+        paint = self.tree.read("docs/.vitepress/lib/shared/drawing/paint.ts")
 
         return [
             *(
@@ -373,7 +373,9 @@ class ParityCheck(Check):
                 right = self.extract(
                     message = "schemas.ts declares no PLATE width",
                     pattern = r"(?s)PLATE: Plate = \{.*?\n  width\s*: (\d+)",
-                    text    = self.tree.read("docs/.vitepress/lib/shared/schemas.ts")
+                    text    = self.tree.read(
+                        "docs/.vitepress/lib/shared/drawing/schemas.ts"
+                    )
                 )
             )
         ]

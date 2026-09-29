@@ -1,6 +1,6 @@
 import { ALL_SOURCES } from '../config/sources.ts'
-import type { Entry }  from '../shared/content-schemas.ts'
-import { pageRoute }   from '../shared/routes.ts'
+import type { Entry }  from '../shared/site/content-schemas.ts'
+import { pageRoute }   from '../shared/site/routes.ts'
 
 /**
  * The words the site explains, keyed by the spelling the pages use most. Each

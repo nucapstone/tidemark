@@ -32,7 +32,7 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 
 ## Check the Machine
 
-`mise doctor project` runs one check for each thing a clone needs beyond the tools, and prints a success or a failure for each. The checks only look at the machine and never install or change anything, so on a fresh clone the `venv` check fails until `uv run` has built `.venv`, and the `earthdata` check fails until the login below is saved. When a check fails, `mise` prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
+`mise doctor project` runs one check for each thing a clone needs beyond the tools and prints whether each passed. The checks only read the machine, so on a fresh clone the `venv` check fails until `uv run` has built `.venv`, and the `earthdata` check fails until the login below is saved. A failing check prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
 
 <!-- tidemark-checks -->
 
@@ -61,9 +61,11 @@ Fetching SWOT passes needs a NASA Earthdata login, which [`earthaccess`](https:/
 2. The `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair
 3. The `urs.earthdata.nasa.gov` entry in `~/.netrc`
 
-Everyone working on the project registers their own account rather than sharing one, because Earthdata allows two valid tokens at a time and answers a request for one by returning an existing token rather than issuing another, so a single account across a team would hand the same two tokens back and forth. No workflow holds a login either, which is why no CI row runs the checks that need one.
+A token in `EARTHDATA_TOKEN` lasts **60 days** from when [Earthdata Login](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) issues it, whereas a username and password never expire this way, since every login asks Earthdata for a token again.
 
-Any of the three reaches the data. A login from the `urs.earthdata.nasa.gov` entry and a bearer token on its own both read a SWOT granule from `archive.swot.podaac.earthdata.nasa.gov`, each through one redirect, and the `Authorization` header does not survive that redirect in either case, because the request that authorizes is the first one and the address it redirects to needs no header. Accepting a EULA and authorizing an application are separate consents Earthdata keeps, and neither stands between this login and this product.
+Everyone working on the project registers their own account, because Earthdata allows two valid tokens at a time and answers a request for another by returning one it already issued, so a team sharing one account would hand the same two tokens back and forth. No workflow holds a login, so no CI row runs a check that needs one.
+
+Any of the three reaches the data, where a login from the `urs.earthdata.nasa.gov` entry and a bearer token alone each read a SWOT granule from `archive.swot.podaac.earthdata.nasa.gov` through one redirect. The `Authorization` header does not survive that redirect and does not need to, since only the first request authorizes. Neither accepting a EULA nor authorizing an application, the other consents Earthdata keeps, stands between this login and the SWOT product.
 
 After creating the account, log in once:
 
@@ -71,15 +73,15 @@ After creating the account, log in once:
 mise run data:login
 ```
 
-The task prompts for a username and password when none of the three is set. The prompt:
+When none of the three is set, the task prompts for a username and password. The prompt:
 
-- Opens on a line naming where a free account is registered, so a first-time reader is not asked for a credential they have not created yet
-- Offers the username the `urs.earthdata.nasa.gov` entry already holds, so someone whose password alone has changed fills in one field rather than two
-- Refuses an entry holding nothing but whitespace, which Earthdata would turn down anyway
+- Opens on a line naming where a free account is registered
+- Offers the username the `urs.earthdata.nasa.gov` entry already holds, so a changed password is the one field left to fill
+- Refuses an entry holding nothing but whitespace
 
-What is typed is checked against Earthdata before anything reaches disk, after which the task writes the `urs.earthdata.nasa.gov` entry itself and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt. It then prints the account it logged in as beside the day that login's token expires and how many days remain, closing on what a reader of that source can do once a week or less is left, which is this project's own threshold rather than one Earthdata sets.
+The task checks what was typed against Earthdata before anything reaches disk, then writes the `urs.earthdata.nasa.gov` entry and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt. It closes by printing the account it logged in as, the day that login's token expires, and how many days remain, adding what to do for the source the login came from once a week or less is left, a threshold this project sets rather than Earthdata.
 
-Every way the login can fail ends on a single line naming what went wrong, beside the task that saves a new login and the page a free account is registered on, rather than on a stack trace:
+Every way the login can fail ends on one line naming what went wrong, the task that saves a new login, and the page a free account is registered on:
 
 | **What Happened** | **What the Task Does** |
 |---|---|
@@ -89,10 +91,8 @@ Every way the login can fail ends on a single line naming what went wrong, besid
 | The typed password holds a space or a backslash | *Restores `~/.netrc`, since no entry can carry either one, and says to set `EARTHDATA_TOKEN` instead* |
 | `~/.netrc` holds a line the standard library cannot read | *Names the file and the line it broke on, before asking for anything* |
 | The token in `EARTHDATA_TOKEN` has expired, does not decode, or carries no readable expiry | *Names the reason, and offers a new token or unsetting the variable to fall back on `~/.netrc`* |
-| Nothing answers the prompt, which is what happens where no terminal can | *Names the two variables that carry a login without one* |
+| No terminal answers the prompt | *Names the two variables that carry a login without one* |
 | Earthdata cannot be reached at all | *Names the kind of failure and points at the status page* |
-
-A token in `EARTHDATA_TOKEN` lasts **60 days** from when [Earthdata Login](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) issues it. A username and password never expire this way, because every login asks Earthdata for a token again, and Earthdata allows two valid tokens at a time.
 
 ## The Data Directory
 
@@ -100,17 +100,13 @@ Each source's files, and the record of each run, sit in their own directory unde
 
 | **Source** | **Directory** | **How It Arrives** |
 |---|---|---|
-| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | `data/swot/` | *A fetch, with the login above* |
-| The [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | `data/gauges/` | *A fetch from the public [ERDDAP](https://data.neracoos.org/erddap/)* |
-| The station catalog | `src/tidemark/gauges/stations.parquet` | *Shipped in the package, as [Inside the Station Catalog](../sources/stations.md) explains* |
-| The pass schedule | `src/tidemark/swot/` | *Shipped in the package, as [The Pass Schedule](../methods/schedule.md) explains* |
-| The stakeholder | `data/provided/` | *Requested from the authors and placed by hand* |
+| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | `data/swot/` | *`mise run data:fetch:swot` from PO.DAAC's archive, every pass within reach of a gauge, asking for the login above once where none is saved, as [The Satellite Passes](../sources/swot.md) sets out* |
+| The [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | `data/gauges/` | *`mise run data:fetch:gauges` from the public [ERDDAP](https://data.neracoos.org/erddap/), every gauge's water level series, as [The Gauge Series](../sources/series.md) sets out* |
+| The station catalog | `src/tidemark/gauges/stations.parquet` | *Shipped in the package and rebuilt by `mise run data:catalog` from the services [The Service Records](../reference/records.md) lists, as [Inside the Station Catalog](../sources/stations.md) explains* |
+| The pass schedule | `src/tidemark/swot/` | *Shipped in the package and rebuilt by `mise run data:schedule` from the passes `data/swot/` holds, as [The Pass Schedule](../methods/schedule.md) explains* |
+| The stakeholder | `data/provided/` | *Requested from the authors and placed by hand, a gauge's series under `data/provided/gauges/`, named for the gauge, in the form [A Series the Stakeholder Provides](../sources/series.md#a-series-the-stakeholder-provides) sets out* |
 | The record of each run | `data/runs/` | *Written by every `tidemark run`, as [The Record of Each Run](../methods/graph.md#the-record-of-each-run) explains* |
 
 - Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas a changed request empties the directory before the fetch writes.
-- `mise run data:clean` removes everything under `data/` except `data/provided/` and `data/runs/`, after a confirmation prompt.
-- `mise run data:catalog -- --check` reads the services behind the station catalog and reports how far their live answer has drifted from the committed table without writing anything, and [The Service Records](../reference/records.md) lists what each of those services returns.
-- `mise run data:fetch:gauges` fetches every gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, as [The Gauge Series](../sources/series.md) sets out.
-- `mise run data:fetch:swot` fetches every SWOT pass within reach of a gauge from PO.DAAC's archive into `data/swot/`, and asks for the Earthdata login once where none is saved yet, as [The Satellite Passes](../sources/swot.md) sets out.
-- `mise run data:schedule` rebuilds the pass schedule the package ships from the passes `data/swot/` holds, and under `-- --check` reports each of its tables that a rebuild would read differently without writing anything, as [The Pass Schedule](../methods/schedule.md) sets out.
-- A provided file comes from the stakeholder rather than from a public service, so a peer reproducing the work requests it from the authors and places it in `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. A gauge's series goes in `data/provided/gauges/`, named for the gauge, in the form [A Series the Stakeholder Provides](../sources/series.md#a-series-the-stakeholder-provides) sets out.
+- `mise run data:catalog -- --check` and `mise run data:schedule -- --check` each report how far a rebuild would differ from what the package ships, without writing anything.
+- `mise run data:clean` removes everything under `data/` except `data/provided/` and `data/runs/`, after a confirmation prompt, and `mkdir -p data/provided` creates the stakeholder's directory in a fresh clone.

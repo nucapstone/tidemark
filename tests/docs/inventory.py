@@ -96,6 +96,24 @@ def test_the_identity_regions_sit_on_the_identity_page():
     } == {Identity().page}
 
 
+def test_the_outputs_carry_the_files_the_site_reads():
+    """
+    Asserts that the task writes the records' fields, the faces, the graph,
+    the palette, the station positions, the studies, and the subcommands to
+    the paths the site imports them from, so a mistyped path fails the suite
+    rather than the site build.
+    """
+    pages = {output.name: output.page for output in Outputs.shipped()}
+
+    assert pages["faces"] == Path("docs/.vitepress/lib/rendered/faces.json")
+    assert pages["fields"] == Path("docs/.vitepress/lib/rendered/records.json")
+    assert pages["graph"] == Path("docs/.vitepress/lib/rendered/graph.json")
+    assert pages["palette"] == Path("docs/.vitepress/lib/rendered/palette.json")
+    assert pages["positions"] == Path("docs/.vitepress/lib/rendered/stations.json")
+    assert pages["studies"] == Path("docs/.vitepress/lib/rendered/studies.json")
+    assert pages["subcommands"] == Path("docs/.vitepress/lib/rendered/commands.json")
+
+
 def test_the_palette_file_carries_every_color_the_record_declares():
     """
     Asserts the file the site imports holds the declared palette in full,
@@ -111,19 +129,3 @@ def test_the_palette_file_carries_every_color_the_record_declares():
         "share"  : 22,
         "toward" : "black"
     }
-
-
-def test_the_targets_carry_the_files_the_site_reads():
-    """
-    Asserts that the task writes the records' fields, the faces, the graph,
-    the palette, and the station positions to the paths the site imports
-    them from, so a mistyped path fails the suite rather than the site
-    build.
-    """
-    pages = {output.name: output.page for output in Outputs.shipped()}
-
-    assert pages["faces"] == Path("docs/.vitepress/lib/shared/faces.json")
-    assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
-    assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
-    assert pages["palette"] == Path("docs/.vitepress/lib/shared/palette.json")
-    assert pages["positions"] == Path("docs/.vitepress/lib/shared/stations.json")

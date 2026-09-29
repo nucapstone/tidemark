@@ -1,7 +1,7 @@
 import fs   from 'node:fs'
 import path from 'node:path'
 
-import { pagesDir } from '../../lib/shared/paths.ts'
+import { pagesDir } from '../../lib/shared/site/paths.ts'
 
 const DIRECTORY = pagesDir(import.meta.url)
 /**

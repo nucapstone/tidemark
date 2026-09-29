@@ -112,6 +112,14 @@ class Tree(BaseModel, extra="forbid", frozen=True):
             self._texts[path] = path.read_text(encoding="utf-8")
         return self._texts[path]
 
+    def shell(self, path: str | Path) -> bool:
+        """
+        Reads whether a shell runs the file at `path`, which its shebang
+        decides, since Python reads a Python task's body rather than a
+        shell, so a command its docstring mentions is not a command it runs.
+        """
+        return "bash" in self.read(path).partition("\n")[0]
+
     def triggers(self, path: Path) -> dict:
         """
         Reads the events the workflow at `path` runs on, which PyYAML files

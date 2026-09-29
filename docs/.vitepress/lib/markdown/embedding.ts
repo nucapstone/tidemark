@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { MarkdownRenderer } from 'vitepress'
 
 import { FIGURES }  from '../config/figures.ts'
-import { embedded } from '../shared/paint.ts'
+import { embedded } from '../shared/drawing/paint.ts'
 
 /**
  * Replaces each image a page embeds with the drawing that image names, labeled

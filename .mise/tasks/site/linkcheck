@@ -6,7 +6,7 @@
 
 dist="$PWD/.vitepress/dist"
 read -r homepage base < <(node --input-type=module --eval '
-  import { projectFacts } from "./.vitepress/lib/shared/manifest.ts"
+  import { projectFacts } from "./.vitepress/lib/shared/site/manifest.ts"
   const { base, homepage } = projectFacts(import.meta.url)
   console.log(homepage, base)
 ')

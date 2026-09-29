@@ -216,7 +216,7 @@ from tidemark.repo.pins   import LockCheck, ParityCheck
         ),
         param(
             ParityCheck,
-            "docs/.vitepress/lib/shared/paint.ts",
+            "docs/.vitepress/lib/shared/drawing/paint.ts",
             r"(trace\s+: outline\('trace', )2\.5",
             r"\g<1>3",
             "Chrome trace ↔ paint.ts trace",
@@ -224,7 +224,7 @@ from tidemark.repo.pins   import LockCheck, ParityCheck
         ),
         param(
             ParityCheck,
-            "docs/.vitepress/lib/shared/schemas.ts",
+            "docs/.vitepress/lib/shared/drawing/schemas.ts",
             r"(\n  width\s+: )960",
             r"\g<1>720",
             "plate width ↔ schemas.ts PLATE width",
