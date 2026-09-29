@@ -7,7 +7,7 @@ import * as graphs   from '../common/graphs.ts'
 import * as markup   from '../common/markup.ts'
 
 const marked = (drawn: string, mark: string): markup.Held[] =>
-  markup.elementsIn(drawn).filter(one => markup.classesOf(one.node).includes(mark))
+  markup.marked(markup.elementsIn(drawn), mark)
 
 const read = (held: readonly markup.Held[], named: string): (string | undefined)[] =>
   held.map(one => markup.attributeOf(one.node, named))
@@ -19,29 +19,29 @@ describe('the drawing itself', () => {
     expect(marked(drawn, 'tm-dag-reach')).toHaveLength(analysis.STEPS.length)
   })
 
-  it('lays a bar on the border each run leaves from and the one it lands on', () => {
+  it('lays a bar on the border each edge leaves from and the one it lands on', () => {
     expect(marked(plate.analysisGraph(analysis.laid(graphs.CHAIN)), 'tm-dag-sill'))
       .toHaveLength(analysis.edges(graphs.CHAIN).length * 2)
   })
 
-  it('draws no run for a read the graph holds no step for, rather than failing', () => {
-    expect(marked(plate.analysisGraph(analysis.laid(graphs.DANGLING)), 'tm-dag-run')).toHaveLength(1)
+  it('draws no edge for a read the graph holds no step for, rather than failing', () => {
+    expect(marked(plate.analysisGraph(analysis.laid(graphs.DANGLING)), 'tm-dag-edge')).toHaveLength(1)
   })
 })
 
-describe('the color a run is drawn in', () => {
-  it('holds the leaving color until the run is nearly down, so the turn falls at the arrival', () => {
+describe('the color an edge is drawn in', () => {
+  it('holds the leaving color until the edge is nearly down, so the turn falls at the arrival', () => {
     const stops = markup.elementsIn(plate.analysisGraph(analysis.laid(graphs.CHAIN)))
       .filter(one => one.node.tag === 'stop')
       .slice(0, 4)
     const color = read(stops, 'stop-color')
-    expect(read(stops, 'offset').map(Number)).toEqual([0, ...GRAPH.run.blend, 1])
+    expect(read(stops, 'offset').map(Number)).toEqual([0, ...GRAPH.route.blend, 1])
     expect(color[0]).toBe(color[1])
     expect(color[2]).toBe(color[3])
   })
 
-  it('never lets a run render as a filled shape, which a stroke-only path must not', () => {
-    expect(read(marked(plate.analysisGraph(), 'tm-dag-run'), 'fill').filter(Boolean)).toEqual([])
+  it('never lets an edge render as a filled shape, which a stroke-only path must not', () => {
+    expect(read(marked(plate.analysisGraph(), 'tm-dag-edge'), 'fill').filter(Boolean)).toEqual([])
   })
 
   it('carries the two groups the lighting writes into', () => {
@@ -111,7 +111,7 @@ describe('the tide a held step raises', () => {
   })
 
   it('draws no stub of waterline beside a row that fills the plate, where no margin is left to mark', () => {
-    const plan = analysis.laid()
+    const plan = analysis.laid(graphs.FANNED)
     const wide = plan.bands.find(band => band.length > 1)!
     expect(plate.tide(wide[0]!.name, plan).over).toContain('d=""')
   })

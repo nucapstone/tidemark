@@ -1,23 +1,23 @@
-import * as runs      from './analysis-runs.ts'
-import type { Graph } from './analysis-schemas.ts'
-import * as analysis  from './analysis.ts'
-import * as recorder  from './recorder.ts'
-import * as svg       from './svg.ts'
+import { type Route, routed } from './analysis-routes.ts'
+import type { Graph }         from './analysis-schemas.ts'
+import * as analysis          from './analysis.ts'
+import * as recorder          from './recorder.ts'
+import * as svg               from './svg.ts'
 
 export const OVER = 'tm-dag-over'
 export const WASH = 'tm-dag-wash'
 
-function drawRuns(drawn: readonly runs.Run[], mark: (name: string) => analysis.Mark, graph: Graph): string[] {
-  return drawn.flatMap((run, index) => {
-    const at = { 'data-from': run.from, 'data-to': run.to }
+function drawEdges(drawn: readonly Route[], mark: (name: string) => analysis.Mark, graph: Graph): string[] {
+  return drawn.flatMap((route, index) => {
+    const at = { 'data-from': route.from, 'data-to': route.to }
     return [
       svg.el('path', {
         ...at,
-        class  : 'tm-dag-run',
-        d      : svg.eased(run.points, graph.run.bend),
+        class  : 'tm-dag-edge',
+        d      : svg.eased(route.points, graph.route.bend),
         stroke : `url(#${gradientOf(index)})`
       }),
-      ...ends(run).map((end, side) => sill(at, end, mark(side === 0 ? run.from : run.to), graph))
+      ...ends(route).map((end, side) => sill(at, end, mark(side === 0 ? route.from : route.to), graph))
     ]
   })
 }
@@ -59,16 +59,16 @@ const drawSteps = (plan: analysis.Laid): string[] =>
     ])
   })
 
-const ends = (run: runs.Run): readonly [svg.Point, svg.Point] =>
-  [run.points[0]!, run.points.at(-1)!]
+const ends = (route: Route): readonly [svg.Point, svg.Point] =>
+  [route.points[0]!, route.points.at(-1)!]
 
 /**
- * A run's gradient, laid along the straight line between its two ends, so the
+ * An edge's gradient, laid along the straight line between its two ends, so the
  * color at the arrival is the color of the step it reaches.
  */
-function gradient(id: string, run: runs.Run, from: analysis.Mark, to: analysis.Mark, graph: Graph): string {
-  const [head, foot] = ends(run)
-  const [hold, turn] = graph.run.blend
+function gradient(id: string, route: Route, from: analysis.Mark, to: analysis.Mark, graph: Graph): string {
+  const [head, foot] = ends(route)
+  const [hold, turn] = graph.route.blend
   return svg.el('linearGradient', {
     gradientUnits : 'userSpaceOnUse',
     id            : id,
@@ -91,7 +91,7 @@ const haloed = (seat: analysis.Seat, { lit }: Graph): Record<string, number> => 
 
 function sill(at: Record<string, string>, end: svg.Point, mark: analysis.Mark, graph: Graph): string {
   const [x, y] = end
-  const half   = graph.run.sill / 2
+  const half   = graph.route.sill / 2
   return svg.el('path', {
     ...at,
     class  : 'tm-dag-sill',
@@ -101,7 +101,7 @@ function sill(at: Record<string, string>, end: svg.Point, mark: analysis.Mark, g
 }
 
 /**
- * Draws the analysis graph, as the steps the package declares and the runs
+ * Draws the analysis graph, as the steps the package declares and the edges
  * between them.
  *
  * The drawing scales to the column it sits in, so a box and the name inside it
@@ -111,14 +111,14 @@ function sill(at: Record<string, string>, end: svg.Point, mark: analysis.Mark, g
  *   plan: The laid-out graph, which defaults to the steps the package declares.
  */
 export function analysisGraph(plan: analysis.Laid = analysis.laid()): string {
-  const drawn = runs.routed(plan)
+  const drawn = routed(plan)
   const mark  = (name: string) => analysis.markOf(analysis.by(plan.steps, name)!)
 
   return recorder.plate(analysis.label(plan), [
-    svg.el('defs', {}, drawn.map((run, index) =>
-      gradient(gradientOf(index), run, mark(run.from), mark(run.to), plan.graph))),
+    svg.el('defs', {}, drawn.map((route, index) =>
+      gradient(gradientOf(index), route, mark(route.from), mark(route.to), plan.graph))),
     svg.el('g', { class: WASH }),
-    svg.el('g', {}, drawRuns(drawn, mark, plan.graph)),
+    svg.el('g', {}, drawEdges(drawn, mark, plan.graph)),
     svg.el('g', {}, drawSteps(plan)),
     svg.el('g', { class: OVER })
   ], { mark: 'tm-dag', spec: plan })

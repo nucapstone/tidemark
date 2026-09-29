@@ -32,8 +32,8 @@ export const INPUTS: readonly Input[] = [
   {
     adds   : 'd',
     links  : { GMRI: 'GMRI', NERACOOS: 'NERACOOS' },
-    says   : 'Water level records from Maine’s low-cost tide gauges.',
-    shows  : [marks.key('below')],
+    says   : 'Water level series from Maine’s low-cost tide gauges.',
+    shows  : [marks.key('d')],
     stamps : ['Public ERDDAP'],
     title  : 'The GMRI and NERACOOS gauges'
   },
@@ -51,7 +51,7 @@ export const INPUTS: readonly Input[] = [
            + 'the Saco.',
     shows  : [coast.keyMark('anchor')],
     stamps : ['NOAA · Public API', 'USGS · Public ERDDAP'],
-    title  : 'NOAA and USGS reference gauges'
+    title  : 'NOAA and USGS anchor gauges'
   },
   {
     says   : 'The surveyed elevation of each sensor that has one, and any series from before a gauge '

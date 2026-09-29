@@ -7,8 +7,8 @@ run         = '''test "$(git rev-parse --is-shallow-repository)" = false'''
 timeout     = "5s"
 
 [doctor.checks.coops]
-description = "The NOAA CO-OPS Data API answers, so a fetch can read the reference gauge records"
-hint        = "Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning the fetch."
+description = "The NOAA CO-OPS Data API answers, so a catalog rebuild can read each NOAA station's metadata"
+hint        = "Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning `mise run data:catalog`."
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://api.tidesandcurrents.noaa.gov/api/prod/"
 timeout     = "15s"
 
@@ -19,7 +19,7 @@ run         = "test -d .venv && uv run --no-sync tidemark login --check"
 timeout     = "30s"
 
 [doctor.checks.erddap]
-description = "The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauge records"
+description = "The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauges' series"
 hint        = "Check https://data.neracoos.org/erddap/status.html for an outage before rerunning the fetch."
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://data.neracoos.org/erddap/index.html"
 timeout     = "15s"
@@ -74,7 +74,7 @@ UV_LOCKED                    = "1"
 auto_install = false
 
 [tasks."drafts:lint"]
-description = "Lint a public-bound draft for local paths, banned marks, banned words, and supporting Key Changes bullets"
+description = "Lint a public-bound draft for local paths, banned marks, banned words, supporting Key Changes bullets, and a spec's structure"
 hide        = true
 run         = "uv run --exact --locked python -m drafts.lint"
 

@@ -9,11 +9,10 @@ it.
 """
 
 from dataclasses import dataclass
-from itertools   import pairwise
 from pathlib     import Path
 from typing      import Self
 
-from hooks.options import operands, program, short, spread
+from hooks.options import Usage, program, short
 
 
 @dataclass(frozen=True)
@@ -31,16 +30,47 @@ class Git:
     subcommand : str
 
     @property
+    def cleans(self) -> bool:
+        """
+        Reports whether `git clean` arguments remove files, meaning any call
+        that is not a dry run, reading its options as `git` does, so `-nd`
+        and `--dry` read as a dry run while the `nx` in `-enx` reads as the
+        pattern `-e` takes.
+        """
+        clean = Usage(
+            flags  = {"--dry-run", "--force", "--interactive", "--quiet"},
+            valued = {"--exclude", "-e"}
+        )
+        names = [option.name for option in clean.options(self.args)]
+
+        return not any(name == "--dry-run" or short(name, "n") for name in names)
+
+    @property
     def forced(self) -> bool:
         """
         Reports whether `git push` arguments force the push, push every ref,
-        or name `main` as a destination.
+        or name `main` as a destination, reading a unique prefix of a long
+        option as `git` does, so `--mi` reads as `--mirror`.
         """
-        flags = {arg.partition("=")[0] for arg in self.args if arg.startswith("-")}
-        refs  = operands(
-            args   = self.args,
-            valued = {"--exec", "--push-option", "--receive-pack", "--repo", "-o"}
-        )[1:]
+        push = Usage(
+            flags = {
+                "--all", "--atomic", "--branches", "--delete",
+                "--dry-run", "--follow-tags", "--force", "--force-if-includes",
+                "--force-with-lease", "--ipv4", "--ipv6", "--mirror",
+                "--no-verify", "--porcelain", "--progress", "--prune",
+                "--quiet", "--set-upstream", "--signed", "--tags",
+                "--thin", "--verbose", "--verify"
+            },
+            valued = {
+                "--exec", "--push-option", "--receive-pack",
+                "--recurse-submodules", "--repo", "-o"
+            }
+        )
+        flags = {
+            push.named(arg)[0] if arg.startswith("--") else arg
+            for arg in self.args if arg.startswith("-")
+        }
+        refs = push.operands(self.args)[1:]
 
         if flags & {"--all", "--branches", "--mirror"}:
             return True
@@ -61,7 +91,7 @@ class Git:
         without a `--` between them, every operand after a `--`, and a lone
         `.`, each form staging a tree over the working copy.
         """
-        rest = operands(self.args, {"--orphan", "-B", "-b"})
+        rest = Usage(valued={"--orphan", "-B", "-b"}).operands(self.args)
 
         if "--" in self.args[: len(self.args) - len(rest)]:
             return bool(rest)
@@ -72,10 +102,31 @@ class Git:
     def shallow(self) -> bool:
         """
         Reports whether `git fetch` or `git pull` arguments limit the
-        history depth, the forms that write `.bare/shallow`.
+        history depth, the forms that write `.bare/shallow`, reading a
+        unique prefix of a long option against the options `git fetch`
+        takes, which `git pull` passes on, so `--dept` reads as `--depth`.
         """
-        return any(
-            arg.startswith(("--deepen", "--depth", "--shallow-")) for arg in self.args
+        fetch = Usage(
+            flags = {
+                "--all", "--append", "--atomic", "--auto-gc",
+                "--auto-maintenance", "--dry-run", "--force", "--ipv4",
+                "--ipv6", "--keep", "--multiple", "--negotiate-only",
+                "--porcelain", "--prefetch", "--progress", "--prune",
+                "--prune-tags", "--quiet", "--recurse-submodules", "--refetch",
+                "--set-upstream", "--show-forced-updates", "--stdin", "--tags",
+                "--unshallow", "--update-head-ok", "--update-shallow",
+                "--verbose", "--write-commit-graph", "--write-fetch-head"
+            },
+            valued = {
+                "--deepen", "--depth", "--filter", "--jobs",
+                "--negotiation-tip", "--refmap", "--server-option", "--shallow-exclude",
+                "--shallow-since", "--upload-pack", "-j", "-o"
+            }
+        )
+        names = {fetch.named(arg)[0] for arg in self.args if arg.startswith("--")}
+
+        return bool(
+            names & {"--deepen", "--depth", "--shallow-exclude", "--shallow-since"}
         )
 
     @property
@@ -91,13 +142,16 @@ class Git:
 
         match self.args:
             case ("clear" | "pop", *_) : return True
-            case ("drop", *rest)       : return not operands(rest)
-            case ("branch", *rest)     : return len(operands(rest)) < 2
+            case ("drop", *rest)       : return not Usage().operands(rest)
+            case ("branch", *rest)     : return len(Usage().operands(rest)) < 2
             case ("save", *rest)       : return all(arg.startswith("-") for arg in rest)
             case (first, *_) if first != "push" and not first.startswith("-"):
                 return False
 
-        return not {"--message", "-m"} & set(spread(self.args, frozenset("m")))
+        message = Usage(valued={"--message", "-m"})
+        given   = {message.named(arg)[0] for arg in self.args if arg.startswith("-")}
+
+        return not given & message.valued
 
     def denial(self, live: bool) -> str | None:
         """
@@ -125,14 +179,14 @@ class Git:
         if program(args[0]) != "git":
             return None
 
-        valued = {
-            "--attr-source", "--config-env", "--git-dir", "--namespace",
-            "--work-tree", "-C", "-c"
-        }
-        words   = spread(args[1:], frozenset("Cc"))
-        rest    = operands(words, valued)
-        options = words[: len(words) - len(rest)]
-        folders = [value for flag, value in pairwise(options) if flag == "-C"]
+        usage = Usage(
+            valued = {
+                "--attr-source", "--config-env", "--git-dir", "--namespace",
+                "--work-tree", "-C", "-c"
+            }
+        )
+        read, rest = usage.partition(args[1:])
+        folders    = [option.value for option in read if option.name == "-C"]
 
         return cls(
             args       = tuple(rest[1:]),

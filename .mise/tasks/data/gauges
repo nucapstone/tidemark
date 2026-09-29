@@ -1,4 +1,0 @@
-#!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Fetch what each gauge's water level record lacks from the NERACOOS ERDDAP into `data/gauges/`, or only the gauges named after `--`"
-
-uv run --exact --locked tidemark fetch gauges "$@"

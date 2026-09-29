@@ -1,7 +1,7 @@
 """
-Fetches each source's records into its directory under `data/`, one noun
-per source. The `data:gauges` task runs `tidemark fetch gauges`, and the
-`data:swot` task runs `tidemark fetch swot`.
+Fetches each source's files into its directory under `data/`, one noun per
+source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, and the
+`data:fetch:swot` task runs `tidemark fetch swot`.
 """
 
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -11,14 +11,13 @@ from requests           import RequestException
 from rich.progress      import BarColumn, DownloadColumn, Progress, TextColumn, TimeRemainingColumn, TransferSpeedColumn
 from typing             import Annotated
 
-from tidemark.cli.login       import Strategy, cli
-from tidemark.gauges.catalog  import Catalog
-from tidemark.pipeline.config import PipelineConfig
-from tidemark.swot.schemas    import Granule, Listing, Subset, Tally
+from tidemark.cli.login      import Strategy, cli
+from tidemark.gauges.catalog import Catalog
+from tidemark.swot.schemas   import Granule, Listing, Subset, Tally
 
 
 def gauges(
-    *stations : Annotated[
+    *gauges : Annotated[
         str,
         Parameter(
             help = (
@@ -27,11 +26,11 @@ def gauges(
             )
         )
     ],
-    refresh   : Annotated[
+    refresh : Annotated[
         bool,
         Parameter(
             help = (
-                "Fetch each gauge's whole record again, replacing every range it "
+                "Fetch each gauge's whole series again, replacing every range it "
                 "holds."
             )
         )
@@ -41,12 +40,12 @@ def gauges(
     Fetches each gauge's water level series from the NERACOOS ERDDAP into
     `data/gauges/`, from its first reading to now, two gauges at a time.
 
-    For a gauge already holding part of its record, it fetches only the
+    For a gauge already holding part of its series, it fetches only the
     readings from the newest one it holds on, and joins the files those
     fetches leave into one once they span 30 days or number 30.
 
     Prints one line for each gauge as its series lands, naming how many
-    readings it fetched and the days its record now spans, and one line
+    readings it fetched and the days its series now spans, and one line
     for each gauge the server refused or answered with a file that is not
     Parquet, then exits 1 once every other gauge is fetched. Prints one line
     for each name the station catalog lists no ERDDAP series under, beside a
@@ -54,7 +53,7 @@ def gauges(
     """
     catalog = Catalog.shipped()
 
-    if unpublished := catalog.unpublished(*stations):
+    if unpublished := catalog.unpublished(*gauges):
         print("\n".join(unpublished))
         return 1
 
@@ -64,7 +63,7 @@ def gauges(
     with ThreadPoolExecutor(2) as workers:
         fetches = {
             series.station: workers.submit(series.fetch, refresh=refresh)
-            for series in catalog.series(*stations)
+            for series in catalog.series(*gauges)
         }
 
         for station, fetched in fetches.items():
@@ -94,14 +93,15 @@ def swot(*, threads: int = 24) -> int | str:
     samples it wrote and where, and exits 1 when:
 
     - Earthdata lists no pass over the box around every gauge's reach
-    - A pass has to be downloaded, no login is saved, and no terminal is attached to type one at
+    - A pass has to be downloaded, no login is saved, and no terminal is
+      attached to type one at
     - Earthdata rejects the saved or the typed login
     - A pass fails to download, after the table is written from the rest
 
     Args:
         threads: How many passes download at once.
     """
-    subset  = Subset.over(Catalog.shipped(), PipelineConfig())
+    subset  = Subset.over()
     listing = Listing.searched(subset)
 
     if not listing:

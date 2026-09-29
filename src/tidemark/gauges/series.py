@@ -1,9 +1,9 @@
 """
 Loads each gauge's water level series into one frame, reading every range
-of the gauge's record the NERACOOS ERDDAP answered with beside any file
-the stakeholder provides for the same gauge. `tidemark fetch gauges`, which
-the `data:gauges` task runs, fetches what each gauge's record lacks, and
-`load_series` reads it.
+the NERACOOS ERDDAP answered with beside any file the stakeholder provides
+for the same gauge. `tidemark fetch gauges`, which the `data:fetch:gauges`
+task runs, fetches what each gauge's series lacks, and `load_series` reads
+it.
 """
 
 from collections.abc import Sequence
@@ -12,17 +12,16 @@ from functools       import cached_property
 from itertools       import takewhile
 from operator        import attrgetter
 from pathlib         import Path
-from polars          import DataFrame, Datetime, Expr, LazyFrame, any_horizontal, col, concat, lit, read_parquet
-from polars          import scan_parquet
+from polars          import DataFrame, Expr, LazyFrame, any_horizontal, col, concat, lit, read_parquet, scan_parquet
 from pyarrow.parquet import read_metadata
 from pydantic        import AwareDatetime, BaseModel, model_validator
 from requests        import HTTPError
 from typing          import ClassVar, Self
 
-from tidemark.gauges.frames   import KEY, SeriesFrame, SeriesSchema
+from tidemark.gauges.frames   import Instant, KEY, SeriesFrame, SeriesSchema
 from tidemark.gauges.schemas  import ErddapRecord, ErddapVariables
 from tidemark.pipeline.config import Days, Identifier, Names
-from tidemark.storage.cache   import Request, Source, Store
+from tidemark.storage.store   import Request, Source, Store
 
 
 class ErddapRequest(Request):
@@ -98,7 +97,7 @@ class Extent(BaseModel, extra="forbid", frozen=True):
     How many readings one or more saved files hold and the instants of
     the first and the newest, read from the footer each Parquet file ends
     on, which records the count of rows and, for each group of rows, the
-    smallest and the largest value of every column, so no reading is read.
+    smallest and the largest value of every column.
     """
 
     first : AwareDatetime | None
@@ -155,7 +154,7 @@ class Extent(BaseModel, extra="forbid", frozen=True):
 
 class Range(BaseModel, extra="forbid", frozen=True):
     """
-    The instants one query of a gauge's record covers, or one join of
+    The instants one query of a gauge's series covers, or one join of
     several, from its first instant up to the instant after its last, which
     name the file its readings are saved in.
     """
@@ -239,7 +238,7 @@ class Range(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def whole(cls, end: datetime) -> Self:
         """
-        Covers a gauge's whole record up to `end`, from 1970-01-01, the
+        Covers a gauge's whole series up to `end`, from 1970-01-01, the
         instant ERDDAP counts every time from, which falls before the first
         reading of any gauge.
 
@@ -251,9 +250,9 @@ class Range(BaseModel, extra="forbid", frozen=True):
 
 class Series(BaseModel, extra="forbid", frozen=True):
     """
-    One gauge's water level series, meaning the ranges of its record the
-    NERACOOS ERDDAP answered with, the file the stakeholder may provide for
-    it, and the frame the two make together over a span.
+    One gauge's water level series, meaning the ranges the NERACOOS ERDDAP
+    answered with, the file the stakeholder may provide for it, and the
+    frame the two make together over a span.
 
     Each gauge keeps one directory under `data/gauges/`, holding one file
     for each range beside the `manifest.json` naming the columns every range
@@ -322,7 +321,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
     @property
     def ranges(self) -> list[Range]:
         """
-        Reads which ranges of its record the gauge holds from the names
+        Reads which ranges of its series the gauge holds from the names
         of the files in its directory, leaving out every file whose name a
         fetch does not write, including one an interrupted fetch left under
         a temporary name.
@@ -365,7 +364,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
             return SeriesSchema.empty()
 
         return read_parquet(self.provided).with_columns(
-            col("time").cast(Datetime("us", "UTC"))
+            col("time").cast(Instant)
         )
 
     def answered(self, asked: Range, request: ErddapRequest) -> str:
@@ -437,10 +436,10 @@ class Series(BaseModel, extra="forbid", frozen=True):
         records. A join and a refused query each ask the information
         table which columns the dataset publishes, and where it names
         other columns than `manifest.json` records, the fetch empties the
-        directory and asks for the whole record with those in their place.
+        directory and asks for the whole series with those in their place.
 
         Args:
-            refresh: Whether to fetch the whole record again, replacing
+            refresh: Whether to fetch the whole series again, replacing
                      every range the gauge holds.
 
         Returns:
@@ -504,7 +503,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
 
         Raises:
             FileNotFoundError : When no fetch has saved any range of the
-                                gauge's record, naming the command that
+                                gauge's series, naming the command that
                                 fetches it.
             ValueError        : When the span ends before the day it starts.
         """
@@ -518,7 +517,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
 
         start, end = span.ordered().instants
         supplied   = self.supplied
-        # An hour spans four fifteen-minute steps, the coarsest step a gauge reads at.
+        # An hour spans four fifteen-minute intervals, the coarsest a gauge reads at.
         stretches = (
             supplied.sort("time")
                     .group_by(
@@ -532,7 +531,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
                     .agg(first=col("time").min(), last=col("time").max())
         )
         replaced = any_horizontal(
-            lit(False),
+            False,
             *(
                 col("time").is_between(first, last)
                 for first, last in stretches.select("first", "last").iter_rows()
@@ -611,7 +610,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
                 *(
                     scan_parquet(self.directory / covered.name).remove(
                         any_horizontal(
-                            lit(False),
+                            False,
                             *(
                                 later.within
                                 for later in ranges[order + 1:]

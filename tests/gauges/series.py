@@ -10,11 +10,11 @@ make together.
 from collections.abc import Callable, Sequence
 from common.services import Answered, erddap_info, erddap_nothing, erddap_readings, erddap_refusal, erddap_series
 from datetime        import UTC, date, datetime, timedelta, tzinfo
-from json            import loads as from_json
 from pathlib         import Path
 from polars          import DataFrame, Expr, col, read_parquet
 from pyarrow         import ArrowInvalid
 from pydantic        import ValidationError
+from pydantic_core   import from_json
 from pytest          import MonkeyPatch, fixture, mark, raises
 from requests        import HTTPError
 
@@ -22,7 +22,7 @@ from tidemark.gauges.frames   import KEY, SeriesSchema
 from tidemark.gauges.schemas  import ErddapRecord
 from tidemark.gauges.series   import ErddapRequest, Extent, Range, Series, load_series
 from tidemark.pipeline.config import Span
-from tidemark.storage.cache   import Store
+from tidemark.storage.store   import Store
 
 
 @fixture
@@ -200,7 +200,7 @@ def test_a_fetch_names_how_many_readings_it_fetched_and_the_days_the_gauge_holds
     Asserts that the line a fetch returns counts the readings it fetched in
     the singular or the plural, beside the days of the first and the newest
     reading the gauge holds, and that a fetch landing in the same second as
-    the whole record keeps both, the later one read in place of the earlier.
+    the whole series keeps both, the later one read in place of the earlier.
     """
     answering(
         ErddapRecord,
@@ -223,7 +223,7 @@ def test_a_fetch_names_how_many_readings_it_fetched_and_the_days_the_gauge_holds
     ]
 
 
-def test_a_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_record(
+def test_a_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_series(
     answering : Callable,
     bath      : Series,
     frozen    : datetime
@@ -279,14 +279,14 @@ def test_a_fetch_of_a_gauge_that_stopped_reporting_asks_for_its_readings_alone(
     ]
 
 
-def test_a_fetch_of_a_gauge_whose_ranges_hold_no_reading_asks_for_its_whole_record(
+def test_a_fetch_of_a_gauge_whose_ranges_hold_no_reading_asks_for_its_whole_series(
     answering : Callable,
     bath      : Series,
     frozen    : datetime
 ):
     """
     Asserts that a fetch of a gauge whose only range holds no reading, as
-    an empty answer leaves it, asks for the whole record again and replaces
+    an empty answer leaves it, asks for the whole series again and replaces
     that range with it.
     """
     saved(
@@ -307,7 +307,7 @@ def test_a_fetch_removes_each_range_one_fetched_after_it_covers(
     frozen    : datetime
 ):
     """
-    Asserts that a fetch removes a range the gauge's whole record covers and
+    Asserts that a fetch removes a range the gauge's whole series covers and
     was fetched after, such as a range an interrupted fetch left in place,
     even where the range the fetch asked for covers none of it.
     """
@@ -356,13 +356,13 @@ def test_a_fetch_that_stopped_after_its_manifest_counts_as_holding_nothing(
     """
     Asserts that a fetch of a gauge whose directory holds only its
     `manifest.json` and the temporary file an interrupted fetch left asks
-    for the whole record, since only a renamed file counts as a range the
+    for the whole series, since only a renamed file counts as a range the
     gauge holds.
     """
     saved(bath, readings=erddap_readings([0.2], [0]))
     interrupted = bath.directory / bath.ranges[0].name
     interrupted.rename(interrupted.with_name(f"{interrupted.name}.part"))
-    session = answering(ErddapRecord, erddap_info(), erddap_series([0.259], [0]))
+    session = answering(ErddapRecord, erddap_info(), erddap_series())
     bath.fetch()
 
     assert session.calls[1]["url"].endswith("&time>=0.0")
@@ -370,7 +370,7 @@ def test_a_fetch_that_stopped_after_its_manifest_counts_as_holding_nothing(
     assert bath.frame(june)["navd88_meters"].to_list() == [0.259]
 
 
-def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_record_again(
+def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_again(
     answering : Callable,
     bath      : Series,
     frozen    : datetime
@@ -378,7 +378,7 @@ def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_record_agai
     """
     Asserts that a fetch whose query for the columns `manifest.json` records
     is refused, by a dataset that stopped publishing its flag column, asks
-    which columns the dataset publishes now and then for the whole record
+    which columns the dataset publishes now and then for the whole series
     with those, recording them in `manifest.json`.
     """
     saved(
@@ -426,7 +426,7 @@ def test_a_fetch_whose_refusal_the_columns_do_not_explain_raises_and_keeps_its_r
     assert bath.ranges == [Range.whole(utc(2025, 6, 3))]
 
 
-def test_a_join_of_a_dataset_publishing_other_columns_fetches_the_whole_record(
+def test_a_join_of_a_dataset_publishing_other_columns_fetches_the_whole_series(
     answering : Callable,
     bath      : Series,
     frozen    : datetime
@@ -434,7 +434,7 @@ def test_a_join_of_a_dataset_publishing_other_columns_fetches_the_whole_record(
     """
     Asserts that a fetch due to join its ranges, of a dataset that now
     publishes a flag column `manifest.json` does not record, empties the
-    directory and asks for the whole record with the new column, rather than
+    directory and asks for the whole series with the new column, rather than
     keeping ranges that carry other columns than the newest.
     """
     saved(
@@ -701,13 +701,13 @@ def test_a_range_the_erddap_holds_nothing_for_is_saved_as_an_empty_series(
     assert bath.frame(june).columns == SeriesSchema.columns()
 
 
-def test_a_refresh_fetches_the_whole_record_and_removes_every_range_it_held(
+def test_a_refresh_fetches_the_whole_series_and_removes_every_range_it_held(
     answering : Callable,
     bath      : Series,
     frozen    : datetime
 ):
     """
-    Asserts that a refresh asks for the whole record whatever the gauge
+    Asserts that a refresh asks for the whole series whatever the gauge
     holds, and removes each range it held once the answer is saved.
     """
     saved(
@@ -715,7 +715,7 @@ def test_a_refresh_fetches_the_whole_record_and_removes_every_range_it_held(
         covered  = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)),
         readings = erddap_readings([0.2], [0])
     )
-    session = answering(ErddapRecord, erddap_info(), erddap_series([0.259], [0]))
+    session = answering(ErddapRecord, erddap_info(), erddap_series())
     bath.fetch(refresh=True)
 
     assert session.calls[1]["url"].endswith("&time>=0.0")
@@ -750,7 +750,7 @@ def test_a_series_drops_a_reading_the_erddap_repeats_and_keeps_one_that_differs(
     """
     Asserts that a reading the ERDDAP answers with twice, every column
     alike, reads once, whereas two readings of one range at one instant
-    that differ both stay, since choosing between them is a later stage's
+    that differ both stay, since choosing between them is a later step's
     decision.
     """
     saved(
@@ -947,10 +947,9 @@ def test_a_series_reads_the_later_fetch_wherever_two_ranges_hold_one_instant(
     june : Span
 ):
     """
-    Asserts that where a whole record a refresh fetched again and an older
+    Asserts that where a whole series a refresh fetched again and an older
     range it had yet to remove both hold readings at one instant, the whole
-    record's readings are kept, since it ends later and so was fetched
-    later.
+    series' readings are kept, since it ends later and so was fetched later.
     """
     saved(
         series   = bath,

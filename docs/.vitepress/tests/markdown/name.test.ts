@@ -8,7 +8,7 @@ import { renderer }            from '../common/renderer.ts'
 const md = await renderer(nameMark)
 
 const painted = (source: string): markup.Held[] =>
-  markup.elementsIn(md.render(source)).filter(one => markup.classesOf(one.node).includes(NAME_MARK))
+  markup.marked(markup.elementsIn(md.render(source)), NAME_MARK)
 
 describe('painting the project name', () => {
   it('wraps each mention a page makes in its own span', () => {

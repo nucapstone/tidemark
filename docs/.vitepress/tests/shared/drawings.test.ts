@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { measurementChain }                   from '../../lib/shared/drawings.ts'
-import { ANCHORED, SURVEYED }                 from '../../lib/shared/network-schemas.ts'
-import * as paint                             from '../../lib/shared/paint.ts'
-import * as schemas                           from '../../lib/shared/schemas.ts'
-import { attributeOf, classesOf, elementsIn } from '../common/markup.ts'
+import { measurementChain }   from '../../lib/shared/drawings.ts'
+import { LENGTH_ORDER }       from '../../lib/shared/letters.ts'
+import { ANCHORED, SURVEYED } from '../../lib/shared/network-schemas.ts'
+import * as paint             from '../../lib/shared/paint.ts'
+import * as schemas           from '../../lib/shared/schemas.ts'
+import * as markup            from '../common/markup.ts'
 
 const { CHAIN } = schemas
-const LETTERS   = ['h', 'd', 'z'] as const
 
 const carries = (chain: schemas.Chain, mark: paint.Mark): boolean =>
   measurementChain(chain).marks.join('').includes(`class="${paint.of(mark)}`)
@@ -17,10 +17,11 @@ const carries = (chain: schemas.Chain, mark: paint.Mark): boolean =>
  * measured length takes.
  */
 const lengthsOf = (chain: schemas.Chain): Partial<Record<paint.Length, boolean>> => {
-  const held = elementsIn(measurementChain(chain).marks.join(''))
-  return Object.fromEntries(LETTERS.flatMap(letter => {
-    const group = held.find(one => classesOf(one.node).includes(paint.tone(letter)))
-    const lines = group?.node.children.map(child => 'tag' in child ? attributeOf(child, 'class') : undefined)
+  const held = markup.elementsIn(measurementChain(chain).marks.join(''))
+  return Object.fromEntries(LENGTH_ORDER.flatMap(letter => {
+    const group = markup.partsOf(held, paint.tone(letter))[0]
+    const lines = group?.children
+      .map(child => 'tag' in child ? markup.attributeOf(child, 'class') : undefined)
     return lines ? [[letter, lines.includes(paint.of('known'))]] : []
   }))
 }
@@ -54,9 +55,9 @@ describe('the measurement chain', () => {
   })
 
   it('centers the survey’s band on the sensor’s height, on the sum’s own line', () => {
-    const band = elementsIn(measurementChain(SURVEYED).marks.join(''))
-      .find(one => classesOf(one.node).includes(paint.of('band')))!.node
-    const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(name => Number(attributeOf(band, name)))
+    const drawn                 = markup.elementsIn(measurementChain(SURVEYED).marks.join(''))
+    const band                  = markup.partsOf(drawn, paint.of('band'))[0]!
+    const [x, y, width, height] = markup.placed(band, 'x', 'y', 'width', 'height')
     expect(x! + width! / 2).toBe(SURVEYED.column + SURVEYED.apart)
     expect(y! + height! / 2).toBe(schemas.faceOf(SURVEYED.deck))
   })

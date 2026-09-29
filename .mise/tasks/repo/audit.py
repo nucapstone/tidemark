@@ -8,10 +8,11 @@ finding prints as an annotation, and the task exits nonzero where any is
 an error.
 """
 
-from tidemark.repo.labels import LabelCheck
-from tidemark.repo.pins   import LockCheck, ParityCheck
-from tidemark.repo.tasks  import RenderCheck, SyncCheck, TaskCheck
-from tidemark.repo.tree   import Tree
+from tidemark.repo.emblems import EmblemCheck
+from tidemark.repo.labels  import LabelCheck
+from tidemark.repo.pins    import LockCheck, ParityCheck
+from tidemark.repo.tasks   import RenderCheck, SyncCheck, TaskCheck
+from tidemark.repo.tree    import Tree
 from tidemark.repo.workflows import (
     GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck
 )
@@ -22,8 +23,9 @@ if __name__ == "__main__":
     findings = [
         finding
         for check in (
-            ParityCheck, LabelCheck, GateCheck, KitCheck, LockCheck, ManifestCheck,
-            ProvisionCheck, RenderCheck, RowCheck, SummaryCheck, SyncCheck, TaskCheck
+            ParityCheck, LabelCheck, EmblemCheck, GateCheck, KitCheck,
+            LockCheck, ManifestCheck, ProvisionCheck, RenderCheck,
+            RowCheck, SummaryCheck, SyncCheck, TaskCheck
         )
         for finding in check(tree=tree).scan()
     ]

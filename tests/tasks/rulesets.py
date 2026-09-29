@@ -24,7 +24,7 @@ def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
     )
     fp.register(["gh", "api", fp.any()], occurrences=2)
 
-    load_task(".mise/tasks/gha/rulesets.py").Rulesets(
+    load_task(".mise/tasks/gha/sync/rulesets.py").Rulesets(
         declared = {"main.json": {"name": "main"}, "tags.json": {"name": "tags"}},
         homepage = "https://tidemark.fyi/"
     ).apply()

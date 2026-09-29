@@ -3,7 +3,7 @@ import * as schemas          from './schemas.ts'
 import { STRIP, type Strip } from './strip-schemas.ts'
 import * as svg              from './svg.ts'
 
-export type Swatch = 'above' | 'band' | 'below' | 'bench' | 'gauge' | 'pass' | 'place' | 'solve'
+export type Swatch = paint.Length | 'band' | 'bench' | 'gauge' | 'pass' | 'place'
 
 export const CROWN    = 16
 const SENSOR          = 'h20 v8 h-4 l3 8 h-18 l3 -8 h-4 Z'
@@ -102,6 +102,17 @@ export function dimension({ from, known = true, line = known ? 'known' : 'unknow
 }
 
 /**
+ * A numbered disc standing at `at`, its digit set on the middle of a disc
+ * `disc` from its middle to its rim, over a halo `halo` from its middle that
+ * parts it from whatever it stands on.
+ */
+export const face = (number: number, at: svg.Point, disc: number, halo: number): string[] => [
+  svg.circle(at, halo, { class: paint.of('halo') }),
+  svg.circle(at, disc, { class: paint.of('disc') }),
+  svg.words(String(number), { dy: '0.36em', x: at[0], y: at[1] })
+]
+
+/**
  * The sensor on its pier and the cone it reads down through, which runs past
  * the surface and fades out there.
  *
@@ -147,14 +158,14 @@ export function gauge({ deck, reach, water, x, hook = '', post = true }: {
 /**
  * The swatch a key sets beside its words, drawn from the very mark it names, so
  * a reader matches it against the drawing rather than against a shape built
- * again in CSS.
+ * again in CSS. A length's swatch goes by the length's own letter.
  */
 export function key(mark: Swatch): string {
   const [, , across, down]                          = SWATCH
   const swatches: Record<Swatch, readonly string[]> = {
-    above : [called('h')],
-    below : [called('d')],
-    solve : dimension({ from: 31, known: false, to: 1, x: 15 }),
+    d : [called('d')],
+    h : [called('h')],
+    z : dimension({ from: 31, known: false, to: 1, x: 15 }),
 
     band: [
       svg.el('rect', { class: paint.of('band'), height: 8, width: 18, x: 6, y: 1 }),
@@ -211,11 +222,7 @@ export function pip(number: number, at: svg.Point, to: svg.Point, share = 1): st
       svg.circle(to, 1.25 * share, { class: paint.of(mark) })
     ]),
     svg.el('g', { transform: scaledAbout(at, share) }, [
-      svg.el('g', { class: 'tm-pip-face' }, [
-        svg.circle(at, 13, { class: paint.of('halo') }),
-        svg.circle(at, 10.5, { class: paint.of('disc') }),
-        svg.words(String(number), { dy: '0.36em', x: at[0], y: at[1] })
-      ])
+      svg.el('g', { class: 'tm-pip-face' }, face(number, at, 10.5, 13))
     ])
   ])
 }

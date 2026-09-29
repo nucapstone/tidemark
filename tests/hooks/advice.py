@@ -24,11 +24,16 @@ ABOVE = {
 }
 DENIALS = {
     "enter-worktree" : Payload.tool_call("EnterWorktree", {}),
+    "issue"          : Payload.bash("gh issue create --title x --body y", ROOT),
     "notebook"       : Payload.edit(ROOT / "draft.ipynb"),
     "pathspec"       : Payload.bash("git checkout main -- README.md", ROOT),
     "push"           : Payload.bash("git push --force", ROOT),
     "remove"         : Payload.bash("rm notes.txt", ROOT),
     "shallow"        : Payload.bash("git fetch --depth=1", ROOT),
+    "spec"           : Payload.bash(
+        "gh issue create --title x --body-file absent.md",
+        ROOT
+    ),
     "stash"          : Payload.bash("git stash pop", ROOT)
 }
 REPOSITORY = {
@@ -39,8 +44,8 @@ REPOSITORY = {
     "merge"        : Payload.bash("git merge origin/main", ROOT),
     "pr"           : Payload.bash("gh pr edit 55 --body-file body.md", ROOT),
     "published"    : Payload.edit(ROOT / "docs/pages/index.md"),
-    "python"       : Payload.edit(ROOT / "src/tidemark/storage/cache.py"),
-    "session"      : Payload.session("startup"),
+    "python"       : Payload.edit(ROOT / "src/tidemark/storage/store.py"),
+    "session"      : Payload.session(),
     "skill"        : Payload.skill("build"),
     "tasks"        : Payload.edit(ROOT / ".mise/tasks/py/test"),
     "typescript"   : Payload.edit(ROOT / "docs/.vitepress/config.ts"),
@@ -140,7 +145,7 @@ def test_the_disk_advisory_is_reachable(monkeypatch: MonkeyPatch, workspace: Pat
         lambda path: SimpleNamespace(free=0)
     )
 
-    assert "disk" in Payload.session("startup").verdict().advice
+    assert "disk" in Payload.session().verdict().advice
 
 
 def test_the_entry_advisory_is_reachable(workspace: Path):
@@ -149,7 +154,7 @@ def test_the_entry_advisory_is_reachable(workspace: Path):
     the advisory naming what puts one there, the one advisory no path rule
     and no tool call reaches.
     """
-    assert "entry" in Payload.session("startup").verdict().advice
+    assert "entry" in Payload.session().verdict().advice
 
 
 @mark.parametrize(("key", "payload"), sorted(DENIALS.items()))

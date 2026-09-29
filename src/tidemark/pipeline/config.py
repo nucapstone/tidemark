@@ -16,7 +16,7 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
 from typing import Annotated, NamedTuple, Self
 
-from tidemark.storage.cache import Store
+from tidemark.storage.store import Store
 
 type Days       = Annotated[Span, AfterValidator(Span.ordered)]
 type Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.]+$")]
@@ -133,22 +133,9 @@ class Span(NamedTuple("Span", [("start", date), ("end", date)])):
 
 class Reference(StrEnum):
     """
-    Names the height reference a SWOT height and a gauge reading are both
-    converted to before they are compared.
-
-    - `ELLIPSOID` converts the gauge reading to a height above the WGS 84
-      ellipsoid, which is the ellipsoid the SWOT product reports its own
-      heights against
-    - `NAVD88` converts the SWOT height to NAVD 88, first from the ITRF14
-      frame to NAD 83(2011), and then through the GEOID18 model
-
-    JPL's `SWOT Reference Frame, Geodetic Coordinates, Reference Surfaces,
-    and Tides` states that SWOT products through Version D adopt ITRF14 as
-    their reference frame and WGS 84 as their reference ellipsoid. NGS's
-    GEOID18 computation page gives NAD 83(2011) as the frame the model reads
-    its input coordinates in over the conterminous United States, which is
-    why the conversion passes through that frame rather than reaching NAVD
-    88 from ITRF14 directly.
+    Names a height reference, `ELLIPSOID` for the WGS 84 ellipsoid the SWOT
+    product reports its own heights above and `NAVD88` for NAVD 88, the
+    datum the gauge series use.
     """
 
     ELLIPSOID = auto()
@@ -222,35 +209,29 @@ class PipelineConfig(
     """
     The version of the collection that Earthdata publishes, which the granule
     search sends beside the collection's name. PO.DAAC ends each Version D
-    collection's short name with the same letter this setting carries, so
-    moving to a later version changes both this setting and the name above.
+    collection's short name with the same letter this setting carries.
     """
 
     min_coast_distance_m: Meters = 0
     """
-    The distance in meters from the nearest coast that a SWOT sample has to
-    exceed to be compared against a gauge. The default of zero admits every
-    sample.
+    A distance in meters from the nearest coast, zero by default.
     """
 
     quality_flag: Quality = Quality.GOOD
     """
-    The quality band a SWOT sample has to fall in to be compared against a
-    gauge, read from the integer of its height's quality flag. The default
-    admits the good samples alone, which the handbook names as the ones a
-    reader would normally use.
+    A quality band of a SWOT sample's height, `good` by default, which the
+    handbook names as the band a reader would normally use.
     """
 
     radius_m: Meters = 5000
     """
-    The distance in meters from a gauge within which a SWOT sample is compared
-    against that gauge. The default is 5,000 meters.
+    A search radius in meters around a gauge, 5,000 meters by default.
     """
 
     reach_m: Meters = 50_000
     """
     The distance in meters from a gauge within which a fetch keeps a SWOT
-    sample, which bounds every radius the comparison can test. The default
+    sample, which bounds `radius_m`. The default
     of 50,000 meters is the radius Vega-Gimenez and colleagues settled on
     after testing radii out to 100 km, since the smallest differences from
     the gauges fell between 40 and 60 km.
@@ -258,9 +239,7 @@ class PipelineConfig(
 
     reference: Reference = Reference.NAVD88
     """
-    The height reference both readings are converted to before they are
-    compared. The default is NAVD 88, the datum the gauge records already
-    use.
+    A height reference, NAVD 88 by default, the datum the gauge series use.
     """
 
     @classmethod
@@ -277,11 +256,11 @@ class PipelineConfig(
         `.env` file that pydantic-settings reads by default.
 
         The `pyproject.toml` this reads is the one in the clone the package
-        was installed from, which `Store.repository` resolves through the
-        same install record that locates `data/`, rather than one in the
-        current working directory, which is where pydantic-settings looks by
-        default. A path carrying no `pyproject.toml` leaves every setting on
-        its own default.
+        was installed from rather than one in the current working directory,
+        which is where pydantic-settings looks by default. The clone is the
+        one `Store.repository` resolves through the `direct_url.json` that
+        PEP 610 defines, the same file that locates `data/`. A path carrying
+        no `pyproject.toml` leaves every setting on its own default.
         """
         return (
             init_settings,
@@ -294,13 +273,10 @@ class PipelineConfig(
     @model_validator(mode="after")
     def the_coast_distance_sits_inside_the_radius(self) -> Self:
         """
-        Raises where the coast distance reaches the search radius, since a
-        sample is compared against a gauge only while it sits within that
-        radius of the gauge, and a gauge sits at the shoreline in a harbor
-        or a river mouth, so no sample can be further from the coast than
-        the radius. A distance at or above it therefore selects nothing,
-        which this reports against the pair of settings rather than leaving
-        as an empty comparison.
+        Raises where the coast distance reaches the search radius, since
+        a gauge sits at the shoreline in a harbor or a river mouth, so no
+        point within the radius of it lies further from the coast than the
+        radius.
         """
         if self.min_coast_distance_m >= self.radius_m:
             raise ValueError(
@@ -314,8 +290,7 @@ class PipelineConfig(
     def the_radius_sits_inside_the_reach(self) -> Self:
         """
         Raises where the search radius reaches past the distance the fetch
-        keeps a sample within, since no sample beyond that distance is kept,
-        so a wider radius would compare fewer samples than it names.
+        keeps a sample within, since the fetch keeps no sample beyond it.
         """
         if self.radius_m > self.reach_m:
             raise ValueError(

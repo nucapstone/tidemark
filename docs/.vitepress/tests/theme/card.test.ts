@@ -1,23 +1,23 @@
 // @vitest-environment happy-dom
-import { mount }                                    from '@vue/test-utils'
-import { describe, expect, vi }                     from 'vitest'
-import { type VNode, defineComponent, h, nextTick } from 'vue'
+import { mount }                from '@vue/test-utils'
+import { describe, expect, vi } from 'vitest'
+import { type VNode, defineComponent, h, mergeProps, nextTick } from 'vue'
 
-import { CARDS }                from '../../lib/shared/schemas.ts'
 import { type Seat, placement } from '../../lib/shared/seating.ts'
+import { PAUSES }               from '../../lib/shared/timing.ts'
 import { Card }                 from '../../theme/card.ts'
 import { after, browser, test } from '../common/mounting.ts'
 
 type Stands = Record<'mark' | 'panel', DOMRect>
 
-const SHUT = CARDS.glossary
+const SHUT = PAUSES.glossary
 const Host = defineComponent({
   setup: () => ({ card: new Card<string>(SHUT) }),
 
   render() {
     return h('div', [
       h('span', { class: 'mark' }, 'the words'),
-      this.card.shown(held => h('span', { class: 'panel', ...this.card.seated }, held))
+      this.card.shown(held => h('span', mergeProps({ class: 'panel' }, this.card.seated), held))
     ])
   }
 })
@@ -89,6 +89,16 @@ describe('a card a reader opens', () => {
     await nextTick()
     const panel = document.querySelector('.panel')!
     expect([panel.id, panel.getAttribute('role')]).toStrictEqual([card.id, 'tooltip'])
+  })
+})
+
+describe('the surface a card lies on', () => {
+  test('lays the panel on the card surface, seated in the window, beside its own class', async () => {
+    const { card, mark } = hosted()
+    card.open('the words', mark)
+    await nextTick()
+    expect([...document.querySelector('.panel')!.classList])
+      .toStrictEqual(['panel', 'tm-card', 'tm-card-seated'])
   })
 })
 

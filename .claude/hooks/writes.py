@@ -4,11 +4,11 @@ touching command, the files `sed` and `perl` rewrite in place, and the paths
 Python code opens for writing, for the parser in `hooks.shell`.
 """
 
-from ast       import Call, Constant, parse as parse_python, walk
+from ast       import Call, Constant, parse, walk
 from itertools import pairwise, takewhile
 from pathlib   import PurePosixPath
 
-from hooks.options import operands, program, short
+from hooks.options import Usage, program, short
 
 TIMES = frozenset({"-A", "-d", "-r", "-t"})
 
@@ -20,20 +20,20 @@ def destinations(names: list[str], values: dict[str, str]) -> list[str]:
     destination is `.` or `..` or ends in `/`, or several sources share it,
     and otherwise the destination itself.
     """
-    folder  = values.get("-t") or values.get("--target-directory")
-    sources = [name for name in names if name != folder] if folder else names[:-1]
-    target  = folder or (names[-1] if names else "")
-    if folder or target.rpartition("/")[2] in {"", ".", ".."} or len(sources) > 1:
+    folder      = values.get("-t") or values.get("--target-directory")
+    sources     = [name for name in names if name != folder] if folder else names[:-1]
+    destination = folder or (names[-1] if names else "")
+    if folder or destination.rpartition("/")[2] in {"", ".", ".."} or len(sources) > 1:
         return [
-            str(PurePosixPath(target, PurePosixPath(source).name))
+            str(PurePosixPath(destination, PurePosixPath(source).name))
             for source in sources
         ]
-    return [target]
+    return [destination]
 
 
 def edits(args: tuple[str, ...]) -> list[str]:
     """
-    Lists the files a file-writing command targets, meaning the operands of
+    Lists the files a file-writing command writes, meaning the operands of
     `tee` and `touch` past any option that takes a value, what `cp`, `mv`,
     `install`, and `ln` write, and the files `sed -i` and `perl -i` rewrite
     in place.
@@ -42,8 +42,8 @@ def edits(args: tuple[str, ...]) -> list[str]:
     named      = [arg for arg in rest if arg and not arg.startswith("-")]
     values     = dict(pairwise(rest))
     match name:
-        case "tee"   : return list(operands(rest))
-        case "touch" : return list(operands(rest, TIMES))
+        case "tee"   : return list(Usage().operands(rest))
+        case "touch" : return list(Usage(valued=TIMES).operands(rest))
         case "cp" | "install" | "ln" | "mv": return destinations(named, values)
         case "sed" if any(map(in_place, rest)):
             flags   = ("-e", "--expression", "-f", "--file")
@@ -51,7 +51,10 @@ def edits(args: tuple[str, ...]) -> list[str]:
             kept    = [arg for arg in named if arg not in scripts]
             return kept if scripts else kept[1:]
         case "perl" if any(map(in_place, rest)):
-            code = {value for flag, value in pairwise(rest) if short(flag, "e")}
+            code = {
+                value for flag, value in pairwise(rest)
+                if short(flag, "e") and flag.endswith("e")
+            }
             return [arg for arg in named if arg not in code]
     return []
 
@@ -97,7 +100,7 @@ def python_writes(code: str) -> list[str]:
     parse.
     """
     try:
-        nodes = list(walk(parse_python(code)))
+        nodes = list(walk(parse(code)))
     except SyntaxError:
         return []
     if not any(isinstance(node, Call) and opens_for_writing(node) for node in nodes):

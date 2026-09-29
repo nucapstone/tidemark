@@ -2,15 +2,15 @@
 import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
-import { CARDS }       from '../../lib/shared/schemas.ts'
 import * as gauges     from '../../lib/shared/stations.ts'
+import { PAUSES }      from '../../lib/shared/timing.ts'
 import { CoastMap }    from '../../theme/components/coast-map.ts'
 import { after, test } from '../common/mounting.ts'
 
 const ANCHOR  = gauges.STATIONS.find(station => station.anchor)!.station
 const MACHIAS = 'Hohonu_tide_Machias_radar'
 const SHOP    = gauges.STATIONS.find(station => station.name.startsWith('Apprenticeshop'))!
-const SHUT    = CARDS.station
+const SHUT    = PAUSES.station
 const TARGET  = gauges.STATIONS.find(station => !station.anchor)!.station
 
 const at   = (station: string): string => `[data-station="${station}"]`

@@ -7,7 +7,7 @@ import { ANCHORED, SURVEYED } from '../../lib/shared/network-schemas.ts'
 import { embedded }           from '../../lib/shared/paint.ts'
 import type { Chain }         from '../../lib/shared/schemas.ts'
 import { scoped }             from '../../lib/shared/svg.ts'
-import { type Row, keyRow }   from './strip-key.ts'
+import * as stripKey          from './strip-key.ts'
 
 /**
  * One panel of the pair, as the chain it draws, what a reader hears in place
@@ -16,7 +16,7 @@ import { type Row, keyRow }   from './strip-key.ts'
 interface Panel {
   chain : Chain
   label : string
-  row   : Row
+  row   : stripKey.Row
   scope : string
 }
 
@@ -35,9 +35,12 @@ const PANELS: readonly Panel[] = [
     row   : {
       drawn : coast.keyMark('anchor'),
       name  : 'Where a pass crosses an anchor',
-      says  : 'Its vertical reference is already established, so the sensor’s elevation z is known. '
-            + 'The pass’s h and the gauge’s d have to add up to it, and whatever the two miss by shows '
-            + 'how far that pass’s own height is off there.'
+      says  : [
+        'Its vertical reference is already established, so the sensor’s elevation ', stripKey.spelled('z'),
+        ' is known. The pass’s ', stripKey.spelled('h'), ' and the gauge’s ', stripKey.spelled('d'),
+        ' have to add up to it, and whatever the two miss by shows how far that pass’s own height is '
+      + 'off there.'
+      ]
     }
   },
   {
@@ -48,7 +51,7 @@ const PANELS: readonly Panel[] = [
       drawn : marks.key('band'),
       name  : 'Where a gauge meets its survey',
       says  : 'Where a target has a survey, it is held aside as the judge, and an answer from the passes '
-            + 'counts only inside the band that survey is designed to hold. Nothing here claims one yet.'
+            + 'counts only inside the band that survey is designed to hold. '
     }
   }
 ]
@@ -61,5 +64,5 @@ const PANELS: readonly Panel[] = [
 export const anchors = (): VNode => h('div', { class: 'tr tm-opening tm-anchors' }, PANELS.map(panel =>
   h('div', { class: 'tm-anchors-panel' }, [
     h('div', { innerHTML: scoped(embedded(measurementChain(panel.chain), panel.label), panel.scope) }),
-    keyRow(panel.row)
+    stripKey.keyRow(panel.row)
   ])))

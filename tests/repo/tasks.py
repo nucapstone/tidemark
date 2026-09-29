@@ -6,14 +6,14 @@ has drifted.
 """
 
 from common.audit      import Copy
-from json              import dumps as to_json
+from json              import dumps
 from pathlib           import Path
 from pytest            import Config, MonkeyPatch, mark, param
 from pytest_subprocess import FakeProcess
 
 from tidemark.citations.schemas import Bibliography
-from tidemark.docs.inventory    import Targets
-from tidemark.docs.targets      import Footnotes, Region
+from tidemark.docs.inventory    import Outputs
+from tidemark.docs.outputs      import Footnotes, Region
 from tidemark.repo.checks       import Check
 from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
 
@@ -36,6 +36,14 @@ from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
             "uv run --exact --script",
             "runs uv without --exact --locked as its first arguments",
             id = "syncs-script-unlocked"
+        ),
+        param(
+            SyncCheck,
+            ".mise/tasks/gha/summarize.py",
+            r"-S uv run --exact --locked --script",
+            "-S -u HOME uv run --script",
+            "runs uv without --exact --locked as its first arguments",
+            id = "syncs-script-behind-an-env-option"
         ),
         param(
             SyncCheck,
@@ -106,8 +114,8 @@ from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
         ),
         param(
             TaskCheck,
-            ".mise/tasks/py/check",
-            r'alias       = "check"',
+            ".mise/tasks/py/lint",
+            r'alias       = "lint"',
             'alias       = "test"',
             "is used by multiple tasks",
             id = "tasks-alias-shared"
@@ -142,7 +150,7 @@ def test_drift_fails_its_check(
         param(
             "<!-- tidemark-stations -->\n\nfresh\n\n<!-- /tidemark-stations -->\n",
             "",
-            id = "a-region-in-step"
+            id = "a-current-region"
         ),
         param(
             "a page that lost its markers\n",
@@ -158,15 +166,16 @@ def test_the_render_check_tells_a_broken_page_apart_from_a_stale_one(
 ):
     """
     Asserts that the render check reports a drifted region with the
-    annotation the render task prints for it, a region in step with nothing,
+    annotation the render task prints for it, a current region with nothing,
     and a page missing its markers with the error reading it raised, so a
     broken page is never reported as drift.
     """
     written = tmp_path / "stations.md"
     written.write_text(page, encoding="utf-8")
-    region = Region(name="stations", page=written, rendered=lambda: "fresh")
 
-    annotations = [finding.annotation for finding in RenderCheck(targets=[region]).scan()]
+    annotations = [finding.annotation for finding in RenderCheck(
+        outputs = [Region(name="stations", page=written, rendered=lambda: "fresh")]
+    ).scan()]
 
     assert len(annotations) == bool(reported)
     assert "".join(annotations).startswith(reported.format(page=written))
@@ -174,8 +183,8 @@ def test_the_render_check_tells_a_broken_page_apart_from_a_stale_one(
 
 def test_the_render_check_names_a_declaration_it_cannot_open(tmp_path: Path):
     """
-    Asserts that a target whose declaration cannot be opened is reported
-    with the error opening it raised, as an annotation on the target's page.
+    Asserts that an output whose declaration cannot be opened is reported
+    with the error opening it raised, as an annotation on the output's page.
     """
     page    = tmp_path / "stations.md"
     missing = tmp_path / "absent.toml"
@@ -185,7 +194,7 @@ def test_the_render_check_names_a_declaration_it_cannot_open(tmp_path: Path):
     )
     region = Region(name="stations", page=page, rendered=missing.read_text)
 
-    assert [finding.annotation for finding in RenderCheck(targets=[region]).scan()] == [
+    assert [finding.annotation for finding in RenderCheck(outputs=[region]).scan()] == [
         f"::error file={page}::[Errno 2] No such file or directory: '{missing}'"
     ]
 
@@ -200,24 +209,24 @@ def test_the_render_check_names_a_key_naming_no_entry_at_its_page(tmp_path: Path
     page.write_text("One[^zhu2099].\n", encoding="utf-8")
     notes = Footnotes(bibliography=Bibliography.shipped(), name="footnotes", page=page)
 
-    assert [finding.annotation for finding in RenderCheck(targets=[notes]).scan()] == [
+    assert [finding.annotation for finding in RenderCheck(outputs=[notes]).scan()] == [
         f"::error file={page}::line 1: zhu2099 names no entry in docs/references.bib"
     ]
 
 
-def test_the_render_check_reads_every_target_the_task_writes(
+def test_the_render_check_reads_every_output_the_task_writes(
     monkeypatch  : MonkeyPatch,
     pytestconfig : Config
 ):
     """
-    Asserts the check reads every target the render task writes unless a
-    case hands it others, so a target added to the listing is audited with
+    Asserts the check reads every output the render task writes unless a
+    case hands it others, so an output added to the listing is audited with
     no second edit.
     """
     monkeypatch.chdir(pytestconfig.rootpath)
 
-    assert [target.name for target in RenderCheck().targets] == [
-        target.name for target in Targets.shipped()
+    assert [output.name for output in RenderCheck().outputs] == [
+        output.name for output in Outputs.shipped()
     ]
 
 
@@ -299,7 +308,7 @@ def test_the_task_check_passes_on_a_warning_and_fails_on_an_error(fp: FakeProces
     """
     fp.register(
         ["mise", "tasks", "validate", "--json"],
-        stdout = to_json(
+        stdout = dumps(
             {
                 "issues": [
                     {

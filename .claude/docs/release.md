@@ -1,4 +1,4 @@
-# Release Cycle
+# The Weekly Release
 
 Every week's release follows one path from the version bump to a published GitHub Release, and the steps below record it. Nothing is distributed, so a release is the version bump at the start of the week, the draft with generated notes the `🌊 Draft` workflow creates on that bump's merge and refreshes on every merge after it, two or three sentences of context written above the generated list, and the tag that publishing lands. A release ships once a week ahead of the Thursday class and takes the next minor.
 
@@ -26,11 +26,11 @@ The bump merges first each week, because `gha:cut` fails every push to `main` fr
    mise x -- uv run tidemark --version
    ```
 
-3. Sweep `docs/unfiled/` while the worktree is open, filing the folder named for the release's milestone, moving any spec that slipped into the following folder, and discarding what no longer applies, per `.claude/docs/git-workflow.md` → Documentation Ceremony.
+3. Sweep `docs/unfiled/` while the worktree is open, filing the folder named for the release's milestone through `/file`, moving any spec that slipped into the following folder, and discarding what no longer applies, per `.claude/docs/git-workflow.md` → Documentation Ceremony.
 
 4. Land the bump as a conventional commit (*`chore(build): bump version to <version>`*), open the PR under the bump issue's title with the `⛵ tooling` label, squash-merge it ahead of every other pull request that week, and remove the worktree with `/cleanup <N>`.
 
-5. Let the merge fire `.github/workflows/draft.yml`, which runs on every push to `main`. Its `gha:cut` step reads the repository's releases for the version `pyproject.toml` carries and takes one of the paths below from what it finds. It creates the draft with `gh release create --draft --generate-notes --target main` when no release carries that version, rewrites the notes onto an existing draft so the list covers every pull request merged since the last published release, and fails the run when a published release already carries it, which holds from the moment a release is published until the next bump merges. The step summary names which path the run took. Open the draft from the Releases page, and recover a deleted draft either by letting the next merge land or through `workflow_dispatch` under Actions → 🌊 Draft → Run workflow.
+5. Let the merge fire `.github/workflows/draft.yml`, which runs on every push to `main`. Its `gha:cut` workflow step reads the repository's releases for the version `pyproject.toml` carries and takes one of the paths below from what it finds. It creates the draft with `gh release create --draft --generate-notes --target main` when no release carries that version, rewrites the notes onto an existing draft so the list covers every pull request merged since the last published release, and fails the workflow run when a published release already carries it, which holds from the moment a release is published until the next bump merges. The workflow step summary names which path the workflow run took. Open the draft from the Releases page, and recover a deleted draft either by letting the next merge land or through `workflow_dispatch` under Actions → 🌊 Draft → Run workflow.
 
 ## Shipping the Release
 
@@ -58,7 +58,7 @@ The bump merges first each week, because `gha:cut` fails every push to `main` fr
    )"
    ```
 
-   The due date is written as the ISO 8601 timestamp GitHub's API takes for `due_on`. The description opens on one line saying what the release is, then a `### 🌊 Tidings` header over a few bullets naming the major changes a reader would notice (*a page, a data source entering the pipeline, an analysis stage*), each a sentence in the voice of `.claude/docs/writing-style.md`. Related issues that land as one change share a bullet, and tooling cleanup, fixes, and small pages take none.
+   The due date is written as the ISO 8601 timestamp GitHub's API takes for `due_on`. The description opens on one line saying what the release is, then a `### 🌊 Tidings` header over a few bullets naming the major changes a reader would notice (*a page, a data source entering the pipeline, an analysis step*), each a sentence in the voice of `.claude/docs/writing-style.md`. Related issues that land as one change share a bullet, and tooling cleanup, fixes, and small pages take none.
 
    The description passes through a single-quoted heredoc because a bare `-F` treats backticks as command substitution and the macOS bash parser fails on an apostrophe inside a heredoc within a command substitution, so the sentences carry none.
 

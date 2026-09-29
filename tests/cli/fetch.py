@@ -21,7 +21,7 @@ from types import SimpleNamespace
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY
 from tidemark.gauges.series  import Series
-from tidemark.storage.cache  import Store
+from tidemark.storage.store  import Store
 from tidemark.swot.schemas   import Granule, Listing
 
 type Asked = tuple[str, bool]

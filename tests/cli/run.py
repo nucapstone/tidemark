@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from tidemark.pipeline.graph import Graph
 from tidemark.pipeline.runs  import Recorder, Revision, Run
-from tidemark.storage.cache  import Store
+from tidemark.storage.store  import Store
 
 
 def records(store: Store) -> list[RunMetadata]:
@@ -71,13 +71,15 @@ def test_each_run_keeps_a_record_of_its_own(clone: Store):
 
 def test_run_computes_every_step_by_default(clone: Store):
     """
-    Asserts that naming no step computes the whole graph, which is the
-    station catalog and the two kinds of gauge it separates.
+    Asserts that naming no step computes every step the graph declares, the
+    station catalog and the pass schedule among them.
     """
     result = invoke("run")
 
     assert result.code == 0
-    assert result.output.strip().startswith("Returned 4 of the graph's steps")
+    assert result.output.strip().startswith(
+        f"Returned {len(Graph.over().declared)} of the graph's steps"
+    )
 
 
 @mark.parametrize("named", [(), ("stations",)])

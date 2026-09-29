@@ -4,7 +4,7 @@ GitHub's Issue Dependencies feature (*the **Mark as blocked by** UI introduced i
 
 ## The Limits That Hold
 
-- The feature is exposed only through GraphQL, not through the `gh issue` commands or any REST endpoint
+- The feature is exposed through GraphQL, through the [REST endpoints](https://docs.github.com/en/rest/issues/issue-dependencies) under `/repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by`, and since `gh` 2.94.0 through the [`--blocked-by`](https://cli.github.com/manual/gh_issue_create) flag of `gh issue create` and the `--add-blocked-by` flag of `gh issue edit`, and the recipes below keep to GraphQL
 - The mutation is `addBlockedBy`, and `addIssueDependency` does not exist
 - Both `issueId` and `blockingIssueId` are GraphQL node IDs of the form `I_kwDO...` rather than issue numbers, so each edge needs a lookup query first
 - A timeline event a mutation leaves is permanent, since only GitHub Support can remove it, so the wrong mutation marks the issue for good

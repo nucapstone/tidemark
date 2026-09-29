@@ -2,11 +2,11 @@
 Checks each `Bash` tool command against the git and file rules the
 project keeps. It denies a shallow fetch or a pathspec checkout inside the
 workspace, a push to main or a forced push, a stash another session can
-reach, a notebook write, and any command that removes a file. Otherwise
-it returns the commit advisory, the merge advisory when a command merges
-`main` into the branch, the PR body advisory ahead of a draft lint, a `gh pr
-create`, or a `gh pr edit`, and the advisory the path rules attach to each
-file the command writes.
+reach, a notebook write, any command that removes a file, and an issue filed
+or edited around `/file`. Otherwise it returns the commit advisory, the
+merge advisory when a command merges `main` into the branch, the PR body
+advisory ahead of a draft lint, a `gh pr create`, or a `gh pr edit`, and the
+advisory the path rules attach to each file the command writes.
 """
 
 from collections.abc import Iterator
@@ -14,8 +14,9 @@ from itertools       import takewhile
 from pathlib         import Path
 from shlex           import join
 
+from hooks.gh       import Gh
 from hooks.git      import Git
-from hooks.options  import program, short
+from hooks.options  import program
 from hooks.paths    import Checkout
 from hooks.protocol import Request, Verdict
 from hooks.shell    import Script
@@ -30,7 +31,7 @@ def executed(args: tuple[str, ...]) -> Iterator[tuple[str, ...]]:
     for index, flag in enumerate(args):
         if flag in {"-exec", "-execdir", "-ok", "-okdir"}:
             words = takewhile(
-                lambda word: word not in {"+", ";", "\\;"},
+                lambda word: word not in {"+", ";"},
                 args[index + 1 :]
             )
             yield from Script.parsed(join(words)).commands
@@ -59,22 +60,19 @@ def merges(calls: list[tuple[Git, Path]]) -> bool:
 
 def removes(args: tuple[str, ...]) -> bool:
     """
-    Tells whether a command removes a file, meaning any of the following,
-    where a name written with a leading backslash, which skips a shell
-    alias, reads as the name itself:
+    Tells whether a command removes a file, meaning any of the following:
 
     - An `rm`, an `rmdir`, or an `unlink`
     - A `find` carrying `-delete`, or running a command that removes a
       file through `-exec`, `-execdir`, `-ok`, or `-okdir`
     - A `git clean` that is not a dry run
     """
-    name = program(args[0]).removeprefix("\\")
+    name = program(args[0])
 
     match name, Git.from_argv(args):
         case _, _ if name in {"rm", "rmdir", "unlink"}: return True
         case "find", _: return "-delete" in args or any(map(removes, executed(args)))
-        case _, Git(subcommand="clean", args=rest):
-            return not any(arg == "--dry-run" or short(arg, "n") for arg in rest)
+        case _, Git(subcommand="clean") as call: return call.cleans
 
     return False
 
@@ -96,6 +94,7 @@ def run(request: Request) -> Verdict:
     script   = Script.parsed(request.arguments.command)
     here     = request.cwd.resolve()
     calls    = []
+    issues   = []
     previous = here
     scopes   = []
 
@@ -107,12 +106,15 @@ def run(request: Request) -> Verdict:
 
         match args, Git.from_argv(args):
             case ("cd" | "pushd", *rest), _:
-                target         = rest[0] if rest else "~"
-                moved          = previous if target == "-" else resolve(here, target)
-                here, previous = moved, here
+                destination    = rest[0] if rest else "~"
+                here, previous = (
+                    previous if destination == "-" else resolve(here, destination),
+                    here
+                )
             case ("popd", *_), _: here, previous = previous, here
             case _, Git(directory=directory) as call:
                 calls.append((call, resolve(here, directory) if directory else here))
+            case _, None if issue := Gh.from_argv(args, here): issues.append(issue)
 
     commits = any(call.subcommand == "commit" for call, _ in calls)
     drafts  = any(
@@ -127,6 +129,7 @@ def run(request: Request) -> Verdict:
             for call, directory in calls
         ),
         Verdict(deny="remove") if any(map(removes, script.commands)) else Verdict(),
+        *(Verdict(deny=issue.denial()) for issue in issues),
         Verdict(advice=("commit",)) if commits else Verdict(),
         Verdict(advice=("merge",)) if merges(calls) else Verdict(),
         Verdict(advice=("pr",)) if drafts else Verdict(),

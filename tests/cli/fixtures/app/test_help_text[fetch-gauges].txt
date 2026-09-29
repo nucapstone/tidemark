@@ -3,22 +3,22 @@ Usage: tidemark fetch gauges [OPTIONS] [ARGS...]
 Fetches each gauge's water level series from the NERACOOS ERDDAP into           
 data/gauges/, from its first reading to now, two gauges at a time.              
 
-For a gauge already holding part of its record, it fetches only the readings    
+For a gauge already holding part of its series, it fetches only the readings    
 from the newest one it holds on, and joins the files those fetches leave into   
 one once they span 30 days or number 30.                                        
 
 Prints one line for each gauge as its series lands, naming how many readings it 
-fetched and the days its record now spans, and one line for each gauge the      
+fetched and the days its series now spans, and one line for each gauge the      
 server refused or answered with a file that is not Parquet, then exits 1 once   
 every other gauge is fetched. Prints one line for each name the station catalog 
 lists no ERDDAP series under, beside a line naming the gauges it does, and exits
 1 without fetching anything.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
-│ STATIONS  The catalog keys of the gauges to fetch, or none for every gauge   │
-│           whose series the NERACOOS ERDDAP publishes.                        │
+│ GAUGES  The catalog keys of the gauges to fetch, or none for every gauge     │
+│         whose series the NERACOOS ERDDAP publishes.                          │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
-│ --refresh  Fetch each gauge's whole record again, replacing every range it   │
+│ --refresh  Fetch each gauge's whole series again, replacing every range it   │
 │            holds. [default: False]                                           │
 ╰──────────────────────────────────────────────────────────────────────────────╯

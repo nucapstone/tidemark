@@ -1,0 +1,74 @@
+"""
+Declares `Position`, a latitude and a longitude on the sphere a SWOT fetch
+measures its reach on, which measures the angle to another position, the
+direction toward it, and how far along and across a heading it lies.
+"""
+
+from numpy  import arcsin, arctan2, cos, ndarray, radians, sin, sqrt
+from polars import Expr
+from typing import NamedTuple, Self
+
+
+class Position(NamedTuple):
+    """
+    A latitude and a longitude in decimal degrees, each an array or a polars
+    column, since numpy's functions return a polars expression when handed
+    one.
+    """
+
+    latitude  : ndarray | Expr
+    longitude : ndarray | Expr
+
+    def azimuth(self, other: Self) -> ndarray | Expr:
+        """
+        Measures the direction from each position toward the one in `other`,
+        clockwise from true north.
+
+        Returns:
+            The initial bearing in radians, from -π to π.
+        """
+        (phi, lam), (psi, mu) = map(radians, self), map(radians, other)
+
+        return arctan2(
+            sin(mu - lam) * cos(psi),
+            cos(phi) * sin(psi) - sin(phi) * cos(psi) * cos(mu - lam)
+        )
+
+    def separation(self, other: Self) -> ndarray | Expr:
+        """
+        Measures the angle between each position and the one in `other`
+        through the haversine formula, which reads the angle from the
+        haversines of their differences in latitude and longitude.
+
+        Returns:
+            The angle in radians, which the sphere's radius turns into a
+            distance in meters.
+        """
+        (phi, lam), (psi, mu) = map(radians, self), map(radians, other)
+        haversine             = (
+            sin((psi - phi) / 2) ** 2 + cos(phi) * cos(psi) * sin((mu - lam) / 2) ** 2
+        )
+
+        return 2 * arcsin(sqrt(haversine))
+
+    def track_offsets(
+        self,
+        heading : ndarray | Expr,
+        other   : Self
+    ) -> tuple[ndarray | Expr, ndarray | Expr]:
+        """
+        Splits the angle toward `other` into its part along `heading`, in
+        radians clockwise from true north, and its part across it, positive
+        to the right of the heading as JPL D-56407 counts a cross-track
+        distance.
+
+        Returns:
+            The angle along the heading and the angle across it, in radians.
+        """
+        apart = self.separation(other)
+        turn  = self.azimuth(other) - heading
+
+        return (
+            arctan2(sin(apart) * cos(turn), cos(apart)),
+            arcsin(sin(apart) * sin(turn))
+        )

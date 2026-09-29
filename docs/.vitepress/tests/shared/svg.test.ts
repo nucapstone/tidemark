@@ -73,6 +73,15 @@ describe('the measures a drawing is laid out by', () => {
     expect(svg.distance([0, 0], [3, 4])).toBe(5)
   })
 
+  it.each([
+    { degrees: 0,   expected: [13, 5] },
+    { degrees: 90,  expected: [5, 13] },
+    { degrees: 180, expected: [-3, 5] },
+    { degrees: -90, expected: [5, -3] }
+  ])('stands a point $degrees degrees clockwise from three o’clock', ({ degrees, expected }) => {
+    expect(svg.polar([5, 5], 8, degrees).map(value => Math.round(value * 1e9) / 1e9)).toStrictEqual(expected)
+  })
+
   it('samples a curve at every step of its span', () => {
     expect(svg.sampled(0, 4, 2, x => x * 10)).toStrictEqual([[0, 0], [2, 20], [4, 40]])
   })
@@ -121,5 +130,26 @@ describe('scoped', () => {
         '<clipPath id="tr-paper-here"/><g clip-path="url(#tr-paper-here)"><textPath href="#tr-path-here"/>'
       + '<path class="tr-id" fill="url(#tr-cone-here)"/></g>'
     )
+  })
+})
+
+describe('drawnIn', () => {
+  const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 144"><style>.m{fill:#5069ad}</style>'
+             + '<path class="m" d="M0 0h1"/></svg>\n'
+
+  it('reads the file’s box and what it draws, leaving the sheet that colors it behind', () => {
+    expect(svg.drawnIn(file)).toStrictEqual({
+      across  : 260,
+      down    : 144,
+      inked   : '<path class="m" d="M0 0h1"/>',
+      viewBox : '0 0 260 144'
+    })
+  })
+
+  it.each([
+    { file: '<svg><path/></svg>',            message: 'the file carries no viewBox' },
+    { file: '<svg viewBox="0 0 1 1"></svg>', message: 'the file draws nothing'      }
+  ])('refuses a broken file, saying $message', ({ file: broken, message }) => {
+    expect(() => svg.drawnIn(broken)).toThrow(message)
   })
 })
