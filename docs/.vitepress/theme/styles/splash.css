@@ -40,27 +40,25 @@
   justify-content: center;
 }
 
-/* The strip lays the sheer surface over the water behind it, which eases out above the plate
-   rather than stopping at its edge. */
+/* The strip, the reading order, and the team each lay the sheer surface across the whole window,
+   easing it in above their first line and out below their last, so the water fades behind them
+   rather than stopping at an edge. The reading order lays it on the grid holding its staff and its
+   plate, since the staff is positioned and would paint the surface over the plate. */
+.tm-strip,
+.tm-reading,
+.tm-team {
+  border-image-outset : 1.5rem 100vw;
+  border-image-slice  : 0 fill;
+  border-image-source : linear-gradient(transparent, var(--tm-sheer, var(--vp-c-bg)) 1.5rem calc(100% - 1.5rem), transparent);
+}
+
 .tm-strip {
-  position       : relative;
-  background     : var(--tm-sheer, var(--vp-c-bg));
-  margin         : 5rem 0 3.5rem;
-  padding        : 0;
+  margin-bottom  : 3.5rem;
   display        : flex;
   flex-direction : column;
   gap            : 0.9rem;
   width          : 100vw;
   margin-inline  : calc(50% - 50vw);
-
-  &::before {
-    content        : '';
-    position       : absolute;
-    inset          : auto 0 100%;
-    height         : 1.5rem;
-    background     : linear-gradient(transparent, var(--tm-sheer, var(--vp-c-bg)));
-    pointer-events : none;
-  }
 }
 
 /* The edges fade out short of the first place the pass reads, so every place stands at full strength. */
@@ -74,12 +72,13 @@
   height  : auto;
 }
 
+/* The key keeps as much room above the surface's edge as it keeps below its rule. */
 .tm-key-rack {
   display               : grid;
   gap                   : 1.6rem 2.2rem;
   grid-template-columns : repeat(auto-fit, minmax(14rem, 1fr));
   border-top            : var(--tm-hairline);
-  padding-top           : 1.4rem;
+  padding-block         : 1.4rem;
 }
 
 /* A key stretched to its row's height keeps its lines together at the top. */
@@ -128,7 +127,6 @@
   align-items           : center;
   margin-top            : 1.5rem;
 }
-
 
 .tm-reading-staff {
   position       : relative;
@@ -233,6 +231,7 @@
   gap            : 14px;
 }
 
+/* A plate stands on the surface the reading order lays, so it lays none of its own. */
 .tm-reading-sketch,
 .tm-reading-record,
 .tm-reading-terminal {
@@ -241,7 +240,7 @@
   border        : var(--tm-hairline);
   border-radius : 8px;
   overflow      : hidden;
-  background    : var(--tm-sheer, var(--tr-ground));
+  background    : var(--tm-on-sheer, var(--tr-ground));
 }
 
 .tm-reading-sketch {
@@ -311,7 +310,7 @@
    off its edge, which leaves the text a reader copies as one line. */
 .vp-doc .tm-reading-terminal {
   display    : flex;
-  background : var(--tm-sheer, var(--vp-code-block-bg));
+  background : var(--tm-on-sheer, var(--vp-code-block-bg));
 
   > [class*='language-'] {
     display         : flex;
@@ -415,7 +414,7 @@
 }
 
 /* A link on the sheer surface takes the deeper link, since the water tints the ground beneath it. */
-.vp-doc .tm-input-title a { color: var(--vp-c-brand-2); }
+.vp-doc :is(.tm-input-title, .tm-team-words) a { color: var(--vp-c-brand-2); }
 
 .vp-doc .tm-input-says {
   flex-grow   : 1;

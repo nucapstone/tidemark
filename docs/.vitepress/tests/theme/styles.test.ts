@@ -10,25 +10,33 @@ import { OPEN }             from '../../theme/components/coast-map.ts'
 import { stylesIn }         from '../common/markup.ts'
 import * as sheet           from '../common/sheet.ts'
 
+/**
+ * Every frame standing on the surface a widget lays, by the class its rule
+ * names, beside the opaque ground it takes wherever the surface is unset.
+ */
+const FRAMES = {
+  'tm-reading-record'   : ['--tr-ground'],
+  'tm-reading-sketch'   : ['--tr-ground'],
+  'tm-reading-terminal' : ['--vp-code-block-bg']
+} as const
 const STYLES = new URL('../../theme/styles/', import.meta.url)
 /**
  * Every widget the front page sets over the water, by the class its surface
- * rule names, beside the opaque ground it carried before the sheer surface.
+ * rule names, beside the opaque ground it takes wherever the surface is unset.
  */
 const WIDGETS = {
-  'tm-input'            : ['--vp-c-bg-soft'],
-  'tm-opening'          : ['--vp-c-bg'],
-  'tm-reading-record'   : ['--tr-ground'],
-  'tm-reading-sketch'   : ['--tr-ground'],
-  'tm-reading-terminal' : ['--vp-code-block-bg'],
-  'tm-strip'            : ['--vp-c-bg']
+  'tm-input'   : ['--vp-c-bg-soft'],
+  'tm-reading' : ['--vp-c-bg'],
+  'tm-strip'   : ['--vp-c-bg'],
+  'tm-team'    : ['--vp-c-bg']
 } as const
 // VitePress's own steps, at which its default theme rearranges the page, written in rem as it writes them.
-const WIDTHS = new Set(['40rem', '48rem', '60rem'])
-const SHEETS = fs.globSync('*.css', { cwd: STYLES })
+const WIDTHS  = new Set(['40rem', '48rem', '60rem'])
+const painted = paint.themedCss()
+const SHEETS  = fs.globSync('*.css', { cwd: STYLES })
   .map(name => fs.readFileSync(new URL(name, STYLES), 'utf8'))
   .join('\n')
-const painted = paint.themedCss()
+const laid = sheet.readersOf(SHEETS, '--tm-sheer')
 
 /**
  * Whether a class belongs to the drawings' own namespace.
@@ -121,7 +129,6 @@ describe('a length’s letter a component sets', () => {
 })
 
 describe('the sheer surface', () => {
-  const laid    = sheet.readersOf(SHEETS, '--tm-sheer')
   const grounds = sheet.fallbacksOf(SHEETS, '--tm-sheer')
 
   it.each(Object.keys(WIDGETS))('lays the sheer surface under %s', widget => {
@@ -129,20 +136,19 @@ describe('the sheer surface', () => {
   })
 
   it.each(Object.entries(WIDGETS))(
-    'falls back under %s on the opaque ground it carried before',
+    'falls back under %s on its own opaque ground',
     (widget, ground) => {
-      // A later rule naming the widget replaces an earlier one, as the terminal's own rule does.
       expect(Object.fromEntries(grounds)[widget]).toStrictEqual(ground)
     }
   )
 
-  it('names one opaque ground wherever a rule reads the sheer surface', () => {
-    expect(grounds.filter(([, ground]) => ground.length !== 1)).toStrictEqual([])
+  it.each(['--tm-sheer', '--tm-on-sheer'])('names one opaque ground wherever a rule reads %s', name => {
+    expect(sheet.fallbacksOf(SHEETS, name).filter(([, ground]) => ground.length !== 1)).toStrictEqual([])
   })
 
   it('leaves the sheer surface unset where a reader asks for less transparency or more contrast', () => {
     expect(sheet.unsetIn(SHEETS)).toContainEqual({
-      names   : ['--tm-sheer'],
+      names   : ['--tm-sheer', '--tm-on-sheer'],
       queries : [['prefers-reduced-transparency: reduce'], ['prefers-contrast: more']]
     })
   })
@@ -163,9 +169,64 @@ describe('the sheer surface', () => {
   it.each([
     { mark: 'tm-input-title', reads: '--vp-c-brand-2'     },
     { mark: 'tm-stamp',       reads: '--tm-cashmere-text' },
-    { mark: 'tm-sum-op',      reads: '--vp-c-text-2'      }
+    { mark: 'tm-sum-op',      reads: '--vp-c-text-2'      },
+    { mark: 'tm-team-words',  reads: '--vp-c-brand-2'     }
   ])('sets the words $mark marks on the sheer surface in $reads', ({ mark, reads }) => {
     expect(sheet.declaredFor(SHEETS, mark).color?.reads).toStrictEqual([reads])
+  })
+})
+
+describe('the frames standing on the sheer surface', () => {
+  const standing = sheet.fallbacksOf(SHEETS, '--tm-on-sheer')
+  const stood    = sheet.readersOf(SHEETS, '--tm-on-sheer')
+
+  it.each(Object.keys(FRAMES))(
+    'lays no second surface under %s, which stands on the one beneath it',
+    frame => {
+      expect(laid).not.toContain(frame)
+      expect(stood).toContain(frame)
+    }
+  )
+
+  it.each(Object.entries(FRAMES))(
+    'falls back under %s on the opaque ground it carried before',
+    (frame, ground) => {
+      // A later rule naming the frame replaces an earlier one, as the terminal's own rule does.
+      expect(Object.fromEntries(standing)[frame]).toStrictEqual(ground)
+    }
+  )
+})
+
+describe('where the sheer surface begins and ends', () => {
+  it('lays the reading order’s surface under its grid rather than its positioned staff', () => {
+    expect(laid).not.toContain('tm-reading-staff')
+  })
+
+  it('sets the opening words on the page’s own ground rather than on the surface', () => {
+    expect(laid).not.toContain('tm-opening')
+    expect(sheet.declaredFor(SHEETS, 'tm-opening-strip', 'tm-opening')['border-image-source']?.reads)
+      .toStrictEqual(['--vp-c-bg'])
+  })
+
+  it('eases the page’s own ground out past the opening words’ last line', () => {
+    const laying = sheet.declaredFor(SHEETS, 'tm-opening-strip', 'tm-opening')
+    const [stop] = laying['border-image-source']!.lengths
+    expect(laying['border-image-outset']!.lengths).toContain(stop)
+  })
+
+  it.each(['tm-reading', 'tm-strip', 'tm-team'])(
+    'eases the surface under %s out below as it eases in above',
+    widget => {
+      const laying           = sheet.declaredFor(SHEETS, widget)
+      const [above, , below] = laying['border-image-outset']!.lengths
+      expect(below).toBe(above)
+      expect(laying['border-image-source']!.lengths).toStrictEqual([above, above])
+    }
+  )
+
+  it('keeps as much room below the key’s last line as above its first', () => {
+    const [above, below] = sheet.declaredFor(SHEETS, 'tm-key-rack')['padding-block']!.lengths
+    expect(below).toBe(above)
   })
 })
 

@@ -24,11 +24,15 @@
 
   /* The edge a frame draws. */
   --tm-hairline: 1px solid var(--vp-c-divider);
+
+  /* What a frame standing on the sheer surface lays beneath its own content, which is nothing,
+     since the surface under it is laid once. */
+  --tm-on-sheer: transparent;
 }
 
 /* Where a reader asks for more contrast, or for less transparency in a browser that reports it,
-   the sheer surface is left unset, so each widget that lays it takes the opaque ground its own
-   rule names beside it. */
+   the sheer surface is left unset, so each widget that lays it and each frame standing on it
+   take the opaque ground its own rule names beside it. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root { --tm-sheer: initial; }
+  :root { --tm-sheer: initial; --tm-on-sheer: initial; }
 }

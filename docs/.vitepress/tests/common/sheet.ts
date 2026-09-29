@@ -10,6 +10,7 @@ import type {
 } from 'lightningcss'
 
 export interface Declared {
+  lengths : string[]
   name    : string
   percent : number | undefined
   reads   : string[]
@@ -44,14 +45,16 @@ const classesOf = (selector: Selector): string[] => selector.flatMap(part => {
  * leaves whole, and under the property's own name otherwise.
  */
 function declaredBy(setting: Declaration): Declared {
-  const reads = readsOf(tokensOf(setting))
-  if (setting.property === 'custom') return { name: setting.value.name, percent: undefined, reads }
+  const lengths = lengthsIn(setting.value)
+  const reads   = readsOf(tokensOf(setting))
+  if (setting.property === 'custom') return { lengths, name: setting.value.name, percent: undefined, reads }
   if (setting.property === 'unparsed') {
-    return { name: setting.value.propertyId.property, percent: undefined, reads }
+    return { lengths, name: setting.value.propertyId.property, percent: undefined, reads }
   }
   const shown = (setting as { value?: { value?: { type: string, value: number } } }).value?.value
 
   return {
+    lengths : lengths,
     name    : setting.property,
     percent : shown?.type === 'percentage' ? Math.round(shown.value * 10_000) / 100 : undefined,
     reads   : reads
@@ -128,11 +131,15 @@ const queriesIn = (rule: Queried): string[][] => rule.query.mediaQueries.map(que
 const readsOf = (tokens: TokenOrValue[]): string[] => varsIn(tokens).map(read => read.name.ident)
 
 /**
- * Every length a parsed value holds at any depth, such as `40rem`.
+ * Every length a parsed value holds at any depth, such as `40rem`, to the
+ * thousandth of its unit, since the parser holds `1.4rem` a hair under it in
+ * single precision.
  */
 const lengthsIn = (value: unknown): string[] =>
   picked(value, ({ unit, value: amount }) =>
-    typeof unit === 'string' && typeof amount === 'number' ? `${amount}${unit}` : undefined)
+    typeof unit === 'string' && typeof amount === 'number'
+      ? `${Math.round(amount * 1000) / 1000}${unit}`
+      : undefined)
 
 /**
  * Every time a parsed value holds as a literal at any depth, in whole
@@ -177,7 +184,6 @@ const tokensIn = (rule: Styled): TokenOrValue[] => settingsIn(rule).flatMap(toke
 const tokensOf = (setting: Declaration): TokenOrValue[] =>
   setting.property === 'custom' || setting.property === 'unparsed' ? setting.value.value : []
 
-
 /**
  * Every custom property a rule leaves unset through `initial`.
  */
@@ -191,6 +197,12 @@ const unset = (rule: Styled): string[] => settingsIn(rule).flatMap(setting => {
 /**
  * Every `var()` a token run reads, those inside another's fallback included.
  */
+const varsIn = (tokens: TokenOrValue[]): Variable[] => tokens.flatMap(token => {
+  if (token.type === 'var') return [token.value, ...varsIn(token.value.fallback ?? [])]
+  if (token.type === 'function') return varsIn(token.value.arguments)
+  return []
+})
+
 /**
  * Every width a media condition asks about, however deep in `and`, `or`, and
  * `not` it sits.
@@ -202,12 +214,6 @@ const widthsOf = (condition: MediaCondition | null | undefined): string[] => {
   if (condition?.type === 'not') return widthsOf(condition.value)
   return condition?.type === 'operation' ? condition.conditions.flatMap(widthsOf) : []
 }
-
-const varsIn = (tokens: TokenOrValue[]): Variable[] => tokens.flatMap(token => {
-  if (token.type === 'var') return [token.value, ...varsIn(token.value.fallback ?? [])]
-  if (token.type === 'function') return varsIn(token.value.arguments)
-  return []
-})
 
 export const attributesIn = (css: string): Matched[] =>
   styled(css).flatMap(rule => rule.selectors.flatMap(matchedBy))
