@@ -24,11 +24,11 @@ from tidemark.identity.schemas import Palette
 
 class Chrome(BaseModel, extra="forbid", frozen=True):
     """
-    The width of each mark the site's drawings set, in points on a chart one
-    plate wide, which is one unit on a drawing. Each field is named for the
-    mark `docs/.vitepress/lib/shared/paint.ts` declares the same width on,
-    meaning the rail an axis stands on, the ring a marker draws, the short
-    and the long tick of the ladder, and the trace a line draws.
+    The width of each mark the site's drawings set, in points on a chart
+    one plate wide, which is one unit on a drawing. Each field is named for
+    the mark `docs/.vitepress/lib/shared/drawing/paint.ts` declares the same
+    width on, meaning the rail an axis stands on, the ring a marker draws,
+    the short and the long tick of the ladder, and the trace a line draws.
     """
 
     rail     : float = 1.0

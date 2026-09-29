@@ -102,17 +102,15 @@ class SyncCheck(Check):
     def scripted(self, path: Path) -> Iterator[tuple[int, str]]:
         """
         Reads the number and the text of every line in `path` that a shell
-        runs, meaning its shebang and, where that shebang hands the file to
-        bash, each line of its body. A Python task's body is read by Python
-        rather than by a shell, so a command its docstring mentions is not a
-        command it runs.
+        runs, meaning its shebang and, where `Tree.shell` reads that shebang
+        as handing the file to bash, each line of its body.
         """
         lines = self.tree.read(path).splitlines()
         if not lines:
             return
 
         yield 1, lines[0]
-        if "bash" in lines[0]:
+        if self.tree.shell(path):
             yield from enumerate(lines[1:], start=2)
 
     @staticmethod

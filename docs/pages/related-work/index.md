@@ -1,6 +1,6 @@
 # Related Work
 
-Each part of the comparison ***Tidemark*** makes has been studied on its own, by teams checking a satellite's water levels against tide gauges and by the teams who run the gauges. The pages in this section read that work for what it says about the comparison, and every claim carries a citation a reader can follow to the study itself.
+Each part of the comparison ***Tidemark*** makes has been studied on its own, by teams checking a satellite's water levels against tide gauges and by the teams who run the gauges. The pages in this section read that work for what it says about the comparison.
 
 [The Four Error Sources](errors.md) sets the four places an error can enter side by side, on one drawing and in one table, and closes on what the four have in common. A page of its own then takes each in full.
 

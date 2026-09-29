@@ -50,6 +50,25 @@ def gauges(
     Parquet, then exits 1 once every other gauge is fetched. Prints one line
     for each name the station catalog lists no ERDDAP series under, beside a
     line naming the gauges it does, and exits 1 without fetching anything.
+
+    Examples:
+        Fetch what each gauge's series lacks, from its first reading to now:
+
+        ```bash
+        mise run data:fetch:gauges
+        ```
+
+        Name gauges after `--` to fetch those alone:
+
+        ```bash
+        mise run data:fetch:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
+        ```
+
+        Fetch each gauge's whole series again, replacing every range it holds:
+
+        ```bash
+        mise run data:fetch:gauges -- --refresh
+        ```
     """
     catalog = Catalog.shipped()
 
@@ -100,6 +119,21 @@ def swot(*, threads: int = 24) -> int | str:
 
     Args:
         threads: How many passes download at once.
+
+    Examples:
+        Fetch every pass within reach of a gauge, beside the table of their
+        samples:
+
+        ```bash
+        mise run data:fetch:swot
+        ```
+
+        Pass `--threads` after `--` to change how many passes download at
+        once:
+
+        ```bash
+        mise run data:fetch:swot -- --threads 8
+        ```
     """
     subset  = Subset.over()
     listing = Listing.searched(subset)

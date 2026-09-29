@@ -1,10 +1,6 @@
 # The Visual Identity
 
-***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`. Every table on this page is written from that declaration rather than typed by hand, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex the site, the charts, and the marks all set.
-
-- `mise run docs:render` rewrites each table from the palette, as the [task reference](tasks.md#docs) lists.
-- The audit fails a pull request where a table or a mark has drifted from the palette, as [The Declarations Agree](../reproduce/gates.md#the-declarations-agree) sets out.
-- On the site, each hex opens on a swatch of its color.
+***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`. `mise run docs:render` writes every table on this page from that declaration, as the [task reference](tasks.md#docs) lists, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex the site, the charts, and the marks all set. The audit fails a pull request where a table or a mark has drifted from the palette, as [The Declarations Agree](../reproduce/gates.md#the-declarations-agree) sets out, and on the site each hex opens on a swatch of its color.
 
 ## Color
 
@@ -63,7 +59,7 @@ A shade is a darker or a lighter form of its color, mixed toward black or white 
 
 ### Light and Dark Roles
 
-A role is one use of color on a page, such as body text, a link, or the page's own ground, and each names the color it takes under the light scheme and under the dark. The site's tokens, the drawings, the charts, and both coverage reports read the same roles. Three kinds of role hold a contrast [WCAG 2.2](https://www.w3.org/TR/WCAG22/) sets against every ground a page sets them on:
+A role is one use of color on a page, such as body text, a link, or the page's own ground, and each names the color it takes under the light scheme and under the dark. The site's tokens, the drawings, the charts, and both coverage reports read the same roles. Each kind of role below holds a contrast [WCAG 2.2](https://www.w3.org/TR/WCAG22/) sets against every ground a page sets it on:
 
 - **A role that sets words** holds the 4.5:1 [contrast of text](https://www.w3.org/TR/WCAG22/#contrast-minimum).
 - **A hue's `shown` step** sets a pin, a trace, or any other shape a drawing draws in the hue, and holds the 3:1 [contrast of a graphical object](https://www.w3.org/TR/WCAG22/#non-text-contrast).
@@ -135,7 +131,7 @@ The site and the charts set the same faces, which `Faces` in `tidemark.figures.t
 
 ## Marks
 
-Every mark is drawn as outlined paths rather than as text, so each one renders the same whether or not a reader's machine holds Young Serif. The name renders from `title.svg` for the same reason, since text set in the face would show the face's own m where the monogram belongs.
+Every mark is drawn as outlined paths rather than as text, so each one renders the same whether or not a reader's machine holds Young Serif. The name renders from `title.svg` as well, since text set in the face would show the face's own m where the monogram belongs.
 
 <!-- tidemark-identity-emblems -->
 

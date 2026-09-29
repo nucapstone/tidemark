@@ -310,4 +310,5 @@ A study is added to `docs/references.bib` only after someone on the team has rea
 | Name | A single lowercase verb naming the operation (*`tidemark catalog`, `tidemark run`*), taking a noun argument where the verb has one (*`tidemark run targets`*) |
 | Parameters | Typed, with defaults, so the help lists each one with its type and the tokens it accepts |
 | Help | `--help` on the app and on every subcommand, and `--version` from the package metadata |
-| Reference | **[The Command Line](https://tidemark.fyi/reference/commands)** carries a section per subcommand rendered from that docstring, which `mise run docs:render` brings forward and the `🦈 Audit` row gates against drift |
+| Examples | The docstring closes on an `Examples:` section, each example a sentence ending on a colon above a fenced `bash` block, which `--help` leaves out and **[The Command Line](https://tidemark.fyi/reference/commands)** sets beneath the subcommand's options |
+| Reference | **[The Command Line](https://tidemark.fyi/reference/commands)** carries a section per subcommand rendered from that docstring and from the file of the task that runs it, which `mise run docs:render` brings forward and the `🦈 Audit` row gates against drift |

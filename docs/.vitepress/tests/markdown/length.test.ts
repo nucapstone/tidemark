@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { lengthMark } from '../../lib/markdown/length.ts'
-import { lettered }   from '../../lib/shared/letters.ts'
-import * as paint     from '../../lib/shared/paint.ts'
+import { lettered }   from '../../lib/shared/drawing/letters.ts'
+import * as paint     from '../../lib/shared/drawing/paint.ts'
 import * as markup    from '../common/markup.ts'
 import { renderer }   from '../common/renderer.ts'
 

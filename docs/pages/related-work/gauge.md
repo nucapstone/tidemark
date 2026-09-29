@@ -6,7 +6,7 @@ Around the Severn Estuary in the United Kingdom, the Level 3 heights that [AVISO
 
 ## The Error Itself
 
-A gauge's reading scatters around the true water level from one sample to the next, and it may also shift with the conditions around the sensor, which matters more, since such an error repeats rather than averaging away. Maine's low-cost gauges are ultrasonic and radar sensors that report the distance down to the water[^baranes2026], as [the station catalog](../sources/coverage.md#reading-the-sensor-type) records gauge by gauge, and an ultrasonic sensor's distance depends on the air beneath it, whereas a radar sensor's does not. The Severn study's low-cost gauges instead read the water level from navigation-satellite signals reflected off the surface[^lichtman2025], so the size of their scatter does not carry over.
+The shift the conditions around the sensor add matters more than the scatter from one sample to the next, since it repeats rather than averaging away. Maine's low-cost gauges are ultrasonic and radar sensors that report the distance down to the water[^baranes2026], as [the station catalog](../sources/coverage.md#reading-the-sensor-type) records gauge by gauge, and an ultrasonic sensor's distance depends on the air beneath it, whereas a radar sensor's does not. The Severn study's low-cost gauges instead read the water level from navigation-satellite signals reflected off the surface[^lichtman2025], so the size of their scatter does not carry over.
 
 The drawing below cuts the gauge and the cone it reads down through out of the coast on [The Four Error Sources](errors.md), and `mise draw` writes it from the module that draws it.
 

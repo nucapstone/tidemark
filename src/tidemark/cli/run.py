@@ -32,6 +32,19 @@ def run(
     Prints one line for each name the graph declares no step for, beside a
     line naming the steps it does declare, and exits 1 without computing or
     recording anything.
+
+    Examples:
+        Compute every step the analysis graph declares:
+
+        ```bash
+        uv run tidemark run
+        ```
+
+        Name a step to compute that step and whatever it reads:
+
+        ```bash
+        uv run tidemark run looks
+        ```
     """
     listen(verbose)
     graph = Graph.over(config, recorded=True)

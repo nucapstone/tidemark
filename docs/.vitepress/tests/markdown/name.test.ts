@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { NAME_MARK, nameMark } from '../../lib/markdown/name.ts'
-import { SITE_TITLE }          from '../../lib/shared/constants.ts'
+import { SITE_TITLE }          from '../../lib/shared/site/constants.ts'
 import * as markup             from '../common/markup.ts'
 import { renderer }            from '../common/renderer.ts'
 

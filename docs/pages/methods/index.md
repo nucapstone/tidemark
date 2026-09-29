@@ -7,7 +7,7 @@ A page in this section sets out how ***Tidemark*** computes its comparison and w
 | **Section** | **What It Covers** |
 |---|---|
 | [Declaring a Step](graph.md#declaring-a-step) | *How a step is written, and how the order among them is read out of the functions* |
-| [Each Run Computes Every Step](graph.md#each-run-computes-every-step) | *Why every step computes again on every run* |
+| [Each Run Computes Every Step](graph.md#each-run-computes-every-step) | *Why no result is read back from Hamilton's cache* |
 | [Every Setting Declared Once](graph.md#every-setting-declared-once) | *Where an analytic choice is written down, and how to change one* |
 | [The Record of Each Run](graph.md#the-record-of-each-run) | *What each run records beside its results, and where to browse the runs recorded so far* |
 | [Checking Each Table](graph.md#checking-each-table) | *How a table breaking its schema stops the run where it was produced* |

@@ -1,0 +1,474 @@
+/* The panel on the command page, where a reader completes each subcommand as a sentence and
+   reads the line to type, each tint mixed from the hue of the subcommand's tab. */
+.tm-command {
+  --tm-command-hue    : var(--tm-toronto);
+  --tm-command-ink    : color-mix(in oklab, var(--tm-command-hue) 58%, var(--vp-c-text-1));
+  --tm-command-wash   : color-mix(in srgb, var(--tm-command-hue) 26%, transparent);
+  --tm-command-lift   : color-mix(in srgb, var(--tm-command-hue) 42%, transparent);
+  --tm-command-pocket : color-mix(in srgb, var(--tm-command-hue) 15%, var(--vp-code-block-bg));
+  --tm-command-rule   : color-mix(in srgb, var(--tm-command-ink) 18%, transparent);
+
+  position              : relative;
+  z-index               : 5;
+  display               : grid;
+  grid-template-columns : minmax(0, 1fr);
+  gap                   : 1.1rem;
+  margin                : 1.5rem 0 2rem;
+  container-type        : inline-size;
+
+  & p { margin: 0; }
+}
+
+/* The tabs from a fresh clone to a computed run, and a menu of the
+   subcommands a reader runs at any time. */
+.tm-command-tabs {
+  display        : flex;
+  flex-wrap      : wrap;
+  gap            : 0.15rem 1.1rem;
+  padding-bottom : 0.4rem;
+  border-bottom  : var(--tm-hairline);
+}
+
+.tm-command-tab {
+  display                    : inline-flex;
+  align-items                : baseline;
+  padding                    : 0.15rem 0;
+  border-bottom              : 2px solid transparent;
+  color                      : var(--vp-c-text-2);
+  font                       : 13px/1.6 var(--vp-font-family-mono);
+  transition-duration        : var(--tm-time-fade);
+  transition-property        : color, border-color;
+  transition-timing-function : var(--tm-glide);
+
+  & .tm-command-pip { background-color: var(--tm-command-tab); }
+
+  &:hover { color: var(--vp-c-text-1); }
+
+  &:focus-visible {
+    outline        : 2px solid var(--vp-c-brand-1);
+    outline-offset : 2px;
+  }
+
+  &[aria-pressed='true'] {
+    border-bottom-color : var(--tm-command-tab);
+    color               : var(--vp-c-text-1);
+  }
+}
+
+.tm-command-pip {
+  display          : inline-block;
+  flex             : none;
+  width            : 8px;
+  height           : 8px;
+  margin           : 0 0.4em 0 0;
+  border-radius    : 50%;
+  background-color : var(--tm-command-hue);
+  vertical-align   : calc(0.5ex - 4px);
+}
+
+.tm-command-caret::after {
+  content        : '▾';
+  display        : inline-block;
+  margin-left    : 0.28em;
+  color          : var(--tm-command-ink);
+  font-size      : 0.6em;
+  vertical-align : 0.2em;
+  transition     : transform var(--tm-time-move) var(--tm-glide);
+}
+
+[aria-expanded='true'] > .tm-command-caret::after { transform: rotate(180deg); }
+
+/* The sentence, stacked over an unseen copy of every subcommand's sentence at its widest, so
+   the panel takes the height of the tallest whichever is shown. */
+.tm-command .tm-command-says {
+  position    : relative;
+  z-index     : 2;
+  color       : var(--vp-c-text-2);
+  font-size   : 1.16rem;
+  line-height : 43px;
+  text-wrap   : pretty;
+
+  & code { line-height: 1; }
+}
+
+.tm-command-lead { color: var(--tm-command-ink); }
+
+/* A blank sits eight pixels into its 43-pixel line, which puts its words on the sentence's
+   own baseline, and takes the folder's color while it holds the folder open. */
+.tm-command-blank {
+  display          : inline-block;
+  height           : 27px;
+  margin           : 8px 0.04em 0;
+  padding          : 1px 0.24em;
+  border           : 0;
+  border-radius    : 3px;
+  background-color : var(--tm-command-wash);
+  color            : var(--vp-c-text-1);
+  font             : inherit;
+  line-height      : 25px;
+  text-align       : center;
+  vertical-align   : top;
+  white-space      : nowrap;
+  transition       : background-color var(--tm-time-fade) var(--tm-glide);
+
+  &:hover, &:focus-visible, &[aria-expanded='true'] {
+    background-color : var(--tm-command-lift);
+    outline          : none;
+  }
+
+  &:focus-visible { box-shadow: 0 2px 0 0 var(--tm-command-ink); }
+}
+
+.tm-command-open .tm-command-blank[aria-expanded='true'] { background-color: var(--tm-command-pocket); }
+
+.tm-command-number {
+  font-variant-numeric : tabular-nums;
+  field-sizing         : content;
+}
+
+.tm-command-swap::after {
+  content        : '⇄';
+  margin-left    : 0.3em;
+  color          : var(--tm-command-ink);
+  font-size      : 0.62em;
+  vertical-align : 0.2em;
+}
+
+/* The line, in a block of fixed height that scrolls where the line outgrows it, beside the task
+   that runs it. */
+.tm-command-stage {
+  --tm-command-room  : 112px;
+  --tm-command-task  : 36px;
+  --tm-command-reach : 204px;
+
+  position : relative;
+  z-index  : 1;
+}
+
+.tm-command div.tm-command-block {
+  margin     : 0;
+  overflow   : visible;
+  transition : background-color var(--tm-time-fade) var(--tm-glide);
+
+  & pre {
+    height              : var(--tm-command-room);
+    overflow-x          : hidden;
+    overflow-y          : auto;
+    overscroll-behavior : contain;
+    scrollbar-width     : thin;
+  }
+
+  & code {
+    width        : auto;
+    padding-left : calc(24px + 2ch);
+    text-indent  : -2ch;
+    white-space  : pre-wrap;
+  }
+
+  & > span.lang { transition: opacity var(--tm-time-fade) var(--tm-glide); }
+}
+
+.tm-command-open div.tm-command-block {
+  background-color: var(--tm-command-pocket);
+
+  & > span.lang { opacity: 0; }
+}
+
+.tm-command-token {
+  display                    : inline-block;
+  border-radius              : 3px;
+  text-indent                : 0;
+  white-space                : nowrap;
+  transition-duration        : var(--tm-time-fade);
+  transition-property        : background-color, color;
+  transition-timing-function : var(--tm-glide);
+
+  & .tm-command-pip {
+    width          : 10px;
+    height         : 10px;
+    margin-right   : 0.5em;
+    vertical-align : calc(0.5ex - 5px);
+  }
+}
+
+.tm-command-runner { color: var(--vp-c-text-2); }
+
+.tm-command-on {
+  background-color : color-mix(in srgb, var(--tm-command-hue) 20%, transparent);
+  color            : var(--tm-command-ink);
+  box-shadow       : 0 0 0 2px color-mix(in srgb, var(--tm-command-hue) 20%, transparent);
+}
+
+.tm-command-ghost {
+  color      : var(--vp-c-text-2);
+  font-style : italic;
+  opacity    : 0.7;
+}
+
+.tm-command-peek {
+  color          : var(--tm-command-ink);
+  outline        : 1px dashed color-mix(in srgb, var(--tm-command-ink) 55%, transparent);
+  outline-offset : 1px;
+}
+
+/* The task row inside the block, clear of the language label in the far corner, and hidden
+   while a folder covers it. */
+.tm-command-task {
+  display     : flex;
+  align-items : center;
+  gap         : 10px;
+  height      : var(--tm-command-task);
+  padding     : 0 calc(0.75rem + 2.6rem) 0 24px;
+  border-top  : var(--tm-hairline);
+
+  .tm-command-open & { visibility: hidden; }
+
+  .tm-command & code {
+    padding          : 0;
+    background-color : transparent;
+    color            : var(--vp-c-text-1);
+    font             : 12px var(--vp-font-family-mono);
+  }
+}
+
+.tm-command-untasked { border-top-color: transparent; }
+
+.tm-command-task-label {
+  flex          : none;
+  padding       : 2px 5px;
+  border-radius : 3px;
+  box-shadow    : inset 0 0 0 1px var(--vp-c-divider);
+  color         : var(--vp-c-text-2);
+  font-size     : 0.6rem;
+}
+
+.tm-command .tm-command-task-line {
+  flex        : 1 1 auto;
+  min-width   : 0;
+  overflow    : hidden;
+  white-space : nowrap;
+}
+
+.tm-command-task-note {
+  flex        : 1 1 auto;
+  min-width   : 0;
+  overflow    : hidden;
+  color       : var(--vp-c-text-2);
+  font        : italic 13.5px/28px var(--vp-font-family-base);
+  white-space : nowrap;
+}
+
+.tm-command-copy, .tm-command-use {
+  flex          : none;
+  padding       : 2px 10px;
+  border-radius : 999px;
+  color         : var(--tm-command-ink);
+  cursor        : pointer;
+  transition    : background-color var(--tm-time-hover) var(--tm-glide);
+
+  &:hover, &:focus-visible {
+    background-color : var(--tm-command-wash);
+    outline          : none;
+  }
+}
+
+.tm-command-use { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tm-command-ink) 55%, transparent); }
+
+@media (hover: none) {
+  .tm-command-task { padding-right: 24px; }
+}
+
+/* The folder a blank opens, set over the task row and the page beneath the panel, so the panel
+   keeps its height, with the ribbon joining the open blank to the words it sets. */
+.tm-command-folder {
+  position      : absolute;
+  top           : var(--tm-command-room);
+  right         : 0;
+  left          : 0;
+  z-index       : 3;
+  height        : var(--tm-command-reach);
+  border-radius : 0 0 8px 8px;
+  background    : var(--tm-command-pocket);
+  box-shadow    : var(--tm-card-shadow);
+  animation     : tm-command-fold var(--tm-time-enter) var(--tm-glide);
+}
+
+@keyframes tm-command-fold {
+  from { clip-path: inset(0 0 100% 0); }
+  to   { clip-path: inset(0); }
+}
+
+.tm-command-ribbon {
+  position       : absolute;
+  inset          : 0;
+  z-index        : 0;
+  width          : 100%;
+  height         : 100%;
+  overflow       : visible;
+  pointer-events : none;
+
+  & path { fill: var(--tm-command-pocket); }
+}
+
+
+@container (max-width: 480px) {
+  .tm-command-stage { --tm-command-room: 160px; }
+
+  .tm-command-task { padding-left: 16px; }
+}
+
+/* The rows a folder holds, each naming a value the way a reader knows it, above a foot that
+   reads the pointed one in full. */
+.tm-command-picker {
+  display        : flex;
+  flex-direction : column;
+  box-sizing     : border-box;
+  height         : 100%;
+  padding        : 10px 4px 8px;
+}
+
+.tm-command-picker-find {
+  display       : flex;
+  flex          : none;
+  align-items   : baseline;
+  gap           : 10px;
+  height        : 28px;
+  margin        : 0 12px 4px 20px;
+  border-bottom : 1px solid var(--tm-command-rule);
+
+  & .tm-caps { color: var(--tm-command-ink); }
+}
+
+.tm-command-picker-query {
+  flex        : 1;
+  min-width   : 0;
+  border      : 0;
+  background  : transparent;
+  color       : var(--vp-c-text-1);
+  font        : italic 14.5px/28px var(--vp-font-family-base);
+  caret-color : var(--tm-command-ink);
+
+  &:focus { outline: none; }
+}
+
+.tm-command-picker-count {
+  flex  : none;
+  color : var(--vp-c-text-2);
+  font  : 11px/1 var(--vp-font-family-mono);
+}
+
+.tm-command-picker-rows {
+  flex                : none;
+  height              : calc(5 * 28px);
+  overflow-y          : auto;
+  overscroll-behavior : contain;
+  scrollbar-width     : thin;
+
+  .tm-command-picker-searched & { height: calc(4 * 28px); }
+}
+
+.tm-command-picker-row {
+  display       : flex;
+  align-items   : center;
+  gap           : 6px;
+  box-sizing    : border-box;
+  width         : 100%;
+  height        : 28px;
+  padding       : 0 12px 0 2px;
+  border        : 0;
+  border-radius : 6px;
+  background    : transparent;
+  color         : var(--vp-c-text-1);
+  text-align    : left;
+  cursor        : pointer;
+  transition    : background-color var(--tm-time-hover) var(--tm-glide);
+
+  &.tm-command-picker-pointed, &:focus-visible {
+    background-color : color-mix(in srgb, var(--tm-command-hue) 20%, transparent);
+    outline          : none;
+  }
+}
+
+.tm-command-picker-mark {
+  flex       : none;
+  width      : 12px;
+  color      : var(--tm-command-ink);
+  font       : 700 12px/1 var(--vp-font-family-mono);
+  text-align : center;
+
+  .tm-command-picker-pointed > &::before { content: '›'; }
+
+  [aria-selected='true'] > &::before { content: '✓'; }
+}
+
+.tm-command-picker-name {
+  flex        : 1 1 auto;
+  min-width   : 0;
+  overflow    : hidden;
+  font        : 14px/20px var(--vp-font-family-base);
+  white-space : nowrap;
+
+  [aria-selected='true'] > & { color: var(--tm-command-ink); }
+
+  & mark {
+    border-radius    : 2px;
+    background-color : color-mix(in srgb, var(--tm-command-hue) 34%, transparent);
+    color            : inherit;
+  }
+}
+
+.tm-command-picker-row:has(.tm-command-picker-bar) .tm-command-picker-name {
+  flex       : none;
+  width      : 4.5em;
+  text-align : right;
+}
+
+.tm-command-picker-bar {
+  flex             : none;
+  width            : 96px;
+  height           : 4px;
+  border-radius    : 2px;
+  background-color : color-mix(in srgb, var(--vp-c-text-1) 8%, transparent);
+
+  & i {
+    display          : block;
+    height           : 100%;
+    border-radius    : inherit;
+    background-color : var(--tm-command-hue);
+  }
+}
+
+.tm-command-picker-default {
+  flex          : none;
+  margin-left   : auto;
+  padding       : 3px 5px;
+  border-radius : 3px;
+  box-shadow    : inset 0 0 0 1px color-mix(in srgb, var(--tm-command-ink) 30%, transparent);
+  color         : var(--vp-c-text-2);
+  font-size     : 0.56rem;
+}
+
+.tm-command .tm-command-picker-none {
+  padding : 4px 20px;
+  color   : var(--vp-c-text-2);
+  font    : italic 14px/20px var(--vp-font-family-base);
+}
+
+.tm-command .tm-command-picker-foot {
+  flex        : none;
+  box-sizing  : border-box;
+  height      : 43px;
+  margin      : auto 12px 0 20px;
+  padding-top : 6px;
+  overflow    : hidden;
+  border-top  : 1px solid var(--tm-command-rule);
+  color       : var(--vp-c-text-2);
+  font        : italic 13.5px/18px var(--vp-font-family-base);
+
+  & code {
+    padding          : 0;
+    background-color : transparent;
+    font-style       : normal;
+    font-size        : 12px;
+  }
+}

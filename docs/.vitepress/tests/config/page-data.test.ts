@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { CLOSING_KEY }            from '../../lib/config/openings.ts'
 import { pageData, withPageData } from '../../lib/config/page-data.ts'
-import { FRONT_KEY, type Front }  from '../../lib/shared/content-schemas.ts'
-import { FOCUSES }                from '../../lib/shared/paint.ts'
+import { FRONT_KEY, type Front }  from '../../lib/shared/site/content-schemas.ts'
+import { FOCUSES }                from '../../lib/shared/drawing/paint.ts'
 import { setup }                  from '../common/front.ts'
 
 const page = (relativePath: string, frontmatter: Record<string, unknown> = {}) =>

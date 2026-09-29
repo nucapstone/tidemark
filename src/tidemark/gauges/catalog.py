@@ -78,17 +78,19 @@ class Catalog(BaseModel, extra="forbid"):
     @property
     def positions(self) -> list[dict[str, object]]:
         """
-        Lists every gauge the way the site's map reads it, naming what
-        each one is, where it sits, who runs it, and whether an agency has
-        already established its vertical reference. Every position keeps its
-        full precision, and an empty or blank `datum` or `retired` becomes
-        null.
+        Lists every gauge the way the site reads it, naming what each
+        one is, where it sits, who runs it, whether an agency has already
+        established its vertical reference, and whether the NERACOOS ERDDAP
+        publishes its series, which is what `tidemark fetch gauges` reads.
+        Every position keeps its full precision, and an empty or blank
+        `datum` or `retired` becomes null.
 
         Returns:
             One entry per gauge, in the order of their names.
         """
         return self.stations.sort("name").select(
             "anchor",
+            (col("source") == NERACOOS).alias("erddap"),
             "latitude",
             "longitude",
             "name",

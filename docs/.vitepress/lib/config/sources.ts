@@ -1,6 +1,6 @@
-import type { Source }            from '../shared/content-schemas.ts'
-import { FOCUSES, type Focus }    from '../shared/paint.ts'
-import { pageRoute, sectionPage } from '../shared/routes.ts'
+import type { Source }            from '../shared/site/content-schemas.ts'
+import { FOCUSES, type Focus }    from '../shared/drawing/paint.ts'
+import { pageRoute, sectionPage } from '../shared/site/routes.ts'
 
 export const ALL_SOURCES = 'errors'
 const SAID: Readonly<Record<Focus, Pick<Source, 'says' | 'title'>>> = {

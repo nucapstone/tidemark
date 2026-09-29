@@ -7,9 +7,9 @@ import { buildNav, buildSidebar } from './lib/config/navigation.ts'
 import { pageData }               from './lib/config/page-data.ts'
 import { stylesheets }            from './lib/config/stylesheets.ts'
 import { markdownRules }          from './lib/markdown/rules.ts'
-import { PAGES_DIR, SITE_TITLE }  from './lib/shared/constants.ts'
-import { projectFacts }           from './lib/shared/manifest.ts'
-import * as paths                 from './lib/shared/paths.ts'
+import { PAGES_DIR, SITE_TITLE }  from './lib/shared/site/constants.ts'
+import { projectFacts }           from './lib/shared/site/manifest.ts'
+import * as paths                 from './lib/shared/site/paths.ts'
 
 const { base, description, homepage } = projectFacts(import.meta.url)
 const docs                            = paths.docsDir(import.meta.url)

@@ -1,4 +1,4 @@
-import type { Entry } from '../shared/content-schemas.ts'
+import type { Entry } from '../shared/site/content-schemas.ts'
 import { GLOSSARY }   from './entries.ts'
 
 /**

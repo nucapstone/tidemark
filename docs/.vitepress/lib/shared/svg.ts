@@ -1,4 +1,4 @@
-import { requireString } from './require-string.ts'
+import { requireString } from './site/require-string.ts'
 
 export type Attributes = Readonly<Record<string, Value>>
 

@@ -1,0 +1,370 @@
+{
+    "runner"      : "uv run",
+    "subcommands" : [
+        {
+            "name": "tidemark cache",
+
+            "summary":
+                "Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.",
+
+            "task"  : null,
+            "usage" : "tidemark cache [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "No value",
+                "default"    : null,
+                "flag"       : true,
+                "help"       :
+                    "Print the log lines the analysis steps write to standard error.",
+                "left"       : "Off",
+                "name"       : "--verbose",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }]
+        },
+        {
+            "name": "tidemark catalog",
+
+            "summary":
+                "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.",
+
+            "usage": "tidemark catalog [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "No value",
+                "default"    : null,
+                "flag"       : true,
+                "help"       :
+                    "Reads the same services without writing the table, prints every station the live answer adds, drops, or changes, and exits 1 where anything differs.",
+                "left"       : "Off",
+                "name"       : "--check",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": true, "name": "data:catalog"}
+        },
+        {
+            "name": "tidemark cite",
+
+            "summary":
+                "Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.",
+
+            "task"  : null,
+            "usage" : "tidemark cite KEYS...",
+
+            "options": [{
+                "accepts"    : "Text, any number of times",
+                "default"    : null,
+                "flag"       : false,
+                "help"       : "The key of each study to cite, such as `lichtman2025`.",
+                "left"       : "Required",
+                "name"       : "KEYS",
+                "positional" : true,
+                "required"   : true,
+                "choices"    : [],
+                "readings"   : {}
+            }]
+        },
+        {
+            "name"    : "tidemark clean",
+            "summary" :
+                "Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.",
+            "usage"   : "tidemark clean",
+            "options" : [],
+            "task"    : {"forwards": false, "name": "data:clean"}
+        },
+        {
+            "name": "tidemark fetch gauges",
+
+            "summary":
+                "Fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, from its first reading to now, two gauges at a time.",
+
+            "usage": "tidemark fetch gauges [OPTIONS] [ARGS...]",
+
+            "options": [
+                {
+                    "accepts"    : "Text, any number of times",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The catalog keys of the gauges to fetch, or none for every gauge whose series the NERACOOS ERDDAP publishes.",
+                    "left"       : "Optional",
+                    "name"       : "GAUGES",
+                    "positional" : true,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Fetch each gauge's whole series again, replacing every range it holds.",
+                    "left"       : "Off",
+                    "name"       : "--refresh",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+
+            "task": {"forwards": true, "name": "data:fetch:gauges"}
+        },
+        {
+            "name": "tidemark fetch swot",
+
+            "summary":
+                "Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.",
+
+            "usage": "tidemark fetch swot [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "A whole number",
+                "default"    : "24",
+                "flag"       : false,
+                "help"       : "How many passes download at once.",
+                "left"       : "Default `24`",
+                "name"       : "--threads",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": true, "name": "data:fetch:swot"}
+        },
+        {
+            "name": "tidemark login",
+
+            "summary":
+                "Logs in to NASA Earthdata, or names the source that already supplies a login.",
+
+            "usage": "tidemark login [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "No value",
+                "default"    : null,
+                "flag"       : true,
+                "help"       :
+                    "Reads the same sources without prompting and without writing `~/.netrc`, names the one that supplies the login, and exits 1 when none of them does, when Earthdata rejects the one it found, when the token from `EARTHDATA_TOKEN` has expired, does not decode, or carries no readable expiry, or when Earthdata cannot be reached at all. The `earthdata` check in `mise doctor project` runs this mode.",
+                "left"       : "Off",
+                "name"       : "--check",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": false, "name": "data:login"}
+        },
+        {
+            "name": "tidemark run",
+
+            "summary":
+                "Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens.",
+
+            "task"  : null,
+            "usage" : "tidemark run [OPTIONS] [ARGS...]",
+
+            "options": [
+                {
+                    "accepts"    : "Text, any number of times",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The names of the steps to compute, or none for every step.",
+                    "left"       : "Optional",
+                    "name"       : "STEPS",
+                    "positional" : true,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text",
+                    "default"    : "SWOT_L2_LR_SSH_D",
+                    "flag"       : false,
+                    "help"       :
+                        "The Earthdata name of the SWOT data collection every pass is taken from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product, Version D`, which holds all four files the mission writes for each pass and lists passes that the collection of each file alone leaves out.",
+                    "left"       : "Default `SWOT_L2_LR_SSH_D`",
+                    "name"       : "--collection-short-name",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "One of `basic`, `expert`, `unsmoothed`, `windwave`",
+                    "default"    : "expert",
+                    "flag"       : false,
+                    "help"       :
+                        "The file each pass is read from, among the four the collection holds for every pass. The default is the Expert file, which carries every variable the Basic and WindWave files hold beside the terms of each correction applied to it.",
+                    "left"       : "Default `expert`",
+                    "name"       : "--collection-variant",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text",
+                    "default"    : "D",
+                    "flag"       : false,
+                    "help"       :
+                        "The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries.",
+                    "left"       : "Default `D`",
+                    "name"       : "--collection-version",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "0",
+                    "flag"       : false,
+                    "help"       :
+                        "A distance in meters from the nearest coast, zero by default.",
+                    "left"       : "Default `0`",
+                    "name"       : "--min-coast-distance-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts" : "One of `bad`, `degraded`, `good`, `suspect`",
+                    "default" : "good",
+                    "flag"    : false,
+
+                    "help":
+                        "A quality band of a SWOT sample's height, `good` by default, which the handbook names as the band a reader would normally use.",
+
+                    "left"       : "Default `good`",
+                    "name"       : "--quality-flag",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["bad", "degraded", "good", "suspect"],
+
+                    "readings": {
+                        "bad": "A flag of 2³¹ or more, which JPL D-56407 reads as bad.",
+
+                        "degraded":
+                            "A flag from 2³⁰ up to 2³¹ − 1, which JPL D-56407 reads as degraded.",
+
+                        "good":
+                            "A flag of 0, the band the handbook names as the one a reader would normally use.",
+
+                        "suspect":
+                            "A flag from 1 up to 2³⁰ − 1, which JPL D-56407 reads as suspect."
+                    }
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "5000",
+                    "flag"       : false,
+                    "help"       :
+                        "A search radius in meters around a gauge, 5,000 meters by default.",
+                    "left"       : "Default `5000`",
+                    "name"       : "--radius-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "50000",
+                    "flag"       : false,
+                    "help"       :
+                        "The distance in meters from a gauge within which a fetch keeps a SWOT sample, which bounds `radius_m`. The default of 50,000 meters is the radius Vega-Gimenez and colleagues settled on after testing radii out to 100 km, since the smallest differences from the gauges fell between 40 and 60 km.",
+                    "left"       : "Default `50000`",
+                    "name"       : "--reach-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts" : "One of `ellipsoid`, `navd88`",
+                    "default" : "navd88",
+                    "flag"    : false,
+
+                    "help":
+                        "A height reference, NAVD 88 by default, the datum the gauge series use.",
+
+                    "left"       : "Default `navd88`",
+                    "name"       : "--reference",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["ellipsoid", "navd88"],
+
+                    "readings": {
+                        "ellipsoid" :
+                            "The WGS 84 ellipsoid, which the SWOT product reports its own heights above.",
+                        "navd88"    : "NAVD 88, the datum the gauge series use."
+                    }
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Print the log lines the analysis steps write to standard error.",
+                    "left"       : "Off",
+                    "name"       : "--verbose",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ]
+        },
+        {
+            "name": "tidemark schedule",
+
+            "summary":
+                "Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.",
+
+            "usage": "tidemark schedule [OPTIONS]",
+
+            "options": [
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Computes the schedule without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs.",
+                    "left"       : "Off",
+                    "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Print the log lines the analysis steps write to standard error.",
+                    "left"       : "Off",
+                    "name"       : "--verbose",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+
+            "task": {"forwards": true, "name": "data:schedule"}
+        }
+    ]
+}

@@ -313,3 +313,20 @@ def test_each_kind_of_file_matches_only_its_own_names(variant: Variant):
         name,
         variant.granules
     )] == [variant]
+
+
+@mark.parametrize("member", [*Quality, *Reference], ids=str)
+def test_each_band_and_reference_states_its_meaning_as_a_sentence(
+    member: Quality | Reference
+):
+    """
+    Asserts that every quality band and every reference states what it means
+    as one capitalized sentence closing on a period, and that each band
+    but good closes on the band JPL D-56407 reads its flags as, so a band's
+    words cannot name another band's flags.
+    """
+    assert member.meaning[0].isupper()
+    assert member.meaning.endswith(".")
+    assert member in {Quality.GOOD, *Reference} or member.meaning.endswith(
+        f"reads as {member}."
+    )
