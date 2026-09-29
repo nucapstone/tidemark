@@ -6,7 +6,7 @@ Around the Severn Estuary in the United Kingdom, the Level 3 heights that [AVISO
 
 ## The Error Itself
 
-A gauge's reading scatters around the true water level from one sample to the next, and it may also shift with the conditions around the sensor, which matters more, since such an error repeats rather than averaging away. Maine's low-cost gauges are ultrasonic and radar sensors that report the distance down to the water[^baranes2026], as [the station catalog](../sources/coverage.md#reading-the-sensor-type) records gauge by gauge, and an ultrasonic sensor's distance depends on the air beneath it, whereas a radar sensor's does not. The Severn study's low-cost gauges instead read the water level from navigation-satellite signals reflected off the surface[^lichtman2025], so the size of their scatter does not carry over.
+A gauge's reading scatters around the true water level from one sample to the next, and it may also shift with the conditions around the sensor, which matters more, since such an error repeats rather than averaging away. Maine's low-cost gauges are ultrasonic and radar sensors that report the distance down to the water[^baranes2026], as [the station catalog](../sources/coverage.md#reading-the-sensor-type) records gauge by gauge, and an ultrasonic sensor's distance depends on the air beneath it, whereas a radar sensor's does not. The Severn study's low-cost gauges instead read the water level from navigation-satellite signals reflected off the surface[^lichtman2025], so the size of their scatter does not carry over. Their scatter came from the patch of water each one reads moving as the navigation satellites pass overhead, and from wind and waves roughening the surface, which grew at the gauge mounted highest, since it samples a wider area[^lichtman2025].
 
 The drawing below cuts the gauge and the cone it reads down through out of the coast on [The Four Error Sources](errors.md), and `mise figures` writes it from the module that draws it.
 
@@ -22,9 +22,12 @@ Temperature appears once, as *"unresolved temperature related effects within the
 
 Most teams carry the gauge's noise inside the comparison rather than correcting it:
 
-- The Severn team reported its result with and without the noisier gauges[^lichtman2025].
+- The Severn team reported its result with and without the noisier gauges, and since the 0.102 m without them holds each gauge's error as well as SWOT's, it bounds the conventional network's own uncertainty, which sits close to the 0.1 m limit set for the UK's network[^lichtman2025].
+- The same team dropped each gauge whose matches all fell below the 1:1 line of a plot of one record against the other, which they traced to river flow and the seabed around it rather than to either instrument[^lichtman2025].
+- At gauges that dry out at low water, where the record flattens at the river or bed level while the satellite still measures water offshore, they found that level from the bottom half of each tide and dropped the satellite's points below it[^lichtman2025].
 - The Bass Strait comparison entered that 27 mm residual into its error budget as the gauge's precision[^watson2011].
-- A second Severn study treated its gauges as error free, which assigns its whole **13 cm** standard deviation to SWOT[^rong2026].
+- A second Severn study treated its gauges as error free, which assigns its whole **13 cm** standard deviation to SWOT, across 98 matches at six gauges with a slope of 0.99, a root mean square of 0.13 m, and a small bias at every tidal range from 4 to 12 m[^rong2026].
+- The same study's two pressure sensors on the seabed, whose readings it averaged over 10 minutes and corrected for air pressure from nearby stations, differed from SWOT by a root mean square of **0.35 m**, which the authors put down to their moorings swaying in the waves and currents and to the 10-minute mean not landing on the instant of the pass[^rong2026].
 - Maine's network allows the side-by-side test, since an ultrasonic and a radar gauge were installed together at Machias[^baranes2026], which [the station catalog](../sources/coverage.md#the-machias-pair) carries as two datasets.
 
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>

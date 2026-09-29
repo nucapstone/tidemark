@@ -11,9 +11,25 @@ The table sets the sources side by side, and each section below expands one row.
 | **#** | **Error Source** | **How It Shows Up in the Data** | **How Studies Handle It** | **Studies** |
 |---|---|---|---|---|
 | 1 | [The gauge's own measurement](gauge.md) | *Scatter from one reading to the next, beside a shift with the conditions that averaging never removes* | Pair two instruments, solve for each record's random error, and budget for the gauge's noise | [^lichtman2025] [^hay2025] [^zhu2025] [^watson2011] |
-| 2 | [The satellite's measurement](satellite.md) | *A tilt and an offset across the swath that change from pass to pass* | Apply the crossover correction, use the reprocessed product, and model the water vapor near the coast | [^dibarboure2022] [^ubelmann2024] [^hay2025] [^gomezenri2026] |
+| 2 | [The satellite's measurement](satellite.md) | *A tilt and an offset across the swath that change from pass to pass* | Apply the crossover correction, use the reprocessed product, and model the water vapor near the coast | [^dibarboure2022] [^ubelmann2024] [^hay2025] [^gomezenri2026] [^rong2026] |
 | 3 | [The sensor's installed height](height.md) | *A constant offset at one gauge, which averaging never removes* | Level again after a disturbance, look for a step from orbit, and carry the offset as an unknown | [^ray2023] [^watson2011] [^piecuch2017] [^fan2026] |
 | 4 | [Water moving between the readings](water.md) | *A difference that changes with the tide, the distance to the pixels, and the waves* | Read the gauge at the instant of the pass, take the median of nearby pixels, and keep one phase of the tide | [^lichtman2025] [^rong2026] [^vegagimenez2025] [^oelsmann2021] |
+
+## One Study's Budget
+
+Before comparing SWOT with the gauges around the Severn Estuary, the team there listed what each source could add in that estuary, drawing each figure from earlier work, and their list falls into the same four rows[^lichtman2025]. The gauge's own scatter is the one row it leaves out.
+
+| **Source** | **Their Estimate** | **Row** |
+|---|---|---|
+| The satellite's orbit | *About 1 cm* | 2 |
+| Residual error in the spacecraft's roll, the length of its antenna mast, and the drift between its two radar channels | *A few cm* | 2 |
+| The dry and wet troposphere corrections | *A few cm to tens of cm* | 2 |
+| The leveling of each gauge and the motion of the structure it stands on | *0.1 m* | 3 |
+| The EGM2008 geoid that both records are moved onto | *5 to 10 cm* | 3 |
+| Land moving under the gauges | *About 1 cm over ten years* | 3 |
+| Shallow water, waves, wind, tides trapped against the coast, intertidal flats, and river outflow | *Up to tens of cm* | 4 |
+| The sea state bias correction, from an algorithm not tuned to the coast | *A few cm, since the waves there are small* | 4 |
+| Currents and waves moving the water during the measurement | *Under 1 cm* | 4 |
 
 ## Taking the Sources Together
 
@@ -37,13 +53,13 @@ None of the studies read here measures how temperature and humidity, or the wave
 
 [^gomezenri2026]: Gómez-Enri et al. 2026. "Validation of the Surface Water and Ocean Topography (SWOT) KaRIn Sea Level Data." *IEEE Transactions on Geoscience and Remote Sensing* 64: 4205911. <https://doi.org/10.1109/TGRS.2026.3679467>
 
+[^rong2026]: Rong et al. 2026. "Evaluating SWOT in the Coastal Zone: Comparisons With Tide Gauge and Airborne LiDAR in the Bristol Channel and Severn Estuary, UK." *Geophysical Research Letters* 53(2): e2025GL116590. <https://doi.org/10.1029/2025GL116590>
+
 [^ray2023]: Ray et al. 2023. "Offsets in Tide-Gauge Reference Levels Detected by Satellite Altimetry: Ten Case Studies." *Journal of Geodesy* 97(12): 110. <https://doi.org/10.1007/s00190-023-01800-7>
 
 [^piecuch2017]: Piecuch et al. 2017. "Comparison of Full and Empirical Bayes Approaches for Inferring Sea-Level Changes From Tide-Gauge Data." *Journal of Geophysical Research: Oceans* 122(3): 2243–2258. <https://doi.org/10.1002/2016JC012506>
 
 [^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>
-
-[^rong2026]: Rong et al. 2026. "Evaluating SWOT in the Coastal Zone: Comparisons With Tide Gauge and Airborne LiDAR in the Bristol Channel and Severn Estuary, UK." *Geophysical Research Letters* 53(2): e2025GL116590. <https://doi.org/10.1029/2025GL116590>
 
 [^vegagimenez2025]: Vega-Gimenez et al. 2025. "Expanding the Coastal Observation Frontier: SWOT Reveals the Spatial Footprint of Storm Surges." *Geophysical Research Letters* 52(24): e2025GL117299. <https://doi.org/10.1029/2025GL117299>
 

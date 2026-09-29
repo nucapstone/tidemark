@@ -6,9 +6,13 @@ At Rodrigues in the Indian Ocean, two calibration cables switched during a site 
 
 ## The Error Itself
 
-Every height a gauge yields rests on [one surveyed number](../background/network.md), the elevation of its sensor above a **datum** (*the reference level that heights are measured from*). An error in that number is the same at every reading, so a gauge installed wrong is wrong constantly, and nothing in its own record reveals it. Against a satellite, it appears as a fixed offset at that gauge[^lichtman2025]. The studies read such an offset as a change in a number a survey has already fixed, whereas the number itself is what *Tidemark* estimates.
+Every height a gauge yields rests on [one surveyed number](../background/network.md), the elevation of its sensor above a **datum** (*the reference level that heights are measured from*). An error in that number is the same at every reading, so a gauge installed wrong is wrong constantly, and nothing in its own record reveals it. Against a satellite, it appears as a fixed offset at that gauge, and around the Severn Estuary, where only some of the gauges had leveling reports of a known standard, the team expected about **0.1 m** of such error[^lichtman2025]. The studies read such an offset as a change in a number a survey has already fixed, whereas the number itself is what *Tidemark* estimates.
 
 Other constant errors look the same, as 12 NOAA gauges along the US East Coast show. Once moved onto SWOT's reference with [VDatum](https://vdatum.noaa.gov/) and its companion tools, each kept a mean difference of its own (*gauge minus SWOT*), from −0.371 m at Mayport to +0.252 m at Lake Worth Pier, which the authors put down to land in the radar's view, to the datum conversion, and to pixels as far as 50 km from the gauge[^fan2026].
+
+The Severn team's chain of references shows where such constants enter. Each gauge's record went from Ordnance Datum Newlyn onto the ellipsoid through the Ordnance Survey's own tool and then onto the EGM2008 geoid, as SWOT's heights did. That geoid is accurate to about 5 to 10 cm at a resolution near 2 km, in an area where it rises and falls by about 1.5 m over 50 km. The geoid model a gauge was surveyed on mattered by itself, since moving the Severn Bridge gauge from the Ordnance Survey's 2002 model to its 2015 one shifted it by 0.03 m[^lichtman2025]. The second Severn study made the same conversion from Ordnance Datum Newlyn to EGM2008 with PyProj and the Ordnance Survey's transformation grids, noting that the transformation's accuracy has not been validated more than 1 or 2 km offshore, and put the leveling of the network's gauges at better than 0.1 m[^rong2026].
+
+Land moving under a gauge shifts its sensor in the same way, although slowly. Around the Severn it came to about 1 cm over ten years, and the GNSS stations at Newport and Swansea recorded ranges of about 20 mm and 25 mm over the years each ran. The team left it uncorrected over three months of data, whereas a comparison spanning years would correct each gauge from a nearby GNSS station[^lichtman2025].
 
 The drawing below cuts the dashed height the sensor was installed at out of the coast on [The Four Error Sources](errors.md), and `mise figures` writes it from the module that draws it.
 
@@ -17,6 +21,8 @@ The drawing below cuts the dashed height the sensor was installed at out of the 
 ## Its Measured Size
 
 The Rodrigues step came from a method applied at ten gauges, which forms the satellite-minus-gauge series, removes the seasonal cycle, and fits the step and a linear trend together by least squares. The steps ran from 12 to 104 mm in one altimetry product and from 5 to 103 mm in the other. Altimetry alone cannot tell a lost reference level from sudden land movement, so each step was checked against nearby geodetic stations, which record land motion, and against maintenance records. A step of 1 to 2 cm is also detectable only where the satellite and the gauge record the same ocean signal, which is likeliest at small islands in the open ocean[^ray2023].
+
+In the Severn, removing each gauge's own offset along with the slope its difference showed against the water level brought the whole network from a root mean square of 0.137 m to **0.101 m**. That offset takes up a gauge's leveling error and any bias in the satellite's orbit together, so the study could not separate the two[^lichtman2025].
 
 ## Workarounds in the Studies
 
@@ -33,6 +39,8 @@ However the offset is handled, it limits the error budget. At Bass Strait, the s
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 
 [^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>
+
+[^rong2026]: Rong et al. 2026. "Evaluating SWOT in the Coastal Zone: Comparisons With Tide Gauge and Airborne LiDAR in the Bristol Channel and Severn Estuary, UK." *Geophysical Research Letters* 53(2): e2025GL116590. <https://doi.org/10.1029/2025GL116590>
 
 [^watson2011]: Watson et al. 2011. "Absolute Calibration in Bass Strait, Australia: TOPEX, Jason-1 and OSTM/Jason-2." *Marine Geodesy* 34(3–4): 242–260. <https://doi.org/10.1080/01490419.2011.584834>
 
