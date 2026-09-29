@@ -3,9 +3,9 @@ import DefaultTheme      from 'vitepress/theme-without-fonts'
 import { type VNode, h } from 'vue'
 
 import { CLOSING_KEY } from '../lib/config/openings.ts'
-import { Contours }    from './components/contours.ts'
-import { marquee }     from './components/marquee.ts'
-import { NotFound }    from './components/not-found.ts'
+import { Contours }    from './components/front/contours.ts'
+import { marquee }     from './components/front/strip/marquee.ts'
+import { NotFound }    from './components/orbit/not-found.ts'
 import { opening }     from './components/openings.ts'
 import { MARKS }       from './marks.ts'
 

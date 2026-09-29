@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { CLOSES }           from '../../lib/config/openings.ts'
 import { SOURCES, besides } from '../../lib/config/sources.ts'
-import { FOCUSES }          from '../../lib/shared/paint.ts'
+import { FOCUSES }          from '../../lib/shared/drawing/paint.ts'
 import { pageFile }         from '../common/pages.ts'
 
 describe('the four sources', () => {

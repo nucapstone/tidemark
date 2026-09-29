@@ -1,6 +1,6 @@
 import { type MarkdownRenderer, createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
 
-import { pagesDir } from '../../lib/shared/paths.ts'
+import { pagesDir } from '../../lib/shared/site/paths.ts'
 
 type Rule = (md: MarkdownRenderer) => void
 

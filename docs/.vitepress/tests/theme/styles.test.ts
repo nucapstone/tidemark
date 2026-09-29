@@ -3,10 +3,10 @@ import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import * as swatch          from '../../lib/markdown/swatch.ts'
-import { measurementChain } from '../../lib/shared/drawings.ts'
-import * as paint           from '../../lib/shared/paint.ts'
-import { CHART }            from '../../lib/shared/schemas.ts'
-import { OPEN }             from '../../theme/components/coast-map.ts'
+import { measurementChain } from '../../lib/shared/drawing/drawings.ts'
+import * as paint           from '../../lib/shared/drawing/paint.ts'
+import { CHART }            from '../../lib/shared/drawing/schemas.ts'
+import { OPEN }             from '../../theme/components/gauges/coast-map.ts'
 import { stylesIn }         from '../common/markup.ts'
 import * as sheet           from '../common/sheet.ts'
 
@@ -25,7 +25,7 @@ const WIDGETS = {
 } as const
 // VitePress's own steps, at which its default theme rearranges the page, written in rem as it writes them.
 const WIDTHS = new Set(['40rem', '48rem', '60rem'])
-const SHEETS = fs.globSync('*.css', { cwd: STYLES })
+const SHEETS = fs.globSync('**/*.css', { cwd: STYLES })
   .map(name => fs.readFileSync(new URL(name, STYLES), 'utf8'))
   .join('\n')
 const painted = paint.themedCss()

@@ -23,8 +23,8 @@ from tidemark.pipeline.graph    import Graph
 from tidemark.repo.tree         import Tree
 from tidemark.swot.schedule     import Schedule
 
-# The directory holding each JSON file the site reads and `docs:render` writes
-SHARED = Path("docs/.vitepress/lib/shared")
+# The directory holding each file the site reads that `docs:render` writes
+RENDERED = Path("docs/.vitepress/lib/rendered")
 
 
 class Outputs(RootModel[list[Output]]):
@@ -66,47 +66,47 @@ class Outputs(RootModel[list[Output]]):
             ),
             Document.json(
                 name  = "fields",
-                page  = SHARED / "records.json",
+                page  = RENDERED / "records.json",
                 value = lambda: records.fields
             ),
             Document.json(
                 name  = "faces",
-                page  = SHARED / "faces.json",
+                page  = RENDERED / "faces.json",
                 value = lambda: identity.faces.model_dump(mode="json")
             ),
             Document.json(
                 name  = "graph",
-                page  = SHARED / "graph.json",
+                page  = RENDERED / "graph.json",
                 value = lambda: [step.model_dump() for step in Graph.over().shape]
             ),
             Document.json(
                 name  = "palette",
-                page  = SHARED / "palette.json",
+                page  = RENDERED / "palette.json",
                 value = lambda: identity.palette.model_dump()
             ),
             Document.json(
                 name  = "positions",
-                page  = SHARED / "stations.json",
+                page  = RENDERED / "stations.json",
                 value = lambda: Catalog.shipped().positions
             ),
             Document.json(
                 name  = "schedule",
-                page  = SHARED / "schedule.json",
+                page  = RENDERED / "schedule.json",
                 value = lambda: Schedule.shipped().document
             ),
             Document.json(
                 name  = "studies",
-                page  = SHARED / "studies.json",
+                page  = RENDERED / "studies.json",
                 value = lambda: Bibliography.shipped().listed
             ),
             Document.json(
                 name  = "subcommands",
-                page  = SHARED / "commands.json",
+                page  = RENDERED / "commands.json",
                 value = lambda: commands().model_dump()
             ),
             Document.json(
                 name  = "title",
-                page  = SHARED / "title.json",
+                page  = RENDERED / "title.json",
                 value = lambda: identity.title.model_dump()
             ),
             Region(

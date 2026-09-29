@@ -1,5 +1,5 @@
-import { type Route, routed } from '../../lib/shared/analysis-routes.ts'
-import * as analysis          from '../../lib/shared/analysis.ts'
+import { type Route, routed } from '../../lib/shared/analysis/routes.ts'
+import * as analysis          from '../../lib/shared/analysis/graph.ts'
 
 export const CHAIN: analysis.Step[] = [
   { kind: 'object', name: 'source', reads: [],                   says: 'Returns the rows' },

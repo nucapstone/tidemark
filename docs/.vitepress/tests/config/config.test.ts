@@ -5,9 +5,9 @@ import { describe, expect, it }                from 'vitest'
 
 import config           from '../../config.ts'
 import { buildNav }     from '../../lib/config/navigation.ts'
-import { PAGES_DIR }    from '../../lib/shared/constants.ts'
-import { projectFacts } from '../../lib/shared/manifest.ts'
-import { docsDir }      from '../../lib/shared/paths.ts'
+import { PAGES_DIR }    from '../../lib/shared/site/constants.ts'
+import { projectFacts } from '../../lib/shared/site/manifest.ts'
+import { docsDir }      from '../../lib/shared/site/paths.ts'
 
 const { base, description, homepage } = projectFacts(import.meta.url)
 

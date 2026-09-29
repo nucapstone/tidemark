@@ -1,0 +1,42 @@
+/* The front page's hero, the wordmark over the words beneath it. */
+.VPHero .main {
+  max-width : 44rem;
+  order     : 0;
+  width     : 100%;
+}
+
+.tm-wordmark {
+  display : block;
+  width   : min(32rem, 86%);
+  margin  : 0 auto;
+}
+
+.VPHero .text {
+  font-family : var(--vp-font-family-base);
+  font-size   : clamp(1.15rem, 2.2vw, 1.6rem);
+  font-weight : 400;
+  line-height : 1.35;
+  max-width   : 30ch;
+  margin      : 0 auto;
+  color       : var(--vp-c-text-1);
+}
+
+/* The sand the drawings give their land, which the light scheme takes as the sand's own ink. */
+:root { --tm-said: var(--tm-cashmere-shown); }
+
+/* One line right under the wordmark, in the project's second hue, breaking only on a screen
+   too narrow to hold it. */
+.VPHero .tagline {
+  font-family : var(--vp-font-family-base);
+  font-style  : italic;
+  font-size   : clamp(1.1rem, 2.2vw, 1.5rem);
+  line-height : 1.25;
+  max-width   : none;
+  margin      : 0.1rem auto 0;
+  color       : var(--tm-said);
+  text-wrap   : balance;
+}
+
+.VPHero .actions {
+  justify-content: center;
+}

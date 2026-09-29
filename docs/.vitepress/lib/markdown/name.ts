@@ -1,6 +1,6 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { SITE_TITLE } from '../shared/constants.ts'
+import { SITE_TITLE } from '../shared/site/constants.ts'
 import * as tokens    from './tokens.ts'
 
 const MENTION          = tokens.bounded(SITE_TITLE)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import * as openings from '../../lib/config/openings.ts'
 import { PLACED }    from '../../lib/config/placements.ts'
-import { OPENINGS }  from '../../lib/shared/content-schemas.ts'
+import { OPENINGS }  from '../../lib/shared/site/content-schemas.ts'
 import { PAGES }     from '../common/pages.ts'
 
 const closes = Object.entries(openings.CLOSES)

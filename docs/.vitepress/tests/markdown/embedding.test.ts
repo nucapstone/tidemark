@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { embedDrawings } from '../../lib/markdown/embedding.ts'
-import { PLATE_MARK }    from '../../lib/shared/paint.ts'
+import { PLATE_MARK }    from '../../lib/shared/drawing/paint.ts'
 import * as markup       from '../common/markup.ts'
 import { renderer }      from '../common/renderer.ts'
 

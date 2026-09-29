@@ -8,7 +8,7 @@ node --input-type=module <<'NODE'
 import { readFileSync } from "node:fs"
 import { globSync }     from "tinyglobby"
 
-import { PLATE_MARK, SLOTS }                             from "./.vitepress/lib/shared/paint.ts"
+import { PLATE_MARK, SLOTS }                             from "./.vitepress/lib/shared/drawing/paint.ts"
 import { elementsIn, figured, marksIn, nested, stylesIn } from "./.vitepress/tests/common/markup.ts"
 import { classesIn, declaredFor, schemedIn }             from "./.vitepress/tests/common/sheet.ts"
 

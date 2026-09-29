@@ -1,4 +1,4 @@
-import source from './palette.json' with { type: 'json' }
+import source from '../rendered/palette.json' with { type: 'json' }
 
 /**
  * A palette color or a role, as the site names the custom property it declares

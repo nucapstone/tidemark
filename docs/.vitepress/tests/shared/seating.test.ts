@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { SEATING }              from '../../lib/shared/schemas.ts'
+import { SEATING }              from '../../lib/shared/drawing/schemas.ts'
 import { type Rect, placement } from '../../lib/shared/seating.ts'
 
 const ROOM = { height: 800, width: 1200 }

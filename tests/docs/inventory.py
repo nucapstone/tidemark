@@ -105,13 +105,13 @@ def test_the_outputs_carry_the_files_the_site_reads():
     """
     pages = {output.name: output.page for output in Outputs.shipped()}
 
-    assert pages["faces"] == Path("docs/.vitepress/lib/shared/faces.json")
-    assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
-    assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
-    assert pages["palette"] == Path("docs/.vitepress/lib/shared/palette.json")
-    assert pages["positions"] == Path("docs/.vitepress/lib/shared/stations.json")
-    assert pages["studies"] == Path("docs/.vitepress/lib/shared/studies.json")
-    assert pages["subcommands"] == Path("docs/.vitepress/lib/shared/commands.json")
+    assert pages["faces"] == Path("docs/.vitepress/lib/rendered/faces.json")
+    assert pages["fields"] == Path("docs/.vitepress/lib/rendered/records.json")
+    assert pages["graph"] == Path("docs/.vitepress/lib/rendered/graph.json")
+    assert pages["palette"] == Path("docs/.vitepress/lib/rendered/palette.json")
+    assert pages["positions"] == Path("docs/.vitepress/lib/rendered/stations.json")
+    assert pages["studies"] == Path("docs/.vitepress/lib/rendered/studies.json")
+    assert pages["subcommands"] == Path("docs/.vitepress/lib/rendered/commands.json")
 
 
 def test_the_palette_file_carries_every_color_the_record_declares():

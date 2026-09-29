@@ -2,7 +2,7 @@ import type { DefaultTheme } from 'vitepress'
 
 import { frontPage, setupBlock } from '../../lib/config/front-page.ts'
 import { buildSidebar }          from '../../lib/config/navigation.ts'
-import { pagesDir }              from '../../lib/shared/paths.ts'
+import { pagesDir }              from '../../lib/shared/site/paths.ts'
 
 /**
  * What `useData` hands a component on the front page, meaning the page's

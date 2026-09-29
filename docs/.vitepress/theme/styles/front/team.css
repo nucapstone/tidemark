@@ -1,0 +1,88 @@
+/* The team is stamped on a survey benchmark disk in the sand's tones, the authors in the brand's. */
+:root {
+  --tm-disk-face  : var(--tm-cashmere);
+  --tm-disk-inner : color-mix(in srgb, var(--tm-cashmere) 52%, var(--tm-ground-lift));
+  --tm-disk-names : var(--tm-toronto-deep);
+  --tm-disk-stamp : color-mix(in srgb, var(--tm-cashmere-ink) 78%, var(--tm-dark));
+}
+
+.dark {
+  --tm-disk-face  : color-mix(in srgb, var(--tm-cashmere) 34%, var(--tm-dark-lift));
+  --tm-disk-inner : color-mix(in srgb, var(--tm-cashmere) 16%, var(--tm-dark-lift));
+  --tm-disk-names : var(--tm-toronto-pale);
+  --tm-disk-stamp : var(--tm-cashmere);
+}
+
+.tm-team {
+  display               : grid;
+  grid-template-columns : 320px minmax(0, 1fr);
+  gap                   : 24px 56px;
+  align-items           : center;
+  margin-top            : 1.5rem;
+}
+
+.tm-team-disk svg {
+  display   : block;
+  width     : 100%;
+  max-width : 320px;
+  height    : auto;
+}
+
+.tm-team-words { max-width: 46rem; }
+
+.vp-doc .tm-team-words > p { margin: 0; }
+
+.tm-disk-face {
+  fill         : var(--tm-disk-face);
+  stroke       : var(--tm-disk-stamp);
+  stroke-width : 1.5;
+}
+
+.tm-disk-lip {
+  fill           : none;
+  stroke         : var(--tm-disk-stamp);
+  stroke-width   : 0.75;
+  stroke-opacity : 0.6;
+}
+
+.tm-disk-inner {
+  fill         : var(--tm-disk-inner);
+  stroke       : var(--tm-disk-stamp);
+  stroke-width : 1;
+}
+
+.tm-disk-rim {
+  font           : 500 10.5px var(--vp-font-family-mono);
+  letter-spacing : 0.16em;
+  fill           : var(--tm-disk-stamp);
+}
+
+.tm-disk-authors { fill: var(--tm-disk-names); }
+
+.tm-disk-dot { fill: var(--tm-disk-stamp); }
+
+.tm-disk-cross {
+  fill         : none;
+  stroke       : var(--tm-disk-stamp);
+  stroke-width : 1.5;
+}
+
+/* The wordmark's own file names its letters and its monogram, which the disk stamps in its two tones. */
+.tm-disk-mark .w { fill: var(--tm-disk-stamp); }
+
+.tm-disk-mark .m { fill: var(--tm-disk-names); }
+
+.tm-disk-address {
+  font           : 500 8px var(--vp-font-family-mono);
+  letter-spacing : 0.2em;
+  fill           : var(--tm-disk-stamp);
+  text-anchor    : middle;
+}
+
+@media (width < 48rem) {
+  .tm-team {
+    grid-template-columns : minmax(0, 1fr);
+    justify-items         : center;
+    text-align            : center;
+  }
+}

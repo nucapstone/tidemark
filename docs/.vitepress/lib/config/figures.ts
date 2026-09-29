@@ -1,5 +1,5 @@
-import * as drawings             from '../shared/drawings.ts'
-import { type Drawing, FOCUSES } from '../shared/paint.ts'
+import * as drawings             from '../shared/drawing/drawings.ts'
+import { type Drawing, FOCUSES } from '../shared/drawing/paint.ts'
 
 /**
  * Each drawing a page embeds, under the name it is committed as, which both
