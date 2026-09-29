@@ -134,9 +134,9 @@ describe('the sheer surface', () => {
   })
 
   it.each(Object.entries(WIDGETS))(
-    'falls back under %s on its own opaque ground',
+    'reads the sheer surface once under %s, falling back on its own opaque ground',
     (widget, ground) => {
-      expect(Object.fromEntries(grounds)[widget]).toStrictEqual(ground)
+      expect(grounds.filter(([named]) => named === widget)).toStrictEqual([[widget, ground]])
     }
   )
 
@@ -165,12 +165,12 @@ describe('the sheer surface', () => {
   })
 
   it.each([
-    { mark: 'tm-input-title', reads: '--vp-c-brand-2'     },
-    { mark: 'tm-stamp',       reads: '--tm-cashmere-text' },
-    { mark: 'tm-sum-op',      reads: '--vp-c-text-2'      },
-    { mark: 'tm-team-words',  reads: '--vp-c-brand-2'     }
-  ])('sets the words $mark marks on the sheer surface in $reads', ({ mark, reads }) => {
-    expect(sheet.declaredFor(SHEETS, mark).color?.reads).toStrictEqual([reads])
+    { names: ['tm-input-title', 'a'],      reads: '--vp-c-brand-2',     sets: 'an input title’s link'      },
+    { names: ['tm-team-words', 'a'],       reads: '--vp-c-brand-2',     sets: 'a link in the team’s words' },
+    { names: ['tm-stamp'],                 reads: '--tm-cashmere-text', sets: 'a stamp’s words'            },
+    { names: ['tm-sum-op'],                reads: '--vp-c-text-2',      sets: 'a sum’s operators'          }
+  ])('sets $sets on the sheer surface in $reads', ({ names, reads }) => {
+    expect(sheet.declaredFor(SHEETS, ...names).color?.reads).toStrictEqual([reads])
   })
 })
 
@@ -187,18 +187,25 @@ describe('the frames standing on the sheer surface', () => {
   )
 
   it.each(Object.entries(FRAMES))(
-    'falls back under %s on the opaque ground it carried before',
+    'falls back under %s on its own opaque ground',
     (frame, ground) => {
       // A later rule naming the frame replaces an earlier one, as the terminal's own rule does.
       expect(Object.fromEntries(standing)[frame]).toStrictEqual(ground)
     }
   )
+
+  it('lays nothing beneath a frame wherever the surface is set, so the surface is laid once', () => {
+    expect(sheet.declaredFor(sheet.unqueried(SHEETS))['--tm-on-sheer']?.values).toStrictEqual(['transparent'])
+  })
 })
 
 describe('where the sheer surface begins and ends', () => {
-  it('lays the reading order’s surface under its grid rather than its positioned staff', () => {
-    expect(laid).not.toContain('tm-reading-staff')
-  })
+  it.each(['tm-reading', 'tm-reading-staff', 'tm-strip', 'tm-team'])(
+    'lays no second surface under %s, which the shared class lays once',
+    widget => {
+      expect(laid).not.toContain(widget)
+    }
+  )
 
   it('sets the opening words on the page’s own ground rather than on the surface', () => {
     expect(laid).not.toContain('tm-opening')
@@ -208,19 +215,28 @@ describe('where the sheer surface begins and ends', () => {
 
   it('eases the page’s own ground out past the opening words’ last line', () => {
     const laying = sheet.declaredFor(SHEETS, 'tm-opening-strip', 'tm-opening')
-    const [stop] = laying['border-image-source']!.lengths
-    expect(laying['border-image-outset']!.lengths).toContain(stop)
+    const [stop] = laying['border-image-source']!.values
+    // The outset's top is a bare `0`, which holds no length, so its values read its right, bottom, and left.
+    expect(laying['border-image-outset']!.values).toStrictEqual(['100vw', stop, '100vw'])
+    expect(laying['border-image-source']!.values).toStrictEqual([stop, 'transparent'])
   })
 
   it('eases the surface out below a widget as it eases in above', () => {
     const laying           = sheet.declaredFor(SHEETS, 'tm-sheer')
-    const [above, , below] = laying['border-image-outset']!.lengths
+    const [above, , below] = laying['border-image-outset']!.values
     expect(below).toBe(above)
-    expect(laying['border-image-source']!.lengths).toStrictEqual([above, above])
+    expect(laying['border-image-source']!.values).toStrictEqual(['transparent', above, above, 'transparent'])
   })
 
+  it.each([{ names: ['tm-opening-strip', 'tm-opening'] }, { names: ['tm-sheer'] }])(
+    'fills the ground laid under $names rather than framing only its edge',
+    ({ names }) => {
+      expect(sheet.declaredFor(SHEETS, ...names)['border-image-slice']?.values).toStrictEqual(['fill'])
+    }
+  )
+
   it('keeps as much room below the key’s last line as above its first', () => {
-    const [above, below] = sheet.declaredFor(SHEETS, 'tm-key-rack')['padding-block']!.lengths
+    const [above, below] = sheet.declaredFor(SHEETS, 'tm-key-rack')['padding-block']!.values
     expect(below).toBe(above)
   })
 })
