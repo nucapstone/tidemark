@@ -79,7 +79,7 @@ The Expert file's `comment` attributes give the sign that undoes each correction
 | The anomaly against the DTU25 mean sea surface | `ssha_filtered + mss - mss_dtu`, Unsmoothed only, and `ssha_unfiltered` or `ssha_unedited` take the same sum |
 
 - Table 6 names the load tide `loading_tide_fes` and the GOT tide `ocean_tide_got`, whereas the text beside them writes `loading_tide_fes22` and `ocean_tide_got56`, so a reader takes each name from the file in hand
-- Table 6 says `ocean_tide_got` includes the long-period non-equilibrium tides, whereas Table 5 says `ocean_tide` includes the equilibrium and non-equilibrium ones, so the GOT5.6 swap may leave the long-period equilibrium tide in the anomaly, a gap the handbook's wording leaves open rather than one it states
+- Table 6 says `ocean_tide_got` includes the long-period non-equilibrium tides, whereas Table 5 says `ocean_tide` includes the equilibrium and non-equilibrium ones, so the GOT5.6 swap may leave the long-period equilibrium tide in the anomaly, a gap the handbook's wording leaves open rather than one it states, and §4.6.3.2 labels the result of that formula as corrected using the FES2022 model, where the text around it describes applying GOT instead of FES
 - Neither Table 5 nor Table 6 lists a pole tide or a solid Earth tide variable, so no Level 3 file adds either back
 
 ## The Three Anomalies
