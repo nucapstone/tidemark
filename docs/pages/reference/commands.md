@@ -224,25 +224,17 @@ recording anything.
     correction applied to it. *[choices: basic, expert, unsmoothed, windwave]* *[default: expert]*
 * `--collection-version`: The version of the collection that Earthdata publishes, which the granule
     search sends beside the collection's name. PO.DAAC ends each Version D
-    collection's short name with the same letter this setting carries, so
-    moving to a later version changes both this setting and the name above. *[default: D]*
-* `--min-coast-distance-m`: The distance in meters from the nearest coast that a SWOT sample has to
-    exceed to be compared against a gauge. The default of zero admits every
-    sample. *[default: 0]*
-* `--quality-flag`: The quality band a SWOT sample has to fall in to be compared against a
-    gauge, read from the integer of its height's quality flag. The default
-    admits the good samples alone, which the handbook names as the ones a
-    reader would normally use. *[choices: bad, degraded, good, suspect]* *[default: good]*
-* `--radius-m`: The distance in meters from a gauge within which a SWOT sample is compared
-    against that gauge. The default is 5,000 meters. *[default: 5000]*
+    collection's short name with the same letter this setting carries. *[default: D]*
+* `--min-coast-distance-m`: A distance in meters from the nearest coast, zero by default. *[default: 0]*
+* `--quality-flag`: A quality band of a SWOT sample's height, `good` by default, which the
+    handbook names as the band a reader would normally use. *[choices: bad, degraded, good, suspect]* *[default: good]*
+* `--radius-m`: A search radius in meters around a gauge, 5,000 meters by default. *[default: 5000]*
 * `--reach-m`: The distance in meters from a gauge within which a fetch keeps a SWOT
-    sample, which bounds every radius the comparison can test. The default
+    sample, which bounds `radius_m`. The default
     of 50,000 meters is the radius Vega-Gimenez and colleagues settled on
     after testing radii out to 100 km, since the smallest differences from
     the gauges fell between 40 and 60 km. *[default: 50000]*
-* `--reference`: The height reference both readings are converted to before they are
-    compared. The default is NAVD 88, the datum the gauge series already
-    use. *[choices: ellipsoid, navd88]* *[default: navd88]*
+* `--reference`: A height reference, NAVD 88 by default, the datum the gauge series use. *[choices: ellipsoid, navd88]* *[default: navd88]*
 * `--verbose`: Print the log lines the analysis steps write to standard error. *[default: False]*
 
 #### `tidemark schedule`

@@ -51,7 +51,7 @@ const PANELS: readonly Panel[] = [
       drawn : marks.key('band'),
       name  : 'Where a gauge meets its survey',
       says  : 'Where a target has a survey, it is held aside as the judge, and an answer from the passes '
-            + 'counts only inside the band that survey is designed to hold. Nothing here claims one yet.'
+            + 'counts only inside the band that survey is designed to hold. '
     }
   }
 ]

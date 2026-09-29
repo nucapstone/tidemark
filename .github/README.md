@@ -16,7 +16,7 @@
 *Tidemark* compares the two readings at the low-cost gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast. It holds the NOAA stations on the open coast and the USGS gauges in its estuaries as the standard, since an agency has already established the vertical reference of each. The [documentation site](https://tidemark.fyi/) explains the problem, the inputs, and how the analysis is computed.
 
 > [!NOTE]
-> *Tidemark* is early in its development, and the package, the data access, and the comparison method are being built one issue at a time. Each week's release gathers every change merged since the one before it.
+> Each week's release gathers every change merged since the one before it.
 
 ---
 
@@ -28,7 +28,7 @@ SWOT measures a given stretch of coast only when the satellite passes overhead, 
 2. Whether the elevations the passes give a low-cost gauge's sensor settle on one answer as they accumulate, once each pass is checked against the anchors it crosses, since a single pass is noisy
 3. How far that answer falls from the sensor's surveyed elevation, which is the accuracy a new gauge could expect without a survey crew's visit
 
-The survey protocol the network follows is designed to hold a sensor's vertical uncertainty under **five centimeters**, and since the network's published account[^baranes2026] does not report the uncertainty its surveys reached, that design goal is the figure an estimate from orbit has to meet. **[The Unsurveyed Gauge](https://tidemark.fyi/background/network)** sets out where the number comes from, and nothing here claims an answer to any of these questions yet.
+The survey protocol the network follows is designed to hold a sensor's vertical uncertainty under **five centimeters**, and since the network's published account[^baranes2026] does not report the uncertainty its surveys reached, that design goal is the figure an estimate from orbit has to meet. **[The Unsurveyed Gauge](https://tidemark.fyi/background/network)** sets out where the number comes from.
 
 ---
 
