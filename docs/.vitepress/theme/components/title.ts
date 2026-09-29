@@ -1,12 +1,11 @@
-import { usePreferredReducedMotion, useTransition }               from '@vueuse/core'
 import { computed, defineComponent, h, ref } from 'vue'
 
-import { CURVE, DURATIONS } from '../../lib/shared/timing.ts'
-import title                from '../../lib/shared/title.json' with { type: 'json' }
-import { Choice }           from '../choice.ts'
-import { Guides }           from '../guides.ts'
-import { pager }            from '../pager.ts'
-import { Stack }            from '../stack.ts'
+import title          from '../../lib/shared/title.json' with { type: 'json' }
+import { Choice }     from '../choice.ts'
+import { Guides }     from '../guides.ts'
+import { useSettled } from '../motion.ts'
+import { pager }      from '../pager.ts'
+import { Stack }      from '../stack.ts'
 
 /**
  * One length the title is built from, as `Title.readings` writes it.
@@ -45,14 +44,9 @@ export const Title = defineComponent({
 
   setup() {
     const key     = ref(KEYS[0]!)
-    const motion  = usePreferredReducedMotion()
     const reading = computed(() => readingOf(key.value))
     const steps   = new Choice(key, KEYS)
-    const counted = useTransition(() => reading.value.length, {
-      disabled : computed(() => motion.value === 'reduce'),
-      duration : DURATIONS.settle,
-      easing   : CURVE
-    })
+    const counted = useSettled(() => reading.value.length)
     const turn = (by: number): void => {
       key.value = KEYS[(KEYS.indexOf(key.value) + by + KEYS.length) % KEYS.length]!
     }

@@ -180,8 +180,23 @@ function ring(hatch: string, held: Held, spec: Ring = SCHEDULE.ring): VNode {
     h('path', { 'class': 'tm-ring-band', 'd': `${round(outer)} ${round(inner)}`, 'fill-rule': 'evenodd' }),
     h('circle', { class: 'tm-ring-edge', r: svg.fmt(outer) }),
     h('circle', { class: 'tm-ring-hole', fill: `url(#${hatch})`, r: svg.fmt(inner) }),
-    h('text', { 'class': 'tm-ring-span', 'text-anchor': 'middle', 'y': svg.fmt(outer + spec.span) }, SPAN)
+    h('text', { 'class': 'tm-ring-span', ...spanAt(x, y, outer, spec) }, SPAN)
   ])
+}
+
+/**
+ * Where the ring's label stands off the place, `spec.span` beneath the ring
+ * where the plate has room below it and above the ring otherwise, and held to
+ * the plate's margin where the place sits within half the room a name needs
+ * of a side, which the label's words fit inside.
+ */
+function spanAt(x: number, y: number, outer: number, spec: Ring): Record<'text-anchor' | 'x' | 'y', string> {
+  const below = y + outer + spec.span <= PLATE.height - spec.margin
+  const dy    = svg.fmt(below ? outer + spec.span : -(outer + spec.span / 2))
+  const right = PLATE.width - spec.margin - x
+  if (x < spec.room / 2) return { 'text-anchor': 'start', 'x': svg.fmt(spec.margin - x), 'y': dy }
+  if (right < spec.room / 2 - spec.margin) return { 'text-anchor': 'end', 'x': svg.fmt(right), 'y': dy }
+  return { 'text-anchor': 'middle', 'x': '0', 'y': dy }
 }
 
 /**

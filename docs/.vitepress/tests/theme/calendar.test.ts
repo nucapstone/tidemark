@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
-import { h }                    from 'vue'
+import { h, nextTick }          from 'vue'
 
 import * as calendar           from '../../lib/shared/calendar.ts'
 import * as dates              from '../../lib/shared/dates.ts'
@@ -9,9 +9,19 @@ import * as schedule           from '../../lib/shared/schedule.ts'
 import { Calendar }            from '../../theme/components/calendar.ts'
 import { SpanStrip }         from '../../theme/components/calendar-strip.ts'
 import { Menu }                from '../../theme/menu.ts'
-import { test }                from '../common/mounting.ts'
+import { after, asking, frames, test } from '../common/mounting.ts'
 
 const STONINGTON = schedule.PLACES.find(place => place.name.startsWith('Stonington'))!
+
+/**
+ * Moves the stopped clock `milliseconds` on and draws one frame, so a glide the
+ * calendar started reaches wherever that much time takes it.
+ */
+async function glided(milliseconds: number): Promise<void> {
+  await after(milliseconds)
+  frames(1 / 60)
+  await nextTick()
+}
 
 /**
  * The calendar on the page over a table standing for its region, beside ways
@@ -34,7 +44,8 @@ describe('the calendar at rest', () => {
   test('opens on the place the tuning names, counting its pass numbers', () => {
     const { widget } = shown()
     expect(widget.find('.tm-menu-title').text()).toBe(calendar.START.title)
-    expect(widget.find('.tm-calendar-stat').text()).toBe(`${calendar.START.numbers.length} looks every 21 days`)
+    expect(widget.find('.tm-calendar-stat').text())
+      .toBe(`${calendar.START.numbers.length} looks every 21 days`)
   })
 
   test('draws every day of its weeks, and a circle for each look that falls in them', () => {
@@ -123,6 +134,7 @@ describe('moving through the span', () => {
     const ring             = widget.findAll('.tm-span-ring')[0]!
     await ring.trigger('pointerdown')
     await ring.trigger('click')
+    await glided(1000)
     expect(widget.find('.tm-calendar-arrived').exists()).toBe(true)
     expect(well()).toBe(widget.find('.tm-calendar-arrived').attributes('aria-label'))
   })
@@ -142,7 +154,41 @@ describe('moving through the span', () => {
     track.element.getBoundingClientRect = () => DOMRect.fromRect({ height: 30, width: 1000, x: 0, y: 0 })
     track.element.setPointerCapture = vi.fn<(pointer: number) => void>()
     await track.trigger('pointerdown', { button: 0, clientX: 1000, pointerId: 1 })
+    await glided(1000)
     expect(widget.find<HTMLElement>('.tm-calendar-note').element.style.visibility).toBe('visible')
     expect(widget.findAll('.tm-calendar-out').length).toBeGreaterThan(0)
+  })
+})
+
+describe('the window gliding', () => {
+  /**
+   * The calendar pressed on the strip's last day, with its track laid out a
+   * thousand pixels wide.
+   */
+  async function pressed() {
+    const { widget } = shown()
+    const track      = widget.find<HTMLElement>('.tm-span-track')
+    track.element.getBoundingClientRect = () => DOMRect.fromRect({ height: 30, width: 1000, x: 0, y: 0 })
+    track.element.setPointerCapture = vi.fn<(pointer: number) => void>()
+    await track.trigger('pointerdown', { button: 0, clientX: 1000, pointerId: 1 })
+    return widget
+  }
+
+  test('slides the weeks toward a press on the strip, drawing one more week while they slide', async () => {
+    const widget    = await pressed()
+    const { count } = calendar.windowAt(0)
+    await glided(100)
+    expect(widget.findAll('.tm-calendar-sliding .tm-calendar-day')).toHaveLength((count + 1) * 7)
+    await glided(1000)
+    expect([widget.find('.tm-calendar-sliding').exists(), widget.findAll('.tm-calendar-day').length])
+      .toStrictEqual([false, count * 7])
+  })
+
+  test('lands at once for a reader who prefers reduced motion', async () => {
+    await asking('reduce')
+    const widget    = await pressed()
+    const { count } = calendar.windowAt(0)
+    expect([widget.find('.tm-calendar-sliding').exists(), widget.findAll('.tm-calendar-day').length])
+      .toStrictEqual([false, count * 7])
   })
 })

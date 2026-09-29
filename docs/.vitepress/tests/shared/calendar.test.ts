@@ -63,6 +63,21 @@ describe('the weeks the calendar draws', () => {
   })
 })
 
+describe('the window', () => {
+  const from = schedule.BOUNDS[0] + 70 * dates.DAY
+  const rest = calendar.windowAt(from)
+  const half = calendar.windowAt(from, from - 3.5 * dates.DAY)
+
+  it('shows the weeks the calendar holds at rest, with nothing left to slide', () => {
+    expect([rest.slid, rest.weeks.length]).toStrictEqual([0, SCHEDULE.calendar.weeks])
+  })
+
+  it('slides by the share of a week still to glide, drawing one more week to slide in', () => {
+    expect([half.slid, half.weeks.length, half.weeks[1]!.days[0]!.date])
+      .toStrictEqual([0.5, SCHEDULE.calendar.weeks + 1, rest.weeks[0]!.days[0]!.date])
+  })
+})
+
 describe('the strip of the whole span', () => {
   it('lays the span from 0 at its first look to 1 at its last, and reads a share back as an instant', () => {
     expect(calendar.along(schedule.BOUNDS[0])).toBe(0)

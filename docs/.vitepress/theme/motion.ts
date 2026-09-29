@@ -1,5 +1,9 @@
-import { type MaybeComputedElementRef, useElementVisibility, usePreferredReducedMotion } from '@vueuse/core'
-import { onMounted, onUnmounted, watch } from 'vue'
+import {
+  type MaybeComputedElementRef, useElementVisibility, usePreferredReducedMotion, useTransition
+} from '@vueuse/core'
+import { type ComputedRef, type MaybeRefOrGetter, computed, onMounted, onUnmounted, watch } from 'vue'
+
+import { CURVE, DURATIONS } from '../lib/shared/timing.ts'
 
 /**
  * Runs a drawing on the browser's clock from the moment it is mounted until it
@@ -27,5 +31,22 @@ export function useDriven(
     if (!drive) return
     watch(moving, now => now ? drive.start() : drive.stop(), { immediate: true })
     onUnmounted(drive.stop)
+  })
+}
+
+/**
+ * A value that settles on `source` each time it changes, over the site's
+ * settle duration and along its glide, landing at once for a reader who
+ * prefers reduced motion and wherever `gliding` reads false.
+ */
+export function useSettled<T>(
+  source  : MaybeRefOrGetter<T>,
+  gliding : () => boolean = () => true
+): ComputedRef<T> {
+  const motion = usePreferredReducedMotion()
+  return useTransition(source, {
+    disabled : computed(() => motion.value === 'reduce' || !gliding()),
+    duration : DURATIONS.settle,
+    easing   : CURVE
   })
 }

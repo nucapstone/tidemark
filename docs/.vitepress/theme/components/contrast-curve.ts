@@ -1,12 +1,12 @@
-import { useElementSize, usePreferredReducedMotion, useTransition } from '@vueuse/core'
-import { type Ref, type VNode, computed, defineComponent, h, ref }  from 'vue'
+import { useElementSize }                                          from '@vueuse/core'
+import { type Ref, type VNode, computed, defineComponent, h, ref } from 'vue'
 
 import { contrast, lightness } from '../../lib/shared/color.ts'
 import { WIDGETS }             from '../../lib/shared/identity-schemas.ts'
 import * as palette            from '../../lib/shared/palette.ts'
 import { range }               from '../../lib/shared/svg.ts'
-import { CURVE, DURATIONS }    from '../../lib/shared/timing.ts'
 import { WIDEST, written }     from '../meter.ts'
+import { useSettled }          from '../motion.ts'
 
 /**
  * One point where the curve draws it, in the plot's own pixels, beside how
@@ -251,13 +251,9 @@ export const ContrastCurve = defineComponent({
   setup(props, { emit }) {
     const plate     = ref<HTMLElement>()
     const hot       = ref<palette.PaletteName>()
-    const motion    = usePreferredReducedMotion()
     const { width } = useElementSize(plate, { height: 0, width: 0 }, { box: 'border-box' })
     const color     = computed(() => props.color as palette.DeclaredName)
-    const glided    = useTransition(
-      () => aimed(color.value, props.step as palette.PaletteName),
-      { disabled: computed(() => motion.value === 'reduce'), duration: DURATIONS.settle, easing: CURVE }
-    )
+    const glided    = useSettled(() => aimed(color.value, props.step as palette.PaletteName))
     const pick = (token: palette.PaletteName): void => { emit('update:step', token) }
 
     return () => {

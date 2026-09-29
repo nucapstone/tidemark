@@ -1,8 +1,7 @@
-import { usePreferredReducedMotion, useTransition } from '@vueuse/core'
-import { computed, defineComponent, h, useId }      from 'vue'
+import { defineComponent, h, useId } from 'vue'
 
-import { CONTRASTS }        from '../lib/shared/palette.ts'
-import { CURVE, DURATIONS } from '../lib/shared/timing.ts'
+import { CONTRASTS }  from '../lib/shared/palette.ts'
+import { useSettled } from './motion.ts'
 
 /**
  * A ratio's figure, cut to hundredths rather than rounded, so a ratio short of
@@ -50,14 +49,9 @@ export const Meter = defineComponent({
   props : { label: { required: true, type: String }, ratio: { required: true, type: Number } },
 
   setup(props) {
-    const id     = useId()
-    const motion = usePreferredReducedMotion()
-    const shown  = useTransition(() => props.ratio, {
-      disabled : computed(() => motion.value === 'reduce'),
-      duration : DURATIONS.settle,
-      easing   : CURVE
-    })
-    const ticks  = Object.entries(CONTRASTS)
+    const id    = useId()
+    const shown = useSettled(() => props.ratio)
+    const ticks = Object.entries(CONTRASTS)
     return () => h('div', {
       'aria-labelledby' : id,
       'aria-valuemax'   : WIDEST,

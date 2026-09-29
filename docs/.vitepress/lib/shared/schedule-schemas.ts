@@ -52,7 +52,7 @@ export const SCHEDULE: { calendar: Calendar, ring: Ring } = {
   ring: {
     dot    : 3.4,
     foot   : 3,
-    frame  : 30_000,
+    frame  : 10_000,
     halo   : 11.5,
     leader : 6,
     margin : 10,

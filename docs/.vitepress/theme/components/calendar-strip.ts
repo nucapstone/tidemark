@@ -96,7 +96,7 @@ export const SpanStrip = defineComponent({
     const track = ref<HTMLElement>()
     const days  = computed({
       get : () => (props.from - schedule.BOUNDS[0]) / dates.DAY,
-      set : day => { emit('update:from', schedule.BOUNDS[0] + day * dates.DAY) }
+      set : day => { emit('update:from', schedule.BOUNDS[0] + day * dates.DAY, grip.sweeping.value) }
     })
     const pointed = (event: PointerEvent): number => {
       const box = track.value!.getBoundingClientRect()

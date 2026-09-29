@@ -4,9 +4,18 @@
    takes, and a pass leaving the gauge in its gap takes the muted gray and a broken line. */
 .tm-ring { container-type: inline-size; }
 
+/* The list column the ring map sets beside its coast and its padding, which the calendar's
+   header reads as well, so the chip naming the picked gauge stands as wide in both. */
+.tm-ring,
+.tm-calendar {
+  --tm-schedule-side : 16rem;
+  --tm-schedule-pad  : 14px;
+  --tm-schedule-chip : calc(var(--tm-schedule-side) - 2 * var(--tm-schedule-pad));
+}
+
 .tm-ring-frame {
   display               : grid;
-  grid-template-columns : 16rem minmax(0, 1fr);
+  grid-template-columns : var(--tm-schedule-side) minmax(0, 1fr);
   border                : var(--tm-hairline);
   border-radius         : 8px;
   background            : var(--tm-raised);
@@ -18,7 +27,9 @@
   justify-items : start;
   gap           : 10px;
   min-width     : 0;
-  padding       : 12px 14px;
+  padding       : 12px var(--tm-schedule-pad);
+
+  > .tm-menu { justify-self: stretch; }
 }
 
 .tm-ring-list,
@@ -332,7 +343,16 @@
   flex-wrap   : wrap;
   align-items : center;
   gap         : 8px 12px;
-  padding     : 12px 14px;
+  padding     : 12px var(--tm-schedule-pad);
+
+  > .tm-menu {
+    flex      : 0 1 var(--tm-schedule-chip);
+    min-width : 0;
+  }
+}
+
+@container (width < 600px) {
+  .tm-calendar-head > .tm-menu { flex-basis: 100%; }
 }
 
 .tm-calendar-stat,
@@ -340,11 +360,28 @@
 .tm-calendar-note { color: var(--vp-c-text-2); }
 
 .tm-calendar-grid {
+  --tm-calendar-day     : 42px;
+  --tm-calendar-gap     : 2px;
+  --tm-calendar-pitch   : calc(var(--tm-calendar-day) + var(--tm-calendar-gap));
   display               : grid;
   grid-template-columns : 2.25rem repeat(7, minmax(0, 1fr));
-  gap                   : 2px;
+  gap                   : var(--tm-calendar-gap);
   padding               : 0 14px 10px;
 }
+
+/* The weeks beneath the weekdays, on the grid's own columns, which slide by the share of a week
+   the window has still to glide while it glides, clipped to the weeks the calendar shows. */
+.tm-calendar-weeks {
+  display               : grid;
+  grid-column           : 1 / -1;
+  grid-template-columns : subgrid;
+  gap                   : inherit;
+  height                : calc(var(--tm-calendar-shown) * var(--tm-calendar-pitch) - var(--tm-calendar-gap));
+
+  > * { translate: 0 calc(var(--tm-calendar-slid) * -1 * var(--tm-calendar-pitch)); }
+}
+
+.tm-calendar-sliding { overflow: hidden; }
 
 .tm-calendar-year,
 .tm-calendar-turn {
@@ -367,7 +404,7 @@
   display        : grid;
   align-items    : end;
   justify-items  : center;
-  height         : 42px;
+  height         : var(--tm-calendar-day);
   border-radius  : 4px;
   padding-bottom : 3px;
   background     : color-mix(in srgb, var(--vp-c-bg) 70%, var(--tm-raised));
@@ -479,12 +516,11 @@
 
 @container (width < 480px) {
   .tm-calendar-grid {
+    --tm-calendar-day     : 38px;
+    --tm-calendar-gap     : 1px;
     grid-template-columns : 1.5rem repeat(7, minmax(0, 1fr));
-    gap                   : 1px;
     padding               : 0 8px 10px;
   }
-
-  .tm-calendar-day { height: 38px; }
 
   .tm-calendar-look {
     width       : 20px;

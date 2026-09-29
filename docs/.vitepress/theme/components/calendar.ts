@@ -4,19 +4,22 @@ import * as calendar       from '../../lib/shared/calendar.ts'
 import * as dates          from '../../lib/shared/dates.ts'
 import * as schedule       from '../../lib/shared/schedule.ts'
 import { Menu }            from '../menu.ts'
+import { useSettled }      from '../motion.ts'
 import { everyValue }      from '../values.ts'
-import { SpanStrip }     from './calendar-strip.ts'
+import { SpanStrip }       from './calendar-strip.ts'
 import { SwathSpots }      from './calendar-spots.ts'
 import { offered, toneOf } from './places.ts'
 
 /**
  * What the calendar shows at a moment and the moves that change it, meaning
- * the place picked, the Sunday its window opens on, the pass lit and the pass
- * held lit, the look a ring on the strip took the calendar to, and the
- * sentence the well reads in place of its resting one.
+ * the place picked, the Sunday its window opens on and whether the window
+ * glides there, the pass lit and the pass held lit, the look a ring on the
+ * strip took the calendar to, and the sentence the well reads in place of its
+ * resting one.
  */
 class Reading {
   readonly arrived = shallowRef<schedule.Look>()
+  readonly glides  = ref(false)
   readonly lit     = ref<number>()
   readonly pinned  = ref<number>()
   readonly station = ref(calendar.START.station)
@@ -56,6 +59,7 @@ class Reading {
    * every pass and every look go.
    */
   readonly pick = (key: string): void => {
+    this.glides.value  = false
     this.station.value = key
     this.from.value    = calendar.homeOf(this.place.value)
     this.arrived.value = undefined
@@ -77,9 +81,19 @@ class Reading {
    * Takes the calendar to a look the strip rings, marks it, and tells of it.
    */
   readonly reach = (look: schedule.Look): void => {
+    this.glides.value  = true
     this.from.value    = calendar.middled(look)
     this.arrived.value = look
     this.lookOn(look)
+  }
+
+  /**
+   * Moves the window to open on `from`, gliding there where the strip swept
+   * it, on a press or a key, and following at once where a reader drags it.
+   */
+  readonly slide = (from: number, sweep: boolean): void => {
+    this.glides.value = sweep
+    this.from.value   = from
   }
 
   #said(pass: number): string {
@@ -139,17 +153,23 @@ const turnOf = (week: calendar.Week): VNode =>
 
 /**
  * The weeks the window shows, headed by the year and each weekday's initial,
- * with the year named again beside a week a new year opens in.
+ * with the year named again beside a week a new year opens in. While the
+ * window glides, `shown` runs from where it stood to where it stands now, and
+ * the weeks slide by the share of a week it has still to cover, with one more
+ * week drawn beneath them to slide in.
  */
-function weeksOf(reading: Reading): VNode {
-  const weeks = calendar.weeksFrom(calendar.sundayOf(reading.from.value + dates.DAY))
+function weeksOf(reading: Reading, shown: number): VNode {
+  const { count, slid, weeks } = calendar.windowAt(reading.from.value, shown)
   const byDay = calendar.byDay(reading.place.value.looks)
   const year  = new Date(weeks[0]!.days[0]!.date).getUTCFullYear()
   return h('div', { class: ['tm-calendar-grid', { 'tm-calendar-focus': reading.lit.value !== undefined }] }, [
     h('span', { class: 'tm-caps tm-calendar-year' }, String(year)),
     ...dates.WEEKDAYS.map(initial => h('span', { class: 'tm-caps tm-calendar-weekday' }, initial)),
-    ...weeks.flatMap(week => [turnOf(week)].concat(week.days.map(day =>
-      dayOf(day, byDay.get(day.key) ?? [], reading))))
+    h('div', {
+      class : ['tm-calendar-weeks', { 'tm-calendar-sliding': slid > 0 }],
+      style : { '--tm-calendar-shown': count, '--tm-calendar-slid': slid }
+    }, weeks.flatMap(week => [turnOf(week)].concat(week.days.map(day =>
+      dayOf(day, byDay.get(day.key) ?? [], reading)))))
   ])
 }
 
@@ -168,13 +188,13 @@ export const Calendar = defineComponent({
   setup(_, { slots }) {
     const groups  = offered(true)
     const reading = new Reading()
+    const shown   = useSettled(reading.from, () => reading.glides.value)
     return () => {
       const place = reading.place.value
       const count = place.numbers.length
       const often = `${count} ${count === 1 ? 'look' : 'looks'} every 21 days`
       const said  = reading.told.value ?? calendar.resting(place)
-      const faded = calendar.weeksFrom(calendar.sundayOf(reading.from.value + dates.DAY))
-        .some(week => week.days.some(day => day.out))
+      const faded = calendar.windowAt(reading.from.value).weeks.some(week => week.days.some(day => day.out))
       return h('div', { class: ['tm-calendar', toneOf(place)] }, [
         h('div', { class: 'tm-calendar-frame' }, [
           h('div', { class: 'tm-calendar-head' }, [
@@ -186,14 +206,14 @@ export const Calendar = defineComponent({
             }),
             h('span', { class: 'tm-caps tm-calendar-stat' }, often)
           ]),
-          weeksOf(reading),
+          weeksOf(reading, shown.value),
           h('div', { class: 'tm-caps tm-calendar-note', style: { visibility: faded ? 'visible' : 'hidden' } },
             'Faded days fall before the first look due or after the last'),
           h(SpanStrip, {
             'from'          : reading.from.value,
             'looks'         : place.looks,
             'onReach'       : reading.reach,
-            'onUpdate:from' : (from: number) => { reading.from.value = from }
+            'onUpdate:from' : reading.slide
           }),
           h('div', { 'aria-live': 'polite', 'class': 'tm-card-well tm-calendar-well' }, said),
           h(SwathSpots, {

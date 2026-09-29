@@ -232,6 +232,25 @@ export function sundayOf(time: number): number {
 }
 
 /**
+ * The weeks the calendar shows for a window opening on `from`, while it glides
+ * through `shown` on its way there, beside the share of a week the weeks have
+ * still to slide by, with one more week drawn beneath them while they slide,
+ * and how many weeks the calendar shows at rest.
+ */
+export function windowAt(
+  from  : number,
+  shown : number   = from,
+  spec  : Calendar = SCHEDULE.calendar
+): { count: number, slid: number, weeks: Week[] } {
+  const moved = (shown - from) / (7 * DAY)
+  const whole = Math.floor(moved)
+  const slid  = moved - whole
+  const opens = sundayOf(from + DAY) + whole * 7 * DAY
+  const weeks = weeksFrom(opens, { ...spec, weeks: spec.weeks + Math.ceil(slid) })
+  return { count: spec.weeks, slid, weeks }
+}
+
+/**
  * The weeks the calendar draws from the Sunday `start` names, each beside the
  * year its days run into where a new year opens within it.
  */

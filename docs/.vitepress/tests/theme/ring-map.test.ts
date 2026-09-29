@@ -41,6 +41,22 @@ function ringed() {
   }
 }
 
+describe('the ring’s label', () => {
+  test.for([
+    { anchor: 'middle', below: true, station: SCHEDULE.ring.start },
+    { anchor: 'start', below: false, station: 'NWLON_8419870' },
+    { anchor: 'end', below: true, station: 'NWLON_8410140' }
+  ])('stands inside the plate around $station, held to a margin near a side', async ({
+    anchor, below, station
+  }) => {
+    const { map } = ringed()
+    await map.findComponent(Menu).vm.$emit('update:picked', station)
+    const label = map.get('.tm-ring-span')
+    expect([label.attributes('text-anchor'), Number(label.attributes('y')) > 0])
+      .toStrictEqual([anchor, below])
+  })
+})
+
 describe('the list beside the map', () => {
   test('opens on the place the tuning names, with a row for every pass near it', () => {
     const { map, rows } = ringed()
