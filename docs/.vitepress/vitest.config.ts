@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 import { stylesheets }  from './lib/config/stylesheets.ts'
-import { projectFacts } from './lib/shared/manifest.ts'
-import { cacheDir }     from './lib/shared/paths.ts'
+import { projectFacts } from './lib/shared/site/manifest.ts'
+import { cacheDir }     from './lib/shared/site/paths.ts'
 
 const { gate, sheet } = projectFacts(import.meta.url)
 

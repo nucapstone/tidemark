@@ -41,6 +41,19 @@ def gauges(
     Args:
         gauges: The catalog keys of the gauges to fetch, or none for every
                 gauge whose series the NERACOOS ERDDAP publishes.
+
+    Examples:
+        Fetch every gauge's series over the days the task names:
+
+        ```bash
+        mise run data:fetch:gauges
+        ```
+
+        Name gauges after `--` to fetch those alone:
+
+        ```bash
+        mise run data:fetch:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
+        ```
     """
     catalog = Catalog.shipped()
 
@@ -76,6 +89,21 @@ def swot(*, threads: int = 24) -> int | str:
 
     Args:
         threads: How many passes download at once.
+
+    Examples:
+        Fetch every pass within reach of a gauge, beside the table of their
+        samples:
+
+        ```bash
+        mise run data:fetch:swot
+        ```
+
+        Pass `--threads` after `--` to change how many passes download at
+        once:
+
+        ```bash
+        mise run data:fetch:swot -- --threads 8
+        ```
     """
     subset  = Subset.over()
     listing = Listing.searched(subset)

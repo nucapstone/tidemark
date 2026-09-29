@@ -3,10 +3,10 @@ import path from 'node:path'
 
 import type { PageData } from 'vitepress'
 
-import { FRONT_KEY, type Front }  from '../shared/content-schemas.ts'
-import { FRONT_PAGE, TAGLINE }    from '../shared/constants.ts'
-import { projectFacts }           from '../shared/manifest.ts'
-import { pageRoute, sectionPage } from '../shared/routes.ts'
+import { FRONT_KEY, type Front }  from '../shared/site/content-schemas.ts'
+import { FRONT_PAGE, TAGLINE }    from '../shared/site/constants.ts'
+import { projectFacts }           from '../shared/site/manifest.ts'
+import { pageRoute, sectionPage } from '../shared/site/routes.ts'
 import { rendering }              from './rendering.ts'
 
 

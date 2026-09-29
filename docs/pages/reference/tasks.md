@@ -1,25 +1,18 @@
 # The Task Reference
 
-[`mise`](https://mise.jdx.dev) runs the development loop. Most tasks are an executable file at `.mise/tasks/<group>/<name>` that `mise` discovers on its own, and the rest are declared inline in `.mise/config.toml`, so `mise tasks` lists them. This page says what each group is for and names every task in it, with the form a reader types first. A task declaring `hide = true` reaches neither, since it exists for a workflow or a hook rather than for a reader.
+[`mise`](https://mise.jdx.dev) runs the development loop, where most tasks are an executable file at `.mise/tasks/<group>/<name>` that `mise` discovers on its own and the rest are declared inline in `.mise/config.toml`, and `mise tasks` lists both. This page says what each group is for and names every task in it, with the form a reader types first, whereas a task declaring `hide = true`, which exists for a workflow or a hook rather than for a reader, appears neither here nor in `mise tasks`.
 
 ## Running a Task
 
-The tasks run most often answer to a one-word alias, so `mise audit` is the whole command. A task carrying no alias runs by its full `<group>:<name>` name behind `mise run`.
+The tasks run most often answer to a one-word alias, so `mise audit` is the whole command, whereas a task carrying no alias runs by its full `<group>:<name>` name behind `mise run`, as in `mise run data:catalog`.
 
-| **Invocation** | **What It Runs** |
-|---|---|
-| `mise audit` | *A task by the one-word alias the most-used tasks carry* |
-| `mise run data:catalog` | *A task carrying no alias, by its full `<group>:<name>` name* |
-
-Whatever follows the task name reaches the tool the task wraps, so `mise test -k prepare` hands `-k prepare` to `pytest`.
+Whatever follows the task name reaches the tool the task wraps wherever the task's file passes it on, so `mise test -k prepare` hands `-k prepare` to `pytest`.
 
 ## The Groups
 
-Each group below says what it covers, then names every task it carries.
-
 ### Data
 
-The `data:` group reaches the services the project reads and clears what a fetch left behind. A fetch writes under `data/`, which is gitignored, so nothing it downloads enters the repository, whereas the catalog rebuild writes the station table the package ships, which [Inside the Station Catalog](../sources/stations.md) describes in full.
+The `data:` group reaches the services the project reads and clears what a fetch left behind. A fetch writes under [`data/`](../reproduce/clone.md#the-data-directory), which git ignores, whereas the catalog rebuild writes the station table the package ships, which [Inside the Station Catalog](../sources/stations.md) describes in full.
 
 <!-- tidemark-tasks-data -->
 
@@ -37,7 +30,7 @@ The `data:` group reaches the services the project reads and clears what a fetch
 
 ### Docs
 
-The `docs:` group rewrites every region a page takes from a declaration the repository already carries. That covers the region on [The Command Line](commands.md), which reads each subcommand out of the package, and the tables on this page, which read each task out of the listing `mise` keeps from the frontmatter every task declares.
+The `docs:` group rewrites every region a page takes from a declaration the repository already carries, such as the subcommands on [The Command Line](commands.md) and the tables on this page, which read each task out of the listing `mise` keeps from the frontmatter every task declares.
 
 <!-- tidemark-tasks-docs -->
 
@@ -78,7 +71,7 @@ The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the l
 
 ### Python
 
-The `py:` group is the inner loop, covering the test suite, the list of test names the suite collects, the suite under coverage, and the formatter in both its rewriting and its reporting modes. Every task here carries a one-word alias.
+The `py:` group is the inner loop, covering the test suite, the list of test names the suite collects, the suite under coverage, and the formatter in both its rewriting and its reporting modes.
 
 <!-- tidemark-tasks-py -->
 
@@ -94,7 +87,7 @@ The `py:` group is the inner loop, covering the test suite, the list of test nam
 
 ### Repository
 
-The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release. `repo:audit` checks the invariants no other gate covers, `repo:verify` runs the full local sweep that mirrors what GitHub Actions runs on a pull request, and `repo:tally` pools both suites' coverage into the whole number the README badge reads. `repo:bump` moves the version in `pyproject.toml` to the next minor release (*`0.2.0` to `0.3.0`*) and writes the same version into `uv.lock` and `CITATION.cff`. The citation also records the date that release ships, which the task reads from the due date of the release's milestone on GitHub (*`0.3` for `0.3.0`*), so until that milestone has a due date the task changes no file.
+The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release, where `repo:audit` checks the invariants no other gate covers and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml`, `uv.lock`, and `CITATION.cff`, and gives the citation the due date of that release's milestone on GitHub (*`0.3` for `0.3.0`*) as the day it ships, so it changes no file until that milestone has a due date.
 
 <!-- tidemark-tasks-repo -->
 
@@ -109,7 +102,7 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 
 ### Site
 
-The `site:` group builds, serves, and checks the VitePress site under `docs/`, covering the production build the `🌊 Pages` workflow deploys, the dev server, and the site's own suite. The checks `mise verify` runs beside the package's are the link, lint, type, and unused-code sweeps, and a read of the built pages confirming every drawing takes its colors from the site's own stylesheet in both color schemes.
+The `site:` group builds, serves, and checks the VitePress site under `docs/`, covering the production build the `🌊 Pages` workflow deploys, the dev server, and the site's own suite, and `mise verify` runs its checks beside the package's, as [One Gate per Change](../reproduce/gates.md#one-gate-per-change) lists.
 
 <!-- tidemark-tasks-site -->
 

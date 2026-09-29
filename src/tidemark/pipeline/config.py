@@ -43,12 +43,36 @@ class Quality(StrEnum):
     GOOD     = auto()
     SUSPECT  = auto()
 
+    @property
+    def meaning(self) -> str:
+        """
+        States which values of the quality flag fall in the band, as
+        `banded` reads them.
+        """
+        match self:
+            case Quality.BAD:
+                return "A flag of 2³¹ or more, which JPL D-56407 reads as bad."
+            case Quality.DEGRADED:
+                return (
+                    "A flag from 2³⁰ up to 2³¹ − 1, which JPL D-56407 reads as "
+                    "degraded."
+                )
+            case Quality.GOOD:
+                return (
+                    "A flag of 0, the band the handbook names as the one a reader "
+                    "would normally use."
+                )
+            case Quality.SUSPECT:
+                return (
+                    "A flag from 1 up to 2³⁰ − 1, which JPL D-56407 reads as "
+                    "suspect."
+                )
+
     @classmethod
     def banded(cls, flag: str) -> Expr:
         """
         Reads the quality band each value of the bit mask in `flag` falls
-        in, where JPL D-56407 reads 0 as good, a value below 2**30 as
-        suspect, one below 2**31 as degraded, and any larger one as bad.
+        in, over the values each band's `meaning` states.
 
         Returns:
             The band as text, empty wherever the flag holds nothing.
@@ -147,13 +171,25 @@ class Span(NamedTuple("Span", [("start", date), ("end", date)])):
 
 class Reference(StrEnum):
     """
-    Names a height reference, `ELLIPSOID` for the WGS 84 ellipsoid the SWOT
-    product reports its own heights above and `NAVD88` for NAVD 88, the
-    datum the gauge series use.
+    Names a height reference, whose `meaning` states the surface each one
+    names.
     """
 
     ELLIPSOID = auto()
     NAVD88    = auto()
+
+    @property
+    def meaning(self) -> str:
+        """
+        States the surface the reference names.
+        """
+        match self:
+            case Reference.ELLIPSOID:
+                return (
+                    "The WGS 84 ellipsoid, which the SWOT product reports its own "
+                    "heights above."
+                )
+            case Reference.NAVD88: return "NAVD 88, the datum the gauge series use."
 
 
 class Variant(StrEnum):

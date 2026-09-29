@@ -40,6 +40,15 @@
   &[data-above] { translate: 0 4px; }
 }
 
+/* The sheer surface a widget over the front page's water lays across the whole window, easing it in
+   above the widget's first line and out below its last, so the water fades behind the widget rather
+   than stopping at an edge. */
+.tm-sheer {
+  border-image-outset : 1.5rem 100vw;
+  border-image-slice  : 0 fill;
+  border-image-source : linear-gradient(transparent, var(--tm-sheer, var(--vp-c-bg)) 1.5rem calc(100% - 1.5rem), transparent);
+}
+
 /* The small capitals every caption, label, and key name is set in, which the default
    theme's code label, its copied notice, and the list of studies take as well. */
 .tm-caps,

@@ -125,7 +125,7 @@ Every analysis step after the fetch is an [Apache Hamilton](https://hamilton.apa
 
 Each fetched directory carries a `manifest.json` naming the request that produced it, so a changed request, such as another reach around the gauges or another span of days, regenerates the directory rather than mixing two requests.
 
-`Graph.shape` describes the declared steps, the steps each one reads, and what each one returns, which `docs:render` writes to `docs/.vitepress/lib/shared/graph.json` for the site to draw on the methods page. The drawing therefore follows the functions the same way the run order does, so a step added to a steps module reaches the page and a step removed leaves it, and `repo:audit` fails the row where the file has drifted from the package.
+`Graph.shape` describes the declared steps, the steps each one reads, and what each one returns, which `docs:render` writes to `docs/.vitepress/lib/rendered/graph.json` for the site to draw on the methods page. The drawing therefore follows the functions the same way the run order does, so a step added to a steps module reaches the page and a step removed leaves it, and `repo:audit` fails the row where the file has drifted from the package.
 
 ## Data Access
 

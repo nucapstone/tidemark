@@ -27,6 +27,19 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int | str:
         check: Computes the schedule without writing it, prints one line
                for each table the rebuild reads differently from the one the
                package ships, and exits 1 where anything differs.
+
+    Examples:
+        Rebuild the schedule once a fetch has added passes:
+
+        ```bash
+        mise run data:schedule
+        ```
+
+        Compute the same tables without writing anything:
+
+        ```bash
+        mise run data:schedule -- --check
+        ```
     """
     listen(verbose)
     live = Schedule.computed()

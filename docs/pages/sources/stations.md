@@ -1,6 +1,6 @@
 # Inside the Station Catalog
 
-Comparing a satellite pass against a tide gauge starts with knowing where the gauge sits and what measures the water there, and ***Tidemark*** holds both in one table the package ships, `src/tidemark/gauges/stations.parquet`, carrying every gauge the comparison reads. This page names the service behind each column, the rules that keep a gauge in the table, and the columns that stay empty.
+Comparing a satellite pass against a tide gauge starts with knowing where the gauge sits and what measures the water there, and ***Tidemark*** holds both in a table the package ships, `src/tidemark/gauges/stations.parquet`, carrying every gauge the comparison reads. This page names the service behind each column and how a rebuild writes the table, whereas [Gauges and Gaps](coverage.md) sets out which gauges it keeps, how each one is classified, and what it still leaves empty.
 
 ## The Services
 
@@ -10,7 +10,7 @@ The stations NOAA operates come from its Center for Operational Oceanographic Pr
 
 Neither service publishes whether a gauge measures the water by ultrasound or by radar, so the catalog reads that from the [Hohonu dashboard](https://dashboard.hohonu.io/), which renders a page per station naming the sensors installed there.
 
-Every request goes through one session, which names this project in its `User-Agent` and retries a request the service never answered and one it answered with a server error, waiting longer between attempts each time. A refusal the service meant is never retried, since no number of attempts changes it.
+Every request goes through one session, which names this project in its `User-Agent` and retries a request the service never answered or answered with a server error, waiting longer each time, whereas a refusal the service meant is never retried.
 
 ## The Columns
 
@@ -44,7 +44,7 @@ Several columns carry a value whichever service a row came from, since every gau
 
 ## Rebuilding the Table
 
-The catalog is the one input the package ships rather than fetches, since every step looks a gauge up by the one key the table indexes it under. Rebuild it from the services:
+The package ships the catalog rather than fetching it, since every step looks a gauge up by the one key the table indexes it under. Rebuild it from the services:
 
 ```bash
 mise run data:catalog
@@ -56,7 +56,7 @@ Read the same services without writing anything:
 mise run data:catalog -- --check
 ```
 
-The check prints every station the live answer adds, drops, or changes, and exits 1 when anything differs. A rebuild reads the ERDDAP's search and its dataset listing once each and the CO-OPS station listing once, then one page per gauge for the datum, one per mapped gauge for the sensor, and one per NOAA station, which comes to around fifty requests over the shared session. [The Command Line](../reference/commands.md#tidemark-catalog) describes the `tidemark catalog` subcommand behind both of those commands, beside every other subcommand the package carries.
+The check prints every station the live answer adds, drops, or changes, and exits 1 when anything differs. A rebuild makes around fifty requests over the shared session, reading the ERDDAP's search, its dataset listing, and the CO-OPS station listing once each, then one page per gauge for the datum, one per mapped gauge for the sensor, and one per NOAA station. [The Command Line](../reference/commands.md#tidemark-catalog) describes the `tidemark catalog` subcommand behind both commands.
 
 Both modes print a notice for anything the services left unread, and a notice is information rather than a failure, so a rebuild writes the table whatever it found:
 
@@ -65,5 +65,3 @@ Both modes print a notice for anything the services left unread, and a notice is
 - A gauge names a datum other than NAVD 88 for its own water level, or names none at all.
 - The ERDDAP and the Hohonu dashboard place a gauge more than a thousandth of a degree apart, which is about **111 meters** north to south and about 80 meters east to west at these latitudes.
 - A column no service publishes has gone missing from the table, so every gauge would read it as empty.
-
-Which gauges the catalog keeps, how each one is classified, and what it still leaves empty are set out in [Gauges and Gaps](coverage.md).

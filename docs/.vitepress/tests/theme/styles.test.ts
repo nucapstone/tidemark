@@ -3,10 +3,10 @@ import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import * as swatch          from '../../lib/markdown/swatch.ts'
-import { measurementChain } from '../../lib/shared/drawings.ts'
-import * as paint           from '../../lib/shared/paint.ts'
-import { CHART }            from '../../lib/shared/schemas.ts'
-import { OPEN }             from '../../theme/components/coast-map.ts'
+import { measurementChain } from '../../lib/shared/drawing/drawings.ts'
+import * as paint           from '../../lib/shared/drawing/paint.ts'
+import { CHART }            from '../../lib/shared/drawing/schemas.ts'
+import { OPEN }             from '../../theme/components/gauges/coast-map.ts'
 import { stylesIn }         from '../common/markup.ts'
 import * as sheet           from '../common/sheet.ts'
 
@@ -21,19 +21,17 @@ const FRAMES = {
 } as const
 const STYLES = new URL('../../theme/styles/', import.meta.url)
 /**
- * Every widget the front page sets over the water, by the class its surface
+ * Every surface the front page's widgets lay over the water, by the class its
  * rule names, beside the opaque ground it takes wherever the surface is unset.
  */
 const WIDGETS = {
-  'tm-input'   : ['--vp-c-bg-soft'],
-  'tm-reading' : ['--vp-c-bg'],
-  'tm-strip'   : ['--vp-c-bg'],
-  'tm-team'    : ['--vp-c-bg']
+  'tm-input' : ['--vp-c-bg-soft'],
+  'tm-sheer' : ['--vp-c-bg']
 } as const
 // VitePress's own steps, at which its default theme rearranges the page, written in rem as it writes them.
 const WIDTHS  = new Set(['40rem', '48rem', '60rem'])
 const painted = paint.themedCss()
-const SHEETS  = fs.globSync('*.css', { cwd: STYLES })
+const SHEETS  = fs.globSync('**/*.css', { cwd: STYLES })
   .map(name => fs.readFileSync(new URL(name, STYLES), 'utf8'))
   .join('\n')
 const laid = sheet.readersOf(SHEETS, '--tm-sheer')
@@ -214,15 +212,12 @@ describe('where the sheer surface begins and ends', () => {
     expect(laying['border-image-outset']!.lengths).toContain(stop)
   })
 
-  it.each(['tm-reading', 'tm-strip', 'tm-team'])(
-    'eases the surface under %s out below as it eases in above',
-    widget => {
-      const laying           = sheet.declaredFor(SHEETS, widget)
-      const [above, , below] = laying['border-image-outset']!.lengths
-      expect(below).toBe(above)
-      expect(laying['border-image-source']!.lengths).toStrictEqual([above, above])
-    }
-  )
+  it('eases the surface out below a widget as it eases in above', () => {
+    const laying           = sheet.declaredFor(SHEETS, 'tm-sheer')
+    const [above, , below] = laying['border-image-outset']!.lengths
+    expect(below).toBe(above)
+    expect(laying['border-image-source']!.lengths).toStrictEqual([above, above])
+  })
 
   it('keeps as much room below the key’s last line as above its first', () => {
     const [above, below] = sheet.declaredFor(SHEETS, 'tm-key-rack')['padding-block']!.lengths

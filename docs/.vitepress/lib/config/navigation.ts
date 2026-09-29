@@ -2,10 +2,10 @@ import path from 'node:path'
 
 import type { DefaultTheme } from 'vitepress'
 
-import { contentPages }           from '../shared/content-page.ts'
-import { FOCUSES }                from '../shared/paint.ts'
-import { SECTIONS, type Section } from '../shared/registries.ts'
-import { OVERVIEW, sectionRoute } from '../shared/routes.ts'
+import { contentPages }           from '../shared/site/content-page.ts'
+import { FOCUSES }                from '../shared/drawing/paint.ts'
+import { SECTIONS, type Section } from '../shared/site/registries.ts'
+import { OVERVIEW, sectionRoute } from '../shared/site/routes.ts'
 import { rendering }              from './rendering.ts'
 import { ALL_SOURCES }            from './sources.ts'
 

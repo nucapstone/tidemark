@@ -1,0 +1,64 @@
+.tm-strip {
+  margin-bottom  : 3.5rem;
+  display        : flex;
+  flex-direction : column;
+  gap            : 0.9rem;
+  width          : 100vw;
+  margin-inline  : calc(50% - 50vw);
+}
+
+/* The edges fade out short of the first place the pass reads, so every place stands at full strength. */
+.tm-strip-plate {
+  mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+}
+
+.tm-strip svg {
+  display : block;
+  width   : 100%;
+  height  : auto;
+}
+
+/* The key keeps as much room above the surface's edge as it keeps below its rule. */
+.tm-key-rack {
+  display               : grid;
+  gap                   : 1.6rem 2.2rem;
+  grid-template-columns : repeat(auto-fit, minmax(14rem, 1fr));
+  border-top            : var(--tm-hairline);
+  padding-block         : 1.4rem;
+}
+
+/* A key stretched to its row's height keeps its lines together at the top. */
+.tm-key {
+  display               : grid;
+  grid-template-columns : 30px 1fr;
+  gap                   : 0 0.9rem;
+  align-content         : start;
+  align-items           : start;
+}
+
+.tm-key-mark {
+  display  : inline-flex;
+  overflow : visible;
+  grid-row : span 2;
+}
+
+.tm-key-head {
+  display     : flex;
+  align-items : baseline;
+  gap         : 0.5rem;
+  margin      : 0;
+  color       : var(--vp-c-text-1);
+}
+
+.tm-key-letter { font-size: 1.05rem; line-height: 0.7; }
+
+.tm-key-name { white-space: nowrap; }
+
+.tm-key-says {
+  grid-column : 2;
+  margin      : 0.35rem 0 0;
+  font-size   : 0.88rem;
+  line-height : 1.55;
+  color       : var(--vp-c-text-2);
+  text-wrap   : pretty;
+}

@@ -1,7 +1,7 @@
 import { displayable, formatHex, wcagContrast } from 'culori'
 import { describe, expect, it }                 from 'vitest'
 
-import { mixed }                   from '../../lib/shared/color.ts'
+import { mixed }                   from '../../lib/shared/identity/color.ts'
 import * as palette                from '../../lib/shared/palette.ts'
 import { setup }                   from '../common/front.ts'
 import { attributeOf, elementsIn } from '../common/markup.ts'

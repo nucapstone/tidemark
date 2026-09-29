@@ -4,7 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { FIGURES }           from '../../lib/config/figures.ts'
-import { pagesDir }          from '../../lib/shared/paths.ts'
+import { pagesDir }          from '../../lib/shared/site/paths.ts'
 import { PAGES, markdownOf } from '../common/pages.ts'
 import { renderer }          from '../common/renderer.ts'
 

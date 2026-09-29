@@ -99,6 +99,27 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
 
     studies: dict[str, Study]
 
+    @property
+    def listed(self) -> list[dict[str, str]]:
+        """
+        Lists every study the way the site reads it, naming its key, its
+        authors the way a citation names them, its year, its title, and the
+        journal it appeared in.
+
+        Returns:
+            One entry per study, in the order of their keys.
+        """
+        return [
+            {
+                "authors" : study.authors,
+                "journal" : study.journal,
+                "key"     : key,
+                "title"   : study.title,
+                "year"    : study.year
+            }
+            for key, study in sorted(self.studies.items())
+        ]
+
     def cite(self, *keys: str) -> str:
         """
         Writes the definition of each study `keys` names, in the order

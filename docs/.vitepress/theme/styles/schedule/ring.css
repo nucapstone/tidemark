@@ -1,0 +1,327 @@
+/* The ring map, a list of the passes near the picked gauge beside the coast with the ring the
+   two half swaths cover around it, the list standing over the map once the column is too narrow
+   to hold both side by side. Every pass mark takes Apricot, the hue the satellite's height
+   takes, and a pass leaving the gauge in its gap takes the muted gray and a broken line. */
+.tm-ring { container-type: inline-size; }
+
+/* The list column the ring map sets beside its coast and its padding, which the calendar's
+   header reads as well, so the chip naming the picked gauge stands as wide in both. */
+.tm-ring,
+.tm-calendar {
+  --tm-schedule-side : 16rem;
+  --tm-schedule-pad  : 14px;
+  --tm-schedule-chip : calc(var(--tm-schedule-side) - 2 * var(--tm-schedule-pad));
+}
+
+.tm-ring-frame {
+  display               : grid;
+  grid-template-columns : var(--tm-schedule-side) minmax(0, 1fr);
+  border                : var(--tm-hairline);
+  border-radius         : 8px;
+  background            : var(--tm-raised);
+}
+
+.tm-ring-side {
+  display       : grid;
+  align-content : start;
+  justify-items : start;
+  gap           : 10px;
+  min-width     : 0;
+  padding       : 12px var(--tm-schedule-pad);
+
+  > .tm-menu { justify-self: stretch; }
+}
+
+.tm-ring-list,
+.tm-ring-set {
+  display : grid;
+  gap     : 2px;
+  width   : 100%;
+}
+
+.tm-ring-heading {
+  margin : 6px 0 2px;
+  color  : var(--vp-c-text-2);
+}
+
+.tm-ring-row {
+  display                    : grid;
+  grid-template-columns      : 3.5rem minmax(0, 1fr) 3.25rem;
+  align-items                : center;
+  gap                        : 8px;
+  height                     : 32px;
+  margin                     : 0 -6px;
+  border                     : 0;
+  border-radius              : 6px;
+  padding                    : 0 6px;
+  background                 : none;
+  color                      : inherit;
+  font                       : inherit;
+  text-align                 : left;
+  cursor                     : pointer;
+  transition-duration        : var(--tm-time-hover);
+  transition-property        : background-color, opacity;
+  transition-timing-function : var(--tm-glide);
+
+  &:is(:hover, .tm-ring-hot) { background: color-mix(in srgb, var(--tm-apricot-shown) 11%, var(--tm-raised)); }
+
+  &.tm-ring-gap:is(:hover, .tm-ring-hot) { background: color-mix(in srgb, var(--tm-muted-shown) 12%, var(--tm-raised)); }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-link);
+    outline-offset : 1px;
+  }
+
+  .tm-ring-focus &:not(.tm-ring-hot) { opacity: 0.35; }
+}
+
+.tm-ring-pass {
+  display     : inline-flex;
+  align-items : center;
+  gap         : 5px;
+  font        : 500 0.72rem var(--vp-font-family-mono);
+}
+
+.tm-ring-arrow {
+  width  : 10px;
+  height : 10px;
+  fill   : var(--tm-apricot-shown);
+
+  .tm-ring-gap & { fill: var(--tm-muted-shown); }
+}
+
+/* The bar runs from the track out to the swath's far edge, hatched across the gap and washed
+   across the swath, with a dot where the gauge sits. */
+.tm-ring-bar {
+  position : relative;
+  height   : 8px;
+
+  &::before,
+  &::after {
+    content  : '';
+    position : absolute;
+    top      : 0;
+    bottom   : 0;
+  }
+
+  &::before {
+    left       : 0;
+    width      : var(--tm-ring-inner);
+    background : repeating-linear-gradient(-45deg, color-mix(in srgb, var(--tm-muted-shown) 60%, transparent) 0 1px, transparent 1px 4px);
+  }
+
+  &::after {
+    left          : var(--tm-ring-inner);
+    right         : 0;
+    border-bottom : 1.5px solid var(--tm-apricot-shown);
+    background    : color-mix(in srgb, var(--tm-apricot-shown) 12%, transparent);
+  }
+
+  .tm-ring-gap &::after { border-bottom: 1.5px dashed var(--tm-muted-shown); }
+}
+
+.tm-ring-dot {
+  position      : absolute;
+  top           : 50%;
+  left          : var(--tm-ring-at);
+  z-index       : 1;
+  width         : 7px;
+  height        : 7px;
+  margin        : -3.5px 0 0 -3.5px;
+  border-radius : 50%;
+  background    : var(--tm-apricot-shown);
+  box-shadow    : 0 0 0 1.5px var(--tm-raised);
+
+  .tm-ring-gap & { background: var(--tm-muted-shown); }
+}
+
+.tm-ring-km {
+  color                : var(--vp-c-text-2);
+  font                 : 0.7rem var(--vp-font-family-mono);
+  text-align           : right;
+  font-variant-numeric : tabular-nums;
+}
+
+.tm-ring-map {
+  overflow      : hidden;
+  border-left   : var(--tm-hairline);
+  border-radius : 0 8px 8px 0;
+}
+
+@container (width < 600px) {
+  .tm-ring-frame { grid-template-columns: minmax(0, 1fr); }
+
+  .tm-ring-map {
+    border-top    : var(--tm-hairline);
+    border-left   : 0;
+    border-radius : 0 0 8px 8px;
+  }
+}
+
+.tm-ring-plate {
+  display : block;
+  width   : 100%;
+  height  : auto;
+
+  &:has(.tm-ring-near) { cursor: pointer; }
+}
+
+.tm-ring-faint {
+  fill           : none;
+  stroke         : var(--vp-c-text-1);
+  stroke-opacity : 0.16;
+  stroke-width   : 0.75;
+}
+
+/* The ring and the picked gauge's pin glide together from one gauge to the next. */
+.tm-ring-ring,
+.tm-ring-pin { transition: transform var(--tm-time-settle) var(--tm-glide); }
+
+.tm-ring-band { fill: color-mix(in srgb, var(--tm-apricot-shown) 9%, transparent); }
+
+.tm-ring-edge {
+  fill   : none;
+  stroke : color-mix(in srgb, var(--tm-apricot-shown) 45%, transparent);
+}
+
+.tm-ring-hole { stroke: color-mix(in srgb, var(--tm-muted-shown) 70%, transparent); }
+
+.tm-ring-hatch {
+  stroke         : var(--tm-muted-shown);
+  stroke-opacity : 0.55;
+  stroke-width   : 0.75;
+}
+
+.tm-ring-span {
+  fill            : var(--tm-apricot-text);
+  font            : 9.5px var(--vp-font-family-mono);
+  letter-spacing  : 0.08em;
+  text-transform  : uppercase;
+  paint-order     : stroke;
+  stroke          : var(--tm-coast-water);
+  stroke-width    : 3px;
+  stroke-linejoin : round;
+}
+
+/* A lit track fades in as its gauge is picked, and the part inside the ring draws on along it. */
+.tm-ring-lit {
+  animation  : tm-ring-rise var(--tm-time-enter) var(--tm-glide) both;
+  transition : opacity var(--tm-time-fade) var(--tm-glide);
+
+  path { fill: none; }
+}
+
+.tm-ring-cover {
+  .tm-ring-out {
+    stroke         : var(--tm-apricot-shown);
+    stroke-opacity : 0.32;
+    stroke-width   : 1;
+  }
+
+  .tm-ring-in {
+    stroke           : var(--tm-apricot-shown);
+    stroke-width     : 2;
+    stroke-dasharray : 1;
+    animation        : tm-ring-draw var(--tm-time-fill) var(--tm-glide) var(--tm-time-lag) both;
+  }
+}
+
+.tm-ring-lit.tm-ring-gap {
+  .tm-ring-out {
+    stroke           : var(--tm-muted-shown);
+    stroke-dasharray : 4 4;
+    stroke-opacity   : 0.5;
+    stroke-width     : 1;
+  }
+
+  .tm-ring-in {
+    stroke           : var(--tm-muted-shown);
+    stroke-dasharray : 5 4;
+    stroke-width     : 1.75;
+  }
+}
+
+.tm-ring-foot {
+  stroke       : var(--tm-raised);
+  stroke-width : 1.5;
+  animation    : tm-ring-rise var(--tm-time-fill) var(--tm-glide) both;
+  transition   : opacity var(--tm-time-fade) var(--tm-glide);
+
+  &.tm-ring-cover { fill: var(--tm-apricot-shown); }
+
+  &.tm-ring-gap { fill: var(--tm-muted-shown); }
+}
+
+/* Pointing at a pass sets every other one back and draws the line from the gauge to its track. */
+.tm-ring-focus {
+  .tm-ring-lit:not(.tm-ring-hot),
+  .tm-ring-foot { opacity: 0.18; }
+
+  .tm-ring-hot .tm-ring-in { stroke-width: 2.75; }
+}
+
+.tm-ring-reach {
+  path {
+    fill             : none;
+    stroke           : var(--vp-c-text-1);
+    stroke-dasharray : 3 3;
+    stroke-width     : 1.25;
+  }
+
+  circle {
+    fill         : var(--tm-apricot-shown);
+    stroke       : var(--tm-raised);
+    stroke-width : 1.5;
+  }
+
+  &.tm-ring-gap circle { fill: var(--tm-muted-shown); }
+}
+
+.tm-ring-reach,
+.tm-ring-ghost,
+.tm-ring-hover {
+  pointer-events: none;
+
+  text {
+    fill            : var(--vp-c-text-1);
+    font            : italic 13px var(--vp-font-family-base);
+    paint-order     : stroke;
+    stroke          : var(--tm-coast-water);
+    stroke-width    : 3.5px;
+    stroke-linejoin : round;
+  }
+}
+
+.tm-ring-dots circle {
+  fill                       : var(--vp-c-text-1);
+  fill-opacity               : 0.55;
+  stroke                     : var(--vp-c-bg);
+  stroke-width               : 1;
+  transition-duration        : var(--tm-time-hover);
+  transition-property        : fill-opacity, r;
+  transition-timing-function : var(--tm-glide);
+
+  &.tm-ring-near {
+    r            : 5px;
+    fill-opacity : 0.9;
+  }
+
+  &.tm-ring-picked { opacity: 0; }
+}
+
+.tm-ring-ghost circle {
+  fill             : none;
+  stroke           : var(--vp-c-text-1);
+  stroke-dasharray : 2 2.5;
+  stroke-width     : 1.25;
+}
+
+.tm-ring-hover circle { display: none; }
+
+@keyframes tm-ring-draw {
+  from { stroke-dashoffset: 1; }
+}
+
+@keyframes tm-ring-rise {
+  from { opacity: 0; }
+}

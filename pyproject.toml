@@ -68,7 +68,7 @@ dev = [
 
 [tool.coverage.html]
 directory = ".cache/coverage/py"
-extra_css = "docs/.vitepress/lib/shared/coverage.css"
+extra_css = "docs/.vitepress/lib/rendered/coverage.css"
 title     = "Python coverage of ${COMMIT-the working tree}"
 
 [tool.coverage.json]
