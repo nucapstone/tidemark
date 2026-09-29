@@ -1,6 +1,6 @@
 # Working With SWOT Data
 
-This reference condenses the parts of AVISO's [DUACS Level-3 SWOT KaRIn User Handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) (*SALP-MU-P-EA-23629-CLS, Issue 3.2, product version 3.0*) that bear on comparing SWOT with a coastal gauge, so every teammate and every agent reads the variables, the corrections, and the quality flags the same way. It is read before any work that filters, corrects, or recombines a SWOT height, and before any prose that describes the Level 3 product a study read. Each statement names the handbook section or table it summarizes, and the few that rest on another source, such as the Level 2 column descriptions in `src/tidemark/swot/frames.py`, say so.
+This reference condenses the parts of AVISO's [DUACS Level-3 SWOT KaRIn User Handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) (*SALP-MU-P-EA-23629-CLS, Issue 3.2, product version 3.0*) that bear on comparing SWOT with a coastal gauge, so every teammate and every agent reads the variables, the corrections, and the quality flags the same way. It is read before any work that filters, corrects, or recombines a SWOT height, and before any prose that describes the Level 3 product a study read. Each statement names the handbook section or table it summarizes, and the few that rest on another source, such as JPL's Level 2 product description or the samples table's columns in `src/tidemark/swot/frames.py`, say so.
 
 *Tidemark* itself reads the Level 2 product, and **[The Satellite Passes](https://tidemark.fyi/sources/swot)** at `docs/pages/sources/swot.md` sets out which file, which passes, and which columns. This file covers the Level 3 product AVISO builds from the same Level 2 low rate product, in its Version C baselines up to cycle 32, pass 223, and in Version D after it, because the Severn Estuary studies the method draws on read it, and because the handbook's editing names the variables a coastal selection reads.
 
@@ -22,7 +22,7 @@ The handbook lists what Level 3 adds over Level 2 as research-grade upgrades, a 
 | Technical | 2 km | *Additional parameters and alternatives to the Expert solution, such as the load tide, the GOT5.6 tide, two further internal tide models, rain rates, and the low-frequency calibration (Table 6)* |
 | Unsmoothed | 250 m | *The anomaly, the mean sea surface, the mean dynamic topography, and the geostrophic currents on KaRIn's native grid, with a quality flag and the corrections as separate layers, beside sea-ice and rain fields of its own* |
 
-The nadir altimeter's measurements are blended in only in Basic and Expert (*§2*). Basic carries none of the corrections as a variable (*Table 5*), so a comparison that adds a correction back reads Expert or Unsmoothed. The handbook notes that a narrow estuary or its far end may be left unresolved by the land-sea mask, particularly the 2 km one (*§4.6.1.3*), whereas the calibration applied to the 250 m product is interpolated from the 2 km solution (*§2.4, §2.8.2*).
+The nadir altimeter's measurements are blended in only in Basic and Expert (*§2*). Basic carries none of the corrections as a variable (*Table 5*), so a comparison that adds a correction back reads Expert or Unsmoothed. The handbook notes that a narrow estuary or its far end may be left unresolved by the land-sea mask, particularly the 2 km one (*§4.6.1.3*). The calibration applied to the 250 m product is interpolated from the 2 km solution (*§2.4, §2.8.2*).
 
 ## The Level 2 Baseline Underneath
 
@@ -35,7 +35,7 @@ Version 3.0 reads a different Level 2 baseline in each period, per Table 1 (*§2
 | `PIC2` | *From 2024-10-15 to 2025-05-06, the end of the period falling at cycle 32, pass 223* |
 | `PID0` | *After that* |
 
-Each cycle and pass in Table 1 falls at the end of its period by the 21-day orbit's timing, a reading this guide checked rather than one the table states, and §5.15, written for the Unsmoothed product, confirms that the Level 2 data is `PGC0`, `PIC0`, or `PIC2` until cycle 32, pass 223, and `PID0` from then on, and that the switch changes `cross_track_distance` from a theoretical distance to the true one. Each baseline is a composite release identifier, the `crid` the samples table keeps, whose third character is the major release version according to JPL's [SWOT Science Data Products User Handbook](https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/web-misc/swot_mission_docs/D-109532_SWOT_UserHandbook_RevA_20250311_sig-final.pdf), so a Level 3 height before that switch rests on Version C, whereas *Tidemark* keeps the Version D file of every pass.
+Each cycle and pass in Table 1 falls at the end of its period, a reading computed from the 21-day orbit's timing rather than stated in the table, and §5.15, written for the Unsmoothed product, confirms that the Level 2 data is `PGC0`, `PIC0`, or `PIC2` until cycle 32, pass 223, and `PID0` from then on, and that the switch changes `cross_track_distance` from a theoretical distance to the true one. Each baseline is a composite release identifier, the `crid` the samples table keeps, whose third character is the major release version according to JPL's [SWOT Science Data Products User Handbook](https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/web-misc/swot_mission_docs/D-109532_SWOT_UserHandbook_RevA_20250311_sig-final.pdf), so a Level 3 height before that switch rests on Version C, whereas *Tidemark* keeps the Version D file of every pass.
 
 ## The Standards
 
@@ -57,7 +57,7 @@ Table 1 (*§2.3*) names the standard version 3.0 uses for each term:
 | Solid Earth tide | *The elastic response to the tidal potential* |
 | Loading tide | *FES2022* |
 
-- The wet troposphere comes from a weather model (*Table 1*), and the editing reads the Level 2 flag `ssha_karin_2_qual` (*§2.5*), which matches the Level 2 `ssh_karin_2` rather than the radiometer-corrected `ssh_karin`, an inference from the Level 2 column descriptions in `src/tidemark/swot/frames.py` rather than a statement of the handbook
+- The wet troposphere comes from a weather model (*Table 1*), and the editing reads the Level 2 flag `ssha_karin_2_qual` (*§2.5*), which [JPL D-56407](https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/web-misc/swot_mission_docs/pdd/D-56407_SWOT_Product_Description_L2_LR_SSH_20250224a_RevC_clean_sig.pdf) defines as the flag of `ssha_karin_2`, the anomaly computed from `ssh_karin_2` rather than from the radiometer-corrected `ssh_karin`, so the pairing rests on that description rather than on the handbook
 - `ocean_tide` is the geocentric tide, meaning the ocean tide and its load tide summed, long-period tides included (*Table 5*), and the Technical file's `loading_tide_fes` separates the load tide back out (*Table 6*)
 - CNES_CLS_2025 is not optimized for coastal areas or polar regions (*§4.6.1.1*), and combining the unstructured FES2022 mesh with its extrapolated Cartesian grid in fjords and estuaries can create discontinuities and has not been validated everywhere (*§4.6.1.2*)
 
@@ -73,12 +73,13 @@ The Expert file's `comment` attributes give the sign that undoes each correction
 | The anomaly without the Level 3 calibration | `ssha_unfiltered - calibration` |
 | The absolute dynamic topography | `ssha_unfiltered + mdt` |
 | The dynamic ocean tide alone | `ocean_tide - loading_tide_fes`, the second from the Technical file |
-| The anomaly corrected by GOT5.6 instead of FES2022 | `ssha_unfiltered + ocean_tide - ocean_tide_got`, the last from the Technical file |
+| The anomaly corrected by GOT5.6 instead of FES2022 | `ssha_unfiltered + ocean_tide - ocean_tide_got`, the last from the Technical file, per §4.6.3.2 |
 | The anomaly corrected by ZHAO30yr or MIOST-IT24 instead of HRET22 | `ssha_unfiltered + internal_tide - internal_tide_zhao`, or `- internal_tide_miost`, the last from the Technical file |
 | The mean sea surface at full resolution | `mss - mss_compression_correction`, the second from the Technical file |
 | The anomaly against the DTU25 mean sea surface | `ssha_filtered + mss - mss_dtu`, Unsmoothed only, and `ssha_unfiltered` or `ssha_unedited` take the same sum |
 
 - Table 6 names the load tide `loading_tide_fes` and the GOT tide `ocean_tide_got`, whereas the text beside them writes `loading_tide_fes22` and `ocean_tide_got56`, so a reader takes each name from the file in hand
+- Table 6 says `ocean_tide_got` includes the long-period non-equilibrium tides, whereas Table 5 says `ocean_tide` includes the equilibrium and non-equilibrium ones, so the GOT5.6 swap may leave the long-period equilibrium tide in the anomaly, a gap the handbook's wording leaves open rather than one it states
 - Neither Table 5 nor Table 6 lists a pole tide or a solid Earth tide variable, so no Level 3 file adds either back
 
 ## The Three Anomalies
@@ -89,7 +90,7 @@ The Expert file's `comment` attributes give the sign that undoes each correction
 | `ssha_unfiltered` | Yes | *Yes, the equivalent of the sea level anomaly DUACS distributes for the nadir altimeters* | No |
 | `ssha_filtered` | Yes | Yes | *Yes, by a U-Net trained on simulated North Atlantic data (§2.6)* |
 
-*Tidemark* takes `ssha_unfiltered` wherever it reads a Level 3 anomaly, a choice resting on what the handbook states about the three. The file calls `ssha_filtered` experimental and warns that ocean features under 50 km in wavelength may be affected (*§6.1*), and the handbook tells anyone combining the anomaly with a different mean sea surface to work with the anomaly before denoising (*§4.6.1.5, repeating the v2.0 recommendation of §5.3*). The `internal_tide` comment and each alternative correction in §4.6.3.2 to §4.6.3.4 recommend `ssha_unfiltered` as well, and the v2.0.1 Unsmoothed notes warn that the network was designed and trained on the open ocean and must be used with care in degraded cases such as estuaries (*§4.5.3.4*), a warning the v3.0 notes do not repeat.
+*Tidemark* takes `ssha_unfiltered` wherever it reads a Level 3 anomaly, a choice resting on what the handbook states about the three. The file calls `ssha_filtered` experimental and warns that ocean features under 50 km in wavelength may be affected (*§6.1*), and the handbook tells anyone combining the anomaly with a different mean sea surface to work with the anomaly before denoising (*§4.6.1.5, repeating the v2.0 recommendation of §5.3*). The `internal_tide` comment and each alternative correction in §4.6.3.2 to §4.6.3.4 recommend `ssha_unfiltered` as well, and the v2.0.1 Unsmoothed notes, writing of the denoised anomaly on the ocean pixels of polar areas, warn that the network was designed and trained on the open ocean and must be used with care in degraded cases such as ice-covered areas and estuaries (*§4.5.3.4*), a warning the v3.0 notes do not repeat.
 
 ## The Quality Flag
 
@@ -113,7 +114,7 @@ The editing mainly applies the flags of the Level 2 input files, reading `ancill
 | 102 | `no_data` | *No anomaly available* |
 
 - The handbook recommends keeping only values 0 through 3 for most studies (*§2.5*)
-- For an extreme event, it suggests applying only the flags above 25 to `ssha_unedited`, since value 25 rejected pixels under the storm on cycle 22, pass 216, which crossed Hurricane Milton's path (*§5.5*)
+- For an extreme event, it suggests applying only the flags above 25 to `ssha_unedited`, since value 25 rejected pixels under the storm on cycle 22, pass 216, which crossed Hurricane Milton's path, although the caption of Figure 55 in the same section shows only the flags above 30 applied (*§5.5*)
 - In version 3.0, value 10 edits the pixels very close to the coastline that version 2.0.1 left unedited in the 2 km product (*§4.6.1.3*)
 
 ## Known Limits Near the Coast
