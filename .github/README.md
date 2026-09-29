@@ -41,11 +41,11 @@ git clone https://github.com/nucapstone/tidemark.git
 cd tidemark
 mise trust
 mise install
-uv run tidemark
+tidemark
 mise doctor project
 ```
 
-`mise trust` marks the clone's own `.mise/config.toml` as a file mise may read, and `uv run` builds `.venv` from `uv.lock` before running the command, so the package needs no install step of its own. `mise doctor project` then prints a success or a failure for each thing a clone needs beyond the tools, naming the command that supplies whatever is missing or the status page to read when a service is down. On a machine that has not saved a login yet, the one check still failing is `earthdata`, which passes once `mise run data:login` saves a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login.
+`mise trust` marks the clone's own `.mise/config.toml` as a file mise may read, and mise then puts the `tidemark` script under `.mise/bin` on the path of the shell it is activated in. The script runs the command through `uv run --exact --locked`, which builds `.venv` from `uv.lock` first, so the package needs no install step of its own. `mise doctor project` then prints a success or a failure for each thing a clone needs beyond the tools, naming the command that supplies whatever is missing or the status page to read when a service is down. On a machine that has not saved a login yet, the one check still failing is `earthdata`, which passes once `mise run data:login` saves a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login.
 
 Each source's files go into a directory of their own under `data/`, which git ignores, so neither what a fetch writes nor a file shared by hand enters the repository. **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** lists every check, how to save the login, and where each source's files go.
 
@@ -65,7 +65,7 @@ Each source's files go into a directory of their own under `data/`, which git ig
 | `mise format` | *Rewrites the Python source to the house style* |
 | `mise serve` | *Serves the site, reloading a page as it is edited* |
 | `mise build` | *Builds the site exactly as the deployment serves it* |
-| `mise audit` | *Reports every place two files state one value differently, and every install a task runs without its lockfile* |
+| `mise audit` | *Reports every place two files state one value differently, and every install a task or the `tidemark` script runs without its lockfile* |
 
 `mise lint`, `mise cover`, `mise build`, and `mise audit` are also checks GitHub Actions runs on a pull request, so a pull request fails on the same command that fails locally. **[The Task Reference](https://tidemark.fyi/reference/tasks)** names every task beside the aliases above, and **[The Command Line](https://tidemark.fyi/reference/commands)** names each `tidemark` subcommand and what its options accept. [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release, and it lists every check a pull request runs.
 

@@ -61,7 +61,7 @@ Each check is a class under `tidemark.repo` that extends `Check`, and its `scan`
 - A job other than a gate, or a workflow step inside a composite action, writes to the workflow step summary
 - An action manifest carries a YAML anchor, which the runner's manifest parser rejects
 - A task fails `mise tasks validate`
-- A `uv run` a task invokes does not open its arguments on `--exact --locked`, which a script declaring its own dependencies follows with `--script` and satisfies from the lockfile beside it
+- A `uv run` a task or a script under `.mise/bin/` invokes does not open its arguments on `--exact --locked`, which a script declaring its own dependencies follows with `--script` and satisfies from the lockfile beside it
 - The `required-version` in the manifest's `[tool.uv]` table differs from the `uv` mise pins, or a build constraint in that table is not an exact pin
 - A `bun install` a task invokes carries neither `--frozen-lockfile` nor `--lockfile-only`, or a task runs `bunx`, which can run a copy of a tool from outside `docs/node_modules`
 - A tool `.mise/config.toml` pins has no entry in `.mise/mise.lock` at that version, or the entry lacks a `url` or a `checksum` for a platform the lockfile records for any other tool, which `mise lock --dry-run` does not report

@@ -1,20 +1,18 @@
 """
 Holds the checks on what the tasks run and write, meaning `RenderCheck`
 on the files `docs:render` writes, `SyncCheck` on the lockfile behind each
-command a task runs, and `TaskCheck`, which runs `mise tasks validate`.
-`SyncCheck` reads each command through `hooks.shell`, which sits under
-`.claude/` rather than in the package, so this module imports only inside
-a checkout.
+command a task or a script under `.mise/bin/` runs, and `TaskCheck`, which
+runs `mise tasks validate`.
 """
 
 from collections.abc import Iterator
+from itertools       import chain
 from more_itertools  import filter_map, unique
 from pathlib         import Path
 from pydantic        import Field
 from pydantic_core   import from_json
 from subprocess      import run
 
-from hooks.shell             import argv, captures, stripped
 from tidemark.docs.inventory import Outputs
 from tidemark.repo.checks    import Check
 from tidemark.repo.schemas   import Finding
@@ -51,70 +49,63 @@ class RenderCheck(Check):
 
 class SyncCheck(Check):
     """
-    Every `uv run` a task invokes, whether the task is a file under
-    `.mise/tasks/` or declared inline in `.mise/config.toml`, opens its
-    arguments on `--exact --locked`, which a script declaring its own
-    dependencies follows with `--script`, so no `uv run` call keeps a
-    package its lockfile no longer declares. Every `bun install` carries
-    `--frozen-lockfile` or `--lockfile-only`, and no task runs `bunx`, so
-    the site's tools come from `docs/bun.lock` alone.
+    Every `uv run` a task or a script under `.mise/bin/` invokes,
+    whether the task is a file under `.mise/tasks/` or declared inline in
+    `.mise/config.toml`, opens its arguments on `--exact --locked`, which a
+    script declaring its own dependencies follows with `--script`, so no `uv
+    run` call keeps a package its lockfile no longer declares. Every `bun
+    install` carries `--frozen-lockfile` or `--lockfile-only`, and no task
+    or script runs `bunx`, so the site's tools come from `docs/bun.lock`
+    alone.
 
     The `hooks:hook` task is the one exemption, opening its `uv run` on
     `--no-sync` so a lockfile lagging its manifest never fails the hook, per
     `.claude/docs/ci.md`.
     """
 
-    @staticmethod
-    def invoked(line: str) -> list[tuple[str, ...]]:
+    def filed(self) -> Iterator[Finding]:
         """
-        Reads the argument vector of every command `line` runs.
+        Names each command `unsynced` reports at its line in a script under
+        `.mise/bin/` or in a task file, each read for its shebang and its
+        body.
+        """
+        files = [task.declared for task in self.tree.tasks.values() if task.file]
+        for path in [*self.tree.scripts, *files]:
+            for number, line in self.scripted(path):
+                if message := self.unsynced(line):
+                    yield Finding(file=path, line=number, message=message)
 
-        A shebang is a comment to the shell, so the words it hands its
-        interpreter are read as a command of their own, with `stripped`
-        reading an `env -S` there as it does anywhere else.
+    def inlined(self) -> Iterator[Finding]:
         """
-        return [stripped(argv(node)) for node in captures(
-            line.strip().removeprefix("#!")
-        )["command"]]
-
-    def scan(self) -> Iterator[Finding]:
+        Names each command `unsynced` reports under the name of a task
+        `.mise/config.toml` declares inline, whose `run` is read, leaving
+        out the `hooks:hook` task, which runs `uv run --no-sync`.
         """
-        Names each command `unsynced` reports, at its line for a task file,
-        which is read for its shebang and its body, and under the task's
-        name for a task `.mise/config.toml` declares inline, whose `run` is
-        read instead. The `hooks:hook` task, which runs `uv run --no-sync`,
-        is left out.
-        """
-        for name, task in sorted(self.tree.tasks.items()):
-            if task.file:
-                path = task.file.relative_to(Path.cwd())
-                for number, line in self.scripted(path):
-                    if message := self.unsynced(line):
-                        yield Finding(file=path, line=number, message=message)
-            elif name != "hooks:hook":
+        for name, task in self.tree.tasks.items():
+            if not task.file and name != "hooks:hook":
                 lines = "\n".join(task.run).splitlines()
                 for message in unique(filter_map(self.unsynced, lines)):
                     yield Finding(
-                        file    = task.source.relative_to(Path.cwd()),
+                        file    = task.declared,
                         message = f"the {name} task {message}"
                     )
+
+    def scan(self) -> Iterator[Finding]:
+        """
+        Names each command `filed` and `inlined` report.
+        """
+        yield from chain(self.filed(), self.inlined())
 
     def scripted(self, path: Path) -> Iterator[tuple[int, str]]:
         """
         Reads the number and the text of every line in `path` that a shell
         runs, meaning its shebang and, where `Tree.shell` reads that shebang
-        as handing the file to bash, each line of its body.
+        as handing the file to a shell, each line of its body.
         """
         lines = self.tree.read(path).splitlines()
-        if not lines:
-            return
+        yield from enumerate(lines if self.tree.shell(path) else lines[:1], start=1)
 
-        yield 1, lines[0]
-        if self.tree.shell(path):
-            yield from enumerate(lines[1:], start=2)
-
-    @staticmethod
-    def unsynced(line: str) -> str | None:
+    def unsynced(self, line: str) -> str | None:
         """
         Names what `line` runs outside its lockfile.
 
@@ -140,7 +131,7 @@ class SyncCheck(Check):
             The rule the line breaks, or `None` where it runs nothing these
             rules cover.
         """
-        for args in SyncCheck.invoked(line):
+        for args in self.tree.invoked(line):
             if args[:2] == ("uv", "run") and args[2:4] != ("--exact", "--locked"):
                 return "runs uv without --exact --locked as its first arguments"
             if args[:2] == ("bun", "install") and {

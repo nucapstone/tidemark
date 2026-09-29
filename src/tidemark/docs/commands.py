@@ -411,12 +411,6 @@ class Commands(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     Every subcommand a reader can run, in the order `--help` lists them.
     """
 
-    runner: str = "uv run"
-    """
-    The words typed ahead of every subcommand, which build the environment
-    from `uv.lock` before running it.
-    """
-
     @property
     def sections(self) -> str:
         """

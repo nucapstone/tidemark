@@ -56,9 +56,9 @@ describe('where a subcommand starts', () => {
 })
 
 describe('the line a reader types', () => {
-  it('opens on the runner and the subcommand, then the options by name, then the words by position', () => {
-    expect(commands.line(PLAN, { ...STARTED, '--coats': '3', 'ROOMS': 'hall  kitchen' }))
-      .toBe(`${commands.RUNNER} paint rooms plan --coats 3 --dry --start 2026-01-01 hall kitchen`)
+  it('sets out the options by name, then the words by position', () => {
+    expect(commands.argued(PLAN, { ...STARTED, '--coats': '3', 'ROOMS': 'hall  kitchen' }))
+      .toStrictEqual(['--coats', '3', '--dry', '--start', '2026-01-01', 'hall', 'kitchen'])
   })
 
   it('leaves out an option set back to where it rests, and a flag turned off', () => {

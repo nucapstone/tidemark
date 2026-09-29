@@ -19,7 +19,8 @@ tidemark/
 │                       each lockfile generated so a diff collapses it
 ├── .mise/              Tool pins, the cache environment, the doctor checks, and the
 │                       hooks:hook and drafts:lint tasks in config.toml, the lockfile,
-│                       and the task tree under tasks/, which holds workspace/link
+│                       the tidemark script under bin/, and the task tree under tasks/,
+│                       which holds workspace/link
 ├── .gitignore          The venv, .cache/, and everything under data/
 ├── CITATION.cff        The citation, its version, authors, and license
 ├── LICENSE.md          The MIT License text
@@ -177,7 +178,7 @@ Before a release is called ready, prove it reproduces from nothing:
 scratch=$(mktemp -d /tmp/tidemark-<issue>-repro.XXXXXX)
 git clone https://github.com/nucapstone/tidemark.git "$scratch/repo"
 cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
-mise trust && mise install && mise x -- uv run tidemark && mise verify
+mise trust && mise install && mise x -- tidemark && mise verify
 ```
 
 The runner sets none of the color variables, whereas the agent's shell exports `FORCE_COLOR=3`. `rich`'s `Console.is_terminal` returns true whenever `FORCE_COLOR` is non-empty, even for a console writing into a buffer, so a console built without `color_system=None` writes escape codes the runner never prints. `no_color=True` alone removes the color and keeps the bold, so a snapshot recorded in that shell holds bold codes the runner's output lacks. `TERM=dumb` in turn stops `rich` from choosing a color system when a command writes to a real terminal. Paste the block whole, because an `unset` applies only to the commands that follow it in the same shell. The clone is a full install of both toolchains, so `mv "$scratch" "$scratch.junk"` runs once its result is reported, and the sweep removes it when the turn ends, per `.claude/docs/git-workflow.md` → Clearing Scratch.

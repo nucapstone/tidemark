@@ -354,8 +354,11 @@ Each worktree is the repository:
 │   └── skills/                   adjudicate · build · cleanup · commit · deliver · file · style ·
 │                                 tighten
 ├── .mise/
+│   ├── bin/                      tidemark, the script [env] puts on the path, which runs the
+│   │                             command through uv run --exact --locked in its checkout
 │   ├── config.toml               Pins every tool, routes every cache under .cache/, sets
-│   │                             UV_LOCKED and HAMILTON_AUTOLOAD_EXTENSIONS from [env],
+│   │                             UV_LOCKED and HAMILTON_AUTOLOAD_EXTENSIONS and puts .mise/bin
+│   │                             on the path from [env],
 │   │                             declares under [doctor.checks] what mise doctor project runs,
 │   │                             and defines the drafts:lint task beside the hooks:hook task
 │   │                             that a hook.sh from another checkout calls and the hooks:sweep
@@ -475,7 +478,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 
 | **Alias** | **Task** | **What It Does** |
 |---|---|---|
-| `mise audit` | `repo:audit` | Pin parity, the label registry and its colors, the marks' fills, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task invokes, locked against `uv.lock` or read from a script's inline metadata |
+| `mise audit` | `repo:audit` | Pin parity, the label registry and its colors, the marks' fills, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task or a script under `.mise/bin/` invokes, locked against `uv.lock` or read from a script's inline metadata |
 | `mise bump` | `repo:bump` | Moves `[project].version` to the next minor release and writes the same version into `uv.lock` and `CITATION.cff`, giving the citation the due date of the open milestone named for that release (*`0.3` for `0.3.0`*) as the date it ships, and changes no file where that milestone is missing or has no due date |
 | `mise collect` | `py:collect` | Prints the name of every test the suite collects in sorted order, a list the build records before each round and compares against afterward, forwarding any further arguments to `pytest` |
 | `mise cover` | `py:cover` | The suite under coverage, failing below the 95% `fail_under` threshold, writing the HTML report and the JSON summary under `.cache/coverage/py`, and forwarding any further arguments |

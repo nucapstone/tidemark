@@ -1,8 +1,8 @@
 """
-Pins that each check on the task tree can still fail, running it over a
-scratch copy of the files it reads with one file altered, and that the
-render check reports a page it cannot read differently from a page that
-has drifted.
+Pins that each check on the tasks and the scripts under `.mise/bin/` can
+still fail, running it over a scratch copy of the files it reads with
+one file altered, and that the render check reports a page it cannot read
+differently from a page that has drifted.
 """
 
 from common.audit      import Copy
@@ -28,6 +28,14 @@ from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
             "uv run --locked",
             "runs uv without --exact --locked as its first arguments",
             id = "syncs-inexact"
+        ),
+        param(
+            SyncCheck,
+            ".mise/bin/tidemark",
+            r"uv run --exact --locked",
+            "uv run --locked",
+            "runs uv without --exact --locked as its first arguments",
+            id = "syncs-script-on-the-path-inexact"
         ),
         param(
             SyncCheck,
@@ -258,6 +266,21 @@ def test_the_sync_check_passes_an_inline_task_that_invokes_no_uv(audited: Copy):
             '#!/usr/bin/env -S uv run --exact --locked\n"""\nuv run x\n"""\n',
             [(1, "#!/usr/bin/env -S uv run --exact --locked")],
             id = "python-task"
+        ),
+        param(
+            "#!/bin/sh\nexec uv run x\n",
+            [(1, "#!/bin/sh"), (2, "exec uv run x")],
+            id = "sh-script"
+        ),
+        param(
+            '#!/usr/bin/env python3\n"""\nuv run x\n"""\n',
+            [(1, "#!/usr/bin/env python3")],
+            id = "python-by-name"
+        ),
+        param(
+            "#!/usr/bin/env\nuv run x\n",
+            [(1, "#!/usr/bin/env")],
+            id = "shebang-naming-no-program"
         )
     ]
 )
@@ -267,9 +290,9 @@ def test_the_sync_check_reads_the_lines_a_shell_runs(
     tmp_path : Path
 ):
     """
-    Asserts that `scripted` yields each line of a bash task with its line
-    number, only the shebang of a Python task, whose body no shell runs, and
-    nothing for an empty task.
+    Asserts that `scripted` yields each line of a bash task or a POSIX `sh`
+    script with its line number, only the shebang of a Python task, whose
+    body no shell runs, and nothing for an empty task.
     """
     task = tmp_path / "task"
     task.write_text(text, encoding="utf-8")
@@ -297,6 +320,26 @@ def test_the_task_check_names_a_validation_that_wrote_no_report(
     fp.register(["mise", "tasks", "validate", "--json"], returncode=1, stderr=stderr)
 
     assert [finding.message for finding in TaskCheck().scan()] == [message]
+
+
+def test_the_sync_check_places_each_finding_in_the_file_declaring_it(audited: Copy):
+    """
+    Asserts that a finding in a script under `.mise/bin/` names the
+    script and the line holding the call, and that one in a task
+    `.mise/config.toml` declares inline names that file with no line, so
+    each annotation opens where the call is written.
+    """
+    audited.drift(".mise/bin/tidemark", r"uv run --exact --locked", "uv run --locked")
+    audited.drift(
+        ".mise/config.toml",
+        r"uv run --exact --locked python -m drafts\.lint",
+        "uv run python -m drafts.lint"
+    )
+
+    assert {(finding.file, finding.line) for finding in SyncCheck().scan()} == {
+        (Path(".mise/bin/tidemark"), 2),
+        (Path(".mise/config.toml"), None)
+    }
 
 
 def test_the_task_check_passes_on_a_warning_and_fails_on_an_error(fp: FakeProcess):

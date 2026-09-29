@@ -7,7 +7,8 @@ import * as sentences from '../../../lib/shared/command/sentences.ts'
 import { vFit }       from '../../controls/fitting.ts'
 import { ERRANDS, NAMED, type Panel } from './panel.ts'
 
-type Labels = Readonly<Record<string, string>>
+type Labels    = Readonly<Record<string, string>>
+type TokenKind = 'ghost' | 'on' | 'peek'
 
 /**
  * One blank of the live sentence, a button naming the value its option holds,
@@ -104,14 +105,21 @@ function piece(
 const pip = (): VNode => h('span', { 'aria-hidden': 'true', 'class': 'tm-command-pip' })
 
 /**
- * A word of the line, carrying the option it belongs to, so the ribbon finds it
- * and a pick highlights it.
+ * Wraps `children` the copy button leaves out, a word only shown while a
+ * reader points at or opens something.
  */
-const token = (word: string, name: string | null, kind: string | null): VNode =>
+const shownOnly = (children: (VNode | string)[]): VNode =>
+  h('span', { class: 'vp-copy-ignore' }, children)
+
+/**
+ * A word of the line, or the subcommand's chip, carrying the option it belongs
+ * to, so the ribbon finds it and a pick highlights it.
+ */
+const token = (children: string | (VNode | string)[], name: string, kind: TokenKind | null): VNode =>
   h('span', {
     'class'       : ['tm-command-token', kind && `tm-command-${kind}`],
-    'data-option' : name ?? undefined
-  }, word)
+    'data-option' : name
+  }, children)
 
 /**
  * The words one option adds to the line, as `line` sets them out.
@@ -122,14 +130,13 @@ function wordsOf(panel: Panel, option: commands.Option): (VNode | string)[] {
   const words = peek?.name === option.name ? commands.wordsOf(option, peek.value) : real
   const on    = panel.opened.value === option.name
   if (words.length === 0 && on) {
-    return [h('span', { class: 'vp-copy-ignore' },
-      blanks.ghostOf(option).flatMap(word => [' ', token(word, option.name, 'ghost')]))]
+    return [shownOnly(blanks.ghostOf(option).flatMap(word => [' ', token(word, option.name, 'ghost')]))]
   }
   const kept = (word: string, index: number): boolean =>
     option.positional ? real.includes(word) : real[index] === word
   return words.flatMap((word, index) => kept(word, index)
     ? [' ', token(word, option.name, on ? 'on' : null)]
-    : [h('span', { class: 'vp-copy-ignore' }, [' ', token(word, option.name, 'peek')])])
+    : [shownOnly([' ', token(word, option.name, 'peek')])])
 }
 
 /**
@@ -140,28 +147,19 @@ export const hueOf = (name: string): string =>
   swatch(sentences.TABS.find(tab => tab.subcommand === name)?.hue ?? sentences.ANYTIME_HUE)
 
 /**
- * The words of the line, the runner and the subcommand, then each option's
- * words, with a previewed value dashed and a resting option's words faint while
- * its list is open, both left out of what the copy button copies.
+ * The words of the line, the subcommand and then each option's words, with a
+ * previewed value dashed and a resting option's words faint while its list is
+ * open, both left out of what the copy button copies.
  */
 export function line(panel: Panel): (VNode | string)[] {
   const peek    = panel.peeked.value
   const current = panel.current.value
-  const runner  = token(commands.RUNNER, null, 'runner')
   if (peek?.name === ERRANDS && peek.value !== current.name) {
-    return [runner, ' ', h('span', { class: 'vp-copy-ignore' }, [
-      h('span', {
-        'class'       : 'tm-command-token tm-command-peek',
-        'data-option' : ERRANDS
-      }, [pip(), String(peek.value)])
-    ])]
+    return [shownOnly([token([pip(), String(peek.value)], ERRANDS, 'peek')])]
   }
-  const parts: (VNode | string)[] = [runner, ' ', h('span', {
-    'class'       : ['tm-command-token', { 'tm-command-on': panel.opened.value === ERRANDS }],
-    'data-option' : ERRANDS
-  }, [pip(), current.name])]
-  for (const option of commands.ordered(current.options)) parts.push(...wordsOf(panel, option))
-  return parts
+  const on = panel.opened.value === ERRANDS
+  return [token([pip(), current.name], ERRANDS, on ? 'on' : null),
+    ...commands.ordered(current.options).flatMap(option => wordsOf(panel, option))]
 }
 
 /**
