@@ -2,7 +2,7 @@
 #MISE description = "Open Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`"
 
 if [[ ! -d data/runs ]]; then
-  echo "No run is recorded under data/runs/ yet. Record one with: uv run tidemark run" >&2
+  echo "No run is recorded under data/runs/ yet. Record one with: tidemark run" >&2
   exit 1
 fi
 

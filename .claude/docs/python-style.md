@@ -11,7 +11,7 @@ Mechanical Python style in *Tidemark* is whatever `prose format` produces, so li
 | `mise lint` | Reports every rewrite and lint finding over `.claude`, `.mise/tasks`, `src`, and `tests` without rewriting, and under GitHub Actions renders each as an annotation on the pull request, which is what the `🪻 Prose` row of `🌊 CI` shows |
 | `mise format` | Applies the rewrites |
 | `mise format -- --diff` | Shows every rewrite the formatter would make without writing any of them |
-| `mise x -- uv run prose rules` | Lists every rule in pipeline order |
+| `mise x -- prose rules` | Lists every rule in pipeline order |
 
 | **Exit Code** | **Meaning** |
 |---|---|
@@ -114,7 +114,7 @@ The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the 
 | **Rule** | **Detail** |
 |---|---|
 | One `App` | `app = App(...)` in `cli/__init__.py` is the whole interface, and `[project.scripts]` points `tidemark` at `tidemark.cli:app` |
-| An operation is a command | An operation a reader reproduces from the command line is a typed function registered through `app.command`, and a task under `.mise/tasks/` runs `uv run tidemark <verb> <noun>` rather than a bare script path |
+| An operation is a command | An operation a reader reproduces from the command line is a typed function registered through `app.command`, and a task under `.mise/tasks/` runs `tidemark <verb> <noun>` rather than a bare script path |
 | The docstring is the help | cyclopts renders a command's docstring summary and each parameter's description as the help text, the description sitting in the `Args` block or in `Parameter(help=...)` as `code-comments.md` sets out, so the help follows from the source |
 | Names run verb then noun | `tidemark fetch swot`, `tidemark fetch gauges`, with a command group per verb where several nouns share it, per `taxonomy.md` |
 | Parameters are typed | Every parameter carries a type hint the app parses from, with a `Path` for a file, a `datetime` parsed from a string for an instant, and `PipelineConfig` for the run settings, which cyclopts renders as one flag per field, so a reader sees the contract in the signature |

@@ -1,6 +1,5 @@
 {
-    "runner"      : "uv run",
-    "subcommands" : [
+    "subcommands": [
         {
             "name": "tidemark cache",
 

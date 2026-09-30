@@ -2,16 +2,20 @@
 Holds `Tree`, which reads the checkout in the working directory for the
 repository audit, opening each file and parsing each document once however
 many checks read it. Every path it reads is relative to the working
-directory, so the audit runs from the root of a clone.
+directory, so the audit runs from the root of a clone. `Tree` reads a
+shebang through `hooks.shell`, which sits under `.claude/` rather than in
+the package, so this module imports only inside a checkout.
 """
 
 from functools     import cached_property
+from os            import X_OK, access
 from pathlib       import Path
 from pydantic      import BaseModel, PrivateAttr
 from pydantic_core import from_json
 from tomllib       import loads
 from yaml          import safe_load
 
+from hooks.shell           import Interpreter, argv, captures, stripped
 from tidemark.repo.schemas import Job, Task
 
 
@@ -45,6 +49,19 @@ class Tree(BaseModel, extra="forbid", frozen=True):
             path
             for path in Path(".github/actions").rglob("action.*")
             if path.suffix in {".yaml", ".yml"}
+        )
+
+    @cached_property
+    def scripts(self) -> list[Path]:
+        """
+        Finds every script in the directory the `_.path` of the `[env]`
+        block in `.mise/config.toml` puts on the path, meaning each file
+        there a shell can run, which leaves out a `.DS_Store` or an editor's
+        swap file beside them.
+        """
+        folder = Path(self.parsed(".mise/config.toml")["env"]["_"]["path"])
+        return sorted(
+            path for path in folder.iterdir() if path.is_file() and access(path, X_OK)
         )
 
     @cached_property
@@ -87,6 +104,19 @@ class Tree(BaseModel, extra="forbid", frozen=True):
             if path.suffix in {".yaml", ".yml"}
         }
 
+    @staticmethod
+    def invoked(line: str) -> list[tuple[str, ...]]:
+        """
+        Reads the argument vector of every command `line` runs.
+
+        A shebang is a comment to the shell, so the words it hands its
+        interpreter are read as a command of their own, with `stripped`
+        reading an `env -S` there as it does anywhere else.
+        """
+        return [stripped(argv(node)) for node in captures(
+            line.strip().removeprefix("#!")
+        )["command"]]
+
     def parsed(self, path: str | Path) -> dict:
         """
         Parses the document at `path` on the first call for it, as TOML for
@@ -114,11 +144,17 @@ class Tree(BaseModel, extra="forbid", frozen=True):
 
     def shell(self, path: str | Path) -> bool:
         """
-        Reads whether a shell runs the file at `path`, which its shebang
-        decides, since Python reads a Python task's body rather than a
-        shell, so a command its docstring mentions is not a command it runs.
+        Reads whether a shell runs the file at `path`, meaning the program
+        its shebang runs is a POSIX shell `Interpreter` declares. Python
+        reads a Python task's body rather than a shell, so a command its
+        docstring mentions is not a command it runs.
         """
-        return "bash" in self.read(path).partition("\n")[0]
+        shebang = self.read(path).partition("\n")[0]
+        return any(
+            interpreter.shell
+            for head, *_ in filter(None, self.invoked(shebang))
+            if (interpreter := Interpreter.from_head(head))
+        )
 
     def triggers(self, path: Path) -> dict:
         """

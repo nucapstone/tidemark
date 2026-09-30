@@ -23,7 +23,7 @@ The bump merges first each week, because `gha:cut` fails every push to `main` fr
 
    ```bash
    mise bump
-   mise x -- uv run tidemark --version
+   mise x -- tidemark --version
    ```
 
 3. Sweep `docs/unfiled/` while the worktree is open, filing the folder named for the release's milestone through `/file`, moving any spec that slipped into the following folder, and discarding what no longer applies, per `.claude/docs/git-workflow.md` → Documentation Ceremony.

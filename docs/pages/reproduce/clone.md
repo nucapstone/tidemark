@@ -8,17 +8,20 @@ Reproducing ***Tidemark*** starts from an empty directory and two things the rep
 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
+mise trust tidemark
+mise -C tidemark install
 cd tidemark
-mise trust
-mise install
-uv run tidemark
+tidemark
 ```
 
-1. `mise trust` marks the clone's own configuration as one `mise` may read
-2. `mise install` takes each pinned tool from the address the lockfile records for the machine's platform, and stops where the lockfile has none rather than finding the tool some other way
-3. `uv run tidemark` builds `.venv` from `uv.lock` on the interpreter `mise` installed and then prints the command's help, so no separate install step exists
+1. `mise trust tidemark` marks the clone's own configuration as one `mise` may read
+2. `mise -C tidemark install` takes each pinned tool from the address the lockfile records for the machine's platform, and stops where the lockfile has none rather than finding the tool some other way
+3. `cd tidemark` enters the clone once its tools are in place, so the shell's path gains `uv` and `.mise/bin` as the directory changes, and a block pasted whole runs `tidemark` on its last line
+4. `tidemark` runs `.mise/bin/tidemark`, which builds `.venv` from `uv.lock` through `uv run --exact --locked` on the interpreter `mise` installed before the command prints its help, so no separate install step exists
 
-`uv` is held to the same standard as `mise`, in that it never downloads an interpreter of its own, and it refuses a `uv.lock` that lags `pyproject.toml` rather than rewriting it. A clone therefore runs on the versions the lockfiles name or stops with an error that says which file is behind.
+A bare `tidemark` is found only in a shell running [`mise activate`](https://mise.jdx.dev/cli/activate.html), since activation is what puts `.mise/bin` on the path. A shell relying on mise's shims alone or an editor's terminal that `mise` does not activate runs `mise x -- tidemark` instead, which applies the same configuration to that one command.
+
+`uv` is held to the same standard as `mise`, in that it never downloads an interpreter of its own and refuses a `uv.lock` that lags `pyproject.toml` rather than rewriting it, while `--exact` removes any package the lockfile no longer names. A clone therefore runs on the versions the lockfiles name or stops with an error that says which file is behind.
 
 ### On Windows
 
@@ -32,7 +35,7 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 
 ## Check the Machine
 
-`mise doctor project` runs one check for each thing a clone needs beyond the tools and prints whether each passed. The checks only read the machine, so on a fresh clone the `venv` check fails until `uv run` has built `.venv`, and the `earthdata` check fails until the login below is saved. A failing check prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
+`mise doctor project` runs one check for each thing a clone needs beyond the tools and prints whether each passed. The checks only read the machine, so on a fresh clone the `venv` check fails until the first `tidemark` has built `.venv`, and the `earthdata` check fails until the login below is saved. A failing check prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
 
 <!-- tidemark-checks -->
 

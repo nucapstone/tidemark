@@ -589,7 +589,7 @@ def login(*, check: bool = False) -> int | str:
         without writing anything:
 
         ```bash
-        uv run tidemark login --check
+        tidemark login --check
         ```
     """
     try:

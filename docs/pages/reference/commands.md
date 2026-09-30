@@ -4,10 +4,10 @@
 
 ## Running a Subcommand
 
-Every subcommand runs through `uv run`, which builds the environment from `uv.lock` before it runs anything:
+A subcommand a reader types runs through `.mise/bin/tidemark`, a script that passes it to `uv run --exact --locked`, so the environment is built from `uv.lock` before anything runs. `mise` puts the script on the path of a shell set up as [From a Fresh Clone](../reproduce/clone.md) describes:
 
 ```bash
-uv run tidemark catalog
+tidemark catalog
 ```
 
 The subcommands that reach a service or clear what a fetch wrote also have a [`mise`](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task runs the command from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them.
@@ -16,9 +16,9 @@ The subcommands that reach a service or clear what a fetch wrote also have a [`m
 
 | **Invocation** | **What It Reports** |
 |---|---|
-| `uv run tidemark --help` | *Every subcommand, one line each* |
-| `uv run tidemark catalog --help` | *One subcommand alone, with each option it takes* |
-| `uv run tidemark --version` | *The installed version* |
+| `tidemark --help` | *Every subcommand, one line each* |
+| `tidemark catalog --help` | *One subcommand alone, with each option it takes* |
+| `tidemark --version` | *The installed version* |
 
 ## Every Subcommand
 
@@ -47,7 +47,7 @@ tidemark cache [OPTIONS]
 Name the file holding each step's kept result, beside the steps the most recent run computed:
 
 ```bash
-uv run tidemark cache
+tidemark cache
 ```
 
 ### `tidemark catalog`
@@ -93,7 +93,7 @@ tidemark cite KEYS...
 Print the definition of each of two studies for a pull request or an issue, since a page takes its own from `mise run docs:render`:
 
 ```bash
-uv run tidemark cite lichtman2025 hay2025
+tidemark cite lichtman2025 hay2025
 ```
 
 ### `tidemark clean`
@@ -219,7 +219,7 @@ mise run data:login
 Ask which source already supplies the login, without prompting and without writing anything:
 
 ```bash
-uv run tidemark login --check
+tidemark login --check
 ```
 
 ### `tidemark run`
@@ -248,13 +248,13 @@ tidemark run [OPTIONS] [ARGS...]
 Compute every step the analysis graph declares:
 
 ```bash
-uv run tidemark run
+tidemark run
 ```
 
 Name a step to compute that step and whatever it reads:
 
 ```bash
-uv run tidemark run looks
+tidemark run looks
 ```
 
 ### `tidemark schedule`

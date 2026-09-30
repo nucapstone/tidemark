@@ -21,7 +21,7 @@ def cache(*, verbose: Verbose = False) -> str:
         most recent run computed:
 
         ```bash
-        uv run tidemark cache
+        tidemark cache
         ```
     """
     listen(verbose)
