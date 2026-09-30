@@ -1,4 +1,6 @@
+import { isLength }      from '../../drawing/letters.ts'
 import * as marks        from '../../drawing/marks.ts'
+import * as paint        from '../../drawing/paint.ts'
 import * as recorder     from '../../drawing/recorder.ts'
 import * as schemas      from '../../drawing/schemas.ts'
 import * as stripSchemas from './schemas.ts'
@@ -67,6 +69,12 @@ export const HOOKS = [
 export const ENTRIES = ['h', 'd', 'z', 'place', 'pass'] as const satisfies readonly marks.Swatch[]
 
 export type Entry = (typeof ENTRIES)[number]
+
+/**
+ * The slot the marks an entry names are painted in, a length's own and the
+ * water's for the pass's two.
+ */
+export const paintOf = (entry: Entry): paint.Slot => isLength(entry) ? paint.LENGTHS[entry] : 'trace'
 
 /**
  * The beads one crossing has run out along the surface, a pair leaving at each

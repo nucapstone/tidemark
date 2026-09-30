@@ -3,7 +3,7 @@ import { type VNode, type VNodeArrayChildren, h } from 'vue'
 import { isLength, LETTER_TAG, lettered } from '../../../../lib/shared/drawing/letters.ts'
 import * as marks                         from '../../../../lib/shared/drawing/marks.ts'
 import * as paint                         from '../../../../lib/shared/drawing/paint.ts'
-import type { Entry }                     from '../../../../lib/shared/front/strip/strip.ts'
+import { type Entry, paintOf }            from '../../../../lib/shared/front/strip/strip.ts'
 
 /**
  * One entry of the strip's key, as the swatch it draws, where a length's
@@ -80,7 +80,7 @@ export const spelled = (letter: paint.Length, ...classes: string[]): VNode =>
 const tile = ({ mark, name, says }: Reading, lit?: Entry): VNode => h('li', {
   class        : ['tm-bubble', 'tm-key-tile', { 'tm-key-lit': mark === lit }],
   'data-entry' : mark,
-  style        : { '--tm-key-hue': paint.token(isLength(mark) ? paint.LENGTHS[mark] : 'trace') }
+  style        : { '--tm-key-hue': paint.token(paintOf(mark)) }
 }, [
   h('div', { class: 'tm-card-well tm-key-well' }, [
     h('span', { class: 'tm-key-drawn', innerHTML: marks.key(mark) }),

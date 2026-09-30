@@ -1,13 +1,12 @@
-import { type VNode, defineComponent, h, onBeforeUnmount, ref } from 'vue'
+import { type VNode, defineComponent, h, ref } from 'vue'
 
-import { driving }    from '../../../../lib/shared/front/frames.ts'
-import { heroStrip }  from '../../../../lib/shared/front/strip/hero.ts'
-import { ENTRIES, type Entry, type Frame, type Hook, hook } from '../../../../lib/shared/front/strip/strip.ts'
-import { fixed, fmt } from '../../../../lib/shared/svg.ts'
-import { PAUSES }     from '../../../../lib/shared/timing.ts'
-import { useDriven }  from '../../../motion.ts'
-import { reaching }   from '../../../reaching.ts'
-import { StripKey }   from './key.ts'
+import { driving }                     from '../../../../lib/shared/front/frames.ts'
+import { heroStrip }                   from '../../../../lib/shared/front/strip/hero.ts'
+import { type Frame, type Hook, hook } from '../../../../lib/shared/front/strip/strip.ts'
+import { fixed, fmt }                  from '../../../../lib/shared/svg.ts'
+import { useDriven }                   from '../../../motion.ts'
+import { StripKey }                    from './key.ts'
+import { Lighting }                    from './lighting.ts'
 
 type Bead = Pin['beads'][number]
 
@@ -85,41 +84,25 @@ const Plate = defineComponent({
 })
 
 /**
- * The entry of the strip's key a pointer rests on, whether on the key or on a
- * mark of the drawing it names, where a mark two entries share names neither.
- */
-const entryAt = (target: EventTarget | null): Entry | undefined =>
-  ENTRIES.find(entry => entry === reaching(target, 'entry')?.dataset.entry)
-
-/**
  * The strip beneath the splash's hero, with the key that writes out what every
  * mark on it records. The entry a reader points at, on the key or on the
  * drawing, lights while every other entry and every other mark it names dims,
- * and the drawing keeps moving beneath it. A touch lifts off without leaving,
- * so the entry it lit stays lit until the next touch lands elsewhere on the
- * strip.
+ * and the drawing keeps moving beneath it.
  */
 export const Marquee = defineComponent({
   name: 'Marquee',
 
   setup() {
-    const lit    = ref<Entry>()
-    let settling : ReturnType<typeof setTimeout> | undefined
-    const point  = (entry?: Entry): void => {
-      clearTimeout(settling)
-      if (entry) lit.value = entry
-      else settling = setTimeout(() => { lit.value = undefined }, PAUSES.strip)
-    }
-    onBeforeUnmount(() => clearTimeout(settling))
+    const lighting = new Lighting()
 
     return (): VNode => h('figure', {
       class          : 'tm-strip',
-      'data-lit'     : lit.value,
-      onPointerleave : (event: PointerEvent) => { if (event.pointerType !== 'touch') point() },
-      onPointerover  : (event: PointerEvent) => point(entryAt(event.target))
+      'data-lit'     : lighting.lit.value,
+      onPointerleave : lighting.leave,
+      onPointerover  : lighting.point
     }, [
       h(Plate, { class: 'tm-strip-plate', innerHTML: strip }),
-      h('figcaption', {}, [StripKey(lit.value)])
+      h('figcaption', {}, [StripKey(lighting.lit.value)])
     ])
   }
 })

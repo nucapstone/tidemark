@@ -42,62 +42,84 @@ const LISTED = new Intl.ListFormat('en', { type: 'conjunction' })
  */
 const WORDMARK = svg.drawnIn(title)
 
-type Around = (radius: number, degrees: number) => svg.Point
-
 /**
- * Where a point stands `radius` from the middle, `degrees` clockwise from the
- * top.
+ * The unstruck disk a rim sets out, which strikes every part of a disk about
+ * its middle, meaning its rings, its two lines of lettering, the dots between
+ * them, and the element a page embeds it as.
  */
-const aroundOf = (middle: number): Around => (radius, degrees) =>
-  svg.polar([middle, middle], radius, degrees - 90)
+class Blank {
+  readonly middle : number
+  readonly spec   : Rim
 
-/**
- * A path `radius` from the middle running from `from` degrees round to `to`,
- * clockwise over the top where `to` is the greater and back under the bottom
- * where it is not. Its ends are written to hundredths, because a tenth at the
- * end of an arc this long moves the arc's center by a third of a unit.
- */
-function arcOf(id: string, around: Around, radius: number, from: number, to: number): string {
-  const end = (degrees: number): string => around(radius, degrees).map(at => svg.fixed(at, 2)).join(' ')
-  return svg.el('path', {
-    d  : `M${end(from)} A${svg.fmt(radius)} ${svg.fmt(radius)} 0 `
-       + `${Math.abs(to - from) > 180 ? 1 : 0} ${to > from ? 1 : 0} ${end(to)}`,
-    id : id
-  })
-}
+  constructor(spec: Rim) {
+    this.middle = spec.size / 2
+    this.spec   = spec
+  }
 
-/**
- * One line of the rim's lettering, set in capitals along the path `id` names,
- * centered where the record sets the middle of a line.
- */
-const stamped = (id: string, [words, role]: Lettering, { centered }: Rim): string =>
-  svg.el('text', { class: `tm-disk-rim ${role}` }, [svg.el('textPath', {
-    href          : `#${id}`,
-    startOffset   : `${centered}%`,
-    'text-anchor' : 'middle'
-  }, [svg.escape(words.join(' · ').toUpperCase())])])
+  /**
+   * Where a point stands `radius` from the middle, `degrees` clockwise from the
+   * top.
+   */
+  at(radius: number, degrees: number): svg.Point {
+    return svg.polar([this.middle, this.middle], radius, degrees - 90)
+  }
 
-/**
- * The rings a disk is struck with, its lettering over the top of the rim and
- * along its foot, and a dot either side between them, each path named from
- * `id`.
- */
-function struck(spec: Rim, id: string, over: Lettering, under: Lettering): string[] {
-  const { dots, foot, names, size } = spec
-  const middle                      = size / 2
-  const around                      = aroundOf(middle)
-  return [
-    svg.el('defs', {}, [
-      arcOf(`${id}-names`, around, names.radius, -names.span, names.span),
-      arcOf(`${id}-foot`, around, foot.radius, 180 + foot.span, 180 - foot.span)
-    ]),
-    ...(['face', 'lip', 'inner'] as const).map(ring =>
-      svg.circle([middle, middle], spec[ring], { class: `tm-disk-${ring}` })),
-    stamped(`${id}-names`, over, spec),
-    stamped(`${id}-foot`, under, spec),
-    ...[-dots.at, dots.at].map(at =>
-      svg.circle(around(dots.radius, at), dots.size, { class: 'tm-disk-dot' }))
-  ]
+  /**
+   * The disk as a page embeds it, named for a screen reader as `label` and
+   * holding `parts`.
+   */
+  root(label: string, parts: readonly string[]): string {
+    const { size } = this.spec
+    return svg.root([0, 0, size, size], { 'aria-label': label, class: 'tm-disk', role: 'img' }, parts)
+  }
+
+  /**
+   * The rings the disk is struck with, its lettering over the top of the rim
+   * and along its foot, and a dot either side between them, each path named
+   * from `id`.
+   */
+  struck(id: string, over: Lettering, under: Lettering): string[] {
+    const { dots, foot, names } = this.spec
+    return [
+      svg.el('defs', {}, [
+        this.#arc(`${id}-names`, names.radius, -names.span, names.span),
+        this.#arc(`${id}-foot`, foot.radius, 180 + foot.span, 180 - foot.span)
+      ]),
+      ...(['face', 'lip', 'inner'] as const).map(ring =>
+        svg.circle([this.middle, this.middle], this.spec[ring], { class: `tm-disk-${ring}` })),
+      this.#stamped(`${id}-names`, over),
+      this.#stamped(`${id}-foot`, under),
+      ...[-dots.at, dots.at].map(at =>
+        svg.circle(this.at(dots.radius, at), dots.size, { class: 'tm-disk-dot' }))
+    ]
+  }
+
+  /**
+   * A path `radius` from the middle running from `from` degrees round to `to`,
+   * clockwise over the top where `to` is the greater and back under the bottom
+   * where it is not. Its ends are written to hundredths, because a tenth at the
+   * end of an arc this long moves the arc's center by a third of a unit.
+   */
+  #arc(id: string, radius: number, from: number, to: number): string {
+    const end = (degrees: number): string => this.at(radius, degrees).map(at => svg.fixed(at, 2)).join(' ')
+    return svg.el('path', {
+      d  : `M${end(from)} A${svg.fmt(radius)} ${svg.fmt(radius)} 0 `
+         + `${Math.abs(to - from) > 180 ? 1 : 0} ${to > from ? 1 : 0} ${end(to)}`,
+      id : id
+    })
+  }
+
+  /**
+   * One line of the rim's lettering, set in capitals along the path `id`
+   * names, centered where the record sets the middle of a line.
+   */
+  #stamped(id: string, [words, role]: Lettering): string {
+    return svg.el('text', { class: `tm-disk-rim ${role}` }, [svg.el('textPath', {
+      href          : `#${id}`,
+      startOffset   : `${this.spec.centered}%`,
+      'text-anchor' : 'middle'
+    }, [svg.escape(words.join(' · ').toUpperCase())])])
+  }
 }
 
 /**
@@ -110,23 +132,21 @@ function struck(spec: Rim, id: string, over: Lettering, under: Lettering): strin
  *   spec     : Where each part of the stamping stands.
  */
 export function benchmarkDisk(stamping: Stamping, spec: Disk = DISK): string {
-  const { cross, mark, size } = spec
-  const middle                = size / 2
-  const scale                 = mark.width / WORDMARK.across
-  const arm                   = cross.arm / 2
-  const crossed               = [
+  const { cross, mark } = spec
+  const blank           = new Blank(spec)
+  const { middle }      = blank
+  const scale           = mark.width / WORDMARK.across
+  const arm             = cross.arm / 2
+  const crossed         = [
     svg.level(cross.y, middle - arm, middle + arm),
     svg.plumb(middle, cross.y - arm, cross.y + arm)
   ]
+  const label           = `A benchmark disk stamped with ${LISTED.format(stamping.authors)} around its rim, `
+                        + `${LISTED.format(stamping.affiliation)} along its foot, and the wordmark over `
+                        + stamping.address
 
-  return svg.root([0, 0, size, size], {
-    'aria-label' : `A benchmark disk stamped with ${LISTED.format(stamping.authors)} around its rim, `
-                 + `${LISTED.format(stamping.affiliation)} along its foot, and the wordmark over `
-                 + stamping.address,
-    class        : 'tm-disk',
-    role         : 'img'
-  }, [
-    ...struck(spec, 'tm-disk', [stamping.authors, 'tm-disk-authors'],
+  return blank.root(label, [
+    ...blank.struck('tm-disk', [stamping.authors, 'tm-disk-authors'],
       [stamping.affiliation, 'tm-disk-affiliation']),
     svg.el('path', { class: 'tm-disk-cross', d: crossed.join(' ') }),
     svg.circle([middle, cross.y], cross.ring, { class: 'tm-disk-cross' }),
@@ -156,13 +176,13 @@ export function benchmarkDisk(stamping: Stamping, spec: Disk = DISK): string {
  */
 export function partnerDisk(partner: Partner, id: string, spec: Partnered = PARTNER): string {
   const { drop, leading, size, solo } = spec.name
-  const middle                        = spec.size / 2
+  const blank                         = new Blank(spec)
+  const { middle }                    = blank
   const high                          = partner.name.length > 1 ? size : solo
   const first                         = middle - (partner.name.length - 1) * high * leading / 2 + high * drop
-  const named                         = { 'aria-label': partner.label, class: 'tm-disk', role: 'img' }
 
-  return svg.root([0, 0, spec.size, spec.size], named, [
-    ...struck(spec, id, [[partner.role], 'tm-disk-role'], [[partner.place], 'tm-disk-place']),
+  return blank.root(partner.label, [
+    ...blank.struck(id, [[partner.role], 'tm-disk-role'], [[partner.place], 'tm-disk-place']),
     svg.el('text', { class: 'tm-disk-partner', 'font-size': high }, partner.name.map((line, at) =>
       svg.el('tspan', { x: middle, y: first + at * high * leading }, [svg.escape(line)])))
   ])
