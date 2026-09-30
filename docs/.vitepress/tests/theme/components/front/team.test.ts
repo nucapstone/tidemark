@@ -12,7 +12,7 @@ vi.mock('vitepress', () => ({ useData: () => ({ frontmatter: { value: FRONT } })
 
 import { frontPage }             from '../../../../lib/config/front-page.ts'
 import { FRONT_KEY, type Front } from '../../../../lib/shared/site/content-schemas.ts'
-import { Team }                  from '../../../../theme/components/front/team.ts'
+import { PARTNERS, Team }        from '../../../../theme/components/front/team.ts'
 import { test }                  from '../../../common/mounting.ts'
 
 Object.assign(FRONT, frontPage(import.meta.url, ''))
@@ -29,12 +29,26 @@ describe('the team', () => {
     expect(team.get('.tm-disk-address').text()).toBe(said.address.toUpperCase())
   })
 
-  test('sets the section’s own words beside the disk', () => {
-    expect(team.get('.tm-team-words .said').text()).toBe('Advised by a professor.')
+  // GitHub and the site's search read the words the partners' disks stamp, so the page keeps them.
+  test('keeps the section’s own words in the page, hidden from its readers', () => {
+    const words = team.get('.tm-team-words')
+    expect([words.get('.said').text(), words.attributes('hidden')])
+      .toStrictEqual(['Advised by a professor.', ''])
   })
 
-  test('stands the disk and the words each on a bubble, the grid holding them on none', () => {
-    expect([team.classes('tm-bubble'), ...['.tm-team-disk', '.tm-team-words'].map(part =>
-      team.get(part).classes('tm-bubble'))]).toStrictEqual([false, true, true])
+  test('stamps a disk for each partner with its name, named as a screen reader reads it', () => {
+    const drawn = team.findAll('.tm-team-partner svg')
+    expect(drawn.map(disk => disk.attributes('aria-label'))).toStrictEqual(PARTNERS.map(one => one.label))
+    expect(drawn.map(disk => disk.get('.tm-disk-partner').text()))
+      .toStrictEqual(PARTNERS.map(one => one.name.join('')))
+  })
+
+  test('links each partner’s disk to the place it names, and a partner with no address to none', () => {
+    expect(team.findAll('.tm-team-partner').map(link => link.attributes('href')))
+      .toStrictEqual(PARTNERS.map(one => one.href))
+  })
+
+  test('stands the disk and the partners’ disks straight over the water, on no bubble', () => {
+    expect(team.findAll('.tm-bubble')).toHaveLength(0)
   })
 })

@@ -42,32 +42,16 @@ export interface Depths {
 }
 
 /**
- * The benchmark disk the team is stamped on, drawn on a square `size` across
- * about its middle. The face, the lip, and the inner ring each stand at their
- * own radius. The authors run over the top on a path of `names.radius` reaching
- * `names.span` degrees either side of the top, and the affiliation runs under
- * the foot on one of `foot.radius` reaching `foot.span` degrees either side of
- * the bottom, long enough that no glyph's middle leaves it, since a glyph whose
- * middle leaves its path is dropped. Both are centered `centered` percent along
- * their paths, because the spacing after the last letter pulls centered text
- * back. A dot of `dots.size` stands on `dots.radius` at `dots.at` degrees
- * either side of the top, the cross stands `cross.y` down with arms
- * `cross.arm` long about a ring, and the wordmark stands `mark.width` wide with
- * its ink on the middle, where the ink sits `mark.ink` down the file's own box.
- * The address stands under the wordmark at `address`.
+ * The benchmark disk the team is stamped on, with the authors over the top of
+ * its rim and the affiliation along its foot. The cross stands `cross.y` down
+ * with arms `cross.arm` long about a ring, and the wordmark stands `mark.width`
+ * wide with its ink on the middle, where the ink sits `mark.ink` down the
+ * file's own box. The address stands under the wordmark at `address`.
  */
-export interface Disk {
-  address  : { x: number, y: number }
-  centered : number
-  cross    : { arm: number, ring: number, y: number }
-  dots     : { at: number, radius: number, size: number }
-  face     : number
-  foot     : { radius: number, span: number }
-  inner    : number
-  lip      : number
-  mark     : { ink: number, width: number }
-  names    : { radius: number, span: number }
-  size     : number
+export interface Disk extends Rim {
+  address : { x: number, y: number }
+  cross   : { arm: number, ring: number, y: number }
+  mark    : { ink: number, width: number }
 }
 
 /**
@@ -78,6 +62,40 @@ export interface Ink {
   opacity : number
   stroke  : ColorName
   width   : number
+}
+
+/**
+ * A partner's disk, struck like the team's but smaller, with the partner's role
+ * over the top of its rim and its place along the foot. The name at the middle
+ * stands in lines `name.size` high and `name.leading` of a size apart, a name of
+ * one line `name.solo` high, each line's baseline `name.drop` of its size below
+ * where the line centers.
+ */
+export interface Partnered extends Rim {
+  name : { drop: number, leading: number, size: number, solo: number }
+}
+
+/**
+ * The rim a disk is struck with, on a square `size` across about its middle.
+ * The face, the lip, and the inner ring each stand at their own radius. The top
+ * line of lettering runs over a path of `names.radius` reaching `names.span`
+ * degrees either side of the top, and the foot's line runs under one of
+ * `foot.radius` reaching `foot.span` degrees either side of the bottom, long
+ * enough that no glyph's middle leaves it, since a glyph whose middle leaves its
+ * path is dropped. Both are centered `centered` percent along their paths,
+ * because the spacing after the last letter pulls centered text back. A dot of
+ * `dots.size` stands on `dots.radius` at `dots.at` degrees either side of the
+ * top.
+ */
+export interface Rim {
+  centered : number
+  dots     : { at: number, radius: number, size: number }
+  face     : number
+  foot     : { radius: number, span: number }
+  inner    : number
+  lip      : number
+  names    : { radius: number, span: number }
+  size     : number
 }
 
 /**
@@ -173,6 +191,17 @@ export const DISK: Disk = {
   mark     : { ink: 105.5, width: 160 },
   names    : { radius: 116.4, span: 110 },
   size     : 320
+}
+export const PARTNER: Partnered = {
+  centered : 50,
+  dots     : { at: 90, radius: 77, size: 2.2 },
+  face     : 96,
+  foot     : { radius: 80.5, span: 90 },
+  inner    : 64,
+  lip      : 90,
+  name     : { drop: 0.34, leading: 1.16, size: 16, solo: 28 },
+  names    : { radius: 73.5, span: 90 },
+  size     : 200
 }
 export const RISE: Rise = {
   damping : 0.72,

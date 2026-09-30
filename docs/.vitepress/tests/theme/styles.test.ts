@@ -185,7 +185,6 @@ describe('the sheer surface', () => {
 
   it.each([
     { names: ['tm-input-title', 'a'],      reads: '--vp-c-brand-2',     sets: 'an input title’s link'      },
-    { names: ['tm-team-words', 'a'],       reads: '--vp-c-brand-2',     sets: 'a link in the team’s words' },
     { names: ['tm-stamp'],                 reads: '--tm-cashmere-text', sets: 'a stamp’s words'            },
     { names: ['tm-sum-op'],                reads: '--vp-c-text-2',      sets: 'a sum’s operators'          }
   ])('sets $sets on the sheer surface in $reads', ({ names, reads }) => {
@@ -221,7 +220,7 @@ describe('the frames standing on the sheer surface', () => {
 describe('where the sheer surface begins and ends', () => {
   it.each([
     'tm-input', 'tm-key-tile', 'tm-key-tiles', 'tm-reading', 'tm-reading-held', 'tm-reading-plate',
-    'tm-reading-staff', 'tm-strip', 'tm-team', 'tm-team-disk', 'tm-team-words'
+    'tm-reading-staff', 'tm-strip', 'tm-team', 'tm-team-disk', 'tm-team-partners'
   ])('lays no surface of its own under %s, which stands on the bubble or the band beneath it', widget => {
     expect(laid).not.toContain(widget)
   })

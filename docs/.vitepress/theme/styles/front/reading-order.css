@@ -1,14 +1,13 @@
 /* The reading order stands each section on a tide staff read upward from its datum, beside a plate
-   showing whichever one a reader reaches for, each in a bubble on the grid The Data's inputs take. */
+   showing whichever one a reader reaches for, each in a bubble of half the column, as The Data's first
+   two inputs stand. */
 .tm-reading {
   --tm-reading-ink      : var(--tm-cashmere-text);
   display               : grid;
-  grid-template-columns : repeat(6, minmax(0, 1fr));
+  grid-template-columns : repeat(2, minmax(0, 1fr));
   gap                   : 16px;
   margin-top            : 1.5rem;
 }
-
-.tm-reading-held { grid-column: span 4; }
 
 .tm-reading-staff {
   position       : relative;
@@ -112,7 +111,6 @@
   flex-direction  : column;
   justify-content : center;
   gap             : 14px;
-  grid-column     : span 2;
 }
 
 /* A plate stands on the bubble the reading order lays beneath it, so it lays none of its own. */
@@ -190,8 +188,9 @@
 
 /* The setup's commands are the setup page's own code block, so its highlighting, its copy button,
    and its label come from the default theme, and only its frame, its type size, and its wrap are
-   the plate's. A command too long for the plate wraps under a hanging indent rather than running
-   off its edge, which leaves the text a reader copies as one line. */
+   the plate's. The type steps down with the plate so the clone keeps to one line wherever the plate
+   holds it at the smallest size, and a command too long for the plate wraps under a hanging indent
+   rather than running off its edge, which leaves the text a reader copies as one line. */
 .vp-doc .tm-reading-terminal {
   display    : flex;
   background : var(--tm-on-sheer, var(--vp-code-block-bg));
@@ -211,7 +210,7 @@
   [class*='language-'] code {
     width         : auto;
     padding       : 0 16px;
-    font-size     : clamp(0.7rem, 3.4cqi, 0.875rem);
+    font-size     : clamp(0.7rem, 2.8cqi, 0.875rem);
     white-space   : pre-wrap;
     overflow-wrap : anywhere;
   }
@@ -241,8 +240,6 @@
 /* A phone sets the plate aside, since the rungs already carry every question and link. */
 @media (width < 48rem) {
   .tm-reading { grid-template-columns: minmax(0, 1fr); }
-
-  .tm-reading-held { grid-column: auto; }
 
   .tm-reading-plate { display: none; }
 
