@@ -9,14 +9,15 @@ Reproducing ***Tidemark*** starts from an empty directory and two things the rep
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
 mise trust tidemark
+mise -C tidemark install
 cd tidemark
-mise install
 tidemark
 ```
 
-1. `mise trust tidemark` marks the clone's own configuration as one `mise` may read before `cd` enters it, so the shell's path gains `.mise/bin` as the directory changes and a block pasted whole finds `tidemark` on its last line
-2. `mise install` takes each pinned tool from the address the lockfile records for the machine's platform, and stops where the lockfile has none rather than finding the tool some other way
-3. `tidemark` runs `.mise/bin/tidemark`, which builds `.venv` from `uv.lock` through `uv run --exact --locked` on the interpreter `mise` installed before the command prints its help, so no separate install step exists
+1. `mise trust tidemark` marks the clone's own configuration as one `mise` may read
+2. `mise -C tidemark install` takes each pinned tool from the address the lockfile records for the machine's platform, and stops where the lockfile has none rather than finding the tool some other way
+3. `cd tidemark` enters the clone once its tools are in place, so the shell's path gains `uv` and `.mise/bin` as the directory changes, and a block pasted whole runs `tidemark` on its last line
+4. `tidemark` runs `.mise/bin/tidemark`, which builds `.venv` from `uv.lock` through `uv run --exact --locked` on the interpreter `mise` installed before the command prints its help, so no separate install step exists
 
 A bare `tidemark` is found only in a shell running [`mise activate`](https://mise.jdx.dev/cli/activate.html), since activation is what puts `.mise/bin` on the path. A shell relying on mise's shims alone or an editor's terminal that `mise` does not activate runs `mise x -- tidemark` instead, which applies the same configuration to that one command.
 

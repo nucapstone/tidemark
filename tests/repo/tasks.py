@@ -349,7 +349,7 @@ def test_the_sync_check_places_each_finding_in_the_file_declaring_it(audited: Co
     )
 
     assert [(finding.file, finding.line) for finding in SyncCheck().scan()] == [
-        (Path(".mise/bin/tidemark"), 2),
+        (Path(".mise/bin/tidemark"), 3),
         (Path(".mise/config.toml"), None)
     ]
 

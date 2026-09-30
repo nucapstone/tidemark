@@ -1,8 +1,9 @@
 """
-Pins that mise puts each command under `.mise/bin/` on the path of a command
-it runs, and that each passes every argument it receives to `uv run --exact
---locked` on the program it is named for, in the checkout holding it,
-whatever directory it runs from, each being a copy of `.mise/bin/tidemark`.
+Pins that mise puts each command under `.mise/bin/` on the path of a
+command it runs, and that each passes every argument it receives to `uv
+run --exact --locked` on the program of its name in the `.venv` of the
+checkout holding it, whatever directory it runs from, each being a copy of
+`.mise/bin/tidemark`.
 """
 
 from common.hooks import ROOT
@@ -42,9 +43,9 @@ def test_each_script_passes_every_argument_to_a_locked_run_of_its_program(
 ):
     """
     Asserts that the script named `name`, started from a directory outside
-    the checkout, runs `uv run --exact --locked` on the program of the same
-    name in the checkout holding it, followed by each argument as it was
-    given, a word holding a space included.
+    the checkout, runs `uv run --exact --locked` on the program of the
+    same name in the `.venv` of the checkout holding it, followed by each
+    argument as it was given, a word holding a space included.
     """
     uv = tmp_path / "uv"
     uv.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n', encoding="utf-8")
@@ -60,8 +61,11 @@ def test_each_script_passes_every_argument_to_a_locked_run_of_its_program(
     ).stdout.splitlines()
 
     assert started[:4] == ["run", "--exact", "--locked", "--project"]
-    assert Path(started[4]).resolve() == ROOT
-    assert started[5:] == [name, "fetch", "two words"]
+    assert [Path(word).resolve() for word in started[4:6]] == [
+        ROOT,
+        ROOT / ".venv/bin" / name
+    ]
+    assert started[6:] == ["fetch", "two words"]
 
 
 def test_every_command_under_the_folder_is_a_copy_of_the_one_script(

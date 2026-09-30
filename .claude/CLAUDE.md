@@ -355,8 +355,8 @@ Each worktree is the repository:
 │                                 tighten
 ├── .mise/
 │   ├── bin/                      tidemark, the script [env] puts on the path, which runs the
-│   │                             program it is named for through uv run --exact --locked in
-│   │                             its checkout, beside prose and pytest, each a copy of it
+│   │                             program of its name in its checkout's .venv through uv run
+│   │                             --exact --locked, beside prose and pytest, each a copy of it
 │   ├── config.toml               Pins every tool, routes every cache under .cache/, sets
 │   │                             UV_LOCKED and HAMILTON_AUTOLOAD_EXTENSIONS and puts .mise/bin
 │   │                             on the path from [env],
