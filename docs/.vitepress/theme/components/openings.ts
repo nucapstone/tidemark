@@ -45,6 +45,11 @@ const Emblems = defineAsyncComponent(async () => (await import('./identity/emble
  */
 const Faces   = defineAsyncComponent(async () => (await import('./identity/faces.ts')).Faces)
 /**
+ * The fetch's lanes, loaded only on the series page, the one page that sets
+ * them.
+ */
+const FetchLanes = defineAsyncComponent(async () => (await import('./gauges/lanes/lanes.ts')).FetchLanes)
+/**
  * The palette's widget, loaded only on the identity page, since its curve reads
  * each ramp step's lightness and contrast through culori.
  */
@@ -80,6 +85,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   graph           : () => h(AnalysisGraph),
   identity        : ways.identity,
   inputs          : ({ words }) => inputs(words),
+  lanes           : ({ words }) => h(FetchLanes, null, { default: words }),
   palette         : ({ words }) => h(Palette, null, { default: words }),
   'reading-order' : () => h(ReadingOrder),
   ring            : ({ words }) => h(RingMap, null, { default: words }),

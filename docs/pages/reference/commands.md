@@ -10,7 +10,7 @@ Every subcommand runs through `uv run`, which builds the environment from `uv.lo
 uv run tidemark catalog
 ```
 
-The subcommands that reach a service or clear what a fetch wrote also have a [`mise`](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them.
+The subcommands that reach a service or clear what a fetch wrote also have a [`mise`](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task runs the command from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them.
 
 `--help` and `--version` describe the interface without running any of it.
 
@@ -22,7 +22,13 @@ The subcommands that reach a service or clear what a fetch wrote also have a [`m
 
 ## Every Subcommand
 
-[Inside the Station Catalog](../sources/stations.md), [The Gauge Series](../sources/series.md#fetching-the-series), [The Satellite Passes](../sources/swot.md#fetching-the-passes), [The Analysis Graph](../methods/graph.md), and [The Pass Schedule](../methods/schedule.md) each describe what one subcommand reads and writes in full. Each section below is written from the subcommand's own docstring, whose summary and options [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, also prints as its `--help`, so a reworded option or example reaches this page through `mise run docs:render`.
+Each section below is written from the subcommand's own docstring, whose summary and options [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, also prints as its `--help`, so a reworded option or example reaches this page through `mise run docs:render`. A page of its own describes in full what each of these subcommands reads and writes:
+
+- `tidemark catalog` in [Inside the Station Catalog](../sources/stations.md)
+- `tidemark fetch gauges` in [The Gauge Series](../sources/series.md#fetching-the-series)
+- `tidemark fetch swot` in [The Satellite Passes](../sources/swot.md#fetching-the-passes)
+- `tidemark run` in [The Analysis Graph](../methods/graph.md)
+- `tidemark schedule` in [The Pass Schedule](../methods/schedule.md)
 
 <!-- tidemark-commands -->
 
@@ -108,21 +114,22 @@ mise run data:clean
 
 ### `tidemark fetch gauges`
 
-Fetches each gauge's water level series over the span's days from the NERACOOS ERDDAP into `data/gauges/`.
+Fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, from its first reading to now, two gauges at a time.
 
-Prints one line for each gauge as its series lands, naming how many readings it fetched or kept from an earlier fetch of the same days. Prints one line for each name the station catalog lists no ERDDAP series under, beside a line naming the gauges it does, and exits 1 without fetching anything.
+For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day of a month that differs, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
+
+Prints one line for each gauge as its series lands, naming how many readings it fetched and the days its series now spans, and one line for each gauge the server refused or answered with a file that is not Parquet, then exits 1 once every other gauge is fetched. Prints one line for each name the station catalog lists no ERDDAP series under, beside a line naming the gauges it does, and exits 1 without fetching anything.
 
 ```console
-tidemark fetch gauges --start DATE --end DATE [ARGS...]
+tidemark fetch gauges [OPTIONS] [ARGS...]
 ```
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
 | `GAUGES` | Text, any number of times | Optional | *The catalog keys of the gauges to fetch, or none for every gauge whose series the NERACOOS ERDDAP publishes* |
-| `--start` | A date, as `YYYY-MM-DD` | Required | *The first and the last day to fetch, both whole and in UTC* |
-| `--end` | A date, as `YYYY-MM-DD` | Required | *The first and the last day to fetch, both whole and in UTC* |
+| `--refresh` | No value | Off | *Fetch each gauge's whole series again, replacing every range it holds* |
 
-Fetch every gauge's series over the days the task names:
+Fetch what each gauge's series lacks, from its first reading to now:
 
 ```bash
 mise run data:fetch:gauges
@@ -132,6 +139,12 @@ Name gauges after `--` to fetch those alone:
 
 ```bash
 mise run data:fetch:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
+```
+
+Fetch each gauge's whole series again, replacing every range it holds:
+
+```bash
+mise run data:fetch:gauges -- --refresh
 ```
 
 ### `tidemark fetch swot`

@@ -12,21 +12,37 @@ from enum               import StrEnum, auto
 from importlib.metadata import distribution
 from json               import dumps
 from pathlib            import Path
-from pydantic           import BaseModel, Field
+from pydantic           import BaseModel, Field, ValidationError
 from shutil             import rmtree
+from typing             import Self
 
 
 class Request(BaseModel, extra="forbid", frozen=True, strict=True):
     """
-    The parameters a fetch sends, which `Store.prepare` records as the
-    `manifest.json` of the directory the fetch fills, with each fetch
-    declaring a subclass that names its own fields.
+    The parameters every file a fetch writes into one directory shares,
+    which `Store.prepare` records as the `manifest.json` of that directory,
+    with each fetch declaring a subclass that names its own fields.
 
     The record is strict, so a field typed as a list or a tuple refuses a
     `set`, a field typed as `Names` from `tidemark.pipeline.config` refuses
     a list out of sorted order, and a record nested in a request subclasses
     `Request` too, as `Reach` does inside `Subset`.
     """
+
+    @classmethod
+    def recorded(cls, directory: Path) -> Self | None:
+        """
+        Reads the request `Store.prepare` recorded in `directory`.
+
+        Returns:
+            That request, or `None` where the directory holds no
+            `manifest.json` or one this record cannot read, either of which
+            `Store.prepare` treats as a different request.
+        """
+        try:
+            return cls.model_validate_json(Store.manifest(directory).read_bytes())
+        except (FileNotFoundError, ValidationError):
+            return None
 
 
 class Source(StrEnum):
@@ -108,6 +124,17 @@ class Store(BaseModel, extra="forbid"):
         """
         return self.root / source
 
+    @staticmethod
+    def manifest(directory: Path) -> Path:
+        """
+        Locates the file recording the request that filled `directory`.
+
+        Returns:
+            The `manifest.json` of that directory, whether or not a fetch
+            has written it yet.
+        """
+        return directory / "manifest.json"
+
     def prepare(self, directory: Path, request: Request):
         """
         Readies `directory` for the fetch `request` describes, removing the
@@ -134,7 +161,7 @@ class Store(BaseModel, extra="forbid"):
                        is neither a JSON type nor a date, before anything in
                        `directory` is removed.
         """
-        manifest = directory / "manifest.json"
+        manifest = Store.manifest(directory)
         text     = dumps(
             request.model_dump(),
             default   = to_text,

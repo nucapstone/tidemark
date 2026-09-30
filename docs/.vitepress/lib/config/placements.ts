@@ -21,6 +21,7 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('reference', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
   [sectionPage('reference', 'identity')] : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('sources', 'coverage')]   : [{ after: 'The Two Filters', draw: 'coast' }],
+  [sectionPage('sources', 'series')]     : [{ after: 'What a Gauge Keeps', draw: 'lanes', wraps: true }],
 
   [sectionPage('background', 'network')]: [
     { after: 'Distance and Survey',   draw: 'identity' },

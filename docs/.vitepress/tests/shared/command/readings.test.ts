@@ -95,7 +95,7 @@ describe('the closed sets, the numbers, and the errands', () => {
     const found = readings.presets(optionOf('--radius-m'))
     expect(found.map(reading => reading.names[0]))
       .toStrictEqual(['50 km', '20 km', '10 km', '5 km', '2 km', '1 km'])
-    expect(readings.presets(optionOf('--start'))).toStrictEqual([])
+    expect(readings.presets(optionOf('--quality-flag'))).toStrictEqual([])
   })
 
   it('name each errand as the menu does and read the first sentence of its summary', () => {

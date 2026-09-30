@@ -136,8 +136,8 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
     { lead: 'Empty `data/`' }, ' of everything but the stakeholder’s files and the record of each run.'
   ],
   'tidemark fetch gauges': [
-    { lead: 'Fetch the water levels' }, ' of ', { blank: 'GAUGES' }, ' from ', { blank: '--start' },
-    ' through ', { blank: '--end' }, '.'
+    { lead: 'Fetch' }, { flag: '--refresh', off: ' the newest water levels', on: ' the whole series', turns: true },
+    ' of ', { blank: 'GAUGES' }, { flag: '--refresh', off: '', on: ' again', turns: false }, '.'
   ],
   'tidemark fetch swot': [
     { lead: 'Fetch every SWOT pass' }, ' within reach of a gauge, ', { blank: '--threads' }, ' at a time.'

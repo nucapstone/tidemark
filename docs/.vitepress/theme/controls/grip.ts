@@ -45,6 +45,11 @@ const landings = (now: number, { max, min, step }: Gripping): Readonly<Record<st
 })
 
 /**
+ * A share of a grip's track as the left edge a mark along it stands at.
+ */
+export const leftAt = (share: number): string => `${(share * 100).toFixed(3)}%`
+
+/**
  * A value a reader drags with the pointer or steps with the keys, as a slider
  * held between `min` and `max`. The arrow keys step it by `step`, and Home and
  * End take it to either end. A press on the track places it where the pointer
