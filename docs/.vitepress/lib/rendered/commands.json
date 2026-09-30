@@ -46,7 +46,7 @@
                 "readings"   : {}
             }],
 
-            "task": {"forwards": true, "name": "data:catalog", "sets": {}}
+            "task": {"forwards": true, "name": "data:catalog"}
         },
         {
             "name": "tidemark cite",
@@ -76,15 +76,15 @@
                 "Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.",
             "usage"   : "tidemark clean",
             "options" : [],
-            "task"    : {"forwards": false, "name": "data:clean", "sets": {}}
+            "task"    : {"forwards": false, "name": "data:clean"}
         },
         {
             "name": "tidemark fetch gauges",
 
             "summary":
-                "Fetches each gauge's water level series over the span's days from the NERACOOS ERDDAP into `data/gauges/`.",
+                "Fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, from its first reading to now, two gauges at a time.",
 
-            "usage": "tidemark fetch gauges --start DATE --end DATE [ARGS...]",
+            "usage": "tidemark fetch gauges [OPTIONS] [ARGS...]",
 
             "options": [
                 {
@@ -101,38 +101,21 @@
                     "readings"   : {}
                 },
                 {
-                    "accepts"    : "A date, as `YYYY-MM-DD`",
+                    "accepts"    : "No value",
                     "default"    : null,
-                    "flag"       : false,
+                    "flag"       : true,
                     "help"       :
-                        "The first and the last day to fetch, both whole and in UTC.",
-                    "left"       : "Required",
-                    "name"       : "--start",
+                        "Fetch each gauge's whole series again, replacing every range it holds.",
+                    "left"       : "Off",
+                    "name"       : "--refresh",
                     "positional" : false,
-                    "required"   : true,
-                    "choices"    : [],
-                    "readings"   : {}
-                },
-                {
-                    "accepts"    : "A date, as `YYYY-MM-DD`",
-                    "default"    : null,
-                    "flag"       : false,
-                    "help"       :
-                        "The first and the last day to fetch, both whole and in UTC.",
-                    "left"       : "Required",
-                    "name"       : "--end",
-                    "positional" : false,
-                    "required"   : true,
+                    "required"   : false,
                     "choices"    : [],
                     "readings"   : {}
                 }
             ],
 
-            "task": {
-                "forwards" : true,
-                "name"     : "data:fetch:gauges",
-                "sets"     : {"--end": "2026-08-31", "--start": "2023-01-19"}
-            }
+            "task": {"forwards": true, "name": "data:fetch:gauges"}
         },
         {
             "name": "tidemark fetch swot",
@@ -155,7 +138,7 @@
                 "readings"   : {}
             }],
 
-            "task": {"forwards": true, "name": "data:fetch:swot", "sets": {}}
+            "task": {"forwards": true, "name": "data:fetch:swot"}
         },
         {
             "name": "tidemark login",
@@ -179,7 +162,7 @@
                 "readings"   : {}
             }],
 
-            "task": {"forwards": false, "name": "data:login", "sets": {}}
+            "task": {"forwards": false, "name": "data:login"}
         },
         {
             "name": "tidemark run",
@@ -381,7 +364,7 @@
                 }
             ],
 
-            "task": {"forwards": true, "name": "data:schedule", "sets": {}}
+            "task": {"forwards": true, "name": "data:schedule"}
         }
     ]
 }

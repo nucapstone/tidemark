@@ -3,14 +3,14 @@ import { type VNode, type VNodeArrayChildren, h } from 'vue'
 import { isLength, LETTER_TAG, lettered } from '../../../../lib/shared/drawing/letters.ts'
 import * as marks                         from '../../../../lib/shared/drawing/marks.ts'
 import * as paint                         from '../../../../lib/shared/drawing/paint.ts'
-import { type Entry, paintOf }            from '../../../../lib/shared/front/strip/strip.ts'
+import { type KeyEntry, paintOf }         from '../../../../lib/shared/front/strip/strip.ts'
 
 /**
  * One entry of the strip's key, as the swatch it draws, where a length's
  * swatch also sets that length's letter beside it.
  */
 interface Reading {
-  mark : Entry
+  mark : KeyEntry
   name : string
   says : string
 }
@@ -77,7 +77,7 @@ export const spelled = (letter: paint.Length, ...classes: string[]): VNode =>
  * and wash take the paint its marks are drawn in, the water's for the pass's
  * two.
  */
-const tile = ({ mark, name, says }: Reading, lit?: Entry): VNode => h('li', {
+const tile = ({ mark, name, says }: Reading, lit?: KeyEntry): VNode => h('li', {
   class        : ['tm-bubble', 'tm-key-tile', { 'tm-key-lit': mark === lit }],
   'data-entry' : mark,
   style        : { '--tm-key-hue': paint.token(paintOf(mark)) }
@@ -101,5 +101,5 @@ const tile = ({ mark, name, says }: Reading, lit?: Entry): VNode => h('li', {
  * Args:
  *   lit: The entry a reader points at, on the key or on the drawing.
  */
-export const StripKey = (lit?: Entry): VNode =>
+export const StripKey = (lit?: KeyEntry): VNode =>
   h('ul', { class: ['tr', 'tm-key-tiles', { 'tm-key-lighting': lit }] }, READINGS.map(one => tile(one, lit)))

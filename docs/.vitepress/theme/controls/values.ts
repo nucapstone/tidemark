@@ -1,6 +1,32 @@
 import { type VNode, h } from 'vue'
 
 /**
+ * A section's own words around the one table a widget stands in for.
+ */
+interface Around {
+  after  : VNode[]
+  before : VNode[]
+  table? : () => VNode[]
+}
+
+/**
+ * A section's own words split around the one table a widget stands in for,
+ * as the words before it, the table, and the words after it, so the widget
+ * takes the table's place with the table folded shut beneath it. A section
+ * holding no table sets every word ahead of the widget.
+ *
+ * Args:
+ *   words: The section's own words, as the widget takes them in.
+ */
+export function aroundTable(words?: () => VNode[]): Around {
+  const all = words?.() ?? []
+  const at  = all.findIndex(word => word.type === 'table')
+  return at < 0
+    ? { after: [], before: all }
+    : { after: all.slice(at + 1), before: all.slice(0, at), table: () => [all[at]!] }
+}
+
+/**
  * The table a widget stands over, which the page keeps for GitHub's file view
  * and the site's search, folded shut beneath the widget, so a reader without
  * scripts, or one who wants the grid read out, still reaches every value it

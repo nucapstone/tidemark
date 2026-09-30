@@ -66,7 +66,7 @@ const beamOf = (first: strip.Frame): string =>
  * The attribute naming the entries of the strip's key a group's marks answer
  * to, which the key reads to light them.
  */
-const answering = (entries: readonly strip.Entry[]): { 'data-entry': string } =>
+const answering = (entries: readonly strip.KeyEntry[]): { 'data-entry': string } =>
   ({ 'data-entry': entries.join(' ') })
 
 /**
@@ -74,7 +74,7 @@ const answering = (entries: readonly strip.Entry[]): { 'data-entry': string } =>
  * group of their own, so the key dims or lights the group while the page that
  * animates the strip still writes each mark's own opacity.
  */
-const gathered = (entries: readonly strip.Entry[], drawn: readonly string[]): string =>
+const gathered = (entries: readonly strip.KeyEntry[], drawn: readonly string[]): string =>
   svg.el('g', answering(entries), drawn)
 
 /**

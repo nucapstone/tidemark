@@ -156,7 +156,7 @@ const NAMED = DRAWN.flatMap(one => markup.attributeOf(one.node, 'data-entry')?.s
 /**
  * Every class the marks carry that a group gathering `entry` holds.
  */
-const gatheredUnder = (entry: strip.Entry): Set<string> => new Set(DRAWN
+const gatheredUnder = (entry: strip.KeyEntry): Set<string> => new Set(DRAWN
   .filter(one => one.above.some(above => markup.attributeOf(above, 'data-entry')?.split(' ').includes(entry)))
   .flatMap(one => markup.classesOf(one.node)))
 

@@ -19,11 +19,6 @@ interface Peek {
  * since every option name opens on a hyphen or a capital.
  */
 export const ERRANDS = 'subcommand'
-/**
- * The width at or below which the calendar shows one month rather than two,
- * which the stylesheet's container queries also read.
- */
-const NARROW         = 480
 export const NAMED   = new Map(commands.SUBCOMMANDS.map(subcommand => [subcommand.name, subcommand]))
 
 /**
@@ -64,12 +59,6 @@ export class Panel {
   readonly typing    = ref(false)
 
   readonly #size = useElementSize(this.root)
-
-  /**
-   * How many months the calendar sets side by side, two unless the panel
-   * stands at the width of a phone.
-   */
-  readonly count = computed(() => this.#size.width.value > 0 && this.#size.width.value <= NARROW ? 1 : 2)
 
   /**
    * Whether a folder is open over the page.

@@ -5,7 +5,7 @@ import { describe, expect }       from 'vitest'
 import { LENGTH_ORDER, lettered } from '../../../../../lib/shared/drawing/letters.ts'
 import * as marks                 from '../../../../../lib/shared/drawing/marks.ts'
 import * as paint                 from '../../../../../lib/shared/drawing/paint.ts'
-import { ENTRIES }                from '../../../../../lib/shared/front/strip/strip.ts'
+import { ENTRIES, type KeyEntry } from '../../../../../lib/shared/front/strip/strip.ts'
 import { CoastMap }               from '../../../../../theme/components/gauges/coast-map.ts'
 import { READINGS, StripKey }     from '../../../../../theme/components/front/strip/key.ts'
 import { marksIn }                from '../../../../common/markup.ts'
@@ -19,7 +19,7 @@ const keyClasses = (drawn: VueWrapper): Set<string> =>
   new Set([drawn, ...drawn.findAll('[class]')].flatMap(one => one.classes())
     .filter(name => name.startsWith('tm-') && name.includes('key')))
 
-const rack = (lit?: (typeof ENTRIES)[number]): VueWrapper => mount({ render: () => StripKey(lit) })
+const rack = (lit?: KeyEntry): VueWrapper => mount({ render: () => StripKey(lit) })
 
 describe('the key', () => {
   test('names one tile per entry the drawing gathers its marks under, in the order it lists them', () => {

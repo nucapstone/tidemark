@@ -68,13 +68,13 @@ export const HOOKS = [
  */
 export const ENTRIES = ['h', 'd', 'z', 'place', 'pass'] as const satisfies readonly marks.Swatch[]
 
-export type Entry = (typeof ENTRIES)[number]
+export type KeyEntry = (typeof ENTRIES)[number]
 
 /**
  * The slot the marks an entry names are painted in, a length's own and the
  * water's for the pass's two.
  */
-export const paintOf = (entry: Entry): paint.Slot => isLength(entry) ? paint.LENGTHS[entry] : 'trace'
+export const paintOf = (entry: KeyEntry): paint.Slot => isLength(entry) ? paint.LENGTHS[entry] : 'trace'
 
 /**
  * The beads one crossing has run out along the surface, a pair leaving at each

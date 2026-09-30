@@ -1,15 +1,15 @@
 import { useTimeoutFn }             from '@vueuse/core'
 import { type ShallowRef, shallowRef } from 'vue'
 
-import { ENTRIES, type Entry } from '../../../../lib/shared/front/strip/strip.ts'
-import { PAUSES }              from '../../../../lib/shared/timing.ts'
-import { reaching }            from '../../../reaching.ts'
+import { ENTRIES, type KeyEntry } from '../../../../lib/shared/front/strip/strip.ts'
+import { PAUSES }                from '../../../../lib/shared/timing.ts'
+import { reaching }              from '../../../reaching.ts'
 
 /**
  * The entry of the strip's key a pointer rests on, whether on the key or on a
  * mark of the drawing it names, where a mark two entries share names neither.
  */
-const entryAt = (target: EventTarget | null): Entry | undefined =>
+const entryAt = (target: EventTarget | null): KeyEntry | undefined =>
   ENTRIES.find(entry => entry === reaching(target, 'entry')?.dataset.entry)
 
 /**
@@ -20,7 +20,7 @@ const entryAt = (target: EventTarget | null): Entry | undefined =>
  * the next touch lands elsewhere on the strip.
  */
 export class Lighting {
-  readonly lit : ShallowRef<Entry | undefined> = shallowRef()
+  readonly lit : ShallowRef<KeyEntry | undefined> = shallowRef()
 
   readonly #settling = useTimeoutFn(() => { this.lit.value = undefined }, PAUSES.strip, { immediate: false })
 

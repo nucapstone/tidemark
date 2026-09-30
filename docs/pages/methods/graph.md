@@ -45,7 +45,7 @@ Every `tidemark run` records what it computed with under `data/runs/`, through H
 - **The lockfile**, *a SHA-256 digest of `uv.lock`, which pins the version of every library the run imported*
 - **The derived tables**, *each table a step derives from another table, written as Parquet into the run's own directory*
 
-Hamilton records its own hash of every step's source beside these, which its viewer numbers as the graph's version, and the commit and the lockfile name what that hash leaves out, meaning the code the steps call and the libraries they run on. The request behind each fetched file is recorded by the `manifest.json` in its directory rather than by the run. The record stays on the machine that ran it, where `mise run data:browse` opens Hamilton's viewer over every recorded run at `http://127.0.0.1:8123` with no account. `mise run data:clean` leaves `data/runs/` in place, so clearing the history means deleting that directory by hand.
+Hamilton records its own hash of every step's source beside these, which its viewer numbers as the graph's version, and the commit and the lockfile name what that hash leaves out, meaning the code the steps call and the libraries they run on. The request behind each fetched file is recorded by the `manifest.json` in its directory rather than by the run, and each of a gauge's ranges names the instants it covers in its file name. The record stays on the machine that ran it, where `mise run data:browse` opens Hamilton's viewer over every recorded run at `http://127.0.0.1:8123` with no account. `mise run data:clean` leaves `data/runs/` in place, so clearing the history means deleting that directory by hand.
 
 ## Checking Each Table
 
