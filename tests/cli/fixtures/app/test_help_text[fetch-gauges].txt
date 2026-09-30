@@ -3,9 +3,10 @@ Usage: tidemark fetch gauges [OPTIONS] [ARGS...]
 Fetches each gauge's water level series from the NERACOOS ERDDAP into           
 data/gauges/, from its first reading to now, two gauges at a time.              
 
-For a gauge already holding part of its series, it fetches only the readings    
-from the newest one it holds on, and joins the files those fetches leave into   
-one once they span 30 days or number 30.                                        
+For a gauge already holding part of its series, it compares the ERDDAP's tally  
+of each month, and then of each day of a month that differs, with the readings  
+it holds, fetches only the days that differ, and joins the files those fetches  
+leave into one once they span 30 days or number 30.                             
 
 Prints one line for each gauge as its series lands, naming how many readings it 
 fetched and the days its series now spans, and one line for each gauge the      

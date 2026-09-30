@@ -22,7 +22,13 @@ The subcommands that reach a service or clear what a fetch wrote also have a [`m
 
 ## Every Subcommand
 
-[Inside the Station Catalog](../sources/stations.md), [The Gauge Series](../sources/series.md#fetching-the-series), [The Satellite Passes](../sources/swot.md#fetching-the-passes), [The Analysis Graph](../methods/graph.md), and [The Pass Schedule](../methods/schedule.md) each describe what one subcommand reads and writes in full. Each section below is written from the subcommand's own docstring, whose summary and options [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, also prints as its `--help`, so a reworded option or example reaches this page through `mise run docs:render`.
+Each section below is written from the subcommand's own docstring, whose summary and options [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, also prints as its `--help`, so a reworded option or example reaches this page through `mise run docs:render`. A page of its own describes in full what each of these subcommands reads and writes:
+
+- `tidemark catalog` in [Inside the Station Catalog](../sources/stations.md)
+- `tidemark fetch gauges` in [The Gauge Series](../sources/series.md#fetching-the-series)
+- `tidemark fetch swot` in [The Satellite Passes](../sources/swot.md#fetching-the-passes)
+- `tidemark run` in [The Analysis Graph](../methods/graph.md)
+- `tidemark schedule` in [The Pass Schedule](../methods/schedule.md)
 
 <!-- tidemark-commands -->
 
@@ -110,7 +116,7 @@ mise run data:clean
 
 Fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, from its first reading to now, two gauges at a time.
 
-For a gauge already holding part of its series, it fetches only the readings from the newest one it holds on, and joins the files those fetches leave into one once they span 30 days or number 30.
+For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day of a month that differs, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
 
 Prints one line for each gauge as its series lands, naming how many readings it fetched and the days its series now spans, and one line for each gauge the server refused or answered with a file that is not Parquet, then exits 1 once every other gauge is fetched. Prints one line for each name the station catalog lists no ERDDAP series under, beside a line naming the gauges it does, and exits 1 without fetching anything.
 

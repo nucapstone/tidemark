@@ -14,7 +14,7 @@ from dataclasses     import dataclass, field
 from datetime        import UTC, datetime, timedelta
 from io              import BytesIO
 from json            import dumps
-from polars          import DataFrame, Int32, col
+from polars          import DataFrame, Float64, Int32, col
 from requests        import HTTPError
 from typing          import Self
 
@@ -275,6 +275,50 @@ def erddap_series(
     erddap_readings(levels, minutes, **columns).write_parquet(written)
 
     return Answered(content=written.getvalue())
+
+
+def erddap_tally(
+    readings : DataFrame,
+    every    : str             = "1month",
+    since    : datetime | None = None
+) -> list[Answered]:
+    """
+    Builds the answers an ERDDAP's `orderByCount` and `orderByMean` filters
+    give over `readings`, from `since` on where it is given, one row for
+    each day or month as CSV beneath the row of units the server writes.
+
+    Returns:
+        The count's answer and then the mean's, or the one 404 an ERDDAP
+        answers with where no reading matches.
+    """
+    held = readings if since is None else readings.filter(col("time") >= since)
+
+    if held.is_empty():
+        return [erddap_nothing()]
+
+    columns = [name for name in held.columns if name != "time"]
+    keyed   = held.with_columns(col("navd88_meters").fill_nan(None)).group_by(
+        col("time").dt.truncate({"1day": "1d", "1month": "1mo"}[every])
+    )
+    answers = []
+
+    for unit, tally in [
+        ("count", keyed.agg(col(name).count() for name in columns)),
+        ("m", keyed.agg(col(name).cast(Float64).mean() for name in columns))
+    ]:
+        rows = [
+            ",".join(
+                [f"{row['time']:%Y-%m-%dT%H:%M:%SZ}"]
+                + ["NaN" if row[name] is None else str(row[name]) for name in columns]
+            )
+            for row in tally.sort("time").iter_rows(named=True)
+        ]
+        header = ",".join(["time", *columns]) + "\n" + ",".join(
+            ["UTC"] + [unit] * len(columns)
+        )
+        answers.append(Answered(content="\n".join([header, *rows, ""]).encode()))
+
+    return answers
 
 
 def hohonu_page(
