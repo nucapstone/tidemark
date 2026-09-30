@@ -1,6 +1,6 @@
 import type { ColorName }                from '../palette.ts'
 import type { SectionSlug }              from '../site/registries.ts'
-import { type Along, PLATE, type Plate } from '../drawing/schemas.ts'
+import type { Along, Plate }             from '../drawing/schemas.ts'
 import type { Box }                      from '../svg.ts'
 
 /**
@@ -124,12 +124,14 @@ export interface Rise {
 }
 
 /**
- * The staff the front page's sections stand on, read upward from its datum,
- * where each section's own rung reaches `rung` of the way from the rail to the
- * section's name, so it stops clear of the name at every width.
+ * The staff the front page's sections stand on, read upward from its datum
+ * beside its rail at `x`, where each step of `ladder` counts half lines of a
+ * section's question, so a tick marks every half line and a longer one every
+ * whole line.
  */
-export interface Rungs extends Plate {
-  rung: number
+export interface Rungs {
+  ladder : Plate['ladder']
+  x      : number
 }
 
 /**
@@ -217,4 +219,10 @@ export const RISE: Rise = {
     { length: 97, phase: 1.3, share: 0.38, speed: -0.31 }
   ]
 }
-export const RUNGS: Rungs = { ...PLATE, rung: 0.6, staff: { foot: 0, top: 0, x: 14 } }
+export const RUNGS: Rungs = {
+  x      : 14,
+  ladder : [
+    { every: 1, mark: 'tick',     reach: 4 },
+    { every: 2, mark: 'tick-mid', reach: 7 }
+  ]
+}

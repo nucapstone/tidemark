@@ -1,8 +1,14 @@
 /* The reading order stands each section on a tide staff read upward from its datum, beside a plate
    showing whichever one a reader reaches for, each in a bubble of half the column, as The Data's first
-   two inputs stand. */
+   two inputs stand. A section's name and its number share one line, set a clearance below the
+   section's graduation, and the datum's label stands its own clearance below the datum, which is the
+   foot the plate stands on as well. */
 .tm-reading {
   --tm-reading-ink      : var(--tm-cashmere-text);
+  --tm-reading-frame    : color-mix(in srgb, var(--tm-reading-ink) 50%, transparent);
+  --tm-reading-caps     : calc(0.7rem * 1.75);
+  --tm-reading-clear    : 5px;
+  --tm-reading-foot     : calc(10px + var(--tm-reading-caps));
   display               : grid;
   grid-template-columns : repeat(2, minmax(0, 1fr));
   gap                   : 16px;
@@ -53,21 +59,60 @@
   list-style     : none;
 }
 
+/* Each section's row keeps its name, its question, and its link close, and stands whole lines of its
+   question tall, which `useRising` rounds it up to. */
 .vp-doc .tm-reading-row {
   position : relative;
   margin   : 0;
-  padding  : 10px 12px 12px 58px;
+  padding  : var(--tm-reading-clear) 12px 27px 76px;
+}
+
+/* Each section's number stands in the staff's gutter on the line its name is set on, in the display
+   face at the questions' size, as a tide staff's figures are painted, and the lit one takes the
+   water's own color, as a staff is read where the water stands. */
+.tm-reading-number {
+  position             : absolute;
+  top                  : var(--tm-reading-clear);
+  left                 : 26px;
+  width                : 36px;
+  font                 : 400 19px / var(--tm-reading-caps) var(--tm-font-display);
+  font-variant-numeric : lining-nums tabular-nums;
+  text-align           : right;
+  color                : var(--vp-c-text-2);
+  transition           : color var(--tm-time-fade) var(--tm-glide);
+}
+
+.tm-reading-on .tm-reading-number { color: var(--tr-deep); }
+
+/* Each section's graduation runs along its top edge in the ladder's sand, over its number, and the
+   lit one takes the waterline's color and weight. */
+.tm-reading-graduation {
+  fill                       : none;
+  stroke                     : var(--tr-sand);
+  stroke-width               : 1;
+  transition-duration        : var(--tm-time-fade);
+  transition-property        : stroke, stroke-width;
+  transition-timing-function : var(--tm-glide);
+
+  &.tm-reading-on {
+    stroke       : var(--tr-trace);
+    stroke-width : 1.5;
+  }
 }
 
 .vp-doc .tm-reading-rung {
   display         : flex;
   flex-direction  : column;
-  gap             : 3px;
+  gap             : 1px;
   color           : var(--vp-c-text-1);
   font-weight     : 400;
   text-decoration : none;
 
-  .tm-caps { color: var(--vp-c-text-2); }
+  .tm-caps {
+    line-height : var(--tm-reading-caps);
+    color       : var(--vp-c-text-2);
+    transition  : color var(--tm-time-fade) var(--tm-glide);
+  }
 
   &:hover { color: var(--vp-c-text-1); }
 
@@ -83,43 +128,89 @@
   }
 }
 
-.vp-doc .tm-reading-on .tm-caps { color: var(--tm-reading-ink); }
+.vp-doc :is(.tm-reading-on, .tm-reading-row:hover) .tm-caps { color: var(--tm-reading-ink); }
 
+/* A question breaks into lines of even length. */
 .tm-reading-asks {
+  max-width : 34em;
   font      : italic 400 15px/1.45 var(--vp-font-family-base);
-  text-wrap : pretty;
+  text-wrap : balance;
 }
 
+/* The links step back to the quieter ink with the arrow keeping the reading order's, and the lit row
+   and the row under the pointer lift theirs, the arrow stepping forward. */
 .tm-reading-opens {
+  margin-top  : 3px;
   font-size   : 14px;
   font-weight : 500;
-  color       : var(--tm-reading-ink);
+  color       : var(--vp-c-text-2);
+  transition  : color var(--tm-time-fade) var(--tm-glide);
 
-  &::after { content: ' →' / ''; }
+  &::after {
+    content     : '→' / '';
+    display     : inline-block;
+    margin-left : 0.3em;
+    color       : var(--tm-reading-ink);
+    transition  : translate var(--tm-time-hover) var(--tm-glide);
+  }
+
+  :is(.tm-reading-on, .tm-reading-row:hover) & { color: var(--tm-reading-ink); }
+
+  :is(.tm-reading-row:hover, .tm-reading-rung:focus-visible) &::after { translate: 3px 0; }
 }
 
 .vp-doc .tm-reading-datum {
-  margin  : 0;
-  padding : 12px 0 0 58px;
+  margin      : 0;
+  padding     : 10px 0 0 76px;
+  line-height : var(--tm-reading-caps);
 }
 
 /* The plate is the container its thumbnail's type is sized against, so a record and a terminal
-   keep their proportions at every width the plate takes. */
+   keep their proportions at every width the plate takes, and it stands on the staff's datum. */
 .tm-reading-plate {
   container-type  : inline-size;
   display         : flex;
   flex-direction  : column;
-  justify-content : center;
+  justify-content : flex-end;
   gap             : 14px;
 }
 
-/* A plate stands on the bubble the reading order lays beneath it, so it lays none of its own. */
+/* Every section's drawing and caption stand stacked in one place, so the plate holds still as a layer
+   shows, and each shows only while its section is lit or the water hands the plate over to it. */
+.tm-reading-stack { display: grid; }
+
+.tm-reading-layer { grid-area: 1 / 1; }
+
+.tm-reading-layer:not(.tm-reading-shown) {
+  opacity    : 0;
+  visibility : hidden;
+}
+
+/* The captions rest on a datum drawn as the staff's, level with it, the datum label's height above
+   the plate's foot. */
+.tm-reading-told {
+  position       : relative;
+  margin-bottom  : var(--tm-reading-foot);
+  padding-bottom : 12px;
+}
+
+.tm-reading-footing {
+  position : absolute;
+  bottom   : -1px;
+  left     : 0;
+  width    : 100%;
+  height   : 2px;
+  overflow : visible;
+}
+
+/* A plate stands on the bubble the reading order lays beneath it, so it lays none of its own, and it is
+   framed in the reading order's ink, as the lit section's page. */
 .tm-reading-sketch,
 .tm-reading-record,
 .tm-reading-terminal {
   box-sizing    : border-box;
   aspect-ratio  : 3 / 2;
-  border        : var(--tm-hairline);
+  border        : 1px solid var(--tm-reading-frame);
   border-radius : 8px;
   overflow      : hidden;
   background    : var(--tm-on-sheer, var(--tr-ground));
@@ -224,24 +315,28 @@
   }
 }
 
+/* A caption opens on its section's number and name in the reading order's ink, the number in the
+   water's color as the lit rung's is. */
 .vp-doc .tm-reading-today {
   display        : flex;
   flex-direction : column;
   gap            : 2px;
   margin         : 0;
   padding-top    : 8px;
-  border-top     : var(--tm-hairline);
+  border-top     : 1px solid var(--tm-reading-frame);
   font-size      : 0.92rem;
   line-height    : 1.5;
   color          : var(--vp-c-text-2);
   text-wrap      : pretty;
+
+  > .tm-caps { color: var(--tm-reading-ink); }
 }
+
+.tm-reading-named { color: var(--tr-deep); }
 
 /* A phone sets the plate aside, since the rungs already carry every question and link. */
 @media (width < 48rem) {
   .tm-reading { grid-template-columns: minmax(0, 1fr); }
 
   .tm-reading-plate { display: none; }
-
-  .vp-doc :is(.tm-reading-row, .tm-reading-datum) { padding-left: 44px; }
 }
