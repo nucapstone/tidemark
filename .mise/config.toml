@@ -42,12 +42,6 @@ hint        = "Check https://podaac.jpl.nasa.gov/ for an outage notice before re
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://archive.swot.podaac.earthdata.nasa.gov/"
 timeout     = "15s"
 
-[doctor.checks.scripts]
-description = "Each command under `.mise/bin/` is an executable script, so a name linked to `.mise/bin/tidemark` runs the program it is named for"
-hint        = "Clone again with the `git` inside Linux or WSL, since a clone Git for Windows makes writes each link under `.mise/bin/` as a plain file."
-run         = '''for file in .mise/bin/*; do test -x "$file" && head -n 1 "$file" | grep -q '^#!' || exit 1; done'''
-timeout     = "5s"
-
 [doctor.checks.urs]
 description = "Earthdata Login answers, so a fetch can get the token it needs"
 hint        = "Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch."

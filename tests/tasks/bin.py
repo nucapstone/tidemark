@@ -2,7 +2,7 @@
 Pins that mise puts each command under `.mise/bin/` on the path of a command
 it runs, and that each passes every argument it receives to `uv run --exact
 --locked` on the program it is named for, in the checkout holding it,
-whatever directory it runs from.
+whatever directory it runs from, each being a copy of `.mise/bin/tidemark`.
 """
 
 from common.hooks import ROOT
@@ -10,6 +10,8 @@ from os           import pathsep
 from pathlib      import Path
 from pytest       import MonkeyPatch, mark
 from subprocess   import run
+
+from tidemark.repo.tree import Tree
 
 
 @mark.parametrize("name", ["prose", "pytest", "tidemark"])
@@ -60,3 +62,18 @@ def test_each_script_passes_every_argument_to_a_locked_run_of_its_program(
     assert started[:4] == ["run", "--exact", "--locked", "--project"]
     assert Path(started[4]).resolve() == ROOT
     assert started[5:] == [name, "fetch", "two words"]
+
+
+def test_every_command_under_the_folder_is_a_copy_of_the_one_script(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that each script `Tree.scripts` finds under `.mise/bin/`
+    is a regular file, not a link, holding the same bytes as
+    `.mise/bin/tidemark`.
+    """
+    monkeypatch.chdir(ROOT)
+
+    assert {(path.is_symlink(), path.read_bytes()) for path in Tree().scripts} == {
+        (False, Path(".mise/bin/tidemark").read_bytes())
+    }

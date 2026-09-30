@@ -19,7 +19,7 @@ tidemark/
 │                       each lockfile generated so a diff collapses it
 ├── .mise/              Tool pins, the cache environment, the doctor checks, and the
 │                       hooks:hook and drafts:lint tasks in config.toml, the lockfile,
-│                       the tidemark script under bin/ with its prose and pytest links,
+│                       the tidemark script under bin/ with its prose and pytest copies,
 │                       and the task tree under tasks/, which holds workspace/link
 ├── .gitignore          The venv, .cache/, and everything under data/
 ├── CITATION.cff        The citation, its version, authors, and license
