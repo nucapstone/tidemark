@@ -6,6 +6,7 @@ import { type Frame, type Hook, hook } from '../../../../lib/shared/front/strip/
 import { fixed, fmt }                  from '../../../../lib/shared/svg.ts'
 import { useDriven }                   from '../../../motion.ts'
 import { StripKey }                    from './key.ts'
+import { Lighting }                    from './lighting.ts'
 
 type Bead = Pin['beads'][number]
 
@@ -84,12 +85,27 @@ const Plate = defineComponent({
 
 /**
  * The strip beneath the splash's hero, with the key that writes out what every
- * mark on it records.
+ * mark on it records. The entry a reader points at, on the key or on the
+ * drawing, lights while every other entry and every other mark it names dims,
+ * and the drawing keeps moving beneath it.
  */
-export const marquee = (): VNode => h('figure', { class: 'tm-strip' }, [
-  h(Plate, { class: 'tm-strip-plate', innerHTML: strip }),
-  h('figcaption', {}, [StripKey()])
-])
+export const Marquee = defineComponent({
+  name: 'Marquee',
+
+  setup() {
+    const lighting = new Lighting()
+
+    return (): VNode => h('figure', {
+      class          : 'tm-strip',
+      'data-lit'     : lighting.lit.value,
+      onPointerleave : lighting.leave,
+      onPointerover  : lighting.point
+    }, [
+      h(Plate, { class: 'tm-strip-plate', innerHTML: strip }),
+      h('figcaption', {}, [StripKey(lighting.lit.value)])
+    ])
+  }
+})
 
 /**
  * What writes one frame onto the plate. The marks are gathered once, since the

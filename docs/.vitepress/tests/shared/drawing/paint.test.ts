@@ -8,9 +8,10 @@ import { CHAIN }                             from '../../../lib/shared/drawing/s
 import { fmt }                               from '../../../lib/shared/svg.ts'
 import { attributeOf, carrying, elementsIn } from '../../common/markup.ts'
 import { leastOnSheer }                      from '../../common/sheer.ts'
-import { declaredFor, readsIn }              from '../../common/sheet.ts'
+import { Sheet }                             from '../../common/sheet/sheet.ts'
 
 const SEEN       = ['accent', 'deep', 'faint', 'ink', 'pulse', 'sand', 'solve', 'stand', 'trace'] as const
+const THEMED     = Sheet.read(paint.themedCss())
 const SEEN_UNDER = palette.SCHEMES.flatMap(scheme => SEEN.map(slot => ({ scheme, slot })))
 
 const rootOf = (markup: string) => elementsIn(markup)[0]!.node
@@ -42,28 +43,25 @@ describe('the rules', () => {
   )
 
   it('serves the site one rule set reading custom properties it defines for both schemes', () => {
-    const sheet  = paint.themedCss()
-    const tokens = declaredFor(sheet, 'dark', 'tr')
-    const reads  = readsIn(sheet)
+    const tokens = THEMED.declaredFor('dark', 'tr')
     for (const slot of paint.SLOTS) {
       expect(tokens[`--tr-${slot}`]).toBeDefined()
-      expect(reads).toContain(`--tr-${slot}`)
+      expect(THEMED.reads).toContain(`--tr-${slot}`)
     }
   })
 
   it.each(Object.entries(paint.LENGTHS))('paints %s’s heads and letter in its line’s %s', (length, slot) => {
     const filled = (mark: paint.Mark) =>
-      declaredFor(paint.themedCss(), paint.tone(length as paint.Length), paint.of(mark)).fill?.reads
+      THEMED.declaredFor(paint.tone(length as paint.Length), paint.of(mark)).fill?.reads
     expect([filled('arrow'), filled('serif')]).toStrictEqual([[`--tr-${slot}`], [`--tr-${slot}`]])
   })
 
   it('points every slot at the palette property the site declares rather than at a hex', () => {
-    const sheet = paint.themedCss()
-    const dark  = declaredFor(sheet, 'dark', 'tr')
-    expect(sheet).not.toMatch(/#[\da-f]{6}/u)
+    const dark = THEMED.declaredFor('dark', 'tr')
+    expect(paint.themedCss()).not.toMatch(/#[\da-f]{6}/u)
     for (const slot of paint.SLOTS) {
       expect(dark[`--tr-${slot}`]?.reads).toStrictEqual([`--tm-${paint.PAINTS.dark[slot]}`])
-      expect(readsIn(sheet)).toContain(`--tm-${paint.PAINTS.light[slot]}`)
+      expect(THEMED.reads).toContain(`--tm-${paint.PAINTS.light[slot]}`)
     }
   })
 })

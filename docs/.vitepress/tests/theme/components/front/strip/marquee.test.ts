@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
-import { nextTick }             from 'vue'
+import { type VueWrapper, mount } from '@vue/test-utils'
+import { describe, expect, it }   from 'vitest'
+import { nextTick }               from 'vue'
 
-import { heroStrip }         from '../../../../../lib/shared/front/strip/hero.ts'
-import * as strip            from '../../../../../lib/shared/front/strip/strip.ts'
-import * as svg              from '../../../../../lib/shared/svg.ts'
-import { marquee, painting } from '../../../../../theme/components/front/strip/marquee.ts'
-import { seeing, test }      from '../../../../common/mounting.ts'
+import { heroStrip }           from '../../../../../lib/shared/front/strip/hero.ts'
+import * as strip              from '../../../../../lib/shared/front/strip/strip.ts'
+import * as svg                from '../../../../../lib/shared/svg.ts'
+import { PAUSES }              from '../../../../../lib/shared/timing.ts'
+import { Marquee, painting }   from '../../../../../theme/components/front/strip/marquee.ts'
+import { after, seeing, test } from '../../../../common/mounting.ts'
 
 const FRAME = strip.frameAt(strip.readings(), 0.2, 0)
 const STAMP = 'stamped'
@@ -34,20 +35,36 @@ const plate = (): Element => {
  * and a pair of beads leaves it, with every pin's and bead's height stamped
  * over between the two, so a test reads which ones the second frame wrote.
  */
-const repainted = (): { after: strip.Frame, before: strip.Frame, face: Element } => {
-  const [before, after] = svg.range(1 / 60, 44 / 60, 1 / 60).map(strip.sweeping()).slice(-2)
-  const face            = plate()
-  const paint           = painting(face)
-  paint(before!)
+const repainted = (): { earlier: strip.Frame, face: Element, later: strip.Frame } => {
+  const [earlier, later] = svg.range(1 / 60, 44 / 60, 1 / 60).map(strip.sweeping()).slice(-2)
+  const face             = plate()
+  const paint            = painting(face)
+  paint(earlier!)
   face.querySelectorAll(`.${strip.hook('pin')}, .${strip.hook('bead')}`).forEach(node =>
     node.setAttribute('cy', STAMP))
-  paint(after!)
+  paint(later!)
 
-  return { after: after!, before: before!, face }
+  return { earlier: earlier!, face, later: later! }
 }
 
 const written = (face: Element, mark: strip.Hook, named: string): (string | null)[] =>
   [...face.querySelectorAll(`.${strip.hook(mark)}`)].map(node => node.getAttribute(named))
+
+/**
+ * The entry the strip lights, as the figure names it, beside the tile the key
+ * lights with it.
+ */
+const lit = (drawn: VueWrapper): (string | undefined)[] =>
+  [drawn.get('figure').attributes('data-lit'), drawn.find('.tm-key-lit').attributes('data-entry')]
+
+/**
+ * A pointer of `kind` crossing onto what `selector` finds in the strip, then
+ * waiting as long as the strip waits to settle.
+ */
+const pointing = async (drawn: VueWrapper, selector: string, kind = 'mouse'): Promise<void> => {
+  await drawn.get(selector).trigger('pointerover', { pointerType: kind })
+  await after(PAUSES.strip)
+}
 
 describe('painting the strip', () => {
   it('writes the surface, the sky it is clipped against, and the body beneath it', () => {
@@ -94,6 +111,15 @@ describe('painting the strip', () => {
   })
 })
 
+describe('the marks an entry gathers', () => {
+  // A group's opacity multiplies each mark's written one, where an opacity on the mark would replace it.
+  it('names no entry on a mark whose opacity the page writes, only on the group around it', () => {
+    const face = painted()
+    expect(face.querySelectorAll('[opacity]').length).toBeGreaterThan(0)
+    expect(face.querySelectorAll('[opacity][data-entry]')).toHaveLength(0)
+  })
+})
+
 describe('painting a fade', () => {
   it('writes an opacity to the hundredth, so a fade runs out without stepping through tenths', () => {
     const face = painted()
@@ -103,16 +129,16 @@ describe('painting a fade', () => {
 
 describe('painting the strip again', () => {
   it('writes an attribute again only once its text has changed', () => {
-    const { after, before, face } = repainted()
-    const moved                   = after.pins.filter((pin, at) =>
-      svg.fmt(pin.y) !== svg.fmt(before.pins[at]!.y))
+    const { earlier, face, later } = repainted()
+    const moved                    = later.pins.filter((pin, at) =>
+      svg.fmt(pin.y) !== svg.fmt(earlier.pins[at]!.y))
     expect(written(face, 'pin', 'cy').filter(cy => cy !== STAMP))
       .toStrictEqual(moved.map(pin => svg.fmt(pin.y)))
   })
 
   it('leaves a bead at no opacity where it stood, and writes it again once it shows', () => {
-    const { after, face } = repainted()
-    const shown           = after.pins.flatMap(pin => pin.beads)
+    const { face, later } = repainted()
+    const shown           = later.pins.flatMap(pin => pin.beads)
       .filter(bead => svg.fixed(bead.shown, 2) !== '0')
     expect(written(face, 'bead', 'cy').filter(cy => cy !== STAMP))
       .toStrictEqual(shown.map(bead => svg.fmt(bead.cy)))
@@ -121,17 +147,65 @@ describe('painting the strip again', () => {
 
 describe('the strip on the page', () => {
   test('sets the drawing on its plate and puts it on the browser’s clock', () => {
-    const drawn = mount({ render: marquee })
+    const drawn = mount(Marquee)
     expect(drawn.find('.tm-strip-plate > svg').exists()).toBe(true)
     expect(globalThis.requestAnimationFrame).toHaveBeenCalled()
   })
 
+  test('sets the key in a caption beneath the drawing', () => {
+    expect(mount(Marquee).find('figcaption .tm-key-tiles').exists()).toBe(true)
+  })
+
   test('holds its clock while the plate is off the screen, and takes it up again on return', async () => {
     const seen = seeing()
-    mount({ render: marquee })
+    mount(Marquee)
     await nextTick()
     await seen(false)
     await seen(true)
     expect(globalThis.requestAnimationFrame).toHaveBeenCalledTimes(2)
   })
+})
+
+describe('lighting an entry', () => {
+  test('lights the entry a reader points at on the key, on the drawing and on the key alike', async () => {
+    const drawn = mount(Marquee)
+    await pointing(drawn, '.tm-key-tile[data-entry="d"]')
+    expect(lit(drawn)).toStrictEqual(['d', 'd'])
+  })
+
+  test('lights the entry whose marks a reader points at on the drawing', async () => {
+    const drawn = mount(Marquee)
+    await pointing(drawn, `[data-entry="place"] .${strip.hook('pin')}`)
+    expect(lit(drawn)).toStrictEqual(['place', 'place'])
+  })
+
+  test('lights nothing for a mark two entries share', async () => {
+    const drawn = mount(Marquee)
+    await pointing(drawn, '[data-entry="d z"]')
+    expect(drawn.get('figure').attributes('data-lit')).toBeUndefined()
+  })
+
+  test('keeps an entry lit while the pointer crosses the gap onto the next one', async () => {
+    const drawn = mount(Marquee)
+    await pointing(drawn, '.tm-key-tile[data-entry="h"]')
+    await drawn.get('.tm-key-tiles').trigger('pointerover', { pointerType: 'mouse' })
+    await after(PAUSES.strip - 1)
+    expect(drawn.get('figure').attributes('data-lit')).toBe('h')
+    await pointing(drawn, '.tm-key-tile[data-entry="z"]')
+    expect(lit(drawn)).toStrictEqual(['z', 'z'])
+  })
+
+  test.each([
+    { kind: 'mouse', stays: undefined },
+    { kind: 'touch', stays: 'pass'    }
+  ])(
+    'lights the whole drawing again once a $kind leaves the strip, unless it lifted off',
+    async ({ kind, stays }) => {
+      const drawn = mount(Marquee)
+      await pointing(drawn, '.tm-key-tile[data-entry="pass"]', kind)
+      await drawn.get('figure').trigger('pointerleave', { pointerType: kind })
+      await after(PAUSES.strip)
+      expect(drawn.get('figure').attributes('data-lit')).toBe(stays)
+    }
+  )
 })

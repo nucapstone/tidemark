@@ -8,7 +8,7 @@ import { lettersCss }           from '../../lib/shared/drawing/letters.ts'
 import { themedCss }            from '../../lib/shared/drawing/paint.ts'
 import { paletteCss }           from '../../lib/shared/palette.ts'
 import { timingCss }            from '../../lib/shared/timing.ts'
-import { declaredFor, readsIn } from '../common/sheet.ts'
+import { Sheet }                from '../common/sheet/sheet.ts'
 
 const THEME               = readFileSync(new URL('../../theme/index.ts', import.meta.url), 'utf8')
 const TOKENS              = readFileSync(new URL('../../theme/styles/tokens.css', import.meta.url), 'utf8')
@@ -32,10 +32,12 @@ describe('stylesheets', () => {
   })
 
   it('serves the drawings’ font stacks for the site’s own faces to fall back on', () => {
-    const served = Object.keys(declaredFor(themedCss())).filter(name => name.startsWith('--tm-font-'))
-    const read   = [...readsIn(facesCss())].filter(name => name.startsWith('--tm-font-'))
+    const served = Object.keys(Sheet.read(themedCss()).declaredFor())
+      .filter(name => name.startsWith('--tm-font-'))
+    const read   = [...Sheet.read(facesCss()).reads].filter(name => name.startsWith('--tm-font-'))
     expect(served).toStrictEqual(['--tm-font-mono', '--tm-font-serif'])
-    expect(Object.keys(declaredFor(TOKENS)).filter(name => served.includes(name))).toStrictEqual([])
+    expect(Object.keys(Sheet.read(TOKENS).declaredFor()).filter(name => served.includes(name)))
+      .toStrictEqual([])
     expect(read.toSorted()).toStrictEqual(served)
   })
 })

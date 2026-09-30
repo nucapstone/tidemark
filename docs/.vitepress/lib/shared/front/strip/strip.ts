@@ -1,4 +1,6 @@
+import { isLength }      from '../../drawing/letters.ts'
 import * as marks        from '../../drawing/marks.ts'
+import * as paint        from '../../drawing/paint.ts'
 import * as recorder     from '../../drawing/recorder.ts'
 import * as schemas      from '../../drawing/schemas.ts'
 import * as stripSchemas from './schemas.ts'
@@ -60,6 +62,19 @@ export const HOOKS = [
   'above', 'above-at', 'bead', 'beam', 'below', 'below-at', 'body', 'chain', 'cone', 'd', 'edge', 'fade',
   'glow', 'h', 'halo', 'leg', 'lit', 'pin', 'shade', 'sky', 'trace', 'track', 'wedge'
 ] as const
+/**
+ * Each entry of the strip's key, by the swatch it draws, which the drawing
+ * gathers the marks it names under, so the key lights them together.
+ */
+export const ENTRIES = ['h', 'd', 'z', 'place', 'pass'] as const satisfies readonly marks.Swatch[]
+
+export type KeyEntry = (typeof ENTRIES)[number]
+
+/**
+ * The slot the marks an entry names are painted in, a length's own and the
+ * water's for the pass's two.
+ */
+export const paintOf = (entry: KeyEntry): paint.Slot => isLength(entry) ? paint.LENGTHS[entry] : 'trace'
 
 /**
  * The beads one crossing has run out along the surface, a pair leaving at each

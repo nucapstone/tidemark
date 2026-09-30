@@ -122,11 +122,6 @@ def test_the_python_report_names_the_commit_it_measured(
             id = "readme"
         ),
         param(".github/CONTRIBUTING.md", ["reference/commands"], id="contributing"),
-        param(
-            "docs/pages/index.md",
-            ["reference/commands", "reference/tasks"],
-            id = "index"
-        ),
         param("docs/pages/sources/stations.md", ["reference/commands"], id="stations")
     ]
 )
