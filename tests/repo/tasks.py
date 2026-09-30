@@ -273,6 +273,11 @@ def test_the_sync_check_passes_an_inline_task_that_invokes_no_uv(audited: Copy):
             id = "sh-script"
         ),
         param(
+            "#!/usr/bin/env zsh\nuv run x\n",
+            [(1, "#!/usr/bin/env zsh"), (2, "uv run x")],
+            id = "zsh-script"
+        ),
+        param(
             '#!/usr/bin/env python3\n"""\nuv run x\n"""\n',
             [(1, "#!/usr/bin/env python3")],
             id = "python-by-name"
@@ -295,11 +300,11 @@ def test_the_sync_check_reads_the_lines_a_shell_runs(
     tmp_path : Path
 ):
     """
-    Asserts that `scripted` yields each line of a bash task or a POSIX `sh`
-    script with its line number, and only the shebang of a Python task,
-    whose body no shell runs, of a shebang naming no program, or of a script
-    for a shell `Interpreter` does not declare, and nothing for an empty
-    task.
+    Asserts that `scripted` yields each line of a bash task, a POSIX `sh`
+    script, or a zsh one with its line number, and only the shebang of a
+    Python task, whose body no shell runs, of a shebang naming no program,
+    or of a script for a shell `Interpreter` does not declare, and nothing
+    for an empty task.
     """
     task = tmp_path / "task"
     task.write_text(text, encoding="utf-8")

@@ -14,9 +14,9 @@ from subprocess   import run
 def test_mise_puts_the_script_on_the_path_of_a_command_it_runs():
     """
     Asserts that a command `mise x` runs from a directory below the root of
-    the checkout finds `tidemark` at `.mise/bin/tidemark`, the directory the
-    `_.path` of `.mise/config.toml` names relative to the checkout rather
-    than to the working directory.
+    the checkout finds `tidemark` at `.mise/bin/tidemark`, in the directory
+    the `_.path` of `.mise/config.toml` names relative to the checkout
+    rather than to the working directory.
     """
     found = run(
         ["mise", "x", "--", "sh", "-c", "command -v tidemark"],
