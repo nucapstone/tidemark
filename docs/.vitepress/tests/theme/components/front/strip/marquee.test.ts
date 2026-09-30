@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
-import { mount }                    from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
-import { nextTick }                 from 'vue'
+import { mount }                from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import { nextTick }             from 'vue'
 
 import { heroStrip }         from '../../../../../lib/shared/front/strip/hero.ts'
 import * as strip            from '../../../../../lib/shared/front/strip/strip.ts'
 import * as svg              from '../../../../../lib/shared/svg.ts'
 import { marquee, painting } from '../../../../../theme/components/front/strip/marquee.ts'
-import { test }              from '../../../../common/mounting.ts'
+import { seeing, test }      from '../../../../common/mounting.ts'
 
 const FRAME = strip.frameAt(strip.readings(), 0.2, 0)
 const STAMP = 'stamped'
@@ -127,16 +127,7 @@ describe('the strip on the page', () => {
   })
 
   test('holds its clock while the plate is off the screen, and takes it up again on return', async () => {
-    const watching: ((entries: Partial<IntersectionObserverEntry>[]) => void)[] = []
-    vi.stubGlobal('IntersectionObserver', class {
-      constructor(callback: (typeof watching)[number]) { watching.push(callback) }
-      disconnect(): void {}
-      observe(): void {}
-    })
-    const seen = async (isIntersecting: boolean): Promise<void> => {
-      watching[0]!([{ isIntersecting, time: 0 }])
-      await nextTick()
-    }
+    const seen = seeing()
     mount({ render: marquee })
     await nextTick()
     await seen(false)

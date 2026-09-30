@@ -4,8 +4,8 @@ SWOT fetch read as a field with a default, a note on where that default
 comes from, and the values it accepts. `tidemark run` renders each field
 as a command-line flag, and a `[tool.tidemark]` table in the repository's
 `pyproject.toml` sets a field for every run. `Span` holds the first and the
-last day a fetch covers, and a field typed `Days` refuses a span that ends
-before it starts.
+last day a series is read over, and a field typed `Days` refuses a span that
+ends before it starts.
 """
 
 from datetime          import UTC, date, datetime, time, timedelta
@@ -109,17 +109,16 @@ otherwise count positions.
 """
 
 
-# Subclassing the functional form leaves the class body free to add `name`.
+# Subclassing the functional form leaves the class body free to add `instants` and
+# `ordered`.
 class Span(NamedTuple("Span", [("start", date), ("end", date)])):
     """
-    The first and the last day a fetch covers, both counted in UTC and both
-    taken whole, so the span runs from the start of the first day to the end
-    of the last.
+    The first and the last day a series is read over, both counted in UTC
+    and both taken whole, so the span runs from the start of the first day
+    to the end of the last.
 
-    `name` gives the directory the fetch caches into, so a cache path and
-    the task that fills it spell the span alike, `instants` gives the two
-    instants that bound it, and `ordered` checks the span on behalf of any
-    field typed `Days`.
+    `instants` gives the two instants that bound it, and `ordered` checks
+    the span on behalf of any field typed `Days`.
     """
 
     # No instance dictionary, so a span holds its two days and nothing else.
@@ -140,19 +139,6 @@ class Span(NamedTuple("Span", [("start", date), ("end", date)])):
             datetime.combine(self.start, time(tzinfo=UTC)),
             datetime.combine(self.end + timedelta(days=1), time(tzinfo=UTC))
         )
-
-    @property
-    def name(self) -> str:
-        """
-        Joins the two days into an ISO 8601 interval, separated by the
-        double hyphen ISO 8601-1:2019 permits in place of its usual slash,
-        which a path would read as a directory separator.
-
-        Returns:
-            The name of the directory a fetch over this span caches into,
-            such as `2026-01-01--2026-06-30`.
-        """
-        return f"{self.start}--{self.end}"
 
     def ordered(self) -> Self:
         """

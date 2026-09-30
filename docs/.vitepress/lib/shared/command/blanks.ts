@@ -1,14 +1,13 @@
 import type * as commands from './commands.ts'
-import * as dates     from '../dates.ts'
 import { listed }     from './readings.ts'
 import * as sentences from './sentences.ts'
 
 /**
- * Which picker an option's blank opens, a calendar for a date, a menu of values
- * for a number with presets or for a closed set, and a list of words for an
- * argument read by position.
+ * Which picker an option's blank opens, a menu of values for a number with
+ * presets or for a closed set, and a list of words for an argument read by
+ * position.
  */
-export type Kind = 'choice' | 'date' | 'number' | 'words'
+export type Kind = 'choice' | 'number' | 'words'
 
 const SPACED = /\s+/u
 
@@ -30,7 +29,6 @@ export const ghostOf = (option: commands.Option): string[] =>
  */
 export function kindOf(option: commands.Option): Kind {
   if (option.positional) return 'words'
-  if (option.accepts.startsWith('A date')) return 'date'
   return option.name in sentences.PRESETS ? 'number' : 'choice'
 }
 
@@ -46,7 +44,6 @@ export function labelOf(
 ): string {
   const text = String(value)
   switch (kindOf(option)) {
-    case 'date'   : return text ? dates.said(text) : 'a day'
     case 'number' : return text ? Number(text).toLocaleString('en-US') : ''
     case 'choice' : return labels[text] ?? text
     case 'words'  : {
@@ -70,7 +67,6 @@ export const namedIn = (value: commands.Setting): string[] => String(value).spli
  */
 export function widestOf(option: commands.Option, labels: Readonly<Record<string, string>> = {}): string {
   switch (kindOf(option)) {
-    case 'date'   : return dates.said('2026-09-30')
     case 'number' : return longest(
       sentences.PRESETS[option.name]!.values.map(value => value.toLocaleString('en-US'))
     )

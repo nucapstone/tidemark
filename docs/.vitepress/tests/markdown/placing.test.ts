@@ -92,7 +92,7 @@ describe('two drawings in one section, and a drawing around one', () => {
   })
 
   it('takes a section’s words inside a drawing that wraps them, leaving the heading outside', () => {
-    const titles = HEADED.filter(one => one.page === wrapping.page).map(one => one.placement.after)
+    const titles = [...HEADED.filter(one => one.page === wrapping.page).map(one => one.placement.after), 'After']
     const tokens = parsed(wrapping.page, ...titles)
     const opens  = drawnAt(tokens, wrapping.placement.draw)
     const next   = titles[titles.indexOf(wrapping.placement.after) + 1]!

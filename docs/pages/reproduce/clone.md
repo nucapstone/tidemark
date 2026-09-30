@@ -109,6 +109,6 @@ Each source's files, and the record of each run, sit in their own directory unde
 | The stakeholder | `data/provided/` | *Requested from the authors and placed by hand, a gauge's series under `data/provided/gauges/`, named for the gauge, in the form [A Series the Stakeholder Provides](../sources/series.md#a-series-the-stakeholder-provides) sets out* |
 | The record of each run | `data/runs/` | *Written by every `tidemark run`, as [The Record of Each Run](../methods/graph.md#the-record-of-each-run) explains* |
 
-- Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request skips the files already on disk, whereas a changed request empties the directory before the fetch writes.
+- Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request fetches only what its directory lacks, whereas a changed request empties the directory before the fetch writes.
 - `mise run data:catalog -- --check` and `mise run data:schedule -- --check` each report how far a rebuild would differ from what the package ships, without writing anything.
 - `mise run data:clean` removes everything under `data/` except `data/provided/` and `data/runs/`, after a confirmation prompt, and `mkdir -p data/provided` creates the stakeholder's directory in a fresh clone.

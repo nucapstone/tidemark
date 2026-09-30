@@ -5,6 +5,7 @@ import * as commands  from '../../../lib/shared/command/commands.ts'
 import { swatch }     from '../../../lib/shared/palette.ts'
 import * as sentences from '../../../lib/shared/command/sentences.ts'
 import { vFit }       from '../../controls/fitting.ts'
+import { inline }     from '../../inline.ts'
 import { ERRANDS, NAMED, type Panel } from './panel.ts'
 
 type Labels    = Readonly<Record<string, string>>
@@ -26,7 +27,7 @@ function blank(panel: Panel, option: commands.Option, labels: Labels = {}): VNod
   if (kind !== 'number') {
     return h('button', {
       ...shared,
-      'aria-haspopup' : kind === 'date' ? 'dialog' : 'listbox',
+      'aria-haspopup' : 'listbox',
       'onClick'       : () => panel.open(option.name),
       'type'          : 'button'
     }, [
@@ -57,13 +58,6 @@ function blank(panel: Panel, option: commands.Option, labels: Labels = {}): VNod
     'value'      : typed ? String(value) : blanks.labelOf(option, value)
   })
 }
-
-/**
- * A line of text whose backticks mark code, as a docstring writes it, set as
- * text beside a code element for each marked span.
- */
-const inline = (text: string): (VNode | string)[] =>
-  text.split('`').map((part, index) => index % 2 === 1 ? h('code', {}, part) : part)
 
 /**
  * Joins words the way a sentence lists them, with `and` or `or` before the last.
@@ -206,8 +200,8 @@ export const sentence = (panel: Panel, subcommand: commands.Subcommand, live: bo
 
 /**
  * The task row inside the block, which offers the task's own line to copy where
- * it runs exactly what the reader has set, and otherwise says what keeps it
- * from doing so beside the step that sets it back. Where no task runs the
+ * it runs exactly what the reader has set, and otherwise names what the task
+ * cannot hand on beside the step that drops it. Where no task runs the
  * subcommand, the row stays empty and keeps its room.
  */
 export function task(panel: Panel): VNode {
@@ -227,22 +221,16 @@ export function task(panel: Panel): VNode {
   }
   const run   = `\`mise run ${state.task}\``
   const named = state.options.map(option => `\`${option.name}\``)
-  const forms = state.kind === 'fixed'
-    ? [
-      `${run} sets ${listing(state.options.map(option =>
-        `\`${[option.name, current.task!.sets[option.name]].filter(Boolean).join(' ')}\``), 'conjunction')}`,
-      `${run} sets ${listing(named, 'conjunction')}`, run
-    ]
-    : [`${run} runs it without ${listing(named, 'disjunction')}`, run]
+  const forms = [`${run} runs it without ${listing(named, 'disjunction')}`, run]
   return h('div', { class: 'tm-command-task' }, [
     label,
     withDirectives(h('span', { class: 'tm-command-task-note' }), [[vFit, { last: true, readings: forms }]]),
     h('button', {
       class   : 'tm-caps tm-command-use',
       onClick : () => {
-        panel.chosen.value = commands.toTask(current, panel.chosen.value)
+        panel.chosen.value = commands.started(current)
       },
       type    : 'button'
-    }, state.kind === 'fixed' ? 'use it' : 'drop it')
+    }, 'drop it')
   ])
 }

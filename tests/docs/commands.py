@@ -70,7 +70,7 @@ def commands() -> Commands:
             Invocation.read(
                 toy,
                 task  = "house:plan",
-                words = ["rooms", "plan", "--coats", "3", "--dry", "--shade=dark", "$@"]
+                words = ["rooms", "plan", "$@"]
             ),
             Invocation.read(toy, task="house:sweep", words=["sweep"])
         ]
@@ -148,29 +148,36 @@ def test_an_option_names_what_it_accepts_and_its_default(
     assert (options[name].default is None) == (name in {"--dry", "--start", "ROOMS"})
 
 
-def test_a_task_reads_what_its_command_line_sets(planned: Subcommand):
+def test_a_task_forwards_only_where_its_line_closes_on_the_shells_arguments(
+    commands: Commands
+):
     """
-    Asserts a task's options read whether written apart or joined by an
-    equals sign, a flag taking no value, and that a line closing on the
-    shell's own arguments forwards what a reader types.
+    Asserts a line closing on the shell's own arguments forwards what a
+    reader types after the task's name, and a line without them forwards
+    nothing.
     """
-    assert planned.task == TaskWrapper(
-        forwards = True,
-        name     = "house:plan",
-        sets     = {"--coats": "3", "--dry": "", "--shade": "dark"}
-    )
+    assert [one.task for one in commands.subcommands] == [
+        TaskWrapper(forwards=True, name="house:plan"),
+        TaskWrapper(forwards=False, name="house:sweep")
+    ]
 
 
-def test_a_task_setting_a_word_no_option_names_is_refused():
+@mark.parametrize(
+    "words",
+    [("--coats", "3", "$@"), ("hall",)],
+    ids = ["option", "argument"]
+)
+def test_a_task_handing_its_subcommand_a_word_of_its_own_is_refused(
+    words: tuple[str, ...]
+):
     """
-    Asserts a task line handing an argument by its position is refused
-    rather than read as an option's value, since the reference names only
-    the options a line sets.
+    Asserts a task line handing its subcommand an option or an argument of
+    its own is refused, since the page shows each task as the bare line a
+    reader's words follow.
     """
-    with raises(KeyError, match="hall"):
+    with raises(ValueError, match="house:plan hands the subcommand"):
         TaskWrapper.read(
-            Invocation(path=("rooms", "plan"), task="house:plan", words=("hall",)),
-            []
+            Invocation(path=("rooms", "plan"), task="house:plan", words=words)
         )
 
 

@@ -30,12 +30,11 @@ const TURNED = PIECES.flatMap(({ part, subcommand }) =>
 
 /**
  * How many values the folder a blank opens offers for `option`, read through
- * the same call the folder makes, where a calendar always offers a day.
+ * the same call the folder makes.
  */
 function offered(option: commands.Option): number {
   switch (blanks.kindOf(option)) {
     case 'choice' : return readings.choices(option).length
-    case 'date'   : return 1
     case 'number' : return readings.presets(option).length
     case 'words'  : return readings.listed(option.name).length
   }
