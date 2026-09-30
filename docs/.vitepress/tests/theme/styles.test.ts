@@ -6,6 +6,7 @@ import * as swatch          from '../../lib/markdown/swatch.ts'
 import { measurementChain } from '../../lib/shared/drawing/drawings.ts'
 import * as paint           from '../../lib/shared/drawing/paint.ts'
 import { CHART }            from '../../lib/shared/drawing/schemas.ts'
+import { ENTRIES }          from '../../lib/shared/front/strip/strip.ts'
 import { OPEN }             from '../../theme/components/gauges/coast-map.ts'
 import { stylesIn }         from '../common/markup.ts'
 import { Sheet }            from '../common/sheet/sheet.ts'
@@ -21,20 +22,38 @@ const FRAMES = {
 } as const
 const STYLES = new URL('../../theme/styles/', import.meta.url)
 /**
- * Every surface the front page's widgets lay over the water, by the class its
- * rule names, beside the opaque ground it takes wherever the surface is unset.
+ * Every surface the front page lays over the water, by the class its rule
+ * names, beside the opaque ground it takes wherever the surface is unset.
  */
 const WIDGETS = {
-  'tm-input' : ['--vp-c-bg-soft'],
-  'tm-sheer' : ['--vp-c-bg']
+  'tm-bubble'      : ['--vp-c-bg-soft'],
+  'tm-strip-plate' : ['--vp-c-bg']
 } as const
 // VitePress's own steps, at which its default theme rearranges the page, written in rem as it writes them.
-const WIDTHS  = new Set(['40rem', '48rem', '60rem'])
+const WIDTHS  = new Set(['40rem', '48rem', '60rem', '80rem'])
 const painted = Sheet.read(paint.themedCss())
 const SHEETS  = Sheet.read(fs.globSync('**/*.css', { cwd: STYLES })
   .map(name => fs.readFileSync(new URL(name, STYLES), 'utf8'))
   .join('\n'))
 const laid = SHEETS.readersOf('--tm-sheer')
+
+/**
+ * The opacity each rule naming every one of `names` dims a mark to wherever a
+ * mark carries the attribute the rule matches on, whatever its value.
+ */
+const dimmedBy = (sheet: Sheet, ...names: string[]): (number | undefined)[] => sheet.rules
+  .filter(rule => rule.names(...names) && rule.attributes.length > 0
+    && rule.attributes.every(({ value }) => value === undefined))
+  .map(opacityOf)
+
+const opacityOf = (rule: Sheet['rules'][number]): number | undefined =>
+  rule.declared.find(one => one.name === 'opacity')?.amount
+
+/**
+ * Every rule naming every one of `names` that sets a mark whole again.
+ */
+const wholeBy = (sheet: Sheet, ...names: string[]): Sheet['rules'] =>
+  sheet.rules.filter(rule => rule.names(...names) && opacityOf(rule) === 1)
 
 /**
  * Whether a class belongs to the drawings' own namespace.
@@ -200,12 +219,12 @@ describe('the frames standing on the sheer surface', () => {
 })
 
 describe('where the sheer surface begins and ends', () => {
-  it.each(['tm-reading', 'tm-reading-staff', 'tm-strip', 'tm-team'])(
-    'lays no second surface under %s, which the shared class lays once',
-    widget => {
-      expect(laid).not.toContain(widget)
-    }
-  )
+  it.each([
+    'tm-input', 'tm-key-tile', 'tm-key-tiles', 'tm-reading', 'tm-reading-held', 'tm-reading-plate',
+    'tm-reading-staff', 'tm-strip', 'tm-team', 'tm-team-disk', 'tm-team-words'
+  ])('lays no surface of its own under %s, which stands on the bubble or the band beneath it', widget => {
+    expect(laid).not.toContain(widget)
+  })
 
   it('sets the opening words on the page’s own ground rather than on the surface', () => {
     expect(laid).not.toContain('tm-opening')
@@ -221,23 +240,35 @@ describe('where the sheer surface begins and ends', () => {
     expect(laying['border-image-source']!.values).toStrictEqual([stop, 'transparent'])
   })
 
-  it('eases the surface out below a widget as it eases in above', () => {
-    const laying           = SHEETS.declaredFor('tm-sheer')
+  it('eases the surface out below the strip’s drawing as it eases in above', () => {
+    const laying           = SHEETS.declaredFor('tm-strip-plate')
     const [above, , below] = laying['border-image-outset']!.values
     expect(below).toBe(above)
     expect(laying['border-image-source']!.values).toStrictEqual(['transparent', above, above, 'transparent'])
   })
 
-  it.each([{ names: ['tm-opening-strip', 'tm-opening'] }, { names: ['tm-sheer'] }])(
+  it.each([{ names: ['tm-opening-strip', 'tm-opening'] }, { names: ['tm-strip-plate'] }])(
     'fills the ground laid under $names rather than framing only its edge',
     ({ names }) => {
       expect(SHEETS.declaredFor(...names)['border-image-slice']?.values).toStrictEqual(['fill'])
     }
   )
 
-  it('keeps as much room below the key’s last line as above its first', () => {
-    const [above, below] = SHEETS.declaredFor('tm-key-rack')['padding-block']!.values
-    expect(below).toBe(above)
+  it('starts the key’s tiles where the surface beneath the drawing has eased out', () => {
+    const [eased] = SHEETS.declaredFor('tm-strip-plate')['border-image-outset']!.values
+    expect(new Set(SHEETS.declaredFor('tm-strip').gap?.values)).toStrictEqual(new Set([eased]))
+  })
+})
+
+describe('lighting an entry of the strip’s key', () => {
+  it('dims every mark the key names by as much as the error frames’ focus dims', () => {
+    expect(dimmedBy(SHEETS, 'tm-strip', 'tm-strip-plate')).toStrictEqual(dimmedBy(painted, 'tr-focus'))
+  })
+
+  it('keeps every mark of the entry a reader points at whole, for each entry the key sets out', () => {
+    const whole = wholeBy(SHEETS, 'tm-strip', 'tm-strip-plate')
+    expect(whole.flatMap(rule => rule.attributes)).toStrictEqual(ENTRIES.flatMap(entry =>
+      [{ name: 'data-lit', value: entry }, { name: 'data-entry', value: entry }]))
   })
 })
 
@@ -246,8 +277,9 @@ describe('the classes a sheet reads', () => {
     expect(Sheet.read(':not(.dark) .tr { --tr-ground: red }').declaredFor('dark', 'tr')).toStrictEqual({})
   })
 
-  it('reads a percentage as the round figure the sheet wrote', () => {
-    expect(Sheet.read('.tr-plate { width: 2% }').declaredFor('tr-plate').width?.percent).toBe(2)
+  it('reads a percentage and a bare number such as an opacity as the round figures the sheet wrote', () => {
+    const read = Sheet.read('.tr-plate { width: 2%; opacity: 0.22 }').declaredFor('tr-plate')
+    expect([read.width?.percent, read.opacity?.amount]).toStrictEqual([2, 0.22])
   })
 
   it('reads what each reading of a property falls back on, beside each class its rule names', () => {

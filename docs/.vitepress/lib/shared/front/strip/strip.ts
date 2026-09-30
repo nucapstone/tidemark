@@ -60,6 +60,13 @@ export const HOOKS = [
   'above', 'above-at', 'bead', 'beam', 'below', 'below-at', 'body', 'chain', 'cone', 'd', 'edge', 'fade',
   'glow', 'h', 'halo', 'leg', 'lit', 'pin', 'shade', 'sky', 'trace', 'track', 'wedge'
 ] as const
+/**
+ * Each entry of the strip's key, by the swatch it draws, which the drawing
+ * gathers the marks it names under, so the key lights them together.
+ */
+export const ENTRIES = ['h', 'd', 'z', 'place', 'pass'] as const satisfies readonly marks.Swatch[]
+
+export type Entry = (typeof ENTRIES)[number]
 
 /**
  * The beads one crossing has run out along the surface, a pair leaving at each

@@ -4,6 +4,8 @@ import { describe, expect }       from 'vitest'
 
 import { LENGTH_ORDER, lettered } from '../../../../../lib/shared/drawing/letters.ts'
 import * as marks                 from '../../../../../lib/shared/drawing/marks.ts'
+import * as paint                 from '../../../../../lib/shared/drawing/paint.ts'
+import { ENTRIES }                from '../../../../../lib/shared/front/strip/strip.ts'
 import { CoastMap }               from '../../../../../theme/components/gauges/coast-map.ts'
 import { READINGS, StripKey }     from '../../../../../theme/components/front/strip/key.ts'
 import { marksIn }                from '../../../../common/markup.ts'
@@ -17,11 +19,27 @@ const keyClasses = (drawn: VueWrapper): Set<string> =>
   new Set([drawn, ...drawn.findAll('[class]')].flatMap(one => one.classes())
     .filter(name => name.startsWith('tm-') && name.includes('key')))
 
-const rack = (): VueWrapper => mount({ render: StripKey })
+const rack = (lit?: (typeof ENTRIES)[number]): VueWrapper => mount({ render: () => StripKey(lit) })
 
 describe('the key', () => {
-  test('names one entry per mark the drawing carries', () => {
-    expect(rack().findAll('.tm-key')).toHaveLength(READINGS.length)
+  test('names one tile per entry the drawing gathers its marks under, in the order it lists them', () => {
+    const tiles = rack().findAll('.tm-key-tile')
+    expect(tiles.map(tile => tile.attributes('data-entry'))).toStrictEqual([...ENTRIES])
+  })
+
+  test('stands every tile on a bubble of its own', () => {
+    expect(rack().findAll('.tm-key-tile').every(tile => tile.classes('tm-bubble'))).toBe(true)
+  })
+
+  // A tile reads its hue off the drawing's own slot, so it takes each scheme's paint as the marks do.
+  test.each([
+    { entry: 'h',     slot: 'accent' },
+    { entry: 'd',     slot: 'stand'  },
+    { entry: 'z',     slot: 'solve'  },
+    { entry: 'place', slot: 'trace'  },
+    { entry: 'pass',  slot: 'trace'  }
+  ] as const)('rings the $entry tile in the $slot paint its marks are drawn in', ({ entry, slot }) => {
+    expect(rack().get(`.tm-key-tile[data-entry="${entry}"]`).attributes('style')).toContain(paint.token(slot))
   })
 
   test.each(READINGS)('says what the $name records in a full sentence', reading => {
@@ -46,6 +64,19 @@ describe('the key', () => {
     const set = rack().findAll('.tm-key-letter')
     expect(set.map(letter => [letter.element.tagName, letter.classes().join(' ')]))
       .toStrictEqual(LENGTH_ORDER.map(letter => ['VAR', `tm-key-letter ${lettered(letter)}`]))
+  })
+})
+
+describe('lighting an entry', () => {
+  test('lights the tile a reader points at and dims the rest of the key', () => {
+    const key = rack('z')
+    expect(key.classes()).toContain('tm-key-lighting')
+    expect(key.findAll('.tm-key-lit').map(tile => tile.attributes('data-entry'))).toStrictEqual(['z'])
+  })
+
+  test('dims no tile while a reader points at none', () => {
+    const key = rack()
+    expect([key.classes('tm-key-lighting'), key.findAll('.tm-key-lit')]).toStrictEqual([false, []])
   })
 })
 

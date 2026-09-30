@@ -76,9 +76,12 @@ export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, typ
 /**
  * One declaration a rule makes, read once, as the name the parser files it
  * under beside what its value holds, meaning the custom properties it reads,
- * its literal times, its lengths and keywords, and a percentage it sets.
+ * its literal times, its lengths and keywords, a percentage it sets, and the
+ * bare number it sets, such as an opacity, to the thousandth, since the parser
+ * holds one in single precision.
  */
 export class Declared {
+  readonly amount  : number | undefined
   readonly name    : string
   readonly percent : number | undefined
   readonly reads   : string[]
@@ -90,6 +93,7 @@ export class Declared {
 
   constructor(setting: Declaration) {
     const shown  = (setting as { value?: { value?: { type: string, value: number } } }).value?.value
+    this.amount  = typeof setting.value === 'number' ? Math.round(setting.value * 1000) / 1000 : undefined
     this.name    = nameOf(setting)
     this.percent = shown?.type === 'percentage' ? Math.round(shown.value * 10_000) / 100 : undefined
     this.vars    = varsIn(tokensOf(setting))

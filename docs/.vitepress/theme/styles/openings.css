@@ -171,23 +171,18 @@
 
 .tm-sources:not(.tm-opening .tm-sources) { margin-top: 2.5rem; }
 
-/* The words above the strip and the key beneath it share one column, which takes the default
-   theme's wider home gutter once the window has room for it. */
-.tm-opening-strip > .tm-opening,
-.tm-strip figcaption {
-  max-width      : 57rem;
-  margin-inline  : auto;
-  padding-inline : 1.5rem;
-  width          : 100%;
-  box-sizing     : border-box;
-
-  @media (width >= 40rem) { padding-inline: 3rem; }
-}
-
-/* The words take the page's own ground across the whole window, so the water stays out from
-   beneath them and eases back to its full strength below their last line. */
+/* The words above the strip take one column, which takes the default theme's wider home gutter once
+   the window has room for it, and the page's own ground across the whole window, so the water stays
+   out from beneath them and eases back to its full strength below their last line. */
 .tm-opening-strip > .tm-opening {
+  box-sizing          : border-box;
+  width               : 100%;
+  max-width           : 57rem;
+  margin-inline       : auto;
+  padding-inline      : 1.5rem;
   border-image-outset : 0 100vw 1.5rem;
   border-image-slice  : 0 fill;
   border-image-source : linear-gradient(var(--vp-c-bg) calc(100% - 1.5rem), transparent);
+
+  @media (width >= 40rem) { padding-inline: 3rem; }
 }

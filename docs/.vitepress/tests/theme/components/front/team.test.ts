@@ -33,7 +33,8 @@ describe('the team', () => {
     expect(team.get('.tm-team-words .said').text()).toBe('Advised by a professor.')
   })
 
-  test('lays the sheer surface under the disk and the words', () => {
-    expect(team.classes()).toContain('tm-sheer')
+  test('stands the disk and the words each on a bubble, the grid holding them on none', () => {
+    expect([team.classes('tm-bubble'), ...['.tm-team-disk', '.tm-team-words'].map(part =>
+      team.get(part).classes('tm-bubble'))]).toStrictEqual([false, true, true])
   })
 })

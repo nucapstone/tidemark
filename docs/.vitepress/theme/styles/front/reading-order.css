@@ -1,13 +1,14 @@
 /* The reading order stands each section on a tide staff read upward from its datum, beside a plate
-   showing whichever one a reader reaches for. */
+   showing whichever one a reader reaches for, each in a bubble on the grid The Data's inputs take. */
 .tm-reading {
   --tm-reading-ink      : var(--tm-cashmere-text);
   display               : grid;
-  grid-template-columns : minmax(0, 1fr) minmax(0, 22rem);
-  gap                   : 2rem 3.5rem;
-  align-items           : center;
+  grid-template-columns : repeat(6, minmax(0, 1fr));
+  gap                   : 16px;
   margin-top            : 1.5rem;
 }
+
+.tm-reading-held { grid-column: span 4; }
 
 .tm-reading-staff {
   position       : relative;
@@ -106,13 +107,15 @@
 /* The plate is the container its thumbnail's type is sized against, so a record and a terminal
    keep their proportions at every width the plate takes. */
 .tm-reading-plate {
-  container-type : inline-size;
-  display        : flex;
-  flex-direction : column;
-  gap            : 14px;
+  container-type  : inline-size;
+  display         : flex;
+  flex-direction  : column;
+  justify-content : center;
+  gap             : 14px;
+  grid-column     : span 2;
 }
 
-/* A plate stands on the surface the reading order lays, so it lays none of its own. */
+/* A plate stands on the bubble the reading order lays beneath it, so it lays none of its own. */
 .tm-reading-sketch,
 .tm-reading-record,
 .tm-reading-terminal {
@@ -238,6 +241,8 @@
 /* A phone sets the plate aside, since the rungs already carry every question and link. */
 @media (width < 48rem) {
   .tm-reading { grid-template-columns: minmax(0, 1fr); }
+
+  .tm-reading-held { grid-column: auto; }
 
   .tm-reading-plate { display: none; }
 

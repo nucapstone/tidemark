@@ -96,23 +96,25 @@ export const ReadingOrder = defineComponent({
     return (): VNode => {
       const sidebar = theme.value.sidebar as DefaultTheme.SidebarMulti
       const shown   = SECTIONS[at.value]!
-      // The grid lays the surface, since the positioned staff would paint it over the plate.
-      return h('div', { class: 'tr tm-sheer tm-reading' }, [
-        h('div', { class: 'tm-reading-staff', ref: staff }, [
-          h('svg', { 'aria-hidden': 'true', class: 'tm-reading-water', ref: water }, POURED.map(part =>
-            h('path', { class: `tm-reading-${part}` }))),
-          h('svg', { 'aria-hidden': 'true', class: 'tm-reading-ladder', innerHTML: ladder.value }),
-          h('ol', { class: 'tm-reading-rungs' }, SECTIONS.map((section, index) =>
-            h('li', { class: ['tm-reading-row', { 'tm-reading-on': index === at.value }] }, [
-              rungOf(section, index, openerOf(sidebar, section.slug), {
-                onFocus      : () => reach(index),
-                onMouseenter : () => rest(index),
-                onMouseleave : leave
-              })
-            ]))),
-          h('p', { class: 'tm-caps tm-reading-datum' }, 'Datum · read upward')
+      // The staff stands in a bubble rather than laying one, since its water and ladder sit on its edge.
+      return h('div', { class: 'tr tm-reading' }, [
+        h('div', { class: 'tm-bubble tm-reading-held' }, [
+          h('div', { class: 'tm-reading-staff', ref: staff }, [
+            h('svg', { 'aria-hidden': 'true', class: 'tm-reading-water', ref: water }, POURED.map(part =>
+              h('path', { class: `tm-reading-${part}` }))),
+            h('svg', { 'aria-hidden': 'true', class: 'tm-reading-ladder', innerHTML: ladder.value }),
+            h('ol', { class: 'tm-reading-rungs' }, SECTIONS.map((section, index) =>
+              h('li', { class: ['tm-reading-row', { 'tm-reading-on': index === at.value }] }, [
+                rungOf(section, index, openerOf(sidebar, section.slug), {
+                  onFocus      : () => reach(index),
+                  onMouseenter : () => rest(index),
+                  onMouseleave : leave
+                })
+              ]))),
+            h('p', { class: 'tm-caps tm-reading-datum' }, 'Datum · read upward')
+          ])
         ]),
-        h('div', { class: 'tm-reading-plate' }, [
+        h('div', { class: 'tm-bubble tm-reading-plate' }, [
           plateOf(shown.slug, frontmatter.value[FRONT_KEY] as Front),
           h('p', { class: 'tm-reading-today' }, [h('span', { class: 'tm-caps' }, 'Today'), shown.today])
         ])

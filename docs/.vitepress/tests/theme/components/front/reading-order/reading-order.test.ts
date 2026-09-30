@@ -79,10 +79,12 @@ describe('the reading order', () => {
     }
   })
 
-  test('lays the sheer surface on the grid holding the staff and the plate, never on the staff', () => {
+  // The water and the ladder are set against the staff's own edge, which a bubble's padding would move.
+  test('stands the staff in a bubble and the plate on one, the grid and the staff laying none', () => {
     const { staff } = staffed()
-    expect(staff.classes()).toContain('tm-sheer')
-    expect(staff.get('.tm-reading-staff').classes()).not.toContain('tm-sheer')
+    const bubbled   = ['.tm-reading-held', '.tm-reading-held > .tm-reading-staff', '.tm-reading-plate']
+      .map(part => staff.get(part).classes('tm-bubble'))
+    expect([staff.classes('tm-bubble'), ...bubbled]).toStrictEqual([false, true, false, true])
   })
 })
 

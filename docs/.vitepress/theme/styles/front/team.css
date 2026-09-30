@@ -13,12 +13,18 @@
   --tm-disk-stamp : var(--tm-cashmere);
 }
 
+/* The disk and the words each stand in a bubble on the grid The Data's inputs take. */
 .tm-team {
   display               : grid;
-  grid-template-columns : 320px minmax(0, 1fr);
-  gap                   : 24px 56px;
-  align-items           : center;
+  grid-template-columns : repeat(6, minmax(0, 1fr));
+  gap                   : 16px;
   margin-top            : 1.5rem;
+}
+
+.tm-team-disk {
+  display     : grid;
+  grid-column : span 2;
+  place-items : center;
 }
 
 .tm-team-disk svg {
@@ -28,7 +34,12 @@
   height    : auto;
 }
 
-.tm-team-words { max-width: 46rem; }
+.tm-team-words {
+  display         : flex;
+  flex-direction  : column;
+  justify-content : center;
+  grid-column     : span 4;
+}
 
 .vp-doc .tm-team-words > p { margin: 0; }
 
@@ -82,10 +93,15 @@
   text-anchor    : middle;
 }
 
+@media (width < 60rem) {
+  .tm-team { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .tm-team :is(.tm-team-disk, .tm-team-words) { grid-column: auto; }
+}
+
 @media (width < 48rem) {
   .tm-team {
     grid-template-columns : minmax(0, 1fr);
-    justify-items         : center;
     text-align            : center;
   }
 }
