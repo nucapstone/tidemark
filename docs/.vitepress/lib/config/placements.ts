@@ -1,6 +1,6 @@
-import type { Opening, Placement } from '../shared/content-schemas.ts'
-import { FRONT_PAGE }               from '../shared/constants.ts'
-import { sectionPage }              from '../shared/routes.ts'
+import type { Opening, Placement } from '../shared/site/content-schemas.ts'
+import { FRONT_PAGE }               from '../shared/site/constants.ts'
+import { sectionPage }              from '../shared/site/routes.ts'
 
 export const FIGURE   = 'TidemarkFigure'
 /**
@@ -18,6 +18,7 @@ export const IDENTITY = [
  */
 export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('methods', 'graph')]      : [{ after: 'Declaring a Step', draw: 'graph' }],
+  [sectionPage('reference', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
   [sectionPage('reference', 'identity')] : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('sources', 'coverage')]   : [{ after: 'The Two Filters', draw: 'coast' }],
 
@@ -25,6 +26,11 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'Distance and Survey',   draw: 'identity' },
     { after: 'Distance and Survey',   draw: 'cadence'  },
     { after: 'The Height From Orbit', draw: 'anchors'  }
+  ],
+
+  [sectionPage('methods', 'schedule')]: [
+    { draw: 'calendar', region: 'schedule-looks' },
+    { draw: 'ring',     region: 'schedule-sides' }
   ],
 
   [FRONT_PAGE]: [

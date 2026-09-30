@@ -20,14 +20,13 @@ from pytest             import MonkeyPatch, approx, fixture, mark, raises
 from xarray             import open_dataset
 from xarray.testing     import assert_identical
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.pipeline.config import PipelineConfig, Quality
-from tidemark.storage.cache   import Store
-from tidemark.swot.frames     import SampleSchema
+from tidemark.pipeline.config import Quality
+from tidemark.storage.store   import Store
+from tidemark.swot.frames     import SampleSchema, TrackSchema
 from tidemark.swot.schemas    import Granule, Listing, Reach, Subset, Tally
 
 
-class Held(Executor):
+class Stalled(Executor):
     """
     Stands in for the pool the cuts run on, holding every cut it is sent
     unstarted, as a pool whose every worker is busy does, and keeping each
@@ -74,6 +73,22 @@ def cores() -> Iterator[ThreadPoolExecutor]:
 
 
 @fixture
+def emptied(archive: Archive, granules: list[Granule], subset: Subset) -> Path:
+    """
+    Writes the part a fetch keeps of the first pass with its second line's
+    instant filled with nothing, as the product fills a line carrying no
+    measurement.
+    """
+    with open_dataset(landed(granules[0], subset), engine="h5netcdf") as kept:
+        emptied = kept.load()
+
+    emptied["time"].values[1] = datetime64("NaT", "ns")
+    emptied.to_netcdf(subset.directory / "emptied.nc", engine="h5netcdf")
+
+    return subset.directory / "emptied.nc"
+
+
+@fixture
 def granules() -> list[Granule]:
     """
     Lists three passes of one cycle as the listing reads them.
@@ -84,13 +99,13 @@ def granules() -> list[Granule]:
 @fixture
 def subset(data: Store) -> Subset:
     """
-    Builds the record of a fetch kept around the Bar Harbor gauge, creating
-    its directory under the test's own data root.
+    Builds the manifest of a fetch kept around the Bar Harbor gauge,
+    creating its directory under the test's own data root.
     """
-    record = around()
-    record.prepare()
+    manifest = around()
+    manifest.prepare()
 
-    return record
+    return manifest
 
 
 @fixture
@@ -140,10 +155,10 @@ def test_a_fetch_fills_a_directory_per_collection_and_file(data: Store):
     `data/swot/`, named for the file each pass is read from, with the table
     beside the parts.
     """
-    record = around()
+    subset = around()
 
-    assert record.directory == data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
-    assert record.table == record.directory / "samples.parquet"
+    assert subset.directory == data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
+    assert subset.table == subset.directory / "samples.parquet"
 
 
 def test_a_fetch_keeps_every_variable_on_the_lines_within_reach(
@@ -199,7 +214,7 @@ def test_a_gauge_between_the_outermost_gauges_leaves_every_part_in_place(
     subset   : Subset
 ):
     """
-    Asserts that a record naming one more gauge, no further out than the
+    Asserts that a fetch naming one more gauge, no further out than the
     gauges already held, dumps the manifest the directory already holds, so
     preparing the directory for it keeps every part a fetch cut.
     """
@@ -266,7 +281,7 @@ def test_a_gauge_past_the_outermost_gauges_empties_the_directory(
     subset   : Subset
 ):
     """
-    Asserts that a record naming one more gauge north of every gauge already
+    Asserts that a fetch naming one more gauge north of every gauge already
     held widens the box, so preparing the directory for it removes every
     part cut for the narrower box.
     """
@@ -297,25 +312,27 @@ def test_a_granule_reads_its_pass_out_of_the_listing():
     assert granule.end > granule.start
 
 
+def test_a_line_carrying_no_instant_is_left_out_of_the_track(
+    emptied : Path,
+    subset  : Subset
+):
+    """
+    Asserts that a line whose instant the product filled with nothing is
+    left out of a part's track, while the other line keeps its row.
+    """
+    assert subset.track(emptied)["latitude_nadir"].to_list() == approx([44.4])
+
+
 def test_a_line_the_product_filled_with_nothing_is_left_out(
-    archive  : Archive,
-    granules : list[Granule],
-    subset   : Subset
+    emptied : Path,
+    subset  : Subset
 ):
     """
     Asserts that the samples on a line within reach whose instant the
     product filled with nothing are left out of the table, since such a line
     carries no measurement, while the other line keeps its samples.
     """
-    with open_dataset(landed(granules[0], subset), engine="h5netcdf") as kept:
-        emptied = kept.load()
-
-    emptied["time"].values[1] = datetime64("NaT", "ns")
-    emptied.to_netcdf(subset.directory / "emptied.nc", engine="h5netcdf")
-
-    assert subset.read(subset.directory / "emptied.nc")["ssh_karin"].to_list() == [
-        5.0, 6.0, 7.0
-    ]
+    assert subset.read(emptied)["ssh_karin"].to_list() == [5.0, 6.0, 7.0]
 
 
 def test_a_part_names_each_flag_and_bands_each_quality(samples: DataFrame):
@@ -360,6 +377,58 @@ def test_a_part_names_its_pass_and_ellipsoid_on_every_row(
     assert samples["time"].dt.second().to_list() == [1] * 3 + [2] * 3
 
 
+def test_a_part_reads_its_nadir_track_one_row_per_line(
+    archive  : Archive,
+    granules : list[Granule],
+    subset   : Subset
+):
+    """
+    Asserts that the track of a part holds one row for each line the part
+    kept, naming its pass, where the point beneath the satellite sat, and
+    which way it flew, with the longitude read from -180 to 180 degrees and
+    the instant in UTC.
+    """
+    track = subset.track(landed(granules[0], subset))
+
+    assert track.columns == TrackSchema.columns()
+    assert (
+        track.select("cycle_number", "pass_number")
+             .unique()
+             .rows()
+    ) == [(29, 214)]
+    assert track["latitude_nadir"].to_list() == approx([44.4, 44.5])
+    assert track["longitude_nadir"].to_list() == approx([-68.5, -68.5])
+    assert track["velocity_heading"].to_list() == approx([17.0, 17.0])
+    assert track["time"].dtype.time_zone == "UTC"
+    assert track["time"].dt.second().to_list() == [1, 2]
+
+
+@mark.parametrize(
+    "written",
+    ["2025-03-04T01:14:00.000000", "2025-03-04T01:14:00.000000Z"]
+)
+def test_a_part_reads_the_instant_its_pass_began_with_or_without_a_zone(
+    archive  : Archive,
+    granules : list[Granule],
+    subset   : Subset,
+    written  : str
+):
+    """
+    Asserts that the instant a pass began reads as the same instant in UTC
+    on every line, whether the granule writes it bare or closed on a `Z`,
+    the two forms the product writes it in.
+    """
+    with open_dataset(landed(granules[0], subset), engine="h5netcdf") as kept:
+        rewritten = kept.load()
+
+    rewritten.attrs["time_coverage_start"] = written
+    rewritten.to_netcdf(subset.directory / "rewritten.nc", engine="h5netcdf")
+
+    assert subset.track(subset.directory / "rewritten.nc")[
+        "time_coverage_start"
+    ].to_list() == [datetime(2025, 3, 4, 1, 14, tzinfo=UTC)] * 2
+
+
 def test_a_part_reads_only_the_samples_within_reach(samples: DataFrame):
     """
     Asserts that a read keeps the six samples within reach of the gauge,
@@ -382,17 +451,17 @@ def test_a_pass_with_no_sample_within_reach_is_kept_empty(
     gauge is kept as a part holding no line, so a later fetch counts it as
     present, and that it reads as no sample at all.
     """
-    record = around().model_copy(
+    subset = around().model_copy(
         update = {"reach": Reach(gauges=((30.0, -80.0),), meters=50_000)}
     )
-    record.prepare()
-    part = landed(granules[0], record)
+    subset.prepare()
+    part = landed(granules[0], subset)
 
     with open_dataset(part, engine="h5netcdf") as kept:
         assert kept.sizes["num_lines"] == 0
 
-    assert record.absent(Listing(granules[:1])) == []
-    assert record.read(part).height == 0
+    assert subset.absent(Listing(granules[:1])) == []
+    assert subset.read(part).height == 0
 
 
 def test_a_position_the_product_filled_with_nothing_is_not_within_reach(subset: Subset):
@@ -558,7 +627,10 @@ def test_the_samples_within_reach_are_marked(
     )
 
     assert subset.reach.near(array([latitude]), array([longitude])).tolist() == [within]
-    assert subset.reach.near(array([latitude]), array([longitude + 360])).tolist() == [within]
+    assert subset.reach.near(
+        array([latitude]),
+        array([longitude + 360])
+    ).tolist() == [within]
 
 
 def test_stopping_a_fetch_partway_cancels_every_cut_not_yet_started(
@@ -571,16 +643,16 @@ def test_stopping_a_fetch_partway_cancels_every_cut_not_yet_started(
     them, keeps no part of their passes, and removes the directory the whole
     passes were downloaded into.
     """
-    held            = Held()
+    stalled         = Stalled()
     archive.failing = {granules[-1].name}
-    fetching        = subset.fetched(held, granules, threads=1)
+    fetching        = subset.fetched(stalled, granules, threads=1)
     granule, error  = next(fetching)
     fetching.close()
 
     assert granule == granules[-1]
     assert isinstance(error, ConnectionError)
-    assert held.waiting
-    assert all(future.cancelled() for future in held.waiting)
+    assert stalled.waiting
+    assert all(future.cancelled() for future in stalled.waiting)
     assert subset.passes == []
     assert not (subset.directory / ".partial").exists()
 
@@ -592,7 +664,7 @@ def test_earthdata_lists_one_file_for_each_pass_within_reach_of_a_gauge(data: St
     names each cycle and pass once, and holds the reprocessed file of the
     pass over Portland on 4 March 2025.
     """
-    listing = Listing.searched(Subset.over(Catalog.shipped(), PipelineConfig()))
+    listing = Listing.searched(Subset.over())
     passes  = [(granule.cycle_number, granule.pass_number) for granule in listing]
 
     assert len(passes) == len(set(passes))
@@ -644,6 +716,25 @@ def test_the_listing_keeps_passes_in_the_order_they_were_measured(
     ]
 
 
+def test_the_manifest_of_a_fetch_names_the_box_rather_than_each_gauge(subset: Subset):
+    """
+    Asserts that the manifest a fetch writes carries the box and the
+    distance, and no gauge's position.
+    """
+    assert subset.model_dump()["reach"] == {"box": subset.reach.box, "meters": 50_000}
+
+
+@mark.parametrize(("meters", "distance"), [(50_000, "50 km"), (2_500, "2.5 km")])
+def test_a_reach_names_its_distance_in_kilometers(meters: int, distance: str):
+    """
+    Asserts that a reach names its distance in kilometers, keeping a
+    fraction only where the distance carries one.
+    """
+    assert Reach(gauges=(BAR_HARBOR,), meters=meters).over == (
+        f"over the box around every gauge's {distance} reach"
+    )
+
+
 def test_the_parts_a_listing_no_longer_names_are_pruned(
     archive : Archive,
     search  : Search,
@@ -661,25 +752,6 @@ def test_the_parts_a_listing_no_longer_names_are_pruned(
     assert subset.prune(newer) == 1
     assert subset.passes == []
     assert subset.absent(newer) == list(newer)
-
-
-@mark.parametrize(("meters", "distance"), [(50_000, "50 km"), (2_500, "2.5 km")])
-def test_a_reach_names_its_distance_in_kilometers(meters: int, distance: str):
-    """
-    Asserts that a reach names its distance in kilometers, keeping a
-    fraction only where the distance carries one.
-    """
-    assert Reach(gauges=(BAR_HARBOR,), meters=meters).over == (
-        f"over the box around every gauge's {distance} reach"
-    )
-
-
-def test_the_record_of_a_fetch_names_the_box_rather_than_each_gauge(subset: Subset):
-    """
-    Asserts that the record a fetch writes as its manifest carries the box
-    and the distance, and no gauge's position.
-    """
-    assert subset.model_dump()["reach"] == {"box": subset.reach.box, "meters": 50_000}
 
 
 def test_the_samples_table_holds_every_pass_the_directory_holds(
@@ -704,3 +776,38 @@ def test_the_samples_table_holds_every_pass_the_directory_holds(
     assert written.height == 12
     assert written.filter(col("ssh_karin_2_quality") == Quality.BAD).height == 2
     assert_frame_equal(read_parquet(subset.table), written)
+
+
+def test_the_tracks_hold_every_part_the_directory_holds(
+    archive  : Archive,
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset
+):
+    """
+    Asserts that the tracks table holds the lines of every part in the
+    fetch's directory, in the columns `TrackSchema` declares.
+    """
+    for granule in granules[:2]:
+        landed(granule, subset)
+
+    tracks = subset.tracks(cores)
+
+    assert tracks.columns == TrackSchema.columns()
+    assert tracks.height == 4
+    assert sorted(tracks["pass_number"].unique().to_list()) == [214, 242]
+
+
+def test_the_tracks_of_a_directory_holding_no_part_hold_no_line(
+    cores  : ThreadPoolExecutor,
+    subset : Subset
+):
+    """
+    Asserts that a directory holding no part yields a tracks table with no
+    row in the columns and types `TrackSchema` declares, rather than failing
+    on nothing to join.
+    """
+    tracks = subset.tracks(cores)
+
+    assert tracks.is_empty()
+    assert tracks.schema == TrackSchema.empty().schema

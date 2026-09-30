@@ -19,7 +19,7 @@ Every recipe carries `--repo nucapstone/tidemark`, because the parent `tidemark/
 | The live rulesets, to confirm an apply landed | *`gh api repos/nucapstone/tidemark/rulesets --jq '.[] \| {id, name, target, enforcement}'`* |
 
 - Each closed issue links to the PR that closed it, and that PR body carries the Implementation Notes recording where the build departed from the spec, which is the pairing to read whenever the question is why the shipped behavior differs from what the spec described
-- A label on the repository that the registry does not declare is reported by `mise run gha:labels` rather than deleted, because deleting a label strips it from every issue and PR that carried it
+- A label on the repository that the registry does not declare is reported by `mise run gha:sync:labels` rather than deleted, because deleting a label strips it from every issue and PR that carried it
 
 ## Reading an Issue's Dependencies
 

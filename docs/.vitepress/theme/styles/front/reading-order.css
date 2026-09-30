@@ -1,0 +1,245 @@
+/* The reading order stands each section on a tide staff read upward from its datum, beside a plate
+   showing whichever one a reader reaches for. */
+.tm-reading {
+  --tm-reading-ink      : var(--tm-cashmere-text);
+  display               : grid;
+  grid-template-columns : minmax(0, 1fr) minmax(0, 22rem);
+  gap                   : 2rem 3.5rem;
+  align-items           : center;
+  margin-top            : 1.5rem;
+}
+
+
+.tm-reading-staff {
+  position       : relative;
+  display        : flex;
+  flex-direction : column;
+}
+
+.tm-reading-ladder,
+.tm-reading-water {
+  position       : absolute;
+  left           : 0;
+  overflow       : visible;
+  pointer-events : none;
+}
+
+.tm-reading-ladder {
+  top    : 0;
+  width  : 100%;
+  height : 100%;
+}
+
+.tm-reading-body { fill: color-mix(in srgb, var(--tr-trace) 10%, transparent); }
+
+.tm-reading-line {
+  fill            : none;
+  stroke          : var(--tr-trace);
+  stroke-width    : 2;
+  stroke-linejoin : round;
+}
+
+.tm-reading-under {
+  fill           : none;
+  stroke         : var(--tr-trace);
+  stroke-width   : 1;
+  stroke-opacity : 0.28;
+}
+
+.vp-doc .tm-reading-rungs {
+  display        : flex;
+  flex-direction : column-reverse;
+  margin         : 0;
+  padding        : 0;
+  list-style     : none;
+}
+
+.vp-doc .tm-reading-row {
+  position : relative;
+  margin   : 0;
+  padding  : 10px 12px 12px 58px;
+}
+
+.vp-doc .tm-reading-rung {
+  display         : flex;
+  flex-direction  : column;
+  gap             : 3px;
+  color           : var(--vp-c-text-1);
+  font-weight     : 400;
+  text-decoration : none;
+
+  .tm-caps { color: var(--vp-c-text-2); }
+
+  &:hover { color: var(--vp-c-text-1); }
+
+  &:hover .tm-reading-opens {
+    text-decoration       : underline;
+    text-underline-offset : 3px;
+  }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-reading-ink);
+    outline-offset : 4px;
+    border-radius  : 3px;
+  }
+}
+
+.vp-doc .tm-reading-on .tm-caps { color: var(--tm-reading-ink); }
+
+.tm-reading-asks {
+  font      : italic 400 15px/1.45 var(--vp-font-family-base);
+  text-wrap : pretty;
+}
+
+.tm-reading-opens {
+  font-size   : 14px;
+  font-weight : 500;
+  color       : var(--tm-reading-ink);
+
+  &::after { content: ' →' / ''; }
+}
+
+.vp-doc .tm-reading-datum {
+  margin  : 0;
+  padding : 12px 0 0 58px;
+}
+
+/* The plate is the container its thumbnail's type is sized against, so a record and a terminal
+   keep their proportions at every width the plate takes. */
+.tm-reading-plate {
+  container-type : inline-size;
+  display        : flex;
+  flex-direction : column;
+  gap            : 14px;
+}
+
+.tm-reading-sketch,
+.tm-reading-record,
+.tm-reading-terminal {
+  box-sizing    : border-box;
+  aspect-ratio  : 3 / 2;
+  border        : var(--tm-hairline);
+  border-radius : 8px;
+  overflow      : hidden;
+  background    : var(--tm-sheer, var(--tr-ground));
+}
+
+.tm-reading-sketch {
+  pointer-events: none;
+
+  svg {
+    display : block;
+    width   : 100%;
+    height  : 100%;
+  }
+}
+
+.tm-reading-background {
+  display         : flex;
+  align-items     : center;
+  justify-content : center;
+
+  .tm-sum { font-size: 17cqi; }
+}
+
+/* A drawing cut to the plate takes the plate's own ground beneath its marks. */
+.vp-doc .tm-reading-sketch .tr-plate {
+  margin        : 0;
+  border        : 0;
+  border-radius : 0;
+  background    : none;
+
+  .tr-paper { fill: none; }
+}
+
+.tm-reading-record {
+  display         : flex;
+  flex-direction  : column;
+  justify-content : center;
+  gap             : 3.5cqi;
+  padding         : 5cqi 8cqi;
+  font-family     : var(--vp-font-family-mono);
+
+  b {
+    font-weight : 500;
+    font-size   : clamp(0.6rem, 4.8cqi, 1.05rem);
+    color       : var(--vp-c-text-1);
+  }
+
+  dl {
+    display               : grid;
+    grid-template-columns : auto minmax(0, 1fr);
+    gap                   : 1.6cqi 6cqi;
+    margin                : 0;
+    padding-top           : 2.5cqi;
+    border-top            : var(--tm-hairline);
+    font-size             : clamp(0.55rem, 4cqi, 0.92rem);
+    line-height           : 1.3;
+  }
+
+  dt { color: var(--vp-c-brand-2); }
+
+  dd {
+    margin : 0;
+    color  : var(--vp-c-text-2);
+  }
+}
+
+/* The setup's commands are the setup page's own code block, so its highlighting, its copy button,
+   and its label come from the default theme, and only its frame, its type size, and its wrap are
+   the plate's. A command too long for the plate wraps under a hanging indent rather than running
+   off its edge, which leaves the text a reader copies as one line. */
+.vp-doc .tm-reading-terminal {
+  display    : flex;
+  background : var(--tm-sheer, var(--vp-code-block-bg));
+
+  > [class*='language-'] {
+    display         : flex;
+    flex            : 1;
+    flex-direction  : column;
+    justify-content : center;
+    min-width       : 0;
+    margin          : 0;
+    border-radius   : 0;
+    overflow        : visible;
+    background      : none;
+  }
+
+  [class*='language-'] code {
+    width         : auto;
+    padding       : 0 16px;
+    font-size     : clamp(0.7rem, 3.4cqi, 0.875rem);
+    white-space   : pre-wrap;
+    overflow-wrap : anywhere;
+  }
+
+  .line {
+    display     : inline-block;
+    width       : 100%;
+    box-sizing  : border-box;
+    padding     : 0 0 0 2ch;
+    text-indent : -2ch;
+  }
+}
+
+.vp-doc .tm-reading-today {
+  display        : flex;
+  flex-direction : column;
+  gap            : 2px;
+  margin         : 0;
+  padding-top    : 8px;
+  border-top     : var(--tm-hairline);
+  font-size      : 0.92rem;
+  line-height    : 1.5;
+  color          : var(--vp-c-text-2);
+  text-wrap      : pretty;
+}
+
+/* A phone sets the plate aside, since the rungs already carry every question and link. */
+@media (width < 48rem) {
+  .tm-reading { grid-template-columns: minmax(0, 1fr); }
+
+  .tm-reading-plate { display: none; }
+
+  .vp-doc :is(.tm-reading-row, .tm-reading-datum) { padding-left: 44px; }
+}

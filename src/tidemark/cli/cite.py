@@ -22,6 +22,14 @@ def cite(*keys: Annotated[str, Parameter(required=True)]) -> int:
 
     Args:
         keys: The key of each study to cite, such as `lichtman2025`.
+
+    Examples:
+        Print the definition of each of two studies for a pull request or an
+        issue, since a page takes its own from `mise run docs:render`:
+
+        ```bash
+        uv run tidemark cite lichtman2025 hay2025
+        ```
     """
     bibliography = Bibliography.shipped()
 

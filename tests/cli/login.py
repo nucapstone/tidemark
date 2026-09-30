@@ -633,10 +633,10 @@ def test_login_keeps_the_library_log_off_standard_error(
     monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that a record `earthaccess` writes while the command runs
+    Asserts that a log line `earthaccess` writes while the command runs
     reaches the handler `tidemark.cli.login` attached to the library's
     logger rather than Python's handler of last resort, which writes the
-    record to standard error along with a bare `NoneType: None` line.
+    line to standard error along with a bare `NoneType: None` line.
 
     Empties the root logger's handlers first, because pytest keeps its own
     there and `Logger.callHandlers` reaches the handler of last resort only

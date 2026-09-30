@@ -1,38 +1,41 @@
 """
-Holds `Targets`, every file `docs:render` writes, which the task and the
+Holds `Outputs`, every file `docs:render` writes, which the task and the
 audit's `RenderCheck` both read, so the list is declared once.
 """
 
 from collections.abc import Iterator
 from coverage        import Coverage
+from functools       import cache
 from pathlib         import Path
 from pydantic        import RootModel
 from typing          import Self
 
 from tidemark.citations.schemas import Bibliography
 from tidemark.cli               import app
+from tidemark.docs.commands     import Commands
+from tidemark.docs.outputs      import Document, Footnotes, Layout, Output, Region
 from tidemark.docs.records      import Columns, Identity, Records
-from tidemark.docs.repository   import Commands, Doctor, Labels, Tasks
-from tidemark.docs.targets      import Document, Footnotes, Layout, Region, Target
+from tidemark.docs.repository   import Doctor, Labels, Tasks
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import StationSchema
 from tidemark.identity.schemas  import Report
 from tidemark.pipeline.graph    import Graph
 from tidemark.repo.tree         import Tree
+from tidemark.swot.schedule     import Schedule
 
-# The directory holding each JSON file the site reads and `docs:render` writes
-SHARED = Path("docs/.vitepress/lib/shared")
+# The directory holding each file the site reads that `docs:render` writes
+RENDERED = Path("docs/.vitepress/lib/rendered")
 
 
-class Targets(RootModel[list[Target]]):
+class Outputs(RootModel[list[Output]]):
     """
     The files `docs:render` writes, in the order the task writes them, each
     naming the path it is written to.
     """
 
-    def __iter__(self) -> Iterator[Target]:
+    def __iter__(self) -> Iterator[Output]:
         """
-        Reads the targets in the order the task writes them.
+        Reads the outputs in the order the task writes them.
         """
         return iter(self.root)
 
@@ -43,7 +46,9 @@ class Targets(RootModel[list[Target]]):
         every JSON file written by hand, ending on the footnotes of every
         Markdown file git tracks. The footnotes come last because they read
         each page after its regions are written, so a region that cites a
-        study gets its definition in the same run.
+        study gets its definition in the same run. The command page and the
+        file the site's panel reads share one reading of the command, taken
+        by the first output that needs it.
 
         Args:
             tree: The checkout the task reference reads its listing through,
@@ -51,6 +56,8 @@ class Targets(RootModel[list[Target]]):
         """
         identity = Identity()
         records  = Records.documented()
+        tasks    = Tasks(tree=tree)
+        commands = cache(lambda: Commands.read(app, tasks.invocations(app)))
         rendered = [
             Document(
                 name     = "coverage",
@@ -59,32 +66,47 @@ class Targets(RootModel[list[Target]]):
             ),
             Document.json(
                 name  = "fields",
-                page  = SHARED / "records.json",
+                page  = RENDERED / "records.json",
                 value = lambda: records.fields
             ),
             Document.json(
                 name  = "faces",
-                page  = SHARED / "faces.json",
+                page  = RENDERED / "faces.json",
                 value = lambda: identity.faces.model_dump(mode="json")
             ),
             Document.json(
                 name  = "graph",
-                page  = SHARED / "graph.json",
+                page  = RENDERED / "graph.json",
                 value = lambda: [step.model_dump() for step in Graph.over().shape]
             ),
             Document.json(
                 name  = "palette",
-                page  = SHARED / "palette.json",
+                page  = RENDERED / "palette.json",
                 value = lambda: identity.palette.model_dump()
             ),
             Document.json(
                 name  = "positions",
-                page  = SHARED / "stations.json",
+                page  = RENDERED / "stations.json",
                 value = lambda: Catalog.shipped().positions
             ),
             Document.json(
+                name  = "schedule",
+                page  = RENDERED / "schedule.json",
+                value = lambda: Schedule.shipped().document
+            ),
+            Document.json(
+                name  = "studies",
+                page  = RENDERED / "studies.json",
+                value = lambda: Bibliography.shipped().listed
+            ),
+            Document.json(
+                name  = "subcommands",
+                page  = RENDERED / "commands.json",
+                value = lambda: commands().model_dump()
+            ),
+            Document.json(
                 name  = "title",
-                page  = SHARED / "title.json",
+                page  = RENDERED / "title.json",
                 value = lambda: identity.title.model_dump()
             ),
             Region(
@@ -95,7 +117,7 @@ class Targets(RootModel[list[Target]]):
             Region(
                 name     = "commands",
                 page     = Path("docs/pages/reference/commands.md"),
-                rendered = lambda: Commands(app).reference
+                rendered = lambda: commands().sections
             ),
             *identity.regions(),
             Region(
@@ -108,12 +130,20 @@ class Targets(RootModel[list[Target]]):
                 page     = Path("docs/pages/reference/records.md"),
                 rendered = lambda: records.sections
             ),
+            *Region.each(
+                Path("docs/pages/methods/schedule.md"),
+                "schedule-",
+                {
+                    "looks" : lambda: Schedule.shipped().tally(Catalog.shipped()),
+                    "sides" : lambda: Schedule.shipped().sides(Catalog.shipped())
+                }
+            ),
             Region(
                 name     = "stations",
                 page     = Path("docs/pages/sources/stations.md"),
                 rendered = lambda: Columns(model=StationSchema).table
             ),
-            *Tasks(tree=tree).regions()
+            *tasks.regions()
         ]
         return cls(
             [

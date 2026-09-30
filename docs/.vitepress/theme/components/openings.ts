@@ -2,13 +2,13 @@ import { withBase }                            from 'vitepress'
 import { type VNode, defineAsyncComponent, h } from 'vue'
 
 import { besides }      from '../../lib/config/sources.ts'
-import type { Opening } from '../../lib/shared/content-schemas.ts'
-import { anchors }      from './anchors.ts'
-import { CoastMap }     from './coast-map.ts'
-import { inputs }       from './inputs.ts'
-import { ReadingOrder } from './reading-order.ts'
-import { Team }         from './team.ts'
-import * as ways        from './ways.ts'
+import type { Opening } from '../../lib/shared/site/content-schemas.ts'
+import { anchors }      from './network/anchors.ts'
+import { CoastMap }     from './gauges/coast-map.ts'
+import { inputs }       from './front/inputs.ts'
+import { ReadingOrder } from './front/reading-order/reading-order.ts'
+import { Team }         from './front/team.ts'
+import * as ways        from './network/ways.ts'
 
 /**
  * Where a drawing is drawn, meaning the page it closes and the words of the
@@ -23,41 +23,58 @@ export interface Placed {
  * The analysis graph, loaded only on the page that draws it, since its layout
  * carries dagre.
  */
-const AnalysisGraph = defineAsyncComponent(async () => (await import('./analysis-graph.ts')).AnalysisGraph)
+const AnalysisGraph = defineAsyncComponent(async () => (await import('./analysis/graph.ts')).AnalysisGraph)
+/**
+ * The calendar of a gauge's looks, loaded only on the schedule page, since it
+ * carries the pass schedule the page draws from.
+ */
+const Calendar = defineAsyncComponent(async () => (await import('./schedule/calendar/calendar.ts')).Calendar)
+/**
+ * The command panel, loaded only on the page that carries it, since it reads
+ * every subcommand the command reference holds.
+ */
+const CommandLine = defineAsyncComponent(async () => (await import('./command/line.ts')).CommandLine)
 /**
  * The marks' widget, loaded only on the identity page, since it carries each
  * mark's file inline.
  */
-const Emblems = defineAsyncComponent(async () => (await import('./emblems.ts')).Emblems)
+const Emblems = defineAsyncComponent(async () => (await import('./identity/emblems/emblems.ts')).Emblems)
 /**
  * The faces' widget, loaded only on the identity page, as every widget of that
  * page is.
  */
-const Faces   = defineAsyncComponent(async () => (await import('./faces.ts')).Faces)
+const Faces   = defineAsyncComponent(async () => (await import('./identity/faces.ts')).Faces)
 /**
- * The palette's widget, loaded only on the identity page, since its curve
- * reads each step's lightness and contrast through culori.
+ * The palette's widget, loaded only on the identity page, since its curve reads
+ * each ramp step's lightness and contrast through culori.
  */
-const Palette = defineAsyncComponent(async () => (await import('./palette.ts')).Palette)
+const Palette = defineAsyncComponent(async () => (await import('./identity/palette/palette.ts')).Palette)
+/**
+ * The ring map, loaded only on the schedule page, since it carries the pass
+ * schedule the page draws from.
+ */
+const RingMap = defineAsyncComponent(async () => (await import('./schedule/ring/map.ts')).RingMap)
 /**
  * The roles' widget, loaded only on the identity page, since the contrast its
  * cards give each role is measured through culori.
  */
-const Roles   = defineAsyncComponent(async () => (await import('./roles.ts')).Roles)
+const Roles   = defineAsyncComponent(async () => (await import('./identity/roles/roles.ts')).Roles)
 /**
  * The series' widget, loaded only on the identity page, as each widget of
  * that page is.
  */
-const Series  = defineAsyncComponent(async () => (await import('./series.ts')).Series)
+const Series  = defineAsyncComponent(async () => (await import('./identity/series.ts')).Series)
 /**
  * The widget on how the title is built, loaded only on the identity page, as
  * each widget of that page is.
  */
-const Title   = defineAsyncComponent(async () => (await import('./title.ts')).Title)
+const Title   = defineAsyncComponent(async () => (await import('./identity/title/title.ts')).Title)
 const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   anchors         : anchors,
   cadence         : ways.cadence,
+  calendar        : ({ words }) => h(Calendar, null, { default: words }),
   coast           : () => h(CoastMap),
+  'command-line'  : () => h(CommandLine),
   emblems         : ({ words }) => h(Emblems, null, { default: words }),
   faces           : ({ words }) => h(Faces, null, { default: words }),
   graph           : () => h(AnalysisGraph),
@@ -65,6 +82,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   inputs          : ({ words }) => inputs(words),
   palette         : ({ words }) => h(Palette, null, { default: words }),
   'reading-order' : () => h(ReadingOrder),
+  ring            : ({ words }) => h(RingMap, null, { default: words }),
   roles           : ({ words }) => h(Roles, null, { default: words }),
   series          : () => h(Series),
   sources         : ({ at }) => sources(at),

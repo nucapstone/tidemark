@@ -20,11 +20,15 @@ class Copy(BaseModel, extra="forbid", frozen=True):
     """
 
     files: ClassVar[tuple[str, ...]] = (
-        ".github", ".mise/config.toml", ".mise/mise.lock",
-        ".mise/tasks", "CITATION.cff", "LICENSE.md",
-        "docs/.vitepress/lib/shared/paint.ts", "docs/.vitepress/lib/shared/schemas.ts",
-        "docs/assets", "docs/package.json",
-        "docs/public/favicon.svg", "pyproject.toml"
+        ".github", ".mise/config.toml",
+        ".mise/mise.lock", ".mise/tasks",
+        "CITATION.cff", "LICENSE.md",
+        "docs/.vitepress/lib/shared/drawing/paint.ts",
+        "docs/.vitepress/lib/shared/drawing/schemas.ts",
+        "docs/assets",
+        "docs/package.json",
+        "docs/public/favicon.svg",
+        "pyproject.toml"
     )
     """
     The files and directories the checks read, relative to the checkout.
@@ -38,15 +42,15 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         where the file carries no match, so a case whose pattern has gone
         stale fails rather than passing over an unchanged file.
         """
-        target        = self.root / path
+        copied        = self.root / path
         edited, count = subn(
             pattern,
             replacement,
-            target.read_text(encoding="utf-8"),
+            copied.read_text(encoding="utf-8"),
             count = 1
         )
         assert count == 1
-        target.write_text(edited, encoding="utf-8")
+        copied.write_text(edited, encoding="utf-8")
 
     @classmethod
     def made(cls, checkout: Path, root: Path) -> Self:

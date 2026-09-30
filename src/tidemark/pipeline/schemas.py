@@ -85,9 +85,8 @@ class DeclaredStep(BaseModel, extra="forbid", frozen=True):
         """
         Reads what a step produces from its return annotation alone, where
         a step annotated as a frame returns a table and a step returning
-        anything else returns an object. Hamilton's own type check finds
-        the frame inside a step computed once per item and inside a frame
-        annotated with its schema.
+        anything else returns an object. Hamilton's own type check finds the
+        frame, a frame annotated with its schema included.
 
         Args:
             variable: The node Hamilton holds for the step.
@@ -106,8 +105,7 @@ class DeclaredStep(BaseModel, extra="forbid", frozen=True):
         summary would otherwise cut the line at.
 
         Returns:
-            That line, or an empty string where no author wrote a docstring,
-            as for a node Hamilton generated.
+            That line, or an empty string where the docstring is absent.
         """
         said = cleandoc(docstring or "").partition("\n\n")[0]
 

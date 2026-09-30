@@ -171,9 +171,9 @@ def test_lines_take_the_series_in_the_palette_order(axes: Axes):
     Asserts each line a chart draws takes the next hue the palette's series
     names.
     """
-    cycle = Palette.shipped().cycle
+    hexes = Palette.shipped().series_hexes
 
-    assert [axes.plot([0, 1])[0].get_color() for _ in cycle] == cycle
+    assert [axes.plot([0, 1])[0].get_color() for _ in hexes] == hexes
 
 
 def test_no_default_the_theme_leaves_draws_in_black():

@@ -1,8 +1,8 @@
 import type { Plugin } from 'vite'
 
-import { facesCss }   from '../shared/faces.ts'
-import { lettersCss } from '../shared/letters.ts'
-import { themedCss }  from '../shared/paint.ts'
+import { facesCss }   from '../shared/identity/faces.ts'
+import { lettersCss } from '../shared/drawing/letters.ts'
+import { themedCss }  from '../shared/drawing/paint.ts'
 import { paletteCss } from '../shared/palette.ts'
 import { timingCss }  from '../shared/timing.ts'
 

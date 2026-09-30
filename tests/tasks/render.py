@@ -1,5 +1,5 @@
 """
-Pins what the render task itself decides, meaning the run that writes a
+Pins what the render task itself decides, meaning the call that writes a
 drifted page, the check that reports one without writing, and the unknown
 flag it refuses, beside the title of the Python coverage report and the link
 from each general page to the reference.
@@ -11,7 +11,7 @@ from pathlib         import Path
 from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
 from types           import ModuleType
 
-from tidemark.docs.targets import Region
+from tidemark.docs.outputs import Region
 
 
 @fixture
@@ -36,21 +36,21 @@ def stale(monkeypatch: MonkeyPatch, render: ModuleType, tmp_path: Path) -> Regio
     )
     region = Region(name="stations", page=page, rendered=lambda: "fresh")
     monkeypatch.setattr(
-        render.Targets,
+        render.Outputs,
         "shipped",
         classmethod(lambda cls: cls([region]))
     )
     return region
 
 
-def test_a_run_writes_the_page_once_and_then_finds_it_in_step(
+def test_a_call_writes_the_page_once_and_then_finds_it_current(
     capsys : CaptureFixture[str],
     render : ModuleType,
     stale  : Region
 ):
     """
-    Asserts a plain run rewrites a drifted page, that the check then passes,
-    and that a second run has nothing left to write.
+    Asserts a plain call rewrites a drifted page, that the check then
+    passes, and that a second call has nothing left to write.
     """
     assert render.main() == 0
     assert "Rendered" in capsys.readouterr().out
@@ -61,7 +61,7 @@ def test_a_run_writes_the_page_once_and_then_finds_it_in_step(
 
 def test_an_unknown_flag_is_refused(render: ModuleType, stale: Region):
     """
-    Asserts a mistyped `--check` stops the run rather than falling through
+    Asserts a mistyped `--check` stops the task rather than falling through
     to the path that writes.
     """
     with raises(SystemExit) as stopped:
@@ -94,7 +94,7 @@ def test_check_reports_the_drift_and_leaves_the_page_alone(
 @mark.parametrize(
     "commit, title",
     [
-        param("0123456", "Python coverage of 0123456", id="a-run"),
+        param("0123456", "Python coverage of 0123456", id="a-workflow-run"),
         param(None, "Python coverage of the working tree", id="a-laptop")
     ]
 )

@@ -390,7 +390,7 @@ DENIALS = [
         "git push > log.txt --force origin main",
         ROOT,
         "push",
-        id = "push-after-redirect-target"
+        id = "push-after-redirect-destination"
     ),
     param(
         "git --attr-source HEAD push --force",

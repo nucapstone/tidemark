@@ -11,11 +11,11 @@ Every matplotlib and seaborn figure in *Tidemark* keeps to the conventions below
 
 ## Sharing the Drawings’ Voice
 
-A figure carrying a measured result and a schematic explaining an idea sit on the same pages, so the figure adopts the chrome the schematics already set at `visual-identity.md` → The Tide Recorder. Axes take the rails and their ladder of ticks, a series takes the trace’s weight and color, a satellite reading takes the open ring, and an uncertainty takes the bar. What separates them is the claim rather than the look, so a figure states its source in the sentence before it and a schematic says plainly that it draws no result.
+A figure carrying a measured result and a schematic explaining an idea sit on the same pages, so the figure adopts the chrome the schematics already set at `visual-identity.md` → The Tide Recorder. Axes take the rails and their ladder of ticks, a series takes the trace’s weight and color, a satellite reading takes the open ring, and an uncertainty takes the bar. What separates them is the claim rather than the style, so a figure states its source in the sentence before it and a schematic says plainly that it draws no result.
 
 ## Chart Theme
 
-`Theme` in `tidemark.figures.theme` holds the look every chart shares, gathered from the palette, the `Faces` record naming the face each kind of text takes, which the site reads as well, and the `Chrome` record naming the width of each mark, and its `params` builds the rcParams matplotlib reads from them, so no hex is written a second time. A figure is drawn through `Chart` in `tidemark.figures.charts`, which holds the theme in force through `matplotlib.rc_context`, the way [matplotlib documents](https://matplotlib.org/stable/users/explain/customizing.html) for changing the rcParams in one block, so every chart drawn inside it shares one look and nothing it sets reaches code outside it.
+`Theme` in `tidemark.figures.theme` holds the style every chart shares, gathered from the palette, the `Faces` record naming the face each kind of text takes, which the site reads as well, and the `Chrome` record naming the width of each mark, and its `params` builds the rcParams matplotlib reads from them, so no hex is written a second time. A figure is drawn through `Chart` in `tidemark.figures.charts`, which holds the theme in force through `matplotlib.rc_context`, the way [matplotlib documents](https://matplotlib.org/stable/users/explain/customizing.html) for changing the rcParams in one block, so every chart drawn inside it shares one look and nothing it sets reaches code outside it.
 
 | **Choice** | **Value** | **Reason** |
 |---|---|---|
@@ -23,7 +23,7 @@ A figure carrying a measured result and a schematic explaining an idea sit on th
 | Titles | Young Serif, `Faces.title`, through `Chart.label`, in the one regular weight it carries | *The site's display face, so a chart's title reads like the page's headings* |
 | Axis labels, legends, and annotations | Literata, `Faces.text`, the theme's default family | *The site's body face, so the words on a chart read like the page around it* |
 | Tick values | JetBrains Mono, `Faces.numerals`, through `Chart.label` | *The site's code face, whose numerals share one width, so tick values line up down an axis* |
-| Categorical cycle | `Palette.series`, taken in turn through `Palette.cycle` | *A cool hue beside a warm or a violet one, so adjacent series stay distinct* |
+| Categorical order | `Palette.series`, taken in turn through `Palette.series_hexes` | *A cool hue beside a warm or a violet one, so adjacent series stay distinct* |
 | State colors | Eureka for a warning, Apricot for a failure or a rejected reading | *Kept out of the series so a series is never colored like an alarm* |
 | Size | 960 by 540 points, `Theme.plate`, one drawing plate wide, with tick values at 16 points, axis labels a step larger, and the title a step larger again | *A point on a chart draws as one unit does on a drawing, and the text stays legible at the width of the site's text column* |
 | Chrome | The rails, the ladder of ticks, the trace, and the open ring, at the widths the `Chrome` record declares under the names `paint.ts` gives the same marks, which `repo:audit` holds together | *The drawings' own marks, per Sharing the Drawings' Voice* |
@@ -37,7 +37,7 @@ with chart.drawn() as (_, ax):
     chart.label(ax, title="How the Residuals Spread at Portland", xlabel="Residual (m)")
 ```
 
-seaborn reads the same rcParams, and its `color_palette()` called with no argument returns the current matplotlib cycle, so a seaborn call inside the block takes the series with no `sns.set_palette`.
+seaborn reads the same rcParams, and its `color_palette()` called with no argument returns the colors of `axes.prop_cycle`, so a seaborn call inside the block takes the series with no `sns.set_palette`.
 
 The three faces ship with the package under `src/tidemark/figures/fonts/`, one directory per family holding its Regular file beside the SIL Open Font License it is published under, Young Serif as [Google Fonts](https://fonts.google.com/specimen/Young+Serif) builds it, Literata from the release files of its [project](https://github.com/googlefonts/literata), and JetBrains Mono from the font files of its [project](https://github.com/JetBrains/JetBrainsMono). Building the theme registers them with matplotlib through `Faces.register`, ahead of any copy of the same family the machine has installed, so a chart renders in the same faces on every machine whatever it has installed, and a re-render reproduces the committed figure.
 
@@ -118,7 +118,7 @@ with chart.drawn(nrows=2, ncols=2) as (_, axes):
 
 | **Quantity** | **Palette** |
 |---|---|
-| *An unordered category, such as a station* | The project's categorical cycle |
+| *An unordered category, such as a station* | The project's categorical order |
 | *An ordered or numeric quantity, such as a height or a distance* | A sequential palette (*`mako`, `viridis`*) |
 | *A value with a meaningful zero, such as a residual or a SWOT-minus-gauge difference* | A diverging palette (*`coolwarm`, `RdBu`*) with `center=0` and symmetric `vmin` and `vmax` |
 
@@ -150,7 +150,7 @@ The interpretation paragraph under the embed follows `writing-style.md` → Resu
 | Plotting before checking shapes, so a scatter of every pixel in a granule is unreadable | *Subset to the pixels near the gauge first* |
 | Too many subplots in one figure | *Six panels is the cap, so twenty stations take a boxplot by station rather than twenty histograms* |
 | Letting matplotlib pick histogram bins, whose default of 10 hides bimodality or skew | *`bins=30` or `bins="auto"`* |
-| Mixing vertical references on one axis | *The geodesy stage runs before the figure builder does* |
+| Mixing vertical references on one axis | *The geodesy step runs before the figure builder does* |
 | A heatmap without annotation | *`annot=True` when the matrix is small enough* |
 | `plt.savefig` after `plt.show`, which clears the figure under some backends | *A builder saves and never shows* |
 | Skipping the interpretation | *The paragraph under the chart is the other half of the answer* |

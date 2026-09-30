@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { markdownRules }          from '../../lib/markdown/rules.ts'
 import { SWATCH_MARK }            from '../../lib/markdown/swatch.ts'
-import { LENGTH_ORDER, lettered } from '../../lib/shared/letters.ts'
-import { PLATE_MARK }             from '../../lib/shared/paint.ts'
+import { LENGTH_ORDER, lettered } from '../../lib/shared/drawing/letters.ts'
+import { PLATE_MARK }             from '../../lib/shared/drawing/paint.ts'
 import * as markup                from '../common/markup.ts'
 import { markdownOf }             from '../common/pages.ts'
 import { renderer }               from '../common/renderer.ts'
@@ -46,7 +46,7 @@ describe('the rules the site adds, against a page the site ships', () => {
 })
 
 describe('the order the rules walk a page in', () => {
-  it('marks words behind the inline pass, then keeps runs whole and places drawings last', async () => {
+  it('marks words behind the inline rules, then keeps runs whole and places drawings last', async () => {
     const built = await renderer()
     const after = vi.spyOn(built.core.ruler, 'after')
     const push  = vi.spyOn(built.core.ruler, 'push')

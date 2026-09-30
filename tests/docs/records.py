@@ -158,13 +158,13 @@ def test_the_identity_palette_table_names_every_color_beside_its_purpose(
     )
 
 
-def test_the_identity_ramp_table_writes_each_step_beside_the_css_deriving_it(
+def test_the_identity_ramp_table_writes_each_ramp_step_beside_the_css_deriving_it(
     identity: Identity
 ):
     """
-    Asserts the palette region closes on a table carrying one row per step,
-    each with its hex and its name beside the expression that derives it
-    from its color.
+    Asserts the palette region closes on a table carrying one row per ramp
+    step, each with its hex and its name beside the expression that derives
+    it from its color.
     """
     rendered = tabled(identity, "palette").split("\n\n")[1]
 
@@ -185,9 +185,9 @@ def test_the_identity_roles_table_writes_each_role_under_each_scheme(
     """
     Asserts the roles table names each role beside its meaning and its color
     under the light and the dark scheme, with each translucent role written
-    as the share of its color each scheme lays down, a role it lays named
-    by the color that role takes under each scheme, and each color's shown
-    and text steps following the named roles, each saying what a page sets
+    as the share of its color each scheme lays down, a role it lays named by
+    the color that role takes under each scheme, and each color's shown and
+    text ramp steps following the named roles, each saying what a page sets
     in it.
     """
     roles    = identity.palette.roles

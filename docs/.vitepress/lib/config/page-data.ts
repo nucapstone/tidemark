@@ -1,6 +1,6 @@
 import type { PageData } from 'vitepress'
 
-import { pagesDir }                  from '../shared/paths.ts'
+import { pagesDir }                  from '../shared/site/paths.ts'
 import { setupBlock, withFrontPage } from './front-page.ts'
 import { withClosing }               from './openings.ts'
 

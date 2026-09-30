@@ -15,8 +15,8 @@ describe('keeping a run on one line', () => {
     ['an area of 1 km² around it', '1 km²'],
     ['heights above NAVD 88 here', 'NAVD 88'],
     ['the OSTM/Jason-2 mission', 'Jason-2'],
-    ['a 120-day cycle', '120-day'],
-    ['the NOAA CO-OPS record', 'CO-OPS']
+    ['a 120-day period', '120-day'],
+    ['the NOAA CO-OPS series', 'CO-OPS']
   ])('keeps the run in “%s” whole', (source, run) => {
     expect(kept(source)).toStrictEqual([run])
   })
@@ -37,7 +37,7 @@ describe('leaving a run as written', () => {
   )
 
   it('leaves a heading alone, since its words reach the page outline', () => {
-    expect(kept('# A 5 cm Target')).toStrictEqual([])
+    expect(kept('# A 5 cm Goal')).toStrictEqual([])
   })
 
   it('leaves a code span alone', () => {

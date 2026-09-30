@@ -8,9 +8,9 @@ fetched file and a provided file make together.
 from collections.abc import Callable
 from common.services import erddap_info, erddap_readings, erddap_refusal, erddap_series
 from datetime        import date
-from json            import loads as from_json
 from polars          import Expr, col
 from pydantic        import ValidationError
+from pydantic_core   import from_json
 from pytest          import fixture, mark, raises
 from requests        import HTTPError
 
@@ -18,7 +18,7 @@ from tidemark.gauges.frames   import KEY, SeriesSchema
 from tidemark.gauges.schemas  import ErddapRecord
 from tidemark.gauges.series   import ErddapRequest, Series, load_series
 from tidemark.pipeline.config import Span
-from tidemark.storage.cache   import Store
+from tidemark.storage.store   import Store
 
 
 @fixture
@@ -52,7 +52,7 @@ def test_a_fetch_of_a_second_span_leaves_the_first_in_place(
     answering(
         ErddapRecord,
         erddap_info(),
-        erddap_series([0.259], [0]),
+        erddap_series(),
         erddap_info(),
         erddap_series([0.204], [0])
     )
@@ -98,9 +98,9 @@ def test_a_fetch_whose_request_changed_fetches_again(answering: Callable, bath: 
     answering(
         ErddapRecord,
         erddap_info(),
-        erddap_series([0.259], [0]),
+        erddap_series(),
         erddap_info(flagged=True),
-        erddap_series([0.259], [0], qartod_qc_rollup=[3])
+        erddap_series(qartod_qc_rollup=[3])
     )
     bath.fetch()
 
@@ -148,7 +148,7 @@ def test_a_partial_file_an_interrupted_fetch_left_is_fetched_again(
     fetch left beside a matching `manifest.json` fetches the series again,
     since only the renamed file counts as a finished fetch.
     """
-    answering(ErddapRecord, erddap_info(), erddap_series([0.259], [0]))
+    answering(ErddapRecord, erddap_info(), erddap_series())
     Store().prepare(
         bath.directory,
         ErddapRequest(
@@ -302,7 +302,7 @@ def test_a_second_fetch_of_the_same_request_sends_no_query(
     session = answering(
         ErddapRecord,
         erddap_info(),
-        erddap_series([0.259], [0]),
+        erddap_series(),
         erddap_info()
     )
     bath.fetch()
@@ -341,7 +341,7 @@ def test_a_series_drops_a_reading_the_erddap_repeats_and_keeps_one_that_differs(
     """
     Asserts that a reading the ERDDAP answers with twice, every column
     alike, reads once, whereas two readings at one instant that differ both
-    stay, since choosing between them is a later stage's decision.
+    stay, since choosing between them is a later step's decision.
     """
     erddap_readings([0.259, 0.259, 0.204, 0.21], [0, 0, 6, 6]).write_parquet(
         bath.fetched,

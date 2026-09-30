@@ -375,7 +375,7 @@ def test_a_session_on_a_full_volume_is_told_what_to_clear(
         lambda path: SimpleNamespace(free=floor + free)
     )
 
-    verdict = Payload.session("startup").verdict()
+    verdict = Payload.session().verdict()
 
     assert verdict.advice == advice
     assert verdict.details == (

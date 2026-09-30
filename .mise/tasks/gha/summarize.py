@@ -1,17 +1,17 @@
 #!/usr/bin/env -S uv run --exact --locked --script
-# MISE description = "Render a workflow step summary and exit with its gate verdict"
+# MISE description = "Write a workflow step summary and exit with its gate verdict"
 # /// script
 # dependencies    = ["minijinja==2.24.0"]
 # requires-python = ">=3.14"
 # ///
 """
-Renders a Tidemark step summary and gates the workflow's exit code through
-`Gate`, as the `gha:summarize` task every workflow's gate job runs, from the
-Jinja template `.github/scripts/summaries/` holds under the running workflow
-file's own name, or `base.md.j2` where it holds none. The task exits nonzero
-when any job the gate waited on ended in anything other than success, since
-each workflow's own `paths` filter decides whether it runs at all rather
-than skipping a job once it has.
+Writes a Tidemark workflow step summary and gates the workflow's exit code
+through `Gate`, as the `gha:summarize` task every workflow's gate job runs,
+from the Jinja template `.github/scripts/summaries/` holds under the running
+workflow file's own name, or `base.md.j2` where it holds none. The task
+exits nonzero when any job the gate waited on ended in anything other than
+success, since each workflow's own `paths` filter decides whether it runs at
+all rather than skipping a job once it has.
 """
 
 from contextlib  import nullcontext
@@ -28,7 +28,8 @@ from typing      import Self
 class Gate:
     """
     The gate job a workflow ends on, holding the `needs` context of the jobs
-    it waited on beside what the runner's variables say about the run.
+    it waited on beside what the runner's variables say about the workflow
+    run.
     """
 
     commit     : str
@@ -49,10 +50,10 @@ class Gate:
     @property
     def summary(self) -> str:
         """
-        Renders the workflow's template against the `needs` context, so the
+        Fills in the workflow's template from the `needs` context, so the
         template can name any output declared by a job the gate waited on.
         It also passes the template every output named for a coverage report
-        the run attached, as `reports`, for the summary to link.
+        the workflow run attached, as `reports`, for the summary to link.
         """
         manifest  = from_toml(Path("pyproject.toml").read_text(encoding="utf-8"))
         precision = manifest["tool"]["coverage"]["report"]["precision"]

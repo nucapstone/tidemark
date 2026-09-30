@@ -3,16 +3,16 @@
 # MISE description = "Render each page's tables and footnotes from the declarations"
 """
 Rewrites each part of a page that a declaration in the repository already
-describes, as the `docs:render` task. `Targets` in `tidemark.docs.inventory`
+describes, as the `docs:render` task. `Outputs` in `tidemark.docs.inventory`
 lists every file the task renders, and the task writes each one that has
 drifted. Run with `--check`, it writes nothing, prints the lines that have
 drifted, and exits nonzero where any file has. The `🦈 Audit` row checks the
-same files by reading `Targets` in its own process.
+same files by reading `Outputs` in its own process.
 """
 
 from cyclopts import App, Parameter
 
-from tidemark.docs.inventory import Targets
+from tidemark.docs.inventory import Outputs
 
 app = App(
     default_parameter = Parameter(negative=()),
@@ -24,7 +24,7 @@ app = App(
 @app.default
 def main(*, check: bool = False) -> int:
     """
-    Rewrites each file in `Targets` that has drifted from the declaration it
+    Rewrites each file in `Outputs` that has drifted from the declaration it
     is rendered from, and returns the exit status.
 
     Args:
@@ -32,16 +32,16 @@ def main(*, check: bool = False) -> int:
                annotation naming it, exiting nonzero where one drifted.
     """
     if not check:
-        for target in Targets.shipped():
-            if target.write():
-                print(f"🖋️ Rendered {target.page}.")
+        for output in Outputs.shipped():
+            if output.write():
+                print(f"🖋️ Rendered {output.page}.")
         return 0
 
     drifted = [(
-        target, drift
-    ) for target in Targets.shipped() if (drift := target.drift)]
-    for target, drift in drifted:
-        print(*(finding.annotation for finding in target.findings), *drift, sep="\n")
+        output, drift
+    ) for output in Outputs.shipped() if (drift := output.drift)]
+    for output, drift in drifted:
+        print(*(finding.annotation for finding in output.findings), *drift, sep="\n")
     return 1 if drifted else 0
 
 

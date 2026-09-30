@@ -2,8 +2,8 @@ import DefaultTheme                 from 'vitepress/theme-without-fonts'
 import { describe, expect, it, vi } from 'vitest'
 import { type VNode, isVNode }      from 'vue'
 
-import { Contours } from '../../theme/components/contours.ts'
-import { NotFound } from '../../theme/components/not-found.ts'
+import { Contours } from '../../theme/components/front/contours.ts'
+import { NotFound } from '../../theme/components/orbit/not-found.ts'
 import { Layout }   from '../../theme/layout.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.

@@ -1,4 +1,4 @@
-import { SEATING, type Seating } from './schemas.ts'
+import { SEATING, type Seating } from './drawing/schemas.ts'
 import { clamp }                 from './svg.ts'
 
 export interface Rect {

@@ -17,12 +17,10 @@ class Datum(StrEnum):
 
     The tidal datums, from mean higher high water down to mean lower low
     water, take the definitions NOAA CO-OPS gives them, each averaging
-    a station's own record over the National Tidal Datum Epoch. The Data
-    API also answers a request naming `LWI` or `HWI` at some stations,
-    and its own error message lists both among the values it offers, but
-    the metadata API describes them as the Greenwich low and high water
-    intervals, each a number of hours rather than a height, so neither is
-    a member.
+    a station's own series over the National Tidal Datum Epoch. `LWI`
+    and `HWI` are left out, since the metadata API describes them as the
+    Greenwich low and high water intervals, each a number of hours rather
+    than a height.
     """
 
     MHHW = auto()
@@ -62,9 +60,7 @@ class Datum(StrEnum):
     The North American Vertical Datum of 1988, a fixed reference for
     elevations determined by geodetic leveling, which the Data API does not
     offer at every station. The CO-OPS metadata API and the NERACOOS ERDDAP
-    both spell it `NAVD88`, which is not among the documented values, and
-    `Reference.NAVD88` in `tidemark.pipeline.config` names the same surface as
-    the one the comparison converts both readings to.
+    both spell it `NAVD88`, which is not among the documented values.
     """
 
     STND = auto()

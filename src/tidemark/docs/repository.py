@@ -4,23 +4,25 @@ rendering the Markdown the task writes into a region of a page:
 
 - `Doctor`, the checks `mise doctor project` runs
 - `Labels`, the label registry
-- `Commands`, the `tidemark` command
 - `Tasks`, the `mise` tasks
+
+`Tasks` reads the command line each task runs through `hooks.shell`, which
+sits under `.claude/` rather than in the package, so this module imports
+only inside a checkout.
 """
 
-from cyclopts      import App
-from cyclopts.docs import generate_markdown_docs
-from dataclasses   import dataclass
-from functools     import cached_property, partial
-from pathlib       import Path
-from pydantic      import BaseModel
-from re            import MULTILINE, sub
-from tomllib       import loads as from_toml
-from typing        import ClassVar, Self
+from cyclopts  import App
+from functools import cached_property, partial
+from pathlib   import Path
+from pydantic  import BaseModel
+from tomllib   import loads
+from typing    import ClassVar, Self
 
-from tidemark.docs.targets import Region, Table
-from tidemark.repo.schemas import Registry, Task
-from tidemark.repo.tree    import Tree
+from hooks.shell            import Script
+from tidemark.docs.commands import Invocation
+from tidemark.docs.outputs  import Region, Table
+from tidemark.repo.schemas  import Registry, Task
+from tidemark.repo.tree     import Tree
 
 
 class Doctor(BaseModel, extra="forbid", frozen=True):
@@ -57,45 +59,8 @@ class Doctor(BaseModel, extra="forbid", frozen=True):
         Reads the checks the mise configuration at `path` declares.
         """
         return cls(
-            declared = from_toml(path.read_text(encoding="utf-8"))["doctor"]["checks"]
+            declared = loads(path.read_text(encoding="utf-8"))["doctor"]["checks"]
         )
-
-
-@dataclass(frozen=True)
-class Commands:
-    """
-    The `tidemark` command, read for the reference cyclopts renders from the
-    docstring each subcommand carries.
-    """
-
-    app: App
-
-    @property
-    def reference(self) -> str:
-        """
-        Renders the reference for the app and each subcommand beneath it,
-        one heading level below the heading the region sits under, without
-        the table of contents that heading stands in for, and with each
-        heading's invocation in backticks the way the task reference writes
-        a task's own name.
-
-        cyclopts decides whether to render an app's own usage block from
-        how deep `app_stack` is, so a render asked for while a subcommand
-        runs describes that app as a subcommand and drops the block, whereas
-        reading from the root frame alone renders one text either way.
-        """
-        running = self.app.app_stack.stack
-        self.app.app_stack.stack = running[:1]
-        try:
-            rendered = generate_markdown_docs(
-                self.app,
-                generate_toc  = False,
-                heading_level = 3
-            ).strip()
-        finally:
-            self.app.app_stack.stack = running
-
-        return sub(r"^(#+) (.+)$", r"\1 `\2`", rendered, flags=MULTILINE)
 
 
 class Labels(Registry):
@@ -151,6 +116,22 @@ class Tasks(BaseModel, extra="forbid", frozen=True):
             Each group's own prefix, in alphabetical order.
         """
         return Region.named(self.page, self.prefix)
+
+    def invocations(self, app: App) -> list[Invocation]:
+        """
+        Reads the command line each task runs `app` with, from the file of
+        every task a shell runs, so a Python task whose docstring names the
+        command is not read, and parsing that file as bash, so a line that
+        only names the command inside a message is not taken for running it.
+        """
+        tree = self.tree or Tree()
+        return [
+            Invocation.read(app, task=task.name, words=command[1:])
+            for task in self.declared
+            if task.file and tree.shell(task.file)
+            for command in Script.parsed(tree.read(task.file)).commands
+            if command[0] == app.name[0]
+        ]
 
     def regions(self) -> list[Region]:
         """

@@ -1,6 +1,6 @@
 import type { HeadConfig } from 'vitepress'
 
-import { preloaded } from '../shared/faces.ts'
+import { preloaded } from '../shared/identity/faces.ts'
 import { PALETTE }   from '../shared/palette.ts'
 
 const PRELOADED = preloaded()

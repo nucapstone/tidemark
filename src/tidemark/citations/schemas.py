@@ -14,7 +14,7 @@ from pathlib  import Path
 from pydantic import BaseModel, Field
 from typing   import ClassVar, Self
 
-from tidemark.storage.cache import Store
+from tidemark.storage.store import Store
 
 
 class Study(BaseModel, extra="ignore", frozen=True):
@@ -98,6 +98,27 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
     file: ClassVar[Path] = Path("docs", "references.bib")
 
     studies: dict[str, Study]
+
+    @property
+    def listed(self) -> list[dict[str, str]]:
+        """
+        Lists every study the way the site reads it, naming its key, its
+        authors the way a citation names them, its year, its title, and the
+        journal it appeared in.
+
+        Returns:
+            One entry per study, in the order of their keys.
+        """
+        return [
+            {
+                "authors" : study.authors,
+                "journal" : study.journal,
+                "key"     : key,
+                "title"   : study.title,
+                "year"    : study.year
+            }
+            for key, study in sorted(self.studies.items())
+        ]
 
     def cite(self, *keys: str) -> str:
         """

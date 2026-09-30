@@ -8,14 +8,14 @@ a checkout.
 """
 
 from collections.abc import Iterator
-from json            import loads as from_json
 from more_itertools  import filter_map, unique
 from pathlib         import Path
 from pydantic        import Field
+from pydantic_core   import from_json
 from subprocess      import run
 
 from hooks.shell             import argv, captures, stripped
-from tidemark.docs.inventory import Targets
+from tidemark.docs.inventory import Outputs
 from tidemark.repo.checks    import Check
 from tidemark.repo.schemas   import Finding
 
@@ -28,7 +28,7 @@ class RenderCheck(Check):
     `.github/CONTRIBUTING.md` carries.
     """
 
-    targets: Targets = Field(default_factory=lambda data: Targets.shipped(data["tree"]))
+    outputs: Outputs = Field(default_factory=lambda data: Outputs.shipped(data["tree"]))
     """
     The files the check reads, every file the task writes by default, with
     the task listing read through the check's own `tree`.
@@ -36,25 +36,25 @@ class RenderCheck(Check):
 
     def scan(self) -> Iterator[Finding]:
         """
-        Names each target that has drifted from its declaration, and the
-        error a target raises where it cannot be read, such as a page
+        Names each output that has drifted from its declaration, and the
+        error an output raises where it cannot be read, such as a page
         carrying no single ordered pair of markers, so a broken page is
         never read as drift.
         """
-        for target in self.targets:
+        for output in self.outputs:
             try:
-                if target.drift:
-                    yield from target.findings
+                if output.drift:
+                    yield from output.findings
             except (OSError, ValueError) as error:
-                yield Finding(file=target.page, message=str(error))
+                yield Finding(file=output.page, message=str(error))
 
 
 class SyncCheck(Check):
     """
     Every `uv run` a task invokes, whether the task is a file under
-    `.mise/tasks/` or declared inline in `.mise/config.toml`, opens
-    its arguments on `--exact --locked`, which a script declaring
-    its own dependencies follows with `--script`, so no run keeps a
+    `.mise/tasks/` or declared inline in `.mise/config.toml`, opens its
+    arguments on `--exact --locked`, which a script declaring its own
+    dependencies follows with `--script`, so no `uv run` call keeps a
     package its lockfile no longer declares. Every `bun install` carries
     `--frozen-lockfile` or `--lockfile-only`, and no task runs `bunx`, so
     the site's tools come from `docs/bun.lock` alone.
@@ -102,17 +102,15 @@ class SyncCheck(Check):
     def scripted(self, path: Path) -> Iterator[tuple[int, str]]:
         """
         Reads the number and the text of every line in `path` that a shell
-        runs, meaning its shebang and, where that shebang hands the file to
-        bash, each line of its body. A Python task's body is read by Python
-        rather than by a shell, so a command its docstring mentions is not a
-        command it runs.
+        runs, meaning its shebang and, where `Tree.shell` reads that shebang
+        as handing the file to bash, each line of its body.
         """
         lines = self.tree.read(path).splitlines()
         if not lines:
             return
 
         yield 1, lines[0]
-        if "bash" in lines[0]:
+        if self.tree.shell(path):
             yield from enumerate(lines[1:], start=2)
 
     @staticmethod
@@ -123,12 +121,12 @@ class SyncCheck(Check):
         The line is read as bash, so an invocation behind a `&&`, a `||`, an
         `exec`, a `mise x --`, or a substitution is one these rules match.
 
-        A `uv run` opens its arguments on `--exact --locked`, which covers
-        a run missing a flag and a run placing one after the command, where
+        A `uv run` opens its arguments on `--exact --locked`, which covers a
+        call missing a flag and a call placing one after the command, where
         uv passes the flag on to that command. A script declaring its own
         dependencies follows the pair with `--script` and reads the lockfile
-        `lock:sync` writes beside it, so `--locked` fails the run where that
-        lockfile is missing or lags the script's inline metadata.
+        `lock:sync` writes beside it, so `--locked` fails the call where
+        that lockfile is missing or lags the script's inline metadata.
 
         A `bun install` carries `--frozen-lockfile` or `--lockfile-only`,
         where a bare one would resolve the manifest afresh while installing,

@@ -5,12 +5,12 @@ many checks read it. Every path it reads is relative to the working
 directory, so the audit runs from the root of a clone.
 """
 
-from functools import cached_property
-from json      import loads as from_json
-from pathlib   import Path
-from pydantic  import BaseModel, PrivateAttr
-from tomllib   import loads as from_toml
-from yaml      import safe_load
+from functools     import cached_property
+from pathlib       import Path
+from pydantic      import BaseModel, PrivateAttr
+from pydantic_core import from_json
+from tomllib       import loads
+from yaml          import safe_load
 
 from tidemark.repo.schemas import Job, Task
 
@@ -48,10 +48,18 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         )
 
     @cached_property
-    def steps(self) -> list[tuple[Path, dict]]:
+    def tasks(self) -> dict[str, Task]:
         """
-        Gathers every step of every workflow job and every composite action,
-        each beside the path of the file declaring it.
+        Indexes every task the checkout declares by its own name, hidden
+        ones included and global ones left out.
+        """
+        return {task.name: task for task in Task.listed()}
+
+    @cached_property
+    def workflow_steps(self) -> list[tuple[Path, dict]]:
+        """
+        Gathers every workflow step of every workflow job and every
+        composite action, each beside the path of the file declaring it.
         """
         return [
             (path, step)
@@ -63,14 +71,6 @@ class Tree(BaseModel, extra="forbid", frozen=True):
             for path in self.manifests
             for step in self.parsed(path)["runs"]["steps"]
         ]
-
-    @cached_property
-    def tasks(self) -> dict[str, Task]:
-        """
-        Indexes every task the checkout declares by its own name, hidden
-        ones included and global ones left out.
-        """
-        return {task.name: task for task in Task.listed()}
 
     @cached_property
     def workflows(self) -> dict[Path, dict]:
@@ -97,8 +97,8 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         if path not in self._documents:
             self._documents[path] = {
                 ".json" : from_json,
-                ".lock" : from_toml,
-                ".toml" : from_toml
+                ".lock" : loads,
+                ".toml" : loads
             }.get(path.suffix, safe_load)(self.read(path))
         return self._documents[path]
 
@@ -111,6 +111,14 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         if path not in self._texts:
             self._texts[path] = path.read_text(encoding="utf-8")
         return self._texts[path]
+
+    def shell(self, path: str | Path) -> bool:
+        """
+        Reads whether a shell runs the file at `path`, which its shebang
+        decides, since Python reads a Python task's body rather than a
+        shell, so a command its docstring mentions is not a command it runs.
+        """
+        return "bash" in self.read(path).partition("\n")[0]
 
     def triggers(self, path: Path) -> dict:
         """

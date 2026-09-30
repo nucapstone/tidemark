@@ -5,27 +5,27 @@ identity tables sit on, and the documents written from the package's own
 records.
 """
 
-from json       import loads as from_json
-from pathlib    import Path
-from pytest     import Config
-from subprocess import check_output
+from pathlib       import Path
+from pydantic_core import from_json
+from pytest        import Config
+from subprocess    import check_output
 
 from tidemark.citations.schemas import Bibliography
-from tidemark.docs.inventory    import Targets
+from tidemark.docs.inventory    import Outputs
+from tidemark.docs.outputs      import Document, Footnotes, Layout, Output
 from tidemark.docs.records      import Identity
-from tidemark.docs.targets      import Document, Footnotes, Layout, Target
 from tidemark.identity.schemas  import Palette
 from tidemark.pipeline.graph    import Graph
 from tidemark.pipeline.schemas  import DeclaredStep
-from tidemark.storage.cache     import Store
+from tidemark.storage.store     import Store
 
 
-def named(name: str) -> Target:
+def named(name: str) -> Output:
     """
-    Finds the target the task writes under `name`, so a test reaches a page
+    Finds the output the task writes under `name`, so a test reaches a page
     through that listing rather than by naming the path a second time.
     """
-    return next(target for target in Targets.shipped() if target.name == name)
+    return next(output for output in Outputs.shipped() if output.name == name)
 
 
 def test_every_tracked_json_file_is_rendered_or_laid_out_once():
@@ -33,15 +33,15 @@ def test_every_tracked_json_file_is_rendered_or_laid_out_once():
     Asserts each JSON file git tracks that no declaration writes is laid out
     as written by hand, and that no file is both.
     """
-    targets  = list(Targets.shipped())
+    outputs  = list(Outputs.shipped())
     rendered = {
-        target.page
-        for target in targets
-        if isinstance(target, Document) and target.page.suffix == ".json"
+        output.page
+        for output in outputs
+        if isinstance(output, Document) and output.page.suffix == ".json"
     }
     tracked = check_output(["git", "ls-files", "*.json"], encoding="utf-8").splitlines()
 
-    assert [target.page for target in targets if isinstance(target, Layout)] == [
+    assert [output.page for output in outputs if isinstance(output, Layout)] == [
         page for page in map(Path, tracked) if page not in rendered
     ]
 
@@ -53,7 +53,7 @@ def test_every_tracked_markdown_file_takes_its_footnotes():
     edit to the task.
     """
     tracked = check_output(["git", "ls-files", "*.md"], encoding="utf-8").splitlines()
-    notes   = [target for target in Targets.shipped() if isinstance(target, Footnotes)]
+    notes   = [output for output in Outputs.shipped() if isinstance(output, Footnotes)]
 
     assert [note.page for note in notes] == list(map(Path, tracked))
 
@@ -90,10 +90,28 @@ def test_the_identity_regions_sit_on_the_identity_page():
     section, so each table stands beside the prose that explains it.
     """
     assert {
-        target.page
-        for target in Targets.shipped()
-        if target.name.startswith(Identity.prefix)
+        output.page
+        for output in Outputs.shipped()
+        if output.name.startswith(Identity.prefix)
     } == {Identity().page}
+
+
+def test_the_outputs_carry_the_files_the_site_reads():
+    """
+    Asserts that the task writes the records' fields, the faces, the graph,
+    the palette, the station positions, the studies, and the subcommands to
+    the paths the site imports them from, so a mistyped path fails the suite
+    rather than the site build.
+    """
+    pages = {output.name: output.page for output in Outputs.shipped()}
+
+    assert pages["faces"] == Path("docs/.vitepress/lib/rendered/faces.json")
+    assert pages["fields"] == Path("docs/.vitepress/lib/rendered/records.json")
+    assert pages["graph"] == Path("docs/.vitepress/lib/rendered/graph.json")
+    assert pages["palette"] == Path("docs/.vitepress/lib/rendered/palette.json")
+    assert pages["positions"] == Path("docs/.vitepress/lib/rendered/stations.json")
+    assert pages["studies"] == Path("docs/.vitepress/lib/rendered/studies.json")
+    assert pages["subcommands"] == Path("docs/.vitepress/lib/rendered/commands.json")
 
 
 def test_the_palette_file_carries_every_color_the_record_declares():
@@ -111,19 +129,3 @@ def test_the_palette_file_carries_every_color_the_record_declares():
         "share"  : 22,
         "toward" : "black"
     }
-
-
-def test_the_targets_carry_the_files_the_site_reads():
-    """
-    Asserts that the task writes the records' fields, the faces, the graph,
-    the palette, and the station positions to the paths the site imports
-    them from, so a mistyped path fails the suite rather than the site
-    build.
-    """
-    pages = {target.name: target.page for target in Targets.shipped()}
-
-    assert pages["faces"] == Path("docs/.vitepress/lib/shared/faces.json")
-    assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
-    assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
-    assert pages["palette"] == Path("docs/.vitepress/lib/shared/palette.json")
-    assert pages["positions"] == Path("docs/.vitepress/lib/shared/stations.json")

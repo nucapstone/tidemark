@@ -1,15 +1,16 @@
 import { displayable, formatHex, wcagContrast } from 'culori'
 import { describe, expect, it }                 from 'vitest'
 
-import { mixed }                   from '../../lib/shared/color.ts'
+import { mixed }                   from '../../lib/shared/identity/color.ts'
 import * as palette                from '../../lib/shared/palette.ts'
 import { setup }                   from '../common/front.ts'
 import { attributeOf, elementsIn } from '../common/markup.ts'
 import { leastOnSheer }            from '../common/sheer.ts'
 
+const RAMP_STEPS = Object.entries(palette.RAMP_STEPS)
+  .map(([token, { color, step }]) => ({ color, step, token }))
 const ROLES   = Object.keys(palette.ROLES) as palette.RoleName[]
 const GROUNDS = ROLES.filter(role => palette.ROLES[role].kind === 'ground')
-const STEPS   = Object.entries(palette.STEPS).map(([token, { color, step }]) => ({ color, step, token }))
 const TEXTS   = ROLES.filter(role => palette.ROLES[role].kind === 'text')
 // A link on the sheer surface takes the deeper link, so the surface holds every other word role.
 const SHEER_TEXTS = TEXTS.filter(role => role !== 'link')
@@ -26,7 +27,7 @@ const highlighted = (scheme: palette.Scheme): string[] => [...new Set(elementsIn
 
 describe('the ramps', () => {
   // A mix outside sRGB would be mapped back by the browser and clipped by the hex, so the two could part.
-  it.each(STEPS)(
+  it.each(RAMP_STEPS)(
     'holds $token to $step.share% of $step.toward mixed into $color '
       + 'at $step.chroma of its chroma, inside sRGB',
     ({ color, step }) => {

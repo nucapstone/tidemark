@@ -4,8 +4,8 @@
 Maintains the draft release for `pyproject.toml`'s `[project].version`
 on every push to `main`, as the `gha:cut` task, using the runner's own
 interpreter and the `gh` it carries. `Draft.maintain` creates the draft
-where no release carries the version, refreshes its notes where only a
-draft does, and fails the run where a published release does. The created
+where no release carries the version, refreshes its notes where only a draft
+does, and fails the workflow run where a published release does. The created
 draft and the refreshed one both record `main` as the place the tag will
 be written, so the tag is written on whatever commit `main` holds when the
 release is published.

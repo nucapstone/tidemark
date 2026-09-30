@@ -32,7 +32,7 @@ class Git:
     @property
     def cleans(self) -> bool:
         """
-        Reports whether `git clean` arguments remove files, meaning any run
+        Reports whether `git clean` arguments remove files, meaning any call
         that is not a dry run, reading its options as `git` does, so `-nd`
         and `--dry` read as a dry run while the `nx` in `-enx` reads as the
         pattern `-e` takes.

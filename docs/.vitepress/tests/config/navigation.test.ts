@@ -3,9 +3,9 @@ import { describe, expect } from 'vitest'
 
 import { buildNav, buildSidebar } from '../../lib/config/navigation.ts'
 import { ALL_SOURCES }            from '../../lib/config/sources.ts'
-import { FOCUSES }                from '../../lib/shared/paint.ts'
-import { pagesDir }               from '../../lib/shared/paths.ts'
-import { SECTIONS }               from '../../lib/shared/registries.ts'
+import { FOCUSES }                from '../../lib/shared/drawing/paint.ts'
+import { pagesDir }               from '../../lib/shared/site/paths.ts'
+import { SECTIONS }               from '../../lib/shared/site/registries.ts'
 import { test }                   from '../common/checkout.ts'
 
 const pages = pagesDir(import.meta.url)

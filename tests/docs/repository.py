@@ -1,7 +1,7 @@
 """
 Pins the records of what the repository declares for itself, covering the
-table of the checks `mise doctor project` runs, the label table, the command
-reference and the worked examples on its page, and the task reference.
+table of the checks `mise doctor project` runs, the label table, and the
+task reference beside the command line each task runs.
 """
 
 from common.hooks      import MISE
@@ -9,11 +9,12 @@ from common.tables     import tabulated
 from pathlib           import Path
 from pytest            import Config, MonkeyPatch, fixture
 from pytest_subprocess import FakeProcess
-from tomllib           import loads as from_toml
+from tomllib           import loads
 
 from tidemark.cli             import app
-from tidemark.docs.repository import Commands, Doctor, Labels, Tasks
-from tidemark.docs.targets    import Region
+from tidemark.docs.commands   import Invocation
+from tidemark.docs.outputs    import Region
+from tidemark.docs.repository import Doctor, Labels, Tasks
 from tidemark.repo.schemas    import Task
 from tidemark.repo.tree       import Tree
 
@@ -90,6 +91,23 @@ def test_a_listing_the_audit_already_read_is_tabled_without_listing_again(
     assert ([task.name for task in tasks.declared], len(fp.calls)) == (["a:shown"], 0)
 
 
+def test_each_task_hands_tidemark_the_line_its_file_runs(rooted: Path):
+    """
+    Asserts only the file of a task a shell runs is read, so a task running
+    a subcommand hands on the words after that subcommand's name, a bash
+    task that names a subcommand only inside a message it prints runs none,
+    and a Python task whose docstring names the command is never read.
+    """
+    invocations = Tasks().invocations(app)
+
+    assert Invocation(
+        path  = ("catalog",),
+        task  = "data:catalog",
+        words = ("$@",)
+    ) in invocations
+    assert {"data:browse", "repo:bump"}.isdisjoint(one.task for one in invocations)
+
+
 def test_the_checks_table_names_every_check_with_its_hint(rooted: Path):
     """
     Asserts the table carries one row per check `.mise/config.toml`
@@ -103,58 +121,13 @@ def test_the_checks_table_names_every_check_with_its_hint(rooted: Path):
     )
 
 
-def test_the_command_reference_names_every_subcommand_in_backticks():
-    """
-    Asserts the reference opens on the app's own heading and heads a section
-    on every subcommand the app registers, each heading's invocation in
-    backticks.
-    """
-    reference = Commands(app).reference
-    headings  = [line for line in reference.splitlines() if line.startswith("#")]
-
-    assert headings[0] == "### `tidemark`"
-    assert all(
-        any(heading.endswith(f"`tidemark {name}`") for heading in headings)
-        for name in app
-        if not name.startswith("-")
-    )
-
-
-def test_the_command_reference_reads_the_same_while_a_subcommand_runs():
-    """
-    Asserts the reference renders the same text while a subcommand sits
-    on cyclopts' stack as it does from the root, since cyclopts renders an
-    app's own usage block or leaves it out depending on how deep that stack
-    is.
-    """
-    reference = Commands(app).reference
-
-    with app.app_stack([app, app["cite"]]):
-        assert Commands(app).reference == reference
-
-
-def test_the_commands_page_works_an_example_for_every_subcommand(rooted: Path):
-    """
-    Asserts the hand-written half of the command page works an example for
-    every subcommand the app registers, so a subcommand added later reaches
-    the page's prose rather than only the block the task renders.
-    """
-    examples = Path("docs/pages/reference/commands.md").read_text(
-        encoding = "utf-8"
-    ).partition("## Worked Examples")[2]
-    registered = [name for name in app if not name.startswith("-")]
-
-    assert registered
-    assert [name for name in registered if f"`tidemark {name}`" not in examples] == []
-
-
 def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
     """
     Asserts the label table carries one row per label the registry at
     `.github/labels.toml` declares, in the order declared, so a label added
     there reaches `.github/CONTRIBUTING.md` without a second edit.
     """
-    declared = from_toml(
+    declared = loads(
         (rooted / ".github/labels.toml").read_text(encoding="utf-8")
     )["labels"]
     table = Labels.read().table
@@ -164,9 +137,9 @@ def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
         keys     = [label["name"] for label in declared],
         rendered = table
     )
-    assert [row.split(" | ")[1].removesuffix(" |") for row in table.splitlines()[2:]] == [
-        label["description"] for label in declared
-    ]
+    assert [row.split(" | ")[1].removesuffix(
+        " |"
+    ) for row in table.splitlines()[2:]] == [label["description"] for label in declared]
 
 
 def test_the_tasks_page_opens_a_section_on_every_group_it_tables(rooted: Path):

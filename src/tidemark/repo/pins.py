@@ -82,12 +82,12 @@ class ParityCheck(Check):
 
     The manifest's `requires-python` is compared with three values:
 
-    - The Python version Prose targets, which Prose reads from its own table
-      alone
+    - The `target-version` Prose formats for, which Prose reads from its own
+      table alone
     - The summarize script's own `requires-python`
     - The major and minor of the `python` mise pins, which catches the
       interpreter moving above the floor, since uv's `only-system`
-      preference already stops a run on one below it
+      preference already stops a uv command on one below it
 
     The site's coverage provider is compared with `vitest`, because the
     provider's peer range is that exact version and Bun installs a mismatch
@@ -113,18 +113,18 @@ class ParityCheck(Check):
     the theme writes those numbers in Python where the drawings write them
     in TypeScript. The runner image each job names is compared with the
     first job's across every workflow, and each third-party action's pin
-    with the pin its first step names.
+    with the pin its first workflow step names.
     """
 
     @property
     def actions(self) -> list[Parity]:
         """
-        Pairs the commit each later step pins a third-party action to with
-        the commit the first step using that action pins, across every
-        workflow and composite action.
+        Pairs the commit each later workflow step pins a third-party action
+        to with the commit the first workflow step using that action pins,
+        across every workflow and composite action.
         """
         homes = defaultdict(list)
-        for path, step in self.tree.steps:
+        for path, step in self.tree.workflow_steps:
             action, _, pin = step.get("uses", "").partition("@")
             if pin:
                 homes[action].append((path, pin))
@@ -350,7 +350,7 @@ class ParityCheck(Check):
         plate width with the width `schemas.ts` gives a drawing's plate.
         """
         theme = Theme()
-        paint = self.tree.read("docs/.vitepress/lib/shared/paint.ts")
+        paint = self.tree.read("docs/.vitepress/lib/shared/drawing/paint.ts")
 
         return [
             *(
@@ -373,7 +373,9 @@ class ParityCheck(Check):
                 right = self.extract(
                     message = "schemas.ts declares no PLATE width",
                     pattern = r"(?s)PLATE: Plate = \{.*?\n  width\s*: (\d+)",
-                    text    = self.tree.read("docs/.vitepress/lib/shared/schemas.ts")
+                    text    = self.tree.read(
+                        "docs/.vitepress/lib/shared/drawing/schemas.ts"
+                    )
                 )
             )
         ]

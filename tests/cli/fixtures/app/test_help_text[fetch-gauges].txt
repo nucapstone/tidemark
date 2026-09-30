@@ -9,8 +9,8 @@ name the station catalog lists no ERDDAP series under, beside a line naming the
 gauges it does, and exits 1 without fetching anything.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
-│ STATIONS  The catalog keys of the gauges to fetch, or none for every gauge   │
-│           whose series the NERACOOS ERDDAP publishes.                        │
+│ GAUGES  The catalog keys of the gauges to fetch, or none for every gauge     │
+│         whose series the NERACOOS ERDDAP publishes.                          │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Span ───────────────────────────────────────────────────────────────────────╮
 │ The first and the last day to fetch, both whole and in UTC.                  │

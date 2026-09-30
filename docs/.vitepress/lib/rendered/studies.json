@@ -1,0 +1,130 @@
+[
+    {
+        "authors" : "Baranes et al.",
+        "journal" : "Frontiers in Climate",
+        "key"     : "baranes2026",
+        "title"   :
+            "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement",
+        "year"    : "2026"
+    },
+    {
+        "authors" : "Bazzi et al.",
+        "journal" : "Frontiers in Remote Sensing",
+        "key"     : "bazzi2025",
+        "title"   :
+            "Assessing SWOT Interferometric SAR Altimetry for Inland Water Monitoring: Insights From Lake Léman",
+        "year"    : "2025"
+    },
+    {
+        "authors" : "Dibarboure et al.",
+        "journal" : "Remote Sensing",
+        "key"     : "dibarboure2022",
+        "title"   :
+            "Data-Driven Calibration Algorithm and Pre-Launch Performance Simulations for the SWOT Mission",
+        "year"    : "2022"
+    },
+    {
+        "authors" : "Fan et al.",
+        "journal" : "Acta Geodynamica et Geomaterialia",
+        "key"     : "fan2026",
+        "title"   :
+            "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast",
+        "year"    : "2026"
+    },
+    {
+        "authors" : "Gómez-Enri et al.",
+        "journal" : "IEEE Transactions on Geoscience and Remote Sensing",
+        "key"     : "gomezenri2026",
+        "title"   :
+            "Validation of the Surface Water and Ocean Topography (SWOT) KaRIn Sea Level Data",
+        "year"    : "2026"
+    },
+    {
+        "authors" : "Hay et al.",
+        "journal" : "Earth and Space Science",
+        "key"     : "hay2025",
+        "title"   :
+            "In Situ Geometric Validation of SWOT Satellite Observations in Bass Strait, Australia",
+        "year"    : "2025"
+    },
+    {
+        "authors" : "Lichtman et al.",
+        "journal" : "Earth and Space Science",
+        "key"     : "lichtman2025",
+        "title"   :
+            "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment",
+        "year"    : "2025"
+    },
+    {
+        "authors" : "Oelsmann et al.",
+        "journal" : "Ocean Science",
+        "key"     : "oelsmann2021",
+        "title"   :
+            "The Zone of Influence: Matching Sea Level Variability From Coastal Altimetry and Tide Gauges for Vertical Land Motion Estimation",
+        "year"    : "2021"
+    },
+    {
+        "authors" : "Padmanabhan et al.",
+        "journal" : "The Astrophysical Journal",
+        "key"     : "padmanabhan2008",
+        "title"   :
+            "An Improved Photometric Calibration of the Sloan Digital Sky Survey Imaging Data",
+        "year"    : "2008"
+    },
+    {
+        "authors" : "Piecuch et al.",
+        "journal" : "Journal of Geophysical Research: Oceans",
+        "key"     : "piecuch2017",
+        "title"   :
+            "Comparison of Full and Empirical Bayes Approaches for Inferring Sea-Level Changes From Tide-Gauge Data",
+        "year"    : "2017"
+    },
+    {
+        "authors" : "Ray et al.",
+        "journal" : "Journal of Geodesy",
+        "key"     : "ray2023",
+        "title"   :
+            "Offsets in Tide-Gauge Reference Levels Detected by Satellite Altimetry: Ten Case Studies",
+        "year"    : "2023"
+    },
+    {
+        "authors" : "Rong et al.",
+        "journal" : "Geophysical Research Letters",
+        "key"     : "rong2026",
+        "title"   :
+            "Evaluating SWOT in the Coastal Zone: Comparisons With Tide Gauge and Airborne LiDAR in the Bristol Channel and Severn Estuary, UK",
+        "year"    : "2026"
+    },
+    {
+        "authors" : "Ubelmann et al.",
+        "journal" : "Remote Sensing",
+        "key"     : "ubelmann2024",
+        "title"   :
+            "Data-Driven Calibration of SWOT's Systematic Errors: First In-Flight Assessment",
+        "year"    : "2024"
+    },
+    {
+        "authors" : "Vega-Gimenez et al.",
+        "journal" : "Geophysical Research Letters",
+        "key"     : "vegagimenez2025",
+        "title"   :
+            "Expanding the Coastal Observation Frontier: SWOT Reveals the Spatial Footprint of Storm Surges",
+        "year"    : "2025"
+    },
+    {
+        "authors" : "Watson et al.",
+        "journal" : "Marine Geodesy",
+        "key"     : "watson2011",
+        "title"   :
+            "Absolute Calibration in Bass Strait, Australia: TOPEX, Jason-1 and OSTM/Jason-2",
+        "year"    : "2011"
+    },
+    {
+        "authors" : "Zhu et al.",
+        "journal" : "Water",
+        "key"     : "zhu2025",
+        "title"   :
+            "Validation of Sea Level Anomalies From the SWOT Altimetry Mission Around the Coastal Regions of East Asia and the US West Coast",
+        "year"    : "2025"
+    }
+]
