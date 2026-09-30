@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { mount }                 from '@vue/test-utils'
-import { describe, expect }      from 'vitest'
-import { effectScope, nextTick } from 'vue'
+import { mount }            from '@vue/test-utils'
+import { describe, expect } from 'vitest'
+import { nextTick }         from 'vue'
 
 import { PLAN }            from '../../../../../lib/shared/gauges/lanes/plan.ts'
 import { LanesPlate }      from '../../../../../theme/components/gauges/lanes/plate.ts'
-import { Reading }         from '../../../../../theme/components/gauges/lanes/reading.ts'
+import { newReading }      from '../../../../common/lanes.ts'
 import { measuring, test } from '../../../../common/mounting.ts'
 
 /**
@@ -14,7 +14,7 @@ import { measuring, test } from '../../../../common/mounting.ts'
  */
 function drawn() {
   measuring()
-  const reading = effectScope().run(() => new Reading())!
+  const reading = newReading()
   const plate   = mount(LanesPlate, { attachTo: document.body, props: { reading } })
   return {
     answer  : (seat: string, word: 'no' | 'yes') => plate.find(`[data-seat="${seat}"] [data-answer="${word}"]`),

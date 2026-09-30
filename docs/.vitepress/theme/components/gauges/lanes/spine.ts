@@ -4,6 +4,7 @@ import { ICONED, LANED, LIGHTS } from '../../../../lib/shared/gauges/lanes/icons
 import type { Stop }             from '../../../../lib/shared/gauges/lanes/route.ts'
 import { askable }               from '../../../../lib/shared/gauges/lanes/situation.ts'
 import * as steps                from '../../../../lib/shared/gauges/lanes/steps.ts'
+import { inline }                from '../../../inline.ts'
 import type { Reading }          from './reading.ts'
 
 /**
@@ -55,8 +56,7 @@ function stopped(stop: Stop, index: number, reading: Reading): VNode {
     ]),
     h('div', { class: 'tm-lanes-card' }, [
       glyph(ICONED[step.icon], step.icon === 'server'),
-      h('span', { class: 'tm-lanes-said' }, steps.pieces(step.lines.join(' ')).map(piece =>
-        piece.code ? h('code', {}, piece.text) : piece.text)),
+      h('span', { class: 'tm-lanes-said' }, inline(step.lines.join(' '))),
       step.kind === 'ask' ? answers(stop, reading) : null
     ])
   ])

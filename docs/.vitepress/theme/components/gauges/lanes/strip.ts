@@ -2,20 +2,8 @@ import { type PropType, type VNode, computed, defineComponent, h, mergeProps, re
 
 import { type Stop, toneOf } from '../../../../lib/shared/gauges/lanes/route.ts'
 import { STEPS, spoken }     from '../../../../lib/shared/gauges/lanes/steps.ts'
-import { Grip }              from '../../../controls/grip.ts'
+import { Grip, leftAt }      from '../../../controls/grip.ts'
 import type { Reading }      from './reading.ts'
-
-/**
- * How far in from each end of the track the first and the last step stand, in
- * pixels.
- */
-const INSET = 14
-
-/**
- * A share of the track as the left edge a mark stands at, inset so the first
- * and the last steps stand clear of the track's ends.
- */
-const leftAt = (share: number): string => `calc(${INSET}px + ${share.toFixed(4)} * (100% - ${INSET * 2}px))`
 
 /**
  * One mark on the strip for each step of the route, a diamond in the color of
@@ -58,7 +46,7 @@ export const RouteStrip = defineComponent({
 
       fromPointer: event => {
         const box = track.value!.getBoundingClientRect()
-        return (event.clientX - box.left - INSET) / Math.max(box.width - INSET * 2, 1) * last()
+        return (event.clientX - box.left) / (box.width || 1) * last()
       },
 
       valueText: at => {

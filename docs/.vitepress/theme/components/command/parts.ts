@@ -5,6 +5,7 @@ import * as commands  from '../../../lib/shared/command/commands.ts'
 import { swatch }     from '../../../lib/shared/palette.ts'
 import * as sentences from '../../../lib/shared/command/sentences.ts'
 import { vFit }       from '../../controls/fitting.ts'
+import { inline }     from '../../inline.ts'
 import { ERRANDS, NAMED, type Panel } from './panel.ts'
 
 type Labels = Readonly<Record<string, string>>
@@ -56,13 +57,6 @@ function blank(panel: Panel, option: commands.Option, labels: Labels = {}): VNod
     'value'      : typed ? String(value) : blanks.labelOf(option, value)
   })
 }
-
-/**
- * A line of text whose backticks mark code, as a docstring writes it, set as
- * text beside a code element for each marked span.
- */
-const inline = (text: string): (VNode | string)[] =>
-  text.split('`').map((part, index) => index % 2 === 1 ? h('code', {}, part) : part)
 
 /**
  * Joins words the way a sentence lists them, with `and` or `or` before the last.

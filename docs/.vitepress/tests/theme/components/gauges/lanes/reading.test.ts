@@ -1,13 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, expect } from 'vitest'
-import { effectScope }      from 'vue'
 
 import { Course }       from '../../../../../lib/shared/gauges/lanes/course.ts'
 import { LANES }        from '../../../../../lib/shared/gauges/lanes/schemas.ts'
-import { Reading }      from '../../../../../theme/components/gauges/lanes/reading.ts'
+import type { Reading } from '../../../../../theme/components/gauges/lanes/reading.ts'
+import { newReading }   from '../../../../common/lanes.ts'
 import { frames, test } from '../../../../common/mounting.ts'
-
-const reading = (): Reading => effectScope().run(() => new Reading())!
 
 /**
  * The course the route listed alone lays, a step of the lanes' own length for
@@ -17,12 +15,12 @@ const listed = (held: Reading): Course => Course.even(held.route.value, LANES.ru
 
 describe('what the lanes show at a moment', () => {
   test('opens on the route an everyday rerun takes, lighting nothing', () => {
-    const held = reading()
+    const held = newReading()
     expect([held.situation.value.everyday, held.lit.value]).toStrictEqual([true, undefined])
   })
 
   test('lights what a held mark touches, and lets it go', () => {
-    const held = reading()
+    const held = newReading()
     held.hold({ seat: 'refresh' })
     const lit = held.lit.value!.seats
     held.hold()
@@ -30,7 +28,7 @@ describe('what the lanes show at a moment', () => {
   })
 
   test('keeps the mark it holds where the same mark is held again', () => {
-    const held  = reading()
+    const held  = newReading()
     const first = { seat: 'refresh', yes: true }
     held.hold(first)
     held.hold({ seat: 'refresh', yes: true })
@@ -38,7 +36,7 @@ describe('what the lanes show at a moment', () => {
   })
 
   test('takes an answer the other way at a question a reader may answer, and at no other', () => {
-    const held = reading()
+    const held = newReading()
     held.take('look')
     held.take('keep')
     const unmoved = held.route.value.seats.length
@@ -47,7 +45,7 @@ describe('what the lanes show at a moment', () => {
   })
 
   test('sets every answer back to the everyday one', () => {
-    const held = reading()
+    const held = newReading()
     held.take('saved')
     held.reset()
     expect(held.situation.value.everyday).toBe(true)
@@ -56,7 +54,7 @@ describe('what the lanes show at a moment', () => {
 
 describe('the course the lanes lay', () => {
   test('rests at the route’s end until the lanes are first seen, and plays from its head then', () => {
-    const held = reading()
+    const held = newReading()
     held.laid(listed(held))
     const resting = held.run.travelled.value
     held.see()
@@ -64,7 +62,7 @@ describe('the course the lanes lay', () => {
   })
 
   test('plays a new route from the question the answer was taken at', () => {
-    const held = reading()
+    const held = newReading()
     held.see()
     held.laid(listed(held))
     held.take('differs')
@@ -73,7 +71,7 @@ describe('the course the lanes lay', () => {
   })
 
   test('keeps the dot’s step where the same route is measured again', () => {
-    const held = reading()
+    const held = newReading()
     held.see()
     held.laid(listed(held))
     frames(4)

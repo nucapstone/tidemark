@@ -1,5 +1,6 @@
 import { type PropType, type VNode, defineComponent, h, ref, watch } from 'vue'
 
+import { coded }                 from '../../../../lib/shared/coded.ts'
 import { ICONED, LANED, LIGHTS } from '../../../../lib/shared/gauges/lanes/icons.ts'
 import { type Held, PLAN }       from '../../../../lib/shared/gauges/lanes/plan.ts'
 import type { Cap, Seat }        from '../../../../lib/shared/gauges/lanes/seat.ts'
@@ -208,7 +209,7 @@ function seated(seat: Seat, reading: Reading): VNode {
 function worded(seat: Seat): VNode {
   const [x, y] = seat.words
   return h('text', { class: 'tm-lanes-words', x, y }, steps.STEPS[seat.step].lines.map((line, index) =>
-    h('tspan', { dy: index > 0 ? PLAN.lanes.words.leading : 0, x }, steps.pieces(line).map(piece =>
+    h('tspan', { dy: index > 0 ? PLAN.lanes.words.leading : 0, x }, coded(line).map(piece =>
       h('tspan', { class: piece.code ? 'tm-lanes-code' : undefined }, piece.text)))))
 }
 

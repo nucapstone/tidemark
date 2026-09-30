@@ -1,18 +1,18 @@
 // @vitest-environment happy-dom
-import { mount }                 from '@vue/test-utils'
-import { describe, expect }      from 'vitest'
-import { effectScope, nextTick } from 'vue'
+import { mount }            from '@vue/test-utils'
+import { describe, expect } from 'vitest'
+import { nextTick }         from 'vue'
 
 import { Course }     from '../../../../../lib/shared/gauges/lanes/course.ts'
-import { Reading }    from '../../../../../theme/components/gauges/lanes/reading.ts'
 import { RouteSpine } from '../../../../../theme/components/gauges/lanes/spine.ts'
+import { newReading } from '../../../../common/lanes.ts'
 import { test }       from '../../../../common/mounting.ts'
 
 /**
  * The route listed alone, beside the reading it lists.
  */
 function listed() {
-  const reading = effectScope().run(() => new Reading())!
+  const reading = newReading()
   const spine   = mount(RouteSpine, { props: { reading } })
   return { reading, spine, stop: (index: number) => spine.findAll('.tm-lanes-stop')[index]! }
 }

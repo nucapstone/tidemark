@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { ICONED, LANED, LIGHTS }               from '../../../../lib/shared/gauges/lanes/icons.ts'
-import { NAMED, STEPS, WHERE, pieces, spoken } from '../../../../lib/shared/gauges/lanes/steps.ts'
+import { ICONED, LANED, LIGHTS }       from '../../../../lib/shared/gauges/lanes/icons.ts'
+import { NAMED, STEPS, WHERE, spoken } from '../../../../lib/shared/gauges/lanes/steps.ts'
 
 describe('the steps the fetch can take', () => {
   it('reads each step in one line or two', () => {
@@ -20,14 +20,6 @@ describe('the steps the fetch can take', () => {
 })
 
 describe('a step’s words', () => {
-  it('split into their prose and their code, the code without its backticks', () => {
-    expect(pieces('Run with `--refresh`?')).toStrictEqual([
-      { code: false, text: 'Run with ' },
-      { code: true, text: '--refresh' },
-      { code: false, text: '?' }
-    ])
-  })
-
   it('read as one sentence with the backticks left out', () => {
     expect([spoken('refresh'), spoken('look')]).toStrictEqual([
       'Run with --refresh?',

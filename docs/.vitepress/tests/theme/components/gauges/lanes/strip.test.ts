@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { mount }                 from '@vue/test-utils'
-import { describe, expect }      from 'vitest'
-import { effectScope, nextTick } from 'vue'
+import { mount }            from '@vue/test-utils'
+import { describe, expect } from 'vitest'
+import { nextTick }         from 'vue'
 
 import { Course }       from '../../../../../lib/shared/gauges/lanes/course.ts'
-import { Reading }      from '../../../../../theme/components/gauges/lanes/reading.ts'
 import { RouteStrip }   from '../../../../../theme/components/gauges/lanes/strip.ts'
+import { newReading }   from '../../../../common/lanes.ts'
 import { frames, test } from '../../../../common/mounting.ts'
 
 /**
@@ -13,7 +13,7 @@ import { frames, test } from '../../../../common/mounting.ts'
  * at the route's end, beside the reading it scrubs.
  */
 function stripped() {
-  const reading = effectScope().run(() => new Reading())!
+  const reading = newReading()
   reading.laid(Course.even(reading.route.value, 100))
   const strip   = mount(RouteStrip, { attachTo: document.body, props: { reading } })
   const track   = strip.find('.tm-lanes-track')
@@ -69,7 +69,7 @@ describe('playing and scrubbing the dot', () => {
     await track.trigger('pointerdown', { button: 0, clientX: 264, pointerId: 1 })
     frames(2)
     const pressed = reading.run.step.value
-    await track.trigger('pointermove', { clientX: 14, pointerId: 1 })
+    await track.trigger('pointermove', { clientX: 0, pointerId: 1 })
     await track.trigger('pointerup', { pointerId: 1 })
     expect([pressed, reading.run.step.value]).toStrictEqual([5, 0])
   })

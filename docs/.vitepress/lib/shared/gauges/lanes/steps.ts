@@ -71,14 +71,6 @@ function end(where: Where, icon: Icon, ...lines: string[]): Step {
 }
 
 /**
- * Splits a line of a step's words into its runs of prose and of code, the
- * code with its backticks left off.
- */
-export const pieces = (line: string): { code: boolean, text: string }[] => line.split('`')
-  .map((text, index) => ({ code: index % 2 === 1, text }))
-  .filter(piece => piece.text)
-
-/**
  * The words a step's box reads, as one sentence with the backticks around its
  * code left out, which a title and a screen reader read.
  */

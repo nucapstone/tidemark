@@ -1,6 +1,7 @@
-import { usePreferredReducedMotion, useRafFn } from '@vueuse/core'
-import { computed, ref, shallowRef }           from 'vue'
+import { usePreferredReducedMotion }  from '@vueuse/core'
+import { computed, ref, shallowRef } from 'vue'
 
+import { ticking }           from '../../../../lib/shared/front/frames.ts'
 import { Course }            from '../../../../lib/shared/gauges/lanes/course.ts'
 import { Ramp }              from '../../../../lib/shared/gauges/lanes/ramp.ts'
 import { LANES, type Lanes } from '../../../../lib/shared/gauges/lanes/schemas.ts'
@@ -8,8 +9,9 @@ import { LANES, type Lanes } from '../../../../lib/shared/gauges/lanes/schemas.t
 /**
  * The dot's run down the route, which plays from any place along the course
  * to its end at the lanes' pace, eases to a step a reader presses or keys to,
- * and follows a drag at once. A reader who prefers reduced motion takes each
- * move whole, the dot landing where it was sent.
+ * and follows a drag at once, each move on the site's own clock through
+ * `ticking`. A reader who prefers reduced motion takes each move whole, the
+ * dot landing where it was sent.
  *
  * Args:
  *   run: The pace the dot keeps and how long it takes to reach it.
@@ -27,11 +29,11 @@ export class Run {
    */
   readonly step      = computed(() => this.course.value.stepAt(this.travelled.value))
 
-  readonly #clock  = useRafFn(({ timestamp }) => { this.#tick(timestamp) }, { immediate: false })
+  readonly #clock  = ticking(seconds => { this.#advance(seconds) })
+  #elapsed         = 0
   readonly #motion = usePreferredReducedMotion()
   #move            : Ramp | undefined
   readonly #run    : Lanes['run']
-  #start           : number | undefined
 
   constructor(run: Lanes['run'] = LANES.run) {
     this.#run = run
@@ -102,6 +104,16 @@ export class Run {
     else this.play(this.landed ? 0 : this.travelled.value)
   }
 
+  /**
+   * Carries the move on by the `seconds` since the clock's last frame, and
+   * stops the clock once the dot lands.
+   */
+  #advance(seconds: number): void {
+    this.#elapsed        += seconds
+    this.travelled.value  = this.#move!.at(this.#elapsed)
+    if (this.#elapsed >= this.#move!.time) this.#halt()
+  }
+
   #go(from: number, to: number, playing: boolean): void {
     this.#halt()
     if (this.#motion.value === 'reduce') {
@@ -109,21 +121,14 @@ export class Run {
       return
     }
     this.travelled.value = from
+    this.#elapsed        = 0
     this.#move           = new Ramp(from, to, this.#run)
-    this.#start          = undefined
     this.playing.value   = playing
-    this.#clock.resume()
+    this.#clock.start()
   }
 
   #halt(): void {
-    this.#clock.pause()
+    this.#clock.stop()
     this.playing.value = false
-  }
-
-  #tick(timestamp: number): void {
-    this.#start ??= timestamp
-    const seconds        = (timestamp - this.#start) / 1000
-    this.travelled.value = this.#move!.at(seconds)
-    if (seconds >= this.#move!.time) this.#halt()
   }
 }

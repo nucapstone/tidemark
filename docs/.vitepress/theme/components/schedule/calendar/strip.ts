@@ -4,7 +4,7 @@ import * as calendar            from '../../../../lib/shared/schedule/calendar.t
 import * as dates               from '../../../../lib/shared/dates.ts'
 import { SCHEDULE }             from '../../../../lib/shared/schedule/schemas.ts'
 import * as schedule            from '../../../../lib/shared/schedule/schedule.ts'
-import { Grip }                 from '../../../controls/grip.ts'
+import { Grip, leftAt }         from '../../../controls/grip.ts'
 
 const DATE = new Intl.DateTimeFormat('en-US', {
   day      : 'numeric',
@@ -38,11 +38,6 @@ function spanned(day: number): string {
   const opens = schedule.BOUNDS[0] + day * dates.DAY
   return `${DATE.format(opens)} to ${DATE.format(opens + (SHOWN - 1) * dates.DAY)}`
 }
-
-/**
- * A share of the strip as the left edge a mark stands at.
- */
-const leftAt = (share: number): string => `${(share * 100).toFixed(3)}%`
 
 /**
  * A ring for looks the fetched passes lack, which takes the calendar to the

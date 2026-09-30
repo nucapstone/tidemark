@@ -1,25 +1,25 @@
 // @vitest-environment happy-dom
-import { mount }                    from '@vue/test-utils'
-import { describe, expect }         from 'vitest'
-import { effectScope, h, nextTick } from 'vue'
-import { renderToString }           from 'vue/server-renderer'
+import { mount }            from '@vue/test-utils'
+import { describe, expect } from 'vitest'
+import { h, nextTick }      from 'vue'
+import { renderToString }   from 'vue/server-renderer'
 
-import { Reading }                 from '../../../../../theme/components/gauges/lanes/reading.ts'
 import { LanesTrace }              from '../../../../../theme/components/gauges/lanes/trace.ts'
+import { newReading }              from '../../../../common/lanes.ts'
 import { frames, measuring, test } from '../../../../common/mounting.ts'
 
 /**
  * The route traced on a plate of its own, beside the reading it traces.
  */
 function traced() {
-  const reading = effectScope().run(() => new Reading())!
+  const reading = newReading()
   const plate   = mount({ render: () => h('svg', [h(LanesTrace, { reading })]) }, { attachTo: document.body })
   return { plate, reading }
 }
 
 describe('the route traced before any script runs', () => {
   test('draws every part whole', async () => {
-    const reading = effectScope().run(() => new Reading())!
+    const reading = newReading()
     const page    = await renderToString(h('svg', [h(LanesTrace, { reading })]))
     expect([page.includes('data-part'), page.includes('stroke-dash')]).toStrictEqual([true, false])
   })

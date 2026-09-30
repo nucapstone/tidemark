@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { mount }                   from '@vue/test-utils'
-import { describe, expect, vi }    from 'vitest'
+import { describe, expect }        from 'vitest'
 import { type VNode, h, nextTick } from 'vue'
 
-import { FetchLanes }                from '../../../../../theme/components/gauges/lanes/lanes.ts'
-import { measuring, resizing, test } from '../../../../common/mounting.ts'
+import { FetchLanes }                        from '../../../../../theme/components/gauges/lanes/lanes.ts'
+import { measuring, resizing, seeing, test } from '../../../../common/mounting.ts'
 
 /**
  * The section's own words, a line before its table, the table, and a line
@@ -17,18 +17,9 @@ const WORDS = (): VNode[] => [h('p', 'before'), h('table', 'every fetch'), h('p'
  * the widget it has come into view.
  */
 function shown(words: () => VNode[] = WORDS) {
-  const watching: ((entries: Partial<IntersectionObserverEntry>[]) => void)[] = []
-  vi.stubGlobal('IntersectionObserver', class {
-    constructor(callback: (typeof watching)[number]) { watching.push(callback) }
-    disconnect(): void {}
-    observe(): void {}
-  })
+  const seen   = seeing()
   measuring()
   const widget = mount(FetchLanes, { attachTo: document.body, slots: { default: words } })
-  const seen   = async (): Promise<void> => {
-    for (const told of watching) told([{ isIntersecting: true, time: 0 }])
-    await nextTick()
-  }
   return { seen, widget }
 }
 
@@ -84,7 +75,7 @@ describe('the dot on the fetch’s lanes', () => {
     const { seen, widget } = shown()
     await nextTick()
     const resting = widget.find('.tm-lanes-play').text()
-    await seen()
+    await seen(true)
     expect([resting, widget.find('.tm-lanes-play').text()]).toStrictEqual(['Replay', 'Pause'])
   })
 })

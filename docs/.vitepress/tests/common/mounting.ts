@@ -84,6 +84,26 @@ export function measuring(step = 10): void {
 }
 
 /**
+ * Holds every observer a component asks to be told whether an element is on
+ * the screen, and hands back what tells each of them the element has come onto
+ * it or gone off it and waits for the page to answer, since happy-dom tells no
+ * observer anything.
+ */
+export function seeing(): (shown: boolean) => Promise<void> {
+  const watching: IntersectionObserverCallback[] = []
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(told: IntersectionObserverCallback) { watching.push(told) }
+    disconnect(): void {}
+    observe(): void {}
+  })
+  return async shown => {
+    const entries = [{ isIntersecting: shown, time: 0 }] as unknown as IntersectionObserverEntry[]
+    for (const told of watching) told(entries, {} as IntersectionObserver)
+    await nextTick()
+  }
+}
+
+/**
  * Holds every element a component asks to be told the size of, and hands
  * back what lays each of them out `width` wide and waits for the page to
  * answer, since happy-dom lays out nothing and tells no observer anything.
