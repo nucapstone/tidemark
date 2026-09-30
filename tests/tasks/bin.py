@@ -1,43 +1,48 @@
 """
-Pins that mise puts `.mise/bin/tidemark` on the path of a command it runs,
-and that the script passes every argument it receives to `uv run --exact
---locked` in the checkout holding it, whatever directory it runs from.
+Pins that mise puts each command under `.mise/bin/` on the path of a command
+it runs, and that each passes every argument it receives to `uv run --exact
+--locked` on the program it is named for, in the checkout holding it,
+whatever directory it runs from.
 """
 
 from common.hooks import ROOT
 from os           import pathsep
 from pathlib      import Path
-from pytest       import MonkeyPatch
+from pytest       import MonkeyPatch, mark
 from subprocess   import run
 
 
-def test_mise_puts_the_script_on_the_path_of_a_command_it_runs():
+@mark.parametrize("name", ["prose", "pytest", "tidemark"])
+def test_mise_puts_each_script_on_the_path_of_a_command_it_runs(name: str):
     """
     Asserts that a command `mise x` runs from a directory below the root of
-    the checkout finds `tidemark` at `.mise/bin/tidemark`, in the directory
-    the `_.path` of `.mise/config.toml` names relative to the checkout
-    rather than to the working directory.
+    the checkout finds `name` at `.mise/bin/<name>`, in the directory the
+    `_.path` of `.mise/config.toml` names relative to the checkout rather
+    than to the working directory, ahead of any program of that name the
+    machine already holds.
     """
     found = run(
-        ["mise", "x", "--", "sh", "-c", "command -v tidemark"],
+        ["mise", "x", "--", "sh", "-c", f"command -v {name}"],
         capture_output = True,
         check          = True,
         cwd            = ROOT / "src",
         text           = True
     )
 
-    assert found.stdout.strip() == str(ROOT / ".mise/bin/tidemark")
+    assert found.stdout.strip() == str(ROOT / ".mise/bin" / name)
 
 
-def test_the_script_passes_every_argument_to_a_locked_run_in_its_checkout(
+@mark.parametrize("name", ["prose", "pytest", "tidemark"])
+def test_each_script_passes_every_argument_to_a_locked_run_of_its_program(
     monkeypatch : MonkeyPatch,
+    name        : str,
     tmp_path    : Path
 ):
     """
-    Asserts that the script, started from a directory outside the checkout,
-    runs `uv run --exact --locked` on the `tidemark` command in the checkout
-    holding it, followed by each argument as it was given, a word holding a
-    space included.
+    Asserts that the script named `name`, started from a directory outside
+    the checkout, runs `uv run --exact --locked` on the program of the same
+    name in the checkout holding it, followed by each argument as it was
+    given, a word holding a space included.
     """
     uv = tmp_path / "uv"
     uv.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n', encoding="utf-8")
@@ -45,7 +50,7 @@ def test_the_script_passes_every_argument_to_a_locked_run_in_its_checkout(
     monkeypatch.setenv("PATH", str(tmp_path), prepend=pathsep)
 
     started = run(
-        [ROOT / ".mise/bin/tidemark", "fetch", "two words"],
+        [ROOT / ".mise/bin" / name, "fetch", "two words"],
         capture_output = True,
         check          = True,
         cwd            = tmp_path,
@@ -54,4 +59,4 @@ def test_the_script_passes_every_argument_to_a_locked_run_in_its_checkout(
 
     assert started[:4] == ["run", "--exact", "--locked", "--project"]
     assert Path(started[4]).resolve() == ROOT
-    assert started[5:] == ["tidemark", "fetch", "two words"]
+    assert started[5:] == [name, "fetch", "two words"]

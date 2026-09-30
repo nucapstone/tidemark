@@ -355,7 +355,8 @@ Each worktree is the repository:
 │                                 tighten
 ├── .mise/
 │   ├── bin/                      tidemark, the script [env] puts on the path, which runs the
-│   │                             command through uv run --exact --locked in its checkout
+│   │                             program it is named for through uv run --exact --locked in
+│   │                             its checkout, beside prose and pytest, each a link to it
 │   ├── config.toml               Pins every tool, routes every cache under .cache/, sets
 │   │                             UV_LOCKED and HAMILTON_AUTOLOAD_EXTENSIONS and puts .mise/bin
 │   │                             on the path from [env],
@@ -487,7 +488,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | `mise lockfile` | `lock:check` | Verifies `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests, and always runs because it declares no `sources` |
 | `mise relock` | `lock:sync` | Re-resolves every lockfile against its manifest, `uv.lock` and each script's lockfile through `uv lock --no-locked`, which lifts the `UV_LOCKED` the `[env]` block sets, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `mise tally` | `repo:tally` | Prints the pooled total of both suites' last coverage runs as the whole number the README badge reads, and under `-- --publish-to <directory>` writes it into `coverage.json` there beside `coverage-history.json`, the recent totals read back from the deployed site with this workflow run's added |
-| `mise test` | `py:test` | `uv run --exact --locked pytest`, forwarding any further arguments |
+| `mise test` | `py:test` | `pytest` through `.mise/bin/pytest`, forwarding any further arguments |
 | `mise verify` | `repo:verify` | Every check a pull request runs, depending on `lock:check`, `py:lint`, `py:cover`, `repo:audit`, and the site's `site:build`, `site:cover`, `site:scour`, `site:linkcheck`, `site:lint`, `site:proof`, and `site:typecheck` |
 | | `data:browse` | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, with the settings and the revision of the code that computed each run, forwarding flags such as `--port` and stopping with a message when no run is recorded yet |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |

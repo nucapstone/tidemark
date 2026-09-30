@@ -23,7 +23,7 @@ from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
     [
         param(
             SyncCheck,
-            ".mise/tasks/py/test",
+            ".mise/tasks/data/browse",
             r"uv run --exact --locked",
             "uv run --locked",
             "runs uv without --exact --locked as its first arguments",
@@ -103,7 +103,7 @@ from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
         ),
         param(
             SyncCheck,
-            ".mise/tasks/py/test",
+            ".mise/tasks/data/browse",
             r"uv run --exact --locked",
             "  uv run",
             "runs uv without --exact --locked as its first arguments",

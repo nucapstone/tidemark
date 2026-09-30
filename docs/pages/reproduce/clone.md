@@ -8,13 +8,13 @@ Reproducing ***Tidemark*** starts from an empty directory and two things the rep
 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
+mise trust tidemark
 cd tidemark
-mise trust
 mise install
 tidemark
 ```
 
-1. `mise trust` marks the clone's own configuration as one `mise` may read
+1. `mise trust tidemark` marks the clone's own configuration as one `mise` may read before `cd` enters it, so the shell's path gains `.mise/bin` as the directory changes and a block pasted whole finds `tidemark` on its last line
 2. `mise install` takes each pinned tool from the address the lockfile records for the machine's platform, and stops where the lockfile has none rather than finding the tool some other way
 3. `tidemark` runs `.mise/bin/tidemark`, which builds `.venv` from `uv.lock` through `uv run --exact --locked` on the interpreter `mise` installed before the command prints its help, so no separate install step exists
 
@@ -47,6 +47,7 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 | `hohonu` | *The Hohonu dashboard answers, so a catalog rebuild can read each gauge's sensor type and position* | Check https://dashboard.hohonu.io/ for an outage before rerunning `mise run data:catalog` |
 | `lockfile` | *`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare* | Run `mise run lock:sync` to re-resolve every lockfile against its manifest |
 | `podaac` | *PO.DAAC's archive answers, so a fetch can download the SWOT passes near the gauges* | Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch |
+| `scripts` | *Each command under `.mise/bin/` is an executable script, so a name linked to `.mise/bin/tidemark` runs the program it is named for* | Clone again with the `git` inside Linux or WSL, since a clone Git for Windows makes writes each link under `.mise/bin/` as a plain file |
 | `urs` | *Earthdata Login answers, so a fetch can get the token it needs* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `venv` | *`.venv` was built on the interpreter `.mise/config.toml` pins* | Run `mise x -- uv sync`, which builds `.venv` on the interpreter `mise` pins |
 | `workspace` | *The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, and skills from* | Run `mise run workspace:link` from an up-to-date worktree, which links what a session reads from its `.claude/` into that directory |

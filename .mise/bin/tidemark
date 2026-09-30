@@ -1,2 +1,2 @@
 #!/bin/sh
-exec uv run --exact --locked --project "$(dirname "$0")/../.." tidemark "$@"
+exec uv run --exact --locked --project "$(dirname "$0")/../.." "$(basename "$0")" "$@"
