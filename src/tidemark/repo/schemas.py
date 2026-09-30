@@ -151,6 +151,15 @@ class Task(BaseModel, extra="ignore", frozen=True):
     source      : Path
 
     @property
+    def declared(self) -> Path:
+        """
+        Names the file declaring the task, relative to the working directory
+        the audit runs from, the task's own file for a file task and
+        `.mise/config.toml` for one declared inline.
+        """
+        return self.source.relative_to(Path.cwd())
+
+    @property
     def invocation(self) -> str:
         """
         Builds the shortest command a reader types to run the task, which

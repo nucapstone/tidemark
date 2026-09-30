@@ -72,7 +72,7 @@ Before a single word of the body is drafted, clone the branch into a fresh tempo
 scratch=$(mktemp -d /tmp/tidemark-$ARGUMENTS-repro.XXXXXX)
 git clone --branch <branch> ~/Documents/Projects/tidemark/.bare "$scratch/repo"
 cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
-mise trust && mise install && mise x -- uv run tidemark && mise verify
+mise trust && mise install && mise x -- tidemark && mise verify
 ```
 
 The clone reads the branch from the bare clone, so a branch not yet pushed still reproduces, and the block runs again against the pushed branch after Step 7's push, with `https://github.com/nucapstone/tidemark.git` in place of the bare-clone path. Where the branch adds a fetch task or a figure builder, run the task the README names for it and diff the regenerated figures under `docs/pages/figures/` against the committed ones. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`.

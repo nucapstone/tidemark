@@ -416,9 +416,11 @@ def test_the_routing_script_sets_the_environment_the_mise_config_declares(
 ):
     """
     Pins that the interpreter starts under every variable the mise config's
-    `[env]` block declares, with `{{config_root}}` read as the checkout and
-    each value replacing one the session already set, which is what `mise
-    run` hands a task.
+    `[env]` block declares, with `{{config_root}}` read as the checkout
+    and each value replacing one the session already set, which is what
+    `mise run` hands a task. The block's `_` table holds directives such as
+    `_.path`, which name no variable and which the routing script's pattern
+    skips, so the table is left out.
     """
     lines = launched(
         Payload.bash("ls", stand_in),
@@ -426,14 +428,15 @@ def test_the_routing_script_sets_the_environment_the_mise_config_declares(
         HOOKS_STATE_DIR = str(SCRATCH),
         PYTHONPATH      = str(SCRATCH)
     )
-    started = {
+    declared = {name: value for name, value in MISE["env"].items() if name != "_"}
+    started  = {
         name: value
         for name, _, value in (line.partition("=") for line in lines[1:])
-        if name in MISE["env"]
+        if name in declared
     }
     assert started == {
         name: value.replace("{{config_root}}", str(stand_in))
-        for name, value in MISE["env"].items()
+        for name, value in declared.items()
     }
 
 

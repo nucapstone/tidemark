@@ -52,7 +52,9 @@ describe('the tabs', () => {
   })
 
   test('starts a tab a reader picks where its task runs it', async () => {
-    expect(typed(await panel('fetch gauges'))).toBe(`${commands.RUNNER} tidemark fetch gauges`)
+    const shown = await panel('fetch gauges')
+    expect(shown.find('pre code').text()).toBe('tidemark fetch gauges')
+    expect(typed(shown)).toBe('tidemark fetch gauges')
   })
 
   test('lists the errands in a menu, previewing each one pointed at, and names the one picked '
@@ -63,11 +65,12 @@ describe('the tabs', () => {
       .toStrictEqual(ANYTIME.map(errand => errand.name))
     await row(shown, 'tidemark cite').trigger('pointerenter')
     expect(shown.find('.tm-command-peek').text()).toBe('tidemark cite')
+    expect(shown.find('pre code').text()).toBe('tidemark cite')
     await row(shown, 'tidemark cite').trigger('click')
     await nextTick()
     expect(shown.find('.tm-command-errands').text()).toBe('cite')
     expect(document.activeElement).toBe(shown.find('.tm-command-errands').element)
-    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark cite`)
+    expect(typed(shown)).toBe('tidemark cite')
   })
 })
 
@@ -90,7 +93,7 @@ describe('the sentence', () => {
     await turn(shown).trigger('click')
     expect(shown.find('.tm-stack-now .tm-command-says').text())
       .toBe('Check the login for NASA Earthdata, writing nothing.')
-    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark login --check`)
+    expect(typed(shown)).toBe('tidemark login --check')
   })
 })
 
@@ -115,7 +118,7 @@ describe('a folder', () => {
     await row(shown, 'ellipsoid').trigger('pointerenter')
     expect(shown.findAll('.tm-command-peek').map(word => word.text()))
       .toStrictEqual(['--reference', 'ellipsoid'])
-    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark run`)
+    expect(typed(shown)).toBe('tidemark run')
     await shown.find('.tm-command-picker-rows').trigger('pointerleave')
   })
 
@@ -127,7 +130,7 @@ describe('picking in a folder', () => {
     await blank(shown, '--quality-flag').trigger('click')
     await row(shown, 'suspect').trigger('click')
     await nextTick()
-    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark run --quality-flag suspect`)
+    expect(typed(shown)).toBe('tidemark run --quality-flag suspect')
     expect(folder(shown).attributes('hidden')).toBeDefined()
     expect(document.activeElement).toBe(blank(shown, '--quality-flag').element)
   })
@@ -193,7 +196,7 @@ describe('the numbers', () => {
     expect(document.activeElement).toBe(field.element)
     expect((field.element as HTMLInputElement).value).toBe('5000')
     await field.setValue('3a000')
-    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark run --radius-m 3000`)
+    expect(typed(shown)).toBe('tidemark run --radius-m 3000')
     await field.trigger('blur')
     expect((field.element as HTMLInputElement).value).toBe('3,000')
   })
@@ -234,7 +237,7 @@ describe('the block', () => {
     await turn(shown).trigger('click')
     expect(shown.find('.tm-command-task-note').text()).toBe('mise run data:login runs it without --check')
     await shown.find('.tm-command-use').trigger('click')
-    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark login`)
+    expect(typed(shown)).toBe('tidemark login')
   })
 
   test('keeps the task row’s room, empty, where no task runs the subcommand', async () => {

@@ -60,7 +60,6 @@ export type TaskState =
   | { kind: 'none' }
   | { kind: 'same', line: string }
 
-export const RUNNER = reference.runner
 // No cast, so a field the render task stops writing fails to compile here.
 export const SUBCOMMANDS: readonly Subcommand[] = reference.subcommands
 
@@ -100,12 +99,6 @@ export function wordsOf(option: Option, value: Setting): string[] {
  */
 export const argued = (subcommand: Subcommand, chosen: Chosen): string[] =>
   ordered(subcommand.options).flatMap(option => wordsOf(option, valueOf(chosen, option)))
-
-/**
- * The full line a reader types to run the subcommand as they have set it.
- */
-export const line = (subcommand: Subcommand, chosen: Chosen): string =>
-  [RUNNER, subcommand.name, ...argued(subcommand, chosen)].join(' ')
 
 /**
  * Where a subcommand's controls start, each option resting where the

@@ -191,8 +191,6 @@
   }
 }
 
-.tm-command-runner { color: var(--vp-c-text-2); }
-
 .tm-command-on {
   background-color : color-mix(in srgb, var(--tm-command-hue) 20%, transparent);
   color            : var(--tm-command-ink);

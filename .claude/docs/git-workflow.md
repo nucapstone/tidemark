@@ -29,7 +29,7 @@ mise run workspace:link
 ```
 
 - `git clone --bare` leaves `remote.origin.fetch` unset, so the second line is what lets a later `git fetch` update the remote-tracking branches each new worktree is created from
-- `uv run tidemark` and `mise doctor project` then run from that worktree exactly as they do in a plain clone
+- `tidemark` and `mise doctor project` then run from that worktree exactly as they do in a plain clone
 - `mise run workspace:link` runs again from whichever worktree the level above should link into, and the `workspace` check in `mise doctor project` reports when nothing is linked there or when the worktree it linked into has since been removed
 
 ## Documentation Ceremony

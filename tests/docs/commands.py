@@ -340,7 +340,7 @@ def test_the_site_reads_neither_the_description_nor_the_examples(commands: Comma
     """
     dumped = commands.model_dump()
 
-    assert set(dumped) == {"runner", "subcommands"}
+    assert set(dumped) == {"subcommands"}
     assert set(dumped["subcommands"][0]) == {
         "name", "options", "summary", "task", "usage"
     }
