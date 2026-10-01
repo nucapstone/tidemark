@@ -191,7 +191,7 @@ def summarize(
             "pages",
             pages(),
             0,
-            "The coverage reports this workflow run attached: "
+            "The coverage reports this workflow run attached or reused: "
             f"[`python-coverage`]({ATTACHED}), [`site-coverage`]({ATTACHED}).",
             id = "pages-attached"
         ),

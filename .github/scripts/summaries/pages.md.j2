@@ -7,6 +7,7 @@
 {{ check_mark }} The site did not deploy from {{ commit_link }} on `{{ ref }}`.
 {% endif %}
 {% endblock %}
+{% block attached %}this workflow run attached or reused{% endblock %}
 {% block details %}
 {% if succeeded %}
 

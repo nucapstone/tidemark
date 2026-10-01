@@ -61,6 +61,7 @@ dev = [
     "pytest-randomly",
     "pytest-socket",
     "pytest-subprocess",
+    "pytest-xdist",
     "syrupy",
     "tree-sitter",
     "tree-sitter-bash"

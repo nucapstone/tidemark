@@ -43,7 +43,7 @@ The `docs:` group rewrites every region a page takes from a declaration the repo
 
 ### GitHub Actions
 
-The `gha:` group holds the GitHub-side plumbing, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, and `gha:summarize` on the runner, whereas `gha:sync:labels` and `gha:sync:rulesets` apply a registry to the repository and run by hand once a maintainer has approved the change.
+The `gha:` group holds the GitHub-side plumbing, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, whereas `gha:sync:labels` and `gha:sync:rulesets` apply a registry to the repository and run by hand once a maintainer has approved the change.
 
 <!-- tidemark-tasks-gha -->
 
@@ -51,6 +51,7 @@ The `gha:` group holds the GitHub-side plumbing, which is why no task in it carr
 |---|---|---|
 | `mise run gha:cut` | `gha:cut` | *Create, refresh, or deny the draft for the manifest's version* |
 | `mise run gha:prune` | `gha:prune` | *Delete the Actions cache entries newer workflow runs replaced* |
+| `mise run gha:reuse` | `gha:reuse` | *Unpack each coverage report a run of the deployed tree attached* |
 | `mise run gha:summarize` | `gha:summarize` | *Write a workflow step summary and exit with its gate verdict* |
 | `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/labels.toml`* |
 | `mise run gha:sync:rulesets` | `gha:sync:rulesets` | *Apply the rulesets and the repository settings they leave out* |
@@ -79,7 +80,7 @@ The `py:` group is the inner loop, covering the test suite, the list of test nam
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise collect` | `py:collect` | *Print the name of every test the suite collects in sorted order, passing any further arguments to `pytest`* |
-| `mise cover` | `py:cover` | *Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports, and passing any further arguments to `pytest`* |
+| `mise cover` | `py:cover` | *Run the test suite under coverage on two workers, failing below `fail_under`, writing the HTML and JSON reports, and passing any further arguments to `pytest`* |
 | `mise format` | `py:format` | *Rewrite the Python source to the house style, passing any further arguments to the formatter* |
 | `mise lint` | `py:lint` | *Report every formatting rewrite and lint finding, as annotations under GitHub Actions* |
 | `mise test` | `py:test` | *Run the test suite, passing any further arguments to `pytest`* |
