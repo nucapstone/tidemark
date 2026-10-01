@@ -111,4 +111,4 @@ An inline comment caps at one line, with anything longer moving into the docstri
 | `.github/**`, covering the workflows, the action manifest, the rulesets, the label registry, and the release-notes categories | *None* |
 | A Python task script under `.mise/tasks/`, carrying a `.py` suffix that mise strips from the task name | *Source rather than config, so beneath its shebang and `# MISE` frontmatter it opens on a module docstring and takes the docstring rules above* |
 
-`.github/README.md` documents what each task does, so the task file itself stays bare, and the reason a design was chosen goes in the PR body.
+`.github/README.md` documents what each task does, so the task file itself stays bare, and the reason a design was chosen goes in the PR body. The one exception is the comment naming why the project accepts a published advisory, which sits beside the advisory's ID in `pyproject.toml` or in `lock:check`, per `ci.md`.

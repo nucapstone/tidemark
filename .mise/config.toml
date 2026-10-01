@@ -31,8 +31,8 @@ run         = "curl --fail --max-time 10 --output /dev/null --silent https://das
 timeout     = "15s"
 
 [doctor.checks.lockfile]
-description = "`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare"
-hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest."
+description = "`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, and no published advisory names a package version they pin"
+hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package a published advisory names to the version the advisory gives as fixed."
 run         = "mise run lock:check"
 timeout     = "30s"
 
