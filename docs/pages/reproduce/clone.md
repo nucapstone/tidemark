@@ -47,7 +47,8 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 | `erddap` | *The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauges' series* | Check https://data.neracoos.org/erddap/status.html for an outage before rerunning the fetch |
 | `hohonu` | *The Hohonu dashboard answers, so a catalog rebuild can read each gauge's sensor type and position* | Check https://dashboard.hohonu.io/ for an outage before rerunning `mise run data:catalog` |
 | `lockfile` | *`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare* | Run `mise run lock:sync` to re-resolve every lockfile against its manifest |
-| `podaac` | *PO.DAAC's archive answers, so a fetch can download the SWOT passes near the gauges* | Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch |
+| `opendap` | *PO.DAAC's OPeNDAP service answers, so a fetch can request the lines of each SWOT pass near the gauges* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
+| `podaac` | *PO.DAAC's archive answers, so a fetch can download the whole of each SWOT pass the OPeNDAP service does not serve* | Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch |
 | `urs` | *Earthdata Login answers, so a fetch can get the token it needs* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `venv` | *`.venv` was built on the interpreter `.mise/config.toml` pins* | Run `mise x -- uv sync`, which builds `.venv` on the interpreter `mise` pins |
 | `workspace` | *The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, and skills from* | Run `mise run workspace:link` from an up-to-date worktree, which links what a session reads from its `.claude/` into that directory |
@@ -68,7 +69,7 @@ A token in `EARTHDATA_TOKEN` lasts **60 days** from when [Earthdata Login](https
 
 Everyone working on the project registers their own account, because Earthdata allows two valid tokens at a time and answers a request for another by returning one it already issued, so a team sharing one account would hand the same two tokens back and forth. No workflow holds a login, so no CI row runs a check that needs one.
 
-Any of the three reaches the data, where a login from the `urs.earthdata.nasa.gov` entry and a bearer token alone each read a SWOT granule from `archive.swot.podaac.earthdata.nasa.gov` through one redirect. The `Authorization` header does not survive that redirect and does not need to, since only the first request authorizes. Neither accepting a EULA nor authorizing an application, the other consents Earthdata keeps, stands between this login and the SWOT product.
+Any of the three reaches the data, where a login from the `urs.earthdata.nasa.gov` entry and a bearer token alone each read a SWOT granule from `archive.swot.podaac.earthdata.nasa.gov` through one redirect. The `Authorization` header does not survive that redirect and does not need to, since only the first request authorizes. PO.DAAC's OPeNDAP service at `opendap.earthdata.nasa.gov` answers a request carrying the token as a bearer token with no redirect at all, and the fetch keeps the cookies the service sets in a session each thread holds, as the OPeNDAP guide to [authenticating with an Earthdata Login token](https://opendap.github.io/documentation/tutorials/ClientAuthenticationWithEDLTokens.html) sets out. Neither accepting a EULA nor authorizing an application, the other consents Earthdata keeps, stands between this login and the SWOT product.
 
 After creating the account, log in once:
 
@@ -103,7 +104,7 @@ Each source's files, and the record of each run, sit in their own directory unde
 
 | **Source** | **Directory** | **How It Arrives** |
 |---|---|---|
-| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | `data/swot/` | *`mise run data:fetch:swot` from PO.DAAC's archive, every pass within reach of a gauge, asking for the login above once where none is saved, as [The Satellite Passes](../sources/swot.md) sets out* |
+| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | `data/swot/` | *`mise run data:fetch:swot` from PO.DAAC's OPeNDAP service, every pass within reach of a gauge, asking for the login above once where none is saved, as [The Satellite Passes](../sources/swot.md) sets out* |
 | The [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | `data/gauges/` | *`mise run data:fetch:gauges` from the public [ERDDAP](https://data.neracoos.org/erddap/), every gauge's water level series, as [The Gauge Series](../sources/series.md) sets out* |
 | The station catalog | `src/tidemark/gauges/stations.parquet` | *Shipped in the package and rebuilt by `mise run data:catalog` from the services [The Service Records](../reference/records.md) lists, as [Inside the Station Catalog](../sources/stations.md) explains* |
 | The pass schedule | `src/tidemark/swot/` | *Shipped in the package and rebuilt by `mise run data:schedule` from the passes `data/swot/` holds, as [The Pass Schedule](../methods/schedule.md) explains* |

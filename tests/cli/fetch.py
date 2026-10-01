@@ -8,7 +8,7 @@ each refuses.
 
 from collections.abc        import Callable
 from common.cli             import invoke
-from common.granules        import Archive, listed
+from common.granules        import Archive, Service, listed
 from concurrent.futures     import ThreadPoolExecutor
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from importlib              import import_module
@@ -29,22 +29,18 @@ type Asked = tuple[str, bool]
 
 @fixture
 def archive(
-    data        : Store,
-    monkeypatch : MonkeyPatch,
-    supplying   : Callable[[Callable], None]
+    archive   : Archive,
+    data      : Store,
+    supplying : Callable[[Callable], None]
 ) -> Archive:
     """
-    Points every download at a stand-in for PO.DAAC's archive and every
-    source of a login at a login Earthdata accepts, with every fetch landing
-    under the test's own data root. A case sets the stand-in to fail a file
-    by naming it in `failing`, and to move a file far from every gauge by
-    naming it in `remote`.
+    Takes the stand-in for PO.DAAC's archive and points every source of a
+    login at a login Earthdata accepts, with every fetch landing under the
+    test's own data root.
     """
-    stand_in = Archive()
-    monkeypatch.setattr("tidemark.swot.schemas.download", stand_in)
     supplying(lambda strategy: SimpleNamespace(token={"access_token": "token"}))
 
-    return stand_in
+    return archive
 
 
 @fixture
@@ -279,14 +275,14 @@ def test_fetching_again_downloads_only_the_passes_that_failed(
     result = invoke("fetch", "swot")
 
     assert failed.code == 1
-    assert "downloading 1 and keeping 0 from an earlier fetch" in failed.unwrapped
+    assert "fetching 1 and keeping 0 from an earlier fetch" in failed.unwrapped
     assert failed.reported == (
-        "1 of the passes listed failed to download, and the next fetch downloads "
-        "them again"
+        "1 of the passes listed failed to fetch, and the next fetch requests them "
+        "again"
     )
     assert result.code == 0
     assert archive.asked == [granules[1].name]
-    assert "downloading 1 and keeping 1 from an earlier fetch" in result.unwrapped
+    assert "fetching 1 and keeping 1 from an earlier fetch" in result.unwrapped
 
 
 def test_fetching_again_keeps_every_pass_without_logging_in(
@@ -305,7 +301,7 @@ def test_fetching_again_keeps_every_pass_without_logging_in(
 
     assert result.code == 0
     assert (
-        "downloading 0 and keeping 2 from an earlier fetch, where 0 hold no sample "
+        "fetching 0 and keeping 2 from an earlier fetch, where 0 hold no sample "
         "within reach, and wrote 12 samples"
     ) in result.unwrapped
 
@@ -395,7 +391,7 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     assert result.code == 0
     assert result.unwrapped.startswith(
         "Listed 2 passes over the box around every gauge's 50 km reach, "
-        "downloading 2 and keeping 0 from an earlier fetch, where 0 hold no "
+        "fetching 2 and keeping 0 from an earlier fetch, where 0 hold no "
         "sample within reach, and wrote 12 samples to"
     )
     assert sorted(path.name for path in fetched.iterdir()) == [
@@ -460,7 +456,7 @@ def test_fetching_refuses_when_every_download_fails(
     result          = invoke("fetch", "swot")
 
     assert result.code == 1
-    assert result.reported == "Every one of the 2 passes listed failed to download"
+    assert result.reported == "Every one of the 2 passes listed failed to fetch"
     assert not list(data.root.rglob("samples.parquet"))
 
 
@@ -480,6 +476,27 @@ def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
         "No NASA Earthdata login is saved, so nothing was downloaded. Run `mise run "
         "data:login`"
     )
+
+
+def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
+    archive : Archive,
+    listing : Callable[..., None],
+    service : Service
+):
+    """
+    Asserts that every listed pass the OPeNDAP service serves is fetched
+    through it, with nothing downloaded whole, and counted and written into
+    the table as a whole download would be.
+    """
+    listing(listed(214, 242, served=True))
+    result = invoke("fetch", "swot")
+
+    assert result.code == 0
+    assert (
+        "fetching 2 and keeping 0 from an earlier fetch, where 0 hold no sample "
+        "within reach, and wrote 12 samples"
+    ) in result.unwrapped
+    assert archive.asked == []
 
 
 def unavailable(strategy: str):

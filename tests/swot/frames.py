@@ -11,7 +11,7 @@ from polars         import DataFrame, lit
 from pytest         import mark, raises
 
 from tidemark.swot        import frames
-from tidemark.swot.frames import CrossingSchema, CycleSchema, Half, Held, PartSchema, PassSchema, SampleSchema
+from tidemark.swot.frames import CrossingSchema, CycleSchema, Half, Held, Orbit, PartSchema, PassSchema, SampleSchema
 from tidemark.swot.frames import TrackSchema
 
 
@@ -39,11 +39,12 @@ def test_a_pass_from_cycle_400_on_falls_outside_the_21_day_orbit(
     """
     Asserts that a pass counts toward the 21-day orbit up to cycle 399 and
     no further, since cycles 400 to 578 belong to the 1-day orbit SWOT flew
-    first.
+    first, both in a table and for a single pass.
     """
     assert DataFrame({"cycle_number": [cycle_number]}).select(
         PassSchema.nominal()
     ).item() == nominal
+    assert (Orbit.flown(cycle_number) is Orbit.NOMINAL) == nominal
 
 
 @mark.parametrize(

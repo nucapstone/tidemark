@@ -66,8 +66,19 @@ class Fetched(Retrieved):
 
     A response the service refuses raises `HTTPError`, or `RetryError` once
     the session's retries of it run out, before any field is read.
+
+    `retries` retries a request the service never answered, one it answered
+    with a server error, and one it refused with a 429 as too many requests
+    from one address, waiting as long as the service's `Retry-After` header
+    asks or else longer between attempts each time. It never retries any
+    other refusal, which no number of attempts changes.
     """
 
+    retries: ClassVar[Retry] = Retry(
+        backoff_factor   = 0.5,
+        status_forcelist = (429, 500, 502, 503, 504),
+        total            = 3
+    )
     service: ClassVar[str]
 
     @classmethod
@@ -129,14 +140,8 @@ class Fetched(Retrieved):
         Every request through it names this project in its `User-Agent` by
         the `Repository` address the installed package's metadata carries
         from `[project.urls]`, which the Hohonu dashboard needs, since it
-        refuses the one a bare Python client sends.
-
-        The session retries a request the service never answered, one it
-        answered with a server error, and one it refused with a 429 as too
-        many requests from one address, waiting as long as the service's
-        `Retry-After` header asks or else longer between attempts each time.
-        It never retries any other refusal, which no number of attempts
-        changes.
+        refuses the one a bare Python client sends, and every request is
+        retried as `retries` declares.
 
         Args:
             thread: The number `threading.get_ident` gives the thread.
@@ -151,16 +156,7 @@ class Fetched(Retrieved):
         )
 
         for protocol in ("http://", "https://"):
-            session.mount(
-                protocol,
-                HTTPAdapter(
-                    max_retries = Retry(
-                        backoff_factor   = 0.5,
-                        status_forcelist = (429, 500, 502, 503, 504),
-                        total            = 3
-                    )
-                )
-            )
+            session.mount(protocol, HTTPAdapter(max_retries=Fetched.retries))
 
         return session
 

@@ -12,6 +12,7 @@ only when it carries the `network` mark.
 
 from collections.abc   import Callable, Iterator
 from common.audit      import Copy
+from common.granules   import Archive, Service
 from common.hooks      import SCRATCH
 from common.services   import Answered, Recorded
 from functools         import partial
@@ -33,6 +34,7 @@ from tidemark.figures.theme  import Theme
 from tidemark.gauges.catalog import Catalog
 from tidemark.storage.store  import Store
 from tidemark.swot.schedule  import Schedule
+from tidemark.swot.schemas   import OpendapPass
 
 CLEARED = (
     "CLICOLOR", "COLORTERM", "COLUMNS", "COMMIT",
@@ -83,6 +85,20 @@ def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
         return session
 
     return point
+
+
+@fixture
+def archive(monkeypatch: MonkeyPatch) -> Archive:
+    """
+    Points every download at a stand-in for PO.DAAC's archive, which a case
+    sets to fail a file by naming it in `failing`, to write one no NetCDF
+    reader opens by naming it in `broken`, and to move one far from every
+    gauge by naming it in `remote`.
+    """
+    stand_in = Archive()
+    monkeypatch.setattr("tidemark.swot.schemas.download", stand_in)
+
+    return stand_in
 
 
 @fixture
@@ -264,6 +280,19 @@ def scratch() -> Path:
     that no repository rule and no parent-level rule matches.
     """
     return SCRATCH
+
+
+@fixture
+def service(monkeypatch: MonkeyPatch, tmp_path: Path) -> Service:
+    """
+    Points every request to PO.DAAC's OPeNDAP service at a stand-in reading
+    each pass out of the whole pass `whole` writes, which a case sets to
+    refuse or to cut short a pass by naming its stem.
+    """
+    stand_in = Service(tmp_path)
+    monkeypatch.setattr(OpendapPass, "connection", staticmethod(lambda: stand_in))
+
+    return stand_in
 
 
 @fixture
