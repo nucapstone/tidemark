@@ -24,7 +24,7 @@
 
 SWOT measures a given stretch of coast only when the satellite passes overhead, so it cannot replace a gauge for forecasting, but every pass over an existing gauge is a second reading of the same water surface. Where a pass crosses a gauge, the satellite's height for that water and the gauge's distance down to it add up to the sensor's elevation, once the two readings are matched in time and place. A pass that also crosses an anchor, meaning a NOAA station or a USGS gauge whose elevation an agency has already established, shows how far that pass's own height is off. *Tidemark* asks, in order:
 
-1. Whether the water height a satellite pass reports beside an anchor matches the height that anchor records at the same instant closely enough for the comparison to be worth making, once both are brought onto one vertical datum
+1. Whether the water height a satellite pass reports beside an anchor matches the water surface elevation that anchor records at the same instant closely enough for the comparison to be worth making, once both are brought onto one vertical datum
 2. Whether the elevations the passes give a low-cost gauge's sensor settle on one answer as they accumulate, once each pass is checked against the anchors it crosses, since a single pass is noisy
 3. How far that answer falls from the sensor's surveyed elevation, which is the accuracy a new gauge could expect without a survey crew's visit
 
@@ -84,6 +84,12 @@ Each section of the [site](https://tidemark.fyi/) opens on a page summarizing wh
 | **[Methods](https://tidemark.fyi/methods/)** | *How the comparison is computed, and why each part of it is built the way it is* |
 | **[Reference](https://tidemark.fyi/reference/)** | *Every subcommand, every task, what each service's response carries, and the palette, the faces, and the marks* |
 | **[Reproduce](https://tidemark.fyi/reproduce/)** | *The path from an empty directory to a machine ready to fetch the data* |
+
+---
+
+## 🧭 Results
+
+**[Across the Network](https://tidemark.fyi/methods/schedule#across-the-network)** sets out how often a SWOT swath covers each gauge, from 0.9 to 3.8 times a 21-day cycle outside the Kennebec, whereas the seven gauges up the Kennebec sit in the gap beneath the satellite.
 
 ---
 

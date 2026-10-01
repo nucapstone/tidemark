@@ -22,7 +22,7 @@ The table holds two kinds of gauge, and the `anchor` column says which is which.
 
 `Catalog.shipped()` reads the table, and its `low_cost`, `anchors`, and `unsurveyed` properties hold the targets, the anchors, and the gauges carrying no surveyed elevation.
 
-The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations all sit on the open coast, whereas the USGS gauges sit up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis, so they anchor the estuaries that nothing else does.
+The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations all sit on the open coast, whereas the USGS gauges sit up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis. The three on the Kennebec sit in the gap beneath the satellite on both passes that cross the river, as [Across the Network](../methods/schedule.md#across-the-network) sets out, leaving Camp Ellis the one USGS gauge a pass covers.
 
 ## The Machias Pair
 
@@ -49,6 +49,6 @@ Some gauges carry no sensor type at all.
 
 ## The Surveyed Elevation
 
-No service publishes the elevation of the sensor itself, the number each target is estimated for. The stakeholder has it from the GNSS surveys [The Unsurveyed Gauge](../background/network.md#distance-and-survey) describes, which tie each surveyed sensor to NAVD 88 under the protocol [SECOORA](https://secoora.org/) sets for the network, whose goal of holding the total vertical uncertainty under **five centimeters** is a design goal rather than a measured result.
+No service publishes the surveyed elevation of a sensor, the number each target is estimated for. The [Hohonu dashboard](stations.md#the-services) does give each Hohonu gauge's flood thresholds both above NAVD 88 and as a distance to the water, and each pair adds up to the sensor's elevation in use, the one the network subtracts each distance from, so the distance *d* is that elevation less the published water surface elevation wherever it held. The stakeholder has the surveyed elevations from the GNSS surveys [The Unsurveyed Gauge](../background/network.md#distance-and-survey) describes, which tie each surveyed sensor to NAVD 88 under the protocol [SECOORA](https://secoora.org/) sets for the network, whose goal of holding the total vertical uncertainty under **five centimeters** is a design goal rather than a measured result.
 
 The survey columns sit empty rather than absent for every gauge whose survey the table does not carry, and a rebuild reports a notice when one of them goes missing from the table altogether.
