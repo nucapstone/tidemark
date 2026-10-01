@@ -6,12 +6,14 @@ projection the site's own maps take, and which `tidemark draw` writes under
 `docs/pages/figures/`.
 """
 
-from matplotlib.axes        import Axes
+from math            import sqrt
+from matplotlib.axes import Axes
 from matplotlib.collections import PathCollection, PolyCollection
+from matplotlib.lines       import Line2D
 from matplotlib.patches     import Patch
 from matplotlib.ticker      import MultipleLocator
 from polars                 import DataFrame
-from pydantic               import BaseModel
+from pydantic               import BaseModel, Field
 from typing                 import Self
 
 from tidemark.figures.charts    import Chart
@@ -26,13 +28,16 @@ from tidemark.swot.schedule     import Schedule
 class NetworkMap(BaseModel, extra="forbid", frozen=True):
     """
     The network map, drawn from the station catalog, the pass schedule, and
-    the coastline into `chart`.
+    the coastline into `chart`, with each gauge's mark `size` square points
+    in area, at which a mark stays legible once the page scales the plate
+    down.
     """
 
     catalog   : Catalog
     coastline : Coastline
     schedule  : Schedule
-    chart     : Chart = Chart(name="network_map.png")
+    chart     : Chart = Field(default_factory=lambda: Chart(name="network_map.png"))
+    size      : float = 70
 
     @property
     def counted(self) -> DataFrame:
@@ -94,13 +99,30 @@ class NetworkMap(BaseModel, extra="forbid", frozen=True):
 
     def key(self, axes: Axes, marks: list[PathCollection]):
         """
-        Keys a half swath and each operator's `marks` in the corner of the
-        axes over the open sea.
+        Keys a half swath, each operator's `marks`, and the shape each
+        standing takes, in the muted gray, in the corner of the axes over
+        the open sea.
         """
         axes.legend(
             handles = [
                 Patch(alpha=0.4, color=self.swath, label="A half swath"),
-                *marks
+                *marks,
+                *(
+                    Line2D(
+                        [],
+                        [],
+                        color           = self.chart.theme.shown("muted"),
+                        label           = label,
+                        linestyle       = "none",
+                        marker          = marker,
+                        markeredgewidth = self.chart.theme.chrome.trace,
+                        markersize      = sqrt(self.size)
+                    )
+                    for marker, label in (
+                        ("P", "Vertical reference established"),
+                        ("o", "No vertical reference established")
+                    )
+                )
             ],
             loc = "lower right"
         )
@@ -127,7 +149,6 @@ class NetworkMap(BaseModel, extra="forbid", frozen=True):
             The marks of each operator and standing, in the order the key
             lists them.
         """
-        # At 70 square points a mark stays legible once the page scales the plate down.
         return [
             axes.scatter(
                 "longitude",
@@ -135,7 +156,7 @@ class NetworkMap(BaseModel, extra="forbid", frozen=True):
                 data   = operated,
                 label  = operator,
                 marker = "P" if anchor else "o",
-                s      = 70
+                s      = self.size
             )
             for (operator, anchor), operated in self.gauges.partition_by(
                 "operator",
@@ -155,7 +176,7 @@ class NetworkMap(BaseModel, extra="forbid", frozen=True):
         self.fill(axes)
         marks = self.mark(axes)
         self.key(axes, marks)
-        self.chart.label(axes, title="How Often a Pass Covers Each Gauge")
+        self.chart.label(axes, title="How Many Passes per Cycle Cover Each Gauge")
         self.label(axes, marks)
 
     def project(self, axes: Axes):

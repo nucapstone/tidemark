@@ -55,8 +55,9 @@ def test_plot_draws_every_gauge_in_the_mark_of_its_standing(
     Asserts that the map stretches its latitudes as the Mercator projection
     does, keeping its sides to scale, draws the land and the half swaths
     beneath one mark per gauge, a cross where an agency has established its
-    vertical reference and a ring where none has, and keys the half swath
-    and each operator.
+    vertical reference and a ring where none has, keys the half swath, each
+    operator, and the shape each standing takes, and titles the map for the
+    passes per cycle its counts give.
     """
     network.plot(axes)
     marks = axes.collections[2:]
@@ -73,8 +74,10 @@ def test_plot_draws_every_gauge_in_the_mark_of_its_standing(
         traced("P"),
         traced("P")
     ]
+    assert axes.get_title() == "How Many Passes per Cycle Cover Each Gauge"
     assert [text.get_text() for text in axes.get_legend().get_texts()] == [
-        "A half swath", "Gulf of Maine Research Institute", "NOAA CO-OPS", "USGS"
+        "A half swath", "Gulf of Maine Research Institute", "NOAA CO-OPS",
+        "USGS", "Vertical reference established", "No vertical reference established"
     ]
     assert [mark.get_label() for mark in marks] == [
         "Gulf of Maine Research Institute", "NOAA CO-OPS", "USGS"
@@ -122,9 +125,9 @@ def test_plot_lays_the_land_and_each_half_swath_on_a_grid_of_degrees(
     network   : NetworkMap
 ):
     """
-    Asserts that the map fills each ring of the coastline, lays each half
-    swath as one translucent band, and reads its ticks in degrees west and
-    north.
+    Asserts that the map fills each ring of the coastline in the grid gray,
+    lays each half swath as one translucent band in the apricot every pass
+    takes, and reads its ticks in degrees west and north.
     """
     network.plot(axes)
     land, swaths = axes.collections[:2]
@@ -134,6 +137,10 @@ def test_plot_lays_the_land_and_each_half_swath_on_a_grid_of_degrees(
         len(network.schedule.swaths)
     )
     assert swaths.get_alpha() < 1
+    assert (to_hex(land.get_facecolor()[0]), to_hex(swaths.get_facecolor()[0])) == (
+        network.chart.theme.palette.colors["grid"],
+        network.chart.theme.shown("apricot")
+    )
     assert (
         axes.xaxis.get_major_formatter()(-69.5, 0),
         axes.yaxis.get_major_formatter()(44.0, 0)

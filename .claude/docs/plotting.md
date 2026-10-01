@@ -86,7 +86,7 @@ Pick the chart type that answers the question being asked rather than the one th
 | How do residuals vary by station or by tidal range? | Boxplot, violin, or stripplot by category |
 | How does the elevation estimate settle with more passes? | Lineplot of the running estimate against pass count |
 | How do several quantities relate pairwise? | Pairplot or correlation heatmap |
-| Where do the gauges and the swath sit on the coast? | The network map in `tidemark.figures.network`, set on the coast the site draws in the Mercator projection through matplotlib's function scale, with no mapping dependency |
+| Where do the gauges and the swath sit on the coast? | The network map in `tidemark.figures.network`, set on the coast the site draws in the Mercator projection through matplotlib's function scale |
 
 A residual histogram per station and a running-estimate line answer the project's own question most often, so reach for those first.
 
