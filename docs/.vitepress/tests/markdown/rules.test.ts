@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { markdownRules }          from '../../lib/markdown/rules.ts'
-import { SWATCH_MARK }            from '../../lib/markdown/swatch.ts'
-import { LENGTH_ORDER, lettered } from '../../lib/shared/drawing/letters.ts'
-import { PLATE_MARK }             from '../../lib/shared/drawing/paint.ts'
-import * as markup                from '../common/markup.ts'
-import { markdownOf }             from '../common/pages.ts'
-import { renderer }               from '../common/renderer.ts'
+import { markdownRules }                  from '../../lib/markdown/rules.ts'
+import { SWATCH_MARK }                    from '../../lib/markdown/swatch.ts'
+import { LENGTH_ORDER, lettered, tinted } from '../../lib/shared/drawing/letters.ts'
+import { PLATE_MARK }                     from '../../lib/shared/drawing/paint.ts'
+import * as markup                        from '../common/markup.ts'
+import { markdownOf }                     from '../common/pages.ts'
+import { renderer }                       from '../common/renderer.ts'
 
 const site = await renderer(markdownRules)
 
@@ -58,6 +58,15 @@ describe('the formulas a page writes between dollar signs', () => {
     const page = site.render(markdownOf('background/network.md'), { relativePath: 'background/network.md' })
     expect(page).toContain('class="katex"')
     expect(page).toContain('$75,000 to more than $1,000,000')
+  })
+
+  it('paints each length inside a formula in its letter’s color, and no other letter', () => {
+    const sum = site.render('The fit reads $h + d = z + a$ at each pass.')
+    for (const length of LENGTH_ORDER) {
+      expect(sum).toMatch(new RegExp(`mathnormal ${tinted(length)}"[^>]*>${length}<`, 'u'))
+    }
+    expect(sum).toContain('<span class="mord mathnormal">a</span>')
+    expect(sum).toContain(`${tinted('z')}" style="margin-right:`)
   })
 
   it('leaves a dollar amount written with a backslash as text', () => {
