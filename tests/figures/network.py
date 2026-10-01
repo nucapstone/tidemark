@@ -79,6 +79,13 @@ def test_plot_draws_every_gauge_in_the_mark_of_its_standing(
         "A half swath", "Gulf of Maine Research Institute", "NOAA CO-OPS",
         "USGS", "Vertical reference established", "No vertical reference established"
     ]
+    assert [
+        (handle.get_marker(), to_hex(handle.get_color()), handle.get_markersize())
+        for handle in axes.get_legend().legend_handles[-2:]
+    ] == [
+        (marker, network.chart.theme.shown("muted"), sqrt(network.size))
+        for marker in ("P", "o")
+    ]
     assert [mark.get_label() for mark in marks] == [
         "Gulf of Maine Research Institute", "NOAA CO-OPS", "USGS"
     ]

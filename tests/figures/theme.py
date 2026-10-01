@@ -14,6 +14,7 @@ from matplotlib.colors   import is_color_like, to_hex, to_rgba
 from matplotlib.font_manager  import FontProperties, findfont, fontManager, ttfFontProperty
 from matplotlib.ft2font       import FT2Font
 from matplotlib.layout_engine import ConstrainedLayoutEngine
+from matplotlib.patches       import ArrowStyle
 from pathlib import Path
 from pytest  import MonkeyPatch, mark, param
 
@@ -93,6 +94,7 @@ def test_a_leader_takes_the_width_and_the_role_the_drawings_give_one(axes: Axes)
 
     assert arrow.get_linewidth() == Chrome().leader
     assert to_hex(arrow.get_edgecolor()) == theme.palette.shades["dark"]["deep"]
+    assert isinstance(arrow.get_arrowstyle(), ArrowStyle.Curve)
 
 
 def test_a_line_takes_the_trace_and_a_marker_the_open_ring(axes: Axes):

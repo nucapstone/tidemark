@@ -14,7 +14,7 @@ from matplotlib.axes import Axes
 from matplotlib.collections import PathCollection
 from matplotlib.text        import Annotation
 from matplotlib.transforms  import Bbox
-from numpy    import concatenate, hypot, inf, ndarray
+from numpy    import concatenate, hypot, ndarray
 from pydantic import BaseModel
 from typing   import Literal, Self
 
@@ -141,25 +141,24 @@ class Placement:
 
     def margin(self, box: Bbox, own: ndarray) -> float:
         """
-        Measures how much farther the center of `box` lies from the nearest
-        other point a label may name than from `own`, the position on the
-        figure of the point its label names, in pixels, which is negative
-        where another point lies nearer.
+        Measures the distance in pixels from the center of `box` to the
+        nearest point a label may name, less its distance to `own`, the
+        position on the figure of the point its label names, which is zero
+        where `own` is nearest and negative where another point lies nearer.
         """
         center = box.get_points().mean(axis=0)
-        others = self.stands[(self.stands != own).any(axis=1)]
 
-        return min(hypot(*(others - center).T), default=inf) - hypot(*own - center)
+        return hypot(*(self.stands - center).T).min() - hypot(*own - center)
 
     def place(self, at: tuple[float, float], text: str) -> Annotation:
         """
         Writes `text` beside the point `at`, in the axes' data coordinates,
         and takes the box it wrote.
 
-        The label stands at the first clear place whose `margin` is zero
-        or more, and failing that at the clear place whose `margin` is
-        greatest, with a leader back to the point. Where no place is clear,
-        it stands above and to the right of the point.
+        The label stands at the first clear place whose `margin` is zero,
+        and failing that at the clear place whose `margin` is greatest, with
+        a leader back to the point. Where no place is clear, it stands above
+        and to the right of the point.
 
         Returns:
             The label written.
