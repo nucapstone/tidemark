@@ -278,23 +278,22 @@ def test_the_build_reuses_every_report_a_pull_request_row_attaches(
     reads are one set, since a report renamed in one of them would be reused
     nowhere and both suites would run on every deploy unnoticed.
     """
-    reused = next(step for step in build()["steps"] if step.get("id") == "reused")
-    tally  = load_task(".mise/tasks/repo/tally.py")
+    reports = attached().keys()
+    reused  = next(step for step in build()["steps"] if step.get("id") == "reused")
+    tally   = load_task(".mise/tasks/repo/tally.py")
 
-    assert set(split(reused["run"])[-len(attached()):]) == attached().keys()
-    assert {tally.CoverageSummary.artifact, tally.VitestSummary.artifact} == (
-        attached().keys()
-    )
+    assert set(split(reused["run"])[-len(reports):]) == reports
+    assert {tally.CoverageSummary.artifact, tally.VitestSummary.artifact} == reports
 
 
 def test_the_build_runs_and_attaches_only_the_suites_whose_report_was_not_reused():
     """
     Asserts each `🌊 Build` step that runs a suite or attaches its report
     is skipped wherever the reuse task emitted that report, that the job's
-    output for the report names the reused address ahead of an attached
-    one, and that the tally reads the directory the reuse task unpacks into,
-    so a reused suite never runs again and the summary links the run that
-    measured it.
+    output for the report names the reused address ahead of the one its own
+    upload attached, and that the tally reads the directory the reuse task
+    unpacks into, so a reused suite never runs again and the summary links
+    the run that measured it.
     """
     job   = build()
     steps = {step.get("id"): split(step.get("run", "")) for step in job["steps"]}
@@ -306,10 +305,18 @@ def test_the_build_runs_and_attaches_only_the_suites_whose_report_was_not_reused
             if step.get("run") == command or step.get("with", {}).get("name") == report
         ]
 
+        attach = next(
+            step for step in job["steps"] if step.get("with", {}).get("name") == report
+        )
+
         assert len(gated) == 2
-        assert all(f"!steps.reused.outputs.{report} }}}}" in rule for rule in gated)
-        assert job["outputs"][report].startswith(
-            f"${{{{ steps.reused.outputs.{report} ||"
+        assert set(gated) <= {
+            f"${{{{ !cancelled() && !steps.reused.outputs.{report} }}}}",
+            f"${{{{ !steps.reused.outputs.{report} }}}}"
+        }
+        assert job["outputs"][report] == (
+            f"${{{{ steps.reused.outputs.{report} || "
+            f"steps.{attach['id']}.outputs.artifact-url }}}}"
         )
 
     assert (
