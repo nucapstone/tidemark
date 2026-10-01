@@ -4,7 +4,8 @@
 
 ## Project and Team
 
-- **Project**: GMRI-1, *"Skipping the survey -- can satellite altimetry speed up tide gauge deployment?"*, described in [`project.md`](project.md)
+- **Project**: *Tidemark*, which takes on GMRI-1, *"Skipping the survey -- can satellite altimetry speed up tide gauge deployment?"*, described in [`project.md`](project.md)
+- **Repository**: [nucapstone/tidemark](https://github.com/nucapstone/tidemark), with its site at [tidemark.fyi](https://tidemark.fyi/)
 - **Team**: Kaylee Faherty, Emma Morse, and James Parkington, with bios in [`bios.md`](bios.md)
 - **Advisor**: Professor Bogden, at Northeastern University's [Roux Institute](https://roux.northeastern.edu/)
 - **Stakeholder**: Dr. Hannah Baranes, Coastal Scientist in the [Coastal Dynamics Lab](https://gmri.org/commitments/science/coastal-dynamics/) at the [Gulf of Maine Research Institute](https://gmri.org/), whose team installed Maine's low-cost gauge network with [NERACOOS](https://neracoos.org/) and published an account of it[^baranes2026]
@@ -53,7 +54,7 @@ We keep the comparison the project entry describes, with three changes.
 
 ## Capstone Goal
 
-Our goal is to find out whether enough SWOT passes, each checked against the anchors it crosses, can set a low-cost gauge's sensor elevation within the **five centimeters** the network's survey protocol is designed to hold[^baranes2026], how many passes that takes, and at which of Maine's gauges the satellite's coverage makes it possible. If it works, a new gauge could join the flood forecasting network without waiting for a survey crew. Because one model covers every gauge and every pass together, the answer applies to the network as a whole rather than to a single site.
+Surveying a new gauge's sensor is one of the most time-consuming, expensive, and error-prone steps in installing it, as the Story notes, and until it is done the gauge's readings cannot be turned into water levels. Our goal is to find out whether enough SWOT passes, each checked against the anchors it crosses, can set that elevation instead, within the **five centimeters** the network's survey protocol is designed to hold[^baranes2026], how many passes that takes, and at which of Maine's gauges the satellite's coverage makes it possible. As a data science problem, this means estimating one unknown for each gauge and two for each pass from thousands of paired readings, then checking each estimate against a survey the model never saw. If it works, a new gauge could join the flood forecasting network without waiting for a survey crew. Because one model covers every gauge and every pass together, the answer applies to the network as a whole rather than to a single site.
 
 ## Exploratory Data Analysis
 

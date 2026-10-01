@@ -6,15 +6,15 @@ This is our first look at the data behind the goal in [`proposal.md`](proposal.m
 
 ![Every catalog gauge on the Maine coast beneath the half swaths of the SWOT passes that cover a gauge, each beside its passes per cycle](../pages/figures/network_map.png)
 
-The map shows every gauge in the station catalog under the half swaths of the passes that cover it, with its passes per cycle beside it. SWOT's 21-day orbit repeats the same tracks every cycle, so the pass numbers that cover a gauge set how often we can compare at it. We found every gauge outside the Kennebec covered 0.9 to 3.8 times per cycle.
+The map shows every gauge in the station catalog under the half swaths of the passes that cover it, with its passes per cycle beside it. SWOT's 21-day orbit repeats the same tracks every cycle, so the pass numbers that cover a gauge set how often we can compare at it. We found every gauge outside the Kennebec covered 0.9 to 3.8 times per cycle. The passes fetched so far already cross each covered gauge 51 to 213 times, before quality flags and gaps in a gauge's own record thin them out.
 
-| **Pass Numbers** | **Passes per Cycle** | **Gauges** |
-|---|---|---|
-| Four | 3.80 | Port Clyde and the Apprenticeshop in Rockland |
-| Three | 2.80 to 2.89 | Bar Harbor, Jordan's Pier in Milbridge, Portland, GMRI Pier, Fore River, Scarborough River, and Wells |
-| Two | 1.86 to 1.93 | Eastport, Jonesport, the Damariscotta River, Chebeague Island, Camp Ellis, Kennebunkport, Cape Neddick, and Seavey Island |
-| One | 0.91 to 0.96 | Cutler Farris Wharf, both Machias sensors, Verona Bridge, Stonington Harbor, and Boothbay Harbor |
-| None | 0 | The seven on the Kennebec, from Fort Popham at its mouth to Augusta |
+| **Pass Numbers** | **Passes per Cycle** | **Passes So Far** | **Gauges** |
+|---|---|---|---|
+| Four | 3.80 | 213 | Port Clyde and the Apprenticeshop in Rockland |
+| Three | 2.80 to 2.89 | 157 to 162 | Bar Harbor, Jordan's Pier in Milbridge, Portland, GMRI Pier, Fore River, Scarborough River, and Wells |
+| Two | 1.86 to 1.93 | 104 to 108 | Eastport, Jonesport, the Damariscotta River, Chebeague Island, Camp Ellis, Kennebunkport, Cape Neddick, and Seavey Island |
+| One | 0.91 to 0.96 | 51 to 54 | Cutler Farris Wharf, both Machias sensors, Verona Bridge, Stonington Harbor, and Boothbay Harbor |
+| None | 0 | 0 | The seven on the Kennebec, from Fort Popham at its mouth to Augusta |
 
 - The seven Kennebec gauges sit in the gap beneath the satellite on both passes that cross the river, as **[Across the Network](https://tidemark.fyi/methods/schedule#across-the-network)** shows.
 - Gauges covered by only one pass number rely most on the anchors, as **[One Pass Number Alone](https://tidemark.fyi/methods/schedule#one-pass-number-alone)** explains.
@@ -48,11 +48,24 @@ The NOAA stations and the USGS gauges come with a vertical reference an agency h
 
 That leaves Eastport, Cutler, Portland, Seavey Island, and Camp Ellis to set the overall level. Within the default 5 km `radius-m`, we found the product flags almost no `ssh_karin` height as good at any of them, which matters for the product choice in [#69](https://github.com/nucapstone/tidemark/issues/69) and for the radius the pass reduction settles on.
 
+## Data and Code
+
+- **Gauges**: The station catalog, `src/tidemark/gauges/stations.parquet`, comes from the [NERACOOS ERDDAP](https://data.neracoos.org/erddap/), the [NOAA CO-OPS metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), and the [Hohonu dashboard](https://dashboard.hohonu.io/), as **[Inside the Station Catalog](https://tidemark.fyi/sources/stations)** explains.
+- **Passes**: The passes come from the [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://podaac.jpl.nasa.gov/dataset/SWOT_L2_LR_SSH_D) collection at [PO.DAAC](https://podaac.jpl.nasa.gov/), fetched into `data/swot/`, which git ignores, so nothing fetched enters the repository.
+- **Schedule**: The pass schedule the package ships under `src/tidemark/swot/` holds each gauge's distance from every pass and the passes held and missing, as **[The Pass Schedule](https://tidemark.fyi/methods/schedule)** explains.
+- **Figure**: `src/tidemark/figures/network.py` draws the map from the catalog and the schedule.
+
 ## Recreating the Figure
 
-Starting from a clone set up with the [README](../../.github/README.md)'s Quickstart, with every check in **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** passing:
+Starting from a clone set up with the [README](../../.github/README.md)'s Quickstart, with every check in **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** passing, redraw the map from the tables the package ships:
 
-1. Run `mise run docs:draw` to redraw the map from the station catalog and pass schedule the package ships. It writes `docs/pages/figures/network_map.png`.
-2. To rebuild the schedule from the passes themselves, save a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login with `mise run data:login`.
+```bash
+mise run docs:draw
+```
+
+That writes `docs/pages/figures/network_map.png` and needs no login. To rebuild those tables from their sources first:
+
+1. Rebuild the station catalog with `mise run data:catalog`.
+2. Save a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login with `mise run data:login`.
 3. Fetch the passes near each gauge with `mise run data:fetch:swot`.
 4. Rebuild the schedule with `mise run data:schedule`, then run `mise run docs:draw` again.
