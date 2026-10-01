@@ -65,7 +65,7 @@ The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the l
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest and pins no package version a published advisory names* |
+| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest and no package a uv or bun lockfile pins has a published advisory* |
 | `mise relock` | `lock:sync` | *Re-resolve every lockfile against its manifest* |
 
 <!-- /tidemark-tasks-lock -->

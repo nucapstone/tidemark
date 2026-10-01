@@ -320,7 +320,7 @@ class Expiry(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
         try:
             day = datetime.fromtimestamp(claims["exp"], UTC).date()
-        # PyJWT accepts a numeric string `exp` and returns the claim as that string.
+        # PyJWT accepts an integer string `exp` and returns the claim as that string.
         except (OSError, OverflowError, TypeError, ValueError) as error:
             raise InvalidTokenError(
                 "the exp claim carries no time a date can be read from"

@@ -849,9 +849,9 @@ def test_login_says_why_a_token_expiry_cannot_be_read(
 ):
     """
     Asserts that a token whose `exp` claim no date can be read from reports
-    the reason, PyJWT's own where it refuses a claim that is not an integer,
+    the reason, PyJWT's own where it refuses a claim `int()` cannot read,
     and the command's where the claim passes PyJWT as a number outside the
-    range a date covers or as a numeric string.
+    range a date covers or as a string of digits.
     """
     authenticate.return_value = account(token=unsigned({"exp": exp}))
 

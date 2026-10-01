@@ -11,6 +11,7 @@ answer as the case sets, so no case reaches the network.
 
 from collections.abc import Callable
 from common.hooks    import ROOT
+from fnmatch         import fnmatchcase
 from os              import pathsep
 from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark
@@ -41,8 +42,9 @@ def calls(monkeypatch: MonkeyPatch, tmp_path: Path) -> Callable[[], list[str]]:
     line each.
 
     Each stand-in writes its name and arguments as one line, prints the `[]`
-    that `mise lock --dry-run --json` prints for a lockfile in step with the
-    pins, and exits 1 where its call opens on `FAILING`.
+    that `mise lock --dry-run --json` prints for a lockfile in step with
+    the pins, and exits 1 where its call matches the shell pattern `FAILING`
+    holds.
     """
     received = tmp_path / "calls"
 
@@ -52,7 +54,7 @@ def calls(monkeypatch: MonkeyPatch, tmp_path: Path) -> Callable[[], list[str]]:
             "#!/bin/sh\n"
             'call="${0##*/} $*"\n'
             'echo "$call" >> "$CALLS"\n'
-            '[ -n "$FAILING" ] && case "$call" in "$FAILING"*) exit 1 ;; esac\n'
+            '[ -n "$FAILING" ] && case "$call" in $FAILING) exit 1 ;; esac\n'
             '[ "$*" = "lock --dry-run --json" ] && echo "[]"\n'
             "exit 0\n",
             encoding = "utf-8"
@@ -67,7 +69,7 @@ def calls(monkeypatch: MonkeyPatch, tmp_path: Path) -> Callable[[], list[str]]:
 
 @mark.parametrize(
     "failing",
-    ["bun audit", "uv audit --locked", "uv audit --locked --script"],
+    ["bun audit --cwd docs", "uv audit --locked", "uv audit --locked --script *"],
     ids = ["site", "package", "script"]
 )
 def test_a_published_advisory_fails_the_task(
@@ -84,7 +86,7 @@ def test_a_published_advisory_fails_the_task(
     monkeypatch.setenv("FAILING", failing)
 
     assert checked() == 1
-    assert calls()[-1].startswith(failing)
+    assert fnmatchcase(calls()[-1], failing)
 
 
 def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
