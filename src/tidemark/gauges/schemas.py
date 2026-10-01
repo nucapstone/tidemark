@@ -69,9 +69,9 @@ class Fetched(Retrieved):
 
     `retries` retries a request the service never answered, one it answered
     with a server error, and one it refused with a 429 as too many requests
-    from one address, waiting as long as a 429's or a 503's `Retry-After`
-    header asks or else longer between attempts each time. It never retries
-    any other refusal, which no number of attempts changes.
+    from one address, waiting as long as the service's `Retry-After` header
+    asks or else longer between attempts each time. It never retries any
+    other refusal, which no number of attempts changes.
     """
 
     retries: ClassVar[Retry] = Retry(

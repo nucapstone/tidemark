@@ -160,7 +160,7 @@ def search(monkeypatch: MonkeyPatch) -> Search:
     return stand_in
 
 
-def test_a_cut_keeps_the_run_of_lines_a_response_holds(
+def test_a_cut_keeps_the_run_of_lines_the_reach_finds(
     archive     : Archive,
     granules    : list[Granule],
     monkeypatch : MonkeyPatch,
@@ -1052,9 +1052,9 @@ def test_the_manifest_of_a_fetch_names_only_the_collection_the_file_and_the_reac
     subset: Subset
 ):
     """
-    Asserts that the manifest a fetch writes holds the collection, the
-    file, and the reach alone, so a directory an earlier fetch filled stays
-    in place.
+    Asserts that the manifest a fetch writes holds the collection, the file,
+    and the reach alone, and the box rather than each gauge's position, so a
+    directory an earlier fetch filled stays in place.
     """
     assert subset.model_dump() == {
         "short_name" : "SWOT_L2_LR_SSH_D",
@@ -1095,14 +1095,6 @@ def test_a_fetch_raises_the_soft_limit_on_open_files_where_its_requests_need_it(
     Subset.permit(threads)
 
     assert limits == raised
-
-
-def test_the_manifest_of_a_fetch_names_the_box_rather_than_each_gauge(subset: Subset):
-    """
-    Asserts that the manifest a fetch writes carries the box and the
-    distance, and no gauge's position.
-    """
-    assert subset.model_dump()["reach"] == {"box": subset.reach.box, "meters": 50_000}
 
 
 @mark.parametrize(

@@ -33,7 +33,7 @@ A pass is half an orbit, running from the far south of the satellite's track to 
 - A rerun requests only the passes published since and any whose request failed, then writes the table again from every pass the directory holds.
 - A pass that fails leaves the others in place, and the fetch names how many failed and exits 1. A response cut short, or one holding another number of lines than the request named, fails its pass and leaves no part behind.
 - A request the service never answers, or one it answers with a 429, 502, 503, or 504, is tried again up to three times, waiting longer each time, whereas the 500 the service answers a refused login with fails its pass at once.
-- The default of 64 requests at once fits the 256 files a stock macOS allows a process to hold open, since each request holds a connection and the file it writes and the rest of the fetch holds fewer than 128. `mise run data:fetch:swot -- --threads 256` changes the count, and the fetch raises its own limit on open files wherever a larger count needs it.
+- The default of 64 requests at once fits the 256 files a stock macOS allows a process to hold open, since each request holds a connection and the file it writes, and the rest of the fetch holds fewer than 128. `mise run data:fetch:swot -- --threads 256` changes the count, and the fetch raises its own limit on open files wherever a larger count needs it.
 
 ## The Samples Table
 

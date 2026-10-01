@@ -378,12 +378,14 @@ def test_fetching_counts_a_pass_holding_no_sample_within_reach(
 
 def test_fetching_counts_passes_in_its_progress_bar(
     archive     : Archive,
+    granules    : list[Granule],
     listing     : Callable[..., None],
     monkeypatch : MonkeyPatch
 ):
     """
     Asserts that the progress bar of a fetch counts toward the passes it
-    requests rather than their bytes.
+    requests rather than their bytes, so a rerun counts toward only the
+    passes still missing.
     """
     totals  = []
     tracked = Progress.track
@@ -397,9 +399,12 @@ def test_fetching_counts_passes_in_its_progress_bar(
         return tracked(self, sequence, **given)
 
     monkeypatch.setattr(Progress, "track", track)
+    archive.failing = {granules[1].name}
+    invoke("fetch", "swot")
+    archive.failing.clear()
     invoke("fetch", "swot")
 
-    assert totals == [2]
+    assert totals == [2, 1]
 
 
 def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
