@@ -20,10 +20,11 @@ const TABLED = new Map(markdownOf('methods/schedule.md')
   .filter(line => line.startsWith('| ') && !line.startsWith('| **'))
   .map(line => line.split(' | ').map(cell => cell.replaceAll('|', '').trim()))
   .map(cells => [gauges.namesOf({ name: cells[0]! }).name, cells.at(-1)!]))
+
 /**
  * Every place the page's table lists.
  */
-const TABLES = schedule.PLACES.filter(place => TABLED.has(place.name))
+const LISTED = schedule.PLACES.filter(place => TABLED.has(place.name))
 
 /**
  * Markup as the page writes it back once set inside an element, which closes
@@ -33,7 +34,7 @@ const serialized = (markup: string): string =>
   Object.assign(document.createElement('div'), { innerHTML: markup }).innerHTML
 
 describe('the network on the plate', () => {
-  test.for(TABLES.map(place => [place.title, place] as const))(
+  test.for(LISTED.map(place => [place.title, place] as const))(
     'gives the passes per cycle of %s as the page’s table does', ([, place]) => {
       const chart = mount(NetworkChart, { props: { previewed: place.station } })
       expect(chart.findAll('.tm-ring-ghost text').at(1)!.text())
@@ -41,12 +42,12 @@ describe('the network on the plate', () => {
     })
 
   test('names every covered gauge the page’s table lists', () => {
-    expect(TABLES).toHaveLength(TABLED.size)
+    expect(LISTED).toHaveLength(TABLED.size)
   })
 
   test('lays the coast on the water and the land the gauge map draws', () => {
     const chart = mount(NetworkChart)
-    expect([chart.find('.tm-coast-sea').exists(), chart.find('.tm-coast-land').exists()])
+    expect([chart.find('rect.tm-coast-sea').exists(), chart.find('path.tm-coast-land').exists()])
       .toStrictEqual([true, true])
   })
 
