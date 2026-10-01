@@ -27,10 +27,12 @@ class Chrome(BaseModel, extra="forbid", frozen=True):
     The width of each mark the site's drawings set, in points on a chart
     one plate wide, which is one unit on a drawing. Each field is named for
     the mark `docs/.vitepress/lib/shared/drawing/paint.ts` declares the same
-    width on, meaning the rail an axis stands on, the ring a marker draws,
-    the short and the long tick of the ladder, and the trace a line draws.
+    width on, meaning the leader a label draws back to the point it names,
+    the rail an axis stands on, the ring a marker draws, the short and the
+    long tick of the ladder, and the trace a line draws.
     """
 
+    leader   : float = 0.75
     rail     : float = 1.0
     ring     : float = 1.5
     tick     : float = 0.75
@@ -218,6 +220,19 @@ class Theme(BaseModel, extra="forbid", frozen=True):
     plate   : tuple[float, float] = (960.0, 540.0)
 
     @property
+    def leader(self) -> dict[str, object]:
+        """
+        Gathers the plain line a label draws back to the point it names, in
+        the width and the role the dark scheme gives the site's drawings a
+        leader in, as `annotate` reads it in `arrowprops`.
+        """
+        return {
+            "arrowstyle" : "-",
+            "color"      : self.palette.shades["dark"]["deep"],
+            "linewidth"  : self.chrome.leader
+        }
+
+    @property
     def params(self) -> RcParams:
         """
         Registers the faces the package ships, then gathers the theme into
@@ -250,7 +265,7 @@ class Theme(BaseModel, extra="forbid", frozen=True):
         dark  = self.palette.shades["dark"]
         ink   = dark["ink"]
         ticks = {
-            "color"         : dark[self.palette.token("cashmere", "shown")],
+            "color"         : self.shown("cashmere"),
             "direction"     : "in",
             "labelcolor"    : dark["quiet"],
             "major.size"    : 7,
@@ -262,7 +277,7 @@ class Theme(BaseModel, extra="forbid", frozen=True):
 
         return RcParams(
             {
-                "axes.edgecolor"    : dark[self.palette.token("muted", "shown")],
+                "axes.edgecolor"    : self.shown("muted"),
                 "axes.facecolor"    : dark["page"],
                 "axes.grid"         : True,
                 "axes.labelcolor"   : ink,
@@ -301,3 +316,10 @@ class Theme(BaseModel, extra="forbid", frozen=True):
                 }
             }
         )
+
+    def shown(self, color: str) -> str:
+        """
+        Looks up the hex the dark scheme shows a mark of `color` in, the
+        ramp step that reads as a mark on the chart's ground.
+        """
+        return self.palette.shade(self.palette.token(color, "shown"), "dark")

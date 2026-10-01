@@ -25,6 +25,7 @@ The subcommands that reach a service or clear what a fetch wrote also have a [`m
 Each section below is written from the subcommand's own docstring, whose summary and options [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, also prints as its `--help`, so a reworded option or example reaches this page through `mise run docs:render`. A page of its own describes in full what each of these subcommands reads and writes:
 
 - `tidemark catalog` in [Inside the Station Catalog](../sources/stations.md)
+- `tidemark draw` in [The Pass Schedule](../methods/schedule.md#across-the-network)
 - `tidemark fetch gauges` in [The Gauge Series](../sources/series.md#fetching-the-series)
 - `tidemark fetch swot` in [The Satellite Passes](../sources/swot.md#fetching-the-passes)
 - `tidemark run` in [The Analysis Graph](../methods/graph.md)
@@ -110,6 +111,24 @@ Empty `data/` of everything but the files the stakeholder shared by hand and the
 
 ```bash
 mise run data:clean
+```
+
+### `tidemark draw`
+
+Draws the network map under `docs/pages/figures/` from the tables the package ships, printing the path it wrote.
+
+The map sets every gauge the station catalog carries on the coast the site draws, under the half swaths of each pass that covers a gauge in the pass schedule, beside the gauge's passes per cycle.
+
+```console
+tidemark draw
+```
+
+It takes no options.
+
+Draw the map again once the station catalog or the pass schedule is rebuilt:
+
+```bash
+mise run docs:draw
 ```
 
 ### `tidemark fetch gauges`

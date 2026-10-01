@@ -9,6 +9,7 @@ on:
       - '**'
       - '!docs/.vitepress/**'
       - '!docs/pages/**'
+      - docs/.vitepress/lib/data/coastline.json
       - docs/pages/reference/identity.md
 
   workflow_dispatch:
