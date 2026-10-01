@@ -1,12 +1,12 @@
 # Plan
 
-This plan sets out how *Tidemark* reaches the goal that [`proposal.md`](proposal.md) states, covering the approach, who leads each part, the weekly releases that carry the work, the risks, how the stakeholder takes part, and the site that presents the results.
+This plan sets out how *Tidemark* reaches the goal that [`proposal.md`](proposal.md) states, covering the approach, who leads each part, the weekly [releases](https://github.com/nucapstone/tidemark/releases) that carry the work, the risks, how the stakeholder takes part, and the site that presents the results.
 
 ## Approach
 
-Each pass of the Surface Water and Ocean Topography (*SWOT*) satellite over a gauge gives one equation, in that the satellite's height of the water *h* and the gauge's distance down to it *d* add up to the sensor's elevation *z*, once both readings are matched in time and place and brought onto the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml) (*NAVD 88*). A single pass also carries an error the satellite shares with every gauge that pass crosses, which takes a known shape across the swath, an offset for each half, a tilt, and a shallow curve, of which the tilt and the offset are the largest[^dibarboure2022][^ubelmann2024]. *Tidemark* therefore fits every gauge and every pass together, as $h_{sp} + d_{sp} = z_s + a_p + b_p \, x_{sp} + \epsilon_{sp}$, with one elevation $z_s$ for each gauge and, for each pass, an offset $a_p$ and a tilt $b_p$ read at the gauge's cross-track distance $x_{sp}$. The anchors, whose elevations NOAA and the USGS have established, set the overall level, which is the structure the Sloan Digital Sky Survey used to calibrate its imaging against stars of known brightness[^padmanabhan2008].
+At every pass of the Surface Water and Ocean Topography (*SWOT*) satellite over a gauge, the satellite's height of the water *h* and the gauge's distance down to it *d* add up to the sensor's elevation *z*, once both readings are matched in time and place and brought onto the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml) (*NAVD 88*). One pass alone is noisy, because the satellite's height carries an error that every gauge the pass crosses shares. That error takes a known shape across the swath, an offset, a tilt, and a curve, each with a difference between the two halves, of which, before correction, the tilt dominates and the offset is the other main contributor[^dibarboure2022][^ubelmann2024], as **[The Satellite’s Reading](https://tidemark.fyi/related-work/satellite)** sets out. *Tidemark* therefore fits every gauge and every pass together, solving for one elevation for each gauge and one offset and one tilt for each pass, while the anchors, meaning the NOAA stations and the USGS gauges whose elevations an agency has already established, set the overall level. The Sloan Digital Sky Survey calibrated its imaging with the same structure, solving every star and every night together from overlapping scans, with stars in place of gauges and nights in place of passes, and setting its overall level against stars of known brightness[^padmanabhan2008]. A model of 36 tide gauges along the northeast coast of North America, Portland, Bar Harbor, and Eastport among them, treats each gauge's datum offset as an unknown in the same way[^piecuch2017]. The closest comparison of SWOT with NOAA gauges on NAVD 88 left each station an average difference of its own, from −37 to +25 cm, which is the term this fit solves for at each gauge[^fan2026], and the closest use of altimetry to check a gauge's reference level found jumps in that level[^ray2023], whereas this fit sets the level itself.
 
-Each survey the stakeholder shares is then held out in turn, so the elevation of each target, a low-cost gauge with a survey, is estimated from the other gauges and its own passes and compared with its survey, and the spread of those held-out differences is the accuracy a new gauge could expect, set against the **five centimeters** the survey protocol is designed to hold[^baranes2026]. The same held-out folds test two simpler alternatives, a fit of each gauge on its own passes with a robust loss and a gradient-boosted correction trained on the conditions of each pass, and every estimate reports its interval and how that interval narrows as passes accumulate, so the number of passes a new gauge needs is read from the data. Every step runs from a fresh clone as one step of an analysis graph whose runs are recorded, as **[The Analysis Graph](https://tidemark.fyi/methods/graph)** sets out.
+The check runs in two steps, the first comparing SWOT's height with each anchor's water level at the pass instant, which shows whether the height a pass reports beside an anchor matches what the anchor records closely enough for the comparison to be worth making. The closest published comparisons made the same check against tide gauges along the US East and Gulf coasts and in the Severn Estuary[^fan2026][^lichtman2025]. The second holds out each surveyed target in turn, estimating its elevation from its own passes and every other gauge without reading its survey and then comparing the two, so the spread of those differences is the accuracy a new gauge could expect, set against the **five centimeters** the survey protocol is designed to hold[^baranes2026]. Wherever a gauge's published level was computed from its surveyed elevation, SWOT's height less that level at each pass is exactly the estimate less the survey, so the second step runs on the published levels before the distance readings arrive. The same held-out gauges test two alternatives, a fit of each gauge on its own passes that discounts the passes far from the rest, and a gradient-boosted model, a standard machine-learning method, trained on each pass's conditions (*its wave height, its distance from the coast, and the gauge's distance across the swath*). Every estimate reports how far it could be off and how that range narrows as passes accumulate, so the number of passes a new gauge needs is read from the data. Every step runs from a fresh clone within one analysis graph whose runs are recorded, as **[The Analysis Graph](https://tidemark.fyi/methods/graph)** sets out.
 
 ## Roles
 
@@ -14,48 +14,63 @@ Each role has one lead, and the team revisits the roles when it sets the plan fo
 
 | **Role** | **Responsibilities** | **Lead** |
 |---|---|---|
-| Pipeline and site | *The data fetches, the analysis steps, the figures, the site, the checks every pull request runs, and the weekly release* | James Parkington |
-| Methods and literature | *The literature review, the SWOT product and its corrections, the estimation method, and the reading of its results* | Emma Morse |
-| Reproducibility and documents | *Running each release from a fresh clone on macOS, Linux, and Windows through WSL, and the proposal, the plan, and the check-in notes* | Kaylee Faherty |
+| Pipeline and site | *The data fetches, the analysis steps, the figures, the site, the checks every pull request runs, and the weekly release that [`CONTRIBUTING.md`](../../.github/CONTRIBUTING.md) sets out* | James Parkington |
+| Methods and literature | *The literature review, kept in [`docs/references.bib`](../references.bib), the SWOT product and its corrections, the estimation method, and the reading of its results* | Emma Morse |
+| Reproducibility and documents | *Running each release from a fresh clone on macOS, Linux, and Windows through WSL, as **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** sets out, and the proposal, the plan, and the check-in notes* | Kaylee Faherty |
 
 ## Milestones
 
-Each milestone ships as a release ahead of the team's Thursday check-in, and every issue it carries takes the milestone named for that release.
+Each milestone ships as a release ahead of each Thursday class, and every issue it carries takes the [milestone](https://github.com/nucapstone/tidemark/milestones) named for that release.
 
-| **Release** | **Ships** | **Delivers** | **Led By** |
-|---|---|---|---|
-| 0.1 | Sep 24, shipped | *The repository and its checks, the station catalog, the analysis graph and the record of each run, the literature review, and the site* | Pipeline and site, with methods and literature |
-| 0.2 | Oct 1 | *Each gauge's whole water level record, the SWOT passes near the gauges and their samples, the pass schedule, and the team's bios and project summary* | Pipeline and site, with reproducibility and documents |
-| 0.3 | Oct 8 | *The anchors' own records from NOAA and the USGS, each pass reduced to one height at a gauge, the network map and the first matchup figure, the SWOT product choice, where each gauge's distance and survey come from, and this proposal and plan* | Pipeline and site, with methods and literature |
-| 0.4 | Oct 15 | *Both readings on NAVD 88 through a strict GEOID18 transform, each gauge's tide fitted from its own record, and the SWOT corrections the comparison keeps* | Methods and literature, with pipeline and site |
-| 0.5 | Oct 22 | *Each pass paired with the gauge reading at the pass instant, and the first elevation estimate held against the surveys* | Methods and literature, with pipeline and site |
-| 0.6 | Oct 29 | *The disagreement divided among the satellite, the gauge, the survey, and the water moving between the two readings* | Methods and literature |
+| **Release** | **Ships** | **Delivers** | **Led By** | **Issues** |
+|---|---|---|---|---|
+| [0.1](https://github.com/nucapstone/tidemark/releases/tag/0.1.0) | Sep 24 | *The repository and its checks, the station catalog, the analysis graph and the record of each run, the literature review, and the site* | Pipeline and site, with methods and literature | [#1](https://github.com/nucapstone/tidemark/issues/1), [#3](https://github.com/nucapstone/tidemark/issues/3), [#5](https://github.com/nucapstone/tidemark/issues/5), [#6](https://github.com/nucapstone/tidemark/issues/6), [#48](https://github.com/nucapstone/tidemark/issues/48) |
+| [0.2](https://github.com/nucapstone/tidemark/milestone/2) | Oct 1 | *Each gauge's whole water level record, the SWOT passes near the gauges and their samples, the pass schedule, and the team's bios and project summary* | Pipeline and site, with reproducibility and documents | [#49](https://github.com/nucapstone/tidemark/issues/49), [#50](https://github.com/nucapstone/tidemark/issues/50), [#70](https://github.com/nucapstone/tidemark/issues/70), [#81](https://github.com/nucapstone/tidemark/issues/81), [#97](https://github.com/nucapstone/tidemark/issues/97) |
+| 0.3 | Oct 8 | *The anchors' own records from NOAA and the USGS, each pass reduced to one height at a gauge, the network map and the first matchup figure, the SWOT product choice, where each gauge's distance and survey come from, and this proposal and plan* | Pipeline and site, with methods and literature and with reproducibility and documents | [#69](https://github.com/nucapstone/tidemark/issues/69), [#71](https://github.com/nucapstone/tidemark/issues/71), [#72](https://github.com/nucapstone/tidemark/issues/72), [#74](https://github.com/nucapstone/tidemark/issues/74) |
+| 0.4 | Oct 15 | *Both readings on NAVD 88 through a strict GEOID18 transform, each gauge's tide fitted from its own record, and the SWOT corrections the comparison keeps* | Methods and literature, with pipeline and site | Filed when its milestone opens |
+| 0.5 | Oct 22 | *Each pass paired with the gauge reading at the pass instant, and the first elevation estimate held against the surveys* | Methods and literature, with pipeline and site | Filed when its milestone opens |
+| 0.6 | Oct 29 | *The disagreement divided among the satellite, the gauge, the survey, and the water moving between the two readings* | Methods and literature | Filed when its milestone opens |
 
 ## Timeline
 
-The first half runs as the six releases above and closes with 0.6, when the team sets the plan for the second half from the estimate's first results. The second half carries the estimate forward each week as passes accumulate and as the stakeholder's records arrive, through the final release on Dec 10.
+The releases run weekly through the semester, and the course's own dates fall on them as follows:
+
+| **Date** | **Falls Due** | **Release** |
+|---|---|---|
+| Oct 8 | *This proposal and plan, as the first proposal* | 0.3 |
+| Oct 15 | *The repository as its first version stands* | 0.4 |
+| Oct 22 | *The first version's presentation, by video* | 0.5 |
+| Oct 29 | *The second proposal, which sets the plan for the second half from the estimate's first results* | 0.6 |
+| Nov 5 | *The response to peer review* | The release that week |
+| Nov 19 | *The check that the repository reproduces from a fresh clone* | The release that week |
+| Nov 26 | *No class, and no release* | None |
+| Dec 10 | *The final presentation, the final report, and the reproducible repository and site* | The final release |
+
+The second half carries the estimate forward each week as passes accumulate and as the stakeholder's records arrive.
 
 ## Risks
 
 | **Risk** | **Plan** |
 |---|---|
-| The gauges publish a water level rather than the distance *d* | *The flood thresholds on each Hohonu gauge's dashboard page, given both above NAVD 88 and as a distance to the water, add up to its sensor's height in use, from which d follows wherever that height held, and [#74](https://github.com/nucapstone/tidemark/issues/74) asks the lab for the readings themselves and for the Greenstream gauges'* |
+| The gauges publish a water level rather than the distance *d* | *Each flood threshold on a Hohonu gauge's dashboard page is given both above NAVD 88 and as a distance to the water, and each pair adds up to the sensor's elevation in use, from which d follows wherever that elevation held, and the team asks the lab through [#74](https://github.com/nucapstone/tidemark/issues/74) for the readings themselves and for the Greenstream gauges'* |
+| A sensor's elevation in use changed partway through its record | *The record is divided at each change, which the lab's dates locate, as at both Machias sensors, whose readings of no distance at all in October 2024 sit 12.5 cm above and 5.2 cm below today's elevations in use, the kind of jump altimetry has found at established gauges[^ray2023]* |
+| Few anchors can set the overall level | *Wells closed in 2022, before SWOT's 21-day orbit began, Bar Harbor carries no NAVD 88 tie, and no pass covers the three Kennebec USGS gauges, so Eastport, Cutler, Portland, Seavey Island, and Camp Ellis set the level, each entering with an uncertainty of its own* |
 | The surveyed elevations arrive late | *The method runs first against the anchors, whose datums are published, and the held-out test waits on the surveys* |
-| The seven Kennebec gauges sit in the gap beneath the satellite | *Only Fort Popham and Back River Bridge, near the river's mouth, have heights from the inner edge of pass 548, and the one USGS anchor a pass covers is the gauge at Camp Ellis on the Saco* |
-| A gauge one pass number alone covers cannot separate the swath's error from its own elevation | *Its estimate rests on the anchors that pass also crosses, and the results mark it* |
-| Too few good SWOT samples lie near a gauge on a pier | *The product is chosen by its usable samples near each gauge before the pass reduction settles* |
-| A gauge whose sensor sees a dry bed at low tide | *The readings it takes of the bed are left out of the tide fit and the pairs* |
+| The seven Kennebec gauges sit in the gap beneath the satellite | *Only Fort Popham and Back River Bridge, near the river's mouth, have heights within 5 km from the inner edge of a swath, and the one USGS anchor a pass covers is the gauge at Camp Ellis on the Saco, as **[Across the Network](https://tidemark.fyi/methods/schedule#across-the-network)** sets out* |
+| A gauge one pass number alone covers cannot separate the swath's error from its own elevation | *Its estimate rests on the anchors that pass also crosses, and the results mark it, as **[One Pass Number Alone](https://tidemark.fyi/methods/schedule#one-pass-number-alone)** sets out* |
+| Too few good SWOT samples lie near a gauge on a pier | *The product is chosen by its usable samples near each gauge before the pass reduction settles, as [#69](https://github.com/nucapstone/tidemark/issues/69) sets out, since the quality flags removed most of the samples near the coast in the Severn Estuary[^lichtman2025]* |
+| A gauge reads its dry bed at low tide | *The readings it takes of the bed are left out of the tide fit and the pairs, as at Fore River, whose [dashboard page](https://dashboard.hohonu.io/station/hohonu-191) notes the sensor has no water beneath it at a spring low tide* |
 
 ## Stakeholder Involvement
 
 - Dr. Baranes reviews and approves `proposal.md`, and the team records her review on the issue that adds it, [#72](https://github.com/nucapstone/tidemark/issues/72).
-- The team asks the Coastal Dynamics Lab for the records the published sources leave open, as [#74](https://github.com/nucapstone/tidemark/issues/74) sets out, covering the gauges' distance readings, each sensor's installed height and the dates it changed, and the survey records.
-- The team coordinates every meeting, invites Professor Bogden to the first, and notes in each check-in what changed in response.
+- The team asks the Coastal Dynamics Lab for the records the published sources leave open, as [#74](https://github.com/nucapstone/tidemark/issues/74) sets out, covering the gauges' distance readings, each sensor's elevation in use and the dates it changed, and the survey records.
+- The team coordinates every meeting, invites Professor Bogden to the first, and notes in each check-in what changed in response to her feedback.
 - A page reporting a result from her network reaches her before the pull request carrying it merges.
 
 ## Site Plans
 
-- The site at [tidemark.fyi](https://tidemark.fyi/) builds from the repository's `docs/` with [VitePress](https://vitepress.dev/) and deploys through [GitHub Pages](https://docs.github.com/en/pages) on every merge to `main`, so it is public, as a Pages site is even from a private repository.
+- The site at [tidemark.fyi](https://tidemark.fyi/) builds from the repository's `docs/` with [VitePress](https://vitepress.dev/) and deploys through [GitHub Pages](https://docs.github.com/en/pages) on every merge to `main` that passes the checks **[Before a Change Lands](https://tidemark.fyi/reproduce/gates)** sets out, so it is public, as a Pages site is even from a private repository.
 - **[Background](https://tidemark.fyi/background/)**, **[Sources](https://tidemark.fyi/sources/)**, **[Related Work](https://tidemark.fyi/related-work/)**, **[Methods](https://tidemark.fyi/methods/)**, **[Reference](https://tidemark.fyi/reference/)**, and **[Reproduce](https://tidemark.fyi/reproduce/)** each open on a page summarizing the section, and a findings page joins each analysis stage as its release lands.
 - The front page leads with the network map and the first matchup figure from 0.3, and every figure the site shows is redrawn by a task from a fresh clone.
 
@@ -64,5 +79,13 @@ The first half runs as the six releases above and closes with 0.6, when the team
 [^ubelmann2024]: Ubelmann et al. 2024. "Data-Driven Calibration of SWOT's Systematic Errors: First In-Flight Assessment." *Remote Sensing* 16(19): 3558. <https://doi.org/10.3390/rs16193558>
 
 [^padmanabhan2008]: Padmanabhan et al. 2008. "An Improved Photometric Calibration of the Sloan Digital Sky Survey Imaging Data." *The Astrophysical Journal* 674(2): 1217–1233. <https://doi.org/10.1086/524677>
+
+[^piecuch2017]: Piecuch et al. 2017. "Comparison of Full and Empirical Bayes Approaches for Inferring Sea-Level Changes From Tide-Gauge Data." *Journal of Geophysical Research: Oceans* 122(3): 2243–2258. <https://doi.org/10.1002/2016JC012506>
+
+[^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>
+
+[^ray2023]: Ray et al. 2023. "Offsets in Tide-Gauge Reference Levels Detected by Satellite Altimetry: Ten Case Studies." *Journal of Geodesy* 97(12): 110. <https://doi.org/10.1007/s00190-023-01800-7>
+
+[^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
