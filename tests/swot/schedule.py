@@ -1,18 +1,20 @@
 """
 Pins the pass schedule the package ships, covering what a write puts back,
-how two schedules report the tables they read differently, and the shape the
-site's schedule page reads.
+how two schedules report the tables they read differently, the shape the
+site's schedule page reads, and the half swaths of the passes that cover
+a gauge.
 """
 
 from common.granules import STARTED, whole
 from datetime        import timedelta
 from pathlib         import Path
-from polars          import col
+from polars          import col, concat
 from pydantic        import ValidationError
-from pytest          import raises
+from pytest          import approx, raises
 
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY
+from tidemark.geodesy.sphere import Position
 from tidemark.pipeline.graph import Graph
 from tidemark.storage.store  import Store
 from tidemark.swot.frames    import Half
@@ -31,6 +33,52 @@ def cells(name: str, table: str) -> list[str]:
     ]
 
     return row
+
+
+def test_a_half_swath_runs_from_ten_to_sixty_km_off_its_track():
+    """
+    Asserts that the outline of the first half swath opens 10 km off the
+    first line of its pass's nadir track and closes 60 km off it, the bounds
+    `Half` gives each half swath, on the sphere the schedule measures on.
+    """
+    schedule = Schedule.shipped()
+    nadir    = Position(
+        *(
+            schedule.ground_tracks.filter(col("pass_number").is_in(schedule.covering))
+                    .select("latitude", "longitude")
+                    .row(0)
+        )
+    )
+    outline = schedule.swaths[0]
+
+    assert [
+        nadir.separation(Position(latitude, longitude)) * Reach.RADIUS
+        for longitude, latitude in (outline[0], outline[-1])
+    ] == approx([Half.INNER, Half.OUTER])
+
+
+def test_a_pass_whose_swath_covers_no_gauge_takes_no_half_swath():
+    """
+    Asserts that a pass the ground tracks hold but no gauge's counts name
+    adds no half swath, so the outlines stay those of the passes that cover
+    a gauge.
+    """
+    shipped   = Schedule.shipped()
+    uncovered = shipped.model_copy(
+        update = {
+            "ground_tracks": concat(
+                [
+                    shipped.ground_tracks,
+                    shipped.ground_tracks.filter(col("pass_number") == 7).with_columns(
+                        pass_number = 999
+                    )
+                ],
+                how = "vertical_relaxed"
+            )
+        }
+    )
+
+    assert len(uncovered.swaths) == len(shipped.swaths)
 
 
 def test_a_schedule_computed_over_no_fetched_pass_holds_no_look(data: Store):
@@ -122,6 +170,17 @@ def test_each_table_the_schedule_holds_is_typed_as_its_step_returns():
     assert {
         table: field.annotation for table, field in Schedule.model_fields.items()
     } == {table: nodes[table].type for table in Schedule.model_fields}
+
+
+def test_every_pass_that_covers_a_gauge_takes_both_half_swaths():
+    """
+    Asserts that the schedule outlines two half swaths for each pass number
+    the counts name as covering a gauge, and none for a pass that covers
+    none.
+    """
+    schedule = Schedule.shipped()
+
+    assert len(schedule.swaths) == 2 * schedule.covering.n_unique()
 
 
 def test_the_document_draws_every_gauge_the_counts_hold():

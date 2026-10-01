@@ -114,6 +114,12 @@ Every other gauge a pass covers is seen by two or more pass numbers, and Port Cl
 
 Seven gauges no pass covers, all of them on the Kennebec, from Fort Popham at its mouth through Back River Bridge in Arrowsic, Bath, and Bowdoinham to Gardiner, Hallowell, and Augusta, the last three being the USGS gauges the comparison holds as anchors up the river. The nadir tracks of passes 313 and 548 both run within 10 km of every one of them, so each gauge falls in the gap beneath the satellite on both passes, while every other pass leaves them more than 80 km away. The inner edge of pass 548's swath still leaves heights within 5 km of Fort Popham and a few within 5 km of Back River Bridge, whereas the gauges further up the river have none.
 
+`mise run docs:draw` draws every gauge the station catalog carries on the coast the site's own maps draw, which joins the boundaries the United States Census Bureau and Statistics Canada publish, beneath the half swaths of each pass that covers a gauge, from the station catalog and the pass schedule the package ships.
+
+![Every catalog gauge on the Maine coast beneath the half swaths of the passes that cover a gauge, each beside its passes per cycle](../figures/network_map.png)
+
+Each gauge takes its operator's hue, as a cross where an agency has established its vertical reference and a ring where none has, beside its passes per cycle. Each translucent band is one half swath, so the bands lighten where several passes cover the coast. We found the counts highest at Port Clyde and the Apprenticeshop in Rockland, which four pass numbers cover, whereas the six gauges the list above names read at or just under one a cycle.
+
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
 
 [^dibarboure2022]: Dibarboure et al. 2022. "Data-Driven Calibration Algorithm and Pre-Launch Performance Simulations for the SWOT Mission." *Remote Sensing* 14(23): 6070. <https://doi.org/10.3390/rs14236070>

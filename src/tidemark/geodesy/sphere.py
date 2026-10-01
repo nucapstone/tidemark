@@ -1,10 +1,11 @@
 """
 Declares `Position`, a latitude and a longitude on the sphere a SWOT fetch
 measures its reach on, which measures the angle to another position, the
-direction toward it, and how far along and across a heading it lies.
+direction toward it, how far along and across a heading it lies, and the
+position a given angle away along a heading.
 """
 
-from numpy  import arcsin, arctan2, cos, ndarray, radians, sin, sqrt
+from numpy  import arcsin, arctan2, cos, degrees, ndarray, radians, sin, sqrt
 from polars import Expr
 from typing import NamedTuple, Self
 
@@ -50,6 +51,25 @@ class Position(NamedTuple):
         )
 
         return 2 * arcsin(sqrt(haversine))
+
+    def toward(self, angle: float, azimuth: ndarray | Expr) -> Self:
+        """
+        Finds the position `angle` away from each position along the great
+        circle leaving it at `azimuth`, in radians clockwise from true
+        north, through equations (5-5) and (5-6) of Snyder's `Map
+        Projections: A Working Manual`, USGS Professional Paper 1395.
+
+        Returns:
+            The position reached, in decimal degrees.
+        """
+        phi, lam = map(radians, self)
+        psi      = arcsin(sin(phi) * cos(angle) + cos(phi) * sin(angle) * cos(azimuth))
+        shift    = arctan2(
+            sin(angle) * sin(azimuth),
+            cos(phi) * cos(angle) - sin(phi) * sin(angle) * cos(azimuth)
+        )
+
+        return type(self)(degrees(psi), degrees(lam + shift))
 
     def track_offsets(
         self,

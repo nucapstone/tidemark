@@ -17,6 +17,7 @@ from tidemark.cli.cache    import cache
 from tidemark.cli.catalog  import catalog
 from tidemark.cli.cite     import cite
 from tidemark.cli.clean    import clean
+from tidemark.cli.draw     import draw
 from tidemark.cli.fetch    import gauges, swot
 from tidemark.cli.login    import login
 from tidemark.cli.run      import run
@@ -40,6 +41,7 @@ app.command(cache)
 app.command(catalog)
 app.command(cite)
 app.command(clean)
+app.command(draw)
 app.command(fetch)
 app.command(login)
 app.command(run)

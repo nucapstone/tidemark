@@ -60,3 +60,39 @@ def test_a_position_abeam_a_heading_lies_across_it_on_its_own_side(
 
     assert along == approx(0.0, abs=1e-5)
     assert across == approx(side * start.separation(other), rel=1e-4)
+
+
+@mark.parametrize(
+    ("azimuth", "latitude", "longitude"),
+    [(0.0, 45.0, -68.0), (pi, 43.0, -68.0)]
+)
+def test_a_degree_along_a_meridian_reaches_the_next_parallel(
+    azimuth   : float,
+    latitude  : float,
+    longitude : float
+):
+    """
+    Asserts that moving one degree of angle due north of a position reaches
+    the parallel a degree north of it on the same meridian, and due south
+    the parallel a degree south.
+    """
+    reached = Position(44.0, -68.0).toward(pi / 180, azimuth)
+
+    assert reached == approx((latitude, longitude))
+
+
+@mark.parametrize("azimuth", [0.3, 1.5647, 2.9, -2.0])
+def test_toward_reaches_the_position_at_that_angle_and_azimuth(azimuth: float):
+    """
+    Asserts that the position `toward` reaches lies the given angle from the
+    start along the given azimuth, whichever quadrant the azimuth falls in,
+    for arrays and polars columns alike.
+    """
+    start   = Position(array([44.0]), array([-68.0]))
+    reached = start.toward(0.01, azimuth)
+
+    assert start.separation(reached).tolist() == approx([0.01])
+    assert start.azimuth(reached).tolist() == approx([azimuth], abs=1e-9)
+    assert select(
+        Position(lit(44.0), lit(-68.0)).toward(0.01, lit(azimuth)).latitude
+    ).item() == approx(reached.latitude.item())
