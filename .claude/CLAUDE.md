@@ -283,7 +283,7 @@ tidemark/
     └── <issue>-<slug>/           One worktree per issue branch
 ```
 
-No two `docs/` trees collide, in that `.claude/docs/` holds the agent references this file routes to, the parent-level `docs/` holds local material that is untracked and never cited from a GitHub-facing asset, and the repository's `docs/` is the tracked site written for GitHub Pages. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute so the clone and every build directory stay out of iCloud sync, and every future worktree inherits the exclusion from its parent, whereas the parent-level `docs/` syncs for cross-device backup because nothing in it is on GitHub.
+No two `docs/` trees collide, in that `.claude/docs/` holds the agent references this file routes to, the parent-level `docs/` holds local material that is untracked and never cited from a GitHub-facing asset, and the repository's `docs/` holds the tracked site written for GitHub Pages. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute so the clone and every build directory stay out of iCloud sync, and every future worktree inherits the exclusion from its parent, whereas the parent-level `docs/` syncs for cross-device backup because nothing in it is on GitHub.
 
 Claude Code reads settings, hooks, skills, and agents only from the directory a session starts in, and `.claude/` is tracked at the repository root, so a session launched in a worktree reads that worktree's own checkout of them. A session launched at the parent level reads them through the `.claude/` that `mise run workspace:link` puts there, whose `agents`, `hooks`, `settings.json`, and `skills` each link into the checkout of the worktree the task ran in. That entry carries no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it, which would lay the linked worktree's instructions over the branch each of those sessions is editing. The tracked `!.claude/` line in `.gitignore` states that the directory belongs to the repository, which overrides the `/.claude` line an older clone still carries in `.bare/info/exclude` for the worktrees whose link predates this layout.
 
@@ -414,6 +414,8 @@ Each worktree is the repository:
 │   │   └── figures/              The committed figures the pages embed, each drawing written by
 │   │                             mise draw and pinned by a snapshot, beside the network map
 │   │                             docs:draw writes
+│   ├── classroom/                Markdown a 🐟 classroom issue brings in, outside pages/, so
+│   │                             VitePress never builds it
 │   ├── references.bib            The studies the method draws on, each annotated and prioritized
 │   ├── package.json              The site's dependencies, each pinned to an exact version
 │   ├── bun.lock                  Locked resolution of the site's dependencies
@@ -496,7 +498,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:fetch:gauges` | `tidemark fetch gauges`, which fetches what each gauge's water level series lacks from the NERACOOS ERDDAP into `data/gauges/`, from its first reading to now, one directory per gauge holding a file per range fetched, where naming gauges after `--` fetches those alone and `-- --refresh` fetches each whole series again |
-| | `data:fetch:swot` | `tidemark fetch swot`, which lists every SWOT pass within reach of a gauge from the first the collection holds to the newest, downloads each whole pass `data/swot/` does not hold yet from PO.DAAC's archive, several at once, keeps every variable on the part of it within reach, and writes the table of their samples beside them |
+| | `data:fetch:swot` | `tidemark fetch swot`, which lists every SWOT pass within reach of a gauge from the first the collection holds to the newest, requests every variable on the run of lines crossing the box around every gauge's reach of each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, many at once, downloads whole from PO.DAAC's archive and cuts each pass the service does not serve, and writes the table of their samples beside them |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | | `data:schedule` | `tidemark schedule`, which rebuilds the pass schedule under `src/tidemark/swot/`, one Parquet file for each table the schedule's steps compute from the passes `data/swot/` holds, and under `-- --check` reports each table a rebuild would read differently without writing |
 | | `docs:draw` | `tidemark draw`, which draws the network map from the station catalog and the pass schedule the package ships and the coast the site draws, into `docs/pages/figures/network_map.png` |

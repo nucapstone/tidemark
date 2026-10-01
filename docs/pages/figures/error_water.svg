@@ -37,7 +37,7 @@
 .tr-ring { fill: none; stroke: var(--tr-pulse); stroke-width: 1.5; }
 .tr-sea { fill: var(--tr-trace); stroke: none; fill-opacity: 0.08; }
 .tr-sensor { fill: var(--tr-stand); stroke: none; }
-.tr-serif { fill: var(--tr-ink); font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle; }
+.tr-serif { fill: var(--tr-ink); font: italic 21px KaTeX_Math, Georgia, "Times New Roman", serif; text-anchor: middle; }
 .tr-shade { fill: none; stroke: var(--tr-faint); stroke-width: 3.25; stroke-linecap: butt; stroke-opacity: 0.3; }
 .tr-swath { stroke: none; }
 .tr-target { fill: var(--tr-ground); stroke: var(--tr-accent); stroke-width: 1.75; }

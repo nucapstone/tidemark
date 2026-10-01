@@ -292,7 +292,7 @@ def test_the_build_runs_and_attaches_only_the_suites_whose_report_was_not_reused
     is skipped wherever the reuse task emitted that report, that the job's
     output for the report names the reused address ahead of the one its own
     upload attached, and that the tally reads the directory the reuse task
-    unpacks into, so a reused suite never runs again and the summary links
+    unpacks into, so a reused suite never runs again, and the summary links
     the run that measured it.
     """
     job   = build()

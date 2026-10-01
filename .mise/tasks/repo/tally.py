@@ -5,10 +5,10 @@
 Pools the coverage of the Python suite and the site's suite into the one
 total the README badge reads, as the `repo:tally` task, from the JSON
 summary in each suite's report, read from the report a run of the same
-tree attached wherever `--reused` holds one and from the suite's own last
-coverage run otherwise. The task adds both suites as coverage.py's own
-`Numbers`, whose total the coverage.py FAQ defines as the statements and
-branches executed divided by every statement and branch the suite could
+tree attached, wherever `--reused` holds one, and from the suite's own
+last coverage run otherwise. The task adds both suites as coverage.py's
+own `Numbers`, whose total the coverage.py FAQ defines as the statements
+and branches executed divided by every statement and branch the suite could
 have executed, so the pooled total rounds exactly as coverage.py rounds
 its own and never falls below the 95% each suite holds on its own. With
 `--publish-to`, `History.publish` writes the total into that directory

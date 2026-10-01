@@ -28,6 +28,12 @@ export type Kind = Exclude<keyof typeof source, 'order'>
  */
 export const ORDER = source.order as readonly Kind[]
 /**
+ * The face KaTeX sets a formula's letters in, which every length's letter
+ * takes, in a drawing, among words, and in the sum, so each one reads as the
+ * same letter inside a formula.
+ */
+export const MATH = 'KaTeX_Math'
+/**
  * The custom property each kind of face is set through, the default theme's
  * own for the words and the code, and the site's for its display face.
  */

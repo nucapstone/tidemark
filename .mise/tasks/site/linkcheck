@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "linkcheck"
 #MISE depends     = ["site:build"]
-#MISE description = "Check every link and fragment written into the built site, the README, and the contributing guide against what exists"
+#MISE description = "Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists"
 #MISE dir         = "docs"
 
 dist="$PWD/.vitepress/dist"
@@ -24,4 +24,4 @@ lychee \
   --remap "^file://$dist${base%/}(/|\$) file://$dist/" \
   --root-dir "$dist" \
   "$@" \
-  .vitepress/dist ../.github/CONTRIBUTING.md ../.github/README.md
+  .vitepress/dist ../.github/CONTRIBUTING.md ../.github/README.md classroom

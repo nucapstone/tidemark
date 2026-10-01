@@ -338,7 +338,7 @@ def test_a_report_a_run_of_the_same_tree_attached_is_read_in_place_of_its_suite(
 ):
     """
     Asserts the task reads each suite's totals from the report a run of the
-    same tree attached wherever the reused directory holds one under the
+    same tree attached, wherever the reused directory holds one under the
     artifact's name, and from the suite's own last coverage run otherwise.
     """
     laid(measured / "reused", reused)

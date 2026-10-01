@@ -152,7 +152,7 @@ class Merged(BaseModel, frozen=True):
         """
         Unpacks each report `names` lists that one of these runs attached,
         and emits its address as an output named for the report, to
-        `$GITHUB_OUTPUT` when the variable is set and to stdout otherwise.
+        `$GITHUB_OUTPUT` when the variable is set, and to stdout otherwise.
         """
         path = environ.get("GITHUB_OUTPUT")
         with open(path, "a", encoding="utf-8") if path else nullcontext() as output:
