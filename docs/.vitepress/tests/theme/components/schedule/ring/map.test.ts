@@ -61,6 +61,8 @@ describe('the whole network', () => {
     expect(map.findAll('.tm-ring-plate .tm-pin')).toHaveLength(schedule.PLACES.length)
     expect(map.findAll('.tm-ring-row')).toHaveLength(0)
     expect(map.find('.visually-hidden').text()).toBe(NETWORK_SAID)
+    expect(map.classes()).toContain('tm-ring-whole')
+    expect(map.get('.tm-ring-plate').attributes('aria-label')).toBe(NETWORK_SAID)
   })
 
   test('leads the menu ahead of every place', () => {

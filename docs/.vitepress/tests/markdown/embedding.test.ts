@@ -69,7 +69,7 @@ describe('leaving a drawing to the widget that opens on it', () => {
 
   const IMAGE = '![The whole network](../figures/network_map.svg)'
 
-  it('drops the paragraph holding its image on the page placing the widget, keeping the words around it', () => {
+  it('drops the paragraph holding its image where the page places the widget, keeping the words around', () => {
     expect(page(IMAGE)).toBe('<p>Before it.</p>\n<p>After it.</p>\n')
   })
 
@@ -78,6 +78,6 @@ describe('leaving a drawing to the widget that opens on it', () => {
   })
 
   it('keeps a paragraph whose image shares it with words', () => {
-    expect(page('See ![the whole network](../figures/network_map.svg)')).toContain(`class="${PLATE_MARK} tr"`)
+    expect(page(`${IMAGE} at rest`)).toContain(`class="${PLATE_MARK} tr"`)
   })
 })

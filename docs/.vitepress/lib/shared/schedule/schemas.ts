@@ -4,12 +4,12 @@
  * place. A place stands as a dot of radius `dot`, and a pointer within `reach`
  * of one names it and picks it, or within `touch` of one where a finger
  * points. A place the pointer or the menu reaches is ringed at `halo` and
- * named by its title `named` off its dot, each letter running `glyph` across
- * the plate, over a second line `line` beneath the title where a view sets
- * one. The ring's span is named `span` below its edge, held to the plate's
- * margin within half of `room` of a side, a track's nearest point to the place
- * is a dot of radius `foot`, and the distance to it is written `leader` off the
- * middle of the line that reaches it.
+ * named by its title `named` off its dot, each letter running about `glyph`
+ * across the plate, over a second line `line` beneath the title where a view
+ * sets one. The ring's span is named `span` below its edge, held to the
+ * plate's margin within half of `room` of a side, a track's nearest point to
+ * the place is a dot of radius `foot`, and the distance to it is written
+ * `leader` off the middle of the line that reaches it.
  */
 export interface Ring {
   dot    : number

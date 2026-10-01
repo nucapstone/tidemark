@@ -43,9 +43,10 @@ function nearest(event: MouseEvent, plate: SVGSVGElement, spec: Ring = SCHEDULE.
 const touching = (event: MouseEvent): boolean => 'pointerType' in event && event.pointerType === 'touch'
 
 /**
- * A place's title set beside its dot and ringed, on its right where the
- * title's letters fit inside the plate there and on its left otherwise, with
- * `under` set on a line beneath the title where a view gives one.
+ * A place's title set beside its dot and ringed, with `under` set on a line
+ * beneath the title where a view gives one, both on the dot's right where the
+ * longer of the two lines fits inside the plate there and on its left
+ * otherwise.
  *
  * Args:
  *   mark    : The class the tag takes, which tells a preview from a hover.
@@ -57,7 +58,8 @@ const touching = (event: MouseEvent): boolean => 'pointerType' in event && event
 export function nameTag(mark: string, station: string, under?: string, spec: Ring = SCHEDULE.ring): VNode {
   const [x, y]    = AT.get(station)!
   const { title } = schedule.placeOf(station)
-  const right     = x + spec.named + title.length * spec.glyph <= PLATE.width
+  const letters   = Math.max(title.length, under?.length ?? 0)
+  const right     = x + spec.named + letters * spec.glyph <= PLATE.width
   const beside    = {
     'text-anchor' : right ? 'start' : 'end',
     'x'           : svg.fmt(right ? x + spec.named : x - spec.named)

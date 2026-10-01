@@ -2,7 +2,9 @@
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
+import * as coast                   from '../../../../../lib/shared/gauges/coast.ts'
 import * as gauges                  from '../../../../../lib/shared/gauges/stations.ts'
+import * as network                 from '../../../../../lib/shared/schedule/network.ts'
 import * as schedule                from '../../../../../lib/shared/schedule/schedule.ts'
 import { NetworkChart, networkKey } from '../../../../../theme/components/schedule/ring/network.ts'
 import { test }                     from '../../../../common/mounting.ts'
@@ -18,16 +20,34 @@ const TABLED = new Map(markdownOf('methods/schedule.md')
   .filter(line => line.startsWith('| ') && !line.startsWith('| **'))
   .map(line => line.split(' | ').map(cell => cell.replaceAll('|', '').trim()))
   .map(cells => [gauges.namesOf({ name: cells[0]! }).name, cells.at(-1)!]))
+/**
+ * Every place the page's table lists.
+ */
+const TABLES = schedule.PLACES.filter(place => TABLED.has(place.name))
+
+/**
+ * Markup as the page writes it back once set inside an element, which closes
+ * every element a builder writes self-closed.
+ */
+const serialized = (markup: string): string =>
+  Object.assign(document.createElement('div'), { innerHTML: markup }).innerHTML
 
 describe('the network on the plate', () => {
-  test.for(schedule.PLACES.filter(place => TABLED.has(place.name)).map(place => [place.title, place] as const))(
+  test.for(TABLES.map(place => [place.title, place] as const))(
     'gives the passes per cycle of %s as the page’s table does', ([, place]) => {
       const chart = mount(NetworkChart, { props: { previewed: place.station } })
-      expect(chart.findAll('.tm-ring-ghost text').at(1)!.text()).toBe(`${TABLED.get(place.name)} passes a cycle`)
+      expect(chart.findAll('.tm-ring-ghost text').at(1)!.text())
+        .toBe(`${TABLED.get(place.name)} passes a cycle`)
     })
 
   test('names every covered gauge the page’s table lists', () => {
-    expect(schedule.PLACES.filter(place => TABLED.has(place.name))).toHaveLength(TABLED.size)
+    expect(TABLES).toHaveLength(TABLED.size)
+  })
+
+  test('lays the coast on the water and the land the gauge map draws', () => {
+    const chart = mount(NetworkChart)
+    expect([chart.find('.tm-coast-sea').exists(), chart.find('.tm-coast-land').exists()])
+      .toStrictEqual([true, true])
   })
 
   test('names nothing while nothing is reached', () => {
@@ -40,5 +60,9 @@ describe('the key beside the network', () => {
     const key = mount({ render: networkKey })
     expect(key.findAll('.tm-ring-key-row').map(row => row.text()))
       .toStrictEqual([...gauges.KEY.map(entry => entry.name), 'Half swath'])
+    expect(key.findAll('.tm-chart-key-mark').map(mark => mark.element.innerHTML))
+      .toStrictEqual([...gauges.KEY.map(entry => coast.keyMark(entry.mark)), network.bandMark()].map(
+        serialized
+      ))
   })
 })

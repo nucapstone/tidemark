@@ -16,16 +16,29 @@ const tagged = (station: string, under?: string) =>
   mount(defineComponent({ render: () => nameTag('tm-ring-hover', station, under) }))
 
 describe('naming a place on the plate', () => {
-  test.for(schedule.PLACES.map(place => [place.title, place] as const))('keeps the title of %s inside the plate', ([, place]) => {
-    const text   = tagged(place.station).get('text')
-    const x      = Number(text.attributes('x'))
-    const across = place.title.length * SCHEDULE.ring.glyph
-    const runs   = { end: [x - across, x], start: [x, x + across] }[text.attributes('text-anchor') as 'end' | 'start']
-    expect([runs[0]! >= 0, runs[1]! <= PLATE.width]).toStrictEqual([true, true])
+  test.for(schedule.PLACES.map(place => [place.title, place] as const))(
+    'keeps the title of %s and its passes per cycle inside the plate', ([, place]) => {
+      const under  = schedule.passesPerCycle(place)
+      const text   = tagged(place.station, under).get('text')
+      const x      = Number(text.attributes('x'))
+      const across = Math.max(place.title.length, under.length) * SCHEDULE.ring.glyph
+      const anchor = text.attributes('text-anchor') as 'end' | 'start'
+      const runs   = { end: [x - across, x], start: [x, x + across] }[anchor]
+      expect([runs[0]! >= 0, runs[1]! <= PLATE.width]).toStrictEqual([true, true])
+    })
+
+  test('sets a short title on the right of a dot near the plate’s edge, where its letters fit', () => {
+    expect(tagged('Hohonu_tide_Machias_radar').get('text').attributes('text-anchor')).toBe('start')
+  })
+
+  test('stands the second line one line beneath the title', () => {
+    const [title, under] = tagged(schedule.PLACES[0]!.station, '3.80 passes a cycle').findAll('text')
+    expect(Number(under!.attributes('y')) - Number(title!.attributes('y'))).toBe(SCHEDULE.ring.line)
   })
 
   test('sets the line it is given beneath the title, and none where it is given none', () => {
-    const lines = (under?: string) => tagged(schedule.PLACES[0]!.station, under).findAll('text').map(one => one.text())
+    const lines = (under?: string) =>
+      tagged(schedule.PLACES[0]!.station, under).findAll('text').map(one => one.text())
     expect([lines('3.80 passes a cycle'), lines()])
       .toStrictEqual([[schedule.PLACES[0]!.title, '3.80 passes a cycle'], [schedule.PLACES[0]!.title]])
   })
