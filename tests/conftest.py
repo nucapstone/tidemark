@@ -28,11 +28,13 @@ from syrupy.assertion  import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from types import ModuleType, SimpleNamespace
 
-from hooks.paths             import Checkout
-from tidemark.figures.theme  import Theme
-from tidemark.gauges.catalog import Catalog
-from tidemark.storage.store  import Store
-from tidemark.swot.schedule  import Schedule
+from hooks.paths              import Checkout
+from tidemark.figures.charts  import Chart
+from tidemark.figures.schemas import Coastline
+from tidemark.figures.theme   import Theme
+from tidemark.gauges.catalog  import Catalog
+from tidemark.storage.store   import Store
+from tidemark.swot.schedule   import Schedule
 
 CLEARED = (
     "CLICOLOR", "COLORTERM", "COLUMNS", "COMMIT",
@@ -149,6 +151,26 @@ def clone(data: Store, pytestconfig: Config) -> Store:
 
 
 @fixture
+def coastline(data: Store) -> Coastline:
+    """
+    Writes a coastline of two islands where the site keeps its own, inside
+    `tmp_path`, which the `data` fixture makes the repository, so a map
+    draws on a shore the test declares.
+
+    Returns:
+        That coastline, read back through `Coastline.shipped`.
+    """
+    path = Coastline.destination()
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        "[[[-70, 43], [-69, 43], [-69, 44], [-70, 43]], "
+        "[[-68, 44], [-67.5, 44], [-67.5, 44.5], [-68, 44]]]"
+    )
+
+    return Coastline.shipped()
+
+
+@fixture
 def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
     """
     Roots a `Store` at `tmp_path`, so a test fills a data root of its own.
@@ -160,6 +182,22 @@ def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
     monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
 
     return Store()
+
+
+@fixture
+def figures(data: Store) -> Path:
+    """
+    Makes the figures directory inside `tmp_path`, which the `data` fixture
+    makes the repository, so a test saves a chart without touching the
+    committed drawings.
+
+    Returns:
+        That directory.
+    """
+    directory = Chart.directory()
+    directory.mkdir(parents=True)
+
+    return directory
 
 
 @fixture(autouse=True)

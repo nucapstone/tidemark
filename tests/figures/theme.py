@@ -10,10 +10,11 @@ from copy                import copy
 from importlib.resources import files
 from matplotlib          import rcParamsDefault, rc_context
 from matplotlib.axes     import Axes
-from matplotlib.colors   import is_color_like, to_rgba
+from matplotlib.colors   import is_color_like, to_hex, to_rgba
 from matplotlib.font_manager  import FontProperties, findfont, fontManager, ttfFontProperty
 from matplotlib.ft2font       import FT2Font
 from matplotlib.layout_engine import ConstrainedLayoutEngine
+from matplotlib.patches       import ArrowStyle
 from pathlib import Path
 from pytest  import MonkeyPatch, mark, param
 
@@ -77,6 +78,25 @@ def test_a_figure_is_one_plate_wide_on_the_dark_ground(axes: Axes):
     assert isinstance(figure.get_layout_engine(), ConstrainedLayoutEngine)
 
 
+def test_a_leader_takes_the_width_and_the_role_the_drawings_give_one(axes: Axes):
+    """
+    Asserts that a label drawn with the theme's leader joins its point by a
+    plain line at the leader width `Chrome` declares, in the color the dark
+    scheme gives the `deep` role.
+    """
+    theme = Theme()
+    arrow = axes.annotate(
+        "1.0",
+        (0, 0),
+        arrowprops = theme.leader,
+        xytext     = (1, 1)
+    ).arrow_patch
+
+    assert arrow.get_linewidth() == Chrome().leader
+    assert to_hex(arrow.get_edgecolor()) == theme.palette.shades["dark"]["deep"]
+    assert isinstance(arrow.get_arrowstyle(), ArrowStyle.Curve)
+
+
 def test_a_line_takes_the_trace_and_a_marker_the_open_ring(axes: Axes):
     """
     Asserts a line is drawn at the trace's width with round ends, and a
@@ -89,16 +109,15 @@ def test_a_line_takes_the_trace_and_a_marker_the_open_ring(axes: Axes):
     assert (ring.get_fillstyle(), ring.get_markeredgewidth()) == ("none", 1.5)
 
 
-def test_a_scatter_draws_its_rings_at_the_trace_width(axes: Axes):
+def test_a_mark_takes_the_step_the_dark_scheme_shows_a_color_in():
     """
-    Asserts a scatter's markers are unfilled rings whose edges take the
-    trace's width, since matplotlib draws a scatter's edges at the line
-    width.
+    Asserts that `shown` reads the step of a color the dark scheme shows a
+    mark in, which for toronto differs from the color itself.
     """
-    rings = axes.scatter([0, 1], [0, 1])
+    theme = Theme()
 
-    assert len(rings.get_facecolor()) == 0
-    assert list(rings.get_linewidths()) == [2.5]
+    assert theme.shown("toronto") == theme.palette.shades["dark"]["toronto-shown"]
+    assert theme.shown("toronto") != theme.palette.colors["toronto"]
 
 
 @mark.parametrize("axis", ["xaxis", "yaxis"])
@@ -126,6 +145,18 @@ def test_each_axis_carries_the_ladder_of_ticks(axes: Axes, axis: str):
         palette.colors["cashmere"],
         palette.shades["dark"]["quiet"]
     )
+
+
+def test_a_scatter_draws_its_rings_at_the_trace_width(axes: Axes):
+    """
+    Asserts a scatter's markers are unfilled rings whose edges take the
+    trace's width, since matplotlib draws a scatter's edges at the line
+    width.
+    """
+    rings = axes.scatter([0, 1], [0, 1])
+
+    assert len(rings.get_facecolor()) == 0
+    assert list(rings.get_linewidths()) == [2.5]
 
 
 def test_a_shipped_face_wins_over_a_copy_the_machine_has_installed(

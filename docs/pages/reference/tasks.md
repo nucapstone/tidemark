@@ -30,12 +30,13 @@ The `data:` group reaches the services the project reads and clears what a fetch
 
 ### Docs
 
-The `docs:` group rewrites every region a page takes from a declaration the repository already carries, such as the subcommands on [The Command Line](commands.md) and the tables on this page, which read each task out of the listing `mise` keeps from the frontmatter every task declares.
+The `docs:` group rewrites every region a page takes from a declaration the repository already carries, such as the subcommands on [The Command Line](commands.md) and the tables on this page, which read each task out of the listing `mise` keeps from the frontmatter every task declares. `docs:draw` draws the network map on [The Pass Schedule](../methods/schedule.md#across-the-network) from the tables the package ships, and `mise draw` runs it ahead of the site's own drawings.
 
 <!-- tidemark-tasks-docs -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
+| `mise run docs:draw` | `docs:draw` | *Draw the network map from the tables the package ships* |
 | `mise render` | `docs:render` | *Render each page's tables and footnotes from the declarations* |
 
 <!-- /tidemark-tasks-docs -->

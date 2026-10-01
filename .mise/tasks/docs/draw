@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Draw the network map from the tables the package ships"
+
+tidemark draw
