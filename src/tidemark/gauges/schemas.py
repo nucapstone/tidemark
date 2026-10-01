@@ -62,7 +62,8 @@ class Fetched(Retrieved):
     lives here once. A subclass names the address it starts from, or
     inherits it from an intermediate base holding the one address a whole
     service answers at, and names how to read the values out of the response
-    where they do not arrive as plain JSON.
+    where they do not arrive as plain JSON. A subclass whose service needs a
+    session of another kind declares its own `opened`.
 
     A response the service refuses raises `HTTPError`, or `RetryError` once
     the session's retries of it run out, before any field is read.
@@ -106,16 +107,16 @@ class Fetched(Retrieved):
 
         return response
 
-    @staticmethod
-    def connection() -> Session:
+    @classmethod
+    def connection(cls) -> Session:
         """
         Finds the session the calling thread's requests go through, one for
         each thread, which every request that thread sends shares.
 
         Returns:
-            The session `opened` builds for this thread.
+            The session the record's `opened` builds for this thread.
         """
-        return Fetched.opened(get_ident())
+        return cls.opened(get_ident())
 
     @classmethod
     def fetched(cls, path: str, **params: str) -> Self:

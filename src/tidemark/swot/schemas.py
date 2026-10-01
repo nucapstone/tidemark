@@ -15,16 +15,16 @@ from datetime              import datetime
 from earthaccess           import __auth__, download, search_data
 from functools             import cache
 from h5netcdf              import File
+from more_itertools        import map_reduce
 from numpy                 import array, cos, degrees, flatnonzero, ndarray, radians, zeros
 from operator              import attrgetter
 from pathlib               import Path
 from polars                import DataFrame, Expr, Int64, Series, String, col, concat
 from pydantic              import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
-from requests              import Session
-from requests.adapters     import HTTPAdapter
+from requests              import HTTPError, Response, Session
+from requests.adapters     import HTTPAdapter, Retry
 from resource              import RLIMIT_NOFILE, getrlimit, setrlimit
 from shutil                import rmtree
-from threading             import get_ident
 from typing                import ClassVar, Self
 from xarray                import Dataset, decode_cf, open_dataset
 from xml.etree.ElementTree import fromstring
@@ -272,13 +272,10 @@ class Listing(RootModel[list[Granule]]):
         PO.DAAC's OPeNDAP service by the track each was flown along, keeping
         the order of the listing within each track.
         """
-        tracks: dict[Track, list[Granule]] = {}
-
-        for granule in self:
-            if granule.opendap is not None:
-                tracks.setdefault(granule.track, []).append(granule)
-
-        return tracks
+        return map_reduce(
+            (granule for granule in self if granule.opendap is not None),
+            attrgetter("track")
+        )
 
     @classmethod
     def searched(cls, subset: Subset) -> Self:
@@ -303,15 +300,21 @@ class Listing(RootModel[list[Granule]]):
         return cls(sorted(newest.values(), key=attrgetter("start")))
 
 
-class OpendapPass(BaseModel, extra="forbid", frozen=True):
+class OpendapPass(Fetched):
     """
     One pass as PO.DAAC's OPeNDAP service describes it in its DAP4 metadata
     response, its DMR, which names every variable the pass holds.
 
-    Every request goes through a session each thread holds, and a
-    request the service answers with a 404 raises `Unserved` in place of
-    `HTTPError`.
+    Every request goes through the session the calling thread holds, as
+    every record's does, and a request the service answers with a 404 raises
+    `Unserved` in place of `HTTPError`. `retries` retries as the gauge
+    fetch's sessions do, apart from a 500, which the service answers a
+    refused login with in place of a 401.
     """
+
+    retries: ClassVar[Retry] = Fetched.retries.new(
+        status_forcelist = set(Fetched.retries.status_forcelist) - {500}
+    )
 
     url: str
     """
@@ -325,28 +328,31 @@ class OpendapPass(BaseModel, extra="forbid", frozen=True):
     """
 
     @classmethod
-    def answered(cls, constraint: str, path: Path, url: str) -> Path:
+    def answered(cls, url: str, **params: str) -> Response:
         """
-        Writes the service's NetCDF-4 response holding what `constraint`
-        names of the pass at `url` to `path`.
+        Requests `url` through the calling thread's session, with `params`
+        as the query.
 
         Returns:
-            `path`, once the response is written.
-        """
-        path.write_bytes(cls.requested(f"{url}.dap.nc4", constraint))
+            The response the service answered with.
 
-        return path
-
-    @staticmethod
-    def connection() -> Session:
+        Raises:
+            HTTPError  : When the service answers with another error status
+                         its session does not retry.
+            RetryError : When the service still answers a status the session
+                         retries once its last retry has run.
+            Unserved   : When the service answers with a 404, as it does for
+                         a pass it does not serve.
         """
-        Finds the session the calling thread's requests go through, one for
-        each thread, which every request that thread sends shares.
+        try:
+            return super().answered(url, **params)
+        except HTTPError as error:
+            if error.response.status_code == 404:
+                raise Unserved(
+                    f"PO.DAAC's OPeNDAP service does not serve {url}"
+                ) from error
 
-        Returns:
-            The session `opened` builds for this thread.
-        """
-        return OpendapPass.opened(get_ident())
+            raise
 
     def constraint(self, lines: range) -> str:
         """
@@ -376,7 +382,7 @@ class OpendapPass(BaseModel, extra="forbid", frozen=True):
             url       = url,
             variables = tuple(
                 element.get("name")
-                for element in fromstring(cls.requested(f"{url}.dmr"))
+                for element in fromstring(cls.answered(f"{url}.dmr").content)
                 if element.tag.rpartition("}")[2] not in ("Attribute", "Dimension")
             )
         )
@@ -391,10 +397,8 @@ class OpendapPass(BaseModel, extra="forbid", frozen=True):
 
         `Auth.get_session` in `earthaccess` builds it from the login
         `tidemark login` saved, sending its token as a bearer token that
-        `requests` strips from any request redirected to another host. It
-        retries as `Fetched.retries` in `tidemark.gauges.schemas` declares,
-        apart from a 500, which the service answers a refused login with in
-        place of a 401.
+        `requests` strips from any request redirected to another host, and
+        every request is retried as `retries` declares.
 
         Args:
             thread: The number `threading.get_ident` gives the thread.
@@ -403,45 +407,9 @@ class OpendapPass(BaseModel, extra="forbid", frozen=True):
             That session, built once for each thread identity.
         """
         session = __auth__.get_session()
-        session.mount(
-            "https://",
-            HTTPAdapter(
-                max_retries = Fetched.retries.new(
-                    status_forcelist = set(Fetched.retries.status_forcelist) - {500}
-                )
-            )
-        )
+        session.mount("https://", HTTPAdapter(max_retries=OpendapPass.retries))
 
         return session
-
-    @staticmethod
-    def requested(url: str, constraint: str | None = None) -> bytes:
-        """
-        Requests `url` through the calling thread's session, sending
-        `constraint` as the DAP4 constraint where one is given.
-
-        Returns:
-            The body the service answered with, decompressed.
-
-        Raises:
-            HTTPError  : When the service answers with another error status
-                         its session does not retry.
-            RetryError : When the service still answers a status the session
-                         retries once its last retry has run.
-            Unserved   : When the service answers with a 404, as it does for
-                         a pass it does not serve.
-        """
-        response = OpendapPass.connection().get(
-            url,
-            params  = {"dap4.ce": constraint} if constraint else None,
-            timeout = 60
-        )
-
-        if response.status_code == 404:
-            raise Unserved(f"PO.DAAC's OPeNDAP service does not serve {url}")
-        response.raise_for_status()
-
-        return response.content
 
     def subset(self, lines: range, path: Path) -> Path:
         """
@@ -451,7 +419,21 @@ class OpendapPass(BaseModel, extra="forbid", frozen=True):
         Returns:
             `path`, once the response is written.
         """
-        return self.answered(self.constraint(lines), path, self.url)
+        return self.written(self.constraint(lines), path, self.url)
+
+    @classmethod
+    def written(cls, constraint: str, path: Path, url: str) -> Path:
+        """
+        Writes the service's NetCDF-4 response holding what `constraint`
+        names of the pass at `url` to `path`.
+
+        Returns:
+            `path`, once the response is written.
+        """
+        response = cls.answered(f"{url}.dap.nc4", **{"dap4.ce": constraint})
+        path.write_bytes(response.content)
+
+        return path
 
 
 class Reach(Request):
@@ -716,8 +698,8 @@ class Subset(Request):
         """
         Finds the run of lines crossing the box on the track every pass
         in `served` was flown along, from every pixel of every line of the
-        first of them the service serves, since every pass on one track
-        crosses the box on the same lines.
+        first of them whose positions the service answers with, since every
+        pass on one track crosses the box on the same lines.
 
         Args:
             scratch : The directory the positions are written into.
@@ -728,25 +710,34 @@ class Subset(Request):
             The run, as `Reach.lines` finds it.
 
         Raises:
-            Unserved: When the service serves none of the passes.
+            OSError  : The last failure where a pass the service serves
+                       answers with positions that fail to arrive or to
+                       open, and no other pass answers with any.
+            Unserved : When the service serves none of the passes.
         """
+        failure = None
+
         for granule in served:
-            with suppress(Unserved):
+            try:
                 positions = self.decoded(
                     ("latitude", "longitude"),
-                    OpendapPass.answered(
+                    OpendapPass.written(
                         "/latitude;/longitude",
                         scratch / f"positions-{granule.name}",
                         granule.opendap
                     )
                 )
-
+            except Unserved:
+                continue
+            except OSError as error:
+                failure = error
+            else:
                 return self.reach.lines(
                     positions["latitude"].values,
                     positions["longitude"].values
                 )
 
-        raise Unserved(
+        raise failure or Unserved(
             f"PO.DAAC's OPeNDAP service serves no pass on the track of {served[0].name}"
         )
 

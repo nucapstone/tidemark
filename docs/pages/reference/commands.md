@@ -151,7 +151,7 @@ mise run data:fetch:gauges -- --refresh
 
 Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.
 
-Requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for its lines that cross the box around the gauges, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. Every request goes through the login `tidemark login` saved, or through that command's prompt where none is saved. The collection, the file each pass is read from, and the reach are the ones the settings name.
+Requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for its lines that cross the box around the gauges and keeping the response as the pass's part, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. Every request goes through the login `tidemark login` saved, or through that command's prompt where none is saved. The collection, the file each pass is read from, and the reach are the ones the settings name.
 
 Prints how many passes it listed, fetched, and kept, and how many samples it wrote and where, and exits 1 when:
 
