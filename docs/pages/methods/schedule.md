@@ -12,9 +12,9 @@ The mission's [*Science Data Products User Handbook*](https://archive.podaac.ear
 - **The gauge sits in the gap**, *where it lies within 10 km of the track, beneath the satellite, between the two swaths*
 - **The gauge lies beyond the swath**, *where it sits more than 60 km off the track, or where the lines the fetch kept stop short of it, so that no line runs across it*
 
-The schedule keeps the first two and leaves out the third, and it reads where a gauge itself sits rather than where the nearest height lies. The product the fetch reads carries no height from the altimeter looking straight down along the track, as its product description notes, so a gauge in the gap is measured only where the heights at the inner edge of a swath fall within the 5 km the comparison reads around it. A pass retraces its ground track to within about a kilometer, so the schedule gives each gauge one distance from each pass near it, the median over the cycles the fetch kept, and no pass the fetch kept covers a gauge in one cycle and leaves it in the gap in another.
+The schedule keeps the first two and leaves out the third, and it reads where a gauge itself sits, rather than where the nearest height lies. The product the fetch reads carries no height from the altimeter looking straight down along the track, as its product description notes, so a gauge in the gap is measured only where the heights at the inner edge of a swath fall within the 5 km the comparison reads around it. A pass retraces its ground track to within about a kilometer, so the schedule gives each gauge one distance from each pass near it, the median over the cycles the fetch kept, and no pass the fetch kept covers a gauge in one cycle and leaves it in the gap in another.
 
-`mise run data:schedule` rebuilds the schedule the map and the table below are drawn from, out of the passes `mise run data:fetch:swot` fetched. Picking a gauge from the menu or on the map rings it at 10 and 60 km and lights the track of every pass near it, and pointing at a pass in the list marks where its track runs nearest the gauge.
+`mise run data:schedule` rebuilds the schedule the map and the table below are drawn from, out of the passes `mise run data:fetch:swot` fetched. Picking a gauge from the menu or on the map rings it at 10 and 60 km, and lights the track of every pass near it, and pointing at a pass in the list marks where its track runs nearest the gauge.
 
 <!-- tidemark-schedule-sides -->
 
@@ -54,7 +54,7 @@ The schedule keeps the first two and leaves out the third, and it reads where a 
 
 ## Passes per Cycle
 
-SWOT numbers the **584** passes of each 21-day cycle, and a pass keeps its number from one cycle to the next, so the pass numbers covering a gauge fix how many times a cycle it can be compared. For every gauge, the schedule counts the passes whose swath covered it, lists their pass numbers, and divides the passes by the cycles the fetched passes span, where a cycle counts once any of its passes covers a gauge. It counts the passes over where a gauge sits whether or not the gauge was recording, which is why Wells, which NOAA removed before SWOT launched, still counts its passes.
+SWOT numbers the **584** passes of each 21-day cycle, and a pass keeps its number from one cycle to the next, so the pass numbers covering a gauge fix how many times a cycle it can be compared. For every gauge, the schedule counts the passes whose swath covered it, lists their pass numbers, and divides the passes by the cycles the fetched passes span, where a cycle counts once any of its passes covers a gauge. It counts the passes over where a gauge sits, whether or not the gauge was recording, which is why Wells, which NOAA removed before SWOT launched, still counts its passes.
 
 The daily orbit SWOT flew in its first months, which [The Satellite Passes](../sources/swot.md#the-passes-kept) describes, numbers its passes on a scheme of its own, and the handbook tells the two orbits apart by cycle, the 21-day orbit running from cycle 1 to 399 and the earlier orbit from 400 to 578, so the schedule counts the 21-day orbit alone. None of the earlier orbit's passes covers a gauge in any case, since the one track it flew across the box around the gauges ran about 80 km from the nearest gauge, well past the 60 km edge of its swath.
 
@@ -66,7 +66,7 @@ A look is due at a gauge in each cycle of each pass covering it, from the first 
 2. It measures how far into its cycle each pass crossed each gauge, over every look the fetched passes hold, and takes the median, since a pass crosses a gauge the same time into every cycle.
 3. It dates each look the fetched passes lack that far into its own cycle.
 
-Across the fetched passes the repeat period comes to 20.86 days, and every look they hold falls within 3 seconds of the time into its cycle its pass keeps, so a look they lack is dated to the minute. `mise run data:schedule` rebuilds the looks, the calendar, and the table below. The calendar shows nine weeks of one gauge at a time, a filled circle on each day a pass came over it and a dashed one on each day a look was due that the fetched passes lack, and a ring on the strip beneath it takes the calendar to the look it stands for.
+Across the fetched passes, the repeat period comes to 20.86 days, and every look they hold falls within 3 seconds of the time into its cycle its pass keeps, so a look they lack is dated to the minute. `mise run data:schedule` rebuilds the looks, the calendar, and the table below. The calendar shows nine weeks of one gauge at a time, a filled circle on each day a pass came over it and a dashed one on each day a look was due that the fetched passes lack, and a ring on the strip beneath it takes the calendar to the look it stands for.
 
 <!-- tidemark-schedule-looks -->
 

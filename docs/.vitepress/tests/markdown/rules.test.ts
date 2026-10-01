@@ -45,6 +45,28 @@ describe('the rules the site adds, against a page the site ships', () => {
   })
 })
 
+describe('the formulas a page writes between dollar signs', () => {
+  it('sets an inline formula with KaTeX', () => {
+    expect(site.render('A pass gives $h + d = z$ at the gauge.')).toContain('class="katex"')
+  })
+
+  it('sets a formula on lines of its own as a display', () => {
+    expect(site.render('$$\nh + d = z\n$$')).toContain('class="katex-display"')
+  })
+
+  it('sets the sum the network page writes beneath its drawing with KaTeX, and its costs as text', () => {
+    const page = site.render(markdownOf('background/network.md'), { relativePath: 'background/network.md' })
+    expect(page).toContain('class="katex"')
+    expect(page).toContain('$75,000 to more than $1,000,000')
+  })
+
+  it('leaves a dollar amount written with a backslash as text', () => {
+    const amounts = site.render('A station costs \\$75,000 to more than \\$1,000,000.')
+    expect(amounts).not.toContain('katex')
+    expect(amounts).toContain('$75,000 to more than $1,000,000')
+  })
+})
+
 describe('the order the rules walk a page in', () => {
   it('marks words behind the inline rules, then keeps runs whole and places drawings last', async () => {
     const built = await renderer()

@@ -6,9 +6,9 @@
 
 Two filters decide which gauges reach the table at all.
 
-1. The catalog searches the ERDDAP for every dataset publishing `sea_surface_height_above_geopotential_datum`, the CF standard name every water level on that server carries, so a gauge from any maker or operator is found whatever pattern its dataset id follows.
+1. The catalog searches the ERDDAP for every dataset publishing `sea_surface_height_above_geopotential_datum`, the CF standard name every water level on that server carries, so a gauge from any maker or operator is found, whatever pattern its dataset id follows.
 2. Of those, the catalog keeps the gauges in Maine, reading the state out of the dataset's id and its title together, since the server publishes no field naming it:
-   - Neither field carries the state for every gauge, in that the two Machias datasets name Maine only in the title while the Squamscott River dataset names New Hampshire only in the id.
+   - Neither field carries the state for every gauge, in that the two Machias datasets name Maine only in the title, while the Squamscott River dataset names New Hampshire only in the id.
    - A dataset naming no state, and one naming two different states, are both left out.
 
 Each gauge the catalog keeps then reports the datum its own water level sits on, read from the attribute the ERDDAP publishes on that variable, so the table records a verified reference rather than an assumed one. Every Maine gauge on that server names the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml), and one naming another datum, or none at all, raises a notice. The low-cost gauges also publish the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality flags beside each reading, which [The Gauge Series](series.md#a-reading-and-its-flags) sets out with the gauges that publish none.
@@ -22,7 +22,7 @@ The table holds two kinds of gauge, and the `anchor` column says which is which.
 
 `Catalog.shipped()` reads the table, and its `low_cost`, `anchors`, and `unsurveyed` properties hold the targets, the anchors, and the gauges carrying no surveyed elevation.
 
-The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations all sit on the open coast, whereas the USGS gauges sit up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis. The three on the Kennebec sit in the gap beneath the satellite on both passes that cross the river, as [Across the Network](../methods/schedule.md#across-the-network) sets out, leaving Camp Ellis the one USGS gauge a pass covers.
+The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations all sit on the open coast, whereas the USGS gauges sit up the Kennebec at Augusta, Gardiner, and Hallowell, and on the Saco at Camp Ellis. The three on the Kennebec sit in the gap beneath the satellite on both passes that cross the river, as [Across the Network](../methods/schedule.md#across-the-network) sets out, leaving Camp Ellis the one USGS gauge a pass covers.
 
 ## The Machias Pair
 
@@ -43,12 +43,12 @@ The sensing technology matters because an ultrasonic sensor's reading depends on
 
 Some gauges carry no sensor type at all.
 
-- A Greenstream gauge appears under no Hohonu station, so the rebuild reports a notice and the column stays empty.
+- A Greenstream gauge appears under no Hohonu station, so the rebuild reports a notice, and the column stays empty.
 - The GMRI Pier gauge in Portland has a dashboard station whose page lists no sensor, which also raises a notice.
 - An anchor has no dashboard station, so the USGS gauges raise the same notice the Greenstream gauges do, whereas the NOAA stations reach the table from CO-OPS and are never looked up on the dashboard.
 
 ## The Surveyed Elevation
 
-No service publishes the surveyed elevation of a sensor, the number each target is estimated for. The [Hohonu dashboard](stations.md#the-services) does give each Hohonu gauge's flood thresholds both above NAVD 88 and as a distance to the water, and each pair adds up to the sensor's elevation in use, the one the network subtracts each distance from, so the distance *d* is that elevation less the published water surface elevation wherever it held. The stakeholder has the surveyed elevations from the GNSS surveys [The Unsurveyed Gauge](../background/network.md#distance-and-survey) describes, which tie each surveyed sensor to NAVD 88 under the protocol [SECOORA](https://secoora.org/) sets for the network, whose goal of holding the total vertical uncertainty under **five centimeters** is a design goal rather than a measured result.
+No service publishes the surveyed elevation of a sensor, the number each target is estimated for. The [Hohonu dashboard](stations.md#the-services) does give each Hohonu gauge's flood thresholds both above NAVD 88 and as a distance to the water, and each pair adds up to the sensor's elevation in use, the one the network subtracts each distance from, so the distance *d* is that elevation less the published water surface elevation, wherever it held. The stakeholder has the surveyed elevations from the GNSS surveys [The Unsurveyed Gauge](../background/network.md#distance-and-survey) describes, which tie each surveyed sensor to NAVD 88 under the protocol [SECOORA](https://secoora.org/) sets for the network, whose goal of holding the total vertical uncertainty under **five centimeters** is a design goal rather than a measured result.
 
 The survey columns sit empty rather than absent for every gauge whose survey the table does not carry, and a rebuild reports a notice when one of them goes missing from the table altogether.

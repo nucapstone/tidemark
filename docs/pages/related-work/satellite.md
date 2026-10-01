@@ -16,7 +16,7 @@ The drawing below cuts the satellite and the swaths it images the sea in out of 
 
 ## Its Measured Size
 
-The in-flight figures come from comparing SWOT's heights across the swath with each other and with the satellite's nadir altimeter (*a conventional radar looking straight down*), a test that cannot detect an error both instruments share, such as one in the orbit[^ubelmann2024]. The Bass Strait buoys give an absolute check, because they observe the sea surface in the satellite's own reference frame, and against them the earlier product version had a mean of −102.2 mm and a standard deviation of 58.7 mm[^hay2025]. None of the SWOT studies estimates a change in its heights over the years. Comparisons with the tide gauge network have exposed instrument problems in past altimeter series, a drifting water vapor radiometer among them[^ray2023].
+The in-flight figures come from comparing SWOT's heights across the swath with each other and with the satellite's nadir altimeter (*a conventional radar looking straight down*), a test that cannot detect an error both instruments share, such as one in the orbit[^ubelmann2024]. The Bass Strait buoys give an absolute check, because they observe the sea surface in the satellite's own reference frame, and against them, the earlier product version had a mean of −102.2 mm and a standard deviation of 58.7 mm[^hay2025]. None of the SWOT studies estimates a change in its heights over the years. Comparisons with the tide gauge network have exposed instrument problems in past altimeter series, a drifting water vapor radiometer among them[^ray2023].
 
 ## Workarounds in the Studies
 

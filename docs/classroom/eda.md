@@ -6,7 +6,7 @@ This is our first look at the data behind the goal in [`proposal.md`](proposal.m
 
 ![Every catalog gauge on the Maine coast beneath the half swaths of the SWOT passes that cover a gauge, each beside its passes per cycle](../pages/figures/network_map.png)
 
-The map shows every gauge in the station catalog under the half swaths of the passes that cover it, with its passes per cycle beside it. SWOT's 21-day orbit repeats the same tracks every cycle, so the pass numbers that cover a gauge set how often we can compare at it. We found every gauge outside the Kennebec covered 0.9 to 3.8 times per cycle. The passes fetched so far already cross each covered gauge 51 to 213 times, before quality flags and gaps in a gauge's own record thin them out.
+The map shows every gauge in the station catalog under the strips of water that each SWOT pass measures, the two halves of its swath, with the gauge's passes per cycle beside it. SWOT's 21-day orbit repeats the same tracks every cycle, so the pass numbers that cover a gauge set how often we can compare at it. We found every gauge outside the Kennebec covered 0.9 to 3.8 times per cycle. The passes fetched so far already cross each covered gauge 51 to 213 times, before quality flags and gaps in a gauge's own record thin them out.
 
 | **Pass Numbers** | **Passes per Cycle** | **Passes So Far** | **Gauges** |
 |---|---|---|---|
@@ -18,7 +18,7 @@ The map shows every gauge in the station catalog under the half swaths of the pa
 
 - The seven Kennebec gauges sit in the gap beneath the satellite on both passes that cross the river, as **[Across the Network](https://tidemark.fyi/methods/schedule#across-the-network)** shows.
 - Gauges covered by only one pass number rely most on the anchors, as **[One Pass Number Alone](https://tidemark.fyi/methods/schedule#one-pass-number-alone)** explains.
-- The fetched passes hold 2,716 of the 2,834 looks due at the gauges, listed in **[Looks Held and Missing](https://tidemark.fyi/methods/schedule#looks-held-and-missing)**.
+- Of the 2,834 times a pass was due over a gauge, the passes we fetched hold 2,716, as listed in **[Looks Held and Missing](https://tidemark.fyi/methods/schedule#looks-held-and-missing)**.
 
 ## The Gauge Records
 
@@ -27,8 +27,8 @@ The map shows every gauge in the station catalog under the half swaths of the pa
 | *Every gauge publishes a water surface elevation above NAVD 88, not its distance down to the water* | **[A Reading and Its Flags](https://tidemark.fyi/sources/series#a-reading-and-its-flags)** |
 | *Every low-cost gauge but Scarborough publishes QARTOD quality flags, and the USGS gauges publish none* | **[A Reading and Its Flags](https://tidemark.fyi/sources/series#a-reading-and-its-flags)** |
 | *The USGS gauges read every six minutes, the Greenstream gauges every six or fifteen, and a Hohonu gauge anywhere from every half minute to every twelve minutes, and the interval can change partway through a series* | **[A Reading and Its Flags](https://tidemark.fyi/sources/series#a-reading-and-its-flags)** |
-| *Each Hohonu gauge's flood thresholds are given both above NAVD 88 and as a distance to the water, and each pair adds up to the sensor's elevation in use* | **[Reading the Sensor Type](https://tidemark.fyi/sources/coverage#reading-the-sensor-type)** |
-| *In October 2024, the two Machias sensors' elevations in use sat 12.5 cm above and 5.2 cm below today's, so each changed partway through its record* | [The Hohonu dashboard](https://dashboard.hohonu.io/) |
+| *Each Hohonu gauge's flood thresholds are given both above NAVD 88 and as a distance to the water, and each pair adds up to the sensor elevation the network uses* | **[Reading the Sensor Type](https://tidemark.fyi/sources/coverage#reading-the-sensor-type)** |
+| *In October 2024, the elevations the network used for the two Machias sensors sat 12.5 cm above and 5.2 cm below today's, so each changed partway through its record* | [The Hohonu dashboard](https://dashboard.hohonu.io/) |
 | *The Fore River sensor has no water beneath it at a spring low tide* | [Its dashboard page](https://dashboard.hohonu.io/station/hohonu-191) |
 
 ## The Anchors
@@ -46,13 +46,13 @@ The NOAA stations and the USGS gauges come with a vertical reference an agency h
 | Camp Ellis, on the Saco | 270, 313 | The only USGS gauge a pass covers |
 | Augusta, Gardiner, and Hallowell, on the Kennebec | None | In the gap beneath the satellite |
 
-That leaves Eastport, Cutler, Portland, Seavey Island, and Camp Ellis to set the overall level. Within the default 5 km `radius-m`, we found the product flags almost no `ssh_karin` height as good at any of them, which matters for the product choice in [#69](https://github.com/nucapstone/tidemark/issues/69) and for the radius the pass reduction settles on.
+That leaves Eastport, Cutler, Portland, Seavey Island, and Camp Ellis to set the overall level. Within the default 5 km search radius, we found that almost none of the product's standard heights are flagged good at any of them, which matters for the product choice in [#69](https://github.com/nucapstone/tidemark/issues/69) and for the radius the pass reduction settles on.
 
 ## Data and Code
 
 - **Gauges**: The station catalog, `src/tidemark/gauges/stations.parquet`, comes from the [NERACOOS ERDDAP](https://data.neracoos.org/erddap/), the [NOAA CO-OPS metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), and the [Hohonu dashboard](https://dashboard.hohonu.io/), as **[Inside the Station Catalog](https://tidemark.fyi/sources/stations)** explains.
 - **Passes**: The passes come from the [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://podaac.jpl.nasa.gov/dataset/SWOT_L2_LR_SSH_D) collection at [PO.DAAC](https://podaac.jpl.nasa.gov/), fetched into `data/swot/`, which git ignores, so nothing fetched enters the repository.
-- **Schedule**: The pass schedule the package ships under `src/tidemark/swot/` holds each gauge's distance from every pass and the passes held and missing, as **[The Pass Schedule](https://tidemark.fyi/methods/schedule)** explains.
+- **Schedule**: The pass schedule the package ships under `src/tidemark/swot/` holds each gauge's distance from every pass, and which passes we have and which are missing, as **[The Pass Schedule](https://tidemark.fyi/methods/schedule)** explains.
 - **Figure**: `src/tidemark/figures/network.py` draws the map from the catalog and the schedule.
 
 ## Recreating the Figure
