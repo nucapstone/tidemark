@@ -30,7 +30,8 @@ describe('a length’s letter among words', () => {
 
   it('serves KaTeX’s math italic, each length in the text ramp step the palette holds at 4.5:1', () => {
     expect(letters.lettersCss()).toMatchInlineSnapshot(`
-      ".tm-length { font-family: KaTeX_Math; font-size: 1.21em; font-style: italic; }
+      ":root { --tm-font-math: KaTeX_Math; }
+      .tm-length { font-family: var(--tm-font-math); font-size: 1.21em; font-style: italic; }
       .tm-length-d { color: var(--tm-celadon-text); }
       .tm-length-h { color: var(--tm-apricot-text); }
       .tm-length-z { color: var(--tm-ube-text); }"

@@ -1,4 +1,5 @@
-import * as paint from './paint.ts'
+import { MATH }         from '../identity/faces.ts'
+import * as paint       from './paint.ts'
 import { TEXT, swatch } from '../palette.ts'
 
 const LETTER = 'tm-length'
@@ -41,6 +42,6 @@ export function lettersCss(): string {
   const colors = Object.entries(paint.LENGTHS).map(
     ([length, slot]) => `.${tinted(length as paint.Length)} { color: ${swatch(TEXT[paint.PAINTED[slot]])}; }`
   )
-  const letter = `.${LETTER} { font-family: KaTeX_Math; font-size: 1.21em; font-style: italic; }`
-  return [letter, ...colors].join('\n')
+  const letter = `.${LETTER} { font-family: var(--tm-font-math); font-size: 1.21em; font-style: italic; }`
+  return [`:root { --tm-font-math: ${MATH}; }`, letter, ...colors].join('\n')
 }
