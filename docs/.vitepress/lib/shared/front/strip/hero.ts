@@ -31,7 +31,7 @@ function callout(
   ] as const
 
   return svg.el('g', { class: strip.hook('chain'), opacity: chain.shown }, [
-    ...legs.map((leg, index) => svg.el('g', { class: paint.tone(leg.name) }, [
+    ...legs.map((leg, index) => svg.el('g', { class: paint.tone(leg.name), ...answering([leg.name]) }, [
       svg.el('path', { class: marked('dotted', leg.side), d: chain[leg.side] }),
       svg.el('path', { class: marked('arrow', `${leg.side}-at`), d: chain[`${leg.side}At`] }),
       svg.el('path', { class: paint.of('arrow'), d: marks.arrowhead([column, leg.end], leg.turn) }),
@@ -41,12 +41,41 @@ function callout(
         y     : chain.letters[index]!
       })
     ])),
-    svg.el('g', { class: paint.tone('z') }, [
+    svg.el('g', { class: paint.tone('z'), ...answering(['z']) }, [
       ...marks.dimension({ from: zero, known: false, to: face, x: solve }),
       svg.words('z', { class: paint.of('serif'), x: solve + letter.aside, y: face + letter.below })
     ])
   ])
 }
+
+/**
+ * The pass's swaths, the glow along each, and its track, clipped to the sky
+ * and gathered under the pass's entry.
+ */
+const beamOf = (first: strip.Frame): string =>
+  svg.el('g', { class: strip.hook('beam'), 'clip-path': 'url(#tr-sky)', opacity: first.shown }, [
+    gathered(['pass'], [
+      ...first.wedges.map(d =>
+        svg.el('path', { class: marked('swath', 'wedge'), d, fill: paint.filled('beam') })),
+      ...first.lit.map(d => svg.el('path', { class: marked('glow', 'glow'), d })),
+      svg.el('path', { class: marked('track', 'track'), d: first.track })
+    ])
+  ])
+
+/**
+ * The attribute naming the entries of the strip's key a group's marks answer
+ * to, which the key reads to light them.
+ */
+const answering = (entries: readonly strip.KeyEntry[]): { 'data-entry': string } =>
+  ({ 'data-entry': entries.join(' ') })
+
+/**
+ * The marks one run of the plate draws for the same entries, gathered in a
+ * group of their own, so the key dims or lights the group while the page that
+ * animates the strip still writes each mark's own opacity.
+ */
+const gathered = (entries: readonly strip.KeyEntry[], drawn: readonly string[]): string =>
+  svg.el('g', answering(entries), drawn)
 
 /**
  * A mark's paint beside the name the page that animates it finds it by.
@@ -95,7 +124,7 @@ export function heroStrip(
   const first            = resting(sea, spec, layout)
   const places           = recorder.passesAt(sea)
 
-  const dock = marks.gauge({
+  const [defs, built, cone, sensor] = marks.gauge({
     deck  : deck,
     hook  : 'tm',
     post  : false,
@@ -115,20 +144,18 @@ export function heroStrip(
         marks.depthWash(sea.mid, layout),
         svg.el('clipPath', { id: 'tr-sky' }, [svg.el('path', { class: strip.hook('sky'), d: first.sky })])
       ]),
-      dock[0]!,
+      defs!,
       svg.el('path', { class: marked('depth', 'body'), d: first.body, fill: paint.filled('depth') }),
-      svg.el('g', { class: strip.hook('beam'), 'clip-path': 'url(#tr-sky)', opacity: first.shown }, [
-        ...first.wedges.map(d =>
-          svg.el('path', { class: marked('swath', 'wedge'), d, fill: paint.filled('beam') })),
-        ...first.lit.map(d => svg.el('path', { class: marked('glow', 'glow'), d })),
-        svg.el('path', { class: marked('track', 'track'), d: first.track })
-      ]),
+      beamOf(first),
       svg.el('path', { class: marked('trace', 'trace'), d: first.trace }),
-      svg.el('g', { class: strip.hook('lit'), opacity: first.shown },
-        first.lit.map(d => svg.el('path', { class: marked('edge', 'edge'), d }))),
-      ...first.pins.flatMap((pin, index) => standing(pin, places[index]!, layout)),
+      svg.el('g', { class: strip.hook('lit'), opacity: first.shown }, [
+        gathered(['pass'], first.lit.map(d => svg.el('path', { class: marked('edge', 'edge'), d })))
+      ]),
+      gathered(['place'], first.pins.flatMap((pin, index) => standing(pin, places[index]!, layout))),
       svg.el('path', { class: paint.of('datum'), d: svg.level(zero, inset, width - inset) }),
-      ...dock.slice(1),
+      built!,
+      gathered(['d'], [cone!]),
+      gathered(['d', 'z'], [sensor!]),
       callout(first.chain, sea, layout)
     ],
     { spec }

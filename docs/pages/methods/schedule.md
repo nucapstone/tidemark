@@ -1,6 +1,6 @@
 # The Pass Schedule
 
-A gauge is compared against SWOT only on the passes whose swath covers it, and the satellite's 21-day orbit flies the same ground tracks in every cycle, so the passes covering a gauge return on a fixed schedule. That schedule sets how often a gauge can be compared and from how many distances across the swath, which is what lets a comparison tell an error in the passes apart from the elevation of the gauge's sensor, the number a field survey establishes today under a protocol designed to hold it within 5 cm[^baranes2026]. This page sets out how ***Tidemark*** finds the schedule in the passes the fetch kept, which looks are due at each gauge and which of them the fetched passes hold, and which gauges it flags.
+A gauge is compared against SWOT only on the passes whose swath covers it, and the satellite's 21-day orbit flies the same ground tracks in every cycle, so the passes covering a gauge return on a fixed schedule. That schedule sets how often a gauge can be compared, from how many distances across the swath, and which anchors can check the passes over it, which together decide how well the passes set the elevation of the gauge's sensor, the number a field survey establishes today under a protocol designed to hold it within 5 cm[^baranes2026]. This page sets out how ***Tidemark*** finds the schedule in the passes the fetch kept, which looks are due at each gauge and which of them the fetched passes hold, and which gauges it flags.
 
 ## Where a Gauge Sits
 
@@ -12,9 +12,9 @@ The mission's [*Science Data Products User Handbook*](https://archive.podaac.ear
 - **The gauge sits in the gap**, *where it lies within 10 km of the track, beneath the satellite, between the two swaths*
 - **The gauge lies beyond the swath**, *where it sits more than 60 km off the track, or where the lines the fetch kept stop short of it, so that no line runs across it*
 
-The schedule keeps the first two and leaves out the third, and it reads where a gauge itself sits rather than where the nearest height lies. The product the fetch reads carries no height from the altimeter looking straight down along the track, as its product description notes, so a gauge in the gap is measured only where the heights at the inner edge of a swath fall within the 5 km the comparison reads around it. A pass retraces its ground track to within about a kilometer, so the schedule gives each gauge one distance from each pass near it, the median over the cycles the fetch kept, and no pass the fetch kept covers a gauge in one cycle and leaves it in the gap in another.
+The schedule keeps the first two and leaves out the third, and it reads where a gauge itself sits, rather than where the nearest height lies. The product the fetch reads carries no height from the altimeter looking straight down along the track, as its product description notes, so a gauge in the gap is measured only where the heights at the inner edge of a swath fall within the 5 km the comparison reads around it. A pass retraces its ground track to within about a kilometer, so the schedule gives each gauge one distance from each pass near it, the median over the cycles the fetch kept, and no pass the fetch kept covers a gauge in one cycle and leaves it in the gap in another.
 
-`mise run data:schedule` rebuilds the schedule the map and the table below are drawn from, out of the passes `mise run data:fetch:swot` fetched. Picking a gauge from the menu or on the map rings it at 10 and 60 km and lights the track of every pass near it, and pointing at a pass in the list marks where its track runs nearest the gauge.
+`mise run data:schedule` rebuilds the schedule the map and the table below are drawn from, out of the passes `mise run data:fetch:swot` fetched. Picking a gauge from the menu or on the map rings it at 10 and 60 km, and lights the track of every pass near it, and pointing at a pass in the list marks where its track runs nearest the gauge.
 
 <!-- tidemark-schedule-sides -->
 
@@ -54,7 +54,7 @@ The schedule keeps the first two and leaves out the third, and it reads where a 
 
 ## Passes per Cycle
 
-SWOT numbers the **584** passes of each 21-day cycle, and a pass keeps its number from one cycle to the next, so the pass numbers covering a gauge fix how many times a cycle it can be compared. For every gauge, the schedule counts the passes whose swath covered it, lists their pass numbers, and divides the passes by the cycles the fetched passes span, where a cycle counts once any of its passes covers a gauge. It counts the passes over where a gauge sits whether or not the gauge was recording, which is why Wells, which NOAA removed before SWOT launched, still counts its passes.
+SWOT numbers the **584** passes of each 21-day cycle, and a pass keeps its number from one cycle to the next, so the pass numbers covering a gauge fix how many times a cycle it can be compared. For every gauge, the schedule counts the passes whose swath covered it, lists their pass numbers, and divides the passes by the cycles the fetched passes span, where a cycle counts once any of its passes covers a gauge. It counts the passes over where a gauge sits, whether or not the gauge was recording, which is why Wells, which NOAA removed before SWOT launched, still counts its passes.
 
 The daily orbit SWOT flew in its first months, which [The Satellite Passes](../sources/swot.md#the-passes-kept) describes, numbers its passes on a scheme of its own, and the handbook tells the two orbits apart by cycle, the 21-day orbit running from cycle 1 to 399 and the earlier orbit from 400 to 578, so the schedule counts the 21-day orbit alone. None of the earlier orbit's passes covers a gauge in any case, since the one track it flew across the box around the gauges ran about 80 km from the nearest gauge, well past the 60 km edge of its swath.
 
@@ -66,7 +66,7 @@ A look is due at a gauge in each cycle of each pass covering it, from the first 
 2. It measures how far into its cycle each pass crossed each gauge, over every look the fetched passes hold, and takes the median, since a pass crosses a gauge the same time into every cycle.
 3. It dates each look the fetched passes lack that far into its own cycle.
 
-Across the fetched passes the repeat period comes to 20.86 days, and every look they hold falls within 3 seconds of the time into its cycle its pass keeps, so a look they lack is dated to the minute. `mise run data:schedule` rebuilds the looks, the calendar, and the table below. The calendar shows nine weeks of one gauge at a time, a filled circle on each day a pass came over it and a dashed one on each day a look was due that the fetched passes lack, and a ring on the strip beneath it takes the calendar to the look it stands for.
+Across the fetched passes, the repeat period comes to 20.86 days, and every look they hold falls within 3 seconds of the time into its cycle its pass keeps, so a look they lack is dated to the minute. `mise run data:schedule` rebuilds the looks, the calendar, and the table below. The calendar shows nine weeks of one gauge at a time, a filled circle on each day a pass came over it and a dashed one on each day a look was due that the fetched passes lack, and a ring on the strip beneath it takes the calendar to the look it stands for.
 
 <!-- tidemark-schedule-looks -->
 
@@ -99,7 +99,7 @@ Across the fetched passes the repeat period comes to 20.86 days, and every look 
 
 ## One Pass Number Alone
 
-The error the gauges on one pass share takes a shape across the swath, an offset for each half, a tilt, and a curve, as [The Satellite’s Reading](../related-work/satellite.md) sets out, so its size at a gauge changes with the gauge's distance across the swath[^dibarboure2022][^ubelmann2024]. A gauge that one pass number alone covers sits at the same distance in every cycle, so its own passes cannot tell that error apart from the elevation of its sensor, and the schedule flags it. Telling the two apart then rests on the [anchors](../sources/coverage.md#anchors-and-targets) its pass also covers, and the pass numbers a gauge shares with each anchor name the passes that anchor can check it on. A gauge that two or more pass numbers cover is seen from more than one distance, so its own passes can tell the two apart. The flag carries weight for a target alone, since an anchor's elevation is already established.
+The error the gauges on one pass share takes a shape across the swath, an offset for each half, a tilt, and a curve, as [The Satellite’s Reading](../related-work/satellite.md) sets out, so its size at a gauge changes with the gauge's distance across the swath[^dibarboure2022][^ubelmann2024]. Each pass carries a share of that error of its own, since the tilt alone changes over the 120-day cycle of the Sun's angle to the orbit and over each orbit[^ubelmann2024], so a gauge's own passes never tell their shares apart from the elevation of its sensor, however many pass numbers cover it. Each pass's share rests instead on the [anchors](../sources/coverage.md#anchors-and-targets) that pass covers, or on the gauges it shares with passes that cover one, and the pass numbers a gauge shares with each anchor name the passes that anchor can check it on. A gauge that one pass number alone covers sits at the same distance in every cycle, so any part of the error that recurs at that distance and escapes those ties stays in its estimate, and the schedule flags it. The flag carries weight for a target alone, since an anchor's elevation is already established.
 
 ## Across the Network
 
@@ -113,6 +113,12 @@ We found six gauges that one pass number alone covers, in the schedule `mise run
 Every other gauge a pass covers is seen by two or more pass numbers, and Port Clyde and the Apprenticeshop in Rockland by four. Of the 2,834 looks due at the gauges, the fetched passes hold 2,716.
 
 Seven gauges no pass covers, all of them on the Kennebec, from Fort Popham at its mouth through Back River Bridge in Arrowsic, Bath, and Bowdoinham to Gardiner, Hallowell, and Augusta, the last three being the USGS gauges the comparison holds as anchors up the river. The nadir tracks of passes 313 and 548 both run within 10 km of every one of them, so each gauge falls in the gap beneath the satellite on both passes, while every other pass leaves them more than 80 km away. The inner edge of pass 548's swath still leaves heights within 5 km of Fort Popham and a few within 5 km of Back River Bridge, whereas the gauges further up the river have none.
+
+`mise run docs:draw` draws every gauge the station catalog carries on the coast the site's own maps draw, which joins the boundaries the United States Census Bureau and Statistics Canada publish, beneath the half swaths of each pass that covers a gauge, from the station catalog and the pass schedule the package ships.
+
+![Every catalog gauge on the Maine coast beneath the half swaths of the passes that cover a gauge, each beside its passes per cycle](../figures/network_map.png)
+
+Each gauge takes its operator's hue, as a cross where an agency has established its vertical reference and a ring where none has, beside its passes per cycle. Each translucent band is one half swath, so the bands lighten where several passes cover the coast. We found the counts highest at Port Clyde and the Apprenticeshop in Rockland, which four pass numbers cover, whereas the six gauges the list above names read at or just under one a cycle.
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
 

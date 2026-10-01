@@ -30,12 +30,13 @@ The `data:` group reaches the services the project reads and clears what a fetch
 
 ### Docs
 
-The `docs:` group rewrites every region a page takes from a declaration the repository already carries, such as the subcommands on [The Command Line](commands.md) and the tables on this page, which read each task out of the listing `mise` keeps from the frontmatter every task declares.
+The `docs:` group rewrites every region a page takes from a declaration the repository already carries, such as the subcommands on [The Command Line](commands.md) and the tables on this page, which read each task out of the listing `mise` keeps from the frontmatter every task declares. `docs:draw` draws the network map on [The Pass Schedule](../methods/schedule.md#across-the-network) from the tables the package ships, and `mise draw` runs it ahead of the site's own drawings.
 
 <!-- tidemark-tasks-docs -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
+| `mise run docs:draw` | `docs:draw` | *Draw the network map from the tables the package ships* |
 | `mise render` | `docs:render` | *Render each page's tables and footnotes from the declarations* |
 
 <!-- /tidemark-tasks-docs -->
@@ -112,7 +113,7 @@ The `site:` group builds, serves, and checks the VitePress site under `docs/`, c
 | `mise run site:cover` | `site:cover` | *Run the site suite under coverage, failing below the 95% thresholds* |
 | `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/ from the module that draws it* |
 | `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
-| `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, and the contributing guide against what exists* |
+| `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
 | `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint`, as annotations under GitHub Actions* |
 | `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it* |
 | `mise scour` | `site:scour` | *Scour the site for unused files, exports, and dependencies and for import cycles* |

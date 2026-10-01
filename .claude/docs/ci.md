@@ -35,7 +35,7 @@ The CI rows, each a `mise run` of one task:
 - The site's rows sit in a workflow of their own, so the frontend and the package are read and managed apart, and each workflow carries the path filter its own rows read, per Workflows Skip With Their Paths below. Both end on a gate job of the same name, so the ruleset requires one check that whichever workflow ran reports, which is what lets a filter skip a whole workflow without stranding the merge
 - The `🪚 Build` row is what runs VitePress's dead-link check before a merge, since `🌊 Pages` builds only on a push to `main`, and the `⛓️ Links` row covers what that check leaves out, per `.claude/docs/docs-site.md` → The Build’s Own Checks
 - The `🪟 Served` row reads what the build wrote rather than what a module returns, which is the only place a drawing that reaches a page through an image, or a rule keyed on an address Vite rewrites, can be seen at all, since such a rule matches under `mise serve` and matches nothing in the deployed site. Every other site row reads a module on its own, so a rewrite that keys on something Vite rewrites passes all of them
-- The `⛓️ Links` row runs with no network, so its verdict depends on the change under review rather than on whether another site is up that day. An external address is therefore checked by no row, except that a link to the site's own homepage in the README or in CONTRIBUTING is mapped onto the built site and checked there. `ONLINE=1 mise linkcheck` checks every one by hand, through a variable rather than a forwarded flag, because lychee refuses `--offline` given twice and the task already passes it
+- The `⛓️ Links` row runs with no network, so its verdict depends on the change under review rather than on whether another site is up that day. An external address is therefore checked by no row, except that a link to the site's own homepage in the README, in CONTRIBUTING, or in a file under `docs/classroom/` is mapped onto the built site and checked there. `ONLINE=1 mise linkcheck` checks every one by hand, through a variable rather than a forwarded flag, because lychee refuses `--offline` given twice and the task already passes it
 - The rows and `repo:verify` list the same tasks in two homes, which the audit's `RowCheck` holds in sync
 - `site:lint` and `site:cover` take no alias, since `mise lint` and `mise cover` already name the package's, so each surfaces as `mise run site:<verb>`, per `.claude/docs/taxonomy.md` → Mise Tasks
 - A lint finding from the `🪻 Prose` row is fixed in the source or held out with a `# prose: skip` trailing the construct where its shape carries meaning the tool cannot detect, per `.claude/docs/python-style.md`
@@ -83,15 +83,15 @@ Each pull-request workflow ends on a gate job named `⚓ All Clear` that runs `i
 
 ## Workflows Skip With Their Paths
 
-A pull request that touches only the site's pages or its `docs/.vitepress/` folder, the identity page aside, starts no `🌊 CI` workflow run, and one that touches nothing the site reads starts no `🌊 Site` workflow run, so an untouched surface costs no runner at all.
+A pull request that touches only the site's pages or its `docs/.vitepress/` folder, the identity page and the coastline aside, starts no `🌊 CI` workflow run, and one that touches nothing the site reads starts no `🌊 Site` workflow run, so an untouched surface costs no runner at all.
 
 | **Piece** | **What It Does** |
 |---|---|
-| `ci.yml`'s filter | Takes `'**'` and excludes the directories only the site reads, so a change anywhere else fires it |
+| `ci.yml`'s filter | Takes `'**'` and excludes the directories only the site reads, keeping the coastline the network map also reads, so a change anywhere else fires it |
 | `site.yml`'s filter | Names `docs/**`, the site's own tasks and workflow, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
 | The shared gate name | Both workflows end on a job named `⚓ All Clear`, so the ruleset requires one check and whichever workflow ran reports it |
 
-- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, `docs/package.json`, the marks and badge glyphs under `docs/assets/` and `docs/public/`, and the identity page, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason
+- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, `docs/package.json`, the marks and badge glyphs under `docs/assets/` and `docs/public/`, and the identity page, which `🪝 Lockfile` and `🦈 Audit` read, and the coastline, which `🤿 Suite` reads, whereas `site.yml` keeps the tool pins for the same reason
 - Every pull request fires at least one of them, because `ci.yml` excludes only paths `site.yml` names, which is what keeps a required check from stranding on a pull request no workflow ran
 - The gate name is shared rather than distinct, so the ruleset carries one context instead of one per workflow, and the audit's `GateCheck` reads the gate names as a set and holds that set to the contexts the ruleset requires
 - A `workflow_dispatch` run carries no filter and runs every row of the workflow it names

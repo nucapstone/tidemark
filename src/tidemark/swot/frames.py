@@ -40,6 +40,17 @@ class Half(StrEnum):
     INNER = nonmember(10_000)
     OUTER = nonmember(60_000)
 
+    @property
+    def edges(self) -> tuple[int, int]:
+        """
+        Bounds the half swath across the nadir track in meters, its inner
+        edge before its outer, negative on the left as JPL D-56407 counts a
+        cross-track distance.
+        """
+        side = -1 if self is Half.LEFT else 1
+
+        return side * Half.INNER, side * Half.OUTER
+
     @classmethod
     def of(cls, distance: str) -> Expr:
         """

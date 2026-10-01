@@ -4,7 +4,7 @@ import { type VNode, h } from 'vue'
 
 import { CLOSING_KEY } from '../lib/config/openings.ts'
 import { Contours }    from './components/front/contours.ts'
-import { marquee }     from './components/front/strip/marquee.ts'
+import { Marquee }     from './components/front/strip/marquee.ts'
 import { NotFound }    from './components/orbit/not-found.ts'
 import { opening }     from './components/openings.ts'
 import { MARKS }       from './marks.ts'
@@ -24,7 +24,7 @@ const closes = () => {
  */
 export const Layout = (): VNode => h(DefaultTheme.Layout, null, {
   'doc-after'             : closes,
-  'home-hero-after'       : () => h('div', { class: 'tm-opening-strip' }, [opening('two-ways'), marquee()]),
+  'home-hero-after'       : () => h('div', { class: 'tm-opening-strip' }, [opening('two-ways'), h(Marquee)]),
   'home-hero-before'      : () => h(Contours),
   'home-hero-info-before' : brand('tm-wordmark', MARKS.wordmark),
   'nav-bar-title-before'  : brand('logo', MARKS.monogram),

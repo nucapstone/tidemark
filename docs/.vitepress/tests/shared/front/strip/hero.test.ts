@@ -147,3 +147,36 @@ describe('the beads a crossing leaves', () => {
     expect(Math.max(...rises)).toBeLessThan(0.2)
   })
 })
+
+/**
+ * Every entry a group of the drawing names, once for each group naming it.
+ */
+const NAMED = DRAWN.flatMap(one => markup.attributeOf(one.node, 'data-entry')?.split(' ') ?? [])
+
+/**
+ * Every class the marks carry that a group gathering `entry` holds.
+ */
+const gatheredUnder = (entry: strip.KeyEntry): Set<string> => new Set(DRAWN
+  .filter(one => one.above.some(above => markup.attributeOf(above, 'data-entry')?.split(' ').includes(entry)))
+  .flatMap(one => markup.classesOf(one.node)))
+
+describe('the marks each entry of the key names', () => {
+  it.each([
+    { entry: 'h',     holds: ['tm-above', 'tm-above-at', 'tm-h']                        },
+    { entry: 'd',     holds: ['tm-below', 'tm-below-at', 'tm-d', 'tm-cone', 'tr-sensor'] },
+    { entry: 'z',     holds: ['tr-unknown', 'tr-arrow-unknown', 'tr-sensor']            },
+    { entry: 'place', holds: ['tm-bead', 'tm-halo', 'tm-leg', 'tm-pin', 'tm-shade']     },
+    { entry: 'pass',  holds: ['tm-edge', 'tm-glow', 'tm-track', 'tm-wedge']             }
+  ] as const)('gathers every mark the $entry entry names', ({ entry, holds }) => {
+    expect([...gatheredUnder(entry)]).toStrictEqual(expect.arrayContaining([...holds]))
+  })
+
+  it('leaves the water, the datum, and the dock to no entry, so they stand whole under every one', () => {
+    const named = new Set(strip.ENTRIES.flatMap(entry => [...gatheredUnder(entry)]))
+    expect(['tm-trace', 'tm-body', 'tr-datum', 'tr-built'].filter(mark => named.has(mark))).toStrictEqual([])
+  })
+
+  it('names every entry the key sets out, and no other', () => {
+    expect(new Set(NAMED)).toStrictEqual(new Set(strip.ENTRIES))
+  })
+})

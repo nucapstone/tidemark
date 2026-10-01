@@ -13,7 +13,7 @@ from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from datetime           import UTC, datetime
 from earthaccess        import Auth
 from inspect            import signature
-from numpy              import array, cos, datetime64, degrees, full, nan, radians
+from numpy              import array, datetime64, degrees, full, nan, radians
 from pathlib            import Path
 from polars             import DataFrame, col, read_parquet
 from polars.exceptions  import InvalidOperationError
@@ -27,6 +27,7 @@ from xarray.testing     import assert_identical
 
 from tidemark.cli.fetch       import swot
 from tidemark.gauges.schemas  import Fetched
+from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Quality
 from tidemark.storage.store   import Store
 from tidemark.swot.frames     import Orbit, SampleSchema, TrackSchema
@@ -619,22 +620,22 @@ def test_a_pass_crossing_none_of_the_box_keeps_a_part_holding_no_line(
 
 
 @mark.parametrize(
-    ("north_km", "east_km", "within"),
+    ("kilometers", "azimuth", "within"),
     [
         (0, 0, True),
         (49, 0, True),
         (51, 0, False),
-        (0, -49, True),
-        (0, 51, False),
-        (30, 30, True),
-        (40, 40, False)
+        (49, 270, True),
+        (51, 90, False),
+        (42, 45, True),
+        (56, 45, False)
     ]
 )
 def test_the_samples_within_reach_are_marked(
-    east_km  : float,
-    north_km : float,
-    subset   : Subset,
-    within   : bool
+    azimuth    : float,
+    kilometers : float,
+    subset     : Subset,
+    within     : bool
 ):
     """
     Asserts that a position a kilometer inside the reach of the gauge is
@@ -643,9 +644,9 @@ def test_the_samples_within_reach_are_marked(
     longitude written from 0 to 360 degrees reads the same as from -180 to
     180.
     """
-    latitude  = BAR_HARBOR[0] + degrees(north_km * 1000 / Reach.RADIUS)
-    longitude = BAR_HARBOR[1] + degrees(east_km * 1000 / Reach.RADIUS) / cos(
-        radians(latitude)
+    latitude, longitude = BAR_HARBOR.toward(
+        kilometers * 1000 / Reach.RADIUS,
+        radians(azimuth)
     )
 
     assert subset.reach.near(array([latitude]), array([longitude])).tolist() == [within]
@@ -720,7 +721,10 @@ def test_a_position_the_product_filled_with_nothing_is_not_within_reach(subset: 
     as outside every gauge's reach.
     """
     assert (
-        subset.reach.near(array([nan, BAR_HARBOR[0]]), array([BAR_HARBOR[1], nan]))
+        subset.reach.near(
+            array([nan, BAR_HARBOR.latitude]),
+            array([BAR_HARBOR.longitude, nan])
+        )
               .tolist()
     ) == [
         False, False
@@ -992,23 +996,27 @@ def test_the_box_holds_every_point_within_reach_of_a_gauge(subset: Subset):
     box     = subset.reach.box
     widened = degrees(50_000 / Reach.RADIUS)
 
-    assert box.north - BAR_HARBOR[0] == approx(widened)
-    assert BAR_HARBOR[0] - box.south == approx(widened)
-    assert box.east - BAR_HARBOR[1] > widened
-    assert BAR_HARBOR[1] - box.west == approx(box.east - BAR_HARBOR[1])
+    assert box.north - BAR_HARBOR.latitude == approx(widened)
+    assert BAR_HARBOR.latitude - box.south == approx(widened)
+    assert box.east - BAR_HARBOR.longitude > widened
+    assert BAR_HARBOR.longitude - box.west == approx(box.east - BAR_HARBOR.longitude)
 
 
 def test_the_box_widens_at_the_gauge_furthest_from_the_equator():
     """
-    Asserts that a point 49 km due east of the northernmost gauge stays
-    within reach, which holds only because the box widens each longitude
-    edge at the latitude where a degree of longitude is shortest.
+    Asserts that a point 49 km from the northernmost gauge along the great
+    circle leaving it due east stays within reach, which holds only because
+    the box widens each longitude edge at the latitude where a degree of
+    longitude is shortest.
     """
-    reach     = Reach(gauges=((43.0, -70.0), (45.0, -67.0)), meters=50_000)
-    longitude = -67.0 + degrees(49_000 / Reach.RADIUS) / cos(radians(45.0))
+    reach               = Reach(gauges=((43.0, -70.0), (45.0, -67.0)), meters=50_000)
+    latitude, longitude = Position(45.0, -67.0).toward(
+        49_000 / Reach.RADIUS,
+        radians(90.0)
+    )
 
     assert reach.box.east > longitude
-    assert reach.near(array([45.0]), array([longitude])).tolist() == [True]
+    assert reach.near(array([latitude]), array([longitude])).tolist() == [True]
 
 
 @mark.parametrize(
@@ -1061,7 +1069,11 @@ def test_the_lines_crossing_the_box_read_every_pixel_of_a_line(subset: Subset):
     """
     latitude  = array([[41.0, 41.0], [44.39, 44.39], [44.45, 44.45]])
     longitude = array(
-        [[BAR_HARBOR[1]] * 2, [-75.0, BAR_HARBOR[1]], [BAR_HARBOR[1], -75.0]]
+        [
+            [BAR_HARBOR.longitude] * 2,
+            [-75.0, BAR_HARBOR.longitude],
+            [BAR_HARBOR.longitude, -75.0]
+        ]
     )
 
     assert subset.reach.lines(latitude, longitude) == range(1, 3)
@@ -1132,7 +1144,10 @@ def test_the_lines_crossing_the_box_run_from_the_first_to_the_last(
     """
     latitude = array([[north] * 2 for north in latitudes])
 
-    assert subset.reach.lines(latitude, full(latitude.shape, BAR_HARBOR[1])) == lines
+    assert subset.reach.lines(
+        latitude,
+        full(latitude.shape, BAR_HARBOR.longitude)
+    ) == lines
 
 
 def test_the_manifest_of_a_fetch_names_only_the_collection_the_file_and_the_reach(

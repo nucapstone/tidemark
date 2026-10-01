@@ -15,27 +15,27 @@ tidemark
 ```
 
 1. `mise trust tidemark` marks the clone's own configuration as one `mise` may read
-2. `mise -C tidemark install` takes each pinned tool from the address the lockfile records for the machine's platform, and stops where the lockfile has none rather than finding the tool some other way
+2. `mise -C tidemark install` takes each pinned tool from the address the lockfile records for the machine's platform, and stops where the lockfile has none, rather than finding the tool some other way
 3. `cd tidemark` enters the clone once its tools are in place, so the shell's path gains `uv` and `.mise/bin` as the directory changes, and a block pasted whole runs `tidemark` on its last line
-4. `tidemark` runs `.mise/bin/tidemark`, which builds `.venv` from `uv.lock` through `uv run --exact --locked` on the interpreter `mise` installed before the command prints its help, so no separate install step exists
+4. `tidemark` runs `.mise/bin/tidemark`, which builds `.venv` from `uv.lock` through `uv run --exact --locked` on the interpreter `mise` installed, before the command prints its help, so no separate install step exists
 
 A bare `tidemark` is found only in a shell running [`mise activate`](https://mise.jdx.dev/cli/activate.html), since activation is what puts `.mise/bin` on the path. A shell relying on mise's shims alone or an editor's terminal that `mise` does not activate runs `mise x -- tidemark` instead, which applies the same configuration to that one command.
 
-`uv` is held to the same standard as `mise`, in that it never downloads an interpreter of its own and refuses a `uv.lock` that lags `pyproject.toml` rather than rewriting it, while `--exact` removes any package the lockfile no longer names. A clone therefore runs on the versions the lockfiles name or stops with an error that says which file is behind.
+`uv` is held to the same standard as `mise`, in that it never downloads an interpreter of its own and refuses a `uv.lock` that lags `pyproject.toml`, rather than rewriting it, while `--exact` removes any package the lockfile no longer names. A clone therefore runs on the versions the lockfiles name, or stops with an error that says which file is behind.
 
 ### On Windows
 
-*Tidemark* runs on macOS and Linux, and on Windows it runs in the Linux that [WSL 2](https://learn.microsoft.com/windows/wsl/install) provides, so a Windows machine first sets that Linux up:
+*Tidemark* runs on macOS and Linux, and on Windows, it runs in the Linux that [WSL 2](https://learn.microsoft.com/windows/wsl/install) provides, so a Windows machine first sets that Linux up:
 
 1. Open PowerShell as an administrator, run `wsl --install`, and restart, which installs WSL 2 with Ubuntu
 2. Open Ubuntu from the Start menu and choose the Linux username and password it asks for on its first launch
 3. Inside Ubuntu, install `mise` and activate it in bash through the same instructions linked above
 
-Every command on this page then runs from Ubuntu, with the clone in the Linux home directory rather than under `/mnt/c`, since Microsoft [advises keeping files in the WSL file system](https://learn.microsoft.com/windows/wsl/filesystems) when working from a Linux command line. An editor installed on Windows opens the clone through its WSL support, such as VS Code's [WSL extension](https://code.visualstudio.com/docs/remote/wsl), which `code .` starts from inside the clone.
+Every command on this page then runs from Ubuntu, with the clone in the Linux home directory, rather than under `/mnt/c`, since Microsoft [advises keeping files in the WSL file system](https://learn.microsoft.com/windows/wsl/filesystems) when working from a Linux command line. An editor installed on Windows opens the clone through its WSL support, such as VS Code's [WSL extension](https://code.visualstudio.com/docs/remote/wsl), which `code .` starts from inside the clone.
 
 ## Check the Machine
 
-`mise doctor project` runs one check for each thing a clone needs beyond the tools and prints whether each passed. The checks only read the machine, so on a fresh clone the `venv` check fails until the first `tidemark` has built `.venv`, and the `earthdata` check fails until the login below is saved. A failing check prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
+`mise doctor project` runs one check for each thing a clone needs beyond the tools and prints whether each passed. The checks only read the machine, so on a fresh clone, the `venv` check fails until the first `tidemark` has built `.venv`, and the `earthdata` check fails until the login below is saved. A failing check prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
 
 <!-- tidemark-checks -->
 
@@ -55,7 +55,7 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 
 <!-- /tidemark-checks -->
 
-The table above is written from the `[doctor.checks]` tables in `.mise/config.toml` rather than by hand, so a check added there reaches this page through `mise run docs:render`.
+The table above is written from the `[doctor.checks]` tables in `.mise/config.toml`, rather than by hand, so a check added there reaches this page through `mise run docs:render`.
 
 ## Save the Earthdata Login
 
@@ -83,7 +83,7 @@ When none of the three is set, the task prompts for a username and password. The
 - Offers the username the `urs.earthdata.nasa.gov` entry already holds, so a changed password is the one field left to fill
 - Refuses an entry holding nothing but whitespace
 
-The task checks what was typed against Earthdata before anything reaches disk, then writes the `urs.earthdata.nasa.gov` entry and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt. It closes by printing the account it logged in as, the day that login's token expires, and how many days remain, adding what to do for the source the login came from once a week or less is left, a threshold this project sets rather than Earthdata.
+The task checks what was typed against Earthdata before anything reaches disk, then writes the `urs.earthdata.nasa.gov` entry and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt. It closes by printing the account it logged in as, the day that login's token expires, and how many days remain, adding what to do for the source the login came from, once a week or less is left, a threshold this project sets rather than Earthdata.
 
 Every way the login can fail ends on one line naming what went wrong, the task that saves a new login, and the page a free account is registered on:
 

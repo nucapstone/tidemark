@@ -13,11 +13,12 @@ from pathlib         import Path
 from threading       import get_ident
 from xarray          import DataArray, Dataset, open_dataset
 
+from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Variant
 from tidemark.swot.frames     import Held, SampleSchema, TrackSchema
 from tidemark.swot.schemas    import Granule, Reach, Subset
 
-BAR_HARBOR = (44.392193, -68.20428)
+BAR_HARBOR = Position(44.392193, -68.20428)
 FLAGS      = {
     "ancillary_surface_classification_flag": (
         "open_ocean land continental_water aquatic_vegetation continental_ice_snow "

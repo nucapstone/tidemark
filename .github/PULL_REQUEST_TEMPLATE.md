@@ -22,7 +22,7 @@
 <!-- Before you submit:
 
      Title this `[12] The issue's title verbatim`, where the bracketed number
-     is the number of the issue this closes rather than the number GitHub gives
+     is the number of the issue this closes, rather than the number GitHub gives
      this pull request, and keep the issue's own backticks around any code
      token.
 

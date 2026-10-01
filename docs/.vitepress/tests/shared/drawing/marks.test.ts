@@ -8,7 +8,7 @@ import * as paint     from '../../../lib/shared/drawing/paint.ts'
 import { STRIP }      from '../../../lib/shared/front/strip/schemas.ts'
 import { READINGS }   from '../../../theme/components/front/strip/key.ts'
 import * as markup    from '../../common/markup.ts'
-import { classesIn }  from '../../common/sheet.ts'
+import { Sheet }      from '../../common/sheet/sheet.ts'
 
 /**
  * The two classes the sheet names that hold its tokens rather than painting a
@@ -33,7 +33,7 @@ const carried = (): Set<string> => new Set([
 ].flatMap(drawn => Array.from(markup.marksIn(drawn))).filter(name => name.startsWith('tr-')))
 
 const declared = (): Set<string> =>
-  new Set([...classesIn(paint.themedCss())].filter(name => !TOKENED.has(name)))
+  new Set([...Sheet.read(paint.themedCss()).classes].filter(name => !TOKENED.has(name)))
 
 const water = (): number => 300
 
