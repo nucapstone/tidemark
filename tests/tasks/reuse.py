@@ -11,6 +11,7 @@ from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
+from shlex             import split
 from subprocess        import CalledProcessError
 from types             import ModuleType
 from yaml              import safe_load
@@ -31,6 +32,34 @@ def artifact(name: str, number: int, *, expired: bool = False) -> dict:
         That artifact, numbered `number` and named `name`.
     """
     return {"expired": expired, "id": number, "name": name}
+
+
+def attached() -> dict[str, str]:
+    """
+    Reads the report each pull-request row of `🌊 CI` and `🌊 Site` attaches
+    beside the command that row runs.
+
+    Returns:
+        Each report's name mapped to its row's command.
+    """
+    return {
+        row["report"]: row["command"]
+        for name in ("ci.yml", "site.yml")
+        for row in safe_load(
+            (Path(".github/workflows") / name).read_text(encoding="utf-8")
+        )["jobs"]["check"]["strategy"]["matrix"]["include"]
+        if "report" in row
+    }
+
+
+def build() -> dict:
+    """
+    Reads the `🌊 Build` job of the `🌊 Pages` workflow as its file declares
+    it.
+    """
+    return safe_load(Path(".github/workflows/pages.yml").read_text(encoding="utf-8"))[
+        "jobs"
+    ]["build"]
 
 
 def run(
@@ -249,23 +278,44 @@ def test_the_build_reuses_every_report_a_pull_request_row_attaches(
     reads are one set, since a report renamed in one of them would be reused
     nowhere and both suites would run on every deploy unnoticed.
     """
-    workflows = Path(".github/workflows")
-    attached  = {
-        row["report"]
-        for name in ("ci.yml", "site.yml")
-        for row in safe_load((workflows / name).read_text(encoding="utf-8"))["jobs"][
-            "check"
-        ]["strategy"]["matrix"]["include"]
-        if "report" in row
-    }
-    build = safe_load((workflows / "pages.yml").read_text(encoding="utf-8"))["jobs"][
-        "build"
-    ]
-    step  = next(step for step in build["steps"] if step.get("id") == "reused")
-    tally = load_task(".mise/tasks/repo/tally.py")
+    reused = next(step for step in build()["steps"] if step.get("id") == "reused")
+    tally  = load_task(".mise/tasks/repo/tally.py")
 
-    assert set(step["run"].split()[-len(attached):]) == attached
-    assert {tally.CoverageSummary.artifact, tally.VitestSummary.artifact} == attached
+    assert set(split(reused["run"])[-len(attached()):]) == attached().keys()
+    assert {tally.CoverageSummary.artifact, tally.VitestSummary.artifact} == (
+        attached().keys()
+    )
+
+
+def test_the_build_runs_and_attaches_only_the_suites_whose_report_was_not_reused():
+    """
+    Asserts each `🌊 Build` step that runs a suite or attaches its report
+    is skipped wherever the reuse task emitted that report, that the job's
+    output for the report names the reused address ahead of an attached
+    one, and that the tally reads the directory the reuse task unpacks into,
+    so a reused suite never runs again and the summary links the run that
+    measured it.
+    """
+    job   = build()
+    steps = {step.get("id"): split(step.get("run", "")) for step in job["steps"]}
+
+    for report, command in attached().items():
+        gated = [
+            step["if"]
+            for step in job["steps"]
+            if step.get("run") == command or step.get("with", {}).get("name") == report
+        ]
+
+        assert len(gated) == 2
+        assert all(f"!steps.reused.outputs.{report} }}}}" in rule for rule in gated)
+        assert job["outputs"][report].startswith(
+            f"${{{{ steps.reused.outputs.{report} ||"
+        )
+
+    assert (
+        steps["reused"][steps["reused"].index("--into") + 1]
+        == steps["total"][steps["total"].index("--reused") + 1]
+    )
 
 
 def test_the_outputs_reach_stdout_without_a_runner(

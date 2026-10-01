@@ -368,6 +368,23 @@ def test_a_report_a_run_of_the_same_tree_attached_is_read_in_place_of_its_suite(
         ),
         param(
             "python-coverage/python.json",
+            {
+                "totals": python(
+                    branches   = 4,
+                    missed     = 10,
+                    statements = 90,
+                    untaken    = -1
+                )
+            },
+            id = "branches-missed-below-zero"
+        ),
+        param(
+            "site-coverage/coverage-summary.json",
+            {"total": site(-1, 10)},
+            id = "site-count-below-zero"
+        ),
+        param(
+            "python-coverage/python.json",
             {"totals": python(91, 90)},
             id = "more-missed-than-counted"
         ),

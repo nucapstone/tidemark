@@ -183,8 +183,9 @@ def main(
     ]
 ):
     """
-    Unpacks each named coverage report a successful run of the tree that the
-    commit `COMMIT` names attached, and emits each one's address.
+    Unpacks each named coverage report that the newest run of a workflow on
+    the merged pull request's head attached, wherever that run succeeded on
+    the tree of the commit `COMMIT` names, and emits each one's address.
     """
     Merged.read(environ["COMMIT"]).reuse(into, names)
 
