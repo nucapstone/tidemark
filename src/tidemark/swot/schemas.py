@@ -10,7 +10,7 @@ whereas the pass schedule reads the nadir track of each pass back through
 
 from collections.abc       import Callable, Iterable, Iterator, Sequence
 from concurrent.futures    import Executor, FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from contextlib            import suppress
+from contextlib            import contextmanager, suppress
 from datetime              import datetime
 from earthaccess           import __auth__, download, search_data
 from functools             import cache
@@ -35,6 +35,8 @@ from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
 from tidemark.storage.store   import Request, Source, Store
 from tidemark.swot.frames     import Held, Orbit, PartSchema, SampleFrame, SampleSchema, TrackFrame, TrackSchema
+
+type Track = tuple[Orbit, int]
 
 
 class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
@@ -236,7 +238,7 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         return (self.crid[2], self.crid[1] == "G", self.crid[3], self.counter)
 
     @property
-    def track(self) -> tuple[Orbit, int]:
+    def track(self) -> Track:
         """
         Names the track the pass was flown along, meaning its orbit and
         its pass number together, since each orbit numbers its passes on a
@@ -264,13 +266,13 @@ class Listing(RootModel[list[Granule]]):
         return len(self.root)
 
     @property
-    def served(self) -> dict[tuple[Orbit, int], list[Granule]]:
+    def served(self) -> dict[Track, list[Granule]]:
         """
         Groups the listed passes whose UMM record names an address on
         PO.DAAC's OPeNDAP service by the track each was flown along, keeping
         the order of the listing within each track.
         """
-        tracks: dict[tuple[Orbit, int], list[Granule]] = {}
+        tracks: dict[Track, list[Granule]] = {}
 
         for granule in self:
             if granule.opendap is not None:
@@ -345,6 +347,20 @@ class OpendapPass(BaseModel, extra="forbid", frozen=True):
             The session `opened` builds for this thread.
         """
         return OpendapPass.opened(get_ident())
+
+    def constraint(self, lines: range) -> str:
+        """
+        Writes the DAP4 constraint naming every variable the DMR names on
+        `lines`, which slices the shared `num_lines` dimension once, as DAP4
+        sets out for a shared dimension, and then names each variable, since
+        the service refuses a constraint naming none.
+        """
+        return ";".join(
+            [
+                f"/num_lines=[{lines.start}:{lines[-1]}]",
+                *(f"/{name}" for name in self.variables)
+            ]
+        )
 
     @classmethod
     def described(cls, url: str) -> Self:
@@ -432,23 +448,10 @@ class OpendapPass(BaseModel, extra="forbid", frozen=True):
         Writes the service's NetCDF-4 response holding every variable the
         DMR names on `lines` to `path`.
 
-        The constraint slices the shared `num_lines` dimension once, as DAP4
-        sets out for a shared dimension. It then names each variable, since
-        the service refuses a constraint naming none.
-
         Returns:
             `path`, once the response is written.
         """
-        return self.answered(
-            ";".join(
-                [
-                    f"/num_lines=[{lines.start}:{lines[-1]}]",
-                    *(f"/{name}" for name in self.variables)
-                ]
-            ),
-            path,
-            self.url
-        )
+        return self.answered(self.constraint(lines), path, self.url)
 
 
 class Reach(Request):
@@ -700,8 +703,8 @@ class Subset(Request):
         hold a part of yet.
 
         Returns:
-            Each listed pass whose part is missing, which is what a fetch
-            still has to download.
+            Each listed pass whose part is missing, which is what the fetch
+            still requests.
         """
         return [
             granule
@@ -886,55 +889,43 @@ class Subset(Request):
             Each pass once its part sits in the fetch's directory, beside `None`, or
             once its request or its part fails, beside the error that stopped it.
         """
-        scratch = self.directory / ".partial"
-        rmtree(scratch, ignore_errors=True)
-        scratch.mkdir()
         self.permit(threads)
-        downloads = ThreadPoolExecutor(threads)
-        crossings = {
-            track: downloads.submit(self.crossing, scratch, passes)
-            for track, passes in Listing(granules).served.items()
-        }
-        downloading = {
-            downloads.submit(
-                self.downloaded,
-                crossings.get(granule.track),
-                granule,
-                scratch
-            ): granule
-            for granule in granules
-        }
-        cutting = {}
 
-        try:
-            while downloading or cutting:
-                done, _ = wait([*downloading, *cutting], return_when=FIRST_COMPLETED)
+        with self.partial() as scratch:
+            downloads   = ThreadPoolExecutor(threads)
+            downloading = self.submitted(downloads, granules, scratch)
+            cutting     = {}
 
-                for future in done:
-                    if future in downloading:
-                        granule = downloading.pop(future)
+            try:
+                while downloading or cutting:
+                    done, _ = wait(
+                        [*downloading, *cutting],
+                        return_when = FIRST_COMPLETED
+                    )
 
-                        if future.exception() is None:
-                            cutting[cores.submit(
-                                self.settled,
-                                granule,
-                                *future.result()
-                            )] = granule
-                            continue
-                    else:
-                        granule = cutting.pop(future)
+                    for future in done:
+                        if future in downloading:
+                            granule = downloading.pop(future)
 
-                        if future.exception() is None:
-                            self.keep(granule, future.result())
+                            if future.exception() is None:
+                                cutting[cores.submit(
+                                    self.settled,
+                                    granule,
+                                    *future.result()
+                                )] = granule
+                                continue
+                        else:
+                            granule = cutting.pop(future)
 
-                    yield granule, future.exception()
-        finally:
-            downloads.shutdown(cancel_futures=True)
+                            if future.exception() is None:
+                                self.keep(granule, future.result())
 
-            for future in cutting:
-                future.cancel()
+                        yield granule, future.exception()
+            finally:
+                downloads.shutdown(cancel_futures=True)
 
-            rmtree(scratch, ignore_errors=True)
+                for future in cutting:
+                    future.cancel()
 
     def gathered(
         self,
@@ -960,7 +951,7 @@ class Subset(Request):
 
     def keep(self, granule: Granule, part: Path) -> Path:
         """
-        Moves the part `cut` wrote into the fetch's directory, under the
+        Moves the part `settled` made into the fetch's directory, under the
         name the archive gives the pass's file.
 
         Returns:
@@ -996,6 +987,24 @@ class Subset(Request):
             variant    = settings.collection_variant,
             version    = settings.collection_version
         )
+
+    @contextmanager
+    def partial(self) -> Iterator[Path]:
+        """
+        Empties the `.partial` directory inside the fetch's own for the
+        block it opens, and removes it once the block ends, however it ends.
+
+        Yields:
+            The emptied directory.
+        """
+        scratch = self.directory / ".partial"
+        rmtree(scratch, ignore_errors=True)
+        scratch.mkdir()
+
+        try:
+            yield scratch
+        finally:
+            rmtree(scratch, ignore_errors=True)
 
     @staticmethod
     def permit(threads: int):
@@ -1054,7 +1063,7 @@ class Subset(Request):
         stays empty.
 
         Args:
-            path: A part `cut` wrote.
+            path: A part the fetch kept.
 
         Returns:
             The samples in the columns `SampleSchema` declares, beside the pass's cycle,
@@ -1102,8 +1111,8 @@ class Subset(Request):
         """
         Makes the part of `granule` out of the file `downloaded` wrote at
         `path`, keeping a response of the service as it stands once it opens
-        holding exactly `lines`, and cutting the file where `lines` holds
-        none.
+        holding as many lines as `lines`, and cutting the file where `lines`
+        holds none.
 
         Returns:
             The part, in the directory `path` sat in.
@@ -1127,6 +1136,36 @@ class Subset(Request):
 
         return path
 
+    def submitted(
+        self,
+        downloads : Executor,
+        granules  : Sequence[Granule],
+        scratch   : Path
+    ) -> dict[Future, Granule]:
+        """
+        Submits the lookup of the lines crossing the box on each track the
+        served passes in `granules` were flown along to `downloads`, and
+        then every pass, so each lookup starts ahead of the passes waiting
+        on it.
+
+        Returns:
+            Each pass's request beside the pass.
+        """
+        crossings = {
+            track: downloads.submit(self.crossing, scratch, passes)
+            for track, passes in Listing(granules).served.items()
+        }
+
+        return {
+            downloads.submit(
+                self.downloaded,
+                crossings.get(granule.track),
+                granule,
+                scratch
+            ): granule
+            for granule in granules
+        }
+
     def track(self, path: Path) -> DataFrame:
         """
         Reads the nadir track out of one part the fetch kept, one row per
@@ -1138,7 +1177,7 @@ class Subset(Request):
         from the text the granule gives it as an instant in UTC.
 
         Args:
-            path: A part `cut` wrote.
+            path: A part the fetch kept.
 
         Returns:
             The lines in the columns `TrackSchema` declares, beside the pass's

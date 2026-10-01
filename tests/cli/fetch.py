@@ -6,7 +6,7 @@ it reads or asks for and the table it writes, and the names and the answers
 each refuses.
 """
 
-from collections.abc        import Callable
+from collections.abc        import Callable, Iterable
 from common.cli             import invoke
 from common.granules        import Archive, Service, listed
 from concurrent.futures     import ThreadPoolExecutor
@@ -15,6 +15,7 @@ from importlib              import import_module
 from pyarrow                import ArrowInvalid
 from pytest                 import CaptureFixture, MonkeyPatch, fixture, mark
 from requests               import HTTPError
+from rich.progress          import Progress
 from threading              import Barrier
 from types import SimpleNamespace
 
@@ -373,6 +374,32 @@ def test_fetching_counts_a_pass_holding_no_sample_within_reach(
 
     assert result.code == 0
     assert "where 1 hold no sample within reach, and wrote 6" in result.unwrapped
+
+
+def test_fetching_counts_passes_in_its_progress_bar(
+    archive     : Archive,
+    listing     : Callable[..., None],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that the progress bar of a fetch counts toward the passes it
+    requests rather than their bytes.
+    """
+    totals  = []
+    tracked = Progress.track
+
+    def track(self: Progress, sequence: Iterable, **given: object) -> Iterable:
+        """
+        Records the total the bar counts toward before counting it.
+        """
+        totals.append(given["total"])
+
+        return tracked(self, sequence, **given)
+
+    monkeypatch.setattr(Progress, "track", track)
+    invoke("fetch", "swot")
+
+    assert totals == [2]
 
 
 def test_fetching_downloads_every_listed_pass_and_writes_their_samples(

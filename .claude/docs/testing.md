@@ -61,7 +61,7 @@ Each fixture below lives in `tests/conftest.py`, and the autouse `environment` f
 | `load_task` | A loader that imports a task script under the worktree root as a module |
 | `scheduled` | Copies of the pass schedule's Parquet files the test owns, in one directory, with every read and write pointed at them |
 | `scratch` | A directory outside every checkout, for a file no rule matches |
-| `service` | The stand-in for PO.DAAC's OPeNDAP service every thread's session is pointed at, which a case sets to refuse a pass, to fail it, or to cut its answer short by naming it |
+| `service` | The stand-in for PO.DAAC's OPeNDAP service every thread's session is pointed at, which a case sets to refuse a pass, to fail it, to cut its answer short or a line short, or to move it far from every gauge by naming it |
 | `shipped` | A copy of `stations.parquet` the test owns, with every read and write pointed at it |
 | `snapshot` | The syrupy assertion routed through the plain-file extension, writing under `fixtures/` |
 | `workspace` | The workspace above a posed worktree, so a parent-level rule reads the same in a worktree and in a plain clone |

@@ -287,7 +287,8 @@ def service(monkeypatch: MonkeyPatch, tmp_path: Path) -> Service:
     """
     Points every request to PO.DAAC's OPeNDAP service at a stand-in reading
     each pass out of the whole pass `whole` writes, which a case sets to
-    refuse or to cut short a pass by naming its stem.
+    refuse a pass, fail it, cut its answer short or a line short, or move it
+    far from every gauge by naming its stem.
     """
     stand_in = Service(tmp_path)
     monkeypatch.setattr(OpendapPass, "connection", staticmethod(lambda: stand_in))

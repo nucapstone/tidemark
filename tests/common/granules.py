@@ -156,6 +156,53 @@ class Service:
         self.remote    = set()
         self.short     = set()
 
+    def answer(self, constraint: str, stem: str, suffix: str) -> bytes:
+        """
+        Reads the whole pass `whole` writes for `stem` and answers its DMR,
+        or the lines and the variables `constraint` names, where `suffix` is
+        `dmr` or `dap.nc4`.
+
+        Returns:
+            The body the service would answer with.
+        """
+        path = whole(
+            self.directory / f"{stem}-{get_ident()}.nc",
+            **numbered(stem),
+            remote = stem in self.remote
+        )
+
+        with open_dataset(
+            path,
+            decode_times   = False,
+            engine         = "h5netcdf",
+            mask_and_scale = False
+        ) as stored:
+            if suffix == "dmr":
+                return described(stored)
+            if stem in self.short:
+                return b"not a NetCDF file"
+
+            sliced = constraint.split(";")
+            lines  = slice(None)
+
+            if sliced[0].startswith("/num_lines="):
+                first, last = map(
+                    int,
+                    (
+                        sliced.pop(0)
+                              .removeprefix("/num_lines=")
+                              .strip("[]")
+                              .split(":")
+                    )
+                )
+                lines = slice(first, last + (stem not in self.clipped))
+
+            answer = stored[[clause.removeprefix("/") for clause in sliced]].isel(
+                num_lines = lines
+            ).load()
+
+        return bytes(answer.to_netcdf(engine="h5netcdf"))
+
     def get(
         self,
         url     : str,
@@ -178,43 +225,7 @@ class Service:
         if stem in self.missing:
             return Answered(status_code=404, url=url)
 
-        path = whole(
-            self.directory / f"{stem}-{get_ident()}.nc",
-            **numbered(stem),
-            remote = stem in self.remote
-        )
-
-        with open_dataset(
-            path,
-            decode_times   = False,
-            engine         = "h5netcdf",
-            mask_and_scale = False
-        ) as stored:
-            if suffix == "dmr":
-                return Answered(content=described(stored))
-            if stem in self.short:
-                return Answered(content=b"not a NetCDF file")
-
-            sliced = constraint.split(";")
-            lines  = slice(None)
-
-            if sliced[0].startswith("/num_lines="):
-                first, last = map(
-                    int,
-                    (
-                        sliced.pop(0)
-                              .removeprefix("/num_lines=")
-                              .strip("[]")
-                              .split(":")
-                    )
-                )
-                lines = slice(first, last + (stem not in self.clipped))
-
-            answer = stored[[clause.removeprefix("/") for clause in sliced]].isel(
-                num_lines = lines
-            ).load()
-
-        return Answered(content=bytes(answer.to_netcdf(engine="h5netcdf")))
+        return Answered(content=self.answer(constraint, stem, suffix))
 
 
 def around() -> Subset:
