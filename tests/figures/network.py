@@ -10,7 +10,7 @@ from matplotlib.colors  import to_hex
 from matplotlib.markers import MarkerStyle
 from matplotlib.text    import Text
 from matplotlib.transforms import Bbox
-from numpy                 import array, hypot
+from numpy                 import array, diff, hypot
 from pathlib               import Path
 from pytest                import approx, fixture
 
@@ -80,10 +80,20 @@ def test_plot_draws_every_gauge_in_the_mark_of_its_standing(
         "USGS", "Vertical reference established", "No vertical reference established"
     ]
     assert [
-        (handle.get_marker(), to_hex(handle.get_color()), handle.get_markersize())
+        (
+            handle.get_marker(),
+            to_hex(handle.get_color()),
+            handle.get_markersize(),
+            handle.get_markeredgewidth()
+        )
         for handle in axes.get_legend().legend_handles[-2:]
     ] == [
-        (marker, network.chart.theme.shown("muted"), sqrt(network.size))
+        (
+            marker,
+            network.chart.theme.shown("muted"),
+            sqrt(network.size),
+            marks[0].get_linewidth()[0]
+        )
         for marker in ("P", "o")
     ]
     assert [mark.get_label() for mark in marks] == [
@@ -91,6 +101,34 @@ def test_plot_draws_every_gauge_in_the_mark_of_its_standing(
     ]
     assert [to_hex(mark.get_edgecolor()[0]) for mark in marks] == (
         network.chart.theme.palette.series_hexes[:3]
+    )
+
+
+def test_plot_frames_every_mark_wholly_inside_the_axes(
+    axes    : Axes,
+    network : NetworkMap
+):
+    """
+    Asserts that the frame the map sets around the gauges' spread holds the
+    whole of every gauge's mark, so no mark is cut at an edge.
+    """
+    network.plot(axes)
+    figure = axes.get_figure()
+    figure.draw_without_rendering()
+    frame = axes.get_window_extent()
+    reach = sqrt(network.size) * figure.dpi / 144
+
+    assert all(
+        frame.count_contains(
+            (
+                Bbox.from_extents(x, y, x, y)
+                    .padded(reach)
+                    .corners()
+            )
+        ) == 4
+        for x, y in axes.transData.transform(
+            network.gauges.select("longitude", "latitude").to_numpy()
+        )
     )
 
 
@@ -134,9 +172,11 @@ def test_plot_lays_the_land_and_each_half_swath_on_a_grid_of_degrees(
     """
     Asserts that the map fills each ring of the coastline in the grid gray,
     lays each half swath as one translucent band in the apricot every pass
-    takes, and reads its ticks in degrees west and north.
+    takes, and rules its ticks every whole degree west and every half degree
+    north.
     """
     network.plot(axes)
+    axes.get_figure().draw_without_rendering()
     land, swaths = axes.collections[:2]
 
     assert (len(land.get_paths()), len(swaths.get_paths())) == (
@@ -152,6 +192,10 @@ def test_plot_lays_the_land_and_each_half_swath_on_a_grid_of_degrees(
         axes.xaxis.get_major_formatter()(-69.5, 0),
         axes.yaxis.get_major_formatter()(44.0, 0)
     ) == ("69.5°W", "44°N")
+    assert (set(diff(axes.get_xticks())), set(diff(axes.get_yticks()))) == (
+        {1.0},
+        {0.5}
+    )
 
 
 def test_plot_ties_each_count_to_its_gauge(axes: Axes, network: NetworkMap):
