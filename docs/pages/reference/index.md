@@ -1,6 +1,6 @@
 # Reference
 
-The pages in this section are for looking one thing up, a field a service returns, an option a subcommand takes, or a task the development loop runs, once the [Sources](../sources/index.md) section has told the story of where the data comes from. `mise run docs:render` writes each generated region here from a declaration the repository already carries, reading each field and each option out of the package and each task out of `mise`'s own listing, so a page cannot describe a field, an option, or a task the repository no longer carries.
+The pages in this section are for looking one thing up, a field a service returns, an option a subcommand takes, or a task the development loop runs, once the [Sources](../sources/index.md) section has told the story of where the data comes from. `mise run docs:render` writes each generated region here from a declaration the repository already carries, reading each field and each option out of the package, and each task out of `mise`'s own listing, so a page cannot describe a field, an option, or a task the repository no longer carries.
 
 | **Page** | **What It Answers** |
 |---|---|

@@ -114,10 +114,10 @@ describe('the presets and the lists', () => {
     expect(scale.values).toContain(Number(option.default))
   })
 
-  it('read a distance in kilometers and a thread count as passes at once', () => {
+  it('read a distance in kilometers and a thread count as requests in flight at once', () => {
     expect(sentences.PRESETS['--radius-m']!.shown(20_000)).toBe('20 km')
     expect(sentences.PRESETS['--radius-m']!.says(1000)).toBe('Every SWOT sample within 1 km of each gauge.')
-    expect(sentences.PRESETS['--threads']!.says(8)).toBe('8 passes download at once.')
+    expect(sentences.PRESETS['--threads']!.says(8)).toBe('8 requests in flight at once.')
   })
 
   it('stand for arguments read by position alone', () => {

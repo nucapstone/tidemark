@@ -2,6 +2,7 @@ import type { Theme }      from 'vitepress'
 import DefaultTheme        from 'vitepress/theme-without-fonts'
 import { defineComponent } from 'vue'
 
+import 'katex/dist/katex.min.css'
 import 'virtual:tidemark-faces.css'
 import 'virtual:tidemark-palette.css'
 import 'virtual:tidemark-recorder.css'

@@ -1,3 +1,4 @@
+import { MATH }                                                    from '../identity/faces.ts'
 import { PALETTE, type Pair, type PaletteName, ROLES, SHOWN, type Scheme, swatch } from '../palette.ts'
 import * as svg                                                    from '../svg.ts'
 
@@ -91,7 +92,7 @@ const MARKS = {
   ring            : outline('pulse', 1.5),
   sea             : solid('trace', { fillOpacity: 0.08 }),
   sensor          : solid('stand'),
-  serif           : { fill: token('ink'), font: `italic 19px ${FONTS.serif}`, textAnchor: 'middle' },
+  serif           : { fill: token('ink'), font: `italic 21px ${MATH}, ${FONTS.serif}`, textAnchor: 'middle' },
   shade           : outline('faint', 3.25, { strokeLinecap: 'butt', strokeOpacity: 0.3 }),
   swath           : GRADED,
   target          : outline('accent', 1.75, { fill: token('ground') }),

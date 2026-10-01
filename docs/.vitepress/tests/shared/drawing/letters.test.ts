@@ -22,9 +22,16 @@ describe('a length’s letter among words', () => {
     expect(new Set(classes.map(([, named]) => named)).size).toBe(LENGTHS.length)
   })
 
-  it('serves the italic of the drawings’ serif, each length in the text ramp step the palette holds at 4.5:1', () => {
+  it('names the class a letter shares with the same letter inside a formula among its classes', () => {
+    for (const length of LENGTHS) {
+      expect(letters.lettered(length).split(' ')).toContain(letters.tinted(length))
+    }
+  })
+
+  it('serves KaTeX’s math italic, each length in the text ramp step the palette holds at 4.5:1', () => {
     expect(letters.lettersCss()).toMatchInlineSnapshot(`
-      ".tm-length { font-family: var(--tm-font-serif); font-style: italic; }
+      ":root { --tm-font-math: KaTeX_Math; }
+      .tm-length { font-family: var(--tm-font-math); font-size: 1.21em; font-style: italic; }
       .tm-length-d { color: var(--tm-celadon-text); }
       .tm-length-h { color: var(--tm-apricot-text); }
       .tm-length-z { color: var(--tm-ube-text); }"

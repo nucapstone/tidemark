@@ -1,12 +1,12 @@
 # The Gauge Series
 
-Each gauge the NERACOOS ERDDAP publishes records the water beneath it, one reading after another, and those readings are what the comparison sets beside each satellite pass. This page sets out what a reading holds, how the series are fetched, and how each one becomes the same table whatever gauge it came from, whereas [Gauges and Gaps](coverage.md) names which gauges those are.
+Each gauge the NERACOOS ERDDAP publishes records the water beneath it, one reading after another, and those readings are what the comparison sets beside each satellite pass. This page sets out what a reading holds, how the series are fetched, and how each one becomes the same table, whatever gauge it came from, whereas [Gauges and Gaps](coverage.md) names which gauges those are.
 
 ## A Reading and Its Flags
 
 Every reading pairs the instant it was taken, in UTC, with the water surface elevation the network publishes for it, in meters above the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml) (*NAVD 88*), which the ERDDAP names `navd88_meters` on every gauge the catalog fetches. The USGS gauges read every six minutes and the Greenstream gauges every six or fifteen, whereas a Hohonu gauge reads anywhere from every half minute to every twelve minutes, and one gauge's step can change partway through its series, so each reading carries its own instant rather than sitting on a fixed step.
 
-Beside each elevation sit the flags the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests set, one column for each of the gross range, rate of change, spike, and flat line tests and an aggregate flag summarizing the four. A flag is a code, which the ERDDAP's own attributes pair with a name:
+Beside each elevation sit the flags the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests set, one column for each of the gross range, rate of change, spike, and flat line tests, and an aggregate flag summarizing the four. A flag is a code, which the ERDDAP's own attributes pair with a name:
 
 | **Code** | **Meaning** |
 |---|---|
@@ -37,8 +37,8 @@ The short ranges reruns leave are joined on disk into one range once they span 3
 
 A rerun asks the ERDDAP how many readings each month holds and what each column averages there, through the `orderByCount` and `orderByMean` filters its [tabledap service](https://data.neracoos.org/erddap/tabledap/documentation.html) offers, and compares both with the same tally of the readings the gauge holds. For each month that differs, it asks the same of each day, and then asks only for the readings of the days that differ.
 
-- A reading that reaches the ERDDAP after a rerun has already asked past its time, and one the ERDDAP revises, each change the tally of their day, so the next rerun finds them wherever they fall.
-- The newest reading's spike flag reads 2 until the next reading arrives, since the [QARTOD spike test](https://ioos.github.io/ioos_qc/api/ioos_qc.html#ioos_qc.qartod.spike_test) judges a reading against the ones on either side of it, so its day's tally changes and the next rerun reads that day again.
+- A reading that reaches the ERDDAP after a rerun has already asked past its time, and one the ERDDAP revises, each change the tally of their day, so the next rerun finds them, wherever they fall.
+- The newest reading's spike flag reads 2 until the next reading arrives, since the [QARTOD spike test](https://ioos.github.io/ioos_qc/api/ioos_qc.html#ioos_qc.qartod.spike_test) judges a reading against the ones on either side of it, so its day's tally changes, and the next rerun reads that day again.
 - The run of days reaching past the newest reading held is asked for up to now and saved as a range of its own, whereas an earlier day that differs is written into the file already holding it, so each instant is still read from the file fetched last.
 - A gauge whose tallies all agree asks for no reading at all, and the fetch says it found nothing new.
 

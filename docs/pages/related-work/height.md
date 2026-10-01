@@ -6,7 +6,7 @@ At Rodrigues in the Indian Ocean, two calibration cables switched during a site 
 
 ## The Error Itself
 
-The elevation of a sensor above a **datum** (*the reference level that heights are measured from*) is [one surveyed number](../background/network.md), and an error in it is the same at every reading, so a gauge installed wrong is wrong constantly and nothing in its own series reveals it. Against a satellite, it appears as a fixed offset at that gauge[^lichtman2025].
+The elevation of a sensor above a **datum** (*the reference level that heights are measured from*) is [one surveyed number](../background/network.md), and an error in it is the same at every reading, so a gauge installed wrong is wrong constantly, and nothing in its own series reveals it. Against a satellite, it appears as a fixed offset at that gauge[^lichtman2025].
 
 Other constant errors look the same, as 12 NOAA gauges along the US East Coast show. Once moved onto SWOT's reference with [VDatum](https://vdatum.noaa.gov/) and its companion tools, each kept a mean difference of its own (*gauge minus SWOT*), from −0.371 m at Mayport to +0.252 m at Lake Worth Pier, which the authors put down to land in the radar's view, to the datum conversion, and to pixels as far as 50 km from the gauge[^fan2026].
 

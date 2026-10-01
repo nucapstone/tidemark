@@ -20,7 +20,7 @@ NOAA's [National Water Level Observation Network](https://oceanservice.noaa.gov/
 
 | **Gauge** | **Built For** | **Installation** | **Yearly Upkeep** |
 |---|---|---|---|
-| An NWLON station | *Long-term sea level trends and tidal datums* | $75,000 to more than $1,000,000 | $25,000 to $50,000 |
+| An NWLON station | *Long-term sea level trends and tidal datums* | \$75,000 to more than \$1,000,000 | \$25,000 to \$50,000 |
 | A low-cost gauge | *Flood monitoring, forecasting, and local flood thresholds* | A sensor costing hundreds of dollars, beside the siting, the survey, and the staff time around it | For a Hohonu gauge, a subscription under which the maker replaces or upgrades a failing sensor |
 
 The network's own team states that a low-cost series cannot measure long-term sea level change and may not be reliable enough for a high-consequence operational use. It runs the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests, which flag a value that falls out of range, spikes, changes too fast, or sits flat, and publishes the flags beside each reading on the NERACOOS ERDDAP rather than dropping what they catch, as [The Gauge Series](../sources/series.md#a-reading-and-its-flags) sets out gauge by gauge. [Inside the Station Catalog](../sources/stations.md) describes how the project reads those gauges.
@@ -45,11 +45,11 @@ The two sources do not always agree. At Bath, which sits on a tidal river, the o
 
 ## The Height From Orbit
 
-The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite measures the height of the water surface from orbit, against a reference of its own that has to be brought onto NAVD 88 before anything is compared. Where one of its passes crosses a gauge, the satellite's height for that patch of water and the gauge's distance down to it describe one surface at one moment once the two are matched in time and place, so the two added together point at the sensor's elevation.
+The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite measures the height of the water surface from orbit, against a reference of its own that has to be brought onto NAVD 88 before anything is compared. Where one of its passes crosses a gauge, the satellite's height for that patch of water and the gauge's distance down to it describe one surface at one moment, once the two are matched in time and place, so the two added together point at the sensor's elevation.
 
 ![A satellite above a stretch of water and a sensor on a dock, with the water’s height and the sensor’s reading stacked beside the dashed height the two of them add up to.](../figures/measurement_sum.svg)
 
-The drawing above marks the water’s height above the datum *h*, the gauge’s distance down to the surface *d*, and the sensor’s elevation *z* the two add up to. `mise draw` writes it from the module that draws it.
+The drawing above marks the water’s height above the datum *h*, the gauge’s distance down to the surface *d*, and the sensor’s elevation *z* the two add up to, so that $h + d = z$. `mise draw` writes it from the module that draws it.
 
 A single pass is noisy, and a pass that also crosses an [anchor](../sources/coverage.md#anchors-and-targets), a NOAA station or a USGS gauge whose elevation an agency has already established, shows how far that pass's own height is off. *Tidemark* tests whether enough passes, each checked against the anchors it crosses, settle on an answer inside the survey's five centimeters, as the [front page](../index.md) sets out in brief, and the [Sources](../sources/index.md) section follows each input back to the service that publishes it.
 

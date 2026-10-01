@@ -1,6 +1,6 @@
 # Methods
 
-A page in this section sets out how ***Tidemark*** computes its comparison and why each part of it is built the way it is, for a reader who has followed the problem and the inputs and now wants the reasoning behind the code. The [Sources](../sources/index.md) section says what the project reads, whereas a page here says what it does with those readings.
+A page in this section sets out how ***Tidemark*** computes its comparison and why each part of it is built the way it is, for a reader who has followed the problem and the inputs, and now wants the reasoning behind the code. The [Sources](../sources/index.md) section says what the project reads, whereas a page here says what it does with those readings.
 
 [The Analysis Graph](graph.md) takes each part of that in turn:
 

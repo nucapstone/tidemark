@@ -179,8 +179,9 @@ export const GLOSSARY: Record<string, Entry> = {
 
   'PO.DAAC': {
     aliases    : ['Physical Oceanography Distributed Active Archive Center'],
-    definition : 'The NASA archive that distributes the SWOT products, from which a fetch '
-               + 'downloads each pass whole before keeping the part of it near the gauges.',
+    definition : 'The NASA archive that distributes the SWOT products, whose OPeNDAP service '
+               + 'answers a fetch with the part of each pass near the gauges, a pass the '
+               + 'service does not serve downloading whole first.',
     source     : { said: 'Visit PO.DAAC', url: 'https://podaac.jpl.nasa.gov/' }
   },
 

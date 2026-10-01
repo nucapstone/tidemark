@@ -62,12 +62,24 @@ class Fetched(Retrieved):
     lives here once. A subclass names the address it starts from, or
     inherits it from an intermediate base holding the one address a whole
     service answers at, and names how to read the values out of the response
-    where they do not arrive as plain JSON.
+    where they do not arrive as plain JSON. A subclass whose service needs a
+    session of another kind declares its own `opened`.
 
     A response the service refuses raises `HTTPError`, or `RetryError` once
     the session's retries of it run out, before any field is read.
+
+    `retries` retries a request the service never answered, one it answered
+    with a server error, and one it refused with a 429 as too many requests
+    from one address, waiting as long as the service's `Retry-After` header
+    asks or else longer between attempts each time. It never retries any
+    other refusal, which no number of attempts changes.
     """
 
+    retries: ClassVar[Retry] = Retry(
+        backoff_factor   = 0.5,
+        status_forcelist = (429, 500, 502, 503, 504),
+        total            = 3
+    )
     service: ClassVar[str]
 
     @classmethod
@@ -95,16 +107,16 @@ class Fetched(Retrieved):
 
         return response
 
-    @staticmethod
-    def connection() -> Session:
+    @classmethod
+    def connection(cls) -> Session:
         """
         Finds the session the calling thread's requests go through, one for
         each thread, which every request that thread sends shares.
 
         Returns:
-            The session `opened` builds for this thread.
+            The session the record's `opened` builds for this thread.
         """
-        return Fetched.opened(get_ident())
+        return cls.opened(get_ident())
 
     @classmethod
     def fetched(cls, path: str, **params: str) -> Self:
@@ -129,14 +141,8 @@ class Fetched(Retrieved):
         Every request through it names this project in its `User-Agent` by
         the `Repository` address the installed package's metadata carries
         from `[project.urls]`, which the Hohonu dashboard needs, since it
-        refuses the one a bare Python client sends.
-
-        The session retries a request the service never answered, one it
-        answered with a server error, and one it refused with a 429 as too
-        many requests from one address, waiting as long as the service's
-        `Retry-After` header asks or else longer between attempts each time.
-        It never retries any other refusal, which no number of attempts
-        changes.
+        refuses the one a bare Python client sends, and every request is
+        retried as `retries` declares.
 
         Args:
             thread: The number `threading.get_ident` gives the thread.
@@ -151,16 +157,7 @@ class Fetched(Retrieved):
         )
 
         for protocol in ("http://", "https://"):
-            session.mount(
-                protocol,
-                HTTPAdapter(
-                    max_retries = Retry(
-                        backoff_factor   = 0.5,
-                        status_forcelist = (429, 500, 502, 503, 504),
-                        total            = 3
-                    )
-                )
-            )
+            session.mount(protocol, HTTPAdapter(max_retries=Fetched.retries))
 
         return session
 
