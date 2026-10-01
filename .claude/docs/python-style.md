@@ -82,7 +82,7 @@ src/tidemark/
 ├── docs/           The kinds of file docs:render writes and the tables it builds from the repository's declarations
 ├── figures/        The chart theme and the figure builders
 ├── gauges/         Station catalog, gauge series, NOAA stations
-├── geodesy/        The datums CO-OPS names, the distances on the sphere, and its Mercator projection
+├── geodesy/        The datums CO-OPS names and the distances on the sphere
 ├── identity/       The palette, declared once for the figures and the site alike
 ├── pipeline/       The typed config, the Hamilton driver, and the record of each run
 ├── repo/           The checks repo:audit runs and the checkout they read

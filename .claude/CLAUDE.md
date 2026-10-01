@@ -366,12 +366,12 @@ Each worktree is the repository:
 │   │                             task /cleanup runs
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · swot) ·
-│                                 login · schedule), docs/ (draw · render), gha/ (cut · prune ·
+│                                 login · schedule), docs/ (render), gha/ (cut · prune ·
 │                                 summarize · sync/ (labels · rulesets)), lock/ (check · sync),
 │                                 py/ (collect · cover · format · lint · test), repo/ (audit ·
-│                                 bump · tally · verify), site/ (build · cover · draw ·
-│                                 install · linkcheck · lint · proof · scour · serve · test ·
-│                                 typecheck), workspace/ (link)
+│                                 bump · tally · verify), site/ (build · cover · draw · install ·
+│                                 linkcheck · lint · proof · scour · serve · test · typecheck),
+│                                 workspace/ (link)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -411,9 +411,8 @@ Each worktree is the repository:
 │   │   │                         and every task
 │   │   ├── reproduce/            A section, an index.md overview beside clone.md, the path from a
 │   │   │                         clone to a machine ready to fetch
-│   │   └── figures/              The committed figures the pages embed, each drawing written by
-│   │                             mise draw and pinned by a snapshot, beside the network map
-│   │                             docs:draw writes
+│   │   └── figures/              The committed drawings the pages embed, each written by mise
+│   │                             draw and pinned by a snapshot
 │   ├── references.bib            The studies the method draws on, each annotated and prioritized
 │   ├── package.json              The site's dependencies, each pinned to an exact version
 │   ├── bun.lock                  Locked resolution of the site's dependencies
@@ -446,8 +445,7 @@ Each worktree is the repository:
 │                                 docs/references.bib takes, docs/ holds the kinds of file
 │                                 docs:render writes and the tables it builds from the repository's
 │                                 declarations, repo/ holds the checks repo:audit runs, and figures/
-│                                 holds the chart theme beside the fonts/ it ships and the network
-│                                 map drawn from the shipped tables
+│                                 holds the chart theme beside the fonts/ it ships
 ├── tests/                        A mirror of src/tidemark/, so cli/, gauges/, and storage/ each
 │                                 hold one module per module under test, with conftest.py, the
 │                                 shared helpers under common/, isolation.py, the task tests under
@@ -499,11 +497,10 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:fetch:swot` | `tidemark fetch swot`, which lists every SWOT pass within reach of a gauge from the first the collection holds to the newest, downloads each whole pass `data/swot/` does not hold yet from PO.DAAC's archive, several at once, keeps every variable on the part of it within reach, and writes the table of their samples beside them |
 | | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | | `data:schedule` | `tidemark schedule`, which rebuilds the pass schedule under `src/tidemark/swot/`, one Parquet file for each table the schedule's steps compute from the passes `data/swot/` holds, and under `-- --check` reports each table a rebuild would read differently without writing |
-| | `docs:draw` | `tidemark draw`, which draws the network map from the station catalog and the pass schedule the package ships and the coast the site draws, into `docs/pages/figures/network_map.png` |
 | `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also rewrites the footnote definitions of every tracked Markdown file that cites a study in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which builds `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
 | | `site:cover` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, and writing the HTML report and the JSON summary under `.cache/coverage/site` whether or not a test failed |
-| `mise draw` | `site:draw` | Writes each drawing a page embeds to `docs/pages/figures/` from the module that draws it, which the site's suite pins so a hand edit fails, once `docs:draw` has drawn the network map |
+| `mise draw` | `site:draw` | Writes each drawing a page embeds to `docs/pages/figures/` from the module that draws it, which the site's suite pins so a hand edit fails |
 | | `site:install` | `bun install --frozen-lockfile --ignore-scripts` followed by `bun prune`, which removes from `docs/node_modules` a package `docs/bun.lock` no longer names, the pair every other `site` task depends on |
 | `mise linkcheck` | `site:linkcheck` | lychee over the built site with no network, checking every link, asset, and heading fragment against the files the build wrote, which covers what `site:build`'s own check leaves out |
 | | `site:lint` | Oxlint over the site's TypeScript, with its correctness, pedantic, performance, and suspicious categories all denied, as annotations on the changed line under GitHub Actions |
@@ -519,7 +516,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `hooks:sweep` | Clears the scratch one issue's sessions left under `/tmp` whatever its age, keeping an entry still in use or one a spec under the parent-level `docs/unfiled/` names, declared inline in `.mise/config.toml` and run by `/cleanup` once the issue's pull request merges |
 | | `workspace:link` | Links this checkout's `agents`, `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them, and stops with a message when the checkout it runs in sits in no `worktrees` directory or a real file or directory already sits where a link belongs |
 
-The GitHub-side plumbing under `gha/` takes no alias and surfaces only as `mise run gha:<name>`, each name a verb, with a registry sync naming its registry after the verb, as `gha:sync:labels` does. The tasks under `.mise/tasks/data/` take no alias either, and neither does `workspace:link`, since a full name such as `mise run data:clean` says what the task acts on, and a `site` task takes one only where the word names nothing else, per `.claude/docs/taxonomy.md` → Mise Tasks. `docs:draw` takes none because `mise draw`, the alias of `site:draw`, runs it first. After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.
+The GitHub-side plumbing under `gha/` takes no alias and surfaces only as `mise run gha:<name>`, each name a verb, with a registry sync naming its registry after the verb, as `gha:sync:labels` does. The tasks under `.mise/tasks/data/` take no alias either, and neither does `workspace:link`, since a full name such as `mise run data:clean` says what the task acts on, and a `site` task takes one only where the word names nothing else, per `.claude/docs/taxonomy.md` → Mise Tasks. After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.
 
 ---
 

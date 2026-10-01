@@ -11,7 +11,7 @@
 | Snapshot | A rendered surface a diff reviews, such as the CLI help text or a small result table | syrupy | *Running, on the help text, on the `gh` commands each draft path runs, and on the commands the bump runs* |
 | Smoke | That the package imports and the command returns its version | pytest | *Running, as `tidemark --version` through the app* |
 | Integration | Two or more steps over small committed fixtures, such as one clipped SWOT granule and one week of a gauge's series | pytest with `tests/<subpackage>/fixtures/` | *Lands with the first data issue* |
-| Regression | A committed number or figure that a rerun must reproduce | syrupy for a table, `pytest-mpl` for a figure whose pixels carry a result | *Proposed, since the network map, the first figure, is pinned on what `plot` draws on the axes rather than on its pixels* |
+| Regression | A committed number or figure that a rerun must reproduce | syrupy for a table, `pytest-mpl` for a figure | *Lands with the first figure, where `pytest-mpl` is chosen or declined then* |
 | End-to-end | The pipeline tasks from a fresh clone through to the figures | The six-month rule at `reproducibility.md` → The Six-Month Rule | *Runs in `/deliver` rather than in the suite* |
 | Live | A fetch against NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API | pytest with the `network` mark | *Deselected by default, run by hand before a release* |
 
@@ -55,9 +55,7 @@ Each fixture below lives in `tests/conftest.py`, and the autouse `environment` f
 | `axes` | The empty axes of a chart with the shipped theme in force until the test ends, on a figure built without pyplot so no test reaches a plotting backend |
 | `checkout` | The root the hooks resolve a written file against |
 | `clone` | The `data` store with the directory above it made a git clone, holding one commit of a `uv.lock` beside the repository's own `.gitignore`, so a recorded run reads its revision from a clone of its own |
-| `coastline` | A coastline of two islands written where the site keeps its own, inside the `data` store, so a map draws on a shore the test declares |
 | `data` | A `Store` rooted at a temporary directory, with `Store.repository` pointed there so a command building its own `Store` finds the same root |
-| `figures` | The figures directory made inside the `data` store, so a test saves a chart without touching the committed drawings |
 | `linked` | The `workspace` with the `.claude` directory above the posed worktree holding `agents` and `skills` directories, the state a session started there reads unless a case leaves one of those directories out |
 | `load_task` | A loader that imports a task script under the worktree root as a module |
 | `scheduled` | Copies of the pass schedule's Parquet files the test owns, in one directory, with every read and write pointed at them |
@@ -149,7 +147,7 @@ Every version below is the one `uv.lock` resolves today, so verify a claim about
 | pytest-subprocess | 1.6.0 | The `fp` fixture, which answers each command a task runs through `subprocess` with the stdout or exit status a test registers for it and records every call in `fp.calls`, so `tests/tasks/bump.py`, `tests/tasks/cut.py`, `tests/tasks/labels.py`, `tests/tasks/prune.py`, and `tests/tasks/rulesets.py` run the bump, the draft cut, the label sync, the prune task, and the ruleset sync against faked `uv` and `gh` commands. A command the test never registered raises `ProcessNotRegisteredError`, and registrations matching one command are answered in the order they were added |
 | pyyaml | A runtime dependency | Parses the workflows and the composite actions' `action.yml` files that `Tree` in `tidemark.repo` reads, both for the audit and for `tests/repo/` over its scratch copy |
 | rich | A runtime dependency | The `Console` the app builds in `src/tidemark/cli/__init__.py`, the prompt `tidemark login` reads a credential through, and the two consoles `invoke` captures from, declared under `[project].dependencies` because the package constructs each itself rather than reaching one through cyclopts |
-| pytest-mpl | Proposed, not installed | Figure comparison against a committed baseline, which the network map leaves out because its tests read the marks, labels, land, and half swaths `plot` draws on the axes, and a bounded pick for the first figure whose pixels carry a result |
+| pytest-mpl | Proposed, not installed | Figure comparison against a committed baseline, a bounded pick the first figure issue makes |
 
 ### Hypothesis Profiles
 
@@ -179,4 +177,4 @@ A snapshot is reviewed as a diff in the pull request, so its file stays small en
 1. A fixture under the reading subpackage's `fixtures/` per source, one clipped SWOT granule over one gauge and one week of one gauge's series, committed once the stakeholder clears the sample
 2. An integration test per step reading those fixtures, so the loader, the pixel selection, and the matchup each have a real shape to run over offline
 3. The first `network` test, marked, against the live source the fixture was cut from
-4. `pytest-mpl` and a baseline directory for the first figure whose pixels carry a result, evaluated against syrupy on the figure's underlying table before it is adopted
+4. `pytest-mpl` and a baseline directory for the first figure, evaluated against syrupy on the figure's underlying table before it is adopted
