@@ -76,12 +76,20 @@
   margin          : 0;
 }
 
+/* Each letter takes KaTeX's math italic, as the same letter does inside a formula, at the size KaTeX
+   sets one, and each operator KaTeX's own upright face. */
+.tm-sum > i {
+  font-family : var(--tm-font-math);
+  font-size   : 1.21em;
+}
+
 /* An operator set on the letters' baseline sits low beside them, so it lifts to their middle. */
 .tm-sum-op {
-  position  : relative;
-  top       : -0.1em;
-  color     : var(--vp-c-text-2);
-  font-size : 0.66em;
+  position    : relative;
+  top         : -0.1em;
+  color       : var(--vp-c-text-2);
+  font-family : KaTeX_Main;
+  font-size   : 0.66em;
 }
 
 .tm-terms {

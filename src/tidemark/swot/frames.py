@@ -18,7 +18,7 @@ from enum            import StrEnum, auto, nonmember
 from pandera.polars  import Field
 from pandera.typing.polars import DataFrame
 from polars                import Expr, Int64, List, col, lit, when
-from typing                import Any
+from typing                import Any, Self
 
 from tidemark.gauges.frames   import Instant, KEY, TableSchema, catalog_key
 from tidemark.pipeline.config import Quality
@@ -75,6 +75,30 @@ class Held(StrEnum):
     ATTRIBUTE  = auto()
     COORDINATE = auto()
     VARIABLE   = auto()
+
+
+class Orbit(StrEnum):
+    """
+    The orbit SWOT flew a pass on, which JPL's `SWOT Science Data Products
+    User Handbook`, JPL D-109532, tells apart by the pass's cycle, numbering
+    the cycles of the 21-day orbit from 001 to 399 and those of the orbit
+    SWOT flew in its first months, which repeated every day, from 400, the
+    cycle `DAILY_FROM` holds, to 578.
+
+    Each orbit numbers its passes on a scheme of its own, so a pass number
+    names a track only beside its orbit.
+    """
+
+    DAILY      = auto()
+    NOMINAL    = auto()
+    DAILY_FROM = nonmember(400)
+
+    @classmethod
+    def flown(cls, cycle_number: int) -> Self:
+        """
+        Reads the orbit a pass of the cycle `cycle_number` was flown on.
+        """
+        return cls.NOMINAL if cycle_number < cls.DAILY_FROM else cls.DAILY
 
 
 def banded(flag: str) -> Any:
@@ -166,11 +190,10 @@ class PassSchema(TableSchema):
     @classmethod
     def nominal(cls) -> Expr:
         """
-        Matches a row from the 21-day orbit, which JPL D-109532 numbers from
-        cycle 001 to 399, whereas the orbit SWOT flew in its first months,
-        which repeated every day, runs from 400 to 578.
+        Matches a row from the 21-day orbit, telling the orbits apart by
+        cycle as `Orbit` does.
         """
-        return col("cycle_number") < 400
+        return col("cycle_number") < Orbit.DAILY_FROM
 
     @classmethod
     def opening(cls, began: Expr, repeat: Expr) -> Expr:

@@ -134,10 +134,10 @@
 
             "options": [{
                 "accepts"    : "A whole number",
-                "default"    : "24",
+                "default"    : "64",
                 "flag"       : false,
-                "help"       : "How many passes download at once.",
-                "left"       : "Default `24`",
+                "help"       : "How many requests are in flight at once.",
+                "left"       : "Default `64`",
                 "name"       : "--threads",
                 "positional" : false,
                 "required"   : false,

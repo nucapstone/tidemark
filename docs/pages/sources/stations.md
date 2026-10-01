@@ -10,7 +10,7 @@ The stations NOAA operates come from its Center for Operational Oceanographic Pr
 
 Neither service publishes whether a gauge measures the water by ultrasound or by radar, so the catalog reads that from the [Hohonu dashboard](https://dashboard.hohonu.io/), which renders a page per station naming the sensors installed there.
 
-Every request a thread sends goes through that thread's one session, which names this project in its `User-Agent` and retries a request the service never answered, answered with a server error, or refused as too many requests from one address, waiting as long as its `Retry-After` header asks or else longer each time, whereas a refusal the service meant is never retried.
+Every request a thread sends goes through that thread's one session, which names this project in its `User-Agent` and retries a request the service never answered, answered with a server error, or refused as too many requests from one address, waiting as long as its `Retry-After` header asks, or else longer each time, whereas a refusal the service meant is never retried.
 
 ## The Columns
 
@@ -40,7 +40,7 @@ Every request a thread sends goes through that thread's one session, which names
 
 <!-- /tidemark-stations -->
 
-Several columns carry a value whichever service a row came from, since every gauge needs a key, a place name, a position, and an operator. The columns no service publishes read out of the table a rebuild is about to replace, which is how a gauge's Hohonu station and the stakeholder's survey values survive one. `datum` and `vendor` come from the ERDDAP alone, so both stay empty on a row that reached the table from CO-OPS.
+Several columns carry a value, whichever service a row came from, since every gauge needs a key, a place name, a position, and an operator. The columns no service publishes read out of the table a rebuild is about to replace, which is how a gauge's Hohonu station and the stakeholder's survey values survive one. `datum` and `vendor` come from the ERDDAP alone, so both stay empty on a row that reached the table from CO-OPS.
 
 ## Rebuilding the Table
 
@@ -58,7 +58,7 @@ mise run data:catalog -- --check
 
 The check prints every station the live answer adds, drops, or changes, and exits 1 when anything differs. A rebuild makes around fifty requests over the shared session, reading the ERDDAP's search, its dataset listing, and the CO-OPS station listing once each, then one page per gauge for the datum, one per mapped gauge for the sensor, and one per NOAA station. [The Command Line](../reference/commands.md#tidemark-catalog) describes the `tidemark catalog` subcommand behind both commands.
 
-Both modes print a notice for anything the services left unread, and a notice is information rather than a failure, so a rebuild writes the table whatever it found:
+Both modes print a notice for anything the services left unread, and a notice is information rather than a failure, so a rebuild writes the table, whatever it found:
 
 - A gauge maps to no Hohonu station, so its sensor type stays unread.
 - A gauge's dashboard station lists no sensor at all.

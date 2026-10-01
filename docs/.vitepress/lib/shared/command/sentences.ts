@@ -100,9 +100,9 @@ export const PRESETS: Readonly<Record<string, Scale>> = {
     values : [1000, 2000, 5000, 10_000, 20_000, 50_000]
   },
   '--threads': {
-    says   : count => `${count} passes download at once.`,
+    says   : count => `${count} requests in flight at once.`,
     shown  : String,
-    values : [4, 8, 16, 24, 32]
+    values : [16, 32, 64, 128, 256]
   }
 }
 /**
@@ -145,7 +145,7 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
     ' of ', { blank: 'GAUGES' }, { flag: '--refresh', off: '', on: ' again', turns: false }, '.'
   ],
   'tidemark fetch swot': [
-    { lead: 'Fetch every SWOT pass' }, ' within reach of a gauge, ', { blank: '--threads' }, ' at a time.'
+    { lead: 'Fetch every SWOT pass' }, ' within reach of a gauge, ', { blank: '--threads' }, ' requests at a time.'
   ],
   'tidemark login': [
     { flag: '--check', off: 'Log in to', on: 'Check the login for', turns: true },

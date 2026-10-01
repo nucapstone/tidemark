@@ -1,6 +1,6 @@
 # The Visual Identity
 
-***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`. `mise run docs:render` writes every table on this page from that declaration, as the [task reference](tasks.md#docs) lists, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex the site, the charts, and the marks all set. The audit fails a pull request where a table or a mark has drifted from the palette, as [The Declarations Agree](../reproduce/gates.md#the-declarations-agree) sets out, and on the site each hex opens on a swatch of its color.
+***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`. `mise run docs:render` writes every table on this page from that declaration, as the [task reference](tasks.md#docs) lists, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex the site, the charts, and the marks all set. The audit fails a pull request where a table or a mark has drifted from the palette, as [The Declarations Agree](../reproduce/gates.md#the-declarations-agree) sets out, and on the site, each hex opens on a swatch of its color.
 
 ## Color
 
@@ -131,7 +131,7 @@ The site and the charts set the same faces, which `Faces` in `tidemark.figures.t
 
 ## Marks
 
-Every mark is drawn as outlined paths rather than as text, so each one renders the same whether or not a reader's machine holds Young Serif. The name renders from `title.svg` as well, since text set in the face would show the face's own m where the monogram belongs.
+Every mark is drawn as outlined paths, rather than as text, so each one renders the same, whether or not a reader's machine holds Young Serif. The name renders from `title.svg` as well, since text set in the face would show the face's own m where the monogram belongs.
 
 <!-- tidemark-identity-emblems -->
 
@@ -163,6 +163,6 @@ The title sets the word *Tidemark* in Young Serif and puts the monogram, the low
 
 All three marks draw the same monogram inside the same margin.
 
-- **The title** splits the monogram at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e and the right crest crosses the bowl of the a.
+- **The title** splits the monogram at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e, and the right crest crosses the bowl of the a.
 - **The logo** draws the monogram 96 units tall.
 - **The favicon** centers the monogram in a square whose side is the monogram's longer side plus that margin on each edge.

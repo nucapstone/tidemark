@@ -9,12 +9,13 @@ tracks the schedule reads out of the passes a fetch kept.
 from common.granules import STARTED, whole
 from datetime        import UTC, datetime, timedelta
 from hamilton.function_modifiers import cache
-from math   import asin, atan2, cos, degrees, radians, sin
+from math   import asin, cos, radians, sin
 from polars import DataFrame, Datetime, Int64, concat, duration, int_range, lit, select
 from pytest import approx, mark, raises
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY
+from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import Graph
 from tidemark.storage.store   import Store
@@ -82,24 +83,14 @@ def crossing(
     }
 
 
-def destination(heading: float, meters: float) -> tuple[float, float]:
+def destination(heading: float, meters: float) -> Position:
     """
     Finds the latitude and longitude `meters` from the point at `LATITUDE`
     on the meridian, along the great circle leaving it at `heading` degrees
     from true north, where a negative `meters` runs back along the same
     circle.
     """
-    apart, bearing, start = meters / Reach.RADIUS, radians(heading), radians(LATITUDE)
-    reached               = asin(
-        sin(start) * cos(apart) + cos(start) * sin(apart) * cos(bearing)
-    )
-
-    return degrees(reached), MERIDIAN + degrees(
-        atan2(
-            sin(bearing) * sin(apart) * cos(start),
-            cos(apart) - sin(start) * sin(reached)
-        )
-    )
+    return Position(LATITUDE, MERIDIAN).toward(meters / Reach.RADIUS, radians(heading))
 
 
 def distance(offset: float, latitude: float = LATITUDE) -> float:
