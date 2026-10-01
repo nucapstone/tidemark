@@ -27,12 +27,10 @@ class Chrome(BaseModel, extra="forbid", frozen=True):
     The width of each mark the site's drawings set, in points on a chart
     one plate wide, which is one unit on a drawing. Each field is named for
     the mark `docs/.vitepress/lib/shared/drawing/paint.ts` declares the same
-    width on, meaning the leader a label draws back to the point it names,
-    the rail an axis stands on, the ring a marker draws, the short and the
-    long tick of the ladder, and the trace a line draws.
+    width on, meaning the rail an axis stands on, the ring a marker draws,
+    the short and the long tick of the ladder, and the trace a line draws.
     """
 
-    leader   : float = 0.75
     rail     : float = 1.0
     ring     : float = 1.5
     tick     : float = 0.75
@@ -218,19 +216,6 @@ class Theme(BaseModel, extra="forbid", frozen=True):
     faces   : Faces               = Field(default_factory=Faces)
     palette : Palette             = Field(default_factory=Palette.shipped)
     plate   : tuple[float, float] = (960.0, 540.0)
-
-    @property
-    def leader(self) -> dict[str, object]:
-        """
-        Gathers the plain line a label draws back to the point it names, in
-        the width and the role the dark scheme gives the site's drawings a
-        leader in, as `annotate` reads it in `arrowprops`.
-        """
-        return {
-            "arrowstyle" : "-",
-            "color"      : self.palette.shades["dark"]["deep"],
-            "linewidth"  : self.chrome.leader
-        }
 
     @property
     def params(self) -> RcParams:

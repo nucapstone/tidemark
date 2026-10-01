@@ -61,3 +61,23 @@ describe('drawing each figure into the page that embeds it', () => {
     expect(imaged('', '')).toStrictEqual(['img', '', ''])
   })
 })
+
+describe('leaving a drawing to the widget that opens on it', () => {
+  const PAGE = 'methods/schedule.md'
+  const page = (image: string, relativePath = PAGE): string =>
+    md.render(`Before it.\n\n${image}\n\nAfter it.`, { relativePath })
+
+  const IMAGE = '![The whole network](../figures/network_map.svg)'
+
+  it('drops the paragraph holding its image on the page placing the widget, keeping the words around it', () => {
+    expect(page(IMAGE)).toBe('<p>Before it.</p>\n<p>After it.</p>\n')
+  })
+
+  it('draws it as any figure on a page placing no widget that opens on it', () => {
+    expect(page(IMAGE, 'index.md')).toContain(`class="${PLATE_MARK} tr"`)
+  })
+
+  it('keeps a paragraph whose image shares it with words', () => {
+    expect(page('See ![the whole network](../figures/network_map.svg)')).toContain(`class="${PLATE_MARK} tr"`)
+  })
+})

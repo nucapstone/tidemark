@@ -163,7 +163,27 @@
   width   : 100%;
   height  : auto;
 
-  &:has(.tm-ring-near) { cursor: pointer; }
+  &:has(.tm-ring-near, .tm-ring-hover) { cursor: pointer; }
+}
+
+/* The whole network takes the hue every pass mark takes, on its chip and its row in the menu. */
+.tm-ring-whole {
+  --tm-stand      : var(--tm-apricot-shown);
+  --tm-stand-text : var(--tm-apricot-text);
+}
+
+/* The key the network view sets beside its map, a row for each mark it draws. */
+.tm-ring-key {
+  display : grid;
+  gap     : 6px;
+  width   : 100%;
+}
+
+.tm-ring-key-row {
+  display     : flex;
+  align-items : center;
+  gap         : 8px;
+  color       : var(--vp-c-text-2);
 }
 
 .tm-ring-faint {
@@ -317,6 +337,22 @@
 }
 
 .tm-ring-hover circle { display: none; }
+
+/* The network view has no dot to grow under the pointer, so a place reached there is ringed. */
+.tm-ring-whole .tm-ring-hover circle {
+  display      : inline;
+  fill         : none;
+  stroke       : var(--vp-c-text-1);
+  stroke-width : 1.25;
+}
+
+/* A place's passes per cycle stand beneath its title, in the hue every pass mark takes. */
+:is(.tm-ring-ghost, .tm-ring-hover) .tm-ring-under {
+  fill           : var(--tm-apricot-text);
+  font           : 9.5px var(--vp-font-family-mono);
+  letter-spacing : 0.08em;
+  text-transform : uppercase;
+}
 
 @keyframes tm-ring-draw {
   from { stroke-dashoffset: 1; }

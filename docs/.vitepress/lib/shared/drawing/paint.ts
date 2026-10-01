@@ -75,6 +75,7 @@ const MARKS = {
   footprint       : outline('accent', 4, { strokeOpacity: 0.5 }),
   glow            : outline('accent', 9, { strokeOpacity: 0.26 }),
   ground          : outline('ink', 1.25, CAPPED),
+  half            : solid('accent', { fillOpacity: 0.1 }),
   halo            : solid('ground'),
   key             : { overflow: 'visible', verticalAlign: 'middle' },
   known           : outline('deep', 1.5),

@@ -17,8 +17,6 @@ surface heights against the water levels Maine's tide gauges record.
 │              holds the stakeholder's files, data/runs/, which holds the      │
 │              record of each run, and .gitkeep, which keeps the directory in  │
 │              git.                                                            │
-│ draw         Draws the network map under docs/pages/figures/ from the tables │
-│              the package ships, printing the path it wrote.                  │
 │ fetch        Fetches what each source publishes into its directory under     │
 │              data/.                                                          │
 │ login        Logs in to NASA Earthdata, or names the source that already     │

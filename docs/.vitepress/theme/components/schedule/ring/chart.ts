@@ -1,10 +1,11 @@
 import { type PropType, type VNode, defineComponent, h, ref, useId } from 'vue'
 
-import * as coast              from '../../../../lib/shared/gauges/coast.ts'
-import { footOf, ringPlate }   from '../../../../lib/shared/schedule/ring.ts'
-import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
-import * as svg                from '../../../../lib/shared/svg.ts'
-import * as schedule           from '../../../../lib/shared/schedule/schedule.ts'
+import * as coast                 from '../../../../lib/shared/gauges/coast.ts'
+import { PLATE, footOf }          from '../../../../lib/shared/schedule/ring.ts'
+import { type Ring, SCHEDULE }    from '../../../../lib/shared/schedule/schemas.ts'
+import * as svg                   from '../../../../lib/shared/svg.ts'
+import * as schedule              from '../../../../lib/shared/schedule/schedule.ts'
+import { AT, nameTag, pointedAt } from './pointing.ts'
 
 /**
  * What the ring map shows at a moment, meaning the place picked, the pass a
@@ -29,17 +30,9 @@ interface Named {
 }
 
 /**
- * The plate every ring map draws on.
- */
-const PLATE = ringPlate()
-/**
  * The span each half swath covers, as the ring's label names it.
  */
 const SPAN  = `${schedule.SWATH.inner / 1000} to ${schedule.SWATH.outer / 1000} km`
-/**
- * Where each place stands on the plate, under its key.
- */
-const AT    = new Map(schedule.PLACES.map(place => [place.station, PLATE.place(place)]))
 /**
  * Every pass's ground track, faint, as one path.
  */
@@ -114,34 +107,11 @@ function layered(held: Held, names: Named): (VNode | null)[] {
 }
 
 /**
- * A place's name set beside its dot and ringed, on the side of the dot with
- * room for the words, or nothing where the place is the one picked or no
- * place is named.
- *
- * Args:
- *   held    : What the map shows, which names the place picked.
- *   mark    : The class the name takes, which tells a preview from a hover.
- *   station : The place to name, if any.
- *   spec    : How far off its dot a name sits, and the room it needs.
+ * The title of a place the pointer or the menu reaches, or nothing where none
+ * is reached or the place reached is the one picked.
  */
-function named(
-  held    : Held,
-  mark    : string,
-  station : string | undefined,
-  spec    : Ring = SCHEDULE.ring
-): VNode | null {
-  if (station === undefined || station === held.picked.station) return null
-  const [x, y] = AT.get(station)!
-  const right  = x < PLATE.width - spec.room
-  return h('g', { class: mark }, [
-    h('circle', { cx: svg.fmt(x), cy: svg.fmt(y), r: spec.halo }),
-    h('text', {
-      'text-anchor' : right ? 'start' : 'end',
-      'x'           : svg.fmt(right ? x + spec.named : x - spec.named),
-      'y'           : svg.fmt(y + 4)
-    }, schedule.placeOf(station).name)
-  ])
-}
+const named = (held: Held, mark: string, station?: string): VNode | null =>
+  station === undefined || station === held.picked.station ? null : nameTag(mark, station)
 
 /**
  * The line from the picked place to the track of the pass a reader points at,
@@ -187,8 +157,8 @@ function ring(hatch: string, held: Held, spec: Ring = SCHEDULE.ring): VNode {
 /**
  * Where the ring's label stands off the place, `spec.span` beneath the ring
  * where the plate has room below it and above the ring otherwise, and held to
- * the plate's margin where the place sits within half the room a name needs
- * of a side, which the label's words fit inside.
+ * the plate's margin where the place sits within half of `spec.room` of a
+ * side, which the label's words fit inside.
  */
 function spanAt(x: number, y: number, outer: number, spec: Ring): Record<'text-anchor' | 'x' | 'y', string> {
   const below = y + outer + spec.span <= PLATE.height - spec.margin
@@ -208,11 +178,6 @@ const round = (radius: number): string => {
   return `M${svg.fmt(-radius)} 0a${r} ${r} 0 1 0 ${svg.fmt(2 * radius)} 0`
        + `a${r} ${r} 0 1 0 ${svg.fmt(-2 * radius)} 0Z`
 }
-
-/**
- * Whether a finger rather than a mouse or a pen made a pointer event.
- */
-const touching = (event: MouseEvent): boolean => 'pointerType' in event && event.pointerType === 'touch'
 
 /**
  * The tracks of the passes near the picked place, each drawn faint across the
@@ -264,31 +229,15 @@ export const RingChart = defineComponent({
   props : { held: { required: true, type: Object as PropType<Held> } },
 
   setup(props, { emit }) {
-    const names   = { hatch: useId(), inside: useId() }
-    const plate   = ref<SVGSVGElement>()
-    const reached = (event: MouseEvent): string | undefined => touching(event) ? undefined : nearest(event)
-    const nearest = (event: MouseEvent): string | undefined => {
-      const box    = plate.value!.getBoundingClientRect()
-      const scale  = PLATE.width / (box.width || PLATE.width)
-      const at     = [(event.clientX - box.left) * scale, (event.clientY - box.top) * scale] as const
-      const within = touching(event) ? SCHEDULE.ring.touch : SCHEDULE.ring.reach
-      return schedule.PLACES
-        .map(place => ({ apart: svg.distance(AT.get(place.station)!, at), station: place.station }))
-        .filter(one => one.apart <= within)
-        .toSorted((one, other) => one.apart - other.apart)[0]?.station
-    }
+    const names = { hatch: useId(), inside: useId() }
+    const plate = ref<SVGSVGElement>()
     return () => h('svg', {
-      'aria-label'     : `The Maine coast, with the ring ${SPAN} around ${props.held.picked.name}`,
-      'class'          : ['tr', 'tm-ring-plate', { 'tm-ring-focus': props.held.focused !== undefined }],
-      'onPointerleave' : () => { emit('hover') },
-      'onPointermove'  : (event: MouseEvent) => { emit('hover', reached(event)) },
-      'ref'            : plate,
-      'role'           : 'img',
-      'viewBox'        : `0 0 ${PLATE.width} ${PLATE.height}`,
-      'onClick'        : (event: MouseEvent) => {
-        const key = nearest(event)
-        if (key) emit('pick', key)
-      }
+      ...pointedAt(plate, emit),
+      'aria-label' : `The Maine coast, with the ring ${SPAN} around ${props.held.picked.name}`,
+      'class'      : ['tr', 'tm-ring-plate', { 'tm-ring-focus': props.held.focused !== undefined }],
+      'ref'        : plate,
+      'role'       : 'img',
+      'viewBox'    : `0 0 ${PLATE.width} ${PLATE.height}`
     }, layered(props.held, names))
   }
 })

@@ -22,6 +22,7 @@
 .tr-footprint { fill: none; stroke: var(--tr-accent); stroke-width: 4; stroke-opacity: 0.5; }
 .tr-glow { fill: none; stroke: var(--tr-accent); stroke-width: 9; stroke-opacity: 0.26; }
 .tr-ground { fill: none; stroke: var(--tr-ink); stroke-width: 1.25; stroke-linecap: round; }
+.tr-half { fill: var(--tr-accent); stroke: none; fill-opacity: 0.1; }
 .tr-halo { fill: var(--tr-ground); stroke: none; }
 .tr-key { overflow: visible; vertical-align: middle; }
 .tr-known { fill: none; stroke: var(--tr-deep); stroke-width: 1.5; }

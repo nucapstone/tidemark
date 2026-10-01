@@ -7,20 +7,22 @@ import * as schedule           from './schedule.ts'
 
 /**
  * The plate the ring map draws the coast on, fitted to the frame the ring
- * map's record names around every place. `place` sets a position on the plate, `trace` runs
- * a shape through the same projection, and `reach` turns a distance in meters
+ * map's record names around every place. `place` sets a position on the plate,
+ * `project` sets a longitude and latitude pair there, `trace` runs a shape
+ * through the same projection, and `reach` turns a distance in meters
  * at a latitude into one on the plate, which the projection stretches by the
  * secant of the latitude. `shore` is the coast's outline and `tracks` each
  * pass's ground track, both already on the plate.
  */
 export interface RingPlate {
-  height : number
-  place  : (at: Located) => svg.Point
-  reach  : (latitude: number, meters: number) => number
-  shore  : string
-  trace  : (shape: GeoPermissibleObjects) => string
-  tracks : ReadonlyMap<number, readonly svg.Point[]>
-  width  : number
+  height  : number
+  place   : (at: Located) => svg.Point
+  project : (point: svg.Point) => svg.Point
+  reach   : (latitude: number, meters: number) => number
+  shore   : string
+  trace   : (shape: GeoPermissibleObjects) => string
+  tracks  : ReadonlyMap<number, readonly svg.Point[]>
+  width   : number
 }
 
 type Located = Pick<schedule.Place, 'latitude' | 'longitude'>
@@ -31,6 +33,10 @@ type Located = Pick<schedule.Place, 'latitude' | 'longitude'>
  */
 const circled = (meters: number, place: Located): GeoJSON.Polygon =>
   geoCircle().center(lonLat(place)).radius(meters / schedule.RADIUS / svg.DEGREE)()
+/**
+ * The plate every view of the ring map draws on.
+ */
+export const PLATE = ringPlate()
 
 
 /**
@@ -66,18 +72,19 @@ export function ringPlate(spec: Ring = SCHEDULE.ring): RingPlate {
   fitted.translate([across + spec.margin, down + spec.margin - top])
   const traced = geoPath(fitted).digits(2)
   const trace  = (shape: GeoPermissibleObjects): string => traced(shape) ?? ''
-  const place  = (at: Located): svg.Point => fitted(lonLat(at))! as svg.Point
-  const reach  = (latitude: number, meters: number): number =>
+  const project = (point: svg.Point): svg.Point => fitted([...point])! as svg.Point
+  const place   = (at: Located): svg.Point => project(lonLat(at))
+  const reach   = (latitude: number, meters: number): number =>
     fitted.scale() * meters / (schedule.RADIUS * Math.cos(latitude * svg.DEGREE))
-  const tracks = new Map([...schedule.PASSES].map(([number, pass]) =>
-    [number, pass.track.map(([longitude, latitude]) => place({ latitude, longitude }))]))
+  const tracks = new Map([...schedule.PASSES].map(([number, pass]) => [number, pass.track.map(project)]))
   return {
-    height : Math.ceil(bottom - top + 2 * spec.margin),
-    place  : place,
-    reach  : reach,
-    shore  : trace(SHORE),
-    trace  : trace,
-    tracks : tracks,
-    width  : spec.width
+    height  : Math.ceil(bottom - top + 2 * spec.margin),
+    place   : place,
+    project : project,
+    reach   : reach,
+    shore   : trace(SHORE),
+    trace   : trace,
+    tracks  : tracks,
+    width   : spec.width
   }
 }

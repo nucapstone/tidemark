@@ -140,7 +140,9 @@
 
 .tm-pin { cursor: pointer; }
 
-.tm-pin-seat {
+/* A seat also takes the drawings' halo, which paints it in a file `mise draw` writes, while this
+   rule outranks the halo wherever the site draws a pin. */
+.tm-pin .tm-pin-seat {
   fill                       : var(--vp-c-bg);
   stroke                     : color-mix(in srgb, var(--tm-stand) 45%, transparent);
   stroke-width               : 1;

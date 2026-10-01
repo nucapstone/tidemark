@@ -93,6 +93,13 @@ const SCHEDULED     = new Map(shipped.gauges.map(one => [one.station, one]))
  */
 export const SWATH = shipped.swath
 /**
+ * The outline of each half swath of every pass that covers a gauge, as
+ * longitude and latitude pairs running out along its inner edge and back
+ * along its outer edge.
+ */
+export const SWATHS: readonly (readonly Point[])[] = shipped.swaths.map(outline =>
+  outline.map(([longitude, latitude]) => [longitude!, latitude!] as const))
+/**
  * The time zone the gauges keep, which every date and hour the page states is
  * written in.
  */
@@ -223,6 +230,12 @@ export const lookSaid = (look: Look): string => look.seen
  * Whether a pass flew north over the gauges rather than south.
  */
 export const northbound = (pass: Pass): boolean => Math.cos(pass.heading * DEGREE) > 0
+
+/**
+ * How many times a cycle the passes covering a place come over it, to the
+ * hundredth, as the page's table gives it.
+ */
+export const passesPerCycle = (place: Place): string => `${place.perCycle.toFixed(2)} passes a cycle`
 
 /**
  * The place a gauge stands at, or the first place where the catalog files no
