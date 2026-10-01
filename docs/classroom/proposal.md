@@ -24,9 +24,9 @@ The [Data](project.md#data) section of `project.md` names the satellite, the gau
 | The [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://podaac.jpl.nasa.gov/dataset/SWOT_L2_LR_SSH_D) collection at [PO.DAAC](https://podaac.jpl.nasa.gov/) | *The height of the sea along every pass within the 50 km reach `reach-m` sets around each gauge* | Public, with a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login |
 | The [NERACOOS ERDDAP](https://data.neracoos.org/erddap/) | *Each low-cost gauge's water level above NAVD 88, with the quality flags every one but Scarborough publishes, and a copy of each USGS gauge's* | Public |
 | The stakeholder | *The surveyed sensor elevations, and the records the network does not publish* | Not public |
-| The [NOAA CO-OPS](https://tidesandcurrents.noaa.gov/) metadata and [Data API](https://api.tidesandcurrents.noaa.gov/api/prod/) | *Each NOAA station's position, datum table, and water levels* | Public |
+| The [NOAA CO-OPS](https://tidesandcurrents.noaa.gov/) [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/) and [Data API](https://api.tidesandcurrents.noaa.gov/api/prod/) | *Each NOAA station's position, datum table, and water levels* | Public |
 | The [USGS Water Data API](https://api.waterdata.usgs.gov/docs/ogcapi/) | *Each USGS gauge's whole record, revisions included* | Public |
-| The [Hohonu dashboard](https://dashboard.hohonu.io/) | *Each Hohonu gauge's sensor type and its flood thresholds, which state the sensor's installed height* | Public pages, whereas the [API](https://hohonu.readme.io/reference/viewwaterlevel) serving the distance readings needs Hohonu's permission |
+| The [Hohonu dashboard](https://dashboard.hohonu.io/) | *Each Hohonu gauge's sensor type and its flood thresholds, given both above NAVD 88 and as a distance to the water, whose sum is the sensor's height in use* | Public pages, whereas the [API](https://hohonu.readme.io/reference/viewwaterlevel) serving the distance readings needs Hohonu's permission |
 
 ## Departures
 
