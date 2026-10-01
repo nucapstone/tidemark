@@ -30,7 +30,7 @@ from types import ModuleType, SimpleNamespace
 
 from hooks.paths              import Checkout
 from tidemark.figures.charts  import Chart
-from tidemark.figures.network import Coastline
+from tidemark.figures.schemas import Coastline
 from tidemark.figures.theme   import Theme
 from tidemark.gauges.catalog  import Catalog
 from tidemark.storage.store   import Store

@@ -167,3 +167,18 @@ def test_every_column_names_where_a_granule_holds_it(
     sources = [*(name for kind in Held for name in schema.held(kind)), *bands]
 
     assert sorted(sources) == sorted(schema.columns())
+
+
+@mark.parametrize(
+    ("half", "edges"),
+    [(Half.LEFT, (-10_000, -60_000)), (Half.RIGHT, (10_000, 60_000))]
+)
+def test_a_half_swath_spans_10_to_60_km_on_the_side_its_sign_names(
+    edges : tuple[int, int],
+    half  : Half
+):
+    """
+    Asserts that each half swath runs from 10 to 60 km off the nadir track,
+    negative on the left as JPL D-56407 counts a cross-track distance.
+    """
+    assert half.edges == edges

@@ -4,12 +4,12 @@ between the two whether they hold arrays or polars columns, and how that
 angle splits along and across a heading.
 """
 
-from math   import pi
+from math   import degrees, log, pi, radians, tan
 from numpy  import array
 from polars import lit, select
 from pytest import approx, mark
 
-from tidemark.geodesy.sphere import Position
+from tidemark.geodesy.sphere import Position, from_mercator, to_mercator
 
 
 @mark.parametrize(
@@ -96,3 +96,48 @@ def test_toward_reaches_the_position_at_that_angle_and_azimuth(azimuth: float):
     assert select(
         Position(lit(44.0), lit(-68.0)).toward(0.01, lit(azimuth)).latitude
     ).item() == approx(reached.latitude.item())
+
+
+@mark.parametrize("latitude", [0.0, 43.5, 45.0])
+def test_to_mercator_stretches_a_latitude_as_snyder_gives_it(latitude: float):
+    """
+    Asserts that the stretch equals Snyder's equation (7-2), the logarithm
+    of the tangent of 45 degrees plus half the latitude, in degrees, and
+    that `from_mercator` recovers the latitude it stretched.
+    """
+    stretched = to_mercator(array([latitude]))
+
+    assert stretched.tolist() == approx([degrees(log(tan(radians(45 + latitude / 2))))])
+    assert from_mercator(stretched).tolist() == approx([latitude])
+
+
+@mark.parametrize(("angle", "side"), [(0.01, 1), (-0.01, -1)])
+def test_a_position_across_a_heading_lies_on_the_side_its_sign_names(
+    angle : float,
+    side  : int
+):
+    """
+    Asserts that the position a positive angle across a heading reaches
+    lies that angle to the right, and a negative angle to the left, as
+    `track_offsets` reads it back.
+    """
+    start         = Position(44.0, -68.0)
+    along, across = start.track_offsets(0.3, start.across(angle, 0.3))
+
+    assert (along, across) == approx((0.0, side * 0.01), abs=1e-9)
+
+
+def test_outlined_runs_out_along_one_edge_and_back_along_the_other():
+    """
+    Asserts that an outline joins one edge's positions in order to the
+    other's in reverse, as longitude and latitude pairs.
+    """
+    near = Position(array([44.0, 44.1]), array([-68.0, -68.0]))
+    far  = Position(array([44.0, 44.1]), array([-67.9, -67.9]))
+
+    assert near.outlined(far).tolist() == [
+        [-68.0, 44.0],
+        [-68.0, 44.1],
+        [-67.9, 44.1],
+        [-67.9, 44.0]
+    ]

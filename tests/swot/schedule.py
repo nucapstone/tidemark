@@ -7,6 +7,7 @@ a gauge.
 
 from common.granules import STARTED, whole
 from datetime        import timedelta
+from math            import pi, radians
 from pathlib         import Path
 from polars          import col, concat
 from pydantic        import ValidationError
@@ -35,6 +36,30 @@ def cells(name: str, table: str) -> list[str]:
     return row
 
 
+def test_a_half_swath_of_a_pass_lies_abeam_its_track_on_either_side():
+    """
+    Asserts that the first two outlines open 10 km across the first line of
+    their pass's nadir track, one to its left and one to its right, and none
+    of the way along it.
+    """
+    schedule = Schedule.shipped()
+    track    = schedule.ground_tracks.filter(
+        col("pass_number").is_in(schedule.covering.implode())
+    ).row(0, named=True)
+    nadir = Position(track["latitude"], track["longitude"])
+
+    assert [
+        tuple(
+            offset * Reach.RADIUS
+            for offset in nadir.track_offsets(
+                radians(track["velocity_heading"]),
+                Position(latitude, longitude)
+            )
+        )
+        for longitude, latitude in (outline[0] for outline in schedule.swaths[:2])
+    ] == [approx((0, -Half.INNER), abs=1e-3), approx((0, Half.INNER), abs=1e-3)]
+
+
 def test_a_half_swath_runs_from_ten_to_sixty_km_off_its_track():
     """
     Asserts that the outline of the first half swath opens 10 km off the
@@ -44,7 +69,9 @@ def test_a_half_swath_runs_from_ten_to_sixty_km_off_its_track():
     schedule = Schedule.shipped()
     nadir    = Position(
         *(
-            schedule.ground_tracks.filter(col("pass_number").is_in(schedule.covering))
+            schedule.ground_tracks.filter(
+                col("pass_number").is_in(schedule.covering.implode())
+            )
                     .select("latitude", "longitude")
                     .row(0)
         )
@@ -137,6 +164,17 @@ def test_a_table_missing_a_column_is_refused_as_invalid():
         Schedule(**dict(shipped) | {"cycles": shipped.cycles.drop("start")})
 
 
+def test_covering_names_each_pass_once_where_the_counts_first_name_it():
+    """
+    Asserts that `covering` lists each pass number the counts name once, in
+    the order the counts first name it.
+    """
+    schedule = Schedule.shipped()
+    named    = schedule.counts["pass_numbers"].explode(empty_as_null=False)
+
+    assert schedule.covering.to_list() == list(dict.fromkeys(named))
+
+
 def test_drift_names_the_rows_each_side_holds_and_how_many_they_share():
     """
     Asserts that a table missing rows reports how many each side holds
@@ -172,6 +210,20 @@ def test_each_table_the_schedule_holds_is_typed_as_its_step_returns():
     } == {table: nodes[table].type for table in Schedule.model_fields}
 
 
+def test_each_track_pairs_a_covering_pass_with_its_headings():
+    """
+    Asserts that the schedule reads one nadir track for each pass number
+    that covers a gauge, with a heading in radians beside every position.
+    """
+    schedule = Schedule.shipped()
+
+    assert len(schedule.tracks) == schedule.covering.len()
+    assert all(
+        len(nadir.latitude) == len(heading) for nadir, heading in schedule.tracks
+    )
+    assert all(abs(heading).max() <= 2 * pi for _, heading in schedule.tracks)
+
+
 def test_every_pass_that_covers_a_gauge_takes_both_half_swaths():
     """
     Asserts that the schedule outlines two half swaths for each pass number
@@ -180,7 +232,7 @@ def test_every_pass_that_covers_a_gauge_takes_both_half_swaths():
     """
     schedule = Schedule.shipped()
 
-    assert len(schedule.swaths) == 2 * schedule.covering.n_unique()
+    assert len(schedule.swaths) == 2 * schedule.covering.len()
 
 
 def test_the_document_draws_every_gauge_the_counts_hold():

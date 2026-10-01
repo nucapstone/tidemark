@@ -137,7 +137,7 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
     { lead: 'Empty `data/`' }, ' of everything but the stakeholder’s files and the record of each run.'
   ],
   'tidemark draw': [
-    { lead: 'Draw the network map' }, ' of every gauge under the passes that cover it,',
+    { lead: 'Draw the network map' }, ' of every gauge beneath the passes that cover one,',
     ' from the tables the package ships.'
   ],
   'tidemark fetch gauges': [

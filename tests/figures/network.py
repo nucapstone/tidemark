@@ -1,22 +1,23 @@
 """
-Pins the network map, covering the coastline it reads from the site, the
-Mercator stretch it projects each latitude by, what `plot` draws and labels,
-and what `draw` writes.
+Pins the network map, covering what `plot` draws and labels on the coast the
+site draws, how each count stays tied to its gauge, and what `draw` writes.
 """
 
 from itertools          import combinations
-from math               import degrees, log, radians, tan
+from math               import sqrt
 from matplotlib.axes    import Axes
 from matplotlib.colors  import to_hex
 from matplotlib.markers import MarkerStyle
-from numpy              import array
-from pathlib            import Path
-from polars             import int_range
-from pytest             import approx, fixture, mark
+from matplotlib.text    import Text
+from matplotlib.transforms import Bbox
+from numpy                 import array, hypot
+from pathlib               import Path
+from pytest                import approx, fixture
 
-from tidemark.figures.network import Coastline, NetworkMap, from_mercator, to_mercator
-from tidemark.gauges.catalog  import Catalog
-from tidemark.swot.schedule   import Schedule
+from tidemark.figures.charts  import Chart
+from tidemark.figures.network import NetworkMap
+from tidemark.figures.schemas import Coastline
+from tidemark.geodesy.sphere  import to_mercator
 
 
 @fixture
@@ -28,62 +29,22 @@ def network(coastline: Coastline) -> NetworkMap:
     return NetworkMap.shipped()
 
 
-@mark.parametrize("latitude", [0.0, 43.5, 45.0])
-def test_to_mercator_stretches_a_latitude_as_snyder_gives_it(latitude: float):
-    """
-    Asserts that the stretch equals Snyder's equation (7-2), the logarithm
-    of the tangent of 45 degrees plus half the latitude, in degrees, and
-    that `from_mercator` recovers the latitude it stretched.
-    """
-    stretched = to_mercator(array([latitude]))
-
-    assert stretched.tolist() == approx([degrees(log(tan(radians(45 + latitude / 2))))])
-    assert from_mercator(stretched).tolist() == approx([latitude])
-
-
-def test_a_count_no_place_fits_sits_above_and_to_the_right(
-    axes      : Axes,
-    coastline : Coastline
-):
-    """
-    Asserts that where every gauge stands on one position with a count of
-    its own, the counts that find no free place still stand, each above and
-    to the right of the gauge.
-    """
-    shipped = Schedule.shipped()
-    crowded = NetworkMap(
-        catalog = Catalog(
-            stations = (
-                Catalog.shipped()
-                       .stations.with_columns(latitude=44.0, longitude=-69.0)
-            )
-        ),
-        coastline = coastline,
-        schedule  = shipped.model_copy(
-            update = {
-                "counts": shipped.counts.with_columns(
-                    passes_per_cycle = int_range(shipped.counts.height) / 10
-                )
-            }
-        )
-    )
-    crowded.plot(axes)
-
-    assert len(axes.texts) == crowded.catalog.stations.height
-    assert axes.texts[-1].xyann == (0.5, 0.2)
-
-
 def test_draw_writes_the_map_under_the_figures_directory(
     figures : Path,
     network : NetworkMap
 ):
     """
     Asserts that `draw` writes the map as a PNG under the figures directory
-    at the name its chart gives.
+    at the name its chart gives, unlike the blank chart the theme draws.
     """
     network.draw()
+    with Chart(name="blank.png").drawn():
+        pass
 
     assert (figures / "network_map.png").read_bytes().startswith(b"\x89PNG")
+    assert (figures / "network_map.png").read_bytes() != (
+        figures / "blank.png"
+    ).read_bytes()
 
 
 def test_plot_draws_every_gauge_in_the_mark_of_its_standing(
@@ -91,15 +52,19 @@ def test_plot_draws_every_gauge_in_the_mark_of_its_standing(
     network : NetworkMap
 ):
     """
-    Asserts that the map stretches its latitudes, draws the land and the
-    half swaths beneath one mark per gauge, a cross where an agency has
-    established its vertical reference and a ring where none has, and keys
-    the half swath and each operator.
+    Asserts that the map stretches its latitudes as the Mercator projection
+    does, keeping its sides to scale, draws the land and the half swaths
+    beneath one mark per gauge, a cross where an agency has established its
+    vertical reference and a ring where none has, and keys the half swath
+    and each operator.
     """
     network.plot(axes)
     marks = axes.collections[2:]
 
-    assert axes.get_yscale() == "function"
+    assert (axes.get_yscale(), axes.get_aspect()) == ("function", 1)
+    assert axes.yaxis.get_transform().transform(array([45.0])) == approx(
+        to_mercator(array([45.0]))
+    )
     assert sum(
         len(mark.get_offsets()) for mark in marks
     ) == network.catalog.stations.height
@@ -125,13 +90,17 @@ def test_plot_labels_each_place_once_inside_the_frame_and_apart(
 ):
     """
     Asserts that the map writes one count for each position and count the
-    gauges hold, which names Machias's two gauges once, each inside the axes
-    and overlapping no other count.
+    gauges hold, from west to east, which names Machias's two gauges once,
+    each inside the axes once the figure is laid out and overlapping no
+    other count.
     """
     network.plot(axes)
+    axes.get_figure().draw_without_rendering()
     frame = axes.get_window_extent()
-    boxes = [text.get_window_extent() for text in axes.texts]
+    # An annotation's own extent reaches its leader, so each box is the text's alone.
+    boxes = [Text.get_window_extent(text) for text in axes.texts]
 
+    assert network.counted["longitude"].is_sorted()
     assert sorted(text.get_text() for text in axes.texts) == sorted(
         f"{count:.1f}" for count in network.counted["passes_per_cycle"]
     )
@@ -148,8 +117,9 @@ def test_plot_labels_each_place_once_inside_the_frame_and_apart(
 
 
 def test_plot_lays_the_land_and_each_half_swath_on_a_grid_of_degrees(
-    axes    : Axes,
-    network : NetworkMap
+    axes      : Axes,
+    coastline : Coastline,
+    network   : NetworkMap
 ):
     """
     Asserts that the map fills each ring of the coastline, lays each half
@@ -160,7 +130,7 @@ def test_plot_lays_the_land_and_each_half_swath_on_a_grid_of_degrees(
     land, swaths = axes.collections[:2]
 
     assert (len(land.get_paths()), len(swaths.get_paths())) == (
-        len(network.coastline.root),
+        len(coastline.root),
         len(network.schedule.swaths)
     )
     assert swaths.get_alpha() < 1
@@ -170,13 +140,38 @@ def test_plot_lays_the_land_and_each_half_swath_on_a_grid_of_degrees(
     ) == ("69.5°W", "44°N")
 
 
-def test_the_coastline_reads_each_ring_the_site_draws(coastline: Coastline):
+def test_plot_ties_each_count_to_its_gauge(axes: Axes, network: NetworkMap):
     """
-    Asserts that the coastline holds each ring of the file the site draws
-    its maps on, as longitude and latitude pairs in the order written.
+    Asserts that each count either centers nearer its own gauge than any
+    other or draws a leader back to it, and that no leader crosses the mark
+    of a gauge standing clear of its own.
     """
-    assert [len(ring) for ring in coastline.root] == [4, 4]
-    assert coastline.root[1][2] == (-67.5, 44.5)
+    network.plot(axes)
+    figure = axes.get_figure()
+    figure.draw_without_rendering()
+    reach  = sqrt(axes.collections[2].get_sizes()[0]) * figure.dpi / 144
+    points = axes.transData.transform(
+        network.gauges.select("longitude", "latitude").to_numpy()
+    )
+
+    for text in axes.texts:
+        own    = axes.transData.transform(text.xy)
+        center = (
+            text.get_window_extent()
+                .get_points()
+                .mean(axis=0)
+        )
+
+        assert text.arrow_patch or hypot(*own - center) <= hypot(
+            *(points - center).T
+        ).min()
+        assert not text.arrow_patch or not any(
+            text.arrow_patch.get_path().intersects_bbox(
+                Bbox.from_extents(*point, *point).padded(reach),
+                filled = False
+            )
+            for point in points[hypot(*(points - own).T) > 2 * reach]
+        )
 
 
 def traced(marker: str) -> list[list[float]]:

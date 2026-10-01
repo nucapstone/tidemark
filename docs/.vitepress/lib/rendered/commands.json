@@ -83,7 +83,7 @@
                 "Draws the network map under `docs/pages/figures/` from the tables the package ships, printing the path it wrote.",
             "usage"   : "tidemark draw",
             "options" : [],
-            "task"    : {"forwards": true, "name": "docs:draw"}
+            "task"    : {"forwards": false, "name": "docs:draw"}
         },
         {
             "name": "tidemark fetch gauges",
