@@ -24,7 +24,7 @@
 
 SWOT measures a given stretch of coast only when the satellite passes overhead, so it cannot replace a gauge for forecasting, but every pass over an existing gauge is a second reading of the same water surface. Where a pass crosses a gauge, the satellite's height for that water and the gauge's distance down to it add up to the sensor's elevation, once the two readings are matched in time and place. A pass that also crosses an anchor, meaning a NOAA station or a USGS gauge whose elevation an agency has already established, shows how far that pass's own height is off. *Tidemark* asks, in order:
 
-1. Whether the water height a satellite pass reports beside an anchor matches the height that anchor records at the same instant closely enough for the comparison to be worth making, once both are brought onto one vertical datum
+1. Whether the water height a satellite pass reports beside an anchor matches the water surface elevation that anchor records at the same instant, closely enough for the comparison to be worth making, once both are brought onto one vertical datum
 2. Whether the elevations the passes give a low-cost gauge's sensor settle on one answer as they accumulate, once each pass is checked against the anchors it crosses, since a single pass is noisy
 3. How far that answer falls from the sensor's surveyed elevation, which is the accuracy a new gauge could expect without a survey crew's visit
 
@@ -45,7 +45,7 @@ tidemark
 mise doctor project
 ```
 
-`mise trust tidemark` marks the clone's own `.mise/config.toml` as a file mise may read, and `mise -C tidemark install` installs the tools it pins before the shell enters the clone, so mise puts `uv` and the `tidemark` script under `.mise/bin` on the path as soon as `cd` runs, even when the block is pasted whole. The script runs the command through `uv run --exact --locked`, which builds `.venv` from `uv.lock` first, so the package needs no install step of its own. `mise doctor project` then prints a success or a failure for each thing a clone needs beyond the tools, naming the command that supplies whatever is missing or the status page to read when a service is down. On a machine that has not saved a login yet, the one check still failing is `earthdata`, which passes once `mise run data:login` saves a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login.
+`mise trust tidemark` marks the clone's own `.mise/config.toml` as a file mise may read, and `mise -C tidemark install` installs the tools it pins, before the shell enters the clone, so mise puts `uv` and the `tidemark` script under `.mise/bin` on the path as soon as `cd` runs, even when the block is pasted whole. The script runs the command through `uv run --exact --locked`, which builds `.venv` from `uv.lock` first, so the package needs no install step of its own. `mise doctor project` then prints a success or a failure for each thing a clone needs beyond the tools, naming the command that supplies whatever is missing or the status page to read when a service is down. On a machine that has not saved a login yet, the one check still failing is `earthdata`, which passes once `mise run data:login` saves a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login.
 
 Each source's files go into a directory of their own under `data/`, which git ignores, so neither what a fetch writes nor a file shared by hand enters the repository. **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** lists every check, how to save the login, and where each source's files go.
 
@@ -84,6 +84,12 @@ Each section of the [site](https://tidemark.fyi/) opens on a page summarizing wh
 | **[Methods](https://tidemark.fyi/methods/)** | *How the comparison is computed, and why each part of it is built the way it is* |
 | **[Reference](https://tidemark.fyi/reference/)** | *Every subcommand, every task, what each service's response carries, and the palette, the faces, and the marks* |
 | **[Reproduce](https://tidemark.fyi/reproduce/)** | *The path from an empty directory to a machine ready to fetch the data* |
+
+---
+
+## 🧭 Results
+
+**[Across the Network](https://tidemark.fyi/methods/schedule#across-the-network)** sets out how often a SWOT swath covers each gauge, from 0.9 to 3.8 times a 21-day cycle outside the Kennebec, whereas the seven gauges up the Kennebec sit in the gap beneath the satellite.
 
 ---
 

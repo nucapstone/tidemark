@@ -2,6 +2,7 @@ import type { MarkdownRenderer } from 'vitepress'
 
 import { citeMark }      from './citing.ts'
 import { embedDrawings } from './embedding.ts'
+import { formulaMark }   from './formula.ts'
 import { glossaryMark }  from './glossary.ts'
 import { lengthMark }    from './length.ts'
 import { nameMark }      from './name.ts'
@@ -10,9 +11,10 @@ import { swatchMark }    from './swatch.ts'
 import { wholeMark }     from './whole.ts'
 
 /**
- * Every rule the site adds to VitePress's renderer. Each one either replaces
- * how a single kind of token renders or walks the page as it is parsed, and the
- * glossary rule does both. A walk registered after markdown-it's inline rules
+ * Every rule the site adds to VitePress's renderer, beginning with the formula
+ * rule, which sets each formula a page writes between dollar signs with KaTeX,
+ * as GitHub does, and paints each length inside one. Each other rule either replaces how a single kind of token renders or walks the
+ * page as it is parsed, and the glossary rule does both. A walk registered after markdown-it's inline rules
  * lands directly behind it, so the name rule reads the text first, the length
  * rule second, and the glossary last. The swatch rule reads only code spans,
  * which no other rule rewrites. The rule keeping a run whole and the rule
@@ -23,6 +25,7 @@ import { wholeMark }     from './whole.ts'
  *   md: The renderer VitePress builds for the site.
  */
 export function markdownRules(md: MarkdownRenderer): void {
+  formulaMark(md)
   citeMark(md)
   embedDrawings(md)
   glossaryMark(md)

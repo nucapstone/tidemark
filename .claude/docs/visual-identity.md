@@ -9,6 +9,7 @@ This file is the operational reference for *Tidemark*'s visual identity, holding
 | Display and wordmark | Young Serif, picked over Gloock | Settled |
 | Body | Literata, which shares Young Serif's large x-height and low contrast at text weight and carries optical sizes and a weight axis, so heading and paragraph read as one family, picked over Gelasio and Bitter | Settled |
 | Code | JetBrains Mono | Settled |
+| Formulas and the letters *h*, *d*, and *z* | KaTeX's math italic, `KaTeX_Math`, which `MATH` in `lib/shared/identity/faces.ts` names, for every formula and for each length's letter in a drawing, among words, and in the sum, each letter in its length's color, with Georgia behind it where the committed drawings show on GitHub | Settled |
 | Figures | Young Serif for titles, Literata for axis labels and legends, and JetBrains Mono for tick values, the three shipped with the package per `.claude/docs/plotting.md` | Settled |
 
 ## Logo
