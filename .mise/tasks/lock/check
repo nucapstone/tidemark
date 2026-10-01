@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
-#MISE description = "Verify every lockfile matches its manifest and no package a uv or bun lockfile pins has a published advisory"
+#MISE description = "Verify every lockfile matches its manifest and no uv or bun lockfile pins a version a published advisory names"
 
 stale=$(mise lock --dry-run --json)
 [[ "$stale" == "[]" ]] || { echo "$stale" >&2; exit 1; }
