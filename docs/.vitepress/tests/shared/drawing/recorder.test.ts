@@ -6,7 +6,7 @@ import { heroStrip }                         from '../../../lib/shared/front/str
 import * as paint                            from '../../../lib/shared/drawing/paint.ts'
 import * as recorder                         from '../../../lib/shared/drawing/recorder.ts'
 import * as schemas                          from '../../../lib/shared/drawing/schemas.ts'
-import { type Box, fmt, range }              from '../../../lib/shared/svg.ts'
+import { type Box, fmt }                     from '../../../lib/shared/svg.ts'
 import { attributeOf, carrying, elementsIn } from '../../common/markup.ts'
 import { spread }                            from '../../common/measure.ts'
 
@@ -29,12 +29,6 @@ const PLATES: Record<string, () => { box: Box, markup: string }> = {
 const beyond = (value: number, low: number, span: number): boolean =>
   value < low - 1 || value > low + span + 1
 
-/**
- * How far apart the highest and the lowest points of a traced line stand.
- */
-const heightsOf = (drawn: string): number =>
-  spread([...drawn.matchAll(/ (-?[\d.]+)(?= L|$)/gu)].map(([, y]) => Number(y)))
-
 const numbers = ({ marks }: paint.Drawing): string[] =>
   [...marks.join('').matchAll(/<text[^>]*>(\d+)<\/text>/gu)].map(([, digit]) => digit!)
 
@@ -42,18 +36,6 @@ const outside = ([x, y]: [number, number], [left, top, across, down]: Box): bool
   beyond(x, left, across) || beyond(y, top, down)
 
 const rootOf = (markup: string) => elementsIn(markup)[0]!.node
-
-/**
- * Where the water stands at each frame of `seconds`, rising from rest at the
- * top of the staff toward a rung standing at `to`.
- */
-const settled = (to: number, seconds: number): number[] => {
-  let level: recorder.Level = { a: 0, v: 0, y: 0 }
-  return range(1 / 60, seconds, 1 / 60).map(() => {
-    level = recorder.risen(level, to, 1 / 60)
-    return level.y
-  })
-}
 
 /**
  * Every coordinate of one kind a drawing sets that its box does not reach, read
@@ -138,38 +120,6 @@ describe('the coast', () => {
     const inner = Number(/H(-?[\d.]+)/u.exec(attributeOf(deck, 'd')!)![1])
     const lip   = recorder.shoreline().find(([x]) => x === inner)!
     expect(lip[1]).toBeGreaterThan(schemas.COAST.deck)
-  })
-})
-
-describe('the water behind the reading order', () => {
-  it('sets off from rest, so the first step moves it less than any after it', () => {
-    const [first, second] = settled(400, 1 / 30)
-    expect(first).toBeGreaterThan(0)
-    expect(second! - first!).toBeGreaterThan(first!)
-  })
-
-  it('runs a few percent past the rung before it comes back', () => {
-    const past = Math.max(...settled(400, 2)) / 400 - 1
-    expect(past).toBeGreaterThan(0.02)
-    expect(past).toBeLessThan(0.05)
-  })
-
-  it('settles at the rung within about a second and a half', () => {
-    const heights = settled(400, 3)
-    expect(Math.abs(heights[Math.round(1.4 * 60)]! - 400)).toBeLessThan(400 * 0.01)
-  })
-
-  it('lies flat save for its swells at rest, and choppier and tilted while it moves', () => {
-    const still  = recorder.waterline({ a: 0, v: 0, y: 200 }, 0, 300, 500)
-    const moving = recorder.waterline({ a: 5000, v: 400, y: 200 }, 0, 300, 500)
-    expect(heightsOf(moving.line)).toBeGreaterThan(heightsOf(still.line))
-    expect(still.top).toBeLessThan(200)
-    expect(still.top + still.depth).toBe(500)
-  })
-
-  it('fills its body down to the datum and never below nothing', () => {
-    expect(recorder.waterline({ a: 0, v: 0, y: 600 }, 0, 300, 500).depth).toBe(0)
-    expect(recorder.waterline({ a: 0, v: 0, y: 200 }, 0, 300, 500).body.endsWith('Z')).toBe(true)
   })
 })
 

@@ -13,10 +13,14 @@
   --tm-disk-stamp : var(--tm-cashmere);
 }
 
+/* The disk stands beside a smaller one for each partner, struck from the same metal and set straight
+   over the water, since each disk's face hides the water's lines behind it and every word the section
+   carries is stamped on one. */
 .tm-team {
   display               : grid;
-  grid-template-columns : 320px minmax(0, 1fr);
-  gap                   : 24px 56px;
+  grid-template-columns : 320px repeat(3, minmax(0, 176px));
+  gap                   : 32px 24px;
+  justify-content       : space-between;
   align-items           : center;
   margin-top            : 1.5rem;
 }
@@ -28,9 +32,45 @@
   height    : auto;
 }
 
-.tm-team-words { max-width: 46rem; }
+/* The partners' disks take the team's own columns, so all four disks spread evenly across the section,
+   the first at its left edge and the last at its right. */
+.vp-doc .tm-team-partners {
+  display               : grid;
+  grid-column           : 2 / -1;
+  grid-template-columns : subgrid;
+  margin                : 0;
+  padding               : 0;
+  list-style            : none;
 
-.vp-doc .tm-team-words > p { margin: 0; }
+  > li { margin: 0; }
+}
+
+.tm-team-partner {
+  display       : block;
+  border-radius : 50%;
+
+  svg {
+    display : block;
+    width   : 100%;
+    height  : auto;
+  }
+
+  &:focus-visible {
+    outline        : 2px solid var(--vp-c-brand-2);
+    outline-offset : 4px;
+  }
+}
+
+/* A partner's name takes the page's own ink, and a partner the disk links to takes the link's hue under
+   the pointer. */
+.tm-disk-partner {
+  font-family : var(--tm-font-display);
+  fill        : var(--vp-c-text-1);
+  text-anchor : middle;
+  transition  : fill var(--tm-time-hover) var(--tm-glide);
+}
+
+a.tm-team-partner:hover .tm-disk-partner { fill: var(--vp-c-brand-2); }
 
 .tm-disk-face {
   fill         : var(--tm-disk-face);
@@ -79,10 +119,31 @@
   text-anchor    : middle;
 }
 
-@media (width < 48rem) {
+/* A narrower window sets the disk smaller beside the partners, and then above them. */
+@media (width < 80rem) {
+  .tm-team { grid-template-columns: 240px repeat(3, minmax(0, 176px)); }
+}
+
+@media (width < 60rem) {
   .tm-team {
     grid-template-columns : minmax(0, 1fr);
     justify-items         : center;
-    text-align            : center;
+  }
+
+  .tm-team-disk { width: min(280px, 100%); }
+
+  .vp-doc .tm-team-partners {
+    grid-column           : auto;
+    grid-template-columns : repeat(3, minmax(0, 176px));
+    gap                   : 24px;
+    justify-content       : space-between;
+    width                 : min(576px, 100%);
+  }
+}
+
+@media (width < 48rem) {
+  .vp-doc .tm-team-partners {
+    grid-template-columns : minmax(0, 1fr);
+    width                 : min(176px, 100%);
   }
 }

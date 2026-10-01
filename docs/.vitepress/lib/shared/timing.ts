@@ -7,7 +7,8 @@ export const CURVE: [number, number, number, number] = [0.32, 0.72, 0, 1]
 /**
  * How long each kind of motion on the site runs, in milliseconds. A citation
  * mark or a gauge's seat takes its color under the pointer over `hover`. A
- * panel, a step of the analysis graph, or a card's edge fades over `fade`,
+ * panel, a step of the analysis graph, a card's edge, or a mark or a tile the
+ * splash strip's key dims fades over `fade`,
  * while a card, a gauge, or a key's name moves or grows into place over
  * `move`, and a value a widget shows, such as a meter's fill and the ratio it
  * reads, glides to its new place over `settle`. On the orbit a missing address
@@ -37,9 +38,11 @@ export const DURATIONS = {
  * key panel opens once the pointer has rested on its row for `key`, so a
  * pointer crossing the key opens nothing, and a glossary card or a gauge's card
  * stays up for `glossary` or `station` once the reader leaves it, so a pointer
- * crossing the gap onto the card keeps it open.
+ * crossing the gap onto the card keeps it open. An entry of the splash strip's
+ * key stays lit for `strip` once the pointer leaves it, so a pointer crossing
+ * the gap onto the next entry never lights the whole drawing between them.
  */
-export const PAUSES    = { glossary: 250, key: 150, station: 200 } as const
+export const PAUSES    = { glossary: 250, key: 150, station: 200, strip: 90 } as const
 
 /**
  * Writes the curve onto the root as `--tm-glide`, each duration as

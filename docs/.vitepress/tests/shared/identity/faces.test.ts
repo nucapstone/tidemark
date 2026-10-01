@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 
 import * as faces      from '../../../lib/shared/identity/faces.ts'
-import { declaredFor } from '../../common/sheet.ts'
+import { Sheet }       from '../../common/sheet/sheet.ts'
 
 const required = createRequire(import.meta.url)
 const ENTRIES  = Object.values(faces.FACES).flatMap(face =>
@@ -22,7 +22,7 @@ describe('facesCss', () => {
   })
 
   it('sets each kind of face on the property it reads, falling back on the reader’s own faces', () => {
-    const set = declaredFor(faces.facesCss())
+    const set = Sheet.read(faces.facesCss()).declaredFor()
     expect(Object.fromEntries(Object.entries(set).map(([name, { reads }]) => [name, reads]))).toStrictEqual({
       '--tm-font-display'     : ['--tm-font-serif'],
       '--vp-font-family-base' : ['--tm-font-serif'],

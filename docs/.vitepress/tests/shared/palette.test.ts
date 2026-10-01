@@ -62,7 +62,7 @@ describe('the sheer surface over the water', () => {
     }
   )
 
-  // The setup block's words keep the colors its highlighting gives them, on a plate that lays the surface.
+  // The setup block's words keep the colors its highlighting gives them, on a plate standing on the surface.
   it.each(palette.SCHEMES.flatMap(scheme => highlighted(scheme).map(color => ({ color, scheme }))))(
     'holds the setup block’s $color at the AA ratio on the sheer surface under the $scheme scheme',
     ({ color, scheme }) => {
