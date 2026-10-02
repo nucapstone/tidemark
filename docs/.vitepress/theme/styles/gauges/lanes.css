@@ -48,22 +48,13 @@
   padding         : 12px 14px 6px;
 }
 
-.tm-lanes-key {
-  display     : flex;
-  flex-wrap   : wrap;
-  align-items : center;
-  gap         : 6px 14px;
-  color       : var(--vp-c-text-2);
+/* The key stands at the bar's end as a column of its lines, rather than in a corner of the drawing,
+   since the bar stays in view while the drawing scrolls past. */
+.tm-lanes-bar > .tm-lanes-key {
+  position : static;
+  gap      : 0.2rem;
 
-  > span {
-    display     : inline-flex;
-    align-items : center;
-    gap         : 7px;
-  }
-
-  .tm-lanes-yes { color: var(--tm-lanes-yes); }
-
-  .tm-lanes-no { color: var(--tm-lanes-no-words); }
+  .tm-mark-key-row { padding: 0.2rem 0.1rem; }
 }
 
 .tm-lanes-swatch {
@@ -71,15 +62,15 @@
   height        : 2.2px;
   border-radius : 2px;
   background    : var(--tm-lanes-line);
+}
 
-  .tm-lanes-yes > & { background: linear-gradient(90deg, var(--tm-lanes-line), var(--tm-lanes-yes) 60%); }
+.tm-lanes-swatch-yes { background: linear-gradient(90deg, var(--tm-lanes-line), var(--tm-lanes-yes) 60%); }
 
-  .tm-lanes-no > & { background: linear-gradient(90deg, var(--tm-lanes-line), var(--tm-lanes-no) 60%); }
+.tm-lanes-swatch-no { background: linear-gradient(90deg, var(--tm-lanes-line), var(--tm-lanes-no) 60%); }
 
-  .tm-lanes-off > & {
-    height     : 1.8px;
-    background : repeating-linear-gradient(90deg, var(--tm-lanes-faint) 0 3px, transparent 3px 7px);
-  }
+.tm-lanes-swatch-off {
+  height     : 1.8px;
+  background : repeating-linear-gradient(90deg, var(--tm-lanes-faint) 0 3px, transparent 3px 7px);
 }
 
 .tm-lanes-reset {

@@ -3,7 +3,19 @@ import { type PropType, type VNode, computed, defineComponent, h, mergeProps, re
 import { type Stop, toneOf } from '../../../../lib/shared/gauges/lanes/route.ts'
 import { STEPS, spoken }     from '../../../../lib/shared/gauges/lanes/steps.ts'
 import { Grip, leftAt }      from '../../../controls/grip.ts'
+import { markKey }          from '../../../controls/key.ts'
 import type { Reading }      from './reading.ts'
+
+/**
+ * What the drawing's lines stand for, a line in the color of each answer and
+ * the dashed line of a branch the route does not take, stacked at the end of
+ * the bar that stays in view while the drawing scrolls past.
+ */
+export const lanesKey = (): VNode => markKey('tm-lanes-key', [
+  { ink: 'var(--tm-lanes-yes)', mark: h('i', { class: 'tm-lanes-swatch tm-lanes-swatch-yes' }), name: 'Yes' },
+  { ink: 'var(--tm-lanes-no-words)', mark: h('i', { class: 'tm-lanes-swatch tm-lanes-swatch-no' }), name: 'No' },
+  { ink: 'var(--vp-c-text-2)', mark: h('i', { class: 'tm-lanes-swatch tm-lanes-swatch-off' }), name: 'Not taken' }
+])
 
 /**
  * One mark on the strip for each step of the route, a diamond in the color of
