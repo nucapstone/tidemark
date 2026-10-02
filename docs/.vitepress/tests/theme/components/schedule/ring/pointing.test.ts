@@ -53,6 +53,16 @@ describe('naming a place on the plate', () => {
     const [x, y] = mapped(view, AT.get(PORTLAND.station)!)
     const ring   = mount(defineComponent({ render: () => halo('tm-ring-ghost', PORTLAND.station, view) })).get('circle')
     expect([ring.attributes('cx'), ring.attributes('cy'), Number(ring.attributes('r'))])
-      .toStrictEqual([x.toFixed(1), y.toFixed(1), SCHEDULE.ring.halo])
+      .toStrictEqual([svg.fmt(x), svg.fmt(y), SCHEDULE.ring.halo])
   })
+})
+
+describe('seeing a place up close', () => {
+  test.for(schedule.PLACES.map(place => [place.title, place] as const))(
+    'keeps the whole ring around %s in view, the coast drawn past the plate filling it', ([, place]) => {
+      const view   = viewOf(AT.get(place.station)!)
+      const [x, y] = mapped(view, AT.get(place.station)!)
+      const r      = PLATE.reach(place.latitude, schedule.SWATH.outer) * view.k
+      expect([x - r, y - r, PLATE.width - x - r, PLATE.height - y - r].every(room => room >= 0)).toBe(true)
+    })
 })

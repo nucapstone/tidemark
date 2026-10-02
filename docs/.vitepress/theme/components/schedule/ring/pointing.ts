@@ -54,6 +54,15 @@ export function halo(mark: string, station: string, view: View, spec: Ring = SCH
 }
 
 /**
+ * Where a card over the plate stands, as the share of the plate's width and
+ * height `at` lies across and down, which the card's sheet places it by.
+ */
+export const cardAt = ([x, y]: svg.Point): Record<string, string> => ({
+  '--tm-ring-x': `${svg.fixed(x / PLATE.width * 100, 2)}%`,
+  '--tm-ring-y': `${svg.fixed(y / PLATE.height * 100, 2)}%`
+})
+
+/**
  * A card naming a place beside its dot as `view` shows it, with `under` on a
  * line beneath the title where one is given. The card sits on the side of the
  * dot with more of the plate, capped to the width that side leaves so a long
@@ -67,9 +76,9 @@ export function halo(mark: string, station: string, view: View, spec: Ring = SCH
  *   under   : What the line beneath the title reads.
  */
 export function nameTag(mark: string, station: string, view: View, under?: string): VNode {
-  const [x, y] = mapped(view, AT.get(station)!)
-  const across = x / PLATE.width
-  const down   = y / PLATE.height
+  const at     = mapped(view, AT.get(station)!)
+  const across = at[0] / PLATE.width
+  const down   = at[1] / PLATE.height
   return h('div', {
     'aria-hidden' : 'true',
     'class'       : ['tm-ring-tag', mark, across < 0.5 ? 'tm-ring-tag-right' : 'tm-ring-tag-left', {
@@ -77,7 +86,7 @@ export function nameTag(mark: string, station: string, view: View, under?: strin
       'tm-ring-tag-low'  : down < 0.15
     }],
     'key'         : station,
-    'style'       : { '--tm-ring-x': `${svg.fixed(across * 100, 2)}%`, '--tm-ring-y': `${svg.fixed(down * 100, 2)}%` }
+    'style'       : cardAt(at)
   }, [
     h('span', { class: 'tm-ring-tag-title' }, schedule.placeOf(station).title),
     under === undefined ? null : h('span', { class: 'tm-caps tm-ring-under' }, under)

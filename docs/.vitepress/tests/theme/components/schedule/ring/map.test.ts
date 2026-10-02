@@ -52,20 +52,15 @@ describe('reaching a place on the whole network', () => {
 })
 
 describe('the ring’s label', () => {
-  test.for([
-    { anchor: 'middle', below: false, station: START.station },
-    { anchor: 'start', below: false, station: 'NWLON_8419870' },
-    { anchor: 'end', below: true, station: 'NWLON_8410140' }
-  ])('stands inside the plate around $station, held to a margin near a side', async ({
-    anchor, below, station
-  }) => {
-    const { map } = await ringed(station)
-    const label   = map.get('.tm-ring-span')
-    const [x, y]  = [Number(label.attributes('x')), Number(label.attributes('y'))]
-    expect([label.attributes('text-anchor'), y > Number(map.get('.tm-ring-picked').attributes('cy'))])
-      .toStrictEqual([anchor, below])
-    expect([x >= 0, x <= PLATE.width, y > 0, y < PLATE.height]).toStrictEqual([true, true, true, true])
-  })
+  test.for(schedule.PLACES.map(place => [place.title, place.station] as const))(
+    'stands centered above the ring around %s, inside the plate', async ([, station]) => {
+      const { map } = await ringed(station)
+      const label   = map.get('.tm-ring-span')
+      const picked  = map.get('.tm-ring-picked')
+      const [x, y]  = [Number(label.attributes('x')), Number(label.attributes('y'))]
+      expect([label.attributes('text-anchor'), x, y < Number(picked.attributes('cy')), y > 0])
+        .toStrictEqual(['middle', Number(picked.attributes('cx')), true, true])
+    })
 })
 
 describe('the list beside the map', () => {
@@ -105,11 +100,23 @@ describe('pointing at a pass', () => {
     expect(row!.classes()).toContain('tm-ring-hot')
     expect(plate.classes()).toContain('tm-ring-focus')
     expect(map.find(`.tm-ring-lit[data-pass="${pass}"]`).classes()).toContain('tm-ring-hot')
-    expect(map.find('.tm-ring-reach text').text()).toMatch(/^\d+\.\d km$/u)
+    expect(map.get('.tm-ring-distance').text()).toMatch(/^\d+\.\d km$/u)
     await row!.trigger(off)
     expect(plate.classes()).not.toContain('tm-ring-focus')
-    expect(map.find('.tm-ring-reach').exists()).toBe(false)
+    expect([map.find('.tm-ring-reach').exists(), map.find('.tm-ring-distance').exists()]).toStrictEqual([false, false])
   })
+
+  test.for(schedule.PLACES.flatMap(place => place.sides.map(side => [place.title, side.pass_number, place] as const)))(
+    'names the distance from %s to pass %i beside the track’s nearest point, away from the place', async ([, pass, place]) => {
+      const { map, rows } = await ringed(place.station)
+      await rows().find(row => row.attributes('data-pass') === String(pass))!.trigger('pointerenter')
+      const [ax, , fx, fy] = map.get('.tm-ring-reach path').attributes('d')!.match(/-?[\d.]+/gu)!.map(Number)
+      const card           = map.get<HTMLElement>('.tm-ring-distance')
+      const style          = card.element.style
+      expect([style.getPropertyValue('--tm-ring-x'), style.getPropertyValue('--tm-ring-y')].map(parseFloat))
+        .toStrictEqual([fx! / PLATE.width * 100, fy! / PLATE.height * 100].map(share => expect.closeTo(share, 1)))
+      expect(card.classes()).toContain(['tm-ring-tag-left', 'tm-ring-tag-right'][Number(fx! >= ax!)])
+    })
 
   test('holds a pass pressed, and lets it go once another place is picked', async () => {
     const { map, plate, rows } = await ringed()
@@ -122,7 +129,8 @@ describe('pointing at a pass', () => {
   test('draws the line to a track in the gap in the gap’s own marks', async () => {
     const { map, rows } = await ringed(GAPPED.station)
     await rows().find(row => row.classes().includes('tm-ring-gap'))!.trigger('pointerenter')
-    expect(map.find('.tm-ring-reach').classes()).toContain('tm-ring-gap')
+    expect([map.get('.tm-ring-reach').classes(), map.get('.tm-ring-distance').classes()])
+      .toStrictEqual([expect.arrayContaining(['tm-ring-gap']), expect.arrayContaining(['tm-ring-gap'])])
   })
 })
 

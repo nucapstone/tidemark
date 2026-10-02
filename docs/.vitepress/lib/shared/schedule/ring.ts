@@ -12,9 +12,12 @@ import * as schedule           from './schedule.ts'
  * through the same projection, and `reach` turns a distance in meters
  * at a latitude into one on the plate, which the projection stretches by the
  * secant of the latitude. `shore` is the coast's outline and `tracks` each
- * pass's ground track, both already on the plate.
+ * pass's ground track run on to the edge of `ground`, all already on the
+ * plate, where `ground` is the box the coast's outline covers, which reaches
+ * past the plate on every side.
  */
 export interface RingPlate {
+  ground  : svg.Box
   height  : number
   place   : (at: Located) => svg.Point
   project : (point: svg.Point) => svg.Point
@@ -57,6 +60,24 @@ export function footOf(at: svg.Point, track: readonly svg.Point[]): svg.Point {
 }
 
 /**
+ * The point a track reaches once run on straight from its last point, along
+ * the way its last `spec.steady` across the plate runs, to the edge of `box`,
+ * or its last point where that point already lies past the edge.
+ */
+export function runOn(track: readonly svg.Point[], [left, top, across, down]: svg.Box, spec: Ring = SCHEDULE.ring): svg.Point {
+  const end   = track.at(-1)!
+  const back  = track.findLast(point => svg.distance(point, end) >= spec.steady) ?? track[0]!
+  const apart = svg.distance(back, end)
+  const way   = [(end[0] - back[0]) / apart, (end[1] - back[1]) / apart] as const
+  const exits = [
+    (way[0] > 0 ? left + across - end[0] : left - end[0]) / way[0],
+    (way[1] > 0 ? top + down - end[1] : top - end[1]) / way[1]
+  ]
+  const along = Math.max(0, Math.min(...exits))
+  return [end[0] + way[0] * along, end[1] + way[1] * along]
+}
+
+/**
  * The plate the ring map draws on, `spec.width` wide and as tall as the
  * circle `spec.frame` around every place needs, with `spec.margin` left clear
  * on each side, so the ring around a place near the edge runs off the plate.
@@ -76,8 +97,14 @@ export function ringPlate(spec: Ring = SCHEDULE.ring): RingPlate {
   const place   = (at: Located): svg.Point => project(lonLat(at))
   const reach   = (latitude: number, meters: number): number =>
     fitted.scale() * meters / (schedule.RADIUS * Math.cos(latitude * svg.DEGREE))
-  const tracks = new Map([...schedule.PASSES].map(([number, pass]) => [number, pass.track.map(project)]))
+  const [[left, high], [right, low]] = geoPath(fitted).bounds(SHORE)
+  const ground: svg.Box              = [left, high, right - left, low - high]
+  const tracks = new Map([...schedule.PASSES].map(([number, pass]) => {
+    const flown = pass.track.map(project)
+    return [number, [runOn(flown.toReversed(), ground, spec), ...flown, runOn(flown, ground, spec)]]
+  }))
   return {
+    ground  : ground,
     height  : Math.ceil(bottom - top + 2 * spec.margin),
     place   : place,
     project : project,

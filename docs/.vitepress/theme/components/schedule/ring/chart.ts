@@ -31,6 +31,10 @@ const FAINT   = [...PLATE.tracks.values()].map(track => svg.trail(track)).join('
 const HALVES  = network.halves()
 const STEPPED = network.stepsFilter()
 /**
+ * The sea across the whole of the coast the plate draws.
+ */
+const SEA     = Object.fromEntries(['x', 'y', 'width', 'height'].map((name, at) => [name, svg.fmt(PLATE.ground[at]!)]))
+/**
  * Each place's pin as the gauge map draws it, about the origin.
  */
 const PINS    = new Map(schedule.PLACES.map(place => [place.station, coast.markAt(place.kind, [0, 0])]))
@@ -56,7 +60,7 @@ function dot(held: picked.Held, place: schedule.Place, view: View, hovered?: str
  * and around a picked place its ring and the tracks of the passes near it.
  */
 const ground = (held: picked.Held | undefined, names: picked.Named): VNode[] => [
-  h('rect', { class: 'tm-coast-sea', height: PLATE.height, width: PLATE.width }),
+  h('rect', { ...SEA, class: 'tm-coast-sea' }),
   h('g', { class: 'tm-ring-halves', innerHTML: HALVES }),
   h('path', { 'class': 'tm-coast-land', 'd': PLATE.shore, 'fill-rule': 'evenodd' }),
   h('path', { class: 'tm-ring-faint', d: FAINT }),
@@ -73,10 +77,14 @@ const reached = ({ held, hovered, previewed }: Shown): [string, string][] =>
 
 /**
  * A card naming each place the pointer or the menu reaches, beside its passes
- * per cycle over the whole network.
+ * per cycle over the whole network, and around a picked place a card naming
+ * how far the track of a pass pointed at runs from it.
  */
-const cards = (shown: Shown, view: View): VNode[] => reached(shown).map(([mark, station]) =>
-  nameTag(mark, station, view, shown.held ? undefined : schedule.passesPerCycle(schedule.placeOf(station))))
+const cards = (shown: Shown, view: View): (VNode | null)[] => [
+  ...reached(shown).map(([mark, station]) =>
+    nameTag(mark, station, view, shown.held ? undefined : schedule.passesPerCycle(schedule.placeOf(station)))),
+  shown.held ? picked.distance(shown.held, view) : null
+]
 
 /**
  * What the plate sets over the coast at its own size, each at its place in

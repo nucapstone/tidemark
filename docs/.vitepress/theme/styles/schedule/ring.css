@@ -487,6 +487,8 @@
 }
 
 .tm-ring-reach {
+  pointer-events: none;
+
   path {
     fill             : none;
     stroke           : var(--vp-c-text-1);
@@ -503,18 +505,6 @@
   &.tm-ring-gap circle { fill: var(--tm-muted-shown); }
 }
 
-.tm-ring-reach {
-  pointer-events: none;
-
-  text {
-    fill            : var(--vp-c-text-1);
-    font            : italic 13px var(--vp-font-family-base);
-    paint-order     : stroke;
-    stroke          : var(--tm-coast-water);
-    stroke-width    : 3.5px;
-    stroke-linejoin : round;
-  }
-}
 
 .tm-ring-dots circle {
   fill                       : var(--vp-c-text-1);
@@ -583,6 +573,16 @@
   &.tm-ring-tag-high { transform: translateY(calc(10px - 100%)); }
 
   .tm-ring-under { color: var(--tm-apricot-text); }
+}
+
+/* The card naming how far a pass pointed at runs from the place, beside the track's nearest point
+   on the side away from the place, in the hue of a covering pass or the gray of one in the gap. */
+.tm-ring-distance {
+  padding : 3px 7px 4px;
+
+  .tm-caps { color: var(--tm-apricot-text); }
+
+  &.tm-ring-gap .tm-caps { color: var(--vp-c-text-2); }
 }
 
 .tm-ring-tag-title {

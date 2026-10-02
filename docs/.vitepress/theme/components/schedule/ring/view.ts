@@ -29,14 +29,16 @@ export const mapped = ({ cx, cy, k }: View, [x, y]: svg.Point): svg.Point =>
 
 /**
  * The view setting `at` in the middle of the plate `spec.zoom` times nearer,
- * held back from each edge as far as the plate still fills the view.
+ * held back from each edge of the coast the plate draws as far as the coast
+ * still fills the view, which a place near the plate's own edge reaches past.
  */
 export function viewOf([x, y]: svg.Point, spec: Ring = SCHEDULE.ring): View {
-  const across = PLATE.width / (2 * spec.zoom)
-  const down   = PLATE.height / (2 * spec.zoom)
+  const [left, top, across, down] = PLATE.ground
+  const wide = PLATE.width / (2 * spec.zoom)
+  const tall = PLATE.height / (2 * spec.zoom)
   return {
-    cx : svg.clamp(x, across, PLATE.width - across),
-    cy : svg.clamp(y, down, PLATE.height - down),
+    cx : svg.clamp(x, left + wide, left + across - wide),
+    cy : svg.clamp(y, top + tall, top + down - tall),
     k  : spec.zoom
   }
 }

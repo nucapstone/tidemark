@@ -1,11 +1,11 @@
 import { geoBounds, geoCircle } from 'd3-geo'
 import { describe, expect, it } from 'vitest'
 
-import { SHORE, lonLat }        from '../../../lib/shared/gauges/coast.ts'
-import { footOf, ringPlate }    from '../../../lib/shared/schedule/ring.ts'
-import { SCHEDULE }             from '../../../lib/shared/schedule/schemas.ts'
-import * as schedule            from '../../../lib/shared/schedule/schedule.ts'
-import * as svg                 from '../../../lib/shared/svg.ts'
+import { SHORE, lonLat }            from '../../../lib/shared/gauges/coast.ts'
+import { footOf, ringPlate, runOn } from '../../../lib/shared/schedule/ring.ts'
+import { SCHEDULE }                 from '../../../lib/shared/schedule/schemas.ts'
+import * as schedule                from '../../../lib/shared/schedule/schedule.ts'
+import * as svg                     from '../../../lib/shared/svg.ts'
 
 const PLATE = ringPlate()
 
@@ -32,6 +32,12 @@ describe('the plate the ring map draws on', () => {
     expect(Math.max(...rings.map(([, [, far]]) => far))).toBeLessThan(north)
   })
 
+  it('records the box the shore covers, which reaches past the plate on every side', () => {
+    const [left, top, across, down] = PLATE.ground
+    expect([left < 0, top < 0, left + across > PLATE.width, top + down > PLATE.height])
+      .toStrictEqual([true, true, true, true])
+  })
+
   it('stretches a distance by the secant of its latitude, as the projection does', () => {
     const ratio = PLATE.reach(45, 1000) / PLATE.reach(43, 1000)
     expect(ratio).toBeCloseTo(Math.cos(43 * Math.PI / 180) / Math.cos(45 * Math.PI / 180), 6)
@@ -41,6 +47,27 @@ describe('the plate the ring map draws on', () => {
     expect([...PLATE.tracks.keys()]).toStrictEqual([...schedule.PASSES.keys()])
     expect(PLATE.shore).toMatch(/^M/u)
     expect(PLATE.trace({ coordinates: [], type: 'MultiPoint' })).toBe('')
+  })
+})
+
+describe('a track run on past the lines the fetch kept', () => {
+  it('runs every track on to the edge of the coast it draws, or leaves an end already past it', () => {
+    const [left, top, across, down] = PLATE.ground
+    const gaps = ([x, y]: svg.Point) => [x - left, y - top, left + across - x, top + down - y]
+    const ends = [...PLATE.tracks.values()].flatMap(track => [track[0]!, track.at(-1)!])
+    expect(ends.map(end => Math.min(...gaps(end)) < 1e-6)).not.toContain(false)
+  })
+
+  it('follows a track it runs on within a quarter of a plate unit over the last 80', () => {
+    const misses = [...schedule.PASSES.values()].flatMap(pass => {
+      const flown = pass.track.map(PLATE.project)
+      const kept  = flown.filter(point => svg.distance(point, flown.at(-1)!) >= 80)
+      const [end, on] = [kept.at(-1)!, runOn(kept, [-1000, -1000, 3000, 3000])]
+      const apart     = svg.distance(end, on)
+      return flown.slice(kept.length).map(([x, y]) =>
+        Math.abs((x - end[0]) * (on[1] - end[1]) - (y - end[1]) * (on[0] - end[0])) / apart)
+    })
+    expect(Math.max(...misses)).toBeLessThan(0.25)
   })
 })
 

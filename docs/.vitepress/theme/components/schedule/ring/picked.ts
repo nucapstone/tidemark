@@ -5,7 +5,7 @@ import { PLATE, footOf }       from '../../../../lib/shared/schedule/ring.ts'
 import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
 import * as schedule           from '../../../../lib/shared/schedule/schedule.ts'
 import * as svg                from '../../../../lib/shared/svg.ts'
-import { AT }                  from './pointing.ts'
+import { AT, cardAt }          from './pointing.ts'
 import { type View, mapped }   from './view.ts'
 
 /**
@@ -108,26 +108,45 @@ export function pinned(held: Held, view: View): VNode {
 }
 
 /**
+ * The pass a reader points at in the list, beside where the picked place and
+ * the nearest point of that pass's track stand in `view`, or nothing while no
+ * pass is pointed at.
+ */
+function pointed(held: Held, view: View): { at: svg.Point, foot: svg.Point, side: schedule.Side } | undefined {
+  const side = held.picked.sides.find(one => one.pass_number === held.focused)
+  if (!side) return undefined
+  const from = AT.get(held.picked.station)!
+  return { at: mapped(view, from), foot: mapped(view, footOf(from, PLATE.tracks.get(side.pass_number)!)), side }
+}
+
+/**
+ * A card naming how far the track of the pass a reader points at runs from the
+ * picked place, beside the dot where the track runs nearest the place, on the
+ * side away from the place, or nothing while no pass is pointed at.
+ */
+export function distance(held: Held, view: View): VNode | null {
+  const line = pointed(held, view)
+  if (!line) return null
+  return h('div', {
+    'aria-hidden' : 'true',
+    'class'       : ['tm-ring-tag', 'tm-ring-distance', line.foot[0] < line.at[0] ? 'tm-ring-tag-left' : 'tm-ring-tag-right', {
+      'tm-ring-gap': !schedule.covering(line.side)
+    }],
+    'style'       : cardAt(line.foot)
+  }, [h('span', { class: 'tm-caps' }, `${schedule.kilometers(line.side)} km`)])
+}
+
+/**
  * The line from the picked place to the track of the pass a reader points at,
- * ending on a dot and marked with the distance, at their places in `view`, or
- * nothing while no pass is pointed at.
+ * ending on a dot, at their places in `view`, or nothing while no pass is
+ * pointed at.
  */
 export function reach(held: Held, view: View, spec: Ring = SCHEDULE.ring): VNode | null {
-  const side = held.picked.sides.find(one => one.pass_number === held.focused)
-  if (!side) return null
-  const from   = AT.get(held.picked.station)!
-  const at     = mapped(view, from)
-  const foot   = mapped(view, footOf(from, PLATE.tracks.get(side.pass_number)!))
-  const right  = foot[0] >= at[0]
-  const middle = [(at[0] + foot[0]) / 2, (at[1] + foot[1]) / 2] as const
-  return h('g', { class: ['tm-ring-reach', { 'tm-ring-gap': !schedule.covering(side) }] }, [
-    h('path', { d: svg.trail([at, foot]) }),
-    h('circle', { cx: svg.fmt(foot[0]), cy: svg.fmt(foot[1]), r: spec.foot }),
-    h('text', {
-      'text-anchor' : right ? 'start' : 'end',
-      'x'           : svg.fmt(right ? middle[0] + spec.leader : middle[0] - spec.leader),
-      'y'           : svg.fmt(middle[1] - spec.leader)
-    }, `${schedule.kilometers(side)} km`)
+  const line = pointed(held, view)
+  if (!line) return null
+  return h('g', { class: ['tm-ring-reach', { 'tm-ring-gap': !schedule.covering(line.side) }] }, [
+    h('path', { d: svg.trail([line.at, line.foot]) }),
+    h('circle', { cx: svg.fmt(line.foot[0]), cy: svg.fmt(line.foot[1]), r: spec.foot })
   ])
 }
 
@@ -160,22 +179,16 @@ const round = (radius: number): string => {
 }
 
 /**
- * The span the ring covers, named `spec.span` beneath the ring as `view` sees
- * it where the plate has room below it and above the ring otherwise, and held
- * to the plate's margin where the place sits within half of `spec.room` of a
- * side, which the label's words fit inside.
+ * The span the ring covers, named `spec.span` above the ring as `view` sees it
+ * and centered on the place.
  */
 export function span(held: Held, view: View, spec: Ring = SCHEDULE.ring): VNode {
   const [x, y] = mapped(view, AT.get(held.picked.station)!)
   const outer  = PLATE.reach(held.picked.latitude, schedule.SWATH.outer) * view.k
-  const below  = y + outer + spec.span <= PLATE.height - spec.margin
-  const placed = (anchor: string, at: number): VNode => h('text', {
+  return h('text', {
     'class'       : 'tm-ring-span',
-    'text-anchor' : anchor,
-    'x'           : svg.fmt(at),
-    'y'           : svg.fmt(below ? y + outer + spec.span : y - outer - spec.span / 2)
+    'text-anchor' : 'middle',
+    'x'           : svg.fmt(x),
+    'y'           : svg.fmt(y - outer - spec.span)
   }, SPAN)
-  if (x < spec.room / 2) return placed('start', spec.margin)
-  if (PLATE.width - spec.margin - x < spec.room / 2 - spec.margin) return placed('end', PLATE.width - spec.margin)
-  return placed('middle', x)
 }
