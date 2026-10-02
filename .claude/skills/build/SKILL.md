@@ -1,7 +1,6 @@
 ---
 name: build
 description: Implement a `tidemark` issue end-to-end inside its worktree, in the shape the user actually steers, working through a task list, probing the canonical approach and sourcing its citations, hunting installed primitives, implementing one function and one test at a time, running adversarial multi-round tightening with deepening pattern recognition until the yield turns cosmetic, running the style and writing-style cross-checks, auditing test coverage against the spec, running `mise verify` once, and gating the `/commit` and `/deliver` handoffs behind a Proceed modal. Round `--polish` to skip implementation and run only the quality rounds against code already committed on the branch, and `--no-user` to run every round unattended, commit locally, and have three `graybeard` agents review the commit before `/deliver`.
-disable-model-invocation: true
 argument-hint: <issue number, e.g. 12> [--polish] [--no-user]
 ---
 
@@ -127,7 +126,7 @@ Polish-mode warm-up, before the first round: `cd` into the worktree, run `git st
 
 ### Unattended Mode
 
-Under `--no-user`, the build runs every step and every round in the order Critical Rule 12 gives, renders each findings list before applying it, and answers each gate itself, so the session moves from Step 1 to the publish modal of `/deliver` without waiting on the user.
+Under `--no-user`, the build runs every step and every round in the order Critical Rule 12 gives, renders each findings list before applying it, and answers each gate itself, so the session moves from Step 1 to the publish recipe of `/deliver` without waiting on the user.
 
 1. Start only from an existing worktree, because creating one runs `gh issue develop` against GitHub, so where Step 1 finds no branch starting with `<issue>/`, the session stops and reports the recipe for the user to approve
 2. Write the setting into the worktree at Step 1 as `.cache/build/<issue>.json`, which the `/.cache/` line in `.gitignore` keeps out of git, beginning as `{"mode": "no-user", "decisions": [], "contradictions": [], "merges": []}`. Each list then gathers one kind of entry:
@@ -143,6 +142,8 @@ Under `--no-user`, the build runs every step and every round in the order Critic
 6. Commit through `/commit` without its modal once every round through Step 13b is complete, per Critical Rule 4, and then run Step 14a before `/deliver`
 
 The log records only the choices made in the user's place, so a round whose findings are all applied under **Approve all** adds no entry. `/deliver` sets the log out ahead of its publish recipe, where the user reverses any entry before the push, and the PR body credits each choice to the mode rather than to the user.
+
+A session may launch the build as a background [subagent](https://code.claude.com/docs/en/sub-agents) through the `Agent` tool, with a prompt naming the issue, `--no-user`, and the memory directory Step 2 reads, since a subagent loads no auto memory. A subagent has no `AskUserQuestion` either, so each stop reaches that session as the subagent's report, covering the recipe that item 1 reports for a missing worktree, the publish recipe that `/deliver` reports in place of its modal, and a failure a step names. The user answers each stop through a modal that the launching session raises, and that session sends the answer back through `SendMessage`, which resumes the build with its history. A permission prompt the build meets surfaces in the launching session.
 
 An unattended session stops at the first permission prompt, so it runs in a session whose permission mode lets edits, tasks, `git add`, and `git commit` through without one. Claude Code treats `.claude/` as a [protected directory](https://code.claude.com/docs/en/permission-modes#protected-paths), so a write there prompts under `default` and `acceptEdits`, goes to the classifier under auto mode, is denied under `dontAsk`, and passes only under `bypassPermissions`, whatever allow rules the settings carry. An unattended session therefore takes auto mode, since `.claude/settings.json` carries no allow rule that would let `mise`, `uv`, `git add`, or `git commit` through a mode that prompts. A ticket that edits `.claude/` can still stop there, because the classifier may block a write to the project's own instructions, so such a ticket runs attended or under `bypassPermissions`.
 
@@ -203,7 +204,7 @@ Read in parallel:
 
 2. Every issue it depends on, so the implementation is written against the contract of every function it relies on.
 
-3. Every memory file in this project's auto-memory directory under `~/.claude/projects/`, which is what this item exists for, the one-line index hiding the nugget each body carries. Skip `MEMORY.md` itself and skip `CLAUDE.md`, both arriving with the session context already, and read `CLAUDE.md` in full here only where it is absent. Do not skip the memories.
+3. Every memory file in this project's auto-memory directory under `~/.claude/projects/`, which is what this item exists for, the one-line index hiding the nugget each body carries. A build running as a subagent reads them from the directory its prompt names, per **Mode Selection** → Unattended Mode. Skip `MEMORY.md` itself and skip `CLAUDE.md`, both arriving with the session context already, and read `CLAUDE.md` in full here only where it is absent. Do not skip the memories.
 
 4. `.claude/docs/python-style.md` in the worktree, *"scrupulously"*, plus `.claude/docs/code-comments.md`, `.claude/docs/plotting.md` when the work draws a figure, `.claude/docs/reproducibility.md` when the work adds a fetch or a task, and `.claude/docs/taxonomy.md` when the work names a module, a subcommand, a task, or a label.
 
@@ -294,7 +295,7 @@ A round stops the turn only when it produces findings that need a selection, and
 
 The rounds that end a turn are the ones raising the approval modal over a non-empty findings list, plus the two **Proceed** modals in Step 14 and the worktree-creation recipe in Step 1. The rounds that do not, and that must therefore chain straight into the next one, cover a round returning zero findings after its doubted second sweep, a round whose whole apply-set the user already approved and which has finished applying and verifying it, and any sub-skill applying its own fixes as it reads, which is what `/style` does under every mode.
 
-The failure this rule names is ending a turn on a report that needs no selection. Writing *"moving to the decomposition round"* and stopping, or posting a `/style` summary and waiting, both cost the user a turn to say *"continue"* and gain nothing, and they have flagged it more than once. The report still gets written in full, because every round posts its own result and the one-round-per-message discipline from Critical Rule 12 holds. What changes is that the message ends the round rather than the turn, with the next round's first tool call following it. Under `--no-user` no round ends the turn, per **Mode Selection** → Unattended Mode, so the session chains from Step 1 through to the publish modal of `/deliver`.
+The failure this rule names is ending a turn on a report that needs no selection. Writing *"moving to the decomposition round"* and stopping, or posting a `/style` summary and waiting, both cost the user a turn to say *"continue"* and gain nothing, and they have flagged it more than once. The report still gets written in full, because every round posts its own result and the one-round-per-message discipline from Critical Rule 12 holds. What changes is that the message ends the round rather than the turn, with the next round's first tool call following it. Under `--no-user` no round ends the turn, per **Mode Selection** → Unattended Mode, so the session chains from Step 1 through to the publish recipe of `/deliver`.
 
 ### The Approval Modal
 
@@ -405,7 +406,7 @@ On a **Proceed to `/commit`** selection, invoke `/commit` directly via the `Skil
 
 Once `/commit` lands the commit, raise a second **Proceed** modal asking whether to continue into `/deliver`, again per **The Approval Modal**. It leads with **Proceed to `/deliver`** and carries a **Stop here** option that ends the build with the commit landed and delivery left for a later invocation. On a **Proceed to `/deliver`** selection, invoke `/deliver $ARGUMENTS` via the `Skill` tool to prove the clone, produce the PR draft, and walk the publish recipe, where `/deliver` gates its own push and `gh pr create` on explicit approval. On **Stop here**, end the build, leaving `/deliver $ARGUMENTS` as the next step.
 
-Under `--no-user`, the summary still renders, and the build then takes the lead option at each handoff itself. `/commit` reads the setting and lands the commit without its modal, Step 14a runs next, and `/deliver $ARGUMENTS` follows, stopping at its publish modal, which is the one gate the mode leaves to the user.
+Under `--no-user`, the summary still renders, and the build then takes the lead option at each handoff itself. `/commit` reads the setting and lands the commit without its modal, Step 14a runs next, and `/deliver $ARGUMENTS` follows, stopping at its publish recipe, the one gate the mode leaves to the user, which a build running as a subagent reports in place of the publish modal.
 
 ## Step 14a: Graybeard Review
 

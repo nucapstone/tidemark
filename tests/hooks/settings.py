@@ -1,9 +1,10 @@
 """
 Pins how `.claude/settings.json` hands every hook event to the one routing
-script and runs that script end to end through `/bin/sh` for each route,
-the way Claude Code does. It also pins which checkout the script starts the
-interpreter in for a payload, the environment it starts it under, and the
-mise config pointing the advisory ledger at the repository's cache.
+script and runs that script end to end through `/bin/sh` for each route, the
+way Claude Code does, beside the skill it lists by its name alone. It also
+pins which checkout the script starts the interpreter in for a payload, the
+environment it starts it under, and the mise config pointing the advisory
+ledger at the repository's cache.
 """
 
 from common.hooks  import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH
@@ -16,13 +17,16 @@ from pytest        import fixture, mark, param
 from shutil        import copy2
 from subprocess    import CompletedProcess, run
 from tomllib       import loads
+from yaml          import safe_load_all
 
+from hooks.paths    import Checkout
 from hooks.protocol import Advice, Verdict
 
-AMBIENT = dict(environ)
-COMMAND = '"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh"'
-ROUTES  = Advice.declared().routes
-SAMPLES = {
+AMBIENT  = dict(environ)
+COMMAND  = '"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh"'
+ROUTES   = Advice.declared().routes
+SETTINGS = from_json((ROOT / ".claude" / "settings.json").read_text())
+SAMPLES  = {
     ("PreToolUse", "Bash")          : Payload.bash("git push --force", ROOT),
     ("PreToolUse", "Edit")          : Payload.edit(ROOT / ".claude/CLAUDE.md"),
     ("PreToolUse", "EnterWorktree") : Payload.tool_call("EnterWorktree", {}),
@@ -83,8 +87,11 @@ def groups() -> list[tuple[str, dict]]:
     """
     Lists each hook group in `.claude/settings.json` beside its event.
     """
-    wiring = from_json((ROOT / ".claude" / "settings.json").read_text())["hooks"]
-    return [(event, group) for event, entries in wiring.items() for group in entries]
+    return [
+        (event, group)
+        for event, entries in SETTINGS["hooks"].items()
+        for group in entries
+    ]
 
 
 def hook(payload: Payload, *, launch: Path = ROOT) -> tuple[int, dict | None]:
@@ -257,6 +264,19 @@ def test_the_routing_script_names_the_checkout_holding_the_payload(
     their own.
     """
     assert resolved(Payload.bash("ls", stand_in / inside), stand_in) == str(stand_in)
+
+
+def test_the_build_skill_runs_through_the_skill_tool_by_its_name_alone():
+    """
+    Pins that the `build` skill sets no `disable-model-invocation`, so the
+    `Skill` tool runs it inside a subagent a session launches, and that
+    `.claude/settings.json` lists it to every session by its name alone.
+    """
+    front = next(safe_load_all((Checkout().skills / "build" / "SKILL.md").read_text()))
+    assert (SETTINGS["skillOverrides"], "disable-model-invocation" in front) == (
+        {"build": "name-only"},
+        False
+    )
 
 
 def test_the_hook_task_never_fails_on_repository_state():
