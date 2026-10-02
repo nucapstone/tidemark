@@ -8,7 +8,7 @@ Nothing reaches `main` except through a pull request, and a pull request merges 
 
 Each concern takes a row of its own, so a failure names which one broke. The rows cover:
 
-- The lockfiles, which hold every pinned tool and package to what a manifest declares
+- The lockfiles, which hold every pinned tool and package to what a manifest declares and pin no package at a version a published security advisory names
 - The repository's own declarations, which the section below covers
 - The Python source, meaning the formatter, the linter, and the suite under coverage
 - The site, meaning the build, the linter, the type check, the suite under coverage, the unused-code sweep, the link check, and a read of the built pages confirming every drawing takes its colors from the site's own stylesheet in both color schemes

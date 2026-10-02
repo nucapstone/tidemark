@@ -175,7 +175,7 @@ def unavailable() -> LoginStrategyUnavailable:
     return LoginStrategyUnavailable("unset")
 
 
-def unsigned(claims: dict[str, int]) -> str:
+def unsigned(claims: dict[str, object]) -> str:
     """
     Encodes `claims` as a JWT with no signature, which `tidemark login`
     decodes without verifying.
@@ -829,28 +829,33 @@ def test_login_reports_a_typed_credential_earthdata_rejects(
 
 
 @mark.parametrize(
-    "token",
+    "exp, reason",
     [
-        unsigned({"exp": 4102444800000}),
-        unsigned({"exp": 10**18}),
-        unsigned({"exp": 2**63}),
-        unsigned({"exp": float("inf")}),
-        unsigned({"exp": [1]})
+        (4102444800000, "the exp claim carries no time a date can be read from"),
+        (10**18, "the exp claim carries no time a date can be read from"),
+        (2**63, "the exp claim carries no time a date can be read from"),
+        ("4102444800", "the exp claim carries no time a date can be read from"),
+        (float("inf"), "Expiration Time claim (exp) must be an integer."),
+        ([1], "Expiration Time claim (exp) must be an integer.")
     ],
-    ids = ["milliseconds", "unreadable", "overflowing", "infinite", "wrong-type"]
+    ids = [
+        "milliseconds", "unreadable", "overflowing", "string", "infinite", "wrong-type"
+    ]
 )
 def test_login_says_why_a_token_expiry_cannot_be_read(
     authenticate : MagicMock,
-    token        : str
+    exp          : object,
+    reason       : str
 ):
     """
     Asserts that a token whose `exp` claim no date can be read from reports
-    that reason, whether the claim overflows the range a date covers or
-    carries a value that is not a time at all.
+    the reason, PyJWT's own where it refuses a claim `int()` cannot read,
+    and the command's where the claim passes PyJWT as a number outside the
+    range a date covers or as a string of digits.
     """
-    authenticate.return_value = account(token=token)
+    authenticate.return_value = account(token=unsigned({"exp": exp}))
 
-    assert "carries no time a date can be read from" in invoke("login").reported
+    assert f"is unusable ({reason})" in invoke("login").reported
 
 
 def test_login_saves_a_prompted_login(prompted: MagicMock, reads: MagicMock):

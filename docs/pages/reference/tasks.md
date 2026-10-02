@@ -59,13 +59,13 @@ The `gha:` group holds the GitHub-side plumbing, which is why no task in it carr
 
 ### Locks
 
-The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve. Both run every time.
+The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve, and `lock:check` also fails where a published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins. Both run every time.
 
 <!-- tidemark-tasks-lock -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise lockfile` | `lock:check` | *Verify every lockfile is in sync with its manifest* |
+| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest and no uv or bun lockfile pins a version a published advisory names* |
 | `mise relock` | `lock:sync` | *Re-resolve every lockfile against its manifest* |
 
 <!-- /tidemark-tasks-lock -->

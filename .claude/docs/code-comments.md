@@ -106,8 +106,8 @@ An inline comment caps at one line, with anything longer moving into the docstri
 
 | **File** | **Comment Budget** |
 |---|---|
-| `pyproject.toml`, `.mise/config.toml`, `.gitignore` | *None* |
-| A bash task under `.mise/tasks/` | *None beyond its `#MISE` frontmatter* |
+| `pyproject.toml`, `.mise/config.toml`, `.gitignore` | *None, except the reason beside each advisory ID `[tool.uv.audit]` ignores in `pyproject.toml`, per `ci.md`* |
+| A bash task under `.mise/tasks/` | *None beyond its `#MISE` frontmatter, except the reason beside each advisory ID an `--ignore` names in `lock:check`, per `ci.md`* |
 | `.github/**`, covering the workflows, the action manifest, the rulesets, the label registry, and the release-notes categories | *None* |
 | A Python task script under `.mise/tasks/`, carrying a `.py` suffix that mise strips from the task name | *Source rather than config, so beneath its shebang and `# MISE` frontmatter it opens on a module docstring and takes the docstring rules above* |
 
