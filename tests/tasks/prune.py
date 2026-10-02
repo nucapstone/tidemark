@@ -82,11 +82,46 @@ def prune(load_task: Callable[[str], ModuleType]) -> ModuleType:
         ),
         (
             [
-                ("mise-v1-linux-x64-ubuntu24-2026.9.1-aaa", "2026-09-01T00:00:00.000Z"),
-                ("mise-v1-linux-x64-ubuntu24-2026.9.1-bbb", "2026-09-02T00:00:00.000Z"),
-                ("mise-v1-linux-x64-ubuntu24-2026.8.0-ccc", "2026-09-03T00:00:00.000Z")
+                (
+                    "mise-v1-linux-x64-ubuntu26-2026.9.12-aaa",
+                    "2026-09-01T00:00:00.000Z"
+                ),
+                ("mise-v1-linux-x64-ubuntu26-2026.10.0-bbb", "2026-09-02T00:00:00.000Z")
             ],
-            ["mise-v1-linux-x64-ubuntu24-2026.9.1-aaa"]
+            ["mise-v1-linux-x64-ubuntu26-2026.9.12-aaa"]
+        ),
+        (
+            [
+                (
+                    "mise-v1-linux-x64-ubuntu26-2026.9.12-a920-aaa",
+                    "2026-09-01T00:00:00.000Z"
+                ),
+                (
+                    "mise-v1-linux-x64-ubuntu26-2026.10.0-a920-bbb",
+                    "2026-09-02T00:00:00.000Z"
+                )
+            ],
+            ["mise-v1-linux-x64-ubuntu26-2026.9.12-a920-aaa"]
+        ),
+        (
+            [
+                (
+                    "mise-v1-linux-x64-ubuntu26-2026.9.12-a920-aaa",
+                    "2026-09-01T00:00:00.000Z"
+                ),
+                (
+                    "mise-v1-linux-x64-ubuntu26-2026.10.0-b48e-bbb",
+                    "2026-09-02T00:00:00.000Z"
+                )
+            ],
+            []
+        ),
+        (
+            [
+                ("mise-v1-linux-x64-ubuntu24-2026.9.6-aaa", "2026-09-01T00:00:00.000Z"),
+                ("mise-v1-linux-x64-ubuntu26-2026.10.0-bbb", "2026-09-02T00:00:00.000Z")
+            ],
+            []
         ),
         (
             [
@@ -120,7 +155,10 @@ def prune(load_task: Callable[[str], ModuleType]) -> ModuleType:
         "the order of the listing does not change which entry is deleted",
         "the only entry of a generation is kept",
         "entries from two runner operating systems form separate generations",
-        "a different mise version starts a separate generation",
+        "a newer mise release replaces the archive of the older",
+        "a newer mise release replaces the older archive of one tool set",
+        "archives of two tool sets stay apart across mise releases",
+        "archives from two runner images stay apart across mise releases",
         "a key with no hash to remove is never deleted",
         "every entry but the newest of a generation is deleted",
         "each generation has its own older entry deleted",

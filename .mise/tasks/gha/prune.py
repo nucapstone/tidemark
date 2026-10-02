@@ -14,6 +14,7 @@ from dataclasses import dataclass, fields
 from itertools   import groupby
 from json        import loads
 from operator    import attrgetter
+from re          import sub
 from subprocess  import CompletedProcess, run
 from typing      import Self
 
@@ -45,17 +46,22 @@ class Entry:
         Works out which generation the entry belongs to, where every version
         of the same cache shares one generation.
 
-        Each workflow run that saves a cache writes an entry whose key ends
-        in a hash of the files that decide its contents, so two entries
-        are versions of the same cache when the same branch or pull request
-        saved them and their keys differ only in that hash.
+        Each workflow run that saves a cache writes an entry whose key
+        ends in a hash of the files that decide its contents, and the
+        key of a mise archive also names the mise release it holds, as
+        in `mise-v1-linux-x64-ubuntu26-2026.10.0-<hash>`. Two entries are
+        versions of the same cache when the same branch or pull request
+        saved them and their keys differ only in that release and that hash,
+        so the archive a later run saves for a new mise release replaces the
+        one saved for the old.
 
         Returns:
             The entry's `ref`, which names the branch or pull request that
-            saved it, paired with the part of its key before the last `-`,
-            which leaves out the hash at the end.
+            saved it, paired with its key without the release, matched as
+            three dotted numbers between two `-`, and without the part after
+            the last `-`, which is the hash.
         """
-        return self.ref, self.key.rpartition("-")[0]
+        return self.ref, sub(r"-\d+\.\d+\.\d+(?=-)", "", self.key).rpartition("-")[0]
 
     def delete(self) -> bool:
         """
