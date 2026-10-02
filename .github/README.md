@@ -89,7 +89,7 @@ Each section of the [site](https://tidemark.fyi/) opens on a page summarizing wh
 
 ## 🧭 Results
 
-**[Across the Network](https://tidemark.fyi/methods/schedule#across-the-network)** sets out how often a SWOT swath covers each gauge, from 0.9 to 3.8 times a 21-day cycle outside the Kennebec, whereas the seven gauges up the Kennebec sit in the gap beneath the satellite.
+**[Passes per Cycle](https://tidemark.fyi/methods/schedule#passes-per-cycle)** counts how often a SWOT swath covers each gauge, from 0.9 to 3.8 times a 21-day cycle outside the Kennebec, whereas the seven gauges up the Kennebec sit in the gap beneath the satellite, as **[Across the Network](https://tidemark.fyi/methods/schedule#across-the-network)** sets out.
 
 ---
 

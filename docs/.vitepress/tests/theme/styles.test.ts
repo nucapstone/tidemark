@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-
 import { describe, expect, it } from 'vitest'
 
 import * as swatch          from '../../lib/markdown/swatch.ts'
@@ -10,6 +8,7 @@ import { ENTRIES }          from '../../lib/shared/front/strip/strip.ts'
 import { OPEN }             from '../../theme/components/gauges/coast-map.ts'
 import { stylesIn }         from '../common/markup.ts'
 import { Sheet }            from '../common/sheet/sheet.ts'
+import { WRITTEN }          from '../common/sheet/written.ts'
 
 /**
  * Every frame standing on the surface a widget lays, by the class its rule
@@ -20,7 +19,6 @@ const FRAMES = {
   'tm-reading-sketch'   : ['--tr-ground'],
   'tm-reading-terminal' : ['--vp-code-block-bg']
 } as const
-const STYLES = new URL('../../theme/styles/', import.meta.url)
 /**
  * Every surface the front page lays over the water, by the class its rule
  * names, beside the opaque ground it takes wherever the surface is unset.
@@ -32,9 +30,7 @@ const WIDGETS = {
 // VitePress's own steps, at which its default theme rearranges the page, written in rem as it writes them.
 const WIDTHS  = new Set(['40rem', '48rem', '60rem', '80rem'])
 const painted = Sheet.read(paint.themedCss())
-const SHEETS  = Sheet.read(fs.globSync('**/*.css', { cwd: STYLES })
-  .map(name => fs.readFileSync(new URL(name, STYLES), 'utf8'))
-  .join('\n'))
+const SHEETS  = Sheet.read(WRITTEN.map(sheet => sheet.css).join('\n'))
 const laid = SHEETS.readersOf('--tm-sheer')
 
 /**

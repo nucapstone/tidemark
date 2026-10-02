@@ -30,8 +30,8 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
   ],
 
   [sectionPage('methods', 'schedule')]: [
-    { draw: 'calendar', region: 'schedule-looks' },
-    { draw: 'ring',     region: 'schedule-sides' }
+    { draw: 'calendar', region: 'schedule-looks'                       },
+    { draw: 'ring',     region: 'schedule-sides', rests: 'network_map' }
   ],
 
   [FRONT_PAGE]: [

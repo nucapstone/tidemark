@@ -29,8 +29,71 @@
   min-width     : 0;
   padding       : 12px var(--tm-schedule-pad);
 
-  > .tm-menu { justify-self: stretch; }
+  > .tm-ring-chip { justify-self: stretch; }
 }
+
+/* The cross that closes a picked place sits inside the chip ahead of its caret. The chip keeps
+   one height, and its title and detail end in an ellipsis short of the cross. */
+.tm-ring-chip {
+  position : relative;
+
+  .tm-menu-chip { height: calc(2.1rem + 15px); }
+
+  .tm-menu-name { min-width: 0; }
+
+  :is(.tm-menu-title, .tm-menu-detail) {
+    overflow      : hidden;
+    white-space   : nowrap;
+    text-overflow : ellipsis;
+  }
+
+  &:has(.tm-ring-close) .tm-menu-name { margin-right: 26px; }
+
+  .tm-menu-name { animation: tm-ring-lift var(--tm-time-enter) var(--tm-glide) both; }
+}
+
+.tm-ring-close {
+  position                   : absolute;
+  top                        : 50%;
+  right                      : 28px;
+  z-index                    : 2;
+  display                    : grid;
+  place-items                : center;
+  width                      : 24px;
+  height                     : 24px;
+  border                     : 0;
+  border-radius              : 50%;
+  padding                    : 0;
+  background                 : none;
+  color                      : var(--vp-c-text-2);
+  cursor                     : pointer;
+  transform                  : translateY(-50%);
+  transition-duration        : var(--tm-time-hover);
+  transition-property        : background-color, color;
+  transition-timing-function : var(--tm-glide);
+  animation                  : tm-ring-pop var(--tm-time-enter) var(--tm-glide) both;
+
+  &:hover {
+    background : color-mix(in srgb, var(--tm-stand) 20%, var(--tm-raised));
+    color      : var(--vp-c-text-1);
+  }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-link);
+    outline-offset : 1px;
+  }
+
+  svg {
+    width          : 10px;
+    height         : 10px;
+    fill           : none;
+    stroke         : currentColor;
+    stroke-width   : 1.5;
+    stroke-linecap : round;
+  }
+}
+
+.tm-ring-side > :not(.tm-ring-chip) { animation: tm-ring-slide var(--tm-time-enter) var(--tm-glide) var(--tm-time-lag) both; }
 
 .tm-ring-list,
 .tm-ring-set {
@@ -143,6 +206,7 @@
 }
 
 .tm-ring-map {
+  position      : relative;
   overflow      : hidden;
   border-left   : var(--tm-hairline);
   border-radius : 0 8px 8px 0;
@@ -163,8 +227,154 @@
   width   : 100%;
   height  : auto;
 
-  &:has(.tm-ring-near) { cursor: pointer; }
+  &:has(.tm-ring-near, .tm-ring-hover) { cursor: pointer; }
 }
+
+/* The whole network takes the hue every pass mark takes, on its chip and its row in the menu. */
+.tm-ring-whole {
+  --tm-stand      : var(--tm-apricot-shown);
+  --tm-stand-text : var(--tm-apricot-text);
+}
+
+/* The network view's key, in the map's lower right corner over open water, set aside while a
+   place is picked. */
+.tm-ring .tm-ring-key {
+  right                      : 0.8rem;
+  bottom                     : 0.8rem;
+  transition-duration        : var(--tm-time-fade), var(--tm-time-settle);
+  transition-property        : opacity, transform;
+  transition-timing-function : var(--tm-glide);
+}
+
+.tm-ring:not(.tm-ring-whole) .tm-ring-key {
+  opacity   : 0;
+  transform : translateX(26px);
+}
+
+/* The half swath's glyph on the chip and in the key, two diamonds of the lattice with the overlap
+   washed. */
+.tm-pair-cell {
+  fill         : var(--tr-accent);
+  fill-opacity : 0.62;
+}
+
+.tm-pair-edge {
+  fill            : none;
+  stroke          : var(--tr-accent);
+  stroke-width    : 1;
+  stroke-linejoin : round;
+}
+
+.tm-menu-mark .tm-pair-mark {
+  width  : 14px;
+  height : 22px;
+}
+
+.tm-mark-key-mark .tm-pair-mark {
+  width  : 13px;
+  height : 20px;
+}
+
+/* The bar the half swath's key entry shows in place of its name, the four steps the map gives the
+   water under one to four half swaths, on one line like every other name. */
+.tm-ring-steps {
+  display        : inline-flex;
+  align-items    : center;
+  gap            : 6px;
+  height         : 1lh;
+  vertical-align : top;
+
+  b {
+    color       : var(--vp-c-text-1);
+    font-weight : 500;
+  }
+
+  svg {
+    display        : block;
+    width          : 68px;
+    height         : 12px;
+    border-radius  : 3px;
+    outline        : 1px solid color-mix(in srgb, var(--tr-accent) 55%, transparent);
+    outline-offset : -1px;
+  }
+}
+
+.tm-steps-seam {
+  stroke         : var(--tr-accent);
+  stroke-opacity : 0.3;
+  stroke-width   : 1;
+}
+
+/* Every place beside the whole network, a dot in the hue of its kind under the count of pass
+   numbers over it, grown while the map names the place. */
+.tm-ring-gathered {
+  display : grid;
+  gap     : 7px;
+  width   : 100%;
+}
+
+.tm-ring-gathering {
+  display               : grid;
+  grid-template-columns : 1.1rem minmax(0, 1fr);
+  align-items           : center;
+  gap                   : 8px;
+}
+
+.tm-ring-count {
+  color                : var(--tm-apricot-text);
+  font                 : 500 0.78rem var(--vp-font-family-mono);
+  text-align           : right;
+  font-variant-numeric : tabular-nums;
+
+  .tm-ring-none & { color: var(--vp-c-text-2); }
+}
+
+.tm-ring-gauges {
+  display   : flex;
+  flex-wrap : wrap;
+  gap       : 4px;
+}
+
+.tm-ring-gauge {
+  width                      : 14px;
+  height                     : 14px;
+  border                     : 0;
+  border-radius              : 50%;
+  padding                    : 0;
+  background                 : color-mix(in srgb, var(--tm-stand) 22%, var(--tm-raised));
+  box-shadow                 : inset 0 0 0 1.25px color-mix(in srgb, var(--tm-stand) 70%, transparent);
+  cursor                     : pointer;
+  transition-duration        : var(--tm-time-move), var(--tm-time-hover);
+  transition-property        : transform, background-color;
+  transition-timing-function : var(--tm-glide);
+
+  .tm-ring-none & { background: var(--tm-raised); }
+
+  &.tm-ring-retired {
+    background: repeating-linear-gradient(
+      45deg, color-mix(in srgb, var(--tm-stand) 30%, var(--tm-raised)) 0 2px, var(--tm-raised) 2px 4px
+    );
+  }
+
+  &:is(:hover, .tm-ring-near) {
+    background : color-mix(in srgb, var(--tm-stand) 55%, var(--tm-raised));
+    transform  : scale(1.3);
+  }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-link);
+    outline-offset : 2px;
+  }
+}
+
+/* The half swaths and pins fade out as the map zooms in on a place, and every pass's track fades
+   in. Strokes inside the zoom keep their width. */
+:is(.tm-ring-halves, .tm-ring-pins, .tm-ring-faint) { transition: opacity var(--tm-time-fade) var(--tm-glide); }
+
+.tm-ring:not(.tm-ring-whole) :is(.tm-ring-halves, .tm-ring-pins),
+.tm-ring-whole .tm-ring-faint { opacity: 0; }
+
+:is(.tm-ring-faint, .tm-ring-edge, .tm-ring-hole, .tm-ring-lit path) { vector-effect: non-scaling-stroke; }
 
 .tm-ring-faint {
   fill           : none;
@@ -173,9 +383,25 @@
   stroke-width   : 0.75;
 }
 
-/* The ring and the picked gauge's pin glide together from one gauge to the next. */
-.tm-ring-ring,
-.tm-ring-pin { transition: transform var(--tm-time-settle) var(--tm-glide); }
+/* The ring and the picked place's pin grow from the place when it is picked and shrink before it
+   closes, while the dots and the span fade in and out. */
+.tm-ring-grow {
+  transform-box    : fill-box;
+  transform-origin : center;
+  animation        : tm-ring-grow var(--tm-time-settle) var(--tm-glide) both;
+}
+
+.tm-ring-dots,
+.tm-ring-span { animation: tm-ring-rise var(--tm-time-enter) var(--tm-glide) both; }
+
+.tm-ring-leaving {
+  .tm-ring-grow { animation: tm-ring-fold var(--tm-time-fade) ease-in both; }
+
+  :is(.tm-ring-lit, .tm-ring-foot, .tm-ring-dots, .tm-ring-span, .tm-ring-reach) {
+    opacity    : 0;
+    transition : opacity var(--tm-time-fade) ease-in;
+  }
+}
 
 .tm-ring-band { fill: color-mix(in srgb, var(--tm-apricot-shown) 9%, transparent); }
 
@@ -261,6 +487,8 @@
 }
 
 .tm-ring-reach {
+  pointer-events: none;
+
   path {
     fill             : none;
     stroke           : var(--vp-c-text-1);
@@ -277,20 +505,6 @@
   &.tm-ring-gap circle { fill: var(--tm-muted-shown); }
 }
 
-.tm-ring-reach,
-.tm-ring-ghost,
-.tm-ring-hover {
-  pointer-events: none;
-
-  text {
-    fill            : var(--vp-c-text-1);
-    font            : italic 13px var(--vp-font-family-base);
-    paint-order     : stroke;
-    stroke          : var(--tm-coast-water);
-    stroke-width    : 3.5px;
-    stroke-linejoin : round;
-  }
-}
 
 .tm-ring-dots circle {
   fill                       : var(--vp-c-text-1);
@@ -309,14 +523,73 @@
   &.tm-ring-picked { opacity: 0; }
 }
 
-.tm-ring-ghost circle {
-  fill             : none;
-  stroke           : var(--vp-c-text-1);
-  stroke-dasharray : 2 2.5;
-  stroke-width     : 1.25;
+/* A previewed place is ringed in dashes, and a hovered place is ringed on the network view alone,
+   where no dot grows under the pointer. */
+.tm-ring-halo {
+  fill           : none;
+  stroke         : var(--vp-c-text-1);
+  stroke-width   : 1.25;
+  pointer-events : none;
+  animation      : tm-ring-rise var(--tm-time-hover) var(--tm-glide) both;
+
+  &.tm-ring-ghost { stroke-dasharray: 2 2.5; }
+
+  .tm-ring:not(.tm-ring-whole) &.tm-ring-hover { display: none; }
 }
 
-.tm-ring-hover circle { display: none; }
+/* The card naming a hovered or previewed place, its title in the display face over its passes per
+   cycle, on an opaque ground so the words show against the half swaths. Its width is capped to the
+   room on its side of the dot, so a long title wraps. */
+.tm-ring-tag {
+  position       : absolute;
+  top            : var(--tm-ring-y);
+  z-index        : 1;
+  display        : grid;
+  gap            : 2px;
+  box-sizing     : border-box;
+  border         : var(--tm-hairline);
+  border-radius  : 6px;
+  padding        : 5px 9px 6px;
+  background     : var(--vp-c-bg);
+  box-shadow     : 0 10px 22px -16px rgb(0 0 0 / 0.55);
+  transform      : translateY(-50%);
+  pointer-events : none;
+  animation      : tm-ring-rise var(--tm-time-hover) var(--tm-glide) both;
+
+  &.tm-ring-ghost { border-style: dashed; }
+
+  &.tm-ring-tag-right {
+    left      : calc(var(--tm-ring-x) + 14px);
+    max-width : calc(100% - var(--tm-ring-x) - 22px);
+  }
+
+  &.tm-ring-tag-left {
+    right     : calc(100% - var(--tm-ring-x) + 14px);
+    max-width : calc(var(--tm-ring-x) - 22px);
+  }
+
+  &.tm-ring-tag-low { transform: translateY(-10px); }
+
+  &.tm-ring-tag-high { transform: translateY(calc(10px - 100%)); }
+
+  .tm-ring-under { color: var(--tm-apricot-text); }
+}
+
+/* The card naming how far a pass pointed at runs from the place, beside the track's nearest point
+   on the side away from the place, in the hue of a covering pass or the gray of one in the gap. */
+.tm-ring-distance {
+  padding : 3px 7px 4px;
+
+  .tm-caps { color: var(--tm-apricot-text); }
+
+  &.tm-ring-gap .tm-caps { color: var(--vp-c-text-2); }
+}
+
+.tm-ring-tag-title {
+  color     : var(--vp-c-text-1);
+  font      : 0.92rem/1.2 var(--tm-font-display);
+  text-wrap : balance;
+}
 
 @keyframes tm-ring-draw {
   from { stroke-dashoffset: 1; }
@@ -324,4 +597,39 @@
 
 @keyframes tm-ring-rise {
   from { opacity: 0; }
+}
+
+@keyframes tm-ring-grow {
+  from {
+    opacity   : 0;
+    transform : scale(0.15);
+  }
+}
+
+@keyframes tm-ring-fold {
+  to {
+    opacity   : 0;
+    transform : scale(0.15);
+  }
+}
+
+@keyframes tm-ring-lift {
+  from {
+    opacity   : 0;
+    transform : translateY(4px);
+  }
+}
+
+@keyframes tm-ring-slide {
+  from {
+    opacity   : 0;
+    transform : translateX(-10px);
+  }
+}
+
+@keyframes tm-ring-pop {
+  from {
+    opacity   : 0;
+    transform : translateY(-50%) scale(0.4);
+  }
 }

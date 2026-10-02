@@ -8,6 +8,7 @@ a gauge.
 from common.granules import STARTED, whole
 from datetime        import timedelta
 from math            import pi, radians
+from numpy           import array
 from pathlib         import Path
 from polars          import col, concat
 from pydantic        import ValidationError
@@ -284,6 +285,22 @@ def test_the_document_gives_a_gauge_no_pass_is_near_empty_lists():
         (len(gauge["distances"]), len(gauge["looks"]))
         for gauge in distant.document["gauges"]
     } == {(0, 0)}
+
+
+def test_the_document_outlines_each_half_swath_to_a_millionth_of_a_degree():
+    """
+    Asserts that the site's schedule carries the outline of each half swath
+    the schedule outlines, point for point, each coordinate within half a
+    millionth of a degree of the outline and written to no finer step.
+    """
+    shipped = Schedule.shipped()
+    written = shipped.document["swaths"]
+
+    assert all(
+        array(one) == approx(outline, abs=5e-7)
+        for one, outline in zip(written, shipped.swaths, strict=True)
+    )
+    assert all((array(one).round(6) == array(one)).all() for one in written)
 
 
 def test_the_shipped_schedule_counts_every_gauge_the_catalog_ships():

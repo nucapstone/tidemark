@@ -85,7 +85,7 @@ describe('the classes the two keys carry', () => {
   test('keeps the chart’s key off every class the strip’s key already owns', () => {
     const strip = keyClasses(rack())
     const chart = keyClasses(mount(CoastMap))
-    expect([strip.has('tm-key-name'), chart.has('tm-chart-key-name')]).toStrictEqual([true, true])
+    expect([strip.has('tm-key-name'), chart.has('tm-mark-key-name')]).toStrictEqual([true, true])
     expect([...chart].filter(one => strip.has(one))).toStrictEqual([])
   })
 })

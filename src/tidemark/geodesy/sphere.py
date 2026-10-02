@@ -1,14 +1,11 @@
 """
 Declares `Position`, a latitude and a longitude on the sphere a SWOT fetch
-measures its reach on, which measures the angle to another position, the
+measures its reach on. It measures the angle to another position, the
 direction toward it, and how far along and across a heading it lies, and
-reaches the position a given angle away along or across a heading. Beside
-it, `to_mercator` and `from_mercator` stretch a latitude as the Mercator
-projection of that sphere spaces the parallels, and undo the stretch.
+reaches the position a given angle away along or across a heading.
 """
 
-from numpy  import arcsin, arctan2, arctanh, column_stack, concatenate, cos, degrees, ndarray, pi, radians, sin, sqrt
-from numpy  import tanh
+from numpy  import arcsin, arctan2, column_stack, concatenate, cos, degrees, ndarray, pi, radians, sin, sqrt
 from polars import Expr
 from typing import NamedTuple, Self
 
@@ -123,22 +120,3 @@ class Position(NamedTuple):
             arcsin(sin(apart) * sin(turn))
         )
 
-
-def from_mercator(ordinate: ndarray) -> ndarray:
-    """
-    Recovers the latitude in degrees that `to_mercator` stretched to each
-    `ordinate`.
-    """
-    return degrees(arcsin(tanh(radians(ordinate))))
-
-
-def to_mercator(latitude: ndarray) -> ndarray:
-    """
-    Stretches each latitude in degrees as the Mercator projection spaces
-    the parallels, through equation (7-2) of Snyder's `Map Projections: A
-    Working Manual`, USGS Professional Paper 1395, written as the arctanh
-    of the latitude's sine, one of the forms the manual gives beside it. The
-    stretch is in degrees, so a degree of it spans as much of the map as a
-    degree of longitude.
-    """
-    return degrees(arctanh(sin(radians(latitude))))

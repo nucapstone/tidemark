@@ -26,7 +26,7 @@ A figure carrying a measured result and a schematic explaining an idea sit on th
 | Categorical order | `Palette.series`, taken in turn through `Palette.series_hexes` | *A cool hue beside a warm or a violet one, so adjacent series stay distinct* |
 | State colors | Eureka for a warning, Apricot for a failure or a rejected reading | *Kept out of the series so a series is never colored like an alarm* |
 | Size | 960 by 540 points, `Theme.plate`, one drawing plate wide, with tick values at 16 points, axis labels a step larger, and the title a step larger again | *A point on a chart draws as one unit does on a drawing, and the text stays legible at the width of the site's text column* |
-| Chrome | The rails, the ladder of ticks, the trace, the open ring, and the leader a label draws back to its point, at the widths the `Chrome` record declares under the names `paint.ts` gives the same marks, which `repo:audit` holds together | *The drawings' own marks, per Sharing the Drawings' Voice* |
+| Chrome | The rails, the ladder of ticks, the trace, and the open ring, at the widths the `Chrome` record declares under the names `paint.ts` gives the same marks, which `repo:audit` holds together | *The drawings' own marks, per Sharing the Drawings' Voice* |
 | Layout | Constrained layout, through `figure.constrained_layout.use` | *Keeps titles, labels, and grid rows apart without a call in each builder* |
 
 ```python
@@ -86,7 +86,7 @@ Pick the chart type that answers the question being asked rather than the one th
 | How do residuals vary by station or by tidal range? | Boxplot, violin, or stripplot by category |
 | How does the elevation estimate settle with more passes? | Lineplot of the running estimate against pass count |
 | How do several quantities relate pairwise? | Pairplot or correlation heatmap |
-| Where do the gauges and the swath sit on the coast? | The network map in `tidemark.figures.network`, set on the coast the site draws in the Mercator projection through matplotlib's function scale |
+| Where do the gauges and the swath sit on the coast? | No chart, since the ring map on **[The Pass Schedule](https://tidemark.fyi/methods/schedule#where-a-gauge-sits)** opens on every gauge beneath the half swaths |
 
 A residual histogram per station and a running-estimate line answer the project's own question most often, so reach for those first.
 
@@ -131,7 +131,7 @@ Every heatmap calls `ax.grid(False)` after `Chart.label`, since the theme's `axe
 | A reference line where it anchors the eye on a meaningful threshold | *`ax.axhline(0, color=palette.colors["muted"], linestyle="--", linewidth=1)` on a residual plot, `ax.axvline(pass_instant, color=palette.colors["cashmere"], linewidth=1)` on a water level series, with `palette` as `Palette.shipped()`* |
 | An annotation on a point that is the substance of the chart | *The surveyed elevation on a running-estimate plot, the pass a quality flag rejected, the estuary gauge whose residual runs largest* |
 
-Never annotate every point, because an annotation on every point leaves no point standing out, unless the label is the value the chart exists to show, as each gauge's passes per cycle is on the network map. `Placement` in `tidemark.figures.placement` sets such labels, keeping each one clear of the key, the marks, and the labels before it, and nearer its own point than any other or else tied back to it by `Theme.leader`.
+Never annotate every point, because an annotation on every point leaves no point standing out.
 
 ## Embedding on the Site
 

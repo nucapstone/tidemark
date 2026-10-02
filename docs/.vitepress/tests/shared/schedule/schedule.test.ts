@@ -6,6 +6,11 @@ import * as schedule  from '../../../lib/shared/schedule/schedule.ts'
 const MACHIAS = 'Hohonu_tide_Machias_radar'
 
 /**
+ * Every outline point's longitude, or its latitude, across the half swaths.
+ */
+const along = (axis: 0 | 1): number[] => schedule.SWATHS.flat().map(point => point[axis])
+
+/**
  * A place with the sides given, standing in for one the schedule carries, so a
  * sentence can be read off each mix of passes.
  */
@@ -13,6 +18,26 @@ const posed = (...halves: (string | null)[]): schedule.Place => ({
   ...schedule.placeOf(MACHIAS),
   name  : 'Posed',
   sides : halves.map((half, at) => ({ cross_track_distance: 20_000, half_swath: half, pass_number: at + 1 }))
+})
+
+describe('the half swaths the schedule outlines', () => {
+  it('outlines both half swaths of each pass that covers a place', () => {
+    const covering = new Set(schedule.PLACES.flatMap(place => place.numbers))
+    expect(schedule.SWATHS).toHaveLength(2 * covering.size)
+  })
+
+  it('runs each outline as longitude and latitude pairs over the Gulf of Maine', () => {
+    expect(Math.min(...along(0))).toBeGreaterThan(-73)
+    expect(Math.max(...along(0))).toBeLessThan(-64)
+    expect(Math.min(...along(1))).toBeGreaterThan(41)
+    expect(Math.max(...along(1))).toBeLessThan(47)
+  })
+})
+
+describe('how often a place is covered', () => {
+  it('gives the passes a cycle to the hundredth', () => {
+    expect(schedule.passesPerCycle(schedule.placeOf(MACHIAS))).toMatch(/^\d\.\d{2} passes a cycle$/u)
+  })
 })
 
 describe('the places the schedule draws', () => {

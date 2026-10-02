@@ -4,12 +4,12 @@ between the two whether they hold arrays or polars columns, and how that
 angle splits along and across a heading.
 """
 
-from math   import degrees, log, pi, radians, tan
+from math   import pi
 from numpy  import array
 from polars import lit, select
 from pytest import approx, mark
 
-from tidemark.geodesy.sphere import Position, from_mercator, to_mercator
+from tidemark.geodesy.sphere import Position
 
 
 @mark.parametrize(
@@ -96,19 +96,6 @@ def test_toward_reaches_the_position_at_that_angle_and_azimuth(azimuth: float):
     assert select(
         Position(lit(44.0), lit(-68.0)).toward(0.01, lit(azimuth)).latitude
     ).item() == approx(reached.latitude.item())
-
-
-@mark.parametrize("latitude", [0.0, 43.5, 45.0])
-def test_to_mercator_stretches_a_latitude_as_snyder_gives_it(latitude: float):
-    """
-    Asserts that the stretch equals Snyder's equation (7-2), the logarithm
-    of the tangent of 45 degrees plus half the latitude, in degrees, and
-    that `from_mercator` recovers the latitude it stretched.
-    """
-    stretched = to_mercator(array([latitude]))
-
-    assert stretched.tolist() == approx([degrees(log(tan(radians(45 + latitude / 2))))])
-    assert from_mercator(stretched).tolist() == approx([latitude])
 
 
 @mark.parametrize(("angle", "side"), [(0.01, 1), (-0.01, -1)])

@@ -10,9 +10,26 @@ from matplotlib        import rcParams
 from matplotlib.axes   import Axes
 from matplotlib.pyplot import fignum_exists, figure, switch_backend
 from pathlib           import Path
-from pytest            import mark, param, raises
+from pytest            import fixture, mark, param, raises
 
 from tidemark.figures.charts import Chart
+from tidemark.storage.store  import Store
+
+
+@fixture
+def figures(data: Store) -> Path:
+    """
+    Makes the figures directory inside `tmp_path`, which the `data` fixture
+    makes the repository, so a test saves a chart without touching the
+    committed drawings.
+
+    Returns:
+        That directory.
+    """
+    directory = Chart.directory()
+    directory.mkdir(parents=True)
+
+    return directory
 
 
 def test_drawn_draws_under_the_theme_and_saves_once_the_block_ends(figures: Path):

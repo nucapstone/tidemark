@@ -4,9 +4,9 @@ This is our first look at the data behind the goal in [`proposal.md`](proposal.m
 
 ## Coverage
 
-![Every catalog gauge on the Maine coast beneath the half swaths of the SWOT passes that cover a gauge, each beside its passes per cycle](../pages/figures/network_map.png)
+![Every gauge the catalog carries on the Maine coast, beneath the half swaths of each pass that covers one](../pages/figures/network_map.svg)
 
-The map shows every gauge in the station catalog under the strips of water that each SWOT pass measures, the two halves of its swath, with the gauge's passes per cycle beside it. SWOT's 21-day orbit repeats the same tracks every cycle, so the pass numbers that cover a gauge set how often we can compare at it. We found every gauge outside the Kennebec covered 0.9 to 3.8 times per cycle. The passes fetched so far already cross each covered gauge 51 to 213 times, before quality flags and gaps in a gauge's own record thin them out.
+The map shows every gauge in the station catalog under the strips of water that each SWOT pass measures, the two halves of its swath. It is the view the ring map under **[Where a Gauge Sits](https://tidemark.fyi/methods/schedule#where-a-gauge-sits)** opens on, where pointing at a gauge gives its passes per cycle. SWOT's 21-day orbit repeats the same tracks every cycle, so the pass numbers that cover a gauge set how often we can compare at it. We found every gauge outside the Kennebec covered 0.9 to 3.8 times per cycle. The passes fetched so far already cross each covered gauge 51 to 213 times, before quality flags and gaps in a gauge's own record thin them out.
 
 | **Pass Numbers** | **Passes per Cycle** | **Passes So Far** | **Gauges** |
 |---|---|---|---|
@@ -53,19 +53,20 @@ That leaves Eastport, Cutler, Portland, Seavey Island, and Camp Ellis to set the
 - **Gauges**: The station catalog, `src/tidemark/gauges/stations.parquet`, comes from the [NERACOOS ERDDAP](https://data.neracoos.org/erddap/), the [NOAA CO-OPS metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), and the [Hohonu dashboard](https://dashboard.hohonu.io/), as **[Inside the Station Catalog](https://tidemark.fyi/sources/stations)** explains.
 - **Passes**: The passes come from the [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://podaac.jpl.nasa.gov/dataset/SWOT_L2_LR_SSH_D) collection at [PO.DAAC](https://podaac.jpl.nasa.gov/), fetched into `data/swot/`, which git ignores, so nothing fetched enters the repository.
 - **Schedule**: The pass schedule the package ships under `src/tidemark/swot/` holds each gauge's distance from every pass, and which passes we have and which are missing, as **[The Pass Schedule](https://tidemark.fyi/methods/schedule)** explains.
-- **Figure**: `src/tidemark/figures/network.py` draws the map from the catalog and the schedule.
+- **Figure**: `docs/.vitepress/lib/shared/schedule/network.ts` draws the map from the catalog and the schedule.
 
 ## Recreating the Figure
 
-Starting from a clone set up with the [README](../../.github/README.md)'s Quickstart, with every check in **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** passing, redraw the map from the tables the package ships:
+Starting from a clone set up with the [README](../../.github/README.md)'s Quickstart, with every check in **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** passing, redraw the map from the tables the package ships, which `mise render` writes out for the site:
 
 ```bash
-mise run docs:draw
+mise render
+mise draw
 ```
 
-That writes `docs/pages/figures/network_map.png` and needs no login. To rebuild those tables from their sources first:
+That writes `docs/pages/figures/network_map.svg` beside the site's other drawings and needs no login. To rebuild those tables from their sources first:
 
 1. Rebuild the station catalog with `mise run data:catalog`.
 2. Save a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login with `mise run data:login`.
 3. Fetch the passes near each gauge with `mise run data:fetch:swot`.
-4. Rebuild the schedule with `mise run data:schedule`, then run `mise run docs:draw` again.
+4. Rebuild the schedule with `mise run data:schedule`, then run `mise render` and `mise draw` again.

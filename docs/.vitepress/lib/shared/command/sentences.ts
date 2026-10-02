@@ -76,7 +76,6 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'Rebuild the catalog', subcommand: 'tidemark catalog' },
   { name: 'Empty the data', subcommand: 'tidemark clean' },
   { name: 'Cite a study', subcommand: 'tidemark cite' },
-  { name: 'Draw the network map', subcommand: 'tidemark draw' },
   { name: 'Rebuild the schedule', subcommand: 'tidemark schedule' }
 ]
 export const ANYTIME_HUE: PaletteName = 'cashmere'
@@ -135,10 +134,6 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   ],
   'tidemark clean': [
     { lead: 'Empty `data/`' }, ' of everything but the stakeholder’s files and the record of each run.'
-  ],
-  'tidemark draw': [
-    { lead: 'Draw the network map' }, ' of every gauge beneath the passes that cover one,',
-    ' from the tables the package ships.'
   ],
   'tidemark fetch gauges': [
     { lead: 'Fetch' }, { flag: '--refresh', off: ' the newest water levels', on: ' the whole series', turns: true },

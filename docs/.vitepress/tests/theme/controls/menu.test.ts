@@ -3,8 +3,8 @@ import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 import { h, nextTick, ref } from 'vue'
 
-import { Menu, type Offering } from '../../../theme/controls/menu.ts'
-import { after, test }         from '../../common/mounting.ts'
+import { Menu, type Offered, type Offering } from '../../../theme/controls/menu.ts'
+import { after, test }                       from '../../common/mounting.ts'
 
 const GROUPS: readonly Offering[] = [
   {
@@ -27,6 +27,14 @@ const GROUPS: readonly Offering[] = [
   }
 ]
 
+const UNPICKED: Offered = {
+  key    : 'none',
+  label  : 'Every gauge',
+  mark   : '<svg></svg>',
+  prompt : 'Pick a gauge',
+  tone   : 'tm-ring-whole'
+}
+
 /**
  * Lays out every option `rows` apart in a panel `height` tall, beneath a
  * heading `head` tall, since happy-dom lays out nothing.
@@ -44,7 +52,7 @@ function laid(panel: HTMLElement, height: number, head = 20, rows = 30): void {
  * A menu on the page with `from` picked, beside what it has written back as
  * previews and picks.
  */
-function menu(from = 'portland') {
+function menu(from = 'portland', unpicked?: Offered) {
   const picked   = ref(from)
   const previews = [] as (string | undefined)[]
   const shown    = mount({
@@ -54,7 +62,8 @@ function menu(from = 'portland') {
         'label'           : 'pick another gauge',
         'onPreview'       : (key?: string) => { previews.push(key) },
         'onUpdate:picked' : (key: string) => { picked.value = key },
-        'picked'          : picked.value
+        'picked'          : picked.value,
+        'unpicked'        : unpicked
       }),
       h('button', { class: 'elsewhere' }, 'Elsewhere')
     ])
@@ -67,7 +76,7 @@ function menu(from = 'portland') {
     picked,
     press  : (key: string) => panel.trigger('keydown', { key }),
     previews,
-    reached: () => shown.find('.tm-menu-active').text(),
+    reached: () => shown.get('.tm-menu-active').attributes('aria-label'),
     shown
   }
 }
@@ -85,6 +94,19 @@ describe('the chip a menu shows', () => {
     expect(menu().chip.find('.tm-menu-title').text()).toBe('Portland')
     expect(menu().chip.find('.tm-menu-detail').exists()).toBe(false)
     expect(menu('gone').chip.find('.tm-menu-title').text()).toBe('Port Clyde')
+  })
+
+  test('shows what it is given while nothing it lists is picked, its prompt in place of a title', () => {
+    const { chip } = menu('none', UNPICKED)
+    expect([chip.get('.tm-menu-title.tm-menu-prompt').text(), chip.find('.tm-menu-detail').exists()])
+      .toStrictEqual(['Pick a gauge', false])
+    expect(chip.classes()).toContain('tm-ring-whole')
+  })
+
+  test('opens on its first option while nothing it lists is picked', async () => {
+    const { chip, reached } = menu('none', UNPICKED)
+    await chip.trigger('click')
+    expect(reached()).toBe('Port Clyde, St. George')
   })
 })
 
@@ -149,6 +171,17 @@ describe('moving through the list', () => {
     expect(open()).toBe(true)
     await chip.trigger('click')
     expect(open()).toBe(false)
+  })
+})
+
+describe('the rows a menu lists', () => {
+  test('splits a row’s words as the chip does, while a reader hears them whole', async () => {
+    const { chip, shown } = menu()
+    await chip.trigger('click')
+    const rows = shown.findAll('.tm-menu-option')
+    expect(rows.map(row => row.attributes('aria-label'))).toStrictEqual(['Port Clyde, St. George', 'Portland', 'Bath'])
+    expect(rows.map(row => row.findAll('span:not(.tm-menu-mark)').map(one => one.text())))
+      .toStrictEqual([['Port Clyde', 'St. George'], ['Portland'], ['Bath']])
   })
 })
 
