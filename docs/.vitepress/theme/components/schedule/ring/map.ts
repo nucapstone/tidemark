@@ -85,9 +85,9 @@ function sides(held: Held, focus: (pass?: number) => void): VNode {
 /**
  * Where a gauge sits across the swath of every pass that runs near it, opening
  * on the whole network beneath the half swaths of every pass that covers a
- * gauge, beside the key to its marks. Picking a place from the menu or on the
- * map draws the ring the two half swaths cover around it, beside a list of the
- * passes near it. The passes covering the place light up in the list and on
+ * gauge, with the key to its marks in the map's corner. Picking a place from
+ * the menu or on the map draws the ring the two half swaths cover around it,
+ * beside a list of the passes near it. The passes covering the place light up in the list and on
  * the map together, and pointing at a row picks out its track and the line
  * from the place to it, marked with the distance. The region's table stands
  * folded shut beneath the widget.
@@ -125,13 +125,11 @@ export const RingMap = defineComponent({
                 previewed.value = key === network.NETWORK ? undefined : key
               }
             }),
-            held ? sides(held, pass => { focused.value = pass }) : networkKey()
+            held ? sides(held, pass => { focused.value = pass }) : null
           ]),
-          h('div', { class: 'tm-ring-map' }, [
-            held
-              ? h(RingChart, { held, onHover, onPick: pick })
-              : h(NetworkChart, { ...shown, onHover, onPick: pick })
-          ])
+          h('div', { class: 'tm-ring-map' }, held
+            ? [h(RingChart, { held, onHover, onPick: pick })]
+            : [h(NetworkChart, { ...shown, onHover, onPick: pick }), networkKey()])
         ]),
         h('p', { 'aria-live': 'polite', 'class': 'visually-hidden' }, held
           ? schedule.sitting(held.picked)

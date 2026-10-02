@@ -56,12 +56,12 @@ describe('the network on the plate', () => {
   })
 })
 
-describe('the key beside the network', () => {
+describe('the key in the network’s corner', () => {
   test('names each mark as the gauge map does, then the half swath', () => {
     const key = mount({ render: networkKey })
-    expect(key.findAll('.tm-ring-key-row').map(row => row.text()))
+    expect(key.findAll('.tm-mark-key-row').map(row => row.text()))
       .toStrictEqual([...gauges.KEY.map(entry => entry.name), 'Half swath'])
-    expect(key.findAll('.tm-chart-key-mark').map(mark => mark.element.innerHTML))
+    expect(key.findAll('.tm-mark-key-mark').map(mark => mark.element.innerHTML))
       .toStrictEqual([...gauges.KEY.map(entry => coast.keyMark(entry.mark)), network.bandMark()].map(
         serialized
       ))

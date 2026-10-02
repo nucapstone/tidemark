@@ -1,24 +1,16 @@
 import { type VNode, defineComponent, h, ref } from 'vue'
 
-import * as coast             from '../../../../lib/shared/gauges/coast.ts'
-import * as gauges            from '../../../../lib/shared/gauges/stations.ts'
 import * as network           from '../../../../lib/shared/schedule/network.ts'
 import { PLATE }              from '../../../../lib/shared/schedule/ring.ts'
 import * as schedule          from '../../../../lib/shared/schedule/schedule.ts'
+import { drawn, markKey }     from '../../../controls/key.ts'
+import { gaugeMarks }         from '../../gauges/coast-map.ts'
 import { nameTag, pointedAt } from './pointing.ts'
 
 /**
  * The whole network at rest, on the water and the land the ring map draws.
  */
 const DRAWN = network.networkAtRest({ land: 'tm-coast-land', sea: 'tm-coast-sea' }).marks.join('')
-
-/**
- * One row of the network view's key, a mark beside the name the site gives it.
- */
-const keyRow = (mark: string, name: string): VNode => h('div', { class: 'tm-ring-key-row' }, [
-  h('span', { 'aria-hidden': 'true', 'class': 'tm-chart-key-mark', 'innerHTML': mark }),
-  h('span', { class: 'tm-caps' }, name)
-])
 
 /**
  * The title of a place the pointer or the menu reaches, over its passes per
@@ -28,12 +20,12 @@ const tagged = (mark: string, station?: string): VNode | null =>
   station === undefined ? null : nameTag(mark, station, schedule.passesPerCycle(schedule.placeOf(station)))
 
 /**
- * The key the network view sets beside the map, naming each mark a place takes
- * as the gauge map names it, and the band a half swath draws.
+ * The key the network view sets in the map's lower corner, naming each mark a
+ * place takes as the gauge map names it, and the band a half swath draws.
  */
-export const networkKey = (): VNode => h('div', { class: 'tm-ring-key' }, [
-  ...gauges.KEY.map(entry => keyRow(coast.keyMark(entry.mark), entry.name)),
-  keyRow(network.bandMark(), 'Half swath')
+export const networkKey = (): VNode => markKey('tm-ring-key', [
+  ...gaugeMarks(),
+  { hue: 'tm-ring-whole', mark: drawn(network.bandMark()), name: 'Half swath' }
 ])
 
 /**

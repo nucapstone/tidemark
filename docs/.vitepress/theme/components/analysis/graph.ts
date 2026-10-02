@@ -2,6 +2,7 @@ import { type VNode, defineComponent, h, ref } from 'vue'
 
 import * as plate    from '../../../lib/shared/analysis/plate.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
+import { markKey }   from '../../controls/key.ts'
 import { reaching }  from '../../reaching.ts'
 
 const SAID: Readonly<Record<analysis.Mark, string>> = {
@@ -22,19 +23,11 @@ const flag = (on: boolean): string => on ? '1' : '0'
  * Args:
  *   marks: The marks the graph actually uses, which the key names.
  */
-const key = (marks: readonly analysis.Mark[]): VNode => h('div', {
-  'aria-label' : 'What each mark stands for',
-  class        : 'tm-dag-key',
-  role         : 'list'
-}, marks.map(mark => h('div', {
-  class    : 'tm-dag-key-row',
-  role     : 'listitem',
-  style    : { '--tm-dag-ink': analysis.ink(mark) },
-  tabindex : 0
-}, [
-  h('span', { class: 'tm-caps tm-dag-key-name' }, SAID[mark]),
-  h('i', { class: ['tm-dag-key-dot', { 'tm-dag-key-ring': ringed(mark) }] })
-])))
+const key = (marks: readonly analysis.Mark[]): VNode => markKey('tm-dag-key', marks.map(mark => ({
+  ink  : analysis.ink(mark),
+  mark : h('i', { class: ['tm-dag-key-dot', { 'tm-dag-key-ring': ringed(mark) }] }),
+  name : SAID[mark]
+})))
 
 const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tide === mark)
 

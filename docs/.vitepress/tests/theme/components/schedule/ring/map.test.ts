@@ -53,11 +53,12 @@ async function ringed(station = START.station) {
 }
 
 describe('the whole network', () => {
-  test('opens the map, beside the key to the marks it draws', () => {
+  test('opens the map, with the key to the marks it draws in the map’s corner', () => {
     const map = mount(RingMap)
     expect(map.find('.tm-menu-title').text()).toBe('Every gauge')
-    expect(map.findAll('.tm-ring-key-row').map(row => row.text()))
+    expect(map.findAll('.tm-ring-map .tm-mark-key-row').map(row => row.text()))
       .toStrictEqual(['Anchor', 'Target', 'Retired', 'Half swath'])
+    expect(map.find('.tm-ring-side .tm-mark-key').exists()).toBe(false)
     expect(map.findAll('.tm-ring-plate .tm-pin')).toHaveLength(schedule.PLACES.length)
     expect(map.findAll('.tm-ring-row')).toHaveLength(0)
     expect(map.find('.visually-hidden').text()).toBe(NETWORK_SAID)
@@ -74,7 +75,7 @@ describe('the whole network', () => {
     const { map } = await ringed()
     await map.findComponent(Menu).vm.$emit('update:picked', NETWORK)
     expect(map.find('.tm-ring-ring').exists()).toBe(false)
-    expect(map.findAll('.tm-ring-key-row')).toHaveLength(4)
+    expect(map.findAll('.tm-mark-key-row')).toHaveLength(4)
   })
 })
 

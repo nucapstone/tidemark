@@ -143,6 +143,7 @@
 }
 
 .tm-ring-map {
+  position      : relative;
   overflow      : hidden;
   border-left   : var(--tm-hairline);
   border-radius : 0 8px 8px 0;
@@ -172,18 +173,10 @@
   --tm-stand-text : var(--tm-apricot-text);
 }
 
-/* The key the network view sets beside its map, a row for each mark it draws. */
+/* The key the network view sets in the map's lower right corner, over open water. */
 .tm-ring-key {
-  display : grid;
-  gap     : 6px;
-  width   : 100%;
-}
-
-.tm-ring-key-row {
-  display     : flex;
-  align-items : center;
-  gap         : 8px;
-  color       : var(--vp-c-text-2);
+  right  : 0.8rem;
+  bottom : 0.8rem;
 }
 
 .tm-ring-faint {
