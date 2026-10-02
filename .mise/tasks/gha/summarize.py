@@ -53,7 +53,8 @@ class Gate:
         Fills in the workflow's template from the `needs` context, so the
         template can name any output declared by a job the gate waited on.
         It also passes the template every output named for a coverage report
-        the workflow run attached, as `reports`, for the summary to link.
+        the workflow run attached or reused, as `reports`, for the summary
+        to link.
         """
         manifest  = from_toml(Path("pyproject.toml").read_text(encoding="utf-8"))
         precision = manifest["tool"]["coverage"]["report"]["precision"]

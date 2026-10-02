@@ -43,7 +43,7 @@ The `docs:` group rewrites every region a page takes from a declaration the repo
 
 ### GitHub Actions
 
-The `gha:` group holds the GitHub-side plumbing, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, and `gha:summarize` on the runner, whereas `gha:sync:labels` and `gha:sync:rulesets` apply a registry to the repository and run by hand once a maintainer has approved the change.
+The `gha:` group holds the GitHub-side plumbing, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, whereas `gha:sync:labels` and `gha:sync:rulesets` apply a registry to the repository and run by hand once a maintainer has approved the change.
 
 <!-- tidemark-tasks-gha -->
 
@@ -51,6 +51,7 @@ The `gha:` group holds the GitHub-side plumbing, which is why no task in it carr
 |---|---|---|
 | `mise run gha:cut` | `gha:cut` | *Create, refresh, or deny the draft for the manifest's version* |
 | `mise run gha:prune` | `gha:prune` | *Delete the Actions cache entries newer workflow runs replaced* |
+| `mise run gha:reuse` | `gha:reuse` | *Unpack each coverage report a run of the deployed tree attached* |
 | `mise run gha:summarize` | `gha:summarize` | *Write a workflow step summary and exit with its gate verdict* |
 | `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/labels.toml`* |
 | `mise run gha:sync:rulesets` | `gha:sync:rulesets` | *Apply the rulesets and the repository settings they leave out* |
