@@ -17,8 +17,9 @@ export const CURVE: [number, number, number, number] = [0.32, 0.72, 0, 1]
  * layer for another, the old one fades over `fade` while the new one fades in
  * over `enter`, starting `lag` later, so the old words clear before the new
  * ones settle. Water rises through a key panel over `fill`, uncovering the
- * words beneath it, and the dashes along a lit path of the analysis graph
- * travel the path once every `travel`, over and over.
+ * words beneath it, the dashes along a lit path of the analysis graph
+ * travel the path once every `travel`, over and over, and the ring map zooms
+ * in on a picked gauge and back out to the whole network over `zoom`.
  */
 export const DURATIONS = {
   enter  : 300,
@@ -30,7 +31,8 @@ export const DURATIONS = {
   move   : 180,
   pulse  : 1100,
   settle : 480,
-  travel : 900
+  travel : 900,
+  zoom   : 680
 } as const
 /**
  * How long the site waits before it acts on a pointer, in milliseconds, which

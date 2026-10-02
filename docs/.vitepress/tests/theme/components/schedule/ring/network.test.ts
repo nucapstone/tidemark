@@ -2,13 +2,14 @@
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
-import * as coast                   from '../../../../../lib/shared/gauges/coast.ts'
-import * as gauges                  from '../../../../../lib/shared/gauges/stations.ts'
-import * as network                 from '../../../../../lib/shared/schedule/network.ts'
-import * as schedule                from '../../../../../lib/shared/schedule/schedule.ts'
-import { NetworkChart, networkKey } from '../../../../../theme/components/schedule/ring/network.ts'
-import { test }                     from '../../../../common/mounting.ts'
-import { markdownOf }               from '../../../../common/pages.ts'
+import * as coast     from '../../../../../lib/shared/gauges/coast.ts'
+import * as gauges    from '../../../../../lib/shared/gauges/stations.ts'
+import * as network   from '../../../../../lib/shared/schedule/network.ts'
+import * as schedule  from '../../../../../lib/shared/schedule/schedule.ts'
+import { RingChart }  from '../../../../../theme/components/schedule/ring/chart.ts'
+import { networkKey } from '../../../../../theme/components/schedule/ring/network.ts'
+import { test }       from '../../../../common/mounting.ts'
+import { markdownOf } from '../../../../common/pages.ts'
 
 /**
  * Each covered gauge's passes per cycle as the schedule page's table gives
@@ -36,8 +37,8 @@ const serialized = (markup: string): string =>
 describe('the network on the plate', () => {
   test.for(LISTED.map(place => [place.title, place] as const))(
     'gives the passes per cycle of %s as the page’s table does', ([, place]) => {
-      const chart = mount(NetworkChart, { props: { previewed: place.station } })
-      expect(chart.findAll('.tm-ring-ghost text').at(1)!.text())
+      const chart = mount(RingChart, { props: { previewed: place.station } })
+      expect(chart.findAll('.tm-ring-tag.tm-ring-ghost span').at(1)!.text())
         .toBe(`${TABLED.get(place.name)} passes a cycle`)
     })
 
@@ -46,24 +47,37 @@ describe('the network on the plate', () => {
   })
 
   test('lays the coast on the water and the land the gauge map draws', () => {
-    const chart = mount(NetworkChart)
+    const chart = mount(RingChart)
     expect([chart.find('rect.tm-coast-sea').exists(), chart.find('path.tm-coast-land').exists()])
       .toStrictEqual([true, true])
   })
 
   test('names nothing while nothing is reached', () => {
-    expect(mount(NetworkChart).findAll('text')).toHaveLength(0)
+    expect(mount(RingChart).findAll('text')).toHaveLength(0)
+  })
+
+  test('draws the half swaths through the steps filter it defines', () => {
+    const chart = mount(RingChart)
+    expect([chart.find('filter#tr-steps').exists(), chart.get('.tm-ring-halves g').attributes('filter')])
+      .toStrictEqual([true, 'url(#tr-steps)'])
+    expect(chart.findAll('.tm-ring-halves .tr-half')).toHaveLength(schedule.SWATHS.length)
   })
 })
 
 describe('the key in the network’s corner', () => {
   test('names each mark as the gauge map does, then the half swath', () => {
     const key = mount({ render: networkKey })
-    expect(key.findAll('.tm-mark-key-row').map(row => row.text()))
+    expect(key.findAll('.tm-mark-key-name').map(name => name.element.firstChild!.textContent))
       .toStrictEqual([...gauges.KEY.map(entry => entry.name), 'Half swath'])
     expect(key.findAll('.tm-mark-key-mark').map(mark => mark.element.innerHTML))
-      .toStrictEqual([...gauges.KEY.map(entry => coast.keyMark(entry.mark)), network.bandMark()].map(
+      .toStrictEqual([...gauges.KEY.map(entry => coast.keyMark(entry.mark)), network.pairMark()].map(
         serialized
       ))
+  })
+
+  test('shows the half swath’s steps from one pass to four in place of its words', () => {
+    const steps = mount({ render: networkKey }).get('.tm-ring-steps')
+    expect([steps.findAll('b').map(count => count.text()), steps.text()]).toStrictEqual([['1', '4'], '14passes'])
+    expect(steps.get('svg').element.outerHTML).toBe(serialized(network.stepsMark()))
   })
 })

@@ -3,43 +3,56 @@ import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 import { defineComponent }  from 'vue'
 
-import { PLATE }     from '../../../../../lib/shared/schedule/ring.ts'
-import { SCHEDULE }  from '../../../../../lib/shared/schedule/schemas.ts'
-import * as schedule from '../../../../../lib/shared/schedule/schedule.ts'
-import { nameTag }   from '../../../../../theme/components/schedule/ring/pointing.ts'
-import { test }      from '../../../../common/mounting.ts'
+import { PLATE }                          from '../../../../../lib/shared/schedule/ring.ts'
+import { SCHEDULE }                       from '../../../../../lib/shared/schedule/schemas.ts'
+import * as schedule                      from '../../../../../lib/shared/schedule/schedule.ts'
+import * as svg                           from '../../../../../lib/shared/svg.ts'
+import { AT, halo, nameTag }              from '../../../../../theme/components/schedule/ring/pointing.ts'
+import { HOME, type View, mapped, viewOf } from '../../../../../theme/components/schedule/ring/view.ts'
+import { test }                           from '../../../../common/mounting.ts'
+
+const PORTLAND = schedule.placeOf('NWLON_8418150')
 
 /**
- * The tag for `station`, mounted on its own.
+ * The card for `station`, mounted on its own.
  */
-const tagged = (station: string, under?: string) =>
-  mount(defineComponent({ render: () => nameTag('tm-ring-hover', station, under) }))
+const tagged = (station: string, under?: string, view: View = HOME) =>
+  mount(defineComponent({ render: () => nameTag('tm-ring-hover', station, view, under) })).get<HTMLElement>('.tm-ring-tag')
 
 describe('naming a place on the plate', () => {
-  test.for(schedule.PLACES.map(place => [place.title, place] as const))(
-    'keeps the title of %s and its passes per cycle inside the plate', ([, place]) => {
-      const under  = schedule.passesPerCycle(place)
-      const text   = tagged(place.station, under).get('text')
-      const x      = Number(text.attributes('x'))
-      const across = Math.max(place.title.length, under.length) * SCHEDULE.ring.glyph
-      const anchor = text.attributes('text-anchor') as 'end' | 'start'
-      const runs   = { end: [x - across, x], start: [x, x + across] }[anchor]
-      expect([runs[0]! >= 0, runs[1]! <= PLATE.width]).toStrictEqual([true, true])
-    })
-
-  test('sets a short title on the right of a dot near the plate’s edge, where its letters fit', () => {
-    expect(tagged('Hohonu_tide_Machias_radar').get('text').attributes('text-anchor')).toBe('start')
+  test.for(schedule.PLACES.map(place => [
+    place.title, place.station, ['tm-ring-tag-left', 'tm-ring-tag-right'][Number(AT.get(place.station)![0] < PLATE.width / 2)]!
+  ] as const))('stands the card for %s on the side of its dot with more of the plate', ([, station, side]) => {
+    expect(tagged(station).classes()).toContain(side)
   })
 
-  test('stands the second line one line beneath the title', () => {
-    const [title, under] = tagged(schedule.PLACES[0]!.station, '3.80 passes a cycle').findAll('text')
-    expect(Number(under!.attributes('y')) - Number(title!.attributes('y'))).toBe(SCHEDULE.ring.line)
+  test('sets the card where a nearer view carries the place', () => {
+    const view   = viewOf(AT.get(PORTLAND.station)!)
+    const [x, y] = mapped(view, AT.get(PORTLAND.station)!)
+    const style  = tagged(PORTLAND.station, undefined, view).element.style
+    expect([style.getPropertyValue('--tm-ring-x'), style.getPropertyValue('--tm-ring-y')])
+      .toStrictEqual([`${svg.fixed(x / PLATE.width * 100, 2)}%`, `${svg.fixed(y / PLATE.height * 100, 2)}%`])
   })
 
   test('sets the line it is given beneath the title, and none where it is given none', () => {
-    const lines = (under?: string) =>
-      tagged(schedule.PLACES[0]!.station, under).findAll('text').map(one => one.text())
+    const lines = (under?: string) => tagged(PORTLAND.station, under).findAll('span').map(one => one.text())
     expect([lines('3.80 passes a cycle'), lines()])
-      .toStrictEqual([[schedule.PLACES[0]!.title, '3.80 passes a cycle'], [schedule.PLACES[0]!.title]])
+      .toStrictEqual([[PORTLAND.title, '3.80 passes a cycle'], [PORTLAND.title]])
+  })
+
+  test.each([
+    { across: 0.4, kind: 'tm-ring-tag-low' },
+    { across: -0.4, kind: 'tm-ring-tag-high' }
+  ])('shifts the card away from the plate’s edge where a view carries the dot near it ($kind)', ({ across, kind }) => {
+    const [x, y] = AT.get(PORTLAND.station)!
+    expect(tagged(PORTLAND.station, undefined, { cx: x, cy: y + across * PLATE.height, k: 1 }).classes()).toContain(kind)
+  })
+
+  test('rings the place where the view carries it', () => {
+    const view   = viewOf(AT.get(PORTLAND.station)!)
+    const [x, y] = mapped(view, AT.get(PORTLAND.station)!)
+    const ring   = mount(defineComponent({ render: () => halo('tm-ring-ghost', PORTLAND.station, view) })).get('circle')
+    expect([ring.attributes('cx'), ring.attributes('cy'), Number(ring.attributes('r'))])
+      .toStrictEqual([x.toFixed(1), y.toFixed(1), SCHEDULE.ring.halo])
   })
 })

@@ -3,29 +3,27 @@
  * `margin` left clear on each side, which takes in `frame` meters around every
  * place. A place stands as a dot of radius `dot`, and a pointer within `reach`
  * of one names it and picks it, or within `touch` of one where a finger
- * points. A place the pointer or the menu reaches is ringed at `halo` and
- * named by its title `named` off its dot, each letter running about `glyph`
- * across the plate, over a second line `line` beneath the title where a view
- * sets one. The ring's span is named `span` below its edge, held to the
+ * points. A place the pointer or the menu reaches is ringed at `halo` beside
+ * a card naming it. The ring's span is named `span` below its edge, held to the
  * plate's margin within half of `room` of a side, a track's nearest point to
  * the place is a dot of radius `foot`, and the distance to it is written
- * `leader` off the middle of the line that reaches it.
+ * `leader` off the middle of the line that reaches it. A picked place is seen
+ * `zoom` times nearer than the whole network, set in the middle of the plate
+ * as far as the plate still fills it.
  */
 export interface Ring {
   dot    : number
   foot   : number
   frame  : number
-  glyph  : number
   halo   : number
   leader : number
-  line   : number
   margin : number
-  named  : number
   reach  : number
   room   : number
   span   : number
   touch  : number
   width  : number
+  zoom   : number
 }
 
 /**
@@ -55,16 +53,14 @@ export const SCHEDULE: { calendar: Calendar, ring: Ring } = {
     dot    : 3.4,
     foot   : 3,
     frame  : 10_000,
-    glyph  : 6.8,
     halo   : 11.5,
     leader : 6,
-    line   : 14,
     margin : 10,
-    named  : 15,
     reach  : 14,
     room   : 120,
     span   : 12,
     touch  : 20,
-    width  : 440
+    width  : 440,
+    zoom   : 1.75
   }
 }

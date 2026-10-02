@@ -1,98 +1,32 @@
 // @vitest-environment happy-dom
-import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
-import { h, nextTick }      from 'vue'
+import { nextTick }         from 'vue'
 
-import { NETWORK, NETWORK_SAID } from '../../../../../lib/shared/schedule/network.ts'
-import { PLATE }                 from '../../../../../lib/shared/schedule/ring.ts'
-import * as schedule             from '../../../../../lib/shared/schedule/schedule.ts'
-import { Menu }                  from '../../../../../theme/controls/menu.ts'
-import { RingMap }               from '../../../../../theme/components/schedule/ring/map.ts'
-import { test }                  from '../../../../common/mounting.ts'
+import { NETWORK }       from '../../../../../lib/shared/schedule/network.ts'
+import { PLATE }         from '../../../../../lib/shared/schedule/ring.ts'
+import * as schedule     from '../../../../../lib/shared/schedule/schedule.ts'
+import { Menu }          from '../../../../../theme/controls/menu.ts'
+import { test }          from '../../../../common/mounting.ts'
+import { START, ringed } from '../../../../common/ring.ts'
 
-const START    = schedule.placeOf('Hohonu_tide_Port_Clyde_ME')
 const GAPPED   = schedule.PLACES.find(place => place.sides.some(side => !schedule.covering(side)))!
 const PORTLAND = schedule.placeOf('NWLON_8418150')
 const EASTPORT = schedule.placeOf('NWLON_8410140')
-
-/**
- * Where a place stands in the window, with the plate laid out one pixel to a
- * unit from the window's corner.
- */
-function at(place: schedule.Place) {
-  const [clientX, clientY] = PLATE.place(place)
-  return { clientX, clientY }
-}
-
-/**
- * The ring map on the page over a table standing for its region, opened on
- * `station` through its menu, with the plate laid out one pixel to a unit from
- * the window's corner, since happy-dom lays out nothing. `lay` lays out the
- * plate again once the map trades one view for the other.
- */
-async function ringed(station = START.station) {
-  const map = mount(RingMap, {
-    attachTo : document.body,
-    slots    : { default: () => [h('table', 'every side')] }
-  })
-  await map.findComponent(Menu).vm.$emit('update:picked', station)
-  const laid = DOMRect.fromRect({ height: PLATE.height, width: PLATE.width, x: 0, y: 0 })
-  const lay  = () => {
-    const plate = map.find<SVGSVGElement>('.tm-ring-plate')
-    plate.element.getBoundingClientRect = () => laid
-    return plate
-  }
-  return {
-    lay,
-    map,
-    plate : lay(),
-    point : (kind: string, place: schedule.Place, pointerType = 'mouse') =>
-      lay().element.dispatchEvent(new PointerEvent(kind, { bubbles: true, ...at(place), pointerType })),
-    rows  : () => map.findAll('.tm-ring-row')
-  }
-}
-
-describe('the whole network', () => {
-  test('opens the map, with the key to the marks it draws in the map’s corner', () => {
-    const map = mount(RingMap)
-    expect(map.find('.tm-menu-title').text()).toBe('Every gauge')
-    expect(map.findAll('.tm-ring-map .tm-mark-key-row').map(row => row.text()))
-      .toStrictEqual(['Anchor', 'Target', 'Retired', 'Half swath'])
-    expect(map.find('.tm-ring-side .tm-mark-key').exists()).toBe(false)
-    expect(map.findAll('.tm-ring-plate .tm-pin')).toHaveLength(schedule.PLACES.length)
-    expect(map.findAll('.tm-ring-row')).toHaveLength(0)
-    expect(map.find('.visually-hidden').text()).toBe(NETWORK_SAID)
-    expect(map.classes()).toContain('tm-ring-whole')
-    expect(map.get('.tm-ring-plate').attributes('aria-label')).toBe(NETWORK_SAID)
-  })
-
-  test('leads the menu ahead of every place', () => {
-    const menu = mount(RingMap).findComponent(Menu)
-    expect(menu.props('groups')[0]!.options.map(option => option.key)).toStrictEqual([NETWORK])
-  })
-
-  test('comes back once the menu picks it after a place', async () => {
-    const { map } = await ringed()
-    await map.findComponent(Menu).vm.$emit('update:picked', NETWORK)
-    expect(map.find('.tm-ring-ring').exists()).toBe(false)
-    expect(map.findAll('.tm-mark-key-row')).toHaveLength(4)
-  })
-})
 
 describe('reaching a place on the whole network', () => {
   test('names a place under the pointer over its passes per cycle', async () => {
     const { map, point } = await ringed(NETWORK)
     point('pointermove', START)
     await nextTick()
-    expect(map.findAll('.tm-ring-hover text').map(text => text.text()))
+    expect(map.findAll('.tm-ring-tag.tm-ring-hover span').map(text => text.text()))
       .toStrictEqual([START.title, `${START.perCycle.toFixed(2)} passes a cycle`])
   })
 
-  test('names a place the menu previews, though never the network itself', async () => {
+  test('names a place the menu previews, and nothing once the menu lets it go', async () => {
     const { map } = await ringed(NETWORK)
     await map.findComponent(Menu).vm.$emit('preview', PORTLAND.station)
-    expect(map.find('.tm-ring-ghost text').text()).toBe(PORTLAND.title)
-    await map.findComponent(Menu).vm.$emit('preview', NETWORK)
+    expect(map.find('.tm-ring-tag.tm-ring-ghost span').text()).toBe(PORTLAND.title)
+    await map.findComponent(Menu).vm.$emit('preview')
     expect(map.find('.tm-ring-ghost').exists()).toBe(false)
   })
 
@@ -111,15 +45,15 @@ describe('reaching a place on the whole network', () => {
       const reached      = { bubbles: true, clientX: x - 17, clientY: y, pointerType }
       lay().element.dispatchEvent(new PointerEvent('click', reached))
       await nextTick()
-      return map.find('.tm-menu-title').text()
+      return map.get('.tm-menu-chip .tm-menu-title').text()
     }
-    expect([await press('mouse'), await press('touch')]).toStrictEqual(['Every gauge', EASTPORT.title])
+    expect([await press('mouse'), await press('touch')]).toStrictEqual(['Choose a gauge…', EASTPORT.title])
   })
 })
 
 describe('the ring’s label', () => {
   test.for([
-    { anchor: 'middle', below: true, station: START.station },
+    { anchor: 'middle', below: false, station: START.station },
     { anchor: 'start', below: false, station: 'NWLON_8419870' },
     { anchor: 'end', below: true, station: 'NWLON_8410140' }
   ])('stands inside the plate around $station, held to a margin near a side', async ({
@@ -127,8 +61,10 @@ describe('the ring’s label', () => {
   }) => {
     const { map } = await ringed(station)
     const label   = map.get('.tm-ring-span')
-    expect([label.attributes('text-anchor'), Number(label.attributes('y')) > 0])
+    const [x, y]  = [Number(label.attributes('x')), Number(label.attributes('y'))]
+    expect([label.attributes('text-anchor'), y > Number(map.get('.tm-ring-picked').attributes('cy'))])
       .toStrictEqual([anchor, below])
+    expect([x >= 0, x <= PLATE.width, y > 0, y < PLATE.height]).toStrictEqual([true, true, true, true])
   })
 })
 
@@ -137,7 +73,7 @@ describe('the list beside the map', () => {
     const { map, rows } = await ringed()
     expect(map.find('.tm-menu-title').text()).toBe(START.title)
     expect(rows()).toHaveLength(START.sides.length)
-    expect(map.find('.visually-hidden').text()).toBe(schedule.sitting(START))
+    expect(map.find('[aria-live]').text()).toBe(schedule.sitting(START))
   })
 
   test('names each row’s pass, the way it flew, and where its track runs, and marks the gap', async () => {
@@ -193,9 +129,9 @@ describe('pointing at a pass', () => {
 describe('picking a place', () => {
   test('carries the ring and the pin to a place the menu picks, and lights its passes', async () => {
     const { map } = await ringed()
-    const before  = map.find<SVGGElement>('.tm-ring-ring').element.style.transform
+    const before  = map.get('.tm-ring-ring').attributes('transform')
     await map.findComponent(Menu).vm.$emit('update:picked', PORTLAND.station)
-    expect(map.find<SVGGElement>('.tm-ring-ring').element.style.transform).not.toBe(before)
+    expect(map.get('.tm-ring-ring').attributes('transform')).not.toBe(before)
     expect(map.findAll('.tm-ring-lit')).toHaveLength(PORTLAND.sides.length)
     expect(map.find('.tm-ring-picked').attributes('data-station')).toBe(PORTLAND.station)
   })
@@ -216,7 +152,7 @@ describe('naming a place on the map', () => {
     const { map, plate, point } = await ringed()
     point('pointermove', PORTLAND)
     await nextTick()
-    expect(map.find('.tm-ring-hover text').text()).toBe(PORTLAND.title)
+    expect(map.find('.tm-ring-tag.tm-ring-hover span').text()).toBe(PORTLAND.title)
     expect(map.find('.tm-ring-near').attributes('data-station')).toBe(PORTLAND.station)
     await plate.trigger('pointerleave')
     expect(map.find('.tm-ring-hover').exists()).toBe(false)
@@ -232,7 +168,7 @@ describe('naming a place on the map', () => {
   test('rings a place the menu previews, but not the place already picked', async () => {
     const { map } = await ringed()
     await map.findComponent(Menu).vm.$emit('preview', PORTLAND.station)
-    expect(map.find('.tm-ring-ghost text').text()).toBe(PORTLAND.title)
+    expect(map.find('.tm-ring-tag.tm-ring-ghost span').text()).toBe(PORTLAND.title)
     await map.findComponent(Menu).vm.$emit('preview', START.station)
     expect(map.find('.tm-ring-ghost').exists()).toBe(false)
   })
@@ -241,6 +177,6 @@ describe('naming a place on the map', () => {
     const { map } = await ringed()
     const east    = schedule.PLACES.at(-1)!
     await map.findComponent(Menu).vm.$emit('preview', east.station)
-    expect(map.find('.tm-ring-ghost text').attributes('text-anchor')).toBe('end')
+    expect(map.get('.tm-ring-tag.tm-ring-ghost').classes()).toContain('tm-ring-tag-left')
   })
 })

@@ -4,6 +4,7 @@ import { PLATE }               from '../../../../lib/shared/schedule/ring.ts'
 import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
 import * as schedule           from '../../../../lib/shared/schedule/schedule.ts'
 import * as svg                from '../../../../lib/shared/svg.ts'
+import { type View, mapped }   from './view.ts'
 
 /**
  * What a view of the ring map writes back as the pointer moves, meaning the
@@ -17,22 +18,23 @@ type Pointed = (event: 'hover' | 'pick', key?: string) => void
 export const AT = new Map(schedule.PLACES.map(place => [place.station, PLATE.place(place)]))
 
 /**
- * The place nearest a pointer on the plate, within `spec.touch` of a finger
- * or `spec.reach` of a mouse or a pen, or nothing where no place stands that
- * near.
+ * The place nearest a pointer on the plate as `view` sees it, within
+ * `spec.touch` of a finger or `spec.reach` of a mouse or a pen, or nothing
+ * where no place stands that near.
  *
  * Args:
  *   event : Where the pointer stands, in the window.
  *   plate : The plate as the page lays it out.
+ *   view  : Where the plate is seen from.
  *   spec  : How far a finger and a mouse each reach.
  */
-function nearest(event: MouseEvent, plate: SVGSVGElement, spec: Ring = SCHEDULE.ring): string | undefined {
+function nearest(event: MouseEvent, plate: SVGSVGElement, view: View, spec: Ring = SCHEDULE.ring): string | undefined {
   const box    = plate.getBoundingClientRect()
   const scale  = PLATE.width / box.width
   const at     = [(event.clientX - box.left) * scale, (event.clientY - box.top) * scale] as const
   const within = touching(event) ? spec.touch : spec.reach
   return schedule.PLACES
-    .map(place => ({ apart: svg.distance(AT.get(place.station)!, at), station: place.station }))
+    .map(place => ({ apart: svg.distance(mapped(view, AT.get(place.station)!), at), station: place.station }))
     .filter(one => one.apart <= within)
     .toSorted((one, other) => one.apart - other.apart)[0]?.station
 }
@@ -43,34 +45,42 @@ function nearest(event: MouseEvent, plate: SVGSVGElement, spec: Ring = SCHEDULE.
 const touching = (event: MouseEvent): boolean => 'pointerType' in event && event.pointerType === 'touch'
 
 /**
- * A place's title set beside its dot and ringed, with `under` set on a line
- * beneath the title where a view gives one, both on the dot's right where the
- * longer of the two lines fits inside the plate there and on its left
- * otherwise.
+ * The ring around a place the pointer or the menu reaches, at its place in
+ * `view`, which the class `mark` sets apart as a preview or a hover.
+ */
+export function halo(mark: string, station: string, view: View, spec: Ring = SCHEDULE.ring): VNode {
+  const [x, y] = mapped(view, AT.get(station)!)
+  return h('circle', { class: ['tm-ring-halo', mark], cx: svg.fmt(x), cy: svg.fmt(y), key: station, r: spec.halo })
+}
+
+/**
+ * A card naming a place beside its dot as `view` shows it, with `under` on a
+ * line beneath the title where one is given. The card sits on the side of the
+ * dot with more of the plate, capped to the width that side leaves so a long
+ * title wraps, and shifts below the dot near the plate's top and above it near
+ * the bottom.
  *
  * Args:
- *   mark    : The class the tag takes, which tells a preview from a hover.
+ *   mark    : The class the card takes, which tells a preview from a hover.
  *   station : The place to name.
+ *   view    : Where the plate is seen from.
  *   under   : What the line beneath the title reads.
- *   spec    : How far off its dot a title sits, how wide each of its letters
- *     runs, and how far beneath it the second line stands.
  */
-export function nameTag(mark: string, station: string, under?: string, spec: Ring = SCHEDULE.ring): VNode {
-  const [x, y]    = AT.get(station)!
-  const { title } = schedule.placeOf(station)
-  const letters   = Math.max(title.length, under?.length ?? 0)
-  const right     = x + spec.named + letters * spec.glyph <= PLATE.width
-  const beside    = {
-    'text-anchor' : right ? 'start' : 'end',
-    'x'           : svg.fmt(right ? x + spec.named : x - spec.named)
-  }
-  const second = under === undefined
-    ? null
-    : h('text', { ...beside, class: 'tm-ring-under', y: svg.fmt(y + 4 + spec.line) }, under)
-  return h('g', { class: mark }, [
-    h('circle', { cx: svg.fmt(x), cy: svg.fmt(y), r: spec.halo }),
-    h('text', { ...beside, y: svg.fmt(y + 4) }, title),
-    second
+export function nameTag(mark: string, station: string, view: View, under?: string): VNode {
+  const [x, y] = mapped(view, AT.get(station)!)
+  const across = x / PLATE.width
+  const down   = y / PLATE.height
+  return h('div', {
+    'aria-hidden' : 'true',
+    'class'       : ['tm-ring-tag', mark, across < 0.5 ? 'tm-ring-tag-right' : 'tm-ring-tag-left', {
+      'tm-ring-tag-high' : down > 0.85,
+      'tm-ring-tag-low'  : down < 0.15
+    }],
+    'key'         : station,
+    'style'       : { '--tm-ring-x': `${svg.fixed(across * 100, 2)}%`, '--tm-ring-y': `${svg.fixed(down * 100, 2)}%` }
+  }, [
+    h('span', { class: 'tm-ring-tag-title' }, schedule.placeOf(station).title),
+    under === undefined ? null : h('span', { class: 'tm-caps tm-ring-under' }, under)
   ])
 }
 
@@ -83,16 +93,18 @@ export function nameTag(mark: string, station: string, under?: string, spec: Rin
  * Args:
  *   plate : The plate as the page lays it out, once it is mounted.
  *   emit  : Where the view writes what the pointer reaches.
+ *   view  : Where the plate is seen from at the moment the pointer moves.
  */
 export function pointedAt(
   plate : Ref<SVGSVGElement | undefined>,
-  emit  : Pointed
+  emit  : Pointed,
+  view  : () => View
 ): Record<string, (event: MouseEvent) => void> {
   return {
     onPointerleave : () => { emit('hover') },
-    onPointermove  : event => { emit('hover', touching(event) ? undefined : nearest(event, plate.value!)) },
+    onPointermove  : event => { emit('hover', touching(event) ? undefined : nearest(event, plate.value!, view())) },
     onClick        : event => {
-      const key = nearest(event, plate.value!)
+      const key = nearest(event, plate.value!, view())
       if (key) emit('pick', key)
     }
   }

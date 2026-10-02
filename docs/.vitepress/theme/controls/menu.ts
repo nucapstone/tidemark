@@ -12,8 +12,10 @@ type Emitted = (event: 'preview' | 'update:picked', key?: string) => void
  * One option a menu offers, meaning the key it writes back, the words it reads
  * under, the mark set before them as SVG markup, and the class that tints its
  * row and the chip once it is picked. Where the words run long, `title` and
- * `detail` split them in two, the title set large on the chip and the detail
- * small beneath it, whereas a row keeps the words whole.
+ * `detail` split them in two, the title in the display face and the detail in
+ * small capitals, beneath it on the chip and at a row's far end. The option a
+ * chip shows while nothing listed is picked can set `prompt`, set in place of
+ * its words in the muted text color.
  */
 export interface Offered {
   key     : string
@@ -21,6 +23,7 @@ export interface Offered {
   mark    : string
   tone    : string
   detail? : string
+  prompt? : string
   title?  : string
 }
 
@@ -113,7 +116,7 @@ class Browsing {
    */
   show(): void {
     this.open.value = true
-    this.activate(this.#options().findIndex(option => option.key === this.#picked()), 'center')
+    this.activate(Math.max(this.#options().findIndex(option => option.key === this.#picked()), 0), 'center')
     void nextTick(() => { this.panel.value?.focus({ preventScroll: true }) })
   }
 
@@ -178,10 +181,12 @@ function chipOf(browsing: Browsing, id: string, label: string, picked: Offered):
     }
   }, [
     h('span', { 'aria-hidden': 'true', 'class': 'tm-menu-mark', 'innerHTML': picked.mark }),
-    h('span', { class: 'tm-menu-name' }, [
-      h('span', { class: 'tm-menu-title' }, picked.title ?? picked.label),
-      picked.detail ? h('span', { class: 'tm-caps tm-menu-detail' }, picked.detail) : null
-    ]),
+    h('span', { class: 'tm-menu-name', key: picked.key }, picked.prompt
+      ? [h('span', { class: 'tm-menu-title tm-menu-prompt' }, picked.prompt)]
+      : [
+        h('span', { class: 'tm-menu-title' }, picked.title ?? picked.label),
+        picked.detail ? h('span', { class: 'tm-caps tm-menu-detail' }, picked.detail) : null
+      ]),
     caret()
   ])
 }
@@ -203,6 +208,7 @@ function lettered(from: number, letter: string, options: readonly Offered[]): nu
 function optionOf(at: number, browsing: Browsing, id: string, offered: Offered, picked: string): VNode {
   const lit = browsing.open.value && at === browsing.active.value
   return h('div', {
+    'aria-label'     : offered.label,
     'aria-selected'  : offered.key === picked,
     'class'          : ['tm-menu-option', offered.tone, { 'tm-menu-active': lit }],
     'id'             : `${id}-${at}`,
@@ -215,7 +221,8 @@ function optionOf(at: number, browsing: Browsing, id: string, offered: Offered, 
     }
   }, [
     h('span', { 'aria-hidden': 'true', 'class': 'tm-menu-mark', 'innerHTML': offered.mark }),
-    h('span', { class: 'tm-menu-label' }, offered.label)
+    h('span', { class: 'tm-menu-title' }, offered.title ?? offered.label),
+    offered.detail ? h('span', { class: 'tm-caps tm-menu-detail' }, offered.detail) : null
   ])
 }
 
@@ -263,15 +270,17 @@ function panelOf(
  * Escape closes the list back onto the chip, as does a press anywhere outside
  * it. Each option reached, by the keys or the pointer, is written as `preview`
  * so the widget can show it before it is picked, and the list closing writes
- * `preview` with nothing.
+ * `preview` with nothing. While no listed option is picked, the chip shows
+ * `unpicked`, or else the first option.
  */
 export const Menu = defineComponent({
   emits : ['preview', 'update:picked'],
   name  : 'Menu',
   props : {
-    groups : { required: true, type: Array as PropType<readonly Offering[]> },
-    label  : { required: true, type: String },
-    picked : { required: true, type: String }
+    groups   : { required: true, type: Array as PropType<readonly Offering[]> },
+    label    : { required: true, type: String },
+    picked   : { required: true, type: String },
+    unpicked : { type: Object as PropType<Offered> }
   },
 
   setup(props, { emit }) {
@@ -281,7 +290,7 @@ export const Menu = defineComponent({
     const browsing = new Browsing(emit, options, () => props.picked)
     onClickOutside(root, () => { browsing.shut(false) })
     return () => {
-      const picked = options().find(option => option.key === props.picked) ?? options()[0]!
+      const picked = options().find(option => option.key === props.picked) ?? props.unpicked ?? options()[0]!
       return h('div', { class: 'tm-menu', ref: root }, [
         chipOf(browsing, id, props.label, picked),
         panelOf(browsing, props.groups, id, props.label, props.picked)
