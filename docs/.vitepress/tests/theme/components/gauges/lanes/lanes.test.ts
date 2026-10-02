@@ -38,7 +38,7 @@ describe('the fetch’s lanes in their section', () => {
 
   test('key the drawing’s lines by the answer each carries', () => {
     const { widget } = shown()
-    expect(widget.findAll('.tm-lanes-key > span').map(entry => entry.text()))
+    expect(widget.findAll('.tm-lanes-key .tm-mark-key-name').map(entry => entry.text()))
       .toStrictEqual(['Yes', 'No', 'Not taken'])
   })
 

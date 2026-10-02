@@ -142,7 +142,7 @@ const rim = (at: readonly number[], near: number, far: number, spec: Chart, acro
   })
 
 const seat = (at: svg.Point, sized: Chart['pin']): string =>
-  svg.circle(at, sized.seat, { class: 'tm-pin-seat' })
+  svg.circle(at, sized.seat, { class: `tm-pin-seat ${of('halo')}` })
 
 /**
  * Where the gauges spread, in degrees, which is what the map is scaled to
@@ -247,7 +247,7 @@ export const kindOf = (site: readonly gauges.Station[]): gauges.Mark =>
 
 /**
  * A place's mark on its seat at `at`, drawn as the map draws a gauge, for a
- * drawing that stands one place on a plate of its own.
+ * drawing that sets places on a plate of its own.
  */
 export const markAt = (kind: gauges.Mark, at: svg.Point, { pin: sized } = CHART): string =>
   svg.el('g', { class: marked(kind) }, [seat(at, sized), stand(kind, at, sized.mark)])

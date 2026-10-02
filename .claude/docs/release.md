@@ -44,23 +44,17 @@ The bump merges first each week, because `gha:cut` fails every push to `main` fr
 
    The context is drafted in the conversation and reviewed there, and what it may open on is set by `.claude/docs/spec-writing.md` → Release-Notes Phrasing, which keeps the version and its ordinal out of the first sentence. The `--notes-file` flag reads the file it names, whereas a `gh api -f body=@file` call sends the literal `@` string as the field value, so the dedicated subcommand is the safe path.
 
-2. Click *"Publish release"*, which lands the tag, then close the milestone, which does not auto-close even at 100% completion, and open the next one, due on the Thursday a week later, which is the date `mise bump` reads when the next week starts:
+2. Click *"Publish release"*, which lands the tag, then open the next milestone, due on the Thursday a week later, which is the date `mise bump` reads when the next week starts. Move each open issue and pull request into it by number, rewrite the released milestone's tidings to what shipped while carrying each tiding whose issues moved into the next milestone's, and then close the released milestone, which does not auto-close even at 100% completion:
 
    ```bash
-   gh api -X PATCH repos/nucapstone/tidemark/milestones/<M> -F state=closed
-   gh api -X POST repos/nucapstone/tidemark/milestones -F title=<next minor> -F due_on=<YYYY-MM-DD>T00:00:00Z -F description="$(cat <<'EOF'
-   <one line saying what the release is>
-   
-   ### 🌊 Tidings
-   
-   - <one sentence per major change a reader would notice, opening on the deliverable and the literal verb and ending on the effect>
-   EOF
-   )"
+   gh api -X POST repos/nucapstone/tidemark/milestones -f title=<next minor> -f due_on=<YYYY-MM-DD>T12:00:00Z -F description=@<next description>
+   gh api -X PATCH repos/nucapstone/tidemark/issues/<n> -F milestone=<next M>
+   gh api -X PATCH repos/nucapstone/tidemark/milestones/<M> -f state=closed -F description=@<shipped description>
    ```
 
-   The due date is written as the ISO 8601 timestamp GitHub's API takes for `due_on`. The description opens on one line saying what the release is, then a `### 🌊 Tidings` header over a few bullets naming the major changes a reader would notice (*a page, a data source entering the pipeline, an analysis step*), each a sentence in the voice of `.claude/docs/writing-style.md`. Related issues that land as one change share a bullet, and tooling cleanup, fixes, and small pages take none.
+   The due date is sent at noon UTC, because GitHub keeps only the calendar date of `due_on` and a midnight UTC timestamp reads back as the day before. `mise bump` writes the date the API returns into `CITATION.cff`, so read it back from the response before moving on. The description opens on one line saying what the release is, then a `### 🌊 Tidings` header over a few bullets naming the major changes a reader would notice (*a page, a data source entering the pipeline, an analysis step*), each a sentence in the voice of `.claude/docs/writing-style.md`. Related issues that land as one change share a bullet, and tooling cleanup, fixes, and small pages take none.
 
-   The description passes through a single-quoted heredoc because a bare `-F` treats backticks as command substitution and the macOS bash parser fails on an apostrophe inside a heredoc within a command substitution, so the sentences carry none.
+   Each description travels as a file, which `-F` reads wherever its value opens on `@`, so no backtick, apostrophe, or header line passes through the shell. Run `mise run drafts:lint` over the file and send it only on the lint's own clean exit and a non-empty file, since a `PATCH` sent from a file that was never written blanks the milestone's description.
 
 ## GitHub's Draft Semantics
 

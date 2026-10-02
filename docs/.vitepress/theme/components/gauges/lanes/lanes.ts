@@ -8,17 +8,7 @@ import { usePinned }               from '../../../pinning.ts'
 import { LanesPlate }              from './plate.ts'
 import { Reading }                 from './reading.ts'
 import { RouteSpine }              from './spine.ts'
-import { RouteStrip }              from './strip.ts'
-
-/**
- * What the drawing's lines stand for, a line in the color of each answer and
- * the dashed line of a branch the route does not take.
- */
-const key = (): VNode => h('div', { class: 'tm-caps tm-lanes-key' }, [
-  h('span', { class: 'tm-lanes-yes' }, [h('i', { class: 'tm-lanes-swatch' }), 'Yes']),
-  h('span', { class: 'tm-lanes-no' }, [h('i', { class: 'tm-lanes-swatch' }), 'No']),
-  h('span', { class: 'tm-lanes-off' }, [h('i', { class: 'tm-lanes-swatch' }), 'Not taken'])
-])
+import { RouteStrip, lanesKey }    from './strip.ts'
 
 /**
  * Every step `tidemark fetch gauges` can take for one gauge, drawn in three
@@ -61,13 +51,13 @@ export const FetchLanes = defineComponent({
             style : { top: `${pin.top.value}px` }
           }, [
             h('div', { class: 'tm-lanes-bar' }, [
-              key(),
               h('button', {
                 class   : 'tm-caps tm-lanes-reset',
                 onClick : reading.reset,
                 style   : { visibility: reading.situation.value.everyday ? 'hidden' : 'visible' },
                 type    : 'button'
-              }, 'Reset answers')
+              }, 'Reset answers'),
+              lanesKey()
             ]),
             h(RouteStrip, { reading })
           ]),

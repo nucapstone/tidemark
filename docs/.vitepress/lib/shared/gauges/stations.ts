@@ -30,7 +30,6 @@ export interface Station {
   vendor    : string | null
 }
 
-const REMOVED = 'NOAA has removed the station, and the catalog carries the date it went.'
 export const STANDING: Readonly<Record<Standing, string>> = {
   anchor : 'Its vertical reference is already established, so the comparison '
          + 'holds it as an anchor.',
@@ -48,9 +47,9 @@ const SPELLED: ReadonlyMap<string, string> = new Map(
   STATIONS.map(station => [station.operator.toLowerCase(), station.operator])
 )
 export const KEY                          = [
-  { mark: 'anchor', name: 'Anchor', said: STANDING.anchor },
-  { mark: 'target', name: 'Target', said: STANDING.target },
-  { mark: 'retired', name: 'Retired', said: REMOVED }
+  { mark: 'anchor', name: 'Anchor' },
+  { mark: 'target', name: 'Target' },
+  { mark: 'retired', name: 'Retired' }
 ] as const
 
 /**

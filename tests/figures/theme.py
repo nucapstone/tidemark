@@ -10,11 +10,10 @@ from copy                import copy
 from importlib.resources import files
 from matplotlib          import rcParamsDefault, rc_context
 from matplotlib.axes     import Axes
-from matplotlib.colors   import is_color_like, to_hex, to_rgba
+from matplotlib.colors   import is_color_like, to_rgba
 from matplotlib.font_manager  import FontProperties, findfont, fontManager, ttfFontProperty
 from matplotlib.ft2font       import FT2Font
 from matplotlib.layout_engine import ConstrainedLayoutEngine
-from matplotlib.patches       import ArrowStyle
 from pathlib import Path
 from pytest  import MonkeyPatch, mark, param
 
@@ -76,25 +75,6 @@ def test_a_figure_is_one_plate_wide_on_the_dark_ground(axes: Axes):
     assert list(figure.get_size_inches() * 72) == [960, 540]
     assert figure.get_facecolor() == to_rgba(Palette.shipped().colors["dark"])
     assert isinstance(figure.get_layout_engine(), ConstrainedLayoutEngine)
-
-
-def test_a_leader_takes_the_width_and_the_role_the_drawings_give_one(axes: Axes):
-    """
-    Asserts that a label drawn with the theme's leader joins its point by a
-    plain line at the leader width `Chrome` declares, in the color the dark
-    scheme gives the `deep` role.
-    """
-    theme = Theme()
-    arrow = axes.annotate(
-        "1.0",
-        (0, 0),
-        arrowprops = theme.leader,
-        xytext     = (1, 1)
-    ).arrow_patch
-
-    assert arrow.get_linewidth() == Chrome().leader
-    assert to_hex(arrow.get_edgecolor()) == theme.palette.shades["dark"]["deep"]
-    assert isinstance(arrow.get_arrowstyle(), ArrowStyle.Curve)
 
 
 def test_a_line_takes_the_trace_and_a_marker_the_open_ring(axes: Axes):

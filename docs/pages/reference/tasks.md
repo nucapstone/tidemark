@@ -30,20 +30,19 @@ The `data:` group reaches the services the project reads and clears what a fetch
 
 ### Docs
 
-The `docs:` group rewrites every region a page takes from a declaration the repository already carries, such as the subcommands on [The Command Line](commands.md) and the tables on this page, which read each task out of the listing `mise` keeps from the frontmatter every task declares. `docs:draw` draws the network map on [The Pass Schedule](../methods/schedule.md#across-the-network) from the tables the package ships, and `mise draw` runs it ahead of the site's own drawings.
+The `docs:` group rewrites every region a page takes from a declaration the repository already carries, such as the subcommands on [The Command Line](commands.md) and the tables on this page, which read each task out of the listing `mise` keeps from the frontmatter every task declares.
 
 <!-- tidemark-tasks-docs -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise run docs:draw` | `docs:draw` | *Draw the network map from the tables the package ships* |
 | `mise render` | `docs:render` | *Render each page's tables and footnotes from the declarations* |
 
 <!-- /tidemark-tasks-docs -->
 
 ### GitHub Actions
 
-The `gha:` group holds the GitHub-side plumbing, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, and `gha:summarize` on the runner, whereas `gha:sync:labels` and `gha:sync:rulesets` apply a registry to the repository and run by hand once a maintainer has approved the change.
+The `gha:` group holds the GitHub-side plumbing, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, whereas `gha:sync:labels` and `gha:sync:rulesets` apply a registry to the repository and run by hand once a maintainer has approved the change.
 
 <!-- tidemark-tasks-gha -->
 
@@ -51,6 +50,7 @@ The `gha:` group holds the GitHub-side plumbing, which is why no task in it carr
 |---|---|---|
 | `mise run gha:cut` | `gha:cut` | *Create, refresh, or deny the draft for the manifest's version* |
 | `mise run gha:prune` | `gha:prune` | *Delete the Actions cache entries newer workflow runs replaced* |
+| `mise run gha:reuse` | `gha:reuse` | *Unpack each coverage report a run of the deployed tree attached* |
 | `mise run gha:summarize` | `gha:summarize` | *Write a workflow step summary and exit with its gate verdict* |
 | `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/labels.toml`* |
 | `mise run gha:sync:rulesets` | `gha:sync:rulesets` | *Apply the rulesets and the repository settings they leave out* |

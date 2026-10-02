@@ -1,11 +1,12 @@
 import { type VNode, capitalize, defineComponent, h, mergeProps, watch, withKeys, withModifiers } from 'vue'
 
-import * as coast   from '../../../lib/shared/gauges/coast.ts'
-import { of }       from '../../../lib/shared/drawing/paint.ts'
-import * as gauges  from '../../../lib/shared/gauges/stations.ts'
-import { PAUSES }   from '../../../lib/shared/timing.ts'
-import { Card }     from '../../card.ts'
-import { reaching } from '../../reaching.ts'
+import * as coast                     from '../../../lib/shared/gauges/coast.ts'
+import { of }                         from '../../../lib/shared/drawing/paint.ts'
+import * as gauges                    from '../../../lib/shared/gauges/stations.ts'
+import { PAUSES }                     from '../../../lib/shared/timing.ts'
+import { Card }                       from '../../card.ts'
+import { type Named, drawn, markKey } from '../../controls/key.ts'
+import { reaching }                   from '../../reaching.ts'
 
 type Site = readonly gauges.Station[]
 
@@ -18,21 +19,20 @@ const degrees = (station: gauges.Station): string =>
   `${Math.abs(station.latitude).toFixed(4)}° N, ${Math.abs(station.longitude).toFixed(4)}° W`
 
 /**
- * The key in the chart's lower corner. Reaching for a mark fills its panel with
- * that mark's own water, and the sentence is uncovered by the level rising to
- * it, so the color a reader sees in the corner is the color on the coast.
+ * Each mark the catalog's gauges take, as the gauge map draws it and names it,
+ * in the hue of its kind.
  */
-const key = (): VNode => h('div', { class: 'tm-chart-key' }, gauges.KEY.map(mark => h('div', {
-  class    : ['tm-chart-key-row', of(gauges.toneOf(mark.mark))],
-  tabindex : 0
-}, [
-  h('span', { class: 'tm-chart-key-mark', innerHTML: coast.keyMark(mark.mark) }),
-  h('span', { class: 'tm-caps tm-chart-key-name' }, mark.name),
-  h('span', { class: 'tm-chart-key-panel' }, [
-    h('i', { class: 'tm-chart-key-sea' }),
-    h('span', { class: 'tm-chart-key-said' }, mark.said)
-  ])
-])))
+export const gaugeMarks = (): Named[] => gauges.KEY.map(one => ({
+  hue  : of(gauges.toneOf(one.mark)),
+  mark : drawn(coast.keyMark(one.mark)),
+  name : one.name
+}))
+
+/**
+ * The key in the chart's lower corner, naming each mark as a reader reaches for
+ * it.
+ */
+const key = (): VNode => markKey('tm-chart-key', gaugeMarks())
 
 const listed = (values: readonly (string | null)[]): string | null =>
   [...new Set(values.filter(one => one !== null).map(gauges.spelled))].join(', ') || null

@@ -78,14 +78,6 @@
             "task"    : {"forwards": false, "name": "data:clean"}
         },
         {
-            "name"    : "tidemark draw",
-            "summary" :
-                "Draws the network map under `docs/pages/figures/` from the tables the package ships, printing the path it wrote.",
-            "usage"   : "tidemark draw",
-            "options" : [],
-            "task"    : {"forwards": false, "name": "docs:draw"}
-        },
-        {
             "name": "tidemark fetch gauges",
 
             "summary":

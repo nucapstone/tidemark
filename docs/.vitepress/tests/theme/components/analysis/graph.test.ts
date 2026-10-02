@@ -33,7 +33,7 @@ const graph = () => {
 
 const joined = (edge: SVGElement): string => `${edge.dataset.from}>${edge.dataset.to}`
 
-const keyed = (): string[] => mount(AnalysisGraph).findAll('.tm-dag-key-name').map(name => name.text())
+const keyed = (): string[] => mount(AnalysisGraph).findAll('.tm-mark-key-name').map(name => name.text())
 
 const named = (step: SVGElement): string => step.dataset.step!
 

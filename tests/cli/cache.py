@@ -43,4 +43,4 @@ def test_cache_reports_no_run_before_one_has_happened(data: Store):
     result = invoke("cache")
 
     assert result.code == 0
-    assert "holds no run yet" in result.output
+    assert "holds no run yet" in result.unwrapped

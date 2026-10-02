@@ -1,9 +1,18 @@
 import {
-  type MaybeComputedElementRef, useElementVisibility, usePreferredReducedMotion, useTransition
+  type MaybeComputedElementRef, useElementVisibility, usePreferredReducedMotion, useTimeoutFn, useTransition
 } from '@vueuse/core'
-import { type ComputedRef, type MaybeRefOrGetter, computed, onMounted, onUnmounted, watch } from 'vue'
+import { type ComputedRef, type MaybeRefOrGetter, type Ref, computed, onMounted, onUnmounted, watch } from 'vue'
 
 import { CURVE, DURATIONS } from '../lib/shared/timing.ts'
+
+/**
+ * Whether a widget is folding its view away, and the two ways to make a change.
+ */
+export interface Folding {
+  fold    : (change: () => void) => void
+  folding : Readonly<Ref<boolean>>
+  settle  : (change: () => void) => void
+}
 
 /**
  * Runs a drawing on the browser's clock from the moment it is mounted until it
@@ -35,18 +44,39 @@ export function useDriven(
 }
 
 /**
- * A value that settles on `source` each time it changes, over the site's
- * settle duration and along its glide, landing at once for a reader who
- * prefers reduced motion and wherever `gliding` reads false.
+ * Whether a widget is folding its view away, beside two ways to make a change.
+ * `fold` makes it once the site's fade duration has run, or at once for a
+ * reader who prefers reduced motion, and `settle` makes it at once and drops
+ * any change still waiting on a fold.
+ */
+export function useFolding(): Folding {
+  const motion = usePreferredReducedMotion()
+  const timer  = useTimeoutFn((change: () => void) => { change() }, DURATIONS.fade, { immediate: false })
+  const settle = (change: () => void): void => {
+    timer.stop()
+    change()
+  }
+  return {
+    fold    : change => { if (motion.value === 'reduce') settle(change); else timer.start(change) },
+    folding : timer.isPending,
+    settle
+  }
+}
+
+/**
+ * A value that settles on `source` each time it changes, over `duration` and
+ * along the site's glide, landing at once for a reader who prefers reduced
+ * motion and wherever `gliding` reads false.
  */
 export function useSettled<T>(
-  source  : MaybeRefOrGetter<T>,
-  gliding : () => boolean = () => true
+  source   : MaybeRefOrGetter<T>,
+  gliding  : () => boolean = () => true,
+  duration : number = DURATIONS.settle
 ): ComputedRef<T> {
   const motion = usePreferredReducedMotion()
   return useTransition(source, {
     disabled : computed(() => motion.value === 'reduce' || !gliding()),
-    duration : DURATIONS.settle,
+    duration,
     easing   : CURVE
   })
 }

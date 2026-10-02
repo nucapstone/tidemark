@@ -14,7 +14,9 @@ The mission's [*Science Data Products User Handbook*](https://archive.podaac.ear
 
 The schedule keeps the first two and leaves out the third, and it reads where a gauge itself sits, rather than where the nearest height lies. The product the fetch reads carries no height from the altimeter looking straight down along the track, as its product description notes, so a gauge in the gap is measured only where the heights at the inner edge of a swath fall within the 5 km the comparison reads around it. A pass retraces its ground track to within about a kilometer, so the schedule gives each gauge one distance from each pass near it, the median over the cycles the fetch kept, and no pass the fetch kept covers a gauge in one cycle and leaves it in the gap in another.
 
-`mise run data:schedule` rebuilds the schedule the map and the table below are drawn from, out of the passes `mise run data:fetch:swot` fetched. Picking a gauge from the menu or on the map rings it at 10 and 60 km, and lights the track of every pass near it, and pointing at a pass in the list marks where its track runs nearest the gauge.
+`mise run data:schedule` rebuilds the schedule the map and the table below are drawn from, out of the passes `mise run data:fetch:swot` fetched. The map opens on every gauge, each marked as an [anchor or a target](../sources/coverage.md#anchors-and-targets) and Wells as [retired](../sources/coverage.md#the-noaa-stations), with the half swaths of each pass that covers one drawn over the water around them, the water a step deeper for each pass over it, and the gauges gathered beside the map by how many passes cover each. Pointing at a gauge on the map or in that gathering gives its passes per cycle. Picking a gauge from either, or from the menu, zooms the map in on it, rings it at 10 and 60 km, and lights the track of every pass near it, and pointing at a pass in the list marks where its track runs nearest the gauge.
+
+![Every gauge the catalog carries on the Maine coast, beneath the half swaths of each pass that covers one](../figures/network_map.svg)
 
 <!-- tidemark-schedule-sides -->
 
@@ -113,12 +115,6 @@ We found six gauges that one pass number alone covers, in the schedule `mise run
 Every other gauge a pass covers is seen by two or more pass numbers, and Port Clyde and the Apprenticeshop in Rockland by four. Of the 2,834 looks due at the gauges, the fetched passes hold 2,716.
 
 Seven gauges no pass covers, all of them on the Kennebec, from Fort Popham at its mouth through Back River Bridge in Arrowsic, Bath, and Bowdoinham to Gardiner, Hallowell, and Augusta, the last three being the USGS gauges the comparison holds as anchors up the river. The nadir tracks of passes 313 and 548 both run within 10 km of every one of them, so each gauge falls in the gap beneath the satellite on both passes, while every other pass leaves them more than 80 km away. The inner edge of pass 548's swath still leaves heights within 5 km of Fort Popham and a few within 5 km of Back River Bridge, whereas the gauges further up the river have none.
-
-`mise run docs:draw` draws every gauge the station catalog carries on the coast the site's own maps draw, which joins the boundaries the United States Census Bureau and Statistics Canada publish, beneath the half swaths of each pass that covers a gauge, from the station catalog and the pass schedule the package ships.
-
-![Every catalog gauge on the Maine coast beneath the half swaths of the passes that cover a gauge, each beside its passes per cycle](../figures/network_map.png)
-
-Each gauge takes its operator's hue, as a cross where an agency has established its vertical reference and a ring where none has, beside its passes per cycle. Each translucent band is one half swath, so the bands lighten where several passes cover the coast. We found the counts highest at Port Clyde and the Apprenticeshop in Rockland, which four pass numbers cover, whereas the six gauges the list above names read at or just under one a cycle.
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
 

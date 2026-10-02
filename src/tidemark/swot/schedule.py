@@ -4,8 +4,8 @@ Parquet file for each table the schedule's steps compute, from the start
 of every cycle to every look due at each gauge. `Schedule` reads those
 files back and computes them again from the passes `tidemark fetch swot`
 kept, which is what `tidemark schedule` and the `data:schedule` task run.
-`docs:render` writes what the site's schedule page draws from them, and
-`Schedule.swaths` outlines the half swaths the network map draws.
+`docs:render` writes what the site's schedule page draws from them, the half
+swaths `Schedule.swaths` outlines among them.
 """
 
 from importlib.resources import files
@@ -65,8 +65,9 @@ class Schedule(BaseModel, extra="forbid"):
             counts, then each pass's ground track as longitude and
             latitude pairs beside the direction it flew at the middle line
             of that track, then the radius of the sphere every distance is
-            measured on, and last the bounds of a half swath, both in
-            meters.
+            measured on, then the bounds of a half swath, both in meters,
+            and last the outline of each half swath `swaths` gives, to a
+            millionth of a degree.
         """
         distances = self.distances.drop(KEY).pipe(partitioned, self.distances[KEY])
         looks     = self.looks.select(
@@ -101,7 +102,8 @@ class Schedule(BaseModel, extra="forbid"):
             ).to_dicts(),
 
             "radius" : Reach.RADIUS,
-            "swath"  : {"inner": Half.INNER, "outer": Half.OUTER}
+            "swath"  : {"inner": Half.INNER, "outer": Half.OUTER},
+            "swaths" : [outline.round(6).tolist() for outline in self.swaths]
         }
 
     @property
