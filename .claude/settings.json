@@ -1,5 +1,5 @@
 {
-    "hooks": {
+    "hooks"          : {
         "PreToolUse": [
             {
                 "matcher" : "Bash|Edit|EnterWorktree|NotebookEdit|Skill|Write",
@@ -48,5 +48,6 @@
                 ]
             }
         ]
-    }
+    },
+    "skillOverrides" : {"build": "name-only"}
 }
