@@ -151,18 +151,23 @@ class Merged(BaseModel, frozen=True):
     def reuse(self, into: Path, names: Collection[str]):
         """
         Unpacks each report `names` lists that one of these runs attached,
+        taking it from the newest such run where two attached one name,
         and emits its address as an output named for the report, to
         `$GITHUB_OUTPUT` when the variable is set, and to stdout otherwise.
         """
+        reusable = unique_everseen(
+            (
+                (run, artifact)
+                for run in self.runs
+                for artifact in run.attached
+                if artifact.name in names
+            ),
+            key = lambda pair: pair[1].name
+        )
         path = environ.get("GITHUB_OUTPUT")
         with open(path, "a", encoding="utf-8") if path else nullcontext() as output:
-            for run in self.runs:
-                for artifact in run.attached:
-                    if artifact.name in names:
-                        print(
-                            f"{artifact.name}={run.download(artifact, into)}",
-                            file = output
-                        )
+            for run, artifact in reusable:
+                print(f"{artifact.name}={run.download(artifact, into)}", file=output)
 
 
 @app.default

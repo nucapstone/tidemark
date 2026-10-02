@@ -191,6 +191,15 @@ def merged(
             {"site-coverage": (2, 12)},
             id = "report-unnamed"
         ),
+        param(
+            [run(2, "site"), run(1, "ci")],
+            {
+                1 : [artifact("python-coverage", 11), artifact("site-coverage", 13)],
+                2 : [artifact("site-coverage", 12)]
+            },
+            {"python-coverage": (1, 11), "site-coverage": (2, 12)},
+            id = "one-name-attached-twice"
+        ),
         param([], {}, {}, id="filters-skipped-both-workflows")
     ]
 )
@@ -267,6 +276,28 @@ def test_a_failed_read_of_the_merged_pull_request_stops_the_task(
 
     with raises(CalledProcessError):
         merged({}, []).main("python-coverage", into=tmp_path)
+
+
+def test_the_build_job_holds_the_reads_the_reuse_task_makes():
+    """
+    Asserts the `🌊 Build` job holds the read permissions the reuse task
+    reads the merged pull request and its runs through, and that the reuse
+    step alone hands `gh` the job's token, since a read GitHub answers with
+    an empty listing rather than a refusal would leave every suite running
+    again on every deploy with nothing failing.
+    """
+    job    = build()
+    reused = next(step for step in job["steps"] if step.get("id") == "reused")
+
+    assert job["permissions"] == {
+        "actions"       : "read",
+        "contents"      : "read",
+        "pull-requests" : "read"
+    }
+    assert reused["env"] == {"GH_TOKEN": "${{ github.token }}"}
+    assert [step for step in job["steps"] if "GH_TOKEN" in step.get("env", {})] == [
+        reused
+    ]
 
 
 def test_the_build_reuses_every_report_a_pull_request_row_attaches(

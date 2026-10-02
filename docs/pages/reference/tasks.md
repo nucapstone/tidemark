@@ -80,7 +80,7 @@ The `py:` group is the inner loop, covering the test suite, the list of test nam
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise collect` | `py:collect` | *Print the name of every test the suite collects in sorted order, passing any further arguments to `pytest`* |
-| `mise cover` | `py:cover` | *Run the test suite under coverage on two workers, failing below `fail_under`, writing the HTML and JSON reports, and passing any further arguments to `pytest`* |
+| `mise cover` | `py:cover` | *Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports, and passing any further arguments to `pytest`* |
 | `mise format` | `py:format` | *Rewrite the Python source to the house style, passing any further arguments to the formatter* |
 | `mise lint` | `py:lint` | *Report every formatting rewrite and lint finding, as annotations under GitHub Actions* |
 | `mise test` | `py:test` | *Run the test suite, passing any further arguments to `pytest`* |
