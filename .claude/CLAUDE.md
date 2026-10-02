@@ -259,7 +259,7 @@ Every gate that waits on the user, covering a staged commit plan, a publish reci
 - The lead option is the approval itself (*Approve all, Run the commit, Push and open the PR*), a genuine fork earns its own option, and **Stop here** or **Apply none** fills the two-option minimum
 - A partial or redirecting reply (*"All but #3", "More bullets than that"*) arrives through the modal's auto *"Other"* option
 - A typed reply that arrives instead of a selection is honored as the selection it names, whereas after a reply that only comments on the message's shape, the message is redrafted and presented again
-- Under `/build --no-user` the message still goes out first, and the build then takes the lead option itself with no modal, recording in its log each choice it made between two options, per `/build` → Mode Selection → Unattended Mode, whereas the publish recipe of `/deliver` keeps its modal, which a build running as a subagent leaves to the session that launched it
+- Under `/build --no-user` the message still goes out first, and the build then takes the lead option itself with no modal, recording in its log each choice it made between two options, per `/build` → Mode Selection → Unattended Mode, whereas the publish recipe of `/deliver` keeps its modal, which a build running as a subagent leaves to the session that launched it, along with the recipe's commands
 
 ---
 
@@ -297,7 +297,7 @@ Claude Code reads some paths under `.claude/` on its own and ignores the rest, s
 | `docs/` | Nothing on its own, in that a file here loads when `CLAUDE.md` imports it or when an agent opens the one the routing table names |
 | `skills/` | Lists each skill by its name beside its description, or by its name alone where `skillOverrides` in `settings.json` says so, and loads a skill's body when it is invoked, through a typed slash command or the `Skill` tool alike |
 | `agents/` | Offers each subagent a file there defines to the `Agent` tool by name, with the model, the effort, and the tools that file's frontmatter pins, and watches only an `agents` directory that already existed when the session started |
-| `settings.json` | Wires every hook event to the script that reaches the hooks package, and lists `build` by its name alone through [`skillOverrides`](https://code.claude.com/docs/en/skills), so its description stays out of every session's context while the `Skill` tool still runs it |
+| `settings.json` | Wires every hook event to the script that reaches the hooks package, and lists `build` by its name alone through [`skillOverrides`](https://code.claude.com/docs/en/skills), so its description stays out of the listing a session starts with while the `Skill` tool still runs it, whereas a session started above the worktrees also lists each worktree's own copy, `worktrees/<slug>:build`, with its description once it reads a file there, since an override names one skill and takes no wildcard |
 | `hooks/` | Runs as the command `settings.json` names rather than being read as instructions |
 
 The imports near the top of this file pull `.claude/docs/writing-style.md` and `.claude/docs/code-comments.md` into every session. Both resolve inside the working directory, so Claude Code loads them with no approval dialog.
