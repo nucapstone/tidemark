@@ -51,7 +51,7 @@ def stations(shipped: Path) -> DataFrame:
     ids = ["matching", "drifted"]
 )
 def test_catalog_command_exits_on_whether_the_table_matches(
-    assembling : Callable,
+    assembling : Callable[[Catalog], None],
     dropped    : int,
     expected   : int,
     stations   : DataFrame
@@ -66,7 +66,7 @@ def test_catalog_command_exits_on_whether_the_table_matches(
 
 
 def test_catalog_command_reports_every_notice_above_the_drift(
-    assembling : Callable,
+    assembling : Callable[[Catalog], None],
     capsys     : CaptureFixture,
     stations   : DataFrame
 ):
@@ -92,7 +92,7 @@ def test_catalog_command_reports_every_notice_above_the_drift(
 
 
 def test_catalog_command_writes_only_when_it_is_not_checking(
-    assembling : Callable,
+    assembling : Callable[[Catalog], None],
     shipped    : Path,
     stations   : DataFrame
 ):

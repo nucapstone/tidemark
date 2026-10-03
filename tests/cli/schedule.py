@@ -38,7 +38,7 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Callable[[Schedule], None]:
 def test_the_schedule_command_exits_on_whether_the_schedule_matches(
     capsys     : CaptureFixture,
     dropped    : int,
-    rebuilding : Callable,
+    rebuilding : Callable[[Schedule], None],
     scheduled  : Path
 ):
     """
@@ -71,7 +71,7 @@ def test_the_schedule_command_refuses_a_fetch_that_kept_no_pass(
 
 
 def test_the_schedule_command_writes_only_when_it_is_not_checking(
-    rebuilding : Callable,
+    rebuilding : Callable[[Schedule], None],
     scheduled  : Path
 ):
     """

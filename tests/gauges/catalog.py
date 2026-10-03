@@ -106,7 +106,7 @@ def rostered(answering: Callable[..., Recorded]):
     ids = ["another", "absent"]
 )
 def test_assembled_notices_a_gauge_not_on_navd88(
-    answering  : Callable,
+    answering  : Callable[..., Recorded],
     datum      : str | None,
     named      : str,
     publishing : Callable,
@@ -136,7 +136,7 @@ def test_assembled_notices_a_gauge_not_on_navd88(
 
 
 def test_assembled_adds_a_gauge_the_table_never_carried(
-    answering  : Callable,
+    answering  : Callable[..., Recorded],
     publishing : Callable,
     rostered   : None,
     shipped    : Path
@@ -158,7 +158,7 @@ def test_assembled_adds_a_gauge_the_table_never_carried(
 
 
 def test_assembled_notices_a_gauge_the_two_services_place_apart(
-    answering  : Callable,
+    answering  : Callable[..., Recorded],
     publishing : Callable,
     rostered   : None,
     shipped    : Path
@@ -207,7 +207,7 @@ def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
 
 
 def test_assembled_reads_the_catalog_it_is_given(
-    answering  : Callable,
+    answering  : Callable[..., Recorded],
     publishing : Callable,
     rostered   : None,
     shipped    : Path
@@ -229,7 +229,7 @@ def test_assembled_reads_the_catalog_it_is_given(
 
 
 def test_assembled_reconciles_every_service_into_one_table(
-    answering  : Callable,
+    answering  : Callable[..., Recorded],
     publishing : Callable,
     shipped    : Path
 ):
@@ -337,7 +337,7 @@ def test_drift_names_a_station_on_only_one_side():
     ids = ["erddap", "coops"]
 )
 def test_every_row_key_is_a_column_the_catalog_writes(
-    answering : Callable,
+    answering : Callable[..., Recorded],
     row       : Callable
 ):
     """

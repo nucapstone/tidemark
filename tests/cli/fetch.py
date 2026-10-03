@@ -19,6 +19,7 @@ from rich.progress          import Progress
 from threading              import Barrier
 from types import SimpleNamespace
 
+from tidemark.cli.login      import Login, Strategy
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY
 from tidemark.gauges.series  import Series
@@ -32,7 +33,7 @@ type Asked = tuple[str, bool]
 def archive(
     archive   : Archive,
     data      : Store,
-    supplying : Callable[[Callable], None]
+    supplying : Callable[[Callable[..., Login]], None]
 ) -> Archive:
     """
     Takes the stand-in for PO.DAAC's archive and points every source of a
@@ -109,7 +110,7 @@ def listing(
 
 
 @fixture
-def supplying(monkeypatch: MonkeyPatch) -> Callable[[Callable], None]:
+def supplying(monkeypatch: MonkeyPatch) -> Callable[[Callable[..., Login]], None]:
     """
     Points the login each source supplies at a stand-in for
     `earthaccess.login`, reached through the module `tidemark.cli.login`
@@ -118,7 +119,7 @@ def supplying(monkeypatch: MonkeyPatch) -> Callable[[Callable], None]:
     Returns:
         A function taking the stand-in.
     """
-    def point(answer: Callable):
+    def point(answer: Callable[..., Login]):
         """
         Makes every source answer the way `answer` does.
         """
@@ -289,7 +290,7 @@ def test_fetching_again_downloads_only_the_passes_that_failed(
 def test_fetching_again_keeps_every_pass_without_logging_in(
     archive   : Archive,
     listing   : Callable[..., None],
-    supplying : Callable[[Callable], None]
+    supplying : Callable[[Callable[..., Login]], None]
 ):
     """
     Asserts that a second fetch downloads nothing and reads no login, since
@@ -311,7 +312,7 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     archive     : Archive,
     listing     : Callable[..., None],
     monkeypatch : MonkeyPatch,
-    supplying   : Callable[[Callable], None]
+    supplying   : Callable[[Callable[..., Login]], None]
 ):
     """
     Asserts that a fetch run at a terminal with no login saved opens the
@@ -339,7 +340,7 @@ def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     archive     : Archive,
     listing     : Callable[..., None],
     monkeypatch : MonkeyPatch,
-    supplying   : Callable[[Callable], None]
+    supplying   : Callable[[Callable[..., Login]], None]
 ):
     """
     Asserts that a fetch run at a terminal with no login saved exits 1,
@@ -434,13 +435,13 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
 
 def test_fetching_refuses_a_login_earthdata_rejects(
     listing   : Callable[..., None],
-    supplying : Callable[[Callable], None]
+    supplying : Callable[[Callable[..., Login]], None]
 ):
     """
     Asserts that a saved login Earthdata rejects ends the fetch with one
     line carrying what Earthdata answered.
     """
-    def rejected(strategy: str):
+    def rejected(strategy: Strategy):
         """
         Stands in for Earthdata turning the saved login down.
         """
@@ -494,7 +495,7 @@ def test_fetching_refuses_when_every_download_fails(
 
 def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
     listing   : Callable[..., None],
-    supplying : Callable[[Callable], None]
+    supplying : Callable[[Callable[..., Login]], None]
 ):
     """
     Asserts that a fetch with passes to download, no login saved, and no
@@ -531,7 +532,7 @@ def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
     assert archive.asked == []
 
 
-def unavailable(strategy: str):
+def unavailable(strategy: Strategy):
     """
     Stands in for a login source that is not set.
 
