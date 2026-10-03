@@ -4,8 +4,11 @@ its one tree, and gathers every finding in the order the checks run.
 """
 
 from common.audit import Copy
+from importlib    import import_module
+from pkgutil      import iter_modules
 from pytest       import MonkeyPatch
 
+from tidemark              import repo
 from tidemark.repo.audit   import Audit
 from tidemark.repo.checks  import Check
 from tidemark.repo.emblems import EmblemCheck
@@ -45,6 +48,14 @@ def test_the_audit_hands_each_check_its_one_tree(monkeypatch: MonkeyPatch):
 
 def test_the_audit_runs_every_check_the_package_declares():
     """
-    Asserts that the audit lists every check extending `Check`.
+    Asserts that the audit lists every check a module under `tidemark.repo`
+    declares by extending `Check`, with each of those modules imported
+    first.
     """
-    assert set(Audit.checks) == set(Check.__subclasses__())
+    for module in iter_modules(repo.__path__, "tidemark.repo."):
+        import_module(module.name)
+
+    assert set(Audit.checks) == {
+        check for check in Check.__subclasses__()
+        if check.__module__.startswith("tidemark.repo.")
+    }

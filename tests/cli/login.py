@@ -5,7 +5,7 @@ much of a token's life each line reports.
 """
 
 from collections.abc        import Callable, Iterator
-from common.cli             import invoke
+from common.cli             import account, invoke
 from datetime               import UTC, date, datetime, timedelta
 from earthaccess            import Auth
 from earthaccess.auth       import netrc_path
@@ -24,29 +24,6 @@ from types         import SimpleNamespace
 from unittest.mock import MagicMock, call, patch
 
 from tidemark.cli.login import Credential, Entered, Expiry, Login, Strategy, Unsaved, reason
-
-
-def account(
-    expires  : date | None = None,
-    token    : str | None  = None,
-    username : str | None  = None
-) -> Login:
-    """
-    Poses the login `earthaccess.login` returns.
-
-    Returns:
-        The `Auth` that call returns, carrying the account `username`, the
-        access token `token`, and `expires` written the way Earthdata's
-        token response writes it.
-    """
-    login       = Auth()
-    login.token = {
-        "access_token"    : token,
-        "expiration_date" : expires and f"{expires:%m/%d/%Y}"
-    }
-    login.username = username
-
-    return login
 
 
 def issued(days: int) -> str:
@@ -1013,21 +990,19 @@ def test_every_login_failure_names_the_task_and_the_account_page(
     "carried, satisfies",
     [
         (Auth(), True),
-        (account(username="jybbs"), True),
         (SimpleNamespace(username="jybbs"), False),
         (SimpleNamespace(token={}), False)
     ],
-    ids = ["earthaccess", "stand-in", "no-token", "no-username"]
+    ids = ["earthaccess", "no-token", "no-username"]
 )
 def test_the_login_contract_names_what_the_command_reads(
     carried   : object,
     satisfies : bool
 ):
     """
-    Asserts that the object `earthaccess.login` returns and the stand-in
-    these tests build both satisfy `Login`, and that an object carrying
-    only one of the two attributes does not. The check reads whether each
-    attribute is present and never what it holds.
+    Asserts that the object `earthaccess.login` returns satisfies `Login`,
+    and that an object carrying only one of the two attributes does not. The
+    check reads whether each attribute is present and never what it holds.
     """
     assert isinstance(carried, Login) is satisfies
 
