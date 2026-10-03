@@ -125,6 +125,20 @@ def prune(load_task: Callable[[str], ModuleType]) -> ModuleType:
         ),
         (
             [
+                ("site-0.21.0", "2026-09-01T00:00:00.000Z"),
+                ("kit-0.21.0", "2026-09-02T00:00:00.000Z")
+            ],
+            []
+        ),
+        (
+            [
+                ("uv-Linux-3.13-aaa", "2026-09-01T00:00:00.000Z"),
+                ("uv-Linux-3.14-bbb", "2026-09-02T00:00:00.000Z")
+            ],
+            []
+        ),
+        (
+            [
                 ("hashless", "2026-09-01T00:00:00.000Z"),
                 ("hashless", "2026-09-02T00:00:00.000Z")
             ],
@@ -159,6 +173,8 @@ def prune(load_task: Callable[[str], ModuleType]) -> ModuleType:
         "a newer mise release replaces the older archive of one tool set",
         "archives of two tool sets stay apart across mise releases",
         "archives from two runner images stay apart across mise releases",
+        "a release at the end of a key stands as its hash",
+        "a version of two dotted numbers starts a separate generation",
         "a key with no hash to remove is never deleted",
         "every entry but the newest of a generation is deleted",
         "each generation has its own older entry deleted",
