@@ -73,6 +73,14 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         return {task.name: task for task in Task.listed()}
 
     @cached_property
+    def tools(self) -> dict[str, str]:
+        """
+        Reads the version `.mise/config.toml` pins for each tool, under the
+        name its `[tools]` table gives it.
+        """
+        return self.parsed(".mise/config.toml")["tools"]
+
+    @cached_property
     def workflow_steps(self) -> list[tuple[Path, dict]]:
         """
         Gathers every workflow step of every workflow job and every

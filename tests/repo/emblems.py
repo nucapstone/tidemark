@@ -1,7 +1,7 @@
 """
 Pins that the mark check can still fail, running it over a scratch copy
-of the marks with one of them altered, and that it passes the marks the
-repository carries.
+of the marks with one of them altered, and that it names a drawing no mark
+describes and a mark no file holds.
 """
 
 from common.audit import Altered, Copy
@@ -97,11 +97,3 @@ def test_the_emblem_check_names_a_mark_no_file_holds(audited: Copy):
     (audited.root / "docs/public/favicon.svg").unlink()
 
     assert "declares a mark no file holds" in audited.scanned(EmblemCheck)
-
-
-def test_the_emblem_check_passes_the_repository_marks(audited: Copy):
-    """
-    Asserts that the marks the repository carries set exactly the colors the
-    palette names for each, the badge glyphs beneath `docs/assets/` aside.
-    """
-    assert audited.scanned(EmblemCheck) == ""

@@ -2,7 +2,7 @@
 Holds `Copy`, a scratch copy of every file the audit's checks read apart
 from the pages `docs:render` writes, in which a case edits one file before
 running the check that reads it, and `Altered`, one such edit beside the
-check that has to report it.
+check run over the edited copy.
 """
 
 from pathlib  import Path
@@ -11,6 +11,7 @@ from re       import subn
 from typing   import ClassVar, Self
 
 from tidemark.repo.checks import Check
+from tidemark.repo.pins   import ParityCheck
 
 
 class Altered(BaseModel, extra="forbid", frozen=True):
@@ -34,6 +35,10 @@ class Altered(BaseModel, extra="forbid", frozen=True):
         Makes the edit in `copy`, then names the subject of each pair
         `check` finds differing there.
         """
+        assert issubclass(
+            self.check,
+            ParityCheck
+        ), f"{self.check.__name__} pairs nothing"
         copy.drift(self.path, self.pattern, self.replacement)
         return {pair.subject for pair in self.check().pairs if pair.findings}
 
@@ -44,6 +49,21 @@ class Altered(BaseModel, extra="forbid", frozen=True):
         """
         copy.drift(self.path, self.pattern, self.replacement)
         return copy.scanned(self.check)
+
+    @classmethod
+    def reusing(cls, check: type[Check]) -> Self:
+        """
+        Poses a job calling a reusable workflow ahead of the gate job in
+        `pages.yml`, which names no runner image and installs no tool subset
+        of its own, for `check` to read past.
+        """
+        return cls(
+            check       = check,
+            path        = ".github/workflows/pages.yml",
+            pattern     = r"\n  gate:\n",
+            replacement = "\n  reused:\n    uses: ./.github/workflows/site.yml\n\n"
+            "  gate:\n"
+        )
 
 
 class Copy(BaseModel, extra="forbid", frozen=True):

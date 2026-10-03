@@ -48,7 +48,7 @@ class LockCheck(Check):
         )
 
         for tool, pin in sorted(
-            self.tree.parsed(".mise/config.toml")["tools"].items()
+            self.tree.tools.items()
         ):
             entry = next(
                 (lock for lock in locks.get(tool, []) if lock["version"] == pin),
@@ -195,8 +195,8 @@ class ParityCheck(Check):
     @property
     def manifest(self) -> dict:
         """
-        Reads `pyproject.toml`, the manifest most pairs compare against and
-        the build pins `ranges` holds to one version.
+        Parses `pyproject.toml`, the manifest declaring the project, its
+        build requirements, and its build constraints.
         """
         return self.tree.parsed("pyproject.toml")
 
@@ -205,7 +205,6 @@ class ParityCheck(Check):
         """
         Pairs each declaration with the one it has to equal.
         """
-        tools    = self.tree.parsed(".mise/config.toml")["tools"]
         project  = self.manifest["project"]
         homepage = project["urls"]["Homepage"]
         cited    = self.tree.parsed("CITATION.cff")
@@ -247,7 +246,7 @@ class ParityCheck(Check):
             ),
             Parity(
                 label   = ".mise/config.toml python ↔ pyproject.toml requires-python",
-                left    = self.major_minor(tools["python"]),
+                left    = self.major_minor(self.tree.tools["python"]),
                 right   = floor,
                 subject = "Python version"
             ),
@@ -340,13 +339,13 @@ class ParityCheck(Check):
             Parity(
                 label   = "docs/package.json @types/node ↔ .mise/config.toml node",
                 left    = self.site["@types/node"].partition(".")[0],
-                right   = tools["node"].partition(".")[0],
+                right   = self.tree.tools["node"].partition(".")[0],
                 subject = "Node major version"
             ),
             Parity(
                 label   = "pyproject.toml required-version ↔ .mise/config.toml uv",
                 left    = self.manifest["tool"]["uv"]["required-version"],
-                right   = f"=={tools['uv']}",
+                right   = f"=={self.tree.tools['uv']}",
                 subject = "uv version"
             ),
             *self.actions,

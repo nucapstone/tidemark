@@ -222,13 +222,7 @@ def test_the_kit_check_reads_past_a_job_calling_a_reusable_workflow(audited: Cop
     which has no workflow steps of its own, as installing and saving no tool
     subset, and reports nothing for it.
     """
-    assert Altered(
-        check       = KitCheck,
-        path        = ".github/workflows/pages.yml",
-        pattern     = r"\n  gate:\n",
-        replacement = "\n  reused:\n    uses: ./.github/workflows/site.yml\n\n"
-        "  gate:\n"
-    ).reported(audited) == ""
+    assert Altered.reusing(KitCheck).reported(audited) == ""
 
 
 def test_the_manifest_check_reads_an_action_under_either_suffix(audited: Copy):

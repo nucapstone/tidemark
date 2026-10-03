@@ -255,6 +255,36 @@ from tidemark.repo.pins import LockCheck, ParityCheck
                 subject     = "python badge color"
             ),
             id = "parity-badge-color-python"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "CITATION.cff",
+                pattern     = r"version         : \S+",
+                replacement = "version         : 0.0.0",
+                subject     = "version"
+            ),
+            id = "parity-citation-version"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "CITATION.cff",
+                pattern     = r"repository-code : \S+",
+                replacement = "repository-code : https://example.invalid/",
+                subject     = "repository address"
+            ),
+            id = "parity-citation-repository"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "pyproject.toml",
+                pattern     = r'readme(\s+)= "[^"]+"',
+                replacement = r'readme\1= "LICENSE.md"',
+                subject     = "Python version"
+            ),
+            id = "parity-readme-named"
         )
     ]
 )
@@ -380,10 +410,4 @@ def test_the_parity_check_leaves_out_a_job_calling_a_reusable_workflow(audited: 
     Asserts that the runner comparison leaves out a job calling a reusable
     workflow, which names no runner image of its own.
     """
-    assert "runner image" not in Altered(
-        check       = ParityCheck,
-        path        = ".github/workflows/pages.yml",
-        pattern     = r"\n  gate:\n",
-        replacement = "\n  reused:\n    uses: ./.github/workflows/site.yml\n\n"
-        "  gate:\n"
-    ).differing(audited)
+    assert "runner image" not in Altered.reusing(ParityCheck).differing(audited)

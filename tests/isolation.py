@@ -51,7 +51,10 @@ def test_home_is_an_empty_directory():
 
 @fixture(
     params = [
-        param(name, id=f"{group}-{name}") for name, group in Withheld().grouped.items()
+        param(
+            name,
+            id = f"{group}-{name}"
+        ) for group, names in Withheld() for name in names
     ],
     scope = "module"
 )
@@ -81,3 +84,20 @@ def test_the_terminal_reports_as_dumb():
     real terminal from choosing a color system.
     """
     assert environ["TERM"] == "dumb"
+
+
+@mark.parametrize(
+    "group, held",
+    [
+        param("console", "a console prints color", id="console"),
+        param("directories", "XDG convention", id="directories"),
+        param("login", "NASA Earthdata login", id="login"),
+        param("workflow", "GitHub Actions workflow run", id="workflow")
+    ]
+)
+def test_each_group_carries_the_description_written_beneath_it(group: str, held: str):
+    """
+    Asserts that the description `Withheld` gives each group names the
+    reason the variables in that group are cleared.
+    """
+    assert held in Withheld.model_fields[group].description

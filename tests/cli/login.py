@@ -35,17 +35,18 @@ def account(
     Poses the login `earthaccess.login` returns.
 
     Returns:
-        A stand-in carrying the account `username`, the access token
-        `token`, and `expires` written the way Earthdata's token response
-        writes it.
+        The `Auth` that call returns, carrying the account `username`, the
+        access token `token`, and `expires` written the way Earthdata's
+        token response writes it.
     """
-    return SimpleNamespace(
-        token = {
-            "access_token"    : token,
-            "expiration_date" : expires and f"{expires:%m/%d/%Y}"
-        },
-        username = username
-    )
+    login       = Auth()
+    login.token = {
+        "access_token"    : token,
+        "expiration_date" : expires and f"{expires:%m/%d/%Y}"
+    }
+    login.username = username
+
+    return login
 
 
 def issued(days: int) -> str:

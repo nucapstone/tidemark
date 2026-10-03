@@ -58,7 +58,7 @@ class PlainFile(SingleFileSnapshotExtension):
     file_extension = "txt"
 
 
-class Withheld(BaseModel, extra="forbid", frozen=True):
+class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The shell variables the autouse `environment` fixture clears before
     every test, any of which would let the machine running the suite change
