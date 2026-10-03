@@ -60,7 +60,9 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
         """
         Sets the merge, homepage, Actions, and Pages settings the rulesets
         leave to the repository itself, updating the Pages site where the
-        repository has one and creating it where it has none.
+        repository has one and creating it where it has none. A squash
+        commit takes the pull request's title as its title and the pull
+        request's body as its message.
         """
         GhCall.of(
             "repo",
@@ -71,8 +73,6 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
             "--enable-rebase-merge=false",
             "--enable-squash-merge",
             f"--homepage={self.homepage}",
-            # `gh` sets the squash commit's title to the PR's title and its
-            # message to the PR's body for this value.
             "--squash-merge-commit-message=pr-title-description"
         ).output()
         GhCall.api(
