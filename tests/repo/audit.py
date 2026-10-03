@@ -1,12 +1,13 @@
 """
-Pins that the audit runs each check it lists over one tree and gathers every
-finding in the order the checks run.
+Pins that the audit lists every check the package declares, runs each over
+its one tree, and gathers every finding in the order the checks run.
 """
 
 from common.audit import Copy
 from pytest       import MonkeyPatch
 
 from tidemark.repo.audit   import Audit
+from tidemark.repo.checks  import Check
 from tidemark.repo.emblems import EmblemCheck
 from tidemark.repo.labels  import LabelCheck
 
@@ -27,3 +28,23 @@ def test_the_audit_gathers_each_finding_in_the_order_its_checks_run(
 
     assert "🌗 analysis" in labels
     assert "#5069AD" in emblems
+
+
+def test_the_audit_hands_each_check_its_one_tree(monkeypatch: MonkeyPatch):
+    """
+    Asserts that each check the audit runs reads the checkout through the
+    audit's own `tree`.
+    """
+    monkeypatch.setattr(Audit, "checks", (LabelCheck, EmblemCheck))
+    for check in Audit.checks:
+        monkeypatch.setattr(check, "scan", lambda self: iter([self.tree]))
+    audit = Audit()
+
+    assert [tree is audit.tree for tree in audit.findings] == [True, True]
+
+
+def test_the_audit_runs_every_check_the_package_declares():
+    """
+    Asserts that the audit lists every check extending `Check`.
+    """
+    assert set(Audit.checks) == set(Check.__subclasses__())

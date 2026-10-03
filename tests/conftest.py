@@ -103,11 +103,11 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
 
     @property
-    def grouped(self) -> dict[str, str]:
+    def names(self) -> list[str]:
         """
-        Maps each variable to the group holding it.
+        Lists every variable the groups hold.
         """
-        return {name: group for group, names in self for name in names}
+        return [name for _, held in self for name in held]
 
 
 @fixture
@@ -246,7 +246,7 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     that file as one to skip and this checkout as one to trust, so a test
     can read the task listing.
     """
-    for name in Withheld().grouped:
+    for name in Withheld().names:
         monkeypatch.delenv(name, raising=False)
 
     settled = Path.home() / ".config" / "mise" / "config.toml"

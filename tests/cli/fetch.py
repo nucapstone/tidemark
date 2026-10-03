@@ -10,6 +10,7 @@ from collections.abc        import Callable, Iterable
 from common.cli             import invoke
 from common.granules        import Archive, Service, listed
 from concurrent.futures     import ThreadPoolExecutor
+from earthaccess            import Auth
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from importlib              import import_module
 from pyarrow                import ArrowInvalid
@@ -39,7 +40,9 @@ def archive(
     login at a login Earthdata accepts, with every fetch landing under the
     test's own data root.
     """
-    supplying(lambda strategy: SimpleNamespace(token={"access_token": "token"}))
+    login       = Auth()
+    login.token = {"access_token": "token"}
+    supplying(lambda strategy: login)
 
     return archive
 
