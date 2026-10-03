@@ -17,8 +17,9 @@ class Altered(BaseModel, extra="forbid", frozen=True):
     """
     One edit to a file the audit reads, which replaces the first match of
     `pattern` in the file at `path` with `replacement`, beside the `check`
-    that has to report it. A parity case names the `subject` of the pair it
-    expects to differ, and any other case the `message` the check reports.
+    run over the edited copy. A parity case names the `subject` of the pair
+    it expects to differ, a case expecting a finding names the `message` the
+    check reports, and a case expecting none names neither.
     """
 
     check       : type[Check]

@@ -193,13 +193,20 @@ class ParityCheck(Check):
         return self.tree.read(self.readme)
 
     @property
+    def manifest(self) -> dict:
+        """
+        Reads `pyproject.toml`, the manifest most pairs compare against and
+        the build pins `ranges` holds to one version.
+        """
+        return self.tree.parsed("pyproject.toml")
+
+    @property
     def pairs(self) -> list[Parity]:
         """
         Pairs each declaration with the one it has to equal.
         """
-        manifest = self.tree.parsed("pyproject.toml")
         tools    = self.tree.parsed(".mise/config.toml")["tools"]
-        project  = manifest["project"]
+        project  = self.manifest["project"]
         homepage = project["urls"]["Homepage"]
         cited    = self.tree.parsed("CITATION.cff")
         authors  = [author["name"] for author in project["authors"]]
@@ -223,7 +230,7 @@ class ParityCheck(Check):
             Parity(
                 label = "pyproject.toml target-version ↔ pyproject.toml "
                 "requires-python",
-                left    = manifest["tool"]["prose"]["target-version"],
+                left    = self.manifest["tool"]["prose"]["target-version"],
                 right   = floor,
                 subject = "Python version"
             ),
@@ -338,7 +345,7 @@ class ParityCheck(Check):
             ),
             Parity(
                 label   = "pyproject.toml required-version ↔ .mise/config.toml uv",
-                left    = manifest["tool"]["uv"]["required-version"],
+                left    = self.manifest["tool"]["uv"]["required-version"],
                 right   = f"=={tools['uv']}",
                 subject = "uv version"
             ),
@@ -354,7 +361,7 @@ class ParityCheck(Check):
         """
         Names the README the manifest's `[project].readme` declares.
         """
-        return self.tree.parsed("pyproject.toml")["project"]["readme"]
+        return self.manifest["project"]["readme"]
 
     @property
     def runners(self) -> list[Parity]:
@@ -469,8 +476,6 @@ class ParityCheck(Check):
         Hatchling and its own dependencies are resolved outside `uv.lock`,
         so only an exact pin here holds them to one version.
         """
-        manifest = self.tree.parsed("pyproject.toml")
-
         if loose := [
             name for name, pin in self.site.items() if not fullmatch(
                 r"\d+\.\d+\.\d+(?:-[\w.]+)?",
@@ -485,7 +490,7 @@ class ParityCheck(Check):
             pin.name == "hatchling" and self.exact(pin)
             for pin in map(
                 requirements.Requirement,
-                manifest["build-system"]["requires"]
+                self.manifest["build-system"]["requires"]
             )
         ):
             yield Finding(message="no build-system requirement pins hatchling exactly")
@@ -493,7 +498,7 @@ class ParityCheck(Check):
             pin.name
             for pin in map(
                 requirements.Requirement,
-                manifest["tool"]["uv"]["build-constraint-dependencies"]
+                self.manifest["tool"]["uv"]["build-constraint-dependencies"]
             )
             if not self.exact(pin)
         ]:
