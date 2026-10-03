@@ -2,23 +2,22 @@
 Holds the runner the command's tests share and the record it returns.
 """
 
-from dataclasses  import dataclass
 from functools    import partial
+from pydantic     import BaseModel
 from pytest       import raises
 from rich.console import Console
 
 from tidemark.cli import app
 
 
-@dataclass(frozen=True)
-class CliRun:
+class CliRun(BaseModel, extra="forbid", frozen=True):
     """
-    Holds what one `tidemark` invocation produced, with the line it returned
+    What one `tidemark` invocation produced, with the line it returned
     kept apart from the message it wrote, since a shell reads the two from
     different streams.
     """
 
-    code   : int
+    code   : str | int | None
     errors : str
     output : str
 

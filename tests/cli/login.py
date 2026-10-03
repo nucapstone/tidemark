@@ -30,7 +30,7 @@ def account(
     expires  : date | None = None,
     token    : str | None  = None,
     username : str | None  = None
-) -> SimpleNamespace:
+) -> Login:
     """
     Poses the login `earthaccess.login` returns.
 
@@ -889,7 +889,7 @@ def test_the_check_hides_a_token_and_puts_the_environment_back(
     username and password and would otherwise check the token, and that it
     leaves the environment as it found it afterwards.
     """
-    def record(**_: object) -> SimpleNamespace:
+    def record(**_: object) -> Login:
         """
         Records the environment the check ran under and answers with an
         accepted login.
@@ -991,7 +991,7 @@ def test_reason_reads_what_earthdata_answered_as_one_line(
 def test_every_login_failure_names_the_task_and_the_account_page(
     authenticate : MagicMock,
     flags        : tuple[str, ...],
-    found        : list[SimpleNamespace | Exception]
+    found        : list[Login | Exception]
 ):
     """
     Asserts that each failure `tidemark login` reports exits 1 and closes on

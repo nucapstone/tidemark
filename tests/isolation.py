@@ -6,10 +6,10 @@ connection, and the mark that lets a `network` test open one.
 """
 
 from collections.abc import Iterator
-from conftest        import CLEARED, pytest_collection_modifyitems
+from conftest        import Withheld, pytest_collection_modifyitems
 from os              import environ
 from pathlib         import Path
-from pytest          import FixtureRequest, fixture, mark, raises, warns
+from pytest          import FixtureRequest, fixture, mark, param, raises, warns
 from pytest_socket   import SocketBlockedError
 from socket          import create_connection
 from unittest.mock   import patch
@@ -49,7 +49,12 @@ def test_home_is_an_empty_directory():
     assert list(Path.home().iterdir()) == []
 
 
-@fixture(params=CLEARED, scope="module")
+@fixture(
+    params = [
+        param(name, id=f"{group}-{name}") for name, group in Withheld().grouped.items()
+    ],
+    scope = "module"
+)
 def name(request: FixtureRequest) -> Iterator[str]:
     """
     Sets the variable `request.param` names and yields that name.
@@ -64,12 +69,8 @@ def name(request: FixtureRequest) -> Iterator[str]:
 
 def test_the_shell_carries_no_variable_that_changes_a_result(name: str):
     """
-    Asserts that none of these variables reaches a test, covering the ones
-    that set whether a console prints color and how wide it lays out a line,
-    the ones that hold a NASA Earthdata login, the files a GitHub Actions
-    runner collects a workflow step's outputs and a workflow run's summary
-    page from, and the ones naming where a tool keeps its configuration,
-    data, and state.
+    Asserts that no variable `Withheld` names reaches a test, each case
+    named for the group the variable sits in.
     """
     assert name not in environ
 

@@ -1,7 +1,8 @@
 """
 Holds `Copy`, a scratch copy of every file the audit's checks read apart
 from the pages `docs:render` writes, in which a case edits one file before
-running the check that reads it.
+running the check that reads it, and `Altered`, one such edit beside the
+check that has to report it.
 """
 
 from pathlib  import Path
@@ -10,6 +11,38 @@ from re       import subn
 from typing   import ClassVar, Self
 
 from tidemark.repo.checks import Check
+
+
+class Altered(BaseModel, extra="forbid", frozen=True):
+    """
+    One edit to a file the audit reads, which replaces the first match of
+    `pattern` in the file at `path` with `replacement`, beside the `check`
+    that has to report it. A parity case names the `subject` of the pair it
+    expects to differ, and any other case the `message` the check reports.
+    """
+
+    check       : type[Check]
+    path        : str
+    pattern     : str
+    replacement : str
+    message     : str | None = None
+    subject     : str | None = None
+
+    def differing(self, copy: Copy) -> set[str]:
+        """
+        Makes the edit in `copy`, then names the subject of each pair
+        `check` finds differing there.
+        """
+        copy.drift(self.path, self.pattern, self.replacement)
+        return {pair.subject for pair in self.check().pairs if pair.findings}
+
+    def reported(self, copy: Copy) -> str:
+        """
+        Makes the edit in `copy`, then joins the message of each finding
+        `check` makes there, one per line.
+        """
+        copy.drift(self.path, self.pattern, self.replacement)
+        return copy.scanned(self.check)
 
 
 class Copy(BaseModel, extra="forbid", frozen=True):

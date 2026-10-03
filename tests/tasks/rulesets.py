@@ -4,15 +4,14 @@ loading the task and answering every command through `pytest-subprocess`, so
 no test reaches GitHub.
 """
 
-from collections.abc   import Callable
+from common.tasks      import TaskLoader
 from json              import dumps
 from pytest_subprocess import FakeProcess
-from types             import ModuleType
 
 
 def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
     fp        : FakeProcess,
-    load_task : Callable[[str], ModuleType]
+    load_task : TaskLoader
 ):
     """
     Asserts that a ruleset the repository already carries is sent as a `PUT`

@@ -5,176 +5,203 @@ altered, and that the checks read a file ending in `.yaml` as they read one
 ending in `.yml`.
 """
 
-from common.audit import Copy
+from common.audit import Altered, Copy
 from pytest       import mark, param
 
-from tidemark.repo.checks    import Check
 from tidemark.repo.workflows import (
     GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck
 )
 
 
 @mark.parametrize(
-    "check, path, pattern, replacement, message",
+    "altered",
     [
         param(
-            GateCheck,
-            ".github/workflows/ci.yml",
-            r"⚓ All Clear",
-            "⚓ Nearly Clear",
-            "gate job names that main.json does not require as checks: ⚓ Nearly Clear",
+            Altered(
+                check   = GateCheck,
+                message = "gate job names that main.json does not require as checks: "
+                "⚓ Nearly Clear",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"⚓ All Clear",
+                replacement = "⚓ Nearly Clear"
+            ),
             id = "gate-renamed"
         ),
         param(
-            GateCheck,
-            ".github/rulesets/main.json",
-            r"⚓ All Clear",
-            "⚓ Nearly Clear",
-            "requires checks that match no gate job's name: ⚓ Nearly Clear",
+            Altered(
+                check   = GateCheck,
+                message = "requires checks that match no gate job's name: "
+                "⚓ Nearly Clear",
+                path        = ".github/rulesets/main.json",
+                pattern     = r"⚓ All Clear",
+                replacement = "⚓ Nearly Clear"
+            ),
             id = "gate-context-drift"
         ),
         param(
-            GateCheck,
-            ".github/workflows/pages.yml",
-            r"\n  gate:\n",
-            "\n  landing:\n",
-            "ends on no gate job",
+            Altered(
+                check       = GateCheck,
+                message     = "ends on no gate job",
+                path        = ".github/workflows/pages.yml",
+                pattern     = r"\n  gate:\n",
+                replacement = "\n  landing:\n"
+            ),
             id = "gate-missing"
         ),
         param(
-            GateCheck,
-            ".github/workflows/pages.yml",
-            r"needs           : \[build, deploy\]",
-            "needs           : build",
-            "the gate job does not wait for deploy",
+            Altered(
+                check       = GateCheck,
+                message     = "the gate job does not wait for deploy",
+                path        = ".github/workflows/pages.yml",
+                pattern     = r"needs           : \[build, deploy\]",
+                replacement = "needs           : build"
+            ),
             id = "gate-unwatched"
         ),
         param(
-            GateCheck,
-            ".github/workflows/pages.yml",
-            r"    needs           : \[build, deploy\]\n",
-            "",
-            "the gate job does not wait for build and deploy",
+            Altered(
+                check       = GateCheck,
+                message     = "the gate job does not wait for build and deploy",
+                path        = ".github/workflows/pages.yml",
+                pattern     = r"    needs           : \[build, deploy\]\n",
+                replacement = ""
+            ),
             id = "gate-needs-absent"
         ),
         param(
-            GateCheck,
-            ".github/workflows/ci.yml",
-            r"\n  gate:\n    name +: [^\n]*\n",
-            "\n  gate:\n",
-            "the gate job sets no name",
+            Altered(
+                check       = GateCheck,
+                message     = "the gate job sets no name",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"\n  gate:\n    name +: [^\n]*\n",
+                replacement = "\n  gate:\n"
+            ),
             id = "gate-unnamed"
         ),
         param(
-            SummaryCheck,
-            ".github/workflows/pages.yml",
-            r"run  : mise run py:cover\n",
-            "run  : mise run py:cover -- --cov-report "
-            '"markdown-append:$GITHUB_STEP_SUMMARY"\n',
-            "writes to the workflow step summary",
+            Altered(
+                check       = SummaryCheck,
+                message     = "writes to the workflow step summary",
+                path        = ".github/workflows/pages.yml",
+                pattern     = r"run  : mise run py:cover\n",
+                replacement = "run  : mise run py:cover -- --cov-report "
+                '"markdown-append:$GITHUB_STEP_SUMMARY"\n'
+            ),
             id = "summaries-written"
         ),
         param(
-            SummaryCheck,
-            ".github/workflows/pages.yml",
-            r"run  : mise run py:cover\n",
-            "run  : mise run gha:summarize\n",
-            "the build job writes to the workflow step summary",
+            Altered(
+                check       = SummaryCheck,
+                message     = "the build job writes to the workflow step summary",
+                path        = ".github/workflows/pages.yml",
+                pattern     = r"run  : mise run py:cover\n",
+                replacement = "run  : mise run gha:summarize\n"
+            ),
             id = "summaries-task"
         ),
         param(
-            SummaryCheck,
-            ".github/actions/provision/action.yml",
-            r"    - name : Install mise tools",
-            "    - name  : Note the workflow run\n"
-            "      shell : bash\n"
-            '      run   : echo done >> "$GITHUB_STEP_SUMMARY"\n'
-            "\n"
-            "    - name : Install mise tools",
-            "the action writes to the workflow step summary",
+            Altered(
+                check       = SummaryCheck,
+                message     = "the action writes to the workflow step summary",
+                path        = ".github/actions/provision/action.yml",
+                pattern     = r"    - name : Install mise tools",
+                replacement = "    - name  : Note the workflow run\n"
+                "      shell : bash\n"
+                '      run   : echo done >> "$GITHUB_STEP_SUMMARY"\n'
+                "\n"
+                "    - name : Install mise tools"
+            ),
             id = "summaries-action"
         ),
         param(
-            KitCheck,
-            ".github/workflows/site.yml",
-            r"lychee bun node",
-            "lychee bun",
-            "jobs install tool subsets no 🌊 Warm job saves",
+            Altered(
+                check       = KitCheck,
+                message     = "jobs install tool subsets no 🌊 Warm job saves",
+                path        = ".github/workflows/site.yml",
+                pattern     = r"lychee bun node",
+                replacement = "lychee bun"
+            ),
             id = "kits-subset-unsaved"
         ),
         param(
-            KitCheck,
-            ".github/workflows/pages.yml",
-            r"with : \{ tools: python uv \}",
-            "with : { tools: python }",
-            "jobs install tool subsets no 🌊 Warm job saves: python",
+            Altered(
+                check       = KitCheck,
+                message     = "jobs install tool subsets no 🌊 Warm job saves: python",
+                path        = ".github/workflows/pages.yml",
+                pattern     = r"with : \{ tools: python uv \}",
+                replacement = "with : { tools: python }"
+            ),
             id = "kits-workflow-step-input-unsaved"
         ),
         param(
-            KitCheck,
-            ".github/workflows/warm.yml",
-            r"tools : python uv\n",
-            "tools : python\n",
-            "🌊 Warm saves tool subsets no job installs",
+            Altered(
+                check       = KitCheck,
+                message     = "🌊 Warm saves tool subsets no job installs",
+                path        = ".github/workflows/warm.yml",
+                pattern     = r"tools : python uv\n",
+                replacement = "tools : python\n"
+            ),
             id = "kits-subset-unread"
         ),
         param(
-            ManifestCheck,
-            ".github/actions/provision/action.yml",
-            r"    - name : Install",
-            "    - &install\n      name : Install",
-            "rejects a YAML anchor",
+            Altered(
+                check       = ManifestCheck,
+                message     = "rejects a YAML anchor",
+                path        = ".github/actions/provision/action.yml",
+                pattern     = r"    - name : Install",
+                replacement = "    - &install\n      name : Install"
+            ),
             id = "manifests-anchor"
         ),
         param(
-            ProvisionCheck,
-            ".github/workflows/pages.yml",
-            r"with : \{ caches: bun \}",
-            "with : { cache: bun }",
-            "passes the provisioning action undeclared inputs: cache",
+            Altered(
+                check       = ProvisionCheck,
+                message     = "passes the provisioning action undeclared inputs: cache",
+                path        = ".github/workflows/pages.yml",
+                pattern     = r"with : \{ caches: bun \}",
+                replacement = "with : { cache: bun }"
+            ),
             id = "provisions-input-undeclared"
         ),
         param(
-            ProvisionCheck,
-            ".github/workflows/warm.yml",
-            r"      - docs/bun\.lock\n",
-            "",
-            "the push filter omits files a cache key hashes: docs/bun.lock",
+            Altered(
+                check   = ProvisionCheck,
+                message = "the push filter omits files a cache key hashes: "
+                "docs/bun.lock",
+                path        = ".github/workflows/warm.yml",
+                pattern     = r"      - docs/bun\.lock\n",
+                replacement = ""
+            ),
             id = "provisions-keyed-file-unwatched"
         ),
         param(
-            RowCheck,
-            ".github/workflows/site.yml",
-            r" +- command : mise run site:scour\n +name +: \S+ \w+\n",
-            "",
-            "repo:verify depends on tasks no row runs: site:scour",
+            Altered(
+                check       = RowCheck,
+                message     = "repo:verify depends on tasks no row runs: site:scour",
+                path        = ".github/workflows/site.yml",
+                pattern     = r" +- command : mise run site:scour\n +name +: \S+ \w+\n",
+                replacement = ""
+            ),
             id = "rows-dropped-from-the-matrix"
         ),
         param(
-            RowCheck,
-            ".mise/tasks/repo/verify",
-            r'#MISE   "site:lint",\n',
-            "",
-            "a row runs tasks repo:verify does not depend on: site:lint",
+            Altered(
+                check   = RowCheck,
+                message = "a row runs tasks repo:verify does not depend on: site:lint",
+                path    = ".mise/tasks/repo/verify",
+                pattern = r'#MISE   "site:lint",\n',
+                replacement = ""
+            ),
             id = "rows-dropped-from-the-sweep"
         )
     ]
 )
-def test_drift_fails_its_check(
-    audited     : Copy,
-    check       : type[Check],
-    message     : str,
-    path        : str,
-    pattern     : str,
-    replacement : str
-):
+def test_drift_fails_its_check(altered: Altered, audited: Copy):
     """
-    Asserts that altering one file the `check` reads makes the check report
-    the message the case names.
+    Asserts that each case's edit makes the check it names report the
+    message it expects.
     """
-    audited.drift(path, pattern, replacement)
-
-    assert message in audited.scanned(check)
+    assert altered.message in altered.reported(audited)
 
 
 def test_the_gate_check_reads_a_yaml_workflow(audited: Copy):

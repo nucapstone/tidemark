@@ -130,7 +130,12 @@ class ParityCheck(Check):
                 homes[action].append((path, pin))
 
         return [
-            Parity(label=f"{action} in {first} ↔ {home}", left=pin, right=repeat)
+            Parity(
+                label   = f"{action} in {first} ↔ {home}",
+                left    = pin,
+                right   = repeat,
+                subject = f"{action} pin"
+            )
             for action, [(first, pin), *rest] in sorted(homes.items())
             for home, repeat in rest
         ]
@@ -154,7 +159,8 @@ class ParityCheck(Check):
                     pattern = rf"{badge}\.svg[^\n]*?(?:-|color=)({DIGITS})\b",
                     text    = landing
                 ),
-                right = toronto
+                right   = toronto,
+                subject = f"{badge} badge color"
             )
             for badge in sorted(
                 glyph.stem for glyph in Path("docs/assets/badges").glob("*.svg")
@@ -174,8 +180,9 @@ class ParityCheck(Check):
             Parity(
                 label = f"src/tidemark/figures/theme.py Faces {kind} package ↔ "
                 "docs/package.json",
-                left  = face.package,
-                right = face.package if face.package in site else "no such package"
+                left    = face.package,
+                right   = face.package if face.package in site else "no such package",
+                subject = f"{kind} face package"
             )
             for kind, face in Theme().faces
         ]
@@ -183,8 +190,7 @@ class ParityCheck(Check):
     @property
     def pairs(self) -> list[Parity]:
         """
-        Pairs each declaration with the one it has to equal, beside a label
-        naming the file each of the two sits in.
+        Pairs each declaration with the one it has to equal.
         """
         manifest = self.tree.parsed("pyproject.toml")
         tools    = self.tree.parsed(".mise/config.toml")["tools"]
@@ -209,13 +215,15 @@ class ParityCheck(Check):
                     pattern = r"python\.svg.*?(\d+\.\d+)\+",
                     text    = landing
                 ),
-                right = floor
+                right   = floor,
+                subject = "Python version"
             ),
             Parity(
                 label = "pyproject.toml target-version ↔ pyproject.toml "
                 "requires-python",
-                left  = manifest["tool"]["prose"]["target-version"],
-                right = floor
+                left    = manifest["tool"]["prose"]["target-version"],
+                right   = floor,
+                subject = "Python version"
             ),
             Parity(
                 label = "gha/summarize.py requires-python ↔ pyproject.toml "
@@ -225,12 +233,14 @@ class ParityCheck(Check):
                     pattern = r'requires-python\s*=\s*"([^"]+)"',
                     text    = script
                 ),
-                right = project["requires-python"]
+                right   = project["requires-python"],
+                subject = "Python version"
             ),
             Parity(
-                label = ".mise/config.toml python ↔ pyproject.toml requires-python",
-                left  = self.major_minor(tools["python"]),
-                right = floor
+                label   = ".mise/config.toml python ↔ pyproject.toml requires-python",
+                left    = self.major_minor(tools["python"]),
+                right   = floor,
+                subject = "Python version"
             ),
             Parity(
                 label = f"{readme} Docs badge ↔ pyproject.toml Homepage",
@@ -240,7 +250,8 @@ class ParityCheck(Check):
                     pattern = r"docs\.svg[^\n]*\]\((\S+?)\)",
                     text    = landing
                 ),
-                right = homepage
+                right   = homepage,
+                subject = "site address"
             ),
             Parity(
                 label = f"{readme} Coverage badge ↔ pyproject.toml Homepage",
@@ -249,27 +260,32 @@ class ParityCheck(Check):
                     pattern = r"badge/dynamic/json\?url=([^&]+)",
                     text    = landing
                 ),
-                right = urljoin(homepage, "coverage.json")
+                right   = urljoin(homepage, "coverage.json"),
+                subject = "site address"
             ),
             Parity(
-                label = "pyproject.toml Documentation ↔ pyproject.toml Homepage",
-                left  = project["urls"]["Documentation"],
-                right = homepage
+                label   = "pyproject.toml Documentation ↔ pyproject.toml Homepage",
+                left    = project["urls"]["Documentation"],
+                right   = homepage,
+                subject = "site address"
             ),
             Parity(
                 label = "CITATION.cff license ↔ pyproject.toml license, its first term",
-                left  = cited["license"],
-                right = code
+                left    = cited["license"],
+                right   = code,
+                subject = "license"
             ),
             Parity(
-                label = "CITATION.cff version ↔ pyproject.toml version",
-                left  = cited["version"],
-                right = project["version"]
+                label   = "CITATION.cff version ↔ pyproject.toml version",
+                left    = cited["version"],
+                right   = project["version"],
+                subject = "version"
             ),
             Parity(
-                label = "CITATION.cff repository-code ↔ pyproject.toml Repository",
-                left  = cited["repository-code"],
-                right = project["urls"]["Repository"]
+                label   = "CITATION.cff repository-code ↔ pyproject.toml Repository",
+                left    = cited["repository-code"],
+                right   = project["urls"]["Repository"],
+                subject = "repository address"
             ),
             Parity(
                 label = "CITATION.cff authors ↔ pyproject.toml authors",
@@ -277,12 +293,14 @@ class ParityCheck(Check):
                     f"{author['given-names']} {author['family-names']}"
                     for author in cited["authors"]
                 ],
-                right = authors
+                right   = authors,
+                subject = "authors"
             ),
             Parity(
-                label = "LICENSE.md title ↔ pyproject.toml license, its first term",
-                left  = notice.partition("\n")[0],
-                right = f"{code} License"
+                label   = "LICENSE.md title ↔ pyproject.toml license, its first term",
+                left    = notice.partition("\n")[0],
+                right   = f"{code} License",
+                subject = "license"
             ),
             Parity(
                 label = "LICENSE.md copyright holders ↔ pyproject.toml authors",
@@ -291,7 +309,8 @@ class ParityCheck(Check):
                     pattern = r"Copyright \(c\) \d{4} (.+)",
                     text    = notice
                 ),
-                right = self.serial(authors)
+                right   = self.serial(authors),
+                subject = "authors"
             ),
             Parity(
                 label = "gha/summarize.py minijinja pin ↔ installed minijinja version",
@@ -300,22 +319,26 @@ class ParityCheck(Check):
                     pattern = r'minijinja==(\S+?)"',
                     text    = script
                 ),
-                right = version("minijinja")
+                right   = version("minijinja"),
+                subject = "minijinja version"
             ),
             Parity(
-                label = "docs/package.json @vitest/coverage-v8 ↔ vitest",
-                left  = site["@vitest/coverage-v8"],
-                right = site["vitest"]
+                label   = "docs/package.json @vitest/coverage-v8 ↔ vitest",
+                left    = site["@vitest/coverage-v8"],
+                right   = site["vitest"],
+                subject = "vitest version"
             ),
             Parity(
-                label = "docs/package.json @types/node ↔ .mise/config.toml node",
-                left  = site["@types/node"].partition(".")[0],
-                right = tools["node"].partition(".")[0]
+                label   = "docs/package.json @types/node ↔ .mise/config.toml node",
+                left    = site["@types/node"].partition(".")[0],
+                right   = tools["node"].partition(".")[0],
+                subject = "Node major version"
             ),
             Parity(
-                label = "pyproject.toml required-version ↔ .mise/config.toml uv",
-                left  = manifest["tool"]["uv"]["required-version"],
-                right = f"=={tools['uv']}"
+                label   = "pyproject.toml required-version ↔ .mise/config.toml uv",
+                left    = manifest["tool"]["uv"]["required-version"],
+                right   = f"=={tools['uv']}",
+                subject = "uv version"
             ),
             *self.actions,
             *self.badges,
@@ -338,7 +361,12 @@ class ParityCheck(Check):
             if "uses" not in job
         ]
         return [
-            Parity(label=f"runs-on in {first} ↔ {home}", left=image, right=repeat)
+            Parity(
+                label   = f"runs-on in {first} ↔ {home}",
+                left    = image,
+                right   = repeat,
+                subject = "runner image"
+            )
             for home, repeat in rest
         ]
 
@@ -362,7 +390,8 @@ class ParityCheck(Check):
                         message = f"paint.ts gives the {mark} mark no width",
                         pattern = rf"(?m)^\s*'?{mark}'?\s*: outline\('\w+', ([\d.]+)",
                         text    = paint
-                    )
+                    ),
+                    subject = f"{mark} width"
                 )
                 for mark, width in theme.chrome.marks.items()
             ),
@@ -376,7 +405,8 @@ class ParityCheck(Check):
                     text    = self.tree.read(
                         "docs/.vitepress/lib/shared/drawing/schemas.ts"
                     )
-                )
+                ),
+                subject = "plate width"
             )
         ]
 

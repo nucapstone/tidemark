@@ -7,6 +7,7 @@ Each path's commands are compared against a plain snapshot under
 """
 
 from collections.abc   import Callable
+from common.tasks      import TaskLoader
 from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
@@ -14,18 +15,17 @@ from pytest_subprocess import FakeProcess
 from shlex             import join
 from subprocess        import CalledProcessError
 from syrupy.assertion  import SnapshotAssertion
-from types             import ModuleType
 
-type Loader = Callable[[list[dict]], object]
+type DraftLoader = Callable[[list[dict]], object]
 
 
 @fixture
 def cut(
     fp          : FakeProcess,
-    load_task   : Callable[[str], ModuleType],
+    load_task   : TaskLoader,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
-) -> Loader:
+) -> DraftLoader:
     """
     Writes a scratch manifest carrying version `0.2.0` and enters its
     directory, with every `gh` command the task runs answered by `fp`.
@@ -79,7 +79,7 @@ def cut(
 def test_the_path_follows_the_release_carrying_the_version(
     capsys   : CaptureFixture[str],
     code     : int,
-    cut      : Loader,
+    cut      : DraftLoader,
     releases : list[dict],
     state    : str
 ):
@@ -114,7 +114,7 @@ def test_the_path_follows_the_release_carrying_the_version(
     ]
 )
 def test_each_path_runs_the_gh_commands_its_snapshot_holds(
-    cut      : Loader,
+    cut      : DraftLoader,
     fp       : FakeProcess,
     releases : list[dict],
     snapshot : SnapshotAssertion
@@ -133,7 +133,7 @@ def test_each_path_runs_the_gh_commands_its_snapshot_holds(
 
 def test_a_denial_emits_the_published_release_s_url(
     capsys : CaptureFixture[str],
-    cut    : Loader
+    cut    : DraftLoader
 ):
     """
     Asserts that a denial emits the published release's URL rather than the
@@ -151,7 +151,7 @@ def test_a_denial_emits_the_published_release_s_url(
 
 def test_a_denial_names_the_version_bump_as_the_fix(
     capsys : CaptureFixture[str],
-    cut    : Loader
+    cut    : DraftLoader
 ):
     """
     Asserts that a published release for the version prints an error
@@ -165,7 +165,7 @@ def test_a_denial_names_the_version_bump_as_the_fix(
     assert "mise bump" in annotation
 
 
-def test_a_failed_listing_read_stops_the_run(cut: Loader, fp: FakeProcess):
+def test_a_failed_listing_read_stops_the_run(cut: DraftLoader, fp: FakeProcess):
     """
     Asserts that a failed read of the release listing raises rather than
     falling through to the create path, because a failed read cannot show
@@ -179,7 +179,7 @@ def test_a_failed_listing_read_stops_the_run(cut: Loader, fp: FakeProcess):
 
 
 def test_the_outputs_land_in_the_file_the_runner_names(
-    cut         : Loader,
+    cut         : DraftLoader,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ):

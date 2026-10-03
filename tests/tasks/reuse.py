@@ -7,6 +7,7 @@ then reads the outputs the task emits and the downloads it runs.
 """
 
 from collections.abc   import Callable
+from common.tasks      import TaskLoader
 from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
@@ -89,7 +90,7 @@ def run(
 @fixture
 def merged(
     fp          : FakeProcess,
-    load_task   : Callable[[str], ModuleType],
+    load_task   : TaskLoader,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ) -> Poser:
@@ -301,7 +302,7 @@ def test_the_build_job_holds_the_reads_the_reuse_task_makes():
 
 
 def test_the_build_reuses_every_report_a_pull_request_row_attaches(
-    load_task: Callable[[str], ModuleType]
+    load_task: TaskLoader
 ):
     """
     Asserts the names the `🌊 Build` job passes the reuse task, the report

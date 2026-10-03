@@ -4,14 +4,13 @@ keep or delete by hand, loading the task with the label listing answered by
 `pytest-subprocess`, so no test reaches GitHub.
 """
 
-from collections.abc   import Callable
+from common.tasks      import TaskLoader
 from pytest_subprocess import FakeProcess
-from types             import ModuleType
 
 
 def test_stray_names_only_the_labels_the_registry_does_not_declare(
     fp        : FakeProcess,
-    load_task : Callable[[str], ModuleType]
+    load_task : TaskLoader
 ):
     """
     Asserts that the labels listed for the user to keep or delete by hand

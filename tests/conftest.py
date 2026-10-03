@@ -15,6 +15,7 @@ from common.audit      import Copy
 from common.granules   import Archive, Service
 from common.hooks      import SCRATCH
 from common.services   import Answered, Recorded
+from common.tasks      import TaskLoader
 from functools         import partial
 from hypothesis        import settings
 from importlib.util    import module_from_spec, spec_from_file_location
@@ -36,14 +37,6 @@ from tidemark.storage.store  import Store
 from tidemark.swot.schedule  import Schedule
 from tidemark.swot.schemas   import OpendapPass
 
-CLEARED = (
-    "CLICOLOR", "COLORTERM", "COLUMNS", "COMMIT",
-    "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "FORCE_COLOR",
-    "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "LINES", "NETRC",
-    "NO_COLOR", "TTY_COMPATIBLE", "TTY_INTERACTIVE",
-    "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
-)
-
 settings.register_profile("ci", settings.get_profile("ci"), max_examples=200)
 settings.register_profile(
     "default",
@@ -63,6 +56,57 @@ class PlainFile(SingleFileSnapshotExtension):
 
     _write_mode    = WriteMode.TEXT
     file_extension = "txt"
+
+
+class Withheld(BaseModel, extra="forbid", frozen=True):
+    """
+    The shell variables the autouse `environment` fixture clears before
+    every test, any of which would let the machine running the suite change
+    a result, grouped by what the variables in each group hold.
+    """
+
+    console: tuple[str, ...] = (
+        "CLICOLOR", "COLORTERM", "COLUMNS", "FORCE_COLOR",
+        "LINES", "NO_COLOR", "TTY_COMPATIBLE", "TTY_INTERACTIVE"
+    )
+    """
+    The variables that set whether a console prints color, how wide and how
+    tall it lays out what it prints, and whether it treats its stream as an
+    interactive terminal.
+    """
+
+    directories: tuple[str, ...] = (
+        "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
+    )
+    """
+    The variables naming the directories where a tool keeps its
+    configuration, data, and state, which the XDG convention defines.
+    """
+
+    login: tuple[str, ...] = (
+        "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "NETRC"
+    )
+    """
+    The variables holding a NASA Earthdata login, and `NETRC`, which names
+    the file `earthaccess` reads a saved login from.
+    """
+
+    workflow: tuple[str, ...] = (
+        "COMMIT", "GITHUB_HEAD_REF", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"
+    )
+    """
+    The variables a GitHub Actions workflow run sets, naming the commit the
+    workflow reports on, the branch a pull request merges from, and the
+    files a runner collects a workflow step's outputs and the workflow run's
+    summary page from.
+    """
+
+    @property
+    def grouped(self) -> dict[str, str]:
+        """
+        Maps each variable to the group holding it.
+        """
+        return {name: group for group, names in self for name in names}
 
 
 @fixture
@@ -181,14 +225,8 @@ def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
 @fixture(autouse=True)
 def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     """
-    Clears every shell variable `CLEARED` names, any of which would let the
-    machine running the suite change a result. Some of them set whether a
-    console prints color and how wide it lays out a line, some hold a NASA
-    Earthdata login, `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY` name the
-    files a GitHub Actions runner collects a workflow step's outputs and a
-    workflow run's summary page from, `COMMIT` names the commit a workflow
-    reports on, and the rest name the directories where a tool keeps its
-    configuration, data, and state, which the XDG convention defines.
+    Clears every shell variable `Withheld` lists, where the docstring of
+    each group says what its variables hold.
 
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
     from choosing a color system, then points `HOME`, `HOOKS_STATE_DIR`,
@@ -207,7 +245,7 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     that file as one to skip and this checkout as one to trust, so a test
     can read the task listing.
     """
-    for name in CLEARED:
+    for name in Withheld().grouped:
         monkeypatch.delenv(name, raising=False)
 
     settled = Path.home() / ".config" / "mise" / "config.toml"
@@ -240,7 +278,7 @@ def linked(workspace: Path) -> Path:
 
 
 @fixture(scope="session")
-def load_task(pytestconfig: Config) -> Callable[[str], ModuleType]:
+def load_task(pytestconfig: Config) -> TaskLoader:
     """
     Imports a task script as a module, so a test calls that script's checks
     directly.

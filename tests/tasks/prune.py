@@ -5,7 +5,7 @@ memory, and answer every `gh` command it runs through `pytest-subprocess`,
 so no test runs `gh`.
 """
 
-from collections.abc   import Callable
+from common.tasks      import TaskLoader
 from json              import dumps
 from pytest            import CaptureFixture, Config, fixture, mark, raises
 from pytest_subprocess import FakeProcess
@@ -38,7 +38,7 @@ def entry(
 
 
 @fixture
-def prune(load_task: Callable[[str], ModuleType]) -> ModuleType:
+def prune(load_task: TaskLoader) -> ModuleType:
     """
     Loads the prune task script.
     """

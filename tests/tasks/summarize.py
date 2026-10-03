@@ -5,12 +5,12 @@ and the variables the runner sets for the workflow, then checks the status
 `Gate.summarize` returns beside the line it prints.
 """
 
-from collections.abc import Callable
-from json            import dumps
-from pathlib         import Path
-from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
-from types           import ModuleType
-from yaml            import safe_load
+from common.tasks import TaskLoader
+from json         import dumps
+from pathlib      import Path
+from pytest       import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
+from types        import ModuleType
+from yaml         import safe_load
 
 ATTACHED = "https://github.com/nucapstone/tidemark/actions/runs/1/artifacts/2"
 
@@ -91,7 +91,7 @@ def running(monkeypatch: MonkeyPatch, workflow: str):
 
 @fixture
 def summarize(
-    load_task    : Callable[[str], ModuleType],
+    load_task    : TaskLoader,
     monkeypatch  : MonkeyPatch,
     pytestconfig : Config
 ) -> ModuleType:
@@ -99,13 +99,8 @@ def summarize(
     Loads the summarize task script with the variables every summary reads
     set as a push to `main` sets them and the worktree root entered, so the
     template loader resolves its directory.
-
-    The pull-request variable is cleared, since the suite itself runs under
-    a pull request on GitHub Actions, where the runner's own would otherwise
-    reach the summary.
     """
     monkeypatch.chdir(pytestconfig.rootpath)
-    monkeypatch.delenv("GITHUB_HEAD_REF", raising=False)
     monkeypatch.setenv("GITHUB_REF_NAME", "main")
     monkeypatch.setenv("GITHUB_REPOSITORY", "nucapstone/tidemark")
     monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
