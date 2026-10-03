@@ -11,15 +11,16 @@ project's editable install, whose `dev-mode-dirs` put this directory on the
 environment's path.
 """
 
-from contextlib  import AbstractContextManager, nullcontext
-from dataclasses import dataclass
-from enum        import StrEnum
-from json        import dumps, loads
-from os          import environ
-from pathlib     import Path
-from subprocess  import CompletedProcess, check_output, run
-from tomllib     import loads as from_toml
-from typing      import Any, ClassVar, IO, Self
+from collections.abc import Iterable
+from contextlib      import AbstractContextManager, nullcontext
+from dataclasses     import dataclass
+from enum            import StrEnum
+from json            import dumps, loads
+from os              import environ
+from pathlib         import Path
+from subprocess      import CompletedProcess, check_output, run
+from tomllib         import loads as from_toml
+from typing          import Any, ClassVar, IO, Self
 
 
 class EnvironmentFile(StrEnum):
@@ -39,6 +40,25 @@ class EnvironmentFile(StrEnum):
         """
         path = environ.get(self)
         return open(path, "a", encoding="utf-8") if path else nullcontext()
+
+    def write(self, outputs: Iterable[tuple[str, str]]):
+        """
+        Appends each of `outputs`, a name beside its value, as a
+        `name=value` line in the order given, the form the runner reads
+        a step output in, or prints the lines where the variable is unset
+        or empty.
+
+        Raises:
+            ValueError: Where a value holds a line break, which the runner
+                        would read as the start of another output.
+        """
+        pairs = list(outputs)
+        if spanning := [name for name, value in pairs if "\n" in value]:
+            raise ValueError(f"the {spanning[0]} output spans more than one line")
+
+        with self.opened() as file:
+            for name, value in pairs:
+                print(f"{name}={value}", file=file)
 
 
 @dataclass(frozen=True)

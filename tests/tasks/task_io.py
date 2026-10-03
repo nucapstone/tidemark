@@ -134,6 +134,46 @@ def test_every_run_sends_the_body_on_stdin(fp: FakeProcess, run: str):
     assert [loads(each) for each in sent] == [{"build_type": "workflow"}]
 
 
+def test_an_environment_file_refuses_an_output_spanning_two_lines(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that an output whose value holds a line break raises before
+    anything is written, so no output the runner would misread reaches the
+    file.
+    """
+    named = tmp_path / "output"
+    named.write_text("", encoding="utf-8")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(named))
+
+    with raises(ValueError, match="history"):
+        EnvironmentFile.OUTPUT.write([("state", "created"), ("history", "[1,\n2]")])
+
+    assert named.read_text(encoding="utf-8") == ""
+
+
+def test_an_environment_file_writes_each_output_as_a_line(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that each output is appended as a `name=value` line in the order
+    given, after whatever an earlier step wrote.
+    """
+    named = tmp_path / "output"
+    named.write_text("first=1\n", encoding="utf-8")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(named))
+
+    EnvironmentFile.OUTPUT.write(
+        [("url", "https://example.invalid/r"), ("state", "created")]
+    )
+
+    assert named.read_text(encoding="utf-8") == (
+        "first=1\nurl=https://example.invalid/r\nstate=created\n"
+    )
+
+
 def test_attempt_returns_a_failure_rather_than_raising(fp: FakeProcess):
     """
     Asserts that `attempt` hands back a command that exits nonzero, with its

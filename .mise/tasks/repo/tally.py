@@ -216,8 +216,7 @@ class History(RootModel[list[Total]]):
         )
         (directory / self.file).write_text(f"{totals}\n", encoding="utf-8")
 
-        with EnvironmentFile.OUTPUT.opened() as output:
-            print(f"history={totals}", file=output)
+        EnvironmentFile.OUTPUT.write([("history", totals)])
 
 
 class VitestSummary(Summary):

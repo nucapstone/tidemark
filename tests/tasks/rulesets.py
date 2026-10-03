@@ -93,8 +93,9 @@ def test_configure_sends_the_settings_the_rulesets_leave_out(
     rulesets : Builder
 ):
     """
-    Asserts that the task sets the merge methods and the homepage through
-    `gh repo edit`, then sends the squash commit, Actions, and workflow
+    Asserts that the task sets the merge methods, the update button on a
+    branch behind its base, the squash commit's title and message, and the
+    homepage through `gh repo edit`, then sends the Actions and workflow
     token settings, and updates the Pages site with a `PUT` where the probe
     of it succeeds and creates it with a `POST` where the probe fails.
     """
@@ -102,14 +103,12 @@ def test_configure_sends_the_settings_the_rulesets_leave_out(
     fp.register(
         [
             "gh", "repo",
-            "edit", "--delete-branch-on-merge",
-            "--enable-merge-commit=false", "--enable-rebase-merge=false",
-            "--enable-squash-merge", "--homepage=https://tidemark.fyi/"
+            "edit", "--allow-update-branch",
+            "--delete-branch-on-merge", "--enable-merge-commit=false",
+            "--enable-rebase-merge=false", "--enable-squash-merge",
+            "--homepage=https://tidemark.fyi/",
+            "--squash-merge-commit-message=pr-title-description"
         ]
-    )
-    fp.register(
-        ["gh", "api", "repos/{owner}/{repo}", "--method", "PATCH", "--input", "-"],
-        stdin_callable = partial(sent.__setitem__, "repository")
     )
     fp.register(
         [
@@ -143,12 +142,6 @@ def test_configure_sends_the_settings_the_rulesets_leave_out(
         },
 
         "pages": {"build_type": "workflow"},
-
-        "repository": {
-            "allow_update_branch"         : True,
-            "squash_merge_commit_message" : "PR_BODY",
-            "squash_merge_commit_title"   : "PR_TITLE"
-        },
 
         "workflow": {
             "can_approve_pull_request_reviews" : False,

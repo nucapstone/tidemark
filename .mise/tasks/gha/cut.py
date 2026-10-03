@@ -85,14 +85,9 @@ class Draft:
         `denied`, and the URL to `$GITHUB_OUTPUT`, or prints them when it
         is unset.
         """
-        with EnvironmentFile.OUTPUT.opened() as output:
-            print(
-                f"version={self.version}",
-                f"state={state}",
-                f"url={url}",
-                file = output,
-                sep  = "\n"
-            )
+        EnvironmentFile.OUTPUT.write(
+            [("version", self.version), ("state", state), ("url", url)]
+        )
 
     def maintain(self) -> int:
         """

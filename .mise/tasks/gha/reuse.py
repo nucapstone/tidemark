@@ -150,9 +150,9 @@ class Merged(BaseModel, frozen=True):
             ),
             key = lambda pair: pair[1].name
         )
-        with EnvironmentFile.OUTPUT.opened() as output:
-            for run, artifact in reusable:
-                print(f"{artifact.name}={run.download(artifact, into)}", file=output)
+        EnvironmentFile.OUTPUT.write(
+            (artifact.name, run.download(artifact, into)) for run, artifact in reusable
+        )
 
 
 @app.default

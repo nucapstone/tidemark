@@ -65,20 +65,15 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
         GhCall.of(
             "repo",
             "edit",
+            "--allow-update-branch",
             "--delete-branch-on-merge",
             "--enable-merge-commit=false",
             "--enable-rebase-merge=false",
             "--enable-squash-merge",
-            f"--homepage={self.homepage}"
-        ).output()
-        GhCall.api(
-            "",
-            body = {
-                "allow_update_branch"         : True,
-                "squash_merge_commit_message" : "PR_BODY",
-                "squash_merge_commit_title"   : "PR_TITLE"
-            },
-            method = "PATCH"
+            f"--homepage={self.homepage}",
+            # `gh` sets the squash commit's title to the PR's title and its
+            # message to the PR's body for this value.
+            "--squash-merge-commit-message=pr-title-description"
         ).output()
         GhCall.api(
             "actions/permissions",
