@@ -192,7 +192,7 @@ class ParityCheck(Check):
         site     = self.tree.parsed("docs/package.json")["devDependencies"]
         readme   = project["readme"]
         landing  = self.tree.read(readme)
-        homepage = project["urls"]["Homepage"]
+        homepage = self.tree.homepage
         cited    = self.tree.parsed("CITATION.cff")
         authors  = [author["name"] for author in project["authors"]]
         floor    = self.major_minor(project["requires-python"])

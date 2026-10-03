@@ -27,6 +27,23 @@ def test_a_file_is_read_and_parsed_once(monkeypatch: MonkeyPatch, tmp_path: Path
     assert tree.parsed("one.yml") == {"key": "first"}
 
 
+def test_the_homepage_is_the_address_the_manifest_declares(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that the homepage is the `Homepage` address under
+    `[project.urls]` in the working directory's `pyproject.toml`.
+    """
+    monkeypatch.chdir(tmp_path)
+    Path("pyproject.toml").write_text(
+        '[project.urls]\nHomepage = "https://example.test/"\n',
+        encoding = "utf-8"
+    )
+
+    assert Tree().homepage == "https://example.test/"
+
+
 def test_the_scripts_are_the_directory_the_mise_config_puts_on_the_path(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path

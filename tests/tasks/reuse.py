@@ -259,6 +259,26 @@ def test_a_commit_no_pull_request_merged_has_no_report_reused(
     assert capsys.readouterr().out == ""
 
 
+def test_a_failed_download_stops_the_task(
+    fp       : FakeProcess,
+    merged   : Poser,
+    tmp_path : Path
+):
+    """
+    Asserts that a download `gh` refuses stops the task, so a report it
+    could not unpack never reaches the build as reused. The failing answer
+    is registered before the fixture's, so it is the first one the task
+    reads.
+    """
+    fp.register(["gh", "run", "download", fp.any()], returncode=1)
+
+    with raises(CalledProcessError):
+        merged({1: [artifact("python-coverage", 11)]}, [run(1, "ci")]).main(
+            "python-coverage",
+            into = tmp_path
+        )
+
+
 def test_a_failed_read_of_the_merged_pull_request_stops_the_task(
     fp       : FakeProcess,
     merged   : Poser,

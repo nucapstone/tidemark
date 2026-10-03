@@ -11,16 +11,12 @@ be written, so the tag is written on whatever commit `main` holds when the
 release is published.
 """
 
-from contextlib  import nullcontext
 from dataclasses import dataclass
 from functools   import cached_property
-from json        import dumps, loads as from_json
-from os          import environ
-from pathlib     import Path
-from subprocess  import check_output
+from json        import dumps, loads
 from sys         import stderr
-from tomllib     import loads as from_toml
-from typing      import Self
+from task_io     import EnvironmentFile, GhCall, Manifest
+from typing      import ClassVar, Self
 
 
 @dataclass(frozen=True)
@@ -31,29 +27,32 @@ class Draft:
     version.
     """
 
+    target: ClassVar[str] = "main"
+    """
+    The branch the draft records as the place its tag will be written.
+    """
+
     version: str
 
     @cached_property
-    def releases(self) -> list[dict]:
+    def releases(self) -> list[ListedRelease]:
         """
         Searches the repository's release listing for the version.
 
         Returns:
-            Every release carrying it, each with its `body`, `draft`, and
-            `url`, in the order the listing returns them.
+            Every release carrying it, in the order the listing returns
+            them.
         """
-        listing = self.gh(
-            "api",
-            "--method",
-            "GET",
+        listing = GhCall.api(
+            "releases",
             "--paginate",  # `gh` returns one page of 30 releases by default
-            "repos/{owner}/{repo}/releases",
             "--jq",
             # GitHub reports a release carrying no notes with a null body.
             f".[] | select(.tag_name == {dumps(self.version)}) "
-            '| {body: (.body // ""), draft, url: .html_url}'
-        )
-        return list(map(from_json, listing.splitlines()))
+            '| {body: (.body // ""), draft, url: .html_url}',
+            method = "GET"
+        ).lines()
+        return list(map(ListedRelease.read, listing))
 
     def create(self) -> str:
         """
@@ -63,23 +62,22 @@ class Draft:
         Returns:
             The draft's URL.
         """
-        return self.gh(
+        return GhCall.of(
             "release",
             "create",
             self.version,
             "--draft",
             "--generate-notes",
             "--target",
-            "main"
-        )
+            self.target
+        ).output()
 
     @classmethod
     def declared(cls) -> Self:
         """
         Reads the version `pyproject.toml` declares under `[project]`.
         """
-        manifest = from_toml(Path("pyproject.toml").read_text(encoding="utf-8"))
-        return cls(manifest["project"]["version"])
+        return cls(Manifest.read().version)
 
     def emit(self, *, state: str, url: str):
         """
@@ -87,25 +85,9 @@ class Draft:
         `denied`, and the URL to `$GITHUB_OUTPUT`, or prints them when it
         is unset.
         """
-        path = environ.get("GITHUB_OUTPUT")
-        with open(path, "a", encoding="utf-8") if path else nullcontext() as output:
-            print(
-                f"version={self.version}",
-                f"state={state}",
-                f"url={url}",
-                file = output,
-                sep  = "\n"
-            )
-
-    @staticmethod
-    def gh(*args: str) -> str:
-        """
-        Runs `gh` with `args`, raising on a nonzero status.
-
-        Returns:
-            Its stdout as text, with the surrounding whitespace removed.
-        """
-        return check_output(("gh", *args), text=True).strip()
+        EnvironmentFile.OUTPUT.write(
+            [("version", self.version), ("state", state), ("url", url)]
+        )
 
     def maintain(self) -> int:
         """
@@ -122,9 +104,9 @@ class Draft:
         Returns:
             Nonzero on the deny path, and zero on every other.
         """
-        if published := [release for release in self.releases if not release["draft"]]:
+        if published := [release for release in self.releases if release.published]:
             state = "denied"
-            url   = published[0]["url"]
+            url   = published[0].url
             print(
                 f"::error::{self.version} is already published, so run mise bump to "
                 "move [project].version in pyproject.toml to the next release.",
@@ -132,7 +114,7 @@ class Draft:
             )
         elif self.releases:
             state = "refreshed"
-            url   = self.refresh(self.releases[0]["body"])
+            url   = self.refresh(self.releases[0].body)
         else:
             state = "created"
             url   = self.create()
@@ -152,25 +134,50 @@ class Draft:
             The draft's URL as it stands after the write.
         """
         marker = "<!-- Release notes generated using configuration in "
-        notes  = self.gh(
-            "api",
-            "repos/{owner}/{repo}/releases/generate-notes",
+        notes  = GhCall.api(
+            "releases/generate-notes",
             "-f",
             f"tag_name={self.version}",
             "-f",
-            "target_commitish=main",
+            f"target_commitish={self.target}",
             "--jq",
             ".body"
-        )
-        return self.gh(
+        ).output()
+        return GhCall.of(
             "release",
             "edit",
             self.version,
             "--notes",
             body.partition(marker)[0] + notes,
             "--target",
-            "main"
-        )
+            self.target
+        ).output()
+
+
+@dataclass(frozen=True, kw_only=True)
+class ListedRelease:
+    """
+    One release carrying the draft's version, as the repository's release
+    listing returns it.
+    """
+
+    body  : str
+    draft : bool
+    url   : str
+
+    @property
+    def published(self) -> bool:
+        """
+        Tells whether the release is published rather than a draft.
+        """
+        return not self.draft
+
+    @classmethod
+    def read(cls, line: str) -> Self:
+        """
+        Reads the release from one JSON line of the listing.
+        """
+        return cls(**loads(line))
 
 
 if __name__ == "__main__":

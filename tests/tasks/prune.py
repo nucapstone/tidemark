@@ -6,35 +6,30 @@ so no test runs `gh`.
 """
 
 from collections.abc   import Callable
+from dataclasses       import asdict
+from functools         import partial
 from json              import dumps
 from pytest            import CaptureFixture, Config, fixture, mark, raises
 from pytest_subprocess import FakeProcess
 from runpy             import run_path
 from types             import ModuleType
+from typing            import Any
 
 
-def entry(
-    key        : str,
-    *,
-    cache_id   : int = 1,
-    created    : str = "2026-09-01T00:00:00.000Z",
-    ref        : str = "refs/heads/main",
-    size_bytes : int = 1
-) -> dict:
+@fixture
+def entry(prune: ModuleType) -> Callable[..., Any]:
     """
-    Poses one cache entry in the shape `gh cache list --json` lists it.
-
-    Returns:
-        That entry, saved on `main` at the start of 2026-09-01 unless a
-        test says otherwise.
+    Poses one cache entry as the task reads it from `gh cache list --json`,
+    with id 1 and one byte, saved on `main` at the start of 2026-09-01,
+    unless a test passes another value for the field.
     """
-    return {
-        "createdAt"   : created,
-        "id"          : cache_id,
-        "key"         : key,
-        "ref"         : ref,
-        "sizeInBytes" : size_bytes
-    }
+    return partial(
+        prune.Entry,
+        createdAt   = "2026-09-01T00:00:00.000Z",
+        id          = 1,
+        ref         = "refs/heads/main",
+        sizeInBytes = 1
+    )
 
 
 @fixture
@@ -82,11 +77,60 @@ def prune(load_task: Callable[[str], ModuleType]) -> ModuleType:
         ),
         (
             [
-                ("mise-v1-linux-x64-ubuntu24-2026.9.1-aaa", "2026-09-01T00:00:00.000Z"),
-                ("mise-v1-linux-x64-ubuntu24-2026.9.1-bbb", "2026-09-02T00:00:00.000Z"),
-                ("mise-v1-linux-x64-ubuntu24-2026.8.0-ccc", "2026-09-03T00:00:00.000Z")
+                (
+                    "mise-v1-linux-x64-ubuntu26-2026.9.12-aaa",
+                    "2026-09-01T00:00:00.000Z"
+                ),
+                ("mise-v1-linux-x64-ubuntu26-2026.10.0-bbb", "2026-09-02T00:00:00.000Z")
             ],
-            ["mise-v1-linux-x64-ubuntu24-2026.9.1-aaa"]
+            ["mise-v1-linux-x64-ubuntu26-2026.9.12-aaa"]
+        ),
+        (
+            [
+                (
+                    "mise-v1-linux-x64-ubuntu26-2026.9.12-a920-aaa",
+                    "2026-09-01T00:00:00.000Z"
+                ),
+                (
+                    "mise-v1-linux-x64-ubuntu26-2026.10.0-a920-bbb",
+                    "2026-09-02T00:00:00.000Z"
+                )
+            ],
+            ["mise-v1-linux-x64-ubuntu26-2026.9.12-a920-aaa"]
+        ),
+        (
+            [
+                (
+                    "mise-v1-linux-x64-ubuntu26-2026.9.12-a920-aaa",
+                    "2026-09-01T00:00:00.000Z"
+                ),
+                (
+                    "mise-v1-linux-x64-ubuntu26-2026.10.0-b48e-bbb",
+                    "2026-09-02T00:00:00.000Z"
+                )
+            ],
+            []
+        ),
+        (
+            [
+                ("mise-v1-linux-x64-ubuntu24-2026.9.6-aaa", "2026-09-01T00:00:00.000Z"),
+                ("mise-v1-linux-x64-ubuntu26-2026.10.0-bbb", "2026-09-02T00:00:00.000Z")
+            ],
+            []
+        ),
+        (
+            [
+                ("site-0.21.0", "2026-09-01T00:00:00.000Z"),
+                ("kit-0.21.0", "2026-09-02T00:00:00.000Z")
+            ],
+            []
+        ),
+        (
+            [
+                ("uv-Linux-3.13-aaa", "2026-09-01T00:00:00.000Z"),
+                ("uv-Linux-3.14-bbb", "2026-09-02T00:00:00.000Z")
+            ],
+            []
         ),
         (
             [
@@ -120,7 +164,12 @@ def prune(load_task: Callable[[str], ModuleType]) -> ModuleType:
         "the order of the listing does not change which entry is deleted",
         "the only entry of a generation is kept",
         "entries from two runner operating systems form separate generations",
-        "a different mise version starts a separate generation",
+        "a newer mise release replaces the archive of the older",
+        "a newer mise release replaces the older archive of one tool set",
+        "archives of two tool sets stay apart across mise releases",
+        "archives from two runner images stay apart across mise releases",
+        "a release at the end of a key stands as its hash",
+        "a version of two dotted numbers starts a separate generation",
         "a key with no hash to remove is never deleted",
         "every entry but the newest of a generation is deleted",
         "each generation has its own older entry deleted",
@@ -128,6 +177,7 @@ def prune(load_task: Callable[[str], ModuleType]) -> ModuleType:
     ]
 )
 def test_replaced_returns_all_but_the_newest_entry_of_each_generation(
+    entry         : Callable[..., Any],
     prune         : ModuleType,
     records       : list[tuple[str, str]],
     replaced_keys : list[str]
@@ -137,11 +187,57 @@ def test_replaced_returns_all_but_the_newest_entry_of_each_generation(
     generation replaces, and never returns the newest entry of a generation
     or an entry whose key holds no hash to remove.
     """
-    entries = [prune.Entry(**entry(key, created=created)) for key, created in records]
+    entries = [entry(createdAt=created, key=key) for key, created in records]
 
     assert [
         replaced.key for replaced in prune.Caches(entries).replaced
     ] == replaced_keys
+
+
+@mark.parametrize(
+    "text, cache, digest, release",
+    [
+        (
+            "mise-v1-linux-x64-ubuntu26-2026.10.0-fff", "mise-v1-linux-x64-ubuntu26",
+            "fff", "2026.10.0"
+        ),
+        (
+            "mise-v1-linux-x64-ubuntu26-2026.10.0-a920-fff",
+            "mise-v1-linux-x64-ubuntu26-a920",
+            "fff",
+            "2026.10.0"
+        ),
+        ("bun-Linux-fff", "bun-Linux", "fff", None),
+        ("site-0.21.0", "site", "0.21.0", None),
+        ("uv-Linux-3.13-aaa", "uv-Linux-3.13", "aaa", None),
+        ("hashless", "", None, None),
+        ("1.2.3-uv-aaa", "1.2.3-uv", "aaa", None),
+        ("uv-Linux-1.2.3rc1-aaa", "uv-Linux-1.2.3rc1", "aaa", None)
+    ],
+    ids = [
+        "a mise archive of every tool", "a mise archive of one tool set",
+        "a key naming no release", "a release at the end of a key is its hash",
+        "two dotted numbers name no release", "a key with no hash",
+        "the opening part names no release", "a release is a whole part"
+    ]
+)
+def test_a_key_reads_its_cache_its_hash_and_its_release(
+    cache   : str,
+    digest  : str | None,
+    prune   : ModuleType,
+    release : str | None,
+    text    : str
+):
+    """
+    Asserts that a key reads as the cache it names, the hash after its last
+    `-`, and the mise release between the first part and the hash, where a
+    release is three numbers joined by `.`.
+    """
+    assert prune.Key.read(text) == prune.Key(
+        cache   = cache,
+        digest  = digest,
+        release = release
+    )
 
 
 @mark.parametrize(
@@ -159,8 +255,8 @@ def test_delete_reports_whether_github_accepted_it(
     accepted : bool,
     capsys   : CaptureFixture[str],
     code     : int,
+    entry    : Callable[..., Any],
     fp       : FakeProcess,
-    prune    : ModuleType,
     reported : str
 ):
     """
@@ -175,9 +271,7 @@ def test_delete_reports_whether_github_accepted_it(
         stderr     = "HTTP 404: no such cache"
     )
 
-    assert prune.Entry(
-        **entry("uv-Linux-aaa", cache_id=7, size_bytes=11)
-    ).delete() is accepted
+    assert entry(id=7, key="uv-Linux-aaa", sizeInBytes=11).delete() is accepted
     assert reported in capsys.readouterr().out
     assert list(fp.calls) == [["gh", "cache", "delete", "7"]]
 
@@ -200,6 +294,7 @@ def test_a_failed_listing_stops_the_run_before_any_delete(
 
 def test_a_refused_delete_is_neither_counted_nor_freed(
     capsys : CaptureFixture[str],
+    entry  : Callable[..., Any],
     fp     : FakeProcess,
     prune  : ModuleType
 ):
@@ -210,10 +305,8 @@ def test_a_refused_delete_is_neither_counted_nor_freed(
     fp.register(["gh", "cache", "delete", "1"], returncode=1, stderr="HTTP 404")
     prune.Caches(
         [
-            prune.Entry(**entry("uv-Linux-aaa", size_bytes=5)),
-            prune.Entry(
-                **entry("uv-Linux-bbb", cache_id=2, created="2026-09-02T00:00:00.000Z")
-            )
+            entry(key="uv-Linux-aaa", sizeInBytes=5),
+            entry(createdAt="2026-09-02T00:00:00.000Z", id=2, key="uv-Linux-bbb")
         ]
     ).prune()
 
@@ -222,27 +315,31 @@ def test_a_refused_delete_is_neither_counted_nor_freed(
     )
 
 
-def test_replaced_keeps_entries_saved_by_different_refs_apart(prune: ModuleType):
+def test_replaced_keeps_entries_saved_by_different_refs_apart(
+    entry : Callable[..., Any],
+    prune : ModuleType
+):
     """
     Asserts that an entry `main` saved is never replaced by a newer entry
     that another branch saved, even when their keys differ only in the hash
     at the end.
     """
     entries = [
-        entry("uv-Linux-aaa"),
+        entry(key="uv-Linux-aaa"),
         entry(
-            cache_id = 2,
-            created  = "2026-09-02T00:00:00.000Z",
-            key      = "uv-Linux-bbb",
-            ref      = "refs/heads/14/warm-ci-caches"
+            createdAt = "2026-09-02T00:00:00.000Z",
+            id        = 2,
+            key       = "uv-Linux-bbb",
+            ref       = "refs/heads/14/warm-ci-caches"
         )
     ]
 
-    assert prune.Caches([prune.Entry(**each) for each in entries]).replaced == []
+    assert prune.Caches(entries).replaced == []
 
 
 def test_running_the_task_lists_every_field_and_deletes_only_replaced_entries(
     capsys       : CaptureFixture[str],
+    entry        : Callable[..., Any],
     fp           : FakeProcess,
     pytestconfig : Config
 ):
@@ -253,15 +350,18 @@ def test_running_the_task_lists_every_field_and_deletes_only_replaced_entries(
     bytes that freed.
     """
     listing = [
-        entry("uv-Linux-aaa", size_bytes=5),
+        entry(key="uv-Linux-aaa", sizeInBytes=5),
         entry(
-            cache_id   = 2,
-            created    = "2026-09-02T00:00:00.000Z",
-            key        = "uv-Linux-bbb",
-            size_bytes = 7
+            createdAt   = "2026-09-02T00:00:00.000Z",
+            id          = 2,
+            key         = "uv-Linux-bbb",
+            sizeInBytes = 7
         )
     ]
-    fp.register(["gh", "cache", "list", fp.any()], stdout=dumps(listing))
+    fp.register(
+        ["gh", "cache", "list", fp.any()],
+        stdout = dumps(list(map(asdict, listing)))
+    )
     fp.register(["gh", "cache", "delete", "1"])
     script = run_path(
         str(pytestconfig.rootpath / ".mise/tasks/gha/prune.py"),

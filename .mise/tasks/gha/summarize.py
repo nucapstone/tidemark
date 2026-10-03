@@ -14,27 +14,26 @@ success, since each workflow's own `paths` filter decides whether it runs at
 all rather than skipping a job once it has.
 """
 
-from contextlib  import nullcontext
 from dataclasses import dataclass
-from json        import loads as from_json
+from json        import loads
 from minijinja   import Environment, load_from_path
 from os          import environ
 from pathlib     import Path
-from tomllib     import loads as from_toml
+from task_io     import EnvironmentFile, Manifest
 from typing      import Self
 
 
 @dataclass(frozen=True, kw_only=True)
 class Gate:
     """
-    The gate job a workflow ends on, holding the `needs` context of the jobs
-    it waited on beside what the runner's variables say about the workflow
-    run.
+    The gate job a workflow ends on, holding each job it waited on, as the
+    workflow's `needs` context gives it, beside what the runner's variables
+    say about the workflow run.
     """
 
     commit     : str
     file       : Path
-    needs      : dict
+    needs      : dict[str, Need]
     ref        : str
     repository : str
     server     : str
@@ -45,25 +44,24 @@ class Gate:
         """
         Tells whether every job the gate waited on succeeded.
         """
-        return all(job["result"] == "success" for job in self.needs.values())
+        return all(need.succeeded for need in self.needs.values())
 
     @property
     def summary(self) -> str:
         """
-        Fills in the workflow's template from the `needs` context, so the
-        template can name any output declared by a job the gate waited on.
-        It also passes the template every output named for a coverage report
-        the workflow run attached or reused, as `reports`, for the summary
-        to link.
+        Fills in the workflow's template from the jobs the gate waited on,
+        so the template can name any output one of them declares. It also
+        passes the template every output named for a coverage report the
+        workflow run attached or reused, as `reports`, for the summary to
+        link.
         """
-        manifest  = from_toml(Path("pyproject.toml").read_text(encoding="utf-8"))
-        precision = manifest["tool"]["coverage"]["report"]["precision"]
+        precision = Manifest.read().precision
         summaries = Path(".github/scripts/summaries")
         named     = self.file.with_suffix(".md.j2").name
 
         return Environment(
             filters = {
-                "from_json" : from_json,
+                "from_json" : loads,
                 "linked"    : self.link,
                 "percent"   : lambda value, sign="": f"{value:{sign}.{precision}f}"
             },
@@ -81,8 +79,8 @@ class Gate:
             workflow    = self.workflow,
             reports     = {
                 name: url
-                for job in self.needs.values()
-                for name, url in job["outputs"].items()
+                for need in self.needs.values()
+                for name, url in need.outputs.items()
                 if name.endswith("-coverage") and url
             }
         )
@@ -104,9 +102,11 @@ class Gate:
         `COMMIT` is unset or empty.
         """
         return cls(
-            commit     = environ.get("COMMIT") or environ["GITHUB_SHA"],
-            file       = Path(environ["GITHUB_WORKFLOW_REF"].partition("@")[0]),
-            needs      = from_json(environ["NEEDS"]),
+            commit = environ.get("COMMIT") or environ["GITHUB_SHA"],
+            file   = Path(environ["GITHUB_WORKFLOW_REF"].partition("@")[0]),
+            needs  = {
+                name: Need(**job) for name, job in loads(environ["NEEDS"]).items()
+            },
             ref        = environ.get("GITHUB_HEAD_REF") or environ["GITHUB_REF_NAME"],
             repository = environ["GITHUB_REPOSITORY"],
             server     = environ["GITHUB_SERVER_URL"],
@@ -116,15 +116,32 @@ class Gate:
     def summarize(self) -> int:
         """
         Appends the summary to `$GITHUB_STEP_SUMMARY` when it is set, and
-        otherwise prints it to stdout through `nullcontext()`.
+        otherwise prints it to stdout.
 
         Returns:
             The verdict of every job the gate waited on, as an exit status.
         """
-        path = environ.get("GITHUB_STEP_SUMMARY")
-        with open(path, "a", encoding="utf-8") if path else nullcontext() as page:
+        with EnvironmentFile.SUMMARY.opened() as page:
             print(self.summary, end="", file=page)
         return 0 if self.succeeded else 1
+
+
+@dataclass(frozen=True, kw_only=True)
+class Need:
+    """
+    One job a gate job waited on, as the workflow's `needs` context gives
+    it.
+    """
+
+    outputs : dict[str, str]
+    result  : str
+
+    @property
+    def succeeded(self) -> bool:
+        """
+        Tells whether the job ended in success.
+        """
+        return self.result == "success"
 
 
 if __name__ == "__main__":
