@@ -12,12 +12,12 @@ as it was.
 """
 
 from datetime   import date, datetime
-from gha_shared import GhCall
 from json       import dumps
 from pathlib    import Path
 from pydantic   import BaseModel
 from re         import subn
 from subprocess import check_output, run
+from task_io    import GhCall
 from typing     import Self
 
 
@@ -34,8 +34,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
         """
         Reads the due date of the open milestone named for the first two
         numbers of the version, such as `0.3` for `0.3.0`, in the repository
-        `gh` resolves, which is the one `GH_REPO` names when it is set and
-        the working tree's otherwise.
+        `gh` resolves.
 
         Raises:
             CalledProcessError : Where `gh` cannot read the milestone

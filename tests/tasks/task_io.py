@@ -1,5 +1,5 @@
 """
-Pins what the module the GitHub tasks share provides: the command `GhCall`
+Pins the input and output the GitHub tasks share: the command `GhCall`
 spells and how each of its runs treats the body and the answer, the file
 `EnvironmentFile` opens, and what `Manifest` reads. It also pins that the
 module carries no execute bit and that it, `gha:cut`, and `gha:prune` import
@@ -9,16 +9,14 @@ GitHub.
 """
 
 from ast               import Import, ImportFrom, parse, walk
-from gha_shared        import EnvironmentFile, GhCall, Manifest
 from json              import loads
 from os                import X_OK, access
 from pathlib           import Path
-from pytest            import CaptureFixture, MonkeyPatch, mark, raises
+from pytest            import CaptureFixture, Config, MonkeyPatch, mark, raises
 from pytest_subprocess import FakeProcess
 from subprocess        import CalledProcessError
 from sys               import stdlib_module_names
-
-TASKS = Path(__file__).parents[2] / ".mise/tasks/gha"
+from task_io           import EnvironmentFile, GhCall, Manifest
 
 
 @mark.parametrize(
@@ -68,22 +66,14 @@ def test_a_call_spells_its_command(argv: list[str], call: GhCall):
     assert call.argv == argv
 
 
-def test_an_environment_file_appends_to_the_file_its_variable_names(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
+def test_an_empty_body_is_still_sent():
     """
-    Asserts that the file the variable names is appended to rather than
-    rewritten, so two steps writing it keep both lines.
+    Asserts that an empty body is sent as `{}`, with `--input -` closing the
+    command line, rather than dropped as though the call carried none.
     """
-    named = tmp_path / "output"
-    named.write_text("first=1\n", encoding="utf-8")
-    monkeypatch.setenv("GITHUB_OUTPUT", str(named))
+    call = GhCall.api("x", body={}, method="PUT")
 
-    with EnvironmentFile("GITHUB_OUTPUT").opened() as output:
-        print("second=2", file=output)
-
-    assert named.read_text(encoding="utf-8") == "first=1\nsecond=2\n"
+    assert (call.argv[-2:], call.stdin) == (["--input", "-"], "{}")
 
 
 @mark.parametrize(
@@ -100,28 +90,30 @@ def test_an_environment_file_stands_in_for_stdout_without_a_path(
     Asserts that the file opens onto stdout where its variable is unset or
     empty, so a task run outside a workflow prints what it would append.
     """
-    monkeypatch.setattr("gha_shared.environ", variables)
+    monkeypatch.setattr("task_io.environ", variables)
 
-    with EnvironmentFile("GITHUB_OUTPUT").opened() as output:
+    with EnvironmentFile.OUTPUT.opened() as output:
         print("state=created", file=output)
 
     assert capsys.readouterr().out == "state=created\n"
 
 
-def test_attempt_returns_a_failure_rather_than_raising(fp: FakeProcess):
+def test_an_environment_file_appends_to_the_file_its_variable_names(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
     """
-    Asserts that `attempt` hands back a command that exits nonzero, with its
-    stderr, where `output` and `call` raise.
+    Asserts that the file the variable names is appended to rather than
+    rewritten, so two steps writing it keep both lines.
     """
-    fp.register(["gh", "cache", "list"], occurrences=3, returncode=1, stderr="HTTP 403")
+    named = tmp_path / "output"
+    named.write_text("first=1\n", encoding="utf-8")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(named))
 
-    finished = GhCall.of("cache", "list").attempt()
+    with EnvironmentFile.OUTPUT.opened() as output:
+        print("second=2", file=output)
 
-    assert (finished.returncode, finished.stderr) == (1, "HTTP 403")
-    with raises(CalledProcessError):
-        GhCall.of("cache", "list").output()
-    with raises(CalledProcessError):
-        GhCall.of("cache", "list").call()
+    assert named.read_text(encoding="utf-8") == "first=1\nsecond=2\n"
 
 
 @mark.parametrize("run", ["attempt", "call", "output"])
@@ -140,6 +132,32 @@ def test_every_run_sends_the_body_on_stdin(fp: FakeProcess, run: str):
     getattr(GhCall.api("pages", body={"build_type": "workflow"}), run)()
 
     assert [loads(each) for each in sent] == [{"build_type": "workflow"}]
+
+
+def test_attempt_returns_a_failure_rather_than_raising(fp: FakeProcess):
+    """
+    Asserts that `attempt` hands back a command that exits nonzero, with its
+    stderr, where `output` and `call` raise.
+    """
+    fp.register(["gh", "cache", "list"], occurrences=3, returncode=1, stderr="HTTP 403")
+
+    finished = GhCall.of("cache", "list").attempt()
+
+    assert (finished.returncode, finished.stderr) == (1, "HTTP 403")
+    with raises(CalledProcessError):
+        GhCall.of("cache", "list").output()
+    with raises(CalledProcessError):
+        GhCall.of("cache", "list").call()
+
+
+def test_lines_splits_the_answer_into_lines(fp: FakeProcess):
+    """
+    Asserts that `lines` returns stdout split at each line break, with no
+    empty line for the break that closes it.
+    """
+    fp.register(["gh", "api", "repos/{owner}/{repo}/labels"], stdout="first\nsecond\n")
+
+    assert GhCall.api("labels").lines() == ["first", "second"]
 
 
 def test_output_strips_the_answer(fp: FakeProcess):
@@ -180,22 +198,26 @@ def test_the_manifest_reads_the_version_and_the_precision(
     assert (manifest.version, manifest.precision) == ("0.4.0", 2)
 
 
-def test_the_module_carries_no_execute_bit():
+def test_the_module_carries_no_execute_bit(pytestconfig: Config):
     """
     Asserts that the shared module cannot be run on its own, since mise
     lists every file under `.mise/tasks/` that a shell can run as a task.
     """
-    assert not access(TASKS / "gha_shared.py", X_OK)
+    assert not access(pytestconfig.rootpath / ".mise/tasks/gha/task_io.py", X_OK)
 
 
-@mark.parametrize("script", ["cut.py", "gha_shared.py", "prune.py"])
-def test_a_runner_script_imports_the_standard_library_alone(script: str):
+@mark.parametrize("script", ["cut.py", "prune.py", "task_io.py"])
+def test_a_runner_script_imports_the_standard_library_alone(
+    pytestconfig : Config,
+    script       : str
+):
     """
     Asserts that every module a script the runner's own `python3` runs
     imports ships with Python or is the shared module beside it, since that
     interpreter has no package installed.
     """
-    nodes    = list(walk(parse((TASKS / script).read_text(encoding="utf-8"))))
+    source   = pytestconfig.rootpath / ".mise/tasks/gha" / script
+    nodes    = list(walk(parse(source.read_text(encoding="utf-8"))))
     imported = [
         *(alias.name for node in nodes if isinstance(
             node,
@@ -205,6 +227,6 @@ def test_a_runner_script_imports_the_standard_library_alone(script: str):
     ]
 
     assert {name.partition(".")[0] for name in imported} <= {
-        "gha_shared",
+        "task_io",
         *stdlib_module_names
     }

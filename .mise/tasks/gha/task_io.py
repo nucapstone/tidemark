@@ -1,7 +1,8 @@
 """
-Holds what the GitHub tasks share, meaning `GhCall`, one command for the
-`gh` the machine carries, `EnvironmentFile`, a file the runner names in a
-variable for a workflow step to append to, and `Manifest`, the checkout's
+Holds the input and output the GitHub tasks run beyond their own
+logic, meaning `GhCall`, one command for the `gh` the machine carries,
+`EnvironmentFile`, the files the runner names for a workflow step to
+append its outputs and its summary to, and `Manifest`, the checkout's
 `pyproject.toml`. It runs on the standard library alone, since `gha:cut`
 and `gha:prune` import it on the runner's own `python3`, and it carries
 no execute bit, so mise lists no task for it. A task beside it imports
@@ -12,6 +13,7 @@ environment's path.
 
 from contextlib  import AbstractContextManager, nullcontext
 from dataclasses import dataclass
+from enum        import StrEnum
 from json        import dumps, loads
 from os          import environ
 from pathlib     import Path
@@ -20,14 +22,14 @@ from tomllib     import loads as from_toml
 from typing      import Any, ClassVar, IO, Self
 
 
-@dataclass(frozen=True)
-class EnvironmentFile:
+class EnvironmentFile(StrEnum):
     """
     A file the runner names in an environment variable for a workflow step
-    to append to, such as `GITHUB_OUTPUT` or `GITHUB_STEP_SUMMARY`.
+    to append to, where each member's value is that variable.
     """
 
-    variable: str
+    OUTPUT  = "GITHUB_OUTPUT"
+    SUMMARY = "GITHUB_STEP_SUMMARY"
 
     def opened(self) -> AbstractContextManager[IO[str] | None]:
         """
@@ -35,22 +37,23 @@ class EnvironmentFile:
         stdout where the variable is unset or empty, since `print` writes to
         stdout when handed `None`.
         """
-        path = environ.get(self.variable)
+        path = environ.get(self)
         return open(path, "a", encoding="utf-8") if path else nullcontext()
 
 
 @dataclass(frozen=True)
 class GhCall:
     """
-    One command for `gh`, holding its arguments and the JSON body every run
-    of it sends on stdin, if any.
+    One command for `gh`, holding its arguments and the JSON body every
+    run of it sends on stdin, if any. The command acts on the repository
+    `gh` resolves, which is the one `GH_REPO` names when it is set and the
+    working tree's otherwise.
     """
 
     repository: ClassVar[str] = "repos/{owner}/{repo}"
     """
     The path of the repository under GitHub's REST API, which `gh` fills in
-    with the repository it resolves, the one `GH_REPO` names when it is set
-    and the working tree's otherwise.
+    with the repository it resolves.
     """
 
     arguments : tuple[str, ...]
@@ -62,7 +65,11 @@ class GhCall:
         Spells the command out, asking `gh` to read the body from stdin
         wherever the call carries one.
         """
-        return ["gh", *self.arguments, *(["--input", "-"] if self.stdin else [])]
+        return [
+            "gh",
+            *self.arguments,
+            *(["--input", "-"] if self.stdin is not None else [])
+        ]
 
     @property
     def stdin(self) -> str | None:
@@ -70,7 +77,7 @@ class GhCall:
         Writes the body as the JSON each run sends `gh` on stdin, or nothing
         where the call carries no body.
         """
-        return dumps(self.body) if self.body else None
+        return dumps(self.body) if self.body is not None else None
 
     @classmethod
     def api(
@@ -108,6 +115,12 @@ class GhCall:
         """
         run(self.argv, check=True, encoding="utf-8", input=self.stdin)
 
+    def lines(self) -> list[str]:
+        """
+        Runs the command and splits its stdout into lines.
+        """
+        return self.output().splitlines()
+
     @classmethod
     def of(cls, *arguments: str, body: dict | None = None) -> Self:
         """
@@ -134,8 +147,8 @@ class GhCall:
 @dataclass(frozen=True)
 class Manifest:
     """
-    The `pyproject.toml` in the working directory, as the tasks running on
-    the standard library alone read it.
+    The `pyproject.toml` in the working directory, as the tasks that run
+    without the `tidemark` package read it.
     """
 
     table: dict

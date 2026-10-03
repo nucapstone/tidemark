@@ -19,11 +19,11 @@ from abc              import abstractmethod
 from coverage         import Coverage
 from coverage.results import Numbers, display_covered
 from cyclopts         import App, Parameter
-from gha_shared       import EnvironmentFile
 from os               import environ
 from pathlib          import Path
 from pydantic         import BaseModel, NonNegativeInt, RootModel, model_validator
 from pydantic_core    import from_json
+from task_io          import EnvironmentFile
 from typing           import Annotated, ClassVar, Self
 from urllib.parse     import urljoin
 
@@ -216,7 +216,7 @@ class History(RootModel[list[Total]]):
         )
         (directory / self.file).write_text(f"{totals}\n", encoding="utf-8")
 
-        with EnvironmentFile("GITHUB_OUTPUT").opened() as output:
+        with EnvironmentFile.OUTPUT.opened() as output:
             print(f"history={totals}", file=output)
 
 

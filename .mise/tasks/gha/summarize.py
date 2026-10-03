@@ -15,11 +15,11 @@ all rather than skipping a job once it has.
 """
 
 from dataclasses import dataclass
-from gha_shared  import EnvironmentFile, Manifest
 from json        import loads
 from minijinja   import Environment, load_from_path
 from os          import environ
 from pathlib     import Path
+from task_io     import EnvironmentFile, Manifest
 from typing      import Self
 
 
@@ -121,7 +121,7 @@ class Gate:
         Returns:
             The verdict of every job the gate waited on, as an exit status.
         """
-        with EnvironmentFile("GITHUB_STEP_SUMMARY").opened() as page:
+        with EnvironmentFile.SUMMARY.opened() as page:
             print(self.summary, end="", file=page)
         return 0 if self.succeeded else 1
 

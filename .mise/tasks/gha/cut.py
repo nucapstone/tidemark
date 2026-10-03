@@ -13,10 +13,10 @@ release is published.
 
 from dataclasses import dataclass
 from functools   import cached_property
-from gha_shared  import EnvironmentFile, GhCall, Manifest
 from json        import dumps, loads
 from sys         import stderr
-from typing      import Self
+from task_io     import EnvironmentFile, GhCall, Manifest
+from typing      import ClassVar, Self
 
 
 @dataclass(frozen=True)
@@ -25,6 +25,11 @@ class Draft:
     The draft release of one version, which the task creates, refreshes,
     or denies, depending on what the repository's releases hold for that
     version.
+    """
+
+    target: ClassVar[str] = "main"
+    """
+    The branch the draft records as the place its tag will be written.
     """
 
     version: str
@@ -46,8 +51,8 @@ class Draft:
             f".[] | select(.tag_name == {dumps(self.version)}) "
             '| {body: (.body // ""), draft, url: .html_url}',
             method = "GET"
-        ).output()
-        return list(map(ListedRelease.read, listing.splitlines()))
+        ).lines()
+        return list(map(ListedRelease.read, listing))
 
     def create(self) -> str:
         """
@@ -64,7 +69,7 @@ class Draft:
             "--draft",
             "--generate-notes",
             "--target",
-            "main"
+            self.target
         ).output()
 
     @classmethod
@@ -80,7 +85,7 @@ class Draft:
         `denied`, and the URL to `$GITHUB_OUTPUT`, or prints them when it
         is unset.
         """
-        with EnvironmentFile("GITHUB_OUTPUT").opened() as output:
+        with EnvironmentFile.OUTPUT.opened() as output:
             print(
                 f"version={self.version}",
                 f"state={state}",
@@ -139,7 +144,7 @@ class Draft:
             "-f",
             f"tag_name={self.version}",
             "-f",
-            "target_commitish=main",
+            f"target_commitish={self.target}",
             "--jq",
             ".body"
         ).output()
@@ -150,7 +155,7 @@ class Draft:
             "--notes",
             body.partition(marker)[0] + notes,
             "--target",
-            "main"
+            self.target
         ).output()
 
 

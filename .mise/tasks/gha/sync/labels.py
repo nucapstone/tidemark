@@ -3,17 +3,16 @@
 # MISE description = "Sync the GitHub labels to the registry at `.github/labels.toml`"
 """
 Creates or updates every label `.github/labels.toml` declares, as the
-`gha:sync:labels` task, on the repository `gh` resolves, which is the one
-`GH_REPO` names when it is set and the working tree's otherwise. The task
-reads the registry as a `Mirror`.
+`gha:sync:labels` task, on the repository `gh` resolves. The task reads the
+registry as a `Mirror`.
 
 Each entry runs through `gh label create --force`, which creates a missing
 label and updates the color and description of an existing one, and a label
 the registry no longer carries is listed for a hand decision.
 """
 
-from gha_shared import GhCall
-from textwrap   import indent
+from task_io  import GhCall
+from textwrap import indent
 
 from tidemark.repo.schemas import Registry
 
@@ -30,8 +29,9 @@ class Mirror(Registry):
         Reads every page of the repository's label listing for the labels
         the registry does not declare.
         """
-        listing = GhCall.api("labels", "--paginate", "--jq", ".[].name").output()
-        return set(listing.splitlines()) - self.names
+        return set(
+            GhCall.api("labels", "--paginate", "--jq", ".[].name").lines()
+        ) - self.names
 
     def apply(self):
         """

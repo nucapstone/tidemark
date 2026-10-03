@@ -12,13 +12,13 @@ an output named for the report.
 
 from collections.abc import Collection
 from cyclopts        import App, Parameter
-from gha_shared      import EnvironmentFile, GhCall
 from more_itertools  import unique_everseen
 from operator        import attrgetter
 from os              import environ
 from pathlib         import Path
 from pydantic        import AliasPath, BaseModel, Field
 from subprocess      import check_output
+from task_io         import EnvironmentFile, GhCall
 from typing          import Annotated, Self
 
 app = App(name="gha:reuse", version_flags=())
@@ -150,7 +150,7 @@ class Merged(BaseModel, frozen=True):
             ),
             key = lambda pair: pair[1].name
         )
-        with EnvironmentFile("GITHUB_OUTPUT").opened() as output:
+        with EnvironmentFile.OUTPUT.opened() as output:
             for run, artifact in reusable:
                 print(f"{artifact.name}={run.download(artifact, into)}", file=output)
 

@@ -3,46 +3,32 @@
 # MISE description = "Apply the rulesets and the repository settings they leave out"
 """
 Creates or updates every ruleset `.github/rulesets/*.json` declares, as the
-`gha:sync:rulesets` task, on the repository `gh` resolves, which is the one
-`GH_REPO` names when it is set and the working tree's otherwise. The task
-reads the rulesets as `Rulesets`, and it then sets the merge, homepage,
-Actions, and Pages settings the rulesets leave to the repository itself.
-It takes the homepage from the `Homepage` address `pyproject.toml` declares
-under `[project.urls]`.
+`gha:sync:rulesets` task, on the repository `gh` resolves. The task reads
+the rulesets as `Rulesets`, and it then sets the merge, homepage, Actions,
+and Pages settings the rulesets leave to the repository itself. It takes
+the homepage from the `Homepage` address `pyproject.toml` declares under
+`[project.urls]`.
 """
 
 from functools     import cached_property
-from gha_shared    import GhCall
 from pathlib       import Path
-from pydantic      import BaseModel, RootModel
+from pydantic      import BaseModel
 from pydantic_core import from_json
+from task_io       import GhCall
 from typing        import Self
 
 from tidemark.repo.tree import Tree
 
 
-class Ruleset(RootModel[dict], frozen=True):
-    """
-    One ruleset `.github/rulesets/` declares, held as it is written, which
-    is the body the task sends GitHub.
-    """
-
-    @property
-    def name(self) -> str:
-        """
-        Reads the name GitHub knows the ruleset by.
-        """
-        return self.root["name"]
-
-
 class Rulesets(BaseModel, extra="forbid", frozen=True):
     """
-    The rulesets `.github/rulesets/` declares, each keyed by the file it is
-    read from, beside the homepage address, which is one of the repository
-    settings the rulesets leave out.
+    The rulesets `.github/rulesets/` declares, each held as its file writes
+    it, which is the body the task sends GitHub, and keyed by that file,
+    beside the homepage address, which is one of the repository settings the
+    rulesets leave out.
     """
 
-    declared : dict[Path, Ruleset]
+    declared : dict[Path, dict]
     homepage : str
 
     @cached_property
@@ -62,15 +48,13 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
         ruleset of the same name, and creates it otherwise.
         """
         for path, ruleset in self.declared.items():
-            if (existing := self.live.get(ruleset.name)) is not None:
-                (
-                    GhCall.api(f"rulesets/{existing}", body=ruleset.root, method="PUT")
-                          .output()
-                )
-                print(f"updated {ruleset.name!r} from {path}")
+            name = ruleset["name"]
+            if (existing := self.live.get(name)) is not None:
+                GhCall.api(f"rulesets/{existing}", body=ruleset, method="PUT").output()
+                print(f"updated {name!r} from {path}")
             else:
-                GhCall.api("rulesets", body=ruleset.root, method="POST").output()
-                print(f"created {ruleset.name!r} from {path}")
+                GhCall.api("rulesets", body=ruleset, method="POST").output()
+                print(f"created {name!r} from {path}")
 
     def configure(self):
         """

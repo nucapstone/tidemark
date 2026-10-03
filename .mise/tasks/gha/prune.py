@@ -13,11 +13,11 @@ number of bytes freed.
 """
 
 from dataclasses import dataclass, fields
-from gha_shared  import GhCall
 from itertools   import groupby
 from json        import loads
 from operator    import attrgetter
 from re          import fullmatch
+from task_io     import GhCall
 from typing      import Self
 
 
