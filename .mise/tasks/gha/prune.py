@@ -4,11 +4,12 @@
 Deletes the Actions cache entries that newer workflow runs have replaced,
 as the `gha:prune` task that the `🧹 Prune` job of the `🌊 Warm` workflow
 runs with the runner's own interpreter and the `gh` installed on it. The
-task reads every entry into `Caches` as an `Entry`, groups the entries
-by the `Generation` each one's `Key` names, and keeps the newest of each.
-It deletes the older ones through `gh cache delete` under the prune job's
-`actions: write` permission, and prints a line for each deleted entry and
-then the total number of bytes freed.
+task reads every entry into `Caches` as an `Entry`, groups the entries by
+`Generation`, the cache each one's `Key` names beside the branch or pull
+request that saved it, and keeps the newest of each. It deletes the older
+ones through `gh cache delete` under the prune job's `actions: write`
+permission, and prints a line for each deleted entry and then the total
+number of bytes freed.
 """
 
 from dataclasses import dataclass, fields
@@ -79,9 +80,9 @@ class Entry:
 @dataclass(frozen=True, kw_only=True, order=True)
 class Generation:
     """
-    The versions of one cache, meaning every entry one branch or pull
-    request saved under a key naming that cache, ordered so `sorted` and
-    `groupby` take it as it stands.
+    The cache a key names and the branch or pull request that saved it,
+    which every version of that cache shares, compared field by field in the
+    order declared.
     """
 
     cache : str
@@ -112,9 +113,9 @@ class Key:
     def read(cls, key: str) -> Self:
         """
         Splits `key` on `-`, taking the last part as the hash wherever
-        another part comes before it, the release as a part between the
-        first and the hash written as three numbers joined by `.`, and the
-        cache as the parts before the hash without the release.
+        another part comes before it, the first part after the opening one
+        that is three numbers joined by `.` as the release, and every part
+        before the hash other than the release as the cache.
         """
         *named, last = key.split("-")
         release      = next(

@@ -210,12 +210,15 @@ def test_replaced_returns_all_but_the_newest_entry_of_each_generation(
         ("bun-Linux-fff", "bun-Linux", "fff", None),
         ("site-0.21.0", "site", "0.21.0", None),
         ("uv-Linux-3.13-aaa", "uv-Linux-3.13", "aaa", None),
-        ("hashless", "", None, None)
+        ("hashless", "", None, None),
+        ("1.2.3-uv-aaa", "1.2.3-uv", "aaa", None),
+        ("uv-Linux-1.2.3rc1-aaa", "uv-Linux-1.2.3rc1", "aaa", None)
     ],
     ids = [
         "a mise archive of every tool", "a mise archive of one tool set",
         "a key naming no release", "a release at the end of a key is its hash",
-        "two dotted numbers name no release", "a key with no hash"
+        "two dotted numbers name no release", "a key with no hash",
+        "the opening part names no release", "a release is a whole part"
     ]
 )
 def test_a_key_reads_its_cache_its_hash_and_its_release(
