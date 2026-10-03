@@ -96,10 +96,10 @@ class Withheld(BaseModel, extra="forbid", frozen=True):
     )
     """
     The variables a GitHub Actions workflow run carries, meaning the
-    `COMMIT` each workflow here sets to name the commit it reports on, and
-    the ones the runner sets to name the branch a pull request merges from
-    and the files it collects a workflow step's outputs and the workflow
-    run's summary page from.
+    `COMMIT` a workflow here sets in its own `env` to name the commit it
+    reports on, and the ones the runner sets to name the branch a pull
+    request merges from and the files it collects a workflow step's outputs
+    and the workflow run's summary page from.
     """
 
     @property

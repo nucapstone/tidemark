@@ -1,7 +1,8 @@
 """
 Pins that the parity and lockfile checks can still fail, running each over
-a scratch copy of the files it reads with one file altered, and that the
-runner comparison leaves out a job calling a reusable workflow.
+a scratch copy of the files it reads with one file altered, that a pattern
+matching nothing reads as the message it was given, and that the runner
+comparison leaves out a job calling a reusable workflow.
 """
 
 from common.audit import Altered, Copy

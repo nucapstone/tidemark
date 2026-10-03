@@ -1,7 +1,8 @@
 """
-Pins the annotation a `Finding` writes, which the runner reads to place
-the finding on the file and the line it names, and the label names the
-`Registry` declares and admits.
+Pins the annotation a `Finding` writes, which the runner reads to place the
+finding on the file and the line it names, the message a `Parity` reports
+where its two sides differ, and the label names the `Registry` declares
+and admits.
 """
 
 from pathlib import Path
