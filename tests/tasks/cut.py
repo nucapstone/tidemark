@@ -196,3 +196,26 @@ def test_the_outputs_land_in_the_file_the_runner_names(
     assert output.read_text(encoding="utf-8") == (
         "version=0.2.0\nstate=created\nurl=https://example.invalid/r\n"
     )
+
+
+@mark.parametrize(
+    "draft, published",
+    [(True, False), (False, True)],
+    ids = ["a draft", "a published release"]
+)
+def test_a_listed_release_reads_its_line_of_the_listing(
+    draft     : bool,
+    load_task : Callable[[str], ModuleType],
+    published : bool
+):
+    """
+    Asserts that a line of the release listing reads as the release's notes,
+    its address, and whether it is published rather than a draft.
+    """
+    release = load_task(".mise/tasks/gha/cut.py").ListedRelease.read(
+        dumps({"body": "notes", "draft": draft, "url": "https://example.invalid/r"})
+    )
+
+    assert (release.body, release.published, release.url) == (
+        "notes", published, "https://example.invalid/r"
+    )

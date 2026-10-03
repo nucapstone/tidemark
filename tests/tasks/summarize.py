@@ -333,3 +333,21 @@ def test_a_summary_leaves_out_what_its_run_did_not_publish(
 
     assert summarize.Gate.running().summarize() == 1
     assert absent not in capsys.readouterr().out
+
+
+@mark.parametrize(
+    "result, succeeded",
+    [("success", True), ("failure", False), ("skipped", False), ("cancelled", False)],
+    ids = ["success", "failure", "skipped", "cancelled"]
+)
+def test_a_need_succeeded_only_where_its_job_ended_in_success(
+    result    : str,
+    succeeded : bool,
+    summarize : ModuleType
+):
+    """
+    Asserts that a job the gate waited on counts as succeeded only where
+    it ended in success, so a skipped or cancelled job fails the gate as a
+    failed one does.
+    """
+    assert summarize.Need(outputs={}, result=result).succeeded is succeeded

@@ -1,0 +1,152 @@
+"""
+Holds what the GitHub tasks share, meaning `GhCall`, one command for the
+`gh` the machine carries, `EnvironmentFile`, a file the runner names in a
+variable for a workflow step to append to, and `Manifest`, the checkout's
+`pyproject.toml`. It runs on the standard library alone, since `gha:cut`
+and `gha:prune` import it on the runner's own `python3`, and it carries
+no execute bit, so mise lists no task for it. A task beside it imports
+it from its own directory, and a task elsewhere reaches it through the
+project's editable install, whose `dev-mode-dirs` put this directory on the
+environment's path.
+"""
+
+from contextlib  import AbstractContextManager, nullcontext
+from dataclasses import dataclass
+from json        import dumps, loads
+from os          import environ
+from pathlib     import Path
+from subprocess  import CompletedProcess, check_call, check_output, run
+from tomllib     import loads as from_toml
+from typing      import Any, ClassVar, IO, Self
+
+
+@dataclass(frozen=True)
+class EnvironmentFile:
+    """
+    A file the runner names in an environment variable for a workflow step
+    to append to, such as `GITHUB_OUTPUT` or `GITHUB_STEP_SUMMARY`.
+    """
+
+    variable: str
+
+    def opened(self) -> AbstractContextManager[IO[str] | None]:
+        """
+        Opens the file the variable names for appending, or stands in for
+        stdout where the variable is unset or empty, since `print` writes to
+        stdout when handed `None`.
+        """
+        path = environ.get(self.variable)
+        return open(path, "a", encoding="utf-8") if path else nullcontext()
+
+
+@dataclass(frozen=True)
+class GhCall:
+    """
+    One command for `gh`, holding its arguments and the JSON body it sends
+    on stdin, if any.
+    """
+
+    repository: ClassVar[str] = "repos/{owner}/{repo}"
+    """
+    The path of the repository under GitHub's REST API, which `gh` fills in
+    with the repository it resolves, the one `GH_REPO` names when it is set
+    and the working tree's otherwise.
+    """
+
+    arguments : tuple[str, ...]
+    body      : dict | None = None
+
+    @property
+    def argv(self) -> list[str]:
+        """
+        Spells the command out, asking `gh` to read the body from stdin
+        wherever the call carries one.
+        """
+        return ["gh", *self.arguments, *(["--input", "-"] if self.body else [])]
+
+    @classmethod
+    def api(cls, path: str, *flags: str, body: dict | None = None) -> Self:
+        """
+        Builds a call to GitHub's REST API at `path` under the repository,
+        or at the repository itself where `path` is empty, with `flags`
+        following the address and `body` sent on stdin.
+        """
+        return cls.of(
+            "api",
+            f"{cls.repository}/{path}".removesuffix("/"),
+            *flags,
+            body = body
+        )
+
+    def attempt(self) -> CompletedProcess[str]:
+        """
+        Runs the command, capturing both streams as text, and returns the
+        finished process whatever status it exits with.
+        """
+        return run(self.argv, capture_output=True, encoding="utf-8")
+
+    def call(self):
+        """
+        Runs the command with its output reaching the terminal, raising on a
+        nonzero status.
+        """
+        check_call(self.argv)
+
+    @classmethod
+    def of(cls, *arguments: str, body: dict | None = None) -> Self:
+        """
+        Builds the command from `arguments` and the `body` it sends.
+        """
+        return cls(arguments, body)
+
+    def output(self) -> str:
+        """
+        Runs the command, sending the body as JSON on stdin where the call
+        carries one, and raises on a nonzero status.
+
+        Returns:
+            Its stdout as text, with the surrounding whitespace removed.
+        """
+        return check_output(
+            self.argv,
+            encoding = "utf-8",
+            input    = dumps(self.body) if self.body else None
+        ).strip()
+
+    def read(self) -> Any:
+        """
+        Runs the command and parses its stdout as JSON.
+        """
+        return loads(self.output())
+
+
+@dataclass(frozen=True)
+class Manifest:
+    """
+    The `pyproject.toml` in the working directory, as the tasks running on
+    the standard library alone read it.
+    """
+
+    table: dict
+
+    @property
+    def precision(self) -> int:
+        """
+        Reads how many decimals coverage.py reports a total to, from
+        `[tool.coverage.report]`.
+        """
+        return self.table["tool"]["coverage"]["report"]["precision"]
+
+    @property
+    def version(self) -> str:
+        """
+        Reads the version `[project]` declares.
+        """
+        return self.table["project"]["version"]
+
+    @classmethod
+    def read(cls) -> Self:
+        """
+        Parses `pyproject.toml` in the working directory.
+        """
+        return cls(from_toml(Path("pyproject.toml").read_text(encoding="utf-8")))

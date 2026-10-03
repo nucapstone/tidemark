@@ -368,7 +368,8 @@ Each worktree is the repository:
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · swot) ·
 │                                 login · schedule), docs/ (render), gha/ (cut · prune · reuse ·
-│                                 summarize · sync/ (labels · rulesets)), lock/ (check · sync),
+│                                 summarize · sync/ (labels · rulesets), beside github.py, the
+│                                 module every task calling gh shares), lock/ (check · sync),
 │                                 py/ (collect · cover · format · lint · test), repo/ (audit ·
 │                                 bump · tally · verify), site/ (build · cover · draw · install ·
 │                                 linkcheck · lint · proof · scour · serve · test · typecheck),

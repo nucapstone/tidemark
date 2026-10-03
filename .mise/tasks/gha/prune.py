@@ -13,20 +13,12 @@ number of bytes freed.
 """
 
 from dataclasses import dataclass, fields
+from github      import GhCall
 from itertools   import groupby
 from json        import loads
 from operator    import attrgetter
 from re          import fullmatch
-from subprocess  import CompletedProcess, run
 from typing      import Self
-
-
-def gh(*arguments: str) -> CompletedProcess[str]:
-    """
-    Runs `gh` with `arguments`, capturing both output streams as text, and
-    returns the finished process.
-    """
-    return run(["gh", *arguments], capture_output=True, text=True)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -68,7 +60,7 @@ class Entry:
         Returns:
             Whether GitHub accepted the request.
         """
-        deletion = gh("cache", "delete", str(self.id))
+        deletion = GhCall.of("cache", "delete", str(self.id)).attempt()
         if deletion.returncode:
             print(f"::warning::{self.key} not deleted, {deletion.stderr.strip()}")
             return False
@@ -166,14 +158,14 @@ class Caches:
         `Entry` declares, and stops the task where the listing fails.
         """
         # Without `--limit`, `gh cache list` returns at most 30 entries.
-        listing = gh(
+        listing = GhCall.of(
             "cache",
             "list",
             "--json",
             ",".join(field.name for field in fields(Entry)),
             "--limit",
             "100"
-        )
+        ).attempt()
         if listing.returncode:
             raise SystemExit(f"::error::gh cache list failed, {listing.stderr.strip()}")
 

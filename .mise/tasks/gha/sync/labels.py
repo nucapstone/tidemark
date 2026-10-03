@@ -12,8 +12,8 @@ label and updates the color and description of an existing one, and a label
 the registry no longer carries is listed for a hand decision.
 """
 
-from subprocess import check_output, run
-from textwrap   import indent
+from github   import GhCall
+from textwrap import indent
 
 from tidemark.repo.schemas import Registry
 
@@ -30,13 +30,13 @@ class Mirror(Registry):
         Reads every page of the repository's label listing for the labels
         the registry does not declare.
         """
-        listing = check_output(
-            [
-                "gh", "api", "--paginate",
-                "repos/{owner}/{repo}/labels", "--jq", ".[].name"
-            ],
-            encoding = "utf-8"
-        )
+        listing = GhCall.of(
+            "api",
+            "--paginate",
+            f"{GhCall.repository}/labels",
+            "--jq",
+            ".[].name"
+        ).output()
         return set(listing.splitlines()) - self.names
 
     def apply(self):
@@ -46,13 +46,16 @@ class Mirror(Registry):
         user to keep or delete by hand.
         """
         for label in self.labels:
-            run(
-                [
-                    "gh", "label", "create", label.name, "--color",
-                    label.color, "--description", label.description, "--force"
-                ],
-                check = True
-            )
+            GhCall.of(
+                "label",
+                "create",
+                label.name,
+                "--color",
+                label.color,
+                "--description",
+                label.description,
+                "--force"
+            ).call()
 
         if stray := self.stray:
             print("labels on the repository the registry does not carry:")

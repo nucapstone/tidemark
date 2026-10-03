@@ -12,6 +12,7 @@ as it was.
 """
 
 from datetime   import date, datetime
+from github     import GhCall
 from json       import dumps
 from pathlib    import Path
 from pydantic   import BaseModel
@@ -43,13 +44,11 @@ class Release(BaseModel, extra="ignore", frozen=True):
                                  due date.
         """
         title  = self.version.rpartition(".")[0]
-        due_on = check_output(
-            (
-                "gh", "api", "repos/{owner}/{repo}/milestones", "--jq",
-                f".[] | select(.title == {dumps(title)}) | .due_on // empty"
-            ),
-            text = True
-        ).strip()
+        due_on = GhCall.api(
+            "milestones",
+            "--jq",
+            f".[] | select(.title == {dumps(title)}) | .due_on // empty"
+        ).output()
         if not due_on:
             raise SystemExit(
                 f"No open milestone named {title} has a due date, so set its due "
