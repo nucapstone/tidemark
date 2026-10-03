@@ -261,13 +261,12 @@ def test_the_sync_check_passes_an_inline_task_that_invokes_no_uv(audited: Copy):
     check, since the rule holds every `uv run` to the arguments it opens on
     rather than holding every task to being one.
     """
-    audited.drift(
-        ".mise/config.toml",
-        r"\Z",
-        '\n[tasks."probe:echo"]\nrun = "echo probe"\n'
-    )
-
-    assert "probe:echo" not in audited.scanned(SyncCheck)
+    assert "probe:echo" not in Altered(
+        check       = SyncCheck,
+        path        = ".mise/config.toml",
+        pattern     = r"\Z",
+        replacement = '\n[tasks."probe:echo"]\nrun = "echo probe"\n'
+    ).reported(audited)
 
 
 @mark.parametrize(

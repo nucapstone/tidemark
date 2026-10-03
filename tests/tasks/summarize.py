@@ -10,7 +10,8 @@ from json         import dumps
 from pathlib      import Path
 from pytest       import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
 from types        import ModuleType
-from yaml         import safe_load
+
+from tidemark.repo.tree import Tree
 
 ATTACHED = "https://github.com/nucapstone/tidemark/actions/runs/1/artifacts/2"
 
@@ -81,8 +82,7 @@ def running(monkeypatch: MonkeyPatch, workflow: str):
     from the file itself.
     """
     path = Path(".github/workflows") / f"{workflow}.yml"
-    name = safe_load(path.read_text(encoding="utf-8"))["name"]
-    monkeypatch.setenv("GITHUB_WORKFLOW", name)
+    monkeypatch.setenv("GITHUB_WORKFLOW", Tree().parsed(path)["name"])
     monkeypatch.setenv(
         "GITHUB_WORKFLOW_REF",
         f"nucapstone/tidemark/{path}@refs/heads/main"

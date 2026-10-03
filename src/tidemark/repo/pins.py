@@ -147,17 +147,15 @@ class ParityCheck(Check):
         glyph under `docs/assets/badges/`, with Toronto as the palette
         declares it.
         """
-        readme  = self.tree.parsed("pyproject.toml")["project"]["readme"]
-        landing = self.tree.read(readme)
         toronto = Palette.shipped().colors["toronto"].removeprefix("#")
 
         return [
             Parity(
-                label = f"{readme} {badge} badge color ↔ Palette toronto",
+                label = f"{self.readme} {badge} badge color ↔ Palette toronto",
                 left  = self.extract(
-                    message = f"{readme} carries no {badge} badge color",
+                    message = f"{self.readme} carries no {badge} badge color",
                     pattern = rf"{badge}\.svg[^\n]*?(?:-|color=)({DIGITS})\b",
-                    text    = landing
+                    text    = self.landing
                 ),
                 right   = toronto,
                 subject = f"{badge} badge color"
@@ -174,18 +172,25 @@ class ParityCheck(Check):
         record declares with the one `docs/package.json` pins under the same
         name, which the site loads the face from.
         """
-        site = self.tree.parsed("docs/package.json")["devDependencies"]
+        pinned = self.site
 
         return [
             Parity(
                 label = f"src/tidemark/figures/theme.py Faces {kind} package ↔ "
                 "docs/package.json",
                 left    = face.package,
-                right   = face.package if face.package in site else "no such package",
+                right   = face.package if face.package in pinned else "no such package",
                 subject = f"{kind} face package"
             )
             for kind, face in Theme().faces
         ]
+
+    @property
+    def landing(self) -> str:
+        """
+        Reads the README the manifest names, which every badge sits in.
+        """
+        return self.tree.read(self.readme)
 
     @property
     def pairs(self) -> list[Parity]:
@@ -195,9 +200,6 @@ class ParityCheck(Check):
         manifest = self.tree.parsed("pyproject.toml")
         tools    = self.tree.parsed(".mise/config.toml")["tools"]
         project  = manifest["project"]
-        site     = self.tree.parsed("docs/package.json")["devDependencies"]
-        readme   = project["readme"]
-        landing  = self.tree.read(readme)
         homepage = project["urls"]["Homepage"]
         cited    = self.tree.parsed("CITATION.cff")
         authors  = [author["name"] for author in project["authors"]]
@@ -208,12 +210,12 @@ class ParityCheck(Check):
 
         return [
             Parity(
-                label = f"{readme} Python badge ↔ pyproject.toml requires-python",
+                label = f"{self.readme} Python badge ↔ pyproject.toml requires-python",
                 left  = self.extract(
-                    message = f"{readme} carries no Python badge line",
+                    message = f"{self.readme} carries no Python badge line",
                     # Captures the `<major>.<minor>` the badge displays, as in 3.14+
                     pattern = r"python\.svg.*?(\d+\.\d+)\+",
-                    text    = landing
+                    text    = self.landing
                 ),
                 right   = floor,
                 subject = "Python version"
@@ -243,22 +245,22 @@ class ParityCheck(Check):
                 subject = "Python version"
             ),
             Parity(
-                label = f"{readme} Docs badge ↔ pyproject.toml Homepage",
+                label = f"{self.readme} Docs badge ↔ pyproject.toml Homepage",
                 left  = self.extract(
-                    message = f"{readme} carries no Docs badge line",
+                    message = f"{self.readme} carries no Docs badge line",
                     # The greedy prefix makes the capture match the line's last link
                     pattern = r"docs\.svg[^\n]*\]\((\S+?)\)",
-                    text    = landing
+                    text    = self.landing
                 ),
                 right   = homepage,
                 subject = "site address"
             ),
             Parity(
-                label = f"{readme} Coverage badge ↔ pyproject.toml Homepage",
+                label = f"{self.readme} Coverage badge ↔ pyproject.toml Homepage",
                 left  = self.extract(
-                    message = f"{readme} carries no Coverage badge line",
+                    message = f"{self.readme} carries no Coverage badge line",
                     pattern = r"badge/dynamic/json\?url=([^&]+)",
-                    text    = landing
+                    text    = self.landing
                 ),
                 right   = urljoin(homepage, "coverage.json"),
                 subject = "site address"
@@ -324,13 +326,13 @@ class ParityCheck(Check):
             ),
             Parity(
                 label   = "docs/package.json @vitest/coverage-v8 ↔ vitest",
-                left    = site["@vitest/coverage-v8"],
-                right   = site["vitest"],
+                left    = self.site["@vitest/coverage-v8"],
+                right   = self.site["vitest"],
                 subject = "vitest version"
             ),
             Parity(
                 label   = "docs/package.json @types/node ↔ .mise/config.toml node",
-                left    = site["@types/node"].partition(".")[0],
+                left    = self.site["@types/node"].partition(".")[0],
                 right   = tools["node"].partition(".")[0],
                 subject = "Node major version"
             ),
@@ -346,6 +348,13 @@ class ParityCheck(Check):
             *self.runners,
             *self.widths
         ]
+
+    @property
+    def readme(self) -> str:
+        """
+        Names the README the manifest's `[project].readme` declares.
+        """
+        return self.tree.parsed("pyproject.toml")["project"]["readme"]
 
     @property
     def runners(self) -> list[Parity]:
@@ -369,6 +378,13 @@ class ParityCheck(Check):
             )
             for home, repeat in rest
         ]
+
+    @property
+    def site(self) -> dict[str, str]:
+        """
+        Reads every package `docs/package.json` pins for the site.
+        """
+        return self.tree.parsed("docs/package.json")["devDependencies"]
 
     @property
     def widths(self) -> list[Parity]:
@@ -454,10 +470,9 @@ class ParityCheck(Check):
         so only an exact pin here holds them to one version.
         """
         manifest = self.tree.parsed("pyproject.toml")
-        site     = self.tree.parsed("docs/package.json")["devDependencies"]
 
         if loose := [
-            name for name, pin in site.items() if not fullmatch(
+            name for name, pin in self.site.items() if not fullmatch(
                 r"\d+\.\d+\.\d+(?:-[\w.]+)?",
                 pin
             )
