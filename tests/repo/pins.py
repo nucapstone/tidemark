@@ -349,6 +349,18 @@ def test_drift_fails_its_check(altered: Altered, audited: Copy):
     assert altered.message in altered.reported(audited)
 
 
+def test_a_pattern_matching_nothing_reads_as_its_message():
+    """
+    Asserts that a pattern matching nothing reads back the message it was
+    given, so the pair it fills reports what is missing.
+    """
+    assert ParityCheck.extract(
+        message = "carries no badge line",
+        pattern = r"(\d+)",
+        text    = "no digits"
+    ) == "carries no badge line"
+
+
 def test_an_edit_that_changes_nothing_makes_no_pair_differ(audited: Copy):
     """
     Asserts that an edit writing back what it matched makes no pair differ,
@@ -367,10 +379,10 @@ def test_the_parity_check_leaves_out_a_job_calling_a_reusable_workflow(audited: 
     Asserts that the runner comparison leaves out a job calling a reusable
     workflow, which names no runner image of its own.
     """
-    audited.drift(
-        ".github/workflows/pages.yml",
-        r"\n  gate:\n",
-        "\n  reused:\n    uses: ./.github/workflows/site.yml\n\n  gate:\n"
-    )
-
-    assert "runs-on" not in audited.scanned(ParityCheck)
+    assert "runner image" not in Altered(
+        check       = ParityCheck,
+        path        = ".github/workflows/pages.yml",
+        pattern     = r"\n  gate:\n",
+        replacement = "\n  reused:\n    uses: ./.github/workflows/site.yml\n\n"
+        "  gate:\n"
+    ).differing(audited)

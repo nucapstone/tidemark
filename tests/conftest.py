@@ -70,9 +70,9 @@ class Withheld(BaseModel, extra="forbid", frozen=True):
         "LINES", "NO_COLOR", "TTY_COMPATIBLE", "TTY_INTERACTIVE"
     )
     """
-    The variables that set whether a console prints color, how wide and how
-    tall it lays out what it prints, and whether it treats its stream as an
-    interactive terminal.
+    The variables that set whether a console prints color and how many
+    colors it uses, how wide and how tall it lays out what it prints, and
+    whether it treats its stream as an interactive terminal.
     """
 
     directories: tuple[str, ...] = (
@@ -95,10 +95,11 @@ class Withheld(BaseModel, extra="forbid", frozen=True):
         "COMMIT", "GITHUB_HEAD_REF", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"
     )
     """
-    The variables a GitHub Actions workflow run sets, naming the commit the
-    workflow reports on, the branch a pull request merges from, and the
-    files a runner collects a workflow step's outputs and the workflow run's
-    summary page from.
+    The variables a GitHub Actions workflow run carries, meaning the
+    `COMMIT` each workflow here sets to name the commit it reports on, and
+    the ones the runner sets to name the branch a pull request merges from
+    and the files it collects a workflow step's outputs and the workflow
+    run's summary page from.
     """
 
     @property
