@@ -12,7 +12,7 @@ under `[project.urls]`.
 """
 
 from functools     import cached_property
-from github        import GhCall
+from gha_shared    import GhCall
 from pathlib       import Path
 from pydantic      import BaseModel, RootModel
 from pydantic_core import from_json
@@ -53,15 +53,8 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
         """
         return {
             ruleset["name"]: ruleset["id"]
-            for ruleset in GhCall.api("rulesets", "-X", "GET").read()
+            for ruleset in GhCall.api("rulesets", method="GET").read()
         }
-
-    def api(self, method: str, path: str, body: dict | None = None) -> str:
-        """
-        Sends `method` to `path` under the repository `gh` resolves, sending
-        `body` as JSON on stdin when given, and returns its stdout.
-        """
-        return GhCall.api(path, "-X", method, body=body).output()
 
     def apply(self):
         """
@@ -70,10 +63,13 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
         """
         for path, ruleset in self.declared.items():
             if (existing := self.live.get(ruleset.name)) is not None:
-                self.api("PUT", f"rulesets/{existing}", ruleset.root)
+                (
+                    GhCall.api(f"rulesets/{existing}", body=ruleset.root, method="PUT")
+                          .output()
+                )
                 print(f"updated {ruleset.name!r} from {path}")
             else:
-                self.api("POST", "rulesets", ruleset.root)
+                GhCall.api("rulesets", body=ruleset.root, method="POST").output()
                 print(f"created {ruleset.name!r} from {path}")
 
     def configure(self):
@@ -91,37 +87,37 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
             "--enable-squash-merge",
             f"--homepage={self.homepage}"
         ).output()
-        self.api(
+        GhCall.api(
+            "",
             body = {
                 "allow_update_branch"         : True,
                 "squash_merge_commit_message" : "PR_BODY",
                 "squash_merge_commit_title"   : "PR_TITLE"
             },
-            method = "PATCH",
-            path   = ""
-        )
-        self.api(
+            method = "PATCH"
+        ).output()
+        GhCall.api(
+            "actions/permissions",
             body = {
                 "allowed_actions"      : "all",
                 "enabled"              : True,
                 "sha_pinning_required" : True
             },
-            method = "PUT",
-            path   = "actions/permissions"
-        )
-        self.api(
+            method = "PUT"
+        ).output()
+        GhCall.api(
+            "actions/permissions/workflow",
             body = {
                 "can_approve_pull_request_reviews" : False,
                 "default_workflow_permissions"     : "read"
             },
-            method = "PUT",
-            path   = "actions/permissions/workflow"
-        )
-        self.api(
+            method = "PUT"
+        ).output()
+        GhCall.api(
+            "pages",
             body   = {"build_type": "workflow"},
-            method = "PUT" if GhCall.api("pages").attempt().returncode == 0 else "POST",
-            path   = "pages"
-        )
+            method = "PUT" if GhCall.api("pages").attempt().returncode == 0 else "POST"
+        ).output()
         print("merge, homepage, Actions, and Pages settings applied")
 
     @classmethod

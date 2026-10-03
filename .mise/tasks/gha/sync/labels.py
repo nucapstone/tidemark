@@ -12,8 +12,8 @@ label and updates the color and description of an existing one, and a label
 the registry no longer carries is listed for a hand decision.
 """
 
-from github   import GhCall
-from textwrap import indent
+from gha_shared import GhCall
+from textwrap   import indent
 
 from tidemark.repo.schemas import Registry
 
@@ -30,13 +30,7 @@ class Mirror(Registry):
         Reads every page of the repository's label listing for the labels
         the registry does not declare.
         """
-        listing = GhCall.of(
-            "api",
-            "--paginate",
-            f"{GhCall.repository}/labels",
-            "--jq",
-            ".[].name"
-        ).output()
+        listing = GhCall.api("labels", "--paginate", "--jq", ".[].name").output()
         return set(listing.splitlines()) - self.names
 
     def apply(self):

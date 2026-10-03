@@ -13,7 +13,7 @@ release is published.
 
 from dataclasses import dataclass
 from functools   import cached_property
-from github      import EnvironmentFile, GhCall, Manifest
+from gha_shared  import EnvironmentFile, GhCall, Manifest
 from json        import dumps, loads
 from sys         import stderr
 from typing      import Self
@@ -38,16 +38,14 @@ class Draft:
             Every release carrying it, in the order the listing returns
             them.
         """
-        listing = GhCall.of(
-            "api",
-            "--method",
-            "GET",
+        listing = GhCall.api(
+            "releases",
             "--paginate",  # `gh` returns one page of 30 releases by default
-            f"{GhCall.repository}/releases",
             "--jq",
             # GitHub reports a release carrying no notes with a null body.
             f".[] | select(.tag_name == {dumps(self.version)}) "
-            '| {body: (.body // ""), draft, url: .html_url}'
+            '| {body: (.body // ""), draft, url: .html_url}',
+            method = "GET"
         ).output()
         return list(map(ListedRelease.read, listing.splitlines()))
 

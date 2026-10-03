@@ -50,7 +50,7 @@ def cut(
         """
         defaults = {"body": "", "url": "https://example.invalid/r"}
         fp.register(
-            ["gh", "api", "--method", "GET", "--paginate", fp.any()],
+            ["gh", "api", "repos/{owner}/{repo}/releases", "--method", "GET", fp.any()],
             stdout = "".join(f"{dumps(defaults | release)}\n" for release in releases)
         )
         fp.register(
@@ -172,7 +172,10 @@ def test_a_failed_listing_read_stops_the_run(cut: Loader, fp: FakeProcess):
     whether a release already carries the version. The failing answer is
     registered before the loader's, so it is the first one the task reads.
     """
-    fp.register(["gh", "api", "--method", "GET", "--paginate", fp.any()], returncode=1)
+    fp.register(
+        ["gh", "api", "repos/{owner}/{repo}/releases", "--method", "GET", fp.any()],
+        returncode = 1
+    )
 
     with raises(CalledProcessError):
         cut([]).maintain()

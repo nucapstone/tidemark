@@ -18,7 +18,10 @@ def test_stray_names_only_the_labels_the_registry_does_not_declare(
     are the ones the repository carries beyond the registry, and never a
     label the registry declares that the repository lacks.
     """
-    fp.register(["gh", "api", "--paginate", fp.any()], stdout="🐚 shell\nretired\n")
+    fp.register(
+        ["gh", "api", "repos/{owner}/{repo}/labels", "--paginate", fp.any()],
+        stdout = "🐚 shell\nretired\n"
+    )
 
     assert load_task(".mise/tasks/gha/sync/labels.py").Mirror(
         labels = [

@@ -16,12 +16,15 @@ from types             import ModuleType
     [
         (
             [],
-            ["gh", "api", "repos/{owner}/{repo}/rulesets", "-X", "POST", "--input", "-"]
+            [
+                "gh", "api", "repos/{owner}/{repo}/rulesets", "--method",
+                "POST", "--input", "-"
+            ]
         ),
         (
             [{"id": 7, "name": "tags"}],
             [
-                "gh", "api", "repos/{owner}/{repo}/rulesets/7", "-X",
+                "gh", "api", "repos/{owner}/{repo}/rulesets/7", "--method",
                 "PUT", "--input", "-"
             ]
         )
@@ -41,7 +44,7 @@ def test_a_ruleset_is_sent_as_its_file_declares_it(
     declared = {"enforcement": "active", "name": "tags", "target": "tag"}
     sent     = []
     fp.register(
-        ["gh", "api", "repos/{owner}/{repo}/rulesets", "-X", "GET"],
+        ["gh", "api", "repos/{owner}/{repo}/rulesets", "--method", "GET"],
         stdout = dumps(live)
     )
     fp.register(sent_to, stdin_callable=sent.append)
@@ -65,7 +68,7 @@ def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
     to its id, and one the repository lacks as a `POST`.
     """
     fp.register(
-        ["gh", "api", "repos/{owner}/{repo}/rulesets", "-X", "GET"],
+        ["gh", "api", "repos/{owner}/{repo}/rulesets", "--method", "GET"],
         stdout = dumps([{"id": 7, "name": "main"}])
     )
     fp.register(["gh", "api", fp.any()], occurrences=2)
@@ -76,8 +79,14 @@ def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
     ).apply()
 
     assert list(fp.calls)[1:] == [
-        ["gh", "api", "repos/{owner}/{repo}/rulesets/7", "-X", "PUT", "--input", "-"],
-        ["gh", "api", "repos/{owner}/{repo}/rulesets", "-X", "POST", "--input", "-"]
+        [
+            "gh", "api", "repos/{owner}/{repo}/rulesets/7", "--method",
+            "PUT", "--input", "-"
+        ],
+        [
+            "gh", "api", "repos/{owner}/{repo}/rulesets", "--method",
+            "POST", "--input", "-"
+        ]
     ]
 
 
@@ -111,5 +120,5 @@ def test_configure_updates_a_pages_site_and_creates_a_missing_one(
     ).configure()
 
     assert list(fp.calls)[-1] == [
-        "gh", "api", "repos/{owner}/{repo}/pages", "-X", method, "--input", "-"
+        "gh", "api", "repos/{owner}/{repo}/pages", "--method", method, "--input", "-"
     ]

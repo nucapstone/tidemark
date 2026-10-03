@@ -12,7 +12,7 @@ an output named for the report.
 
 from collections.abc import Collection
 from cyclopts        import App, Parameter
-from github          import EnvironmentFile, GhCall
+from gha_shared      import EnvironmentFile, GhCall
 from more_itertools  import unique_everseen
 from operator        import attrgetter
 from os              import environ

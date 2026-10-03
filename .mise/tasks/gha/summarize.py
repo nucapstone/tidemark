@@ -14,8 +14,8 @@ success, since each workflow's own `paths` filter decides whether it runs at
 all rather than skipping a job once it has.
 """
 
-from dataclasses import asdict, dataclass
-from github      import EnvironmentFile, Manifest
+from dataclasses import dataclass
+from gha_shared  import EnvironmentFile, Manifest
 from json        import loads
 from minijinja   import Environment, load_from_path
 from os          import environ
@@ -49,11 +49,11 @@ class Gate:
     @property
     def summary(self) -> str:
         """
-        Fills in the workflow's template from the `needs` context, passed
-        as the mapping the runner gives, so the template can name any output
-        declared by a job the gate waited on. It also passes the template
-        every output named for a coverage report the workflow run attached
-        or reused, as `reports`, for the summary to link.
+        Fills in the workflow's template from the jobs the gate waited on,
+        so the template can name any output one of them declares. It also
+        passes the template every output named for a coverage report the
+        workflow run attached or reused, as `reports`, for the summary to
+        link.
         """
         precision = Manifest.read().precision
         summaries = Path(".github/scripts/summaries")
@@ -73,7 +73,7 @@ class Gate:
             named if (summaries / named).is_file() else "base.md.j2",
             check_mark  = "✅" if self.succeeded else "❌",
             commit_link = self.link(self.commit),
-            needs       = {name: asdict(need) for name, need in self.needs.items()},
+            needs       = self.needs,
             ref         = self.ref,
             succeeded   = self.succeeded,
             workflow    = self.workflow,

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from json        import dumps, loads
 from os          import environ
 from pathlib     import Path
-from subprocess  import CompletedProcess, check_call, check_output, run
+from subprocess  import CompletedProcess, check_output, run
 from tomllib     import loads as from_toml
 from typing      import Any, ClassVar, IO, Self
 
@@ -42,8 +42,8 @@ class EnvironmentFile:
 @dataclass(frozen=True)
 class GhCall:
     """
-    One command for `gh`, holding its arguments and the JSON body it sends
-    on stdin, if any.
+    One command for `gh`, holding its arguments and the JSON body every run
+    of it sends on stdin, if any.
     """
 
     repository: ClassVar[str] = "repos/{owner}/{repo}"
@@ -62,18 +62,34 @@ class GhCall:
         Spells the command out, asking `gh` to read the body from stdin
         wherever the call carries one.
         """
-        return ["gh", *self.arguments, *(["--input", "-"] if self.body else [])]
+        return ["gh", *self.arguments, *(["--input", "-"] if self.stdin else [])]
+
+    @property
+    def stdin(self) -> str | None:
+        """
+        Writes the body as the JSON each run sends `gh` on stdin, or nothing
+        where the call carries no body.
+        """
+        return dumps(self.body) if self.body else None
 
     @classmethod
-    def api(cls, path: str, *flags: str, body: dict | None = None) -> Self:
+    def api(
+        cls,
+        path   : str,
+        *flags : str,
+        body   : dict | None = None,
+        method : str | None  = None
+    ) -> Self:
         """
         Builds a call to GitHub's REST API at `path` under the repository,
-        or at the repository itself where `path` is empty, with `flags`
-        following the address and `body` sent on stdin.
+        or at the repository itself where `path` is empty, sent with the
+        HTTP `method` where one is given and the one `gh` picks otherwise,
+        with `flags` following the address and `body` sent on stdin.
         """
         return cls.of(
             "api",
             f"{cls.repository}/{path}".removesuffix("/"),
+            *["--method", method] if method else [],
             *flags,
             body = body
         )
@@ -83,14 +99,14 @@ class GhCall:
         Runs the command, capturing both streams as text, and returns the
         finished process whatever status it exits with.
         """
-        return run(self.argv, capture_output=True, encoding="utf-8")
+        return run(self.argv, capture_output=True, encoding="utf-8", input=self.stdin)
 
     def call(self):
         """
         Runs the command with its output reaching the terminal, raising on a
         nonzero status.
         """
-        check_call(self.argv)
+        run(self.argv, check=True, encoding="utf-8", input=self.stdin)
 
     @classmethod
     def of(cls, *arguments: str, body: dict | None = None) -> Self:
@@ -101,17 +117,12 @@ class GhCall:
 
     def output(self) -> str:
         """
-        Runs the command, sending the body as JSON on stdin where the call
-        carries one, and raises on a nonzero status.
+        Runs the command and raises on a nonzero status.
 
         Returns:
             Its stdout as text, with the surrounding whitespace removed.
         """
-        return check_output(
-            self.argv,
-            encoding = "utf-8",
-            input    = dumps(self.body) if self.body else None
-        ).strip()
+        return check_output(self.argv, encoding="utf-8", input=self.stdin).strip()
 
     def read(self) -> Any:
         """

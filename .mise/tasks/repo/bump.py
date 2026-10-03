@@ -12,7 +12,7 @@ as it was.
 """
 
 from datetime   import date, datetime
-from github     import GhCall
+from gha_shared import GhCall
 from json       import dumps
 from pathlib    import Path
 from pydantic   import BaseModel

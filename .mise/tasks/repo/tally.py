@@ -19,7 +19,7 @@ from abc              import abstractmethod
 from coverage         import Coverage
 from coverage.results import Numbers, display_covered
 from cyclopts         import App, Parameter
-from github           import EnvironmentFile
+from gha_shared       import EnvironmentFile
 from os               import environ
 from pathlib          import Path
 from pydantic         import BaseModel, NonNegativeInt, RootModel, model_validator
