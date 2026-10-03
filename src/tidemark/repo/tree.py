@@ -28,6 +28,14 @@ class Tree(BaseModel, extra="forbid", frozen=True):
     _documents : dict[Path, dict] = PrivateAttr(default_factory=dict)
     _texts     : dict[Path, str]  = PrivateAttr(default_factory=dict)
 
+    @property
+    def homepage(self) -> str:
+        """
+        Reads the `Homepage` address `[project.urls]` in `pyproject.toml`
+        declares.
+        """
+        return self.pyproject["project"]["urls"]["Homepage"]
+
     @cached_property
     def jobs(self) -> dict[Path, dict[str, Job]]:
         """
@@ -50,6 +58,14 @@ class Tree(BaseModel, extra="forbid", frozen=True):
             for path in Path(".github/actions").rglob("action.*")
             if path.suffix in {".yaml", ".yml"}
         )
+
+    @cached_property
+    def pyproject(self) -> dict:
+        """
+        Parses `pyproject.toml`, the manifest declaring the project, its
+        build requirements, and its build constraints.
+        """
+        return self.parsed("pyproject.toml")
 
     @cached_property
     def scripts(self) -> list[Path]:

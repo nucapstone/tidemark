@@ -98,7 +98,8 @@ only-include = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/tidemark"]
+dev-mode-dirs = [".mise/tasks/gha", "src"]
+packages      = ["src/tidemark"]
 
 [tool.prose]
 target-version = "3.14"

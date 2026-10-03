@@ -193,20 +193,12 @@ class ParityCheck(Check):
         return self.tree.read(self.readme)
 
     @property
-    def manifest(self) -> dict:
-        """
-        Parses `pyproject.toml`, the manifest declaring the project, its
-        build requirements, and its build constraints.
-        """
-        return self.tree.parsed("pyproject.toml")
-
-    @property
     def pairs(self) -> list[Parity]:
         """
         Pairs each declaration with the one it has to equal.
         """
-        project  = self.manifest["project"]
-        homepage = project["urls"]["Homepage"]
+        project  = self.tree.pyproject["project"]
+        homepage = self.tree.homepage
         cited    = self.tree.parsed("CITATION.cff")
         authors  = [author["name"] for author in project["authors"]]
         floor    = self.major_minor(project["requires-python"])
@@ -229,7 +221,7 @@ class ParityCheck(Check):
             Parity(
                 label = "pyproject.toml target-version ↔ pyproject.toml "
                 "requires-python",
-                left    = self.manifest["tool"]["prose"]["target-version"],
+                left    = self.tree.pyproject["tool"]["prose"]["target-version"],
                 right   = floor,
                 subject = "Python version"
             ),
@@ -344,7 +336,7 @@ class ParityCheck(Check):
             ),
             Parity(
                 label   = "pyproject.toml required-version ↔ .mise/config.toml uv",
-                left    = self.manifest["tool"]["uv"]["required-version"],
+                left    = self.tree.pyproject["tool"]["uv"]["required-version"],
                 right   = f"=={self.tree.tools['uv']}",
                 subject = "uv version"
             ),
@@ -360,7 +352,7 @@ class ParityCheck(Check):
         """
         Names the README the manifest's `[project].readme` declares.
         """
-        return self.manifest["project"]["readme"]
+        return self.tree.pyproject["project"]["readme"]
 
     @property
     def runners(self) -> list[Parity]:
@@ -489,7 +481,7 @@ class ParityCheck(Check):
             pin.name == "hatchling" and self.exact(pin)
             for pin in map(
                 requirements.Requirement,
-                self.manifest["build-system"]["requires"]
+                self.tree.pyproject["build-system"]["requires"]
             )
         ):
             yield Finding(message="no build-system requirement pins hatchling exactly")
@@ -497,7 +489,7 @@ class ParityCheck(Check):
             pin.name
             for pin in map(
                 requirements.Requirement,
-                self.manifest["tool"]["uv"]["build-constraint-dependencies"]
+                self.tree.pyproject["tool"]["uv"]["build-constraint-dependencies"]
             )
             if not self.exact(pin)
         ]:

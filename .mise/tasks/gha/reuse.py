@@ -11,31 +11,17 @@ an output named for the report.
 """
 
 from collections.abc import Collection
-from contextlib      import nullcontext
 from cyclopts        import App, Parameter
 from more_itertools  import unique_everseen
 from operator        import attrgetter
 from os              import environ
 from pathlib         import Path
 from pydantic        import AliasPath, BaseModel, Field
-from pydantic_core   import from_json
-from subprocess      import check_call, check_output
-from typing          import Annotated, Any, Self
+from subprocess      import check_output
+from task_io         import EnvironmentFile, GhCall
+from typing          import Annotated, Self
 
 app = App(name="gha:reuse", version_flags=())
-
-
-def api(path: str) -> Any:
-    """
-    Reads the JSON GitHub's REST API answers at `path` under the repository
-    `gh` resolves from the checkout.
-    """
-    return from_json(
-        check_output(
-            ["gh", "api", f"repos/{{owner}}/{{repo}}/{path}"],
-            encoding = "utf-8"
-        )
-    )
 
 
 class Artifact(BaseModel, extra="ignore", frozen=True):
@@ -69,7 +55,7 @@ class WorkflowRun(BaseModel, extra="ignore", frozen=True):
             artifact
             for artifact in map(
                 Artifact.model_validate,
-                api(f"actions/runs/{self.id}/artifacts")["artifacts"]
+                GhCall.api(f"actions/runs/{self.id}/artifacts").read()["artifacts"]
             )
             if not artifact.expired
         ]
@@ -89,15 +75,15 @@ class WorkflowRun(BaseModel, extra="ignore", frozen=True):
         Returns:
             The address of the artifact on the run's page.
         """
-        check_call(
-            [
-                "gh", "run", "download",
-                str(self.id),
-                "--dir",
-                str(into / artifact.name),
-                "--name", artifact.name
-            ]
-        )
+        GhCall.of(
+            "run",
+            "download",
+            str(self.id),
+            "--dir",
+            str(into / artifact.name),
+            "--name",
+            artifact.name
+        ).call()
         return f"{self.url}/artifacts/{artifact.id}"
 
     @classmethod
@@ -108,9 +94,9 @@ class WorkflowRun(BaseModel, extra="ignore", frozen=True):
         """
         return [
             cls.model_validate(run)
-            for run in api(
-                path = f"actions/runs?head_sha={head}&per_page=100"
-            )["workflow_runs"]
+            for run in GhCall.api(
+                f"actions/runs?head_sha={head}&per_page=100"
+            ).read()["workflow_runs"]
         ]
 
 
@@ -137,7 +123,7 @@ class Merged(BaseModel, frozen=True):
         ).strip()
         runs = [
             run
-            for pull in api(f"commits/{commit}/pulls")
+            for pull in GhCall.api(f"commits/{commit}/pulls").read()
             for run in WorkflowRun.listed(pull["head"]["sha"])
             if run.tree == tree
         ]
@@ -164,10 +150,9 @@ class Merged(BaseModel, frozen=True):
             ),
             key = lambda pair: pair[1].name
         )
-        path = environ.get("GITHUB_OUTPUT")
-        with open(path, "a", encoding="utf-8") if path else nullcontext() as output:
-            for run, artifact in reusable:
-                print(f"{artifact.name}={run.download(artifact, into)}", file=output)
+        EnvironmentFile.OUTPUT.write(
+            (artifact.name, run.download(artifact, into)) for run, artifact in reusable
+        )
 
 
 @app.default

@@ -16,7 +16,7 @@ from shlex             import join
 from subprocess        import CalledProcessError
 from syrupy.assertion  import SnapshotAssertion
 
-type DraftLoader = Callable[[list[dict]], object]
+type DraftLoader = Callable[..., object]
 
 
 @fixture
@@ -28,10 +28,10 @@ def cut(
 ) -> DraftLoader:
     """
     Writes a scratch manifest carrying version `0.2.0` and enters its
-    directory, with every `gh` command the task runs answered by `fp`.
-    The release listing answers with the releases the loader is given, the
-    notes request answers with a freshly generated list, and a release write
-    answers with the release's URL.
+    directory, with every `gh` command the task runs answered by `fp`. The
+    release listing answers with the releases the loader is given and exits
+    with the status it is given, the notes request answers with a freshly
+    generated list, and a release write answers with the release's URL.
 
     Returns:
         A loader that imports the cut task against those answers and builds
@@ -43,14 +43,15 @@ def cut(
     )
     monkeypatch.chdir(tmp_path)
 
-    def load(releases: list[dict]) -> object:
+    def load(releases: list[dict], returncode: int = 0) -> object:
         """
         Registers the stdout each `gh` command returns, then imports the
         task from the worktree root and builds the draft.
         """
         defaults = {"body": "", "url": "https://example.invalid/r"}
         fp.register(
-            ["gh", "api", "--method", "GET", "--paginate", fp.any()],
+            ["gh", "api", "repos/{owner}/{repo}/releases", "--method", "GET", fp.any()],
+            returncode = returncode,
             stdout = "".join(f"{dumps(defaults | release)}\n" for release in releases)
         )
         fp.register(
@@ -165,17 +166,14 @@ def test_a_denial_names_the_version_bump_as_the_fix(
     assert "mise bump" in annotation
 
 
-def test_a_failed_listing_read_stops_the_run(cut: DraftLoader, fp: FakeProcess):
+def test_a_failed_listing_read_stops_the_run(cut: DraftLoader):
     """
     Asserts that a failed read of the release listing raises rather than
     falling through to the create path, because a failed read cannot show
-    whether a release already carries the version. The failing answer is
-    registered before the loader's, so it is the first one the task reads.
+    whether a release already carries the version.
     """
-    fp.register(["gh", "api", "--method", "GET", "--paginate", fp.any()], returncode=1)
-
     with raises(CalledProcessError):
-        cut([]).maintain()
+        cut([], returncode=1).maintain()
 
 
 def test_the_outputs_land_in_the_file_the_runner_names(
@@ -195,4 +193,27 @@ def test_the_outputs_land_in_the_file_the_runner_names(
 
     assert output.read_text(encoding="utf-8") == (
         "version=0.2.0\nstate=created\nurl=https://example.invalid/r\n"
+    )
+
+
+@mark.parametrize(
+    "draft, published",
+    [(True, False), (False, True)],
+    ids = ["a draft", "a published release"]
+)
+def test_a_listed_release_reads_its_line_of_the_listing(
+    draft     : bool,
+    load_task : TaskLoader,
+    published : bool
+):
+    """
+    Asserts that a line of the release listing reads as the release's notes,
+    its address, and whether it is published rather than a draft.
+    """
+    release = load_task(".mise/tasks/gha/cut.py").ListedRelease.read(
+        dumps({"body": "notes", "draft": draft, "url": "https://example.invalid/r"})
+    )
+
+    assert (release.body, release.published, release.url) == (
+        "notes", published, "https://example.invalid/r"
     )

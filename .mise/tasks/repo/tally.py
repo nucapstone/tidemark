@@ -16,7 +16,6 @@ beside the history of recent totals, extended with this workflow run's.
 """
 
 from abc              import abstractmethod
-from contextlib       import nullcontext
 from coverage         import Coverage
 from coverage.results import Numbers, display_covered
 from cyclopts         import App, Parameter
@@ -24,11 +23,12 @@ from os               import environ
 from pathlib          import Path
 from pydantic         import BaseModel, NonNegativeInt, RootModel, model_validator
 from pydantic_core    import from_json
-from tomllib          import loads
+from task_io          import EnvironmentFile
 from typing           import Annotated, ClassVar, Self
 from urllib.parse     import urljoin
 
 from tidemark.gauges.schemas import Fetched
+from tidemark.repo.tree      import Tree
 
 app = App(name="repo:tally", version_flags=())
 
@@ -216,9 +216,7 @@ class History(RootModel[list[Total]]):
         )
         (directory / self.file).write_text(f"{totals}\n", encoding="utf-8")
 
-        path = environ.get("GITHUB_OUTPUT")
-        with open(path, "a", encoding="utf-8") if path else nullcontext() as output:
-            print(f"history={totals}", file=output)
+        EnvironmentFile.OUTPUT.write([("history", totals)])
 
 
 class VitestSummary(Summary):
@@ -279,10 +277,10 @@ def main(
     """
     numbers = CoverageSummary.read(reused).numbers + VitestSummary.read(reused).numbers
     if publish_to:
-        manifest = loads(Path("pyproject.toml").read_text(encoding="utf-8"))
-        History.from_site(
-            urljoin(manifest["project"]["urls"]["Homepage"], History.file)
-        ).publish(publish_to, numbers)
+        History.from_site(urljoin(Tree().homepage, History.file)).publish(
+            publish_to,
+            numbers
+        )
 
     print(numbers.pc_covered_str)
 
