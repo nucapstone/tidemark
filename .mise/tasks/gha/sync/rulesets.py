@@ -51,9 +51,10 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
         Reads the id of every ruleset the repository carries, keyed by the
         ruleset's name.
         """
-        return {ruleset["name"]: ruleset["id"] for ruleset in from_json(
-            self.api("GET", "rulesets")
-        )}
+        return {
+            ruleset["name"]: ruleset["id"]
+            for ruleset in GhCall.api("rulesets", "-X", "GET").read()
+        }
 
     def api(self, method: str, path: str, body: dict | None = None) -> str:
         """
