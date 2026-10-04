@@ -98,7 +98,7 @@ export const Marquee = defineComponent({
     return (): VNode => h('figure', { class: 'tm-strip', 'data-lit': lighting.lit.value }, [
       h(Plate, { class: 'tm-strip-plate', innerHTML: strip }),
       h('figcaption', {
-        onClick        : lighting.tap,
+        onClick        : lighting.reach,
         onPointerleave : lighting.leave,
         onPointerover  : lighting.point,
         ref            : lighting.key

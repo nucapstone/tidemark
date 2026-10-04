@@ -216,7 +216,7 @@ describe('pointing at the drawing', () => {
   })
 })
 
-describe('lighting an entry with a mouse or a pen', () => {
+describe('lighting an entry with a mouse or a pen that hovers', () => {
   test.each(['mouse', 'pen'])('lights the entry whose tile a %s points at', async kind => {
     placed()
     await pointing(tile('d'), kind)
@@ -274,9 +274,17 @@ describe('lighting an entry with a finger', () => {
     expect(lit()).toStrictEqual([next, next])
   })
 
+  test('keeps the entry a finger tapped lit where the next press on its tile moves the page', async () => {
+    placed()
+    await touching(tile('h'))
+    await touching(tile('h'), 'scrolls')
+    expect(lit()).toStrictEqual(['h', 'h'])
+  })
+
   test.each([
     { press: PIN,             where: 'on the drawing'    },
     { press: '.tm-key-tiles', where: 'between two tiles' },
+    { press: tile('z'),       where: 'on another tile'   },
     { press: 'body',          where: 'off the strip'     }
   ])('lets the entry a finger tapped go once the next press lands $where', async ({ press }) => {
     placed()

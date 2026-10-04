@@ -7,12 +7,12 @@ import { reaching }               from '../../../reaching.ts'
 
 /**
  * The entry of the strip's key a reader points at on one of its tiles, so the
- * drawing reads whole until a reader reaches the key. A mouse or a pen lights
- * the tile it reaches and lets it go a beat after leaving it, so a pointer
- * crossing the gap onto the next tile never lights the whole drawing between
- * them. A finger lights a tile only with a tap, so a finger scrolling the page
- * through the key lights nothing, and the entry it lit stays lit until the next
- * press lands outside that tile.
+ * drawing reads whole until a reader reaches the key. A mouse or a pen that
+ * hovers lights the tile it reaches and lets it go a beat after leaving it, so
+ * a pointer crossing the gap onto the next tile never lights the whole drawing
+ * between them. A finger lights a tile only with a tap, so a finger scrolling
+ * the page through the key lights nothing, and the entry it lit stays lit until
+ * the next press lands outside that tile.
  */
 export class Lighting {
   readonly key = shallowRef<HTMLElement>()
@@ -25,18 +25,19 @@ export class Lighting {
   }
 
   /**
-   * Lets the lit entry go a beat after a mouse or a pen leaves the key.
+   * Lets the lit entry go a beat after a mouse or a pen that hovers leaves the
+   * key.
    */
   readonly leave = (event: PointerEvent): void => {
     if (event.pointerType !== 'touch') this.#settling.start()
   }
 
   /**
-   * Lights the tile a mouse or a pen has reached, or lets the lit one go a
-   * beat after it reaches none.
+   * Lights the tile a mouse or a pen that hovers has reached, or lets the lit
+   * one go a beat after it reaches none.
    */
   readonly point = (event: PointerEvent): void => {
-    if (event.pointerType !== 'touch') this.tap(event)
+    if (event.pointerType !== 'touch') this.reach(event)
   }
 
   /**
@@ -47,10 +48,10 @@ export class Lighting {
   }
 
   /**
-   * Lights the tile a tap lands on, or lets the lit one go a beat after a tap
-   * lands on none.
+   * Lights the tile a tap lands on or a hovering pointer reaches. Where a mouse
+   * or a pen that hovers reaches no tile, it lets the lit one go a beat later.
    */
-  readonly tap = (event: MouseEvent): void => {
+  readonly reach = (event: MouseEvent): void => {
     const entry = this.#tileAt(event.target)
     if (!entry) {
       this.#settling.start()
