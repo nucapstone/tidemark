@@ -28,6 +28,14 @@ const nestedIn = (part: SelectorComponent): Selector[] =>
   'selectors' in part ? (part.selectors as Selector[] | null) ?? [] : []
 
 /**
+ * Each compound of a selector, the parts its combinators stand between.
+ */
+const compoundsOf = (selector: Selector): Selector[] => {
+  const cuts = [-1, ...selector.flatMap((part, at) => part.type === 'combinator' ? [at] : []), selector.length]
+  return cuts.slice(1).map((cut, at) => selector.slice(cuts[at]! + 1, cut))
+}
+
+/**
  * Every state a selector asks an element to be in, such as `hover`, reading
  * inside `:is()` and leaving out those a `:not()` asks it to lack.
  */
@@ -78,12 +86,15 @@ export class StyleRule {
   }
 
   /**
-   * Every state a selector of the rule naming every one of `names` asks an
-   * element to be in, where the rule sets `property`.
+   * Every state a selector of the rule naming `on` and every one of `names`
+   * asks the element carrying the class `on` to be in, where the rule sets
+   * `property`.
    */
-  statesSetting(property: string, ...names: string[]): string[] {
+  statesSetting(property: string, on: string, ...names: string[]): string[] {
     if (!this.declared.some(one => one.name === property)) return []
-    return this.selectors.filter(selector => names.every(name => classesOf(selector).includes(name)))
+    return this.selectors.filter(selector => [on, ...names].every(name => classesOf(selector).includes(name)))
+      .flatMap(compoundsOf)
+      .filter(compound => classesOf(compound).includes(on))
       .flatMap(statesOf)
   }
 }

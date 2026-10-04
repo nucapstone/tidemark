@@ -64,6 +64,22 @@ from tidemark.repo.pins   import LockCheck, ParityCheck
         ),
         param(
             ParityCheck,
+            ".github/CODEOWNERS",
+            r"\Z",
+            "*   @someone\n",
+            "CITATION.cff aliases ↔ .github/CODEOWNERS owners",
+            id = "parity-codeowners-last-catch-all"
+        ),
+        param(
+            ParityCheck,
+            ".github/CODEOWNERS",
+            r"\Z",
+            "*\n",
+            "CITATION.cff aliases ↔ .github/CODEOWNERS owners",
+            id = "parity-codeowners-unowned"
+        ),
+        param(
+            ParityCheck,
             "LICENSE.md",
             r"Morse, and",
             "Morse and",
