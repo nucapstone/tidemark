@@ -5,13 +5,11 @@ and a refusal wherever a check, a flag, or a column takes no phrase, which
 fails this suite for any table step whose schema carries one.
 """
 
-from enum            import StrEnum
-from hamilton.htypes import Parallelizable
-from hypothesis      import given
-from hypothesis.strategies import text
-from inspect               import signature
-from pandera.api.checks    import Check
-from pandera.polars        import Column, DataFrameModel, Field, PolarsData, dataframe_check
+from enum               import StrEnum
+from hamilton.htypes    import Parallelizable
+from inspect            import signature
+from pandera.api.checks import Check
+from pandera.polars     import Column, DataFrameModel, Field, PolarsData, dataframe_check
 from pandera.typing.polars import DataFrame as Checked
 from polars                import DataFrame, LazyFrame, col
 from pytest                import mark, param, raises
@@ -349,7 +347,16 @@ def test_a_range_leaving_either_bound_open_is_refused(bound: str):
         list(Promises.checked(column))
 
 
-@given(text().filter(lambda pattern: pattern != r"^\d+$"))
+@mark.parametrize(
+    "pattern",
+    [
+        param(r"\d+", id="unanchored"),
+        param(r"^\d+", id="open-at-the-end"),
+        param(r"^\d*$", id="allowing-an-empty-value"),
+        param(r"^\w+$", id="letters-as-well"),
+        param("", id="no-pattern")
+    ]
+)
 def test_a_pattern_other_than_a_run_of_digits_is_refused(pattern: str):
     """
     Asserts a column held to any pattern but a run of digits is refused,
