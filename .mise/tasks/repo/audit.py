@@ -14,7 +14,8 @@ from tidemark.repo.pins    import LockCheck, ParityCheck
 from tidemark.repo.tasks   import RenderCheck, SyncCheck, TaskCheck
 from tidemark.repo.tree    import Tree
 from tidemark.repo.workflows import (
-    GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck
+    GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck,
+    TemplateCheck
 )
 
 if __name__ == "__main__":
@@ -24,8 +25,8 @@ if __name__ == "__main__":
         finding
         for check in (
             ParityCheck, LabelCheck, EmblemCheck, GateCheck, KitCheck,
-            LockCheck, ManifestCheck, ProvisionCheck, RenderCheck,
-            RowCheck, SummaryCheck, SyncCheck, TaskCheck
+            LockCheck, ManifestCheck, ProvisionCheck, RenderCheck, RowCheck,
+            SummaryCheck, SyncCheck, TaskCheck, TemplateCheck
         )
         for finding in check(tree=tree).scan()
     ]

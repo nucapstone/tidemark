@@ -62,6 +62,7 @@ Each check is a class under `tidemark.repo` that extends `Check`, and its `scan`
 - A mark the palette declares is missing, the hexes it carries differ from the ones the palette names for it, or a drawing in a folder a declared mark sits in is one the palette declares no mark for
 - A workflow ends on no gate job, a gate job sets no name or does not wait for every other job, or a required check names no gate job
 - A job other than a gate, or a workflow step inside a composite action, writes to the workflow step summary
+- A template under `.github/scripts/summaries/` other than `base.md.j2` is named for no workflow, or names a word through `Cut` or `Result` that the set does not declare
 - An action manifest carries a YAML anchor, which the runner's manifest parser rejects
 - A task fails `mise tasks validate`
 - A `uv run` a task or a script under `.mise/bin/` invokes does not open its arguments on `--exact --locked`, which a script declaring its own dependencies follows with `--script` and satisfies from the lockfile beside it
@@ -79,6 +80,7 @@ Each check is a class under `tidemark.repo` that extends `Check`, and its `scan`
 Each pull-request workflow ends on a gate job named `⚓ All Clear` that runs `if: always()`, reads the `needs` context as JSON, writes a workflow step summary, and exits with the verdict. The ruleset therefore requires one check per workflow rather than one per row, and a reader opens the workflow run's summary to see what passed in one line.
 
 - The gate provisions the toolchain through the composite action and then runs `mise run gha:summarize`, which fills in the template under `.github/scripts/summaries/` named for the workflow's file, falling back to `base.md.j2`, and reads the branch and the commit from the variables the runner sets. `summarize.py` fills it in through minijinja, which it declares in its own inline script metadata and reaches through the `uv run --exact --locked --script` shebang rather than on the runner's interpreter, with `summarize.py.lock` beside it holding the version and hash of minijinja, which depends on no other package
+- A template names each word of a closed set `.mise/tasks/gha/task_io.py` declares through the set, as `Cut.CREATED` for the `created` path `gha:cut` emits or `Result.SKIPPED` for a job's result, so the `🦈 Audit` row fails a word its set lacks
 - The gate reads the result of every job it waited on as one verdict, so any failed row fails it, and the `🌊 Draft` summary names which of the created, refreshed, and denied paths the cut took, where a denied cut and a cut that reached none of them both fail the job the gate reads
 - Every summary links each coverage report its workflow run attached, reading the `python-coverage` and `site-coverage` outputs a job exposes, and names the commit `COMMIT` carries, which `ci.yml` and `site.yml` set to the head of the pull request's branch rather than the merge commit the runner checks out
 - The `🦈 Audit` row confirms that the context the ruleset requires is the name of a gate job some workflow carries, so renaming the gate fails the pull request before it can strand the ruleset

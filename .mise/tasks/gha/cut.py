@@ -4,18 +4,18 @@
 Maintains the draft release for `pyproject.toml`'s `[project].version`
 on every push to `main`, as the `gha:cut` task, using the runner's own
 interpreter and the `gh` it carries. `Draft.maintain` creates the draft
-where no release carries the version, refreshes its notes where only a draft
-does, and fails the workflow run where a published release does. The created
-draft and the refreshed one both record `main` as the place the tag will
-be written, so the tag is written on whatever commit `main` holds when the
-release is published.
+where no release carries the version, refreshes its notes where only a
+draft does, and fails the workflow run where a published release does,
+emitting the path it took as one of `Cut`'s words. The created draft and
+the refreshed one both record `main` as the place the tag will be written,
+so the tag is written on whatever commit `main` holds when the release is
+published.
 """
 
 from dataclasses import dataclass
-from functools   import cached_property
-from json        import dumps, loads
+from functools   import cached_property, partial
 from sys         import stderr
-from task_io     import EnvironmentFile, GhCall, Manifest
+from task_io     import Cut, EnvironmentFile, GhCall, Manifest, picked
 from typing      import ClassVar, Self
 
 
@@ -43,16 +43,11 @@ class Draft:
             Every release carrying it, in the order the listing returns
             them.
         """
-        listing = GhCall.api(
-            "releases",
-            "--paginate",  # `gh` returns one page of 30 releases by default
-            "--jq",
-            # GitHub reports a release carrying no notes with a null body.
-            f".[] | select(.tag_name == {dumps(self.version)}) "
-            '| {body: (.body // ""), draft, url: .html_url}',
-            method = "GET"
-        ).lines()
-        return list(map(ListedRelease.read, listing))
+        return [
+            release
+            for release in ListedRelease.listed()
+            if release.tag_name == self.version
+        ]
 
     def create(self) -> str:
         """
@@ -79,11 +74,10 @@ class Draft:
         """
         return cls(Manifest.read().version)
 
-    def emit(self, *, state: str, url: str):
+    def emit(self, *, state: Cut, url: str):
         """
-        Appends the version, the path taken as `created`, `refreshed`, or
-        `denied`, and the URL to `$GITHUB_OUTPUT`, or prints them when it
-        is unset.
+        Appends the version, the path taken, and the URL to
+        `$GITHUB_OUTPUT`, or prints them when it is unset.
         """
         EnvironmentFile.OUTPUT.write(
             [("version", self.version), ("state", state), ("url", url)]
@@ -105,65 +99,95 @@ class Draft:
             Nonzero on the deny path, and zero on every other.
         """
         if published := [release for release in self.releases if release.published]:
-            state = "denied"
-            url   = published[0].url
+            state = Cut.DENIED
+            url   = published[0].html_url
             print(
                 f"::error::{self.version} is already published, so run mise bump to "
                 "move [project].version in pyproject.toml to the next release.",
                 file = stderr
             )
         elif self.releases:
-            state = "refreshed"
-            url   = self.refresh(self.releases[0].body)
+            state = Cut.REFRESHED
+            url   = self.refresh(self.releases[0].context)
         else:
-            state = "created"
+            state = Cut.CREATED
             url   = self.create()
 
         self.emit(state=state, url=url)
-        return 1 if state == "denied" else 0
+        return state.status
 
-    def refresh(self, body: str) -> str:
+    def refresh(self, context: str) -> str:
         """
-        Writes the notes GitHub generates now onto the draft and records
-        `main` as the place the tag will be written.
-
-        The rewrite keeps whatever sits above the comment GitHub marks its
-        generated notes with and replaces everything below it.
+        Writes the notes GitHub generates now onto the draft beneath the
+        `context` written above them, and records `main` as the place the
+        tag will be written.
 
         Returns:
             The draft's URL as it stands after the write.
         """
-        marker = "<!-- Release notes generated using configuration in "
-        notes  = GhCall.api(
-            "releases/generate-notes",
-            "-f",
-            f"tag_name={self.version}",
-            "-f",
-            f"target_commitish={self.target}",
-            "--jq",
-            ".body"
-        ).output()
         return GhCall.of(
             "release",
             "edit",
             self.version,
             "--notes",
-            body.partition(marker)[0] + notes,
+            context + GeneratedNotes.generated(self.version, self.target).body,
             "--target",
             self.target
         ).output()
 
 
 @dataclass(frozen=True, kw_only=True)
-class ListedRelease:
+class GeneratedNotes:
     """
-    One release carrying the draft's version, as the repository's release
-    listing returns it.
+    The notes GitHub generates for the draft's version, as its endpoint for
+    generating a release's notes returns them.
     """
 
-    body  : str
-    draft : bool
-    url   : str
+    body: str
+
+    @classmethod
+    def generated(cls, tag: str, target: str) -> Self:
+        """
+        Requests the notes GitHub would generate for a release of `tag`
+        whose tag is written on `target`.
+        """
+        return picked(
+            cls,
+            GhCall.api(
+                "releases/generate-notes",
+                "-f",
+                f"tag_name={tag}",
+                "-f",
+                f"target_commitish={target}"
+            ).read()
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ListedRelease:
+    """
+    One release the repository's release listing returns, holding the fields
+    the cut reads under the names GitHub gives them.
+    """
+
+    body     : str | None
+    draft    : bool
+    html_url : str
+    tag_name : str
+
+    marker: ClassVar[str] = "<!-- Release notes generated using configuration in "
+    """
+    The opening of the comment GitHub marks its generated notes with.
+    """
+
+    @property
+    def context(self) -> str:
+        """
+        Reads whatever sits above the comment GitHub marks its generated
+        notes with, which a refresh keeps. A null body, which GitHub reports
+        for a release carrying no notes, reads as none.
+        """
+        return (self.body or "").partition(self.marker)[0]
 
     @property
     def published(self) -> bool:
@@ -173,11 +197,12 @@ class ListedRelease:
         return not self.draft
 
     @classmethod
-    def read(cls, line: str) -> Self:
+    def listed(cls) -> list[Self]:
         """
-        Reads the release from one JSON line of the listing.
+        Reads every release on every page of the repository's release
+        listing, in the order GitHub returns them.
         """
-        return cls(**loads(line))
+        return GhCall.listing("releases").entries(partial(picked, cls))
 
 
 if __name__ == "__main__":

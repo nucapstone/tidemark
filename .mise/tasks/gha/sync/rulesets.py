@@ -2,9 +2,10 @@
 # MISE confirm     = "Apply the rulesets and the repository settings on GitHub?"
 # MISE description = "Apply the rulesets and the repository settings they leave out"
 """
-Creates or updates every ruleset `.github/rulesets/*.json` declares, as the
-`gha:sync:rulesets` task, on the repository `gh` resolves. The task reads
-the rulesets as `Rulesets`, and it then sets the merge, homepage, Actions,
+Creates or updates every ruleset `.github/rulesets/*.json` declares, as
+the `gha:sync:rulesets` task, on the repository `gh` resolves. The task
+reads the rulesets as `Rulesets` and each ruleset the repository carries
+as a `ListedRuleset`, and it then sets the merge, homepage, Actions,
 and Pages settings the rulesets leave to the repository itself. It takes
 the homepage from the `Homepage` address `pyproject.toml` declares under
 `[project.urls]`.
@@ -18,6 +19,16 @@ from task_io       import GhCall
 from typing        import Self
 
 from tidemark.repo.tree import Tree
+
+
+class ListedRuleset(BaseModel, extra="ignore", frozen=True):
+    """
+    One ruleset the repository carries, as GitHub's listing of the
+    repository's rulesets returns it.
+    """
+
+    id   : int
+    name : str
 
 
 class Rulesets(BaseModel, extra="forbid", frozen=True):
@@ -34,12 +45,14 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
     @cached_property
     def live(self) -> dict[str, int]:
         """
-        Reads the id of every ruleset the repository carries, keyed by the
-        ruleset's name.
+        Reads the id of every ruleset on every page of the repository's
+        listing, keyed by the ruleset's name.
         """
         return {
-            ruleset["name"]: ruleset["id"]
-            for ruleset in GhCall.api("rulesets", method="GET").read()
+            ruleset.name: ruleset.id
+            for ruleset in GhCall.listing("rulesets").entries(
+                ListedRuleset.model_validate
+            )
         }
 
     def apply(self):

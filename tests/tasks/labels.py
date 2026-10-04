@@ -30,17 +30,29 @@ def test_a_refused_label_write_stops_the_sync(
 
 
 def test_stray_names_only_the_labels_the_registry_does_not_declare(
-    fp        : FakeProcess,
+    listed    : Callable[..., None],
     load_task : Callable[[str], ModuleType]
 ):
     """
     Asserts that the labels listed for the user to keep or delete by hand
-    are the ones the repository carries beyond the registry, and never a
-    label the registry declares that the repository lacks.
+    are the ones the repository carries beyond the registry on any page of
+    its listing, and never a label the registry declares that the repository
+    lacks.
     """
-    fp.register(
-        ["gh", "api", "repos/{owner}/{repo}/labels", "--paginate", fp.any()],
-        stdout = "🐚 shell\nretired\n"
+    listed(
+        "labels",
+        [{
+            "color"       : "0a0b0c",
+            "description" : "Shells",
+            "id"          : 1,
+            "name"        : "🐚 shell"
+        }],
+        [{
+            "color"       : "ededed",
+            "description" : None,
+            "id"          : 2,
+            "name"        : "retired"
+        }]
     )
 
     assert load_task(".mise/tasks/gha/sync/labels.py").Mirror(

@@ -7,7 +7,7 @@ from the checkout, loading the task and answering every command through
 
 from collections.abc   import Callable
 from functools         import partial
-from json              import dumps, loads
+from json              import loads
 from pathlib           import Path
 from pytest            import MonkeyPatch, fixture, mark
 from pytest_subprocess import FakeProcess
@@ -17,9 +17,12 @@ type Builder = Callable[..., object]
 
 
 @fixture
-def rulesets(fp: FakeProcess, load_task: Callable[[str], ModuleType]) -> Builder:
+def rulesets(
+    listed    : Callable[..., None],
+    load_task : Callable[[str], ModuleType]
+) -> Builder:
     """
-    Answers the repository's ruleset listing through `fp`.
+    Answers the repository's ruleset listing through `listed`.
 
     Returns:
         A builder that loads the rulesets task and holds the rulesets it is
@@ -31,10 +34,7 @@ def rulesets(fp: FakeProcess, load_task: Callable[[str], ModuleType]) -> Builder
         """
         Registers the listing's answer, then builds the rulesets.
         """
-        fp.register(
-            ["gh", "api", "repos/{owner}/{repo}/rulesets", "--method", "GET"],
-            stdout = dumps(live)
-        )
+        listed("rulesets", list(live))
         return load_task(".mise/tasks/gha/sync/rulesets.py").Rulesets(
             declared = declared,
             homepage = "https://tidemark.fyi/"
@@ -72,7 +72,7 @@ def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
 
     rulesets(
         {"main.json": main, "tags.json": tags},
-        live = ({"id": 7, "name": "main"},)
+        live = ({"enforcement": "active", "id": 7, "name": "main"},)
     ).apply()
 
     assert {method: loads(body) for method, body in sent.items()} == {

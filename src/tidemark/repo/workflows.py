@@ -1,16 +1,20 @@
 """
-Holds the checks on the workflows and the composite action every
-CI row installs its tools through, meaning `GateCheck`, `KitCheck`,
-`ManifestCheck`, `ProvisionCheck`, `RowCheck`, and `SummaryCheck`, each
-reading the files through the audit's `Tree`.
+Holds the checks on the workflows, the composite action every CI row
+installs its tools through, and the templates a gate job writes its summary
+from, meaning `GateCheck`, `KitCheck`, `ManifestCheck`, `ProvisionCheck`,
+`RowCheck`, `SummaryCheck`, and `TemplateCheck`, each reading the files
+through the audit's `Tree`.
 """
 
 from collections     import defaultdict
 from collections.abc import Iterator
+from itertools       import chain
+from minijinja       import Environment, load_from_path
 from more_itertools  import partition
 from operator        import attrgetter
 from pathlib         import Path
 from re              import findall, search
+from task_io         import Summary
 from yaml            import AnchorToken, scan as tokens
 
 from tidemark.repo.checks  import Check
@@ -237,3 +241,74 @@ class SummaryCheck(Check):
                 message = f"{subject} writes to the workflow step summary, "
                 "which adds a section beside the gate's verdict"
             )
+
+
+class TemplateCheck(Check):
+    """
+    Every summary template under `.github/scripts/summaries/` other than
+    `base.md.j2` is named for a workflow under `.github/workflows/`, and
+    every word a template names through a closed set, as `Cut.CREATED`, is
+    one that set declares.
+
+    A gate job fills in only the template named for its workflow's file,
+    so a template no workflow is named for is never read, and a word its
+    set lacks reads as undefined, which equals no output a job emits. The
+    words come from minijinja's static analysis of each template, which
+    lists every attribute the template looks up on a variable it does not
+    set itself.
+    """
+
+    @property
+    def templates(self) -> list[Path]:
+        """
+        Finds every Jinja template under the folder `Summary` names.
+        """
+        return sorted(Summary.folder.glob("*.j2"))
+
+    def scan(self) -> Iterator[Finding]:
+        """
+        Names each template no workflow is named for, then each word a
+        template names through a closed set that the set does not declare.
+        """
+        yield from chain(self.unread(), self.undeclared())
+
+    def undeclared(self) -> Iterator[Finding]:
+        """
+        Names, for each template, every word it names through a closed set
+        that the set does not declare.
+        """
+        reader = Environment(loader=load_from_path(Summary.folder))
+        words  = Summary.words()
+
+        for path in self.templates:
+            yield from self.listed(
+                {
+                    f"{closed}.{word}"
+                    for closed, word, *_ in (
+                        name.split(".")
+                        for name in reader.undeclared_variables_in_template(
+                            path.name,
+                            nested = True
+                        )
+                        if "." in name
+                    )
+                    if closed in words and word not in words[closed]
+                },
+                "the template names words its closed sets do not declare",
+                path
+            )
+
+    def unread(self) -> Iterator[Finding]:
+        """
+        Names each template other than `base.md.j2` that no workflow is
+        named for, which no gate job fills in.
+        """
+        owned = {Summary.base, *(Summary(path).own for path in self.tree.workflows)}
+
+        for path in self.templates:
+            if path.name not in owned:
+                yield Finding(
+                    file    = path,
+                    message = "the template is named for no workflow under "
+                    ".github/workflows/, so no gate job fills it in"
+                )

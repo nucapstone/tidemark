@@ -13,7 +13,8 @@ from tidemark.repo.labels import LabelCheck
 from tidemark.repo.pins   import LockCheck, ParityCheck
 from tidemark.repo.tasks  import SyncCheck, TaskCheck
 from tidemark.repo.workflows import (
-    GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck
+    GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck,
+    TemplateCheck
 )
 
 
@@ -51,7 +52,7 @@ def test_listed_names_every_value_in_order_and_nothing_where_none():
     "check",
     [
         GateCheck, KitCheck, LabelCheck, LockCheck, ManifestCheck, ParityCheck,
-        ProvisionCheck, RowCheck, SummaryCheck, SyncCheck, TaskCheck
+        ProvisionCheck, RowCheck, SummaryCheck, SyncCheck, TaskCheck, TemplateCheck
     ]
 )
 def test_every_check_passes_the_repository_as_it_stands(
