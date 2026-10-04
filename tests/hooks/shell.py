@@ -190,7 +190,9 @@ def test_parse_keeps_a_launcher_running_another_subcommand(command: str):
         param("a && (b; c)", ("", "&&", ""), id="subshell-opening-a-side"),
         param("a\nb", ("", ""), id="newline"),
         param("bash -c 'a && b'", ("", "", "&&"), id="nested-script"),
-        param("cat <<EOF && b\nx\nEOF", ("", "&&"), id="heredoc-opening-a-side")
+        param("cat <<EOF && b\nx\nEOF", ("", "&&"), id="heredoc-opening-a-side"),
+        param("cat <<EOF || b\nx\nEOF", ("", "||"), id="heredoc-opening-an-or-side"),
+        param("cat <<EOF | b\nx\nEOF", ("", ""), id="heredoc-opening-a-pipe")
     ]
 )
 def test_parse_reads_the_operator_joining_each_command(
