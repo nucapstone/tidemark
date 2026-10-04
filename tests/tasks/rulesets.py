@@ -12,8 +12,9 @@ from json              import dumps, loads
 from pathlib           import Path
 from pytest            import MonkeyPatch, fixture, mark
 from pytest_subprocess import FakeProcess
+from typing            import Any
 
-type Builder = Callable[..., object]
+type Builder = Callable[..., Any]
 
 
 @fixture
@@ -27,7 +28,7 @@ def rulesets(fp: FakeProcess, load_task: TaskLoader) -> Builder:
         rulesets `live` poses as the ones the repository carries.
     """
 
-    def build(declared: dict[str, dict], live: tuple[dict, ...] = ()) -> object:
+    def build(declared: dict[str, dict], live: tuple[dict, ...] = ()) -> Any:
         """
         Registers the listing's answer, then builds the rulesets.
         """

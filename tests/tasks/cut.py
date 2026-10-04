@@ -15,8 +15,9 @@ from pytest_subprocess import FakeProcess
 from shlex             import join
 from subprocess        import CalledProcessError
 from syrupy.assertion  import SnapshotAssertion
+from typing            import Any
 
-type DraftLoader = Callable[..., object]
+type DraftLoader = Callable[..., Any]
 
 
 @fixture
@@ -43,7 +44,7 @@ def cut(
     )
     monkeypatch.chdir(tmp_path)
 
-    def load(releases: list[dict], returncode: int = 0) -> object:
+    def load(releases: list[dict], returncode: int = 0) -> Any:
         """
         Registers the stdout each `gh` command returns, then imports the
         task from the worktree root and builds the draft.
