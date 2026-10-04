@@ -39,8 +39,8 @@ from tidemark.swot.schemas   import OpendapPass
 CLEARED = (
     "CLICOLOR", "COLORTERM", "COLUMNS", "COMMIT",
     "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "FORCE_COLOR",
-    "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "LINES", "NETRC",
-    "NO_COLOR", "TTY_COMPATIBLE", "TTY_INTERACTIVE",
+    "GITHUB_ACTIONS", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "LINES",
+    "NETRC", "NO_COLOR", "TTY_COMPATIBLE", "TTY_INTERACTIVE",
     "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
 )
 
@@ -184,7 +184,8 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     Clears every shell variable `CLEARED` names, any of which would let the
     machine running the suite change a result. Some of them set whether a
     console prints color and how wide it lays out a line, some hold a NASA
-    Earthdata login, `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY` name the
+    Earthdata login, `GITHUB_ACTIONS` tells a lint task it runs on a GitHub
+    Actions runner, `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY` name the
     files a GitHub Actions runner collects a workflow step's outputs and a
     workflow run's summary page from, `COMMIT` names the commit a workflow
     reports on, and the rest name the directories where a tool keeps its

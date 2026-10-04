@@ -1,12 +1,13 @@
 """
 Pins that the `gha:lint` task runs zizmor over `.github/` in the format the
 place it runs in reads, with any argument it receives ahead of the folder,
-that a finding zizmor reports fails the task, and that the `🌊 CI` row
-running the task hands zizmor the workflow token its online audits read.
+that a finding zizmor reports fails the task, that a change to any file
+zizmor reads starts the `🌊 CI` workflow run, and that the row running the
+task hands zizmor the workflow token its online audits read.
 
-Each case runs the task from the repository root behind a stand-in for
-`zizmor`, which prints the arguments it receives and exits with the status
-the case sets, so no case reaches the network.
+The cases that run the task do so from the repository root behind a stand-in
+for `zizmor`, which prints the arguments it receives and exits with the
+status the case sets, so no case reaches the network.
 """
 
 from collections.abc import Callable
@@ -30,7 +31,6 @@ def linted(monkeypatch: MonkeyPatch, tmp_path: Path) -> Callable[..., CompletedP
     stand_in.write_text('#!/bin/sh\necho "$*"\nexit "${STATUS:-0}"\n', encoding="utf-8")
     stand_in.chmod(0o755)
 
-    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     monkeypatch.setenv("PATH", str(tmp_path), prepend=pathsep)
 
     return lambda *arguments: run(
