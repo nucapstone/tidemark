@@ -8,7 +8,8 @@ and the variables the runner sets for the workflow, then checks the status
 from common.tasks import TaskLoader
 from json         import dumps
 from pathlib      import Path
-from pytest       import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
+from pytest       import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
+from task_io      import Result
 from types        import ModuleType
 
 from tidemark.repo.tree import Tree
@@ -275,23 +276,14 @@ def test_a_pull_request_summary_names_its_branch_and_head(
     ) in capsys.readouterr().out
 
 
-def test_summary_appends_to_the_workflow_step_summary_file(
-    monkeypatch : MonkeyPatch,
-    summarize   : ModuleType,
-    tmp_path    : Path
-):
+def test_a_result_outside_its_set_stops_the_gate(summarize: ModuleType):
     """
-    Asserts that writing a summary appends it to the file that
-    `$GITHUB_STEP_SUMMARY` names rather than printing it, which is how a
-    gate's verdict appears on the workflow run's summary page.
+    Asserts that a job result `Result` does not declare raises rather than
+    reading as a failure, so the gate never writes a verdict on a word
+    GitHub did not document.
     """
-    page = tmp_path / "summary.md"
-    running(monkeypatch, "ci")
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
-    monkeypatch.setenv("NEEDS", dumps(jobs(check="success")))
-
-    assert summarize.Gate.running().summarize() == 0
-    assert "✅ Workflow run [`0123456`]" in page.read_text(encoding="utf-8")
+    with raises(ValueError, match="neutral"):
+        summarize.Need.read(job("neutral"))
 
 
 @mark.parametrize(
@@ -330,14 +322,9 @@ def test_a_summary_leaves_out_what_its_run_did_not_publish(
     assert absent not in capsys.readouterr().out
 
 
-@mark.parametrize(
-    "result, succeeded",
-    [("success", True), ("failure", False), ("skipped", False), ("cancelled", False)],
-    ids = ["success", "failure", "skipped", "cancelled"]
-)
+@mark.parametrize("result", Result)
 def test_a_need_succeeded_only_where_its_job_ended_in_success(
-    result    : str,
-    succeeded : bool,
+    result    : Result,
     summarize : ModuleType
 ):
     """
@@ -345,4 +332,46 @@ def test_a_need_succeeded_only_where_its_job_ended_in_success(
     it ended in success, so a skipped or cancelled job fails the gate as a
     failed one does.
     """
-    assert summarize.Need(outputs={}, result=result).succeeded is succeeded
+    assert summarize.Need.read(job(result)).succeeded is (result is Result.SUCCESS)
+
+
+def test_a_template_names_a_job_s_result_through_its_set(
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch,
+    summarize   : ModuleType,
+    tmp_path    : Path
+):
+    """
+    Asserts that a template compares a job's result against `Result`'s
+    words, as it compares the cut's path against `Cut`'s.
+    """
+    (tmp_path / "ci.md.j2").write_text(
+        "{{ needs.check.result == Result.SKIPPED }}",
+        encoding = "utf-8"
+    )
+    monkeypatch.setattr(summarize.Summary, "folder", tmp_path)
+    running(monkeypatch, "ci")
+    monkeypatch.setenv("NEEDS", dumps(jobs(check="skipped")))
+
+    summarize.Gate.running().summarize()
+
+    assert capsys.readouterr().out == "True"
+
+
+def test_summary_appends_to_the_workflow_step_summary_file(
+    monkeypatch : MonkeyPatch,
+    summarize   : ModuleType,
+    tmp_path    : Path
+):
+    """
+    Asserts that writing a summary appends it to the file that
+    `$GITHUB_STEP_SUMMARY` names rather than printing it, which is how a
+    gate's verdict appears on the workflow run's summary page.
+    """
+    page = tmp_path / "summary.md"
+    running(monkeypatch, "ci")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
+    monkeypatch.setenv("NEEDS", dumps(jobs(check="success")))
+
+    assert summarize.Gate.running().summarize() == 0
+    assert "✅ Workflow run [`0123456`]" in page.read_text(encoding="utf-8")

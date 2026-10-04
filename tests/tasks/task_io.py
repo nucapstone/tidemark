@@ -1,59 +1,81 @@
 """
 Pins the input and output the GitHub tasks share: the command `GhCall`
-spells and how each of its runs treats the body and the answer, the file
-`EnvironmentFile` opens, and what `Manifest` reads. It also pins that the
-module carries no execute bit and that it, `gha:cut`, and `gha:prune` import
-the standard library alone, since the runner's own `python3` runs them.
-Every `gh` command is answered by `pytest-subprocess`, so no test reaches
-GitHub.
+spells and how each of its runs treats the body and the answer, the
+file `EnvironmentFile` opens, what `Manifest` reads, the record `picked`
+builds from a payload, the words `Cut` and `Result` hold, and the template
+`Summary` names. It also pins that the module carries no execute bit and
+that it, `gha:cut`, and `gha:prune` import the standard library alone, since
+the runner's own `python3` runs them. Every `gh` command is answered by
+`pytest-subprocess`, so no test reaches GitHub.
 """
 
 from ast               import Import, ImportFrom, parse, walk
+from common.tasks      import Lister
+from dataclasses       import dataclass
+from enum              import StrEnum
 from json              import loads
+from operator          import itemgetter
 from os                import X_OK, access
 from pathlib           import Path
-from pytest            import CaptureFixture, Config, MonkeyPatch, mark, raises
+from pytest            import CaptureFixture, Config, MonkeyPatch, mark, param, raises
 from pytest_subprocess import FakeProcess
 from subprocess        import CalledProcessError
 from sys               import stdlib_module_names
-from task_io           import EnvironmentFile, GhCall, Manifest
+from task_io           import Cut, EnvironmentFile, GhCall, Manifest, Result, Summary, picked
+
+
+@dataclass(frozen=True, kw_only=True)
+class Posed:
+    """
+    A record of two fields under the names GitHub gives them, as a task
+    declares one to read a payload through `picked`.
+    """
+
+    draft    : bool
+    html_url : str
 
 
 @mark.parametrize(
     "call, argv",
     [
-        (
+        param(
             GhCall.of("cache", "delete", "7"),
-            ["gh", "cache", "delete", "7"]
+            ["gh", "cache", "delete", "7"],
+            id = "a command with no body"
         ),
-        (
+        param(
             GhCall.of("api", "repos/{owner}/{repo}", body={"a": 1}),
-            ["gh", "api", "repos/{owner}/{repo}", "--input", "-"]
+            ["gh", "api", "repos/{owner}/{repo}", "--input", "-"],
+            id = "a body read from stdin"
         ),
-        (
+        param(
             GhCall.api("rulesets/7", method="PUT"),
-            ["gh", "api", "repos/{owner}/{repo}/rulesets/7", "--method", "PUT"]
+            ["gh", "api", "repos/{owner}/{repo}/rulesets/7", "--method", "PUT"],
+            id = "a path under the repository"
         ),
-        (
+        param(
             GhCall.api("", method="PATCH"),
-            ["gh", "api", "repos/{owner}/{repo}", "--method", "PATCH"]
+            ["gh", "api", "repos/{owner}/{repo}", "--method", "PATCH"],
+            id = "the repository itself"
         ),
-        (
+        param(
             GhCall.api("labels", "--paginate"),
-            ["gh", "api", "repos/{owner}/{repo}/labels", "--paginate"]
+            ["gh", "api", "repos/{owner}/{repo}/labels", "--paginate"],
+            id = "flags after the address"
         ),
-        (
+        param(
             GhCall.api("releases", "--paginate", method="GET"),
             [
                 "gh", "api", "repos/{owner}/{repo}/releases",
                 "--method", "GET", "--paginate"
-            ]
+            ],
+            id = "the method ahead of the flags"
+        ),
+        param(
+            GhCall.listing("labels"),
+            ["gh", "api", "repos/{owner}/{repo}/labels", "--paginate", "--slurp"],
+            id = "every page of a listing"
         )
-    ],
-    ids = [
-        "a command with no body", "a body read from stdin",
-        "a path under the repository", "the repository itself",
-        "flags after the address", "the method ahead of the flags"
     ]
 )
 def test_a_call_spells_its_command(argv: list[str], call: GhCall):
@@ -66,14 +88,13 @@ def test_a_call_spells_its_command(argv: list[str], call: GhCall):
     assert call.argv == argv
 
 
-def test_an_empty_body_is_still_sent():
+def test_a_template_names_each_word_through_its_set():
     """
-    Asserts that an empty body is sent as `{}`, with `--input -` closing the
-    command line, rather than dropped as though the call carried none.
+    Asserts that the words a template reads are each closed set's members
+    under the set's own name, keyed by member name, so `Cut.CREATED` reads
+    as `created`.
     """
-    call = GhCall.api("x", body={}, method="PUT")
-
-    assert (call.argv[-2:], call.stdin) == (["--input", "-"], "{}")
+    assert Summary.words() == {"Cut": Cut.__members__, "Result": Result.__members__}
 
 
 @mark.parametrize(
@@ -98,22 +119,14 @@ def test_an_environment_file_stands_in_for_stdout_without_a_path(
     assert capsys.readouterr().out == "state=created\n"
 
 
-def test_an_environment_file_appends_to_the_file_its_variable_names(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
+def test_an_empty_body_is_still_sent():
     """
-    Asserts that the file the variable names is appended to rather than
-    rewritten, so two steps writing it keep both lines.
+    Asserts that an empty body is sent as `{}`, with `--input -` closing the
+    command line, rather than dropped as though the call carried none.
     """
-    named = tmp_path / "output"
-    named.write_text("first=1\n", encoding="utf-8")
-    monkeypatch.setenv("GITHUB_OUTPUT", str(named))
+    call = GhCall.api("x", body={}, method="PUT")
 
-    with EnvironmentFile.OUTPUT.opened() as output:
-        print("second=2", file=output)
-
-    assert named.read_text(encoding="utf-8") == "first=1\nsecond=2\n"
+    assert (call.argv[-2:], call.stdin) == (["--input", "-"], "{}")
 
 
 @mark.parametrize("run", ["attempt", "call", "output"])
@@ -132,6 +145,24 @@ def test_every_run_sends_the_body_on_stdin(fp: FakeProcess, run: str):
     getattr(GhCall.api("pages", body={"build_type": "workflow"}), run)()
 
     assert [loads(each) for each in sent] == [{"build_type": "workflow"}]
+
+
+def test_an_environment_file_appends_to_the_file_its_variable_names(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that the file the variable names is appended to rather than
+    rewritten, so two steps writing it keep both lines.
+    """
+    named = tmp_path / "output"
+    named.write_text("first=1\n", encoding="utf-8")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(named))
+
+    with EnvironmentFile.OUTPUT.opened() as output:
+        print("second=2", file=output)
+
+    assert named.read_text(encoding="utf-8") == "first=1\nsecond=2\n"
 
 
 def test_an_environment_file_refuses_an_output_spanning_two_lines(
@@ -190,14 +221,15 @@ def test_attempt_returns_a_failure_rather_than_raising(fp: FakeProcess):
         GhCall.of("cache", "list").call()
 
 
-def test_lines_splits_the_answer_into_lines(fp: FakeProcess):
+def test_entries_joins_every_page_of_a_listing(listed: Lister):
     """
-    Asserts that `lines` returns stdout split at each line break, with no
-    empty line for the break that closes it.
+    Asserts that `entries` reads the outer array `--slurp` wraps the pages
+    in as one list holding each page's entries in order, each read through
+    the reader it is given.
     """
-    fp.register(["gh", "api", "repos/{owner}/{repo}/labels"], stdout="first\nsecond\n")
+    listed("labels", [{"name": "a"}, {"name": "b"}], [{"name": "c"}], [])
 
-    assert GhCall.api("labels").lines() == ["first", "second"]
+    assert GhCall.listing("labels").entries(itemgetter("name")) == ["a", "b", "c"]
 
 
 def test_output_strips_the_answer(fp: FakeProcess):
@@ -207,6 +239,64 @@ def test_output_strips_the_answer(fp: FakeProcess):
     fp.register(["gh", "api", "repos/{owner}/{repo}/pages"], stdout="  answered \n")
 
     assert GhCall.api("pages").output() == "answered"
+
+
+def test_picked_leaves_out_every_key_a_record_does_not_declare():
+    """
+    Asserts that a record is built from the keys of a payload that match its
+    fields, leaving out every other key GitHub returns.
+    """
+    assert picked(Posed, {"draft": True, "html_url": "u", "id": 7}) == Posed(
+        draft    = True,
+        html_url = "u"
+    )
+
+
+def test_picked_refuses_a_payload_missing_a_declared_field():
+    """
+    Asserts that a payload missing a field the record declares raises rather
+    than building a record short of it.
+    """
+    with raises(KeyError, match="html_url"):
+        picked(Posed, {"draft": True})
+
+
+@mark.parametrize(
+    "script, packages",
+    [
+        param("cut.py", set(), id="cut"),
+        param("prune.py", set(), id="prune"),
+        param("task_io.py", set(), id="task_io"),
+        param("summarize.py", {"minijinja"}, id="summarize")
+    ]
+)
+def test_a_gha_script_imports_only_what_its_interpreter_holds(
+    packages     : set[str],
+    pytestconfig : Config,
+    script       : str
+):
+    """
+    Asserts that every module a script imports ships with Python, is the
+    shared module beside it, or is one of the `packages` its interpreter
+    holds. The runner's own `python3`, which runs `gha:cut` and `gha:prune`,
+    holds no package, and the script environment `gha:summarize` runs in
+    holds `minijinja` alone.
+    """
+    source   = pytestconfig.rootpath / ".mise/tasks/gha" / script
+    nodes    = list(walk(parse(source.read_text(encoding="utf-8"))))
+    imported = [
+        *(alias.name for node in nodes if isinstance(
+            node,
+            Import
+        ) for alias in node.names),
+        *(node.module for node in nodes if isinstance(node, ImportFrom))
+    ]
+
+    assert {name.partition(".")[0] for name in imported} <= {
+        "task_io",
+        *packages,
+        *stdlib_module_names
+    }
 
 
 def test_read_parses_the_answer_as_json(fp: FakeProcess):
@@ -238,35 +328,78 @@ def test_the_manifest_reads_the_version_and_the_precision(
     assert (manifest.version, manifest.precision) == ("0.4.0", 2)
 
 
+@mark.parametrize(
+    "closed, members",
+    [
+        param(
+            Cut,
+            {"CREATED": "created", "DENIED": "denied", "REFRESHED": "refreshed"},
+            id = "cut"
+        ),
+        param(
+            Result,
+            {
+                "CANCELLED" : "cancelled",
+                "FAILURE"   : "failure",
+                "SKIPPED"   : "skipped",
+                "SUCCESS"   : "success"
+            },
+            id = "result"
+        )
+    ]
+)
+def test_each_closed_set_keeps_the_words_it_is_read_and_written_in(
+    closed  : type[StrEnum],
+    members : dict[str, str]
+):
+    """
+    Asserts that each closed set holds the words `gha:cut` writes as its
+    `state` output and GitHub's `needs` context gives a job's result, each
+    under the member name a template names it by.
+    """
+    assert {name: word.value for name, word in closed.__members__.items()} == members
+
+
+@mark.parametrize("path", Cut)
+def test_a_cut_fails_its_run_on_a_denial_alone(path: Cut):
+    """
+    Asserts that the exit status each path ends on is nonzero for the denial
+    and zero for every other path.
+    """
+    assert path.status == (path is Cut.DENIED)
+
+
+@mark.parametrize(
+    "workflow, template",
+    [
+        param(".github/workflows/draft.yml", "draft.md.j2", id="its-own"),
+        param(
+            ".github/workflows/draft.yaml",
+            "draft.md.j2",
+            id = "its-own-under-the-longer-suffix"
+        ),
+        param(".github/workflows/ci.yml", "base.md.j2", id="the-base")
+    ]
+)
+def test_a_summary_takes_its_workflow_s_template_or_the_base(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    template     : str,
+    workflow     : str
+):
+    """
+    Asserts that a workflow's summary is filled in from the template named
+    for its file where the folder holds one, whichever suffix the file
+    takes, and from `base.md.j2` where it holds none.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+
+    assert Summary(Path(workflow)).template == template
+
+
 def test_the_module_carries_no_execute_bit(pytestconfig: Config):
     """
     Asserts that the shared module cannot be run on its own, since mise
     lists every file under `.mise/tasks/` that a shell can run as a task.
     """
     assert not access(pytestconfig.rootpath / ".mise/tasks/gha/task_io.py", X_OK)
-
-
-@mark.parametrize("script", ["cut.py", "prune.py", "task_io.py"])
-def test_a_runner_script_imports_the_standard_library_alone(
-    pytestconfig : Config,
-    script       : str
-):
-    """
-    Asserts that every module a script the runner's own `python3` runs
-    imports ships with Python or is the shared module beside it, since that
-    interpreter has no package installed.
-    """
-    source   = pytestconfig.rootpath / ".mise/tasks/gha" / script
-    nodes    = list(walk(parse(source.read_text(encoding="utf-8"))))
-    imported = [
-        *(alias.name for node in nodes if isinstance(
-            node,
-            Import
-        ) for alias in node.names),
-        *(node.module for node in nodes if isinstance(node, ImportFrom))
-    ]
-
-    assert {name.partition(".")[0] for name in imported} <= {
-        "task_io",
-        *stdlib_module_names
-    }

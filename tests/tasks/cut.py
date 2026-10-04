@@ -7,7 +7,7 @@ Each path's commands are compared against a plain snapshot under
 """
 
 from collections.abc   import Callable
-from common.tasks      import TaskLoader
+from common.tasks      import Lister, TaskLoader
 from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
@@ -15,14 +15,21 @@ from pytest_subprocess import FakeProcess
 from shlex             import join
 from subprocess        import CalledProcessError
 from syrupy.assertion  import SnapshotAssertion
+from task_io           import Cut
 from typing            import Any
 
 type DraftLoader = Callable[..., Any]
+
+GENERATED = (
+    "<!-- Release notes generated using configuration in .github/release.yml at "
+    "main -->\n\n## Pull Requests\n* fresh"
+)
 
 
 @fixture
 def cut(
     fp          : FakeProcess,
+    listed      : Lister,
     load_task   : TaskLoader,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
@@ -30,7 +37,8 @@ def cut(
     """
     Writes a scratch manifest carrying version `0.2.0` and enters its
     directory, with every `gh` command the task runs answered by `fp`. The
-    release listing answers with the releases the loader is given and exits
+    release listing answers with one page holding the releases the loader
+    is given, each carrying `0.2.0` unless it names another tag, and exits
     with the status it is given, the notes request answers with a freshly
     generated list, and a release write answers with the release's URL.
 
@@ -49,17 +57,20 @@ def cut(
         Registers the stdout each `gh` command returns, then imports the
         task from the worktree root and builds the draft.
         """
-        defaults = {"body": "", "url": "https://example.invalid/r"}
-        fp.register(
-            ["gh", "api", "repos/{owner}/{repo}/releases", "--method", "GET", fp.any()],
-            returncode = returncode,
-            stdout = "".join(f"{dumps(defaults | release)}\n" for release in releases)
+        defaults = {
+            "body"     : "",
+            "html_url" : "https://example.invalid/r",
+            "tag_name" : "0.2.0"
+        }
+        listed(
+            "releases",
+            [defaults | release for release in releases],
+            returncode = returncode
         )
         fp.register(
             ["gh", "api", "repos/{owner}/{repo}/releases/generate-notes", fp.any()],
-            stdout = (
-                "<!-- Release notes generated using configuration in "
-                ".github/release.yml at main -->\n\n## Pull Requests\n* fresh\n"
+            stdout = dumps(
+                {"body": GENERATED, "name": "0.2.0"}
             )
         )
         fp.register(["gh", "release", fp.any()], stdout="https://example.invalid/r\n")
@@ -69,29 +80,37 @@ def cut(
 
 
 @mark.parametrize(
-    "releases, state, code",
+    "releases, state",
     [
-        ([], "created", 0),
-        ([{"draft": True}], "refreshed", 0),
-        ([{"draft": False}], "denied", 1),
-        ([{"draft": True}, {"draft": False}], "denied", 1)
-    ],
-    ids = ["created", "refreshed", "denied", "denied-beside-a-draft"]
+        param([], Cut.CREATED, id="created"),
+        param(
+            [{"draft": False, "tag_name": "0.1.0"}],
+            Cut.CREATED,
+            id = "created-beside-another-version"
+        ),
+        param([{"draft": True}], Cut.REFRESHED, id="refreshed"),
+        param([{"draft": False}], Cut.DENIED, id="denied"),
+        param(
+            [{"draft": True}, {"draft": False}],
+            Cut.DENIED,
+            id = "denied-beside-a-draft"
+        )
+    ]
 )
 def test_the_path_follows_the_release_carrying_the_version(
     capsys   : CaptureFixture[str],
-    code     : int,
     cut      : DraftLoader,
     releases : list[dict],
-    state    : str
+    state    : Cut
 ):
     """
     Asserts that the task creates a draft when no release carries the
-    version, refreshes the draft that carries it, and denies a version a
-    published release carries with a nonzero status, whether or not a draft
-    for that version sits beside it.
+    version, even beside a published release of another version, refreshes
+    the draft that carries it, and denies a version a published release
+    carries with the nonzero status `Cut` gives a denial, whether or not a
+    draft for that version sits beside it.
     """
-    assert cut(releases).maintain() == code
+    assert cut(releases).maintain() == state.status
     assert f"state={state}" in capsys.readouterr().out
 
 
@@ -143,8 +162,8 @@ def test_a_denial_emits_the_published_release_s_url(
     """
     cut(
         [
-            {"draft": True, "url": "https://example.invalid/draft"},
-            {"draft": False, "url": "https://example.invalid/published"}
+            {"draft": True, "html_url": "https://example.invalid/draft"},
+            {"draft": False, "html_url": "https://example.invalid/published"}
         ]
     ).maintain()
 
@@ -167,6 +186,21 @@ def test_a_denial_names_the_version_bump_as_the_fix(
     assert "mise bump" in annotation
 
 
+def test_a_draft_carrying_no_notes_takes_the_generated_notes_alone(
+    cut : DraftLoader,
+    fp  : FakeProcess
+):
+    """
+    Asserts that a draft whose notes GitHub reports as a null body is
+    refreshed onto the freshly generated notes with nothing above them.
+    """
+    cut([{"body": None, "draft": True}]).maintain()
+
+    assert fp.calls[-1] == [
+        "gh", "release", "edit", "0.2.0", "--notes", GENERATED, "--target", "main"
+    ]
+
+
 def test_a_failed_listing_read_stops_the_run(cut: DraftLoader):
     """
     Asserts that a failed read of the release listing raises rather than
@@ -175,6 +209,47 @@ def test_a_failed_listing_read_stops_the_run(cut: DraftLoader):
     """
     with raises(CalledProcessError):
         cut([], returncode=1).maintain()
+
+
+def test_the_listing_reads_every_page_through_the_fields_a_release_declares(
+    listed    : Lister,
+    load_task : TaskLoader
+):
+    """
+    Asserts that the release listing reads the releases on every page it
+    returns, each as its tag, the context above its generated notes, its
+    address, and whether it is published rather than a draft, leaving out
+    every other field GitHub gives a release.
+    """
+    listed(
+        "releases",
+        [
+            {
+                "body"     : None,
+                "draft"    : True,
+                "html_url" : "https://example.invalid/0.2.0",
+                "id"       : 2,
+                "tag_name" : "0.2.0"
+            }
+        ],
+        [
+            {
+                "body"     : f"Context.\n\n{GENERATED}",
+                "draft"    : False,
+                "html_url" : "https://example.invalid/0.1.0",
+                "id"       : 1,
+                "tag_name" : "0.1.0"
+            }
+        ]
+    )
+
+    assert [
+        (release.tag_name, release.context, release.published, release.html_url)
+        for release in load_task(".mise/tasks/gha/cut.py").ListedRelease.listed()
+    ] == [
+        ("0.2.0", "", False, "https://example.invalid/0.2.0"),
+        ("0.1.0", "Context.\n\n", True, "https://example.invalid/0.1.0")
+    ]
 
 
 def test_the_outputs_land_in_the_file_the_runner_names(
@@ -194,27 +269,4 @@ def test_the_outputs_land_in_the_file_the_runner_names(
 
     assert output.read_text(encoding="utf-8") == (
         "version=0.2.0\nstate=created\nurl=https://example.invalid/r\n"
-    )
-
-
-@mark.parametrize(
-    "draft, published",
-    [(True, False), (False, True)],
-    ids = ["a draft", "a published release"]
-)
-def test_a_listed_release_reads_its_line_of_the_listing(
-    draft     : bool,
-    load_task : TaskLoader,
-    published : bool
-):
-    """
-    Asserts that a line of the release listing reads as the release's notes,
-    its address, and whether it is published rather than a draft.
-    """
-    release = load_task(".mise/tasks/gha/cut.py").ListedRelease.read(
-        dumps({"body": "notes", "draft": draft, "url": "https://example.invalid/r"})
-    )
-
-    assert (release.body, release.published, release.url) == (
-        "notes", published, "https://example.invalid/r"
     )

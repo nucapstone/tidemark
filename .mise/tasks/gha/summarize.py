@@ -7,20 +7,21 @@
 """
 Writes a Tidemark workflow step summary and gates the workflow's exit code
 through `Gate`, as the `gha:summarize` task every workflow's gate job runs,
-from the Jinja template `.github/scripts/summaries/` holds under the running
-workflow file's own name, or `base.md.j2` where it holds none. The task
-exits nonzero when any job the gate waited on ended in anything other than
-success, since each workflow's own `paths` filter decides whether it runs at
-all rather than skipping a job once it has.
+from the Jinja template `Summary` names for the running workflow file. A
+template names each word of a closed set through the set, as `Cut.CREATED`.
+The task exits nonzero when any job the gate waited on ended in anything
+other than success, since each workflow's own `paths` filter decides whether
+it runs at all rather than skipping a job once it has.
 """
 
-from dataclasses import dataclass
-from json        import loads
-from minijinja   import Environment, load_from_path
-from os          import environ
-from pathlib     import Path
-from task_io     import EnvironmentFile, Manifest
-from typing      import Self
+from collections.abc import Mapping
+from dataclasses     import dataclass
+from json            import loads
+from minijinja       import Environment, load_from_path
+from os              import environ
+from pathlib         import Path
+from task_io         import EnvironmentFile, Manifest, Result, Summary
+from typing          import Any, Self
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -50,14 +51,12 @@ class Gate:
     def summary(self) -> str:
         """
         Fills in the workflow's template from the jobs the gate waited on,
-        so the template can name any output one of them declares. It also
-        passes the template every output named for a coverage report the
-        workflow run attached or reused, as `reports`, for the summary to
-        link.
+        so the template can name any output one of them declares, and from
+        the words of each closed set. It also passes the template every
+        output named for a coverage report the workflow run attached or
+        reused, as `reports`, for the summary to link.
         """
         precision = Manifest.read().precision
-        summaries = Path(".github/scripts/summaries")
-        named     = self.file.with_suffix(".md.j2").name
 
         return Environment(
             filters = {
@@ -66,11 +65,12 @@ class Gate:
                 "percent"   : lambda value, sign="": f"{value:{sign}.{precision}f}"
             },
             keep_trailing_newline = True,
-            loader                = load_from_path(summaries),
+            loader                = load_from_path(Summary.folder),
             lstrip_blocks         = True,
             trim_blocks           = True
         ).render_template(
-            named if (summaries / named).is_file() else "base.md.j2",
+            Summary(self.file).template,
+            **Summary.words(),
             check_mark  = "✅" if self.succeeded else "❌",
             commit_link = self.link(self.commit),
             needs       = self.needs,
@@ -105,7 +105,7 @@ class Gate:
             commit = environ.get("COMMIT") or environ["GITHUB_SHA"],
             file   = Path(environ["GITHUB_WORKFLOW_REF"].partition("@")[0]),
             needs  = {
-                name: Need(**job) for name, job in loads(environ["NEEDS"]).items()
+                name: Need.read(job) for name, job in loads(environ["NEEDS"]).items()
             },
             ref        = environ.get("GITHUB_HEAD_REF") or environ["GITHUB_REF_NAME"],
             repository = environ["GITHUB_REPOSITORY"],
@@ -134,14 +134,22 @@ class Need:
     """
 
     outputs : dict[str, str]
-    result  : str
+    result  : Result
 
     @property
     def succeeded(self) -> bool:
         """
         Tells whether the job ended in success.
         """
-        return self.result == "success"
+        return self.result is Result.SUCCESS
+
+    @classmethod
+    def read(cls, job: Mapping[str, Any]) -> Self:
+        """
+        Reads one job of the `needs` context, raising a `ValueError` on a
+        result outside `Result`.
+        """
+        return cls(outputs=job["outputs"], result=Result(job["result"]))
 
 
 if __name__ == "__main__":
