@@ -156,7 +156,7 @@ A command reaches the network only through the sandbox's proxy, which passes eac
 | `cmr.earthdata.nasa.gov`, `urs.earthdata.nasa.gov`, and `opendap.earthdata.nasa.gov` | *`data:fetch:swot`, listing the passes, logging in, and requesting each pass's lines* |
 | `archive.swot.podaac.earthdata.nasa.gov` and `d176wrl3f7yqfo.cloudfront.net` | *`data:fetch:swot`, downloading whole each pass the OPeNDAP service does not serve, from the CloudFront address the archive redirects the download to* |
 
-Each check `mise doctor project` runs against a service reaches one of these hosts, and `tests/hooks/settings.py` holds the list to every host those checks, earthaccess's search and login, and the downloads in `.mise/mise.lock` and `uv.lock` name. A host the list leaves out is refused, or under auto mode reached only where the command names it for the classifier to review, per the sandboxing page's [Hosts Outside Your Allowed Domains](https://code.claude.com/docs/en/sandboxing#hosts-outside-your-allowed-domains).
+Each check `mise doctor project` runs against a service reaches one of these hosts, and `tests/hooks/settings.py` holds the list to every host those checks, earthaccess's search and login, and the downloads in `.mise/mise.lock` and `uv.lock` name. A host the list leaves out prompts in Manual and `acceptEdits` mode, passes in `bypassPermissions` mode, and is refused in `dontAsk` mode, whereas under auto mode it is reached only where the command names it for the classifier to review, per the sandboxing page's [Hosts Outside Your Allowed Domains](https://code.claude.com/docs/en/sandboxing#hosts-outside-your-allowed-domains).
 
 ### Commands Outside the Sandbox
 
@@ -170,9 +170,9 @@ Each check `mise doctor project` runs against a service reaches one of these hos
 | `git merge` and `git checkout` | *Replacing a file under a protected path such as `.claude/skills/` fails inside the sandbox with `unable to unlink old`* |
 | `gh` | *A Go program verifies TLS through the macOS trust service, which the sandbox denies, so every request fails with `x509: OSStatus -26276`* |
 
-- An excluded command leaves the sandbox only as a call of its own, because a `cd`, a redirect, or a command substitution anywhere in the call keeps the whole call inside, per the [`excludedCommands` reference](https://code.claude.com/docs/en/settings-reference#sandbox-excludedcommands), so a recipe that puts a `cd` ahead of one runs the `cd` as a call before it
+- An excluded command leaves the sandbox only as a call of its own, because a call runs outside only when the list covers every command in it, and a `cd`, a redirect, or a command substitution anywhere in the call keeps it inside even then, per the [`excludedCommands` reference](https://code.claude.com/docs/en/settings-reference#sandbox-excludedcommands), so a recipe that puts a `cd` ahead of one runs the `cd` as a call before it
 - A task that calls `gh` itself, such as `mise bump`, stays inside the sandbox, where its `gh` call fails the same way on macOS
-- `git worktree add` with a path that starts with `~` or holds a `..` segment stays inside the sandbox whatever the list says, so `.claude/docs/git-workflow.md` → Creating an Issue Worktree runs from a session started at the parent level, where the bare clone sits inside the working directory, whereas from a session started in a worktree the new worktree lands without its upstream
+- `git worktree add` with a path that is absolute, starts with `~`, or holds a `..` segment stays inside the sandbox whatever the list says, so `.claude/docs/git-workflow.md` → Creating an Issue Worktree runs from a session started at the parent level, where the bare clone sits inside the working directory, whereas from a session started in a worktree the new worktree lands without its upstream
 - A file under a protected path that no command can write inside the sandbox is edited through the Edit or Write tool, which runs outside the sandbox and passes through the permission flow
 
 ### Process Pools on macOS

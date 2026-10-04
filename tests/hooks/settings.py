@@ -297,13 +297,22 @@ def test_the_hook_task_never_fails_on_repository_state():
     assert ("--no-sync" in command, "--locked" in command) == (True, False)
 
 
-def test_the_mise_config_declares_the_ledger_directory():
+@mark.parametrize(
+    ("name", "folder"),
+    [
+        param("HOOKS_STATE_DIR", "ledger", id="the-ledger-every-advisory-reads"),
+        param("MPLCONFIGDIR", "matplotlib", id="the-font-list-kept-out-of-home")
+    ]
+)
+def test_the_mise_config_routes_each_cache_under_the_repository(name: str, folder: str):
     """
-    Pins that the mise config points `HOOKS_STATE_DIR` at the repository's
-    cache, since the hooks read that variable from the environment and
-    repeat every advisory on every call when nothing sets it.
+    Pins that the mise config points `name` at its folder under the
+    repository's cache, since the hooks repeat every advisory on every call
+    when nothing sets `HOOKS_STATE_DIR`, and matplotlib writes its font
+    list under the home directory, which the sandbox refuses, when nothing
+    sets `MPLCONFIGDIR`.
     """
-    assert MISE["env"]["HOOKS_STATE_DIR"] == "{{config_root}}/.cache/ledger"
+    assert MISE["env"][name] == f"{{{{config_root}}}}/.cache/{folder}"
 
 
 def test_the_project_gates_reach_the_tracked_hooks():
@@ -564,6 +573,31 @@ def test_the_sandbox_lets_a_command_write_the_scratch_the_sweep_clears(
 
 
 @mark.parametrize(
+    "path",
+    [
+        param("/tmp", id="the-scratch-mktemp-makes-on-linux"),
+        param("/private/tmp", id="the-scratch-mktemp-makes-on-macos"),
+        param("~/.cache/uv", id="the-cache-uv-sync-fills"),
+        param("~/.local/share/mise", id="the-tools-and-shims-mise-install-writes"),
+        param("~/.local/state/mise", id="the-configs-mise-trust-records"),
+        param("~/Library/Caches/mise", id="the-mise-cache-on-macos"),
+        param("~/.cache/mise", id="the-mise-cache-on-linux"),
+        param("~/Documents/Projects/tidemark/docs/unfiled", id="the-specs-file-moves"),
+        param(
+            "~/Documents/Projects/tidemark/worktrees",
+            id = "the-worktrees-cleanup-removes"
+        )
+    ]
+)
+def test_the_sandbox_lets_a_command_write_each_path_a_run_writes_outside_it(path: str):
+    """
+    Pins each path outside the working directory that the fresh clone, the
+    data tasks, and the skills write, under both names `/tmp` takes.
+    """
+    assert path in SANDBOX["filesystem"]["allowWrite"]
+
+
+@mark.parametrize(
     "hosts",
     [
         param(
@@ -583,7 +617,7 @@ def test_the_sandbox_lets_a_command_write_the_scratch_the_sweep_clears(
                 host
                 for lockfile in (".mise/mise.lock", "uv.lock")
                 for host in findall(
-                    r'url = "https://([\w.-]+)',
+                    r'(?:registry|url) = "https://([\w.-]+)',
                     (ROOT / lockfile).read_text()
                 )
             },
@@ -594,8 +628,9 @@ def test_the_sandbox_lets_a_command_write_the_scratch_the_sweep_clears(
 def test_the_sandbox_reaches_every_host_the_repository_declares(hosts: set[str]):
     """
     Pins that the sandbox's proxy passes every host the repository declares
-    a service or a download at, so a check, a fetch, or an install that
-    passes outside the sandbox passes inside it as well.
+    a service or a download at, meaning each host a doctor check reaches,
+    the search and the login earthaccess reaches, and each registry and
+    download the lockfiles name.
     """
     assert (bool(hosts), hosts.difference(SANDBOX["network"]["allowedDomains"])) == (
         True,

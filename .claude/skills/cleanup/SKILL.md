@@ -69,7 +69,7 @@ git -C ~/Documents/Projects/tidemark/.bare worktree remove ../worktrees/<NN>-<sl
 git -C ~/Documents/Projects/tidemark/.bare branch -D <NN>/<slug>
 ```
 
-Substitute the resolved directory and branch names. The two commands may be `&&`-chained.
+Substitute the resolved directory and branch names, and run each command as a call of its own, because the sandbox runs `branch -D` outside it only when no other command shares the call, per `.claude/docs/reproducibility.md` → The Sandbox.
 
 This deletion proceeds without a fresh approval prompt, because the user already authorized cleanup by reporting the merge and invoking this skill, and Steps 2 and 3 confirmed nothing is at stake. Asking again here would be redundant. Stop and report to the user only when a gate fails.
 
@@ -85,7 +85,7 @@ mv ~/Documents/Projects/tidemark/worktrees/<NN>-<slug> "$(mktemp -u /tmp/tidemar
 git -C ~/Documents/Projects/tidemark/.bare branch -D <NN>/<slug>
 ```
 
-The `mv` names the exact de-registered directory and nothing above it.
+The `mv` names the exact de-registered directory and nothing above it, and each command runs as a call of its own, as in Step 4.
 
 ## Step 5: Clear the Issue's Scratch
 
