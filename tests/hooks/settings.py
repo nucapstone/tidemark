@@ -3,9 +3,9 @@ Pins how `.claude/settings.json` hands every hook event to the one routing
 script and runs that script end to end through `/bin/sh` for each route,
 the way Claude Code does, beside the skill it lists by its name alone and
 the sandbox it runs every Bash command in. It also pins which checkout the
-script starts the interpreter in for a payload, the environment it starts it
-under, and the mise config pointing the advisory ledger at the repository's
-cache.
+script starts the interpreter in for a payload, the environment it starts
+it under, and the mise config pointing the advisory ledger and matplotlib's
+font list at the repository's cache.
 """
 
 from common.hooks       import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH
@@ -636,6 +636,30 @@ def test_the_sandbox_reaches_every_host_the_repository_declares(hosts: set[str])
         True,
         set()
     )
+
+
+@mark.parametrize(
+    "host",
+    [
+        param("api.osv.dev", id="the-advisories-uv-audit-reads"),
+        param(
+            "d176wrl3f7yqfo.cloudfront.net",
+            id = "the-redirect-each-whole-pass-downloads-from"
+        ),
+        param("mise-versions.jdx.dev", id="the-release-data-mise-install-reads"),
+        param("registry.npmjs.org", id="the-registry-bun-install-reads"),
+        param(
+            "release-assets.githubusercontent.com",
+            id = "the-redirect-each-github-tool-downloads-from"
+        )
+    ]
+)
+def test_the_sandbox_reaches_each_host_a_run_reaches_that_no_file_declares(host: str):
+    """
+    Pins each host the fresh clone, `mise verify`, or a fetch reaches that
+    no lockfile, doctor check, or earthaccess setting names.
+    """
+    assert host in SANDBOX["network"]["allowedDomains"]
 
 
 def test_the_settings_command_runs_from_a_linked_workspace(tmp_path: Path):

@@ -58,7 +58,7 @@ The rules governing every draft that passes through disk:
 
 Before the recipe runs, confirm on GitHub that the issue carries an assignee and the open milestone, because the closing PR mirrors both, the assignee through `gh pr create` and the milestone through the PATCH under Opening the PR. The recipe below is the only way a worktree is created, so a session never calls the `EnterWorktree` tool. The session addresses the new worktree by absolute path, through `git -C` or a `cd` at the head of each command, since the shell's working directory can reset between calls.
 
-1. Link the branch to the issue from inside `.bare/`, since `gh issue develop` needs a git directory even with `--repo`, and the bare clone is one. The `cd` runs as a call of its own ahead of `gh`, since a `cd` in the same call keeps `gh` inside the sandbox, per `.claude/docs/reproducibility.md` → The Sandbox:
+1. Link the branch to the issue from inside `.bare/`, since `gh issue develop` needs a git directory even with `--repo`, and the bare clone is one. The `cd` runs as a call of its own ahead of `gh`, since a `cd` in the same call keeps `gh` inside the sandbox, per `.claude/docs/reproducibility.md` → The Sandbox, and the `cd` carries over to the next call only in the main session of one started at the parent level, which holds `.bare/` inside its project directory:
 
    ```bash
    cd ~/Documents/Projects/tidemark/.bare
