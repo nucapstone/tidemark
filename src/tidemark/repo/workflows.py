@@ -152,7 +152,7 @@ class ProvisionCheck(Check):
 
         passed = defaultdict(set)
         for path, step in self.tree.workflow_steps:
-            if step.get("uses") == f"./{action.parent}":
+            if step.get("uses") == f"$/{action.parent}":
                 passed[path].update(step.get("with", {}))
 
         for path, keys in passed.items():

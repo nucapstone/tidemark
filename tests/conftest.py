@@ -92,14 +92,16 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
 
     workflow: tuple[str, ...] = (
-        "COMMIT", "GITHUB_HEAD_REF", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"
+        "COMMIT", "GITHUB_ACTIONS", "GITHUB_HEAD_REF",
+        "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"
     )
     """
     The variables a GitHub Actions workflow run carries, meaning the
     `COMMIT` a workflow here sets in its own `env` to name the commit it
-    reports on, and the ones the runner sets to name the branch a pull
-    request merges from and the files it collects a workflow step's outputs
-    and the workflow run's summary page from.
+    reports on, and the ones the runner sets to tell a lint task it runs on
+    a runner, to name the branch a pull request merges from, and to name the
+    files it collects a workflow step's outputs and the workflow run's
+    summary page from.
     """
 
     @property
