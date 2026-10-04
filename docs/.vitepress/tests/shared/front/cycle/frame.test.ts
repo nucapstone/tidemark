@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+
+import { Cycle }    from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Frame }    from '../../../../lib/shared/front/cycle/frame.ts'
+import { Layout }   from '../../../../lib/shared/front/cycle/layout.ts'
+import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
+import { Ruler }    from '../../../../lib/shared/front/cycle/ruler.ts'
+import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
+import { xy }       from '../../../../lib/shared/svg.ts'
+import * as markup  from '../../../common/markup.ts'
+
+const NETWORK = new Network()
+const LAYOUT  = new Layout(NETWORK.plate)
+const RULER   = new Ruler(NETWORK, 640)
+const FIRST   = NETWORK.flights[0]!
+const POINTED = NETWORK.most[0]!
+/**
+ * A moment in the stretch before the third pass, long after the second's rings
+ * have landed and before the third's lines set off.
+ */
+const QUIET   = NETWORK.flights[2]!.day - SETTLING.fan.lead - 0.01
+
+/**
+ * Every element one of a frame's layers draws, with the class and the
+ * attribute a test reads off it.
+ */
+const drawn = (layer: string, named: string): string[] =>
+  markup.elementsIn(layer).map(({ node }) => markup.attributeOf(node, named) ?? '')
+
+/**
+ * Each mark a layer draws, as the place it marks beside the ink it takes.
+ */
+const ink = (layer: string): (string | undefined)[][] => markup.elementsIn(layer)
+  .map(({ node }) => [markup.attributeOf(node, 'data-station'), markup.attributeOf(node, 'opacity')])
+
+/**
+ * The parts of a widget laid out with the plate drawn at `scale` pixels to a
+ * unit, which a layout reads, since no page lays the widget out here.
+ */
+const scaled = (scale: number) => ({
+  box     : { getBoundingClientRect: () => ({ height: 600, left: 0, top: 0, width: 1000 }) },
+  drawing : {
+    getBoundingClientRect : () => ({ height: 400 * scale, left: 0, top: 0, width: 640 * scale }),
+    getScreenCTM          : () => ({ a: scale, e: 0, f: 0 })
+  },
+  ruled   : { getBoundingClientRect: () => ({ height: 106, left: 0, top: 0, width: 640 }) }
+}) as unknown as Parameters<typeof Layout.measured>[2]
+
+const framed = (moment: ConstructorParameters<typeof Frame>[2] = {}) => new Frame(NETWORK, LAYOUT, moment)
+
+describe('the frame while nothing moves', () => {
+  const frame = framed()
+
+  it('draws every place’s dot, a halo around each in the gap, and every ring settled at its own radius', () => {
+    expect(drawn(frame.dots, 'data-station')).toStrictEqual(NETWORK.places.map(place => place.station))
+    expect(drawn(frame.gaps, 'data-station')).toStrictEqual(NETWORK.gapped.map(place => place.station))
+    expect(drawn(frame.rings, 'r').toSorted()).toStrictEqual(new Cycle(NETWORK, 0, true).rings
+      .map(ring => String(Number(LAYOUT.ring(ring.order).toFixed(1)))).toSorted())
+  })
+
+  it('draws no tally, no fan, and no cursor', () => {
+    expect([frame.tallies, frame.fan(RULER), frame.ruled(RULER).includes('tm-cycle-cursor')])
+      .toStrictEqual(['', '', false])
+  })
+})
+
+describe('the frame for a place pointed at', () => {
+  it('keeps the place’s marks at full ink and sets every other back', () => {
+    const frame = framed({ cycle: new Cycle(NETWORK, FIRST.day), pointed: POINTED })
+    expect(ink(frame.dots).filter(([, opacity]) => opacity === undefined))
+      .toStrictEqual([[POINTED.station, undefined]])
+    expect(new Set(ink(frame.rings).filter(([station]) => station !== POINTED.station).map(([, opacity]) => opacity)))
+      .toStrictEqual(new Set([String(SETTLING.marks.dim)]))
+  })
+
+  it('draws every ring settled, holding the cycle it was running, and says what the card says of the place', () => {
+    const frame = framed({ cycle: new Cycle(NETWORK, FIRST.day), pointed: POINTED })
+    expect(markup.elementsIn(frame.rings)).toHaveLength(NETWORK.ringed.length)
+    expect([frame.said.words.band, frame.fan(RULER), frame.tallies]).toStrictEqual(['Pointed at', '', ''])
+  })
+})
+
+describe('the frame as the cycle runs', () => {
+  it('draws a ring as it lands wider and fainter than it settles', () => {
+    const ring = (time: number) => markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).rings)[0]!.node
+    const read = (time: number) => ['r', 'stroke-opacity'].map(name => Number(markup.attributeOf(ring(time), name)))
+    const [landing, settled] = [read(FIRST.day + 0.2), read(FIRST.day + SETTLING.rings.arrive)]
+    expect(landing[0]).toBeGreaterThan(settled[0]!)
+    expect(landing[1]).toBeLessThan(settled[1]!)
+  })
+
+  it('draws no ring before it lands, and carries every ring off as the cycle closes', () => {
+    expect(framed({ cycle: new Cycle(NETWORK, FIRST.day - 0.01) }).rings).toBe('')
+    expect(framed({ cycle: new Cycle(NETWORK, NETWORK.length - 1e-6, true) }).rings).toBe('')
+  })
+
+  it('raises a count beside a place as its ring lands, and lets it fade', () => {
+    const tallies = (time: number) => markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).tallies)
+    expect(tallies(FIRST.day + 0.1).map(({ node }) => markup.attributeOf(node, 'data-station')))
+      .toContain(FIRST.covers[0])
+    expect(tallies(QUIET)).toHaveLength(0)
+  })
+
+  it('fans a line from the pass’s pin to each place before its ring lands, and lets it fade after', () => {
+    const fan = (time: number) => markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).fan(RULER))
+    const { lead } = SETTLING.fan
+    expect(fan(FIRST.day - lead / 2).length).toBeGreaterThan(0)
+    expect(fan(FIRST.day - lead - 0.01)).toHaveLength(0)
+    expect(fan(QUIET)).toHaveLength(0)
+    const [line] = fan(FIRST.day - lead / 2)
+    expect(markup.attributeOf(line!.node, 'd')!.startsWith(`M${xy(RULER.pin(FIRST))} Q`)).toBe(true)
+  })
+
+  it('fans no line on the opening lap, whose rings the page drew settled', () => {
+    expect(framed({ cycle: Cycle.closing(NETWORK) }).fan(RULER)).toBe('')
+  })
+})
+
+describe('reaching a place on the frame', () => {
+  it('reaches as far on the plate as the pixels it is given span at the layout’s scale', () => {
+    const at    = NETWORK.plate.at(POINTED)
+    const twice = new Frame(NETWORK, Layout.measured(NETWORK.plate, RULER, scaled(0.5)), {})
+    expect([framed().reached([at[0] + 6, at[1]], 5), twice.reached([at[0] + 6, at[1]], 5)])
+      .toStrictEqual([undefined, POINTED])
+  })
+})

@@ -1,11 +1,11 @@
 import { geoBounds, geoCircle } from 'd3-geo'
 import { describe, expect, it } from 'vitest'
 
-import { SHORE, lonLat }            from '../../../lib/shared/gauges/coast.ts'
-import { footOf, ringPlate, runOn } from '../../../lib/shared/schedule/ring.ts'
-import { SCHEDULE }                 from '../../../lib/shared/schedule/schemas.ts'
-import * as schedule                from '../../../lib/shared/schedule/schedule.ts'
-import * as svg                     from '../../../lib/shared/svg.ts'
+import { SHORE, lonLat }                     from '../../../lib/shared/gauges/coast.ts'
+import { alongOf, footOf, ringPlate, runOn } from '../../../lib/shared/schedule/ring.ts'
+import { SCHEDULE }                          from '../../../lib/shared/schedule/schemas.ts'
+import * as schedule                         from '../../../lib/shared/schedule/schedule.ts'
+import * as svg                              from '../../../lib/shared/svg.ts'
 
 const PLATE = ringPlate()
 
@@ -78,6 +78,14 @@ describe('where a track runs nearest a place', () => {
     { at: [14, 1], foot: [10, 0] }
   ] as const)('finds $foot as the point of the track nearest $at', ({ at, foot }) => {
     expect(footOf(at, [[0, 0], [10, 0]])).toStrictEqual(foot)
+  })
+
+  it.each([
+    { along: 0, at: [-2, 1] },
+    { along: 4, at: [4, -3] },
+    { along: 16, at: [12, 6] }
+  ] as const)('measures $along along a bent track to its point nearest $at', ({ along, at }) => {
+    expect(alongOf(at, [[0, 0], [10, 0], [10, 10]])).toBe(along)
   })
 
   it('reads a track of one point as that point, and a repeated point as no span', () => {

@@ -36,7 +36,7 @@ describe('the drawings a widget opens on', () => {
     placed.flatMap(one => one.rests ?? []).map(rests => [page, rests] as const))
 
   it.for(resting)('has %s embed %s, a drawing mise draw commits', ([page, rests]) => {
-    expect([markdownOf(page).includes(`../figures/${rests}.svg`), Object.hasOwn(FIGURES, rests)])
-      .toStrictEqual([true, true])
+    const figure = path.posix.relative(path.posix.dirname(page), `figures/${rests}.svg`)
+    expect([markdownOf(page).includes(`(${figure})`), Object.hasOwn(FIGURES, rests)]).toStrictEqual([true, true])
   })
 })

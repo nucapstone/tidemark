@@ -1,0 +1,175 @@
+import type { Place }              from '../../schedule/schedule.ts'
+import * as svg                    from '../../svg.ts'
+import { easeOut, smoothstep }     from '../../timing.ts'
+import { Cycle, type Ring }        from './cycle.ts'
+import type { Layout }             from './layout.ts'
+import { dot, gapAt, ringAt }      from './marks.ts'
+import type { Network }            from './network.ts'
+import type { Ruler }              from './ruler.ts'
+import { Said }                    from './said.ts'
+import { type Settling, SETTLING } from './schemas.ts'
+
+/**
+ * What the widget shows: the place a reader points at, the cycle running, or,
+ * where it holds neither, every ring settled while nothing moves.
+ */
+export interface Moment {
+  cycle?   : Cycle
+  pointed? : Place
+}
+
+/**
+ * One frame of the network's cycle, laid out as `layout` measures the widget,
+ * with every mark it draws over the plate, the fan's lines, the ruler's
+ * marks, and what the card says. A place a reader points at keeps its ink
+ * while every other takes `dim` of it.
+ */
+export class Frame {
+  readonly layout  : Layout
+  readonly network : Network
+
+  readonly #cycle   : Cycle
+  readonly #pointed : Place | undefined
+  readonly #running : Cycle | undefined
+  readonly #spec    : Settling
+
+  constructor(network: Network, layout: Layout, { cycle, pointed }: Moment = {}, spec: Settling = SETTLING) {
+    this.layout   = layout
+    this.network  = network
+    this.#pointed = pointed
+    this.#running = pointed ? undefined : cycle
+    this.#cycle   = this.#running ?? new Cycle(network, 0, true, spec)
+    this.#spec    = spec
+  }
+
+  /**
+   * Every place's dot.
+   */
+  get dots(): string {
+    const { places, plate } = this.network
+    return places
+      .map(place => dot(place.kind, plate.at(place), this.layout.dot, this.#marked(place), this.#spec.marks))
+      .join('')
+  }
+
+  /**
+   * The dashed halo around each place no pass covers.
+   */
+  get gaps(): string {
+    const { gapped, plate } = this.network
+    return gapped.map(place => gapAt(plate.at(place), this.layout.gap, this.#marked(place))).join('')
+  }
+
+  /**
+   * Every ring landed, each drifting in from wide as it lands and carried off
+   * as the cycle closes.
+   */
+  get rings(): string {
+    return this.#cycle.landed.map(ring => {
+      const { lift, opacity } = this.#look(ring)
+      if (opacity <= 0.005) return ''
+      return ringAt(this.network.plate.at(ring.place), this.layout.ring(ring.order) * lift, {
+        ...this.#marked(ring.place),
+        'stroke-opacity': svg.fixed(opacity, 3)
+      })
+    }).join('')
+  }
+
+  /**
+   * What the card says.
+   */
+  get said(): Said {
+    const { card } = this.#spec
+    if (this.#pointed) return Said.pointing(this.network, this.#pointed, card)
+    return this.#running ? Said.moving(this.#running, card) : Said.resting(this.network, card)
+  }
+
+  /**
+   * The count rising beside a place as each ring lands on it, fading as it
+   * rises.
+   */
+  get tallies(): string {
+    const cycle = this.#running
+    if (!cycle) return ''
+    const { tally, type } = this.#spec.marks
+    const unit            = this.layout.unit
+    return cycle.landed.filter(ring => ring.age <= tally).map(ring => {
+      const [x, y] = this.network.plate.at(ring.place)
+      const out    = this.layout.ring(ring.place.numbers.length - 1) * 0.75
+      const rise   = ring.age / tally
+      return svg.words(String(cycle.count(ring.place)), {
+        'class'        : 'tm-cycle-tally',
+        'data-station' : ring.place.station,
+        'font-size'    : svg.fixed(type * unit, 2),
+        'opacity'      : svg.fixed(Math.min(1, ring.age * 3) * (1 - smoothstep(rise)), 3),
+        'x'            : svg.fmt(x + out + 3 * unit),
+        'y'            : svg.fmt(y - out - (2 + 4 * easeOut(rise)) * unit)
+      })
+    }).join('')
+  }
+
+  /**
+   * The fan, a pen line from each pass's pin on `ruler` to each place it
+   * covers, in the box the fan is drawn over. Each sets off before its ring
+   * lands, eases out of the pin and into the place, and fades once the ring
+   * has landed.
+   */
+  fan(ruler: Ruler): string {
+    const cycle = this.#running
+    if (!cycle || cycle.opening) return ''
+    const { bend, fade, lead, opacity, width } = this.#spec.fan
+    return cycle.rings.filter(ring => ring.age > -lead && ring.age < fade).map(ring => {
+      const from = this.layout.ruled(ruler.pin(this.network.flight(ring.number)))
+      const to   = this.layout.placed(this.network.plate.at(ring.place))
+      const turn = [from[0], to[1] + (from[1] - to[1]) * bend] as const
+      return svg.el('path', {
+        'class'            : 'tm-cycle-fan',
+        'd'                : `M${svg.xy(from)} Q${svg.xy(turn)} ${svg.xy(to)}`,
+        'opacity'          : svg.fixed(opacity * (1 - smoothstep(ring.age / fade)), 3),
+        'pathLength'       : 1,
+        'stroke-dasharray' : `${svg.fixed(smoothstep((ring.age + lead) / lead), 4)} 2`,
+        'stroke-width'     : width
+      })
+    }).join('')
+  }
+
+  /**
+   * The place nearest `at` on the plate, within `reach` pixels of it on the
+   * screen, or nothing where no place stands that near.
+   */
+  reached(at: svg.Point, reach: number): Place | undefined {
+    return this.network.nearest(at, reach * this.layout.unit)
+  }
+
+  /**
+   * The ruler's marks for the moment.
+   */
+  ruled(ruler: Ruler): string {
+    return ruler.marks({ cycle: this.#running, pointed: this.#pointed })
+  }
+
+  /**
+   * How a ring stands `age` days after it lands: drifting in from wide and
+   * wavering as it lands, inking in faster than it drifts, and carried off as
+   * the cycle closes.
+   */
+  #look({ age }: Ring): { lift: number, opacity: number } {
+    const spec   = this.#spec.rings
+    const landed = Math.min(1, age / spec.arrive)
+    const leave  = this.#cycle.leave
+    const drift  = spec.drift * (1 - easeOut(landed)) + spec.waver * Math.sin(landed * svg.TAU) * (1 - landed)
+    return {
+      lift    : (1 + drift) * (1 + spec.carry * leave),
+      opacity : smoothstep(landed * spec.ink) * (1 - leave)
+    }
+  }
+
+  /**
+   * What each of a place's marks carries, meaning the key of the place it marks
+   * and, where a reader points at another place, `dim` of its ink.
+   */
+  #marked(place: Place): svg.Attributes {
+    const dimmed = this.#pointed && this.#pointed !== place
+    return { 'data-station': place.station, ...dimmed ? { opacity: svg.fixed(this.#spec.marks.dim, 2) } : {} }
+  }
+}

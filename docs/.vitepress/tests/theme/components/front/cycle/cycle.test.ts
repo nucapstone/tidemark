@@ -1,0 +1,128 @@
+// @vitest-environment happy-dom
+import { type VueWrapper, mount } from '@vue/test-utils'
+import { describe, expect, vi }   from 'vitest'
+import { nextTick }               from 'vue'
+
+import { CYCLE_SAID, Network }    from '../../../../../lib/shared/front/cycle/network.ts'
+import { SETTLING }               from '../../../../../lib/shared/front/cycle/schemas.ts'
+import * as schedule              from '../../../../../lib/shared/schedule/schedule.ts'
+import { NetworkCycle }           from '../../../../../theme/components/front/cycle/cycle.ts'
+import { asking, resizing, test } from '../../../../common/mounting.ts'
+
+const NETWORK = new Network()
+const BAR     = schedule.placeOf('NWLON_8413320')
+
+/**
+ * The widget on the page, its plate laid out one pixel to a unit of the plate
+ * from the window's corner, since happy-dom lays out nothing, beside what runs
+ * the browser's clock on for `seconds` at sixty frames a second, carrying on
+ * from wherever the last run left it.
+ */
+function cycled(): { run: (seconds: number) => Promise<void>, widget: VueWrapper } {
+  const widget = mount(NetworkCycle, { attachTo: document.body })
+  let now      = 0
+  widget.get<SVGSVGElement>('.tm-cycle-plate').element.getScreenCTM = () => new DOMMatrix()
+  return {
+    run: async seconds => {
+      for (let at = 0; at < seconds * 60; at += 1) {
+        now += 1000 / 60
+        vi.mocked(requestAnimationFrame).mock.lastCall![0](now)
+      }
+      await nextTick()
+    },
+    widget
+  }
+}
+
+/**
+ * A pointer of `kind` acting on the plate at `at`, in the plate's own units.
+ */
+async function pointing(
+  widget             : VueWrapper,
+  kind               : string,
+  [clientX, clientY] : readonly [number, number],
+  pointerType        = 'mouse'
+) {
+  const event = new PointerEvent(kind, { bubbles: true, clientX, clientY, pointerType })
+  widget.get('.tm-cycle-plate').element.dispatchEvent(event)
+  await nextTick()
+}
+
+const band = (widget: VueWrapper): string => widget.get('.tm-cycle-band').text()
+
+describe('the widget as the page draws it', () => {
+  test('rests on every ring settled, the card counting the whole cycle', () => {
+    const widget = mount(NetworkCycle)
+    expect([band(widget), widget.findAll('.tr-pass-ring').length > NETWORK.ringed.length])
+      .toStrictEqual(['One cycle of 21 days', true])
+    expect(widget.get('.tm-cycle-plate').attributes('aria-label')).toBe(CYCLE_SAID)
+  })
+
+  test('sets the key in the plate’s corner, a row for each mark in the hue its name takes', () => {
+    const rows = mount(NetworkCycle).findAll('.tm-cycle-key .tm-mark-key-row')
+    expect(rows.map(row => row.classes().find(name => name.startsWith('tm-cycle-'))))
+      .toStrictEqual(['tm-cycle-celadon', 'tm-cycle-celadon', 'tm-cycle-apricot', 'tm-cycle-muted', 'tm-cycle-apricot'])
+    expect(rows.map(row => row.attributes('tabindex'))).toStrictEqual(rows.map(() => '0'))
+  })
+})
+
+describe('the cycle playing', () => {
+  test('carries the settled rings off as the cycle closes, then plays the next cycle from its first pass', async () => {
+    const { run, widget } = cycled()
+    await run(0.2)
+    expect(band(widget)).toBe('The cycle closes')
+    await run(SETTLING.rings.leave / SETTLING.clock.speed)
+    expect(widget.get('.tm-cycle-numeral').text()).toBe(String(NETWORK.flights[0]!.number))
+  })
+
+  test('holds the settled frame for a reader who prefers reduced motion', async () => {
+    await asking('reduce')
+    const { widget } = cycled()
+    await nextTick()
+    expect([band(widget), vi.mocked(requestAnimationFrame).mock.calls]).toStrictEqual(['One cycle of 21 days', []])
+  })
+})
+
+describe('pointing at a place', () => {
+  test('holds the cycle on what the card says of the place a mouse stands over, and lets it go on leaving', async () => {
+    const { run, widget } = cycled()
+    await run(0.2)
+    await pointing(widget, 'pointermove', NETWORK.plate.at(BAR))
+    expect([band(widget), widget.get('.tm-cycle-title').text(), widget.get('[aria-live]').text()])
+      .toStrictEqual(['Pointed at', BAR.title, schedule.sitting(BAR)])
+    await run(1)
+    expect(band(widget)).toBe('Pointed at')
+    await pointing(widget, 'pointerleave', [0, 0])
+    expect(widget.get('.tm-cycle-numeral').text()).toBe(String(NETWORK.flights.at(-1)!.number))
+    await run(0.2)
+    expect(band(widget)).toBe('The cycle closes')
+  })
+
+  test('points at the place a finger taps, lets it go on a tap over open water, and ignores a finger’s move', async () => {
+    const { widget } = cycled()
+    const [x, y]     = NETWORK.plate.at(BAR)
+    await pointing(widget, 'pointermove', [x, y], 'touch')
+    expect(band(widget)).not.toBe('Pointed at')
+    await pointing(widget, 'click', [x + SETTLING.marks.dot * 3, y], 'touch')
+    expect(widget.get('.tm-cycle-title').text()).toBe(BAR.title)
+    await pointing(widget, 'click', [x + 4, y], 'mouse')
+    await pointing(widget, 'pointerleave', [0, 0], 'touch')
+    expect(widget.get('.tm-cycle-title').text()).toBe(BAR.title)
+    await pointing(widget, 'click', [5, 395], 'touch')
+    expect(widget.get('.tm-cycle-title').text()).toBe('Every gauge on the coast')
+  })
+})
+
+describe('laying the widget out', () => {
+  test.each([
+    { across: 800, drawn: 800 },
+    { across: 120, drawn: SETTLING.ruler.least }
+  ])('draws the ruler $drawn wide where its holder takes $across', async ({ across, drawn }) => {
+    const lay        = resizing()
+    const { widget } = cycled()
+    const ruler      = widget.get('.tm-cycle-ruler').element
+    ruler.getBoundingClientRect = () => DOMRect.fromRect({ height: SETTLING.ruler.height, width: across })
+    await lay(across)
+    expect(widget.get('.tm-cycle-ruler').attributes('viewBox')).toBe(`0 0 ${drawn} ${SETTLING.ruler.height}`)
+  })
+})

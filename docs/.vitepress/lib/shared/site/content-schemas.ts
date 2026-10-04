@@ -16,13 +16,15 @@ export interface Entry {
 /**
  * Which drawing sits inside a page, at the end of the section headed `after`,
  * or around that section's own words where it `wraps` them, so the drawing
- * lays those words out beside itself.
+ * lays those words out beside itself. Where the section also embeds the
+ * committed drawing the widget opens on, `rests` names it, and the renderer
+ * drops that image, since the widget draws it.
  */
 interface Headed {
   after   : string
   draw    : Opening
   region? : never
-  rests?  : never
+  rests?  : string
   wraps?  : boolean
 }
 
@@ -77,5 +79,5 @@ export const FRONT_KEY = 'front'
 export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'reading-order', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
-  'calendar', 'command-line', 'lanes'
+  'calendar', 'command-line', 'lanes', 'cycle'
 ] as const

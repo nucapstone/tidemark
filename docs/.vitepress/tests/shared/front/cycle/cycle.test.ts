@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+
+import { Cycle }    from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
+import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
+
+const NETWORK          = new Network()
+const { clock, rings } = SETTLING
+const FIRST            = NETWORK.flights[0]!
+const LAST             = NETWORK.flights.at(-1)!
+
+describe('the cycle as its close begins', () => {
+  const closing = Cycle.closing(NETWORK)
+
+  it('stands on the opening lap, the close’s span before the cycle’s end', () => {
+    expect([closing.opening, closing.time]).toStrictEqual([true, NETWORK.length - rings.leave])
+  })
+
+  it('counts every ring as long since landed, so the page’s settled frame carries on unbroken', () => {
+    expect(closing.landed).toHaveLength(NETWORK.ringed.length)
+    expect(closing.rings.every(ring => ring.age === Infinity)).toBe(true)
+    expect(closing.settled).toBe(NETWORK.ringed.length)
+  })
+
+  it('carries every ring off by the cycle’s end, and none before its close', () => {
+    expect(closing.leave).toBe(0)
+    expect(new Cycle(NETWORK, NETWORK.length - 1e-9).leave).toBeCloseTo(1)
+    expect(new Cycle(NETWORK, NETWORK.length - 1e-9, true).settled).toBe(0)
+  })
+
+  it('starts the next lap on the cycle’s first day, with no ring landed', () => {
+    const next = closing.advanced(rings.leave / clock.speed + 0.01)
+    expect([next.opening, next.time < 1, next.landed.length]).toStrictEqual([false, true, 0])
+  })
+})
+
+describe('the clock', () => {
+  it('runs at its speed while a pass flies near', () => {
+    expect(new Cycle(NETWORK, FIRST.day).advanced(0.1).time).toBeCloseTo(FIRST.day + 0.1 * clock.speed)
+  })
+
+  it('hurries through a stretch where no pass flies near', () => {
+    const quiet = NETWORK.flights.slice(1).map((flight, at) => (flight.day + NETWORK.flights[at]!.day) / 2)
+      .find(day => new Cycle(NETWORK, day).quiet)!
+    expect(new Cycle(NETWORK, quiet).advanced(0.1).time).toBeCloseTo(quiet + 0.1 * clock.speed * clock.hurry)
+  })
+
+  it('reads the cycle as a loop, so the last pass flies near the first day', () => {
+    expect(new Cycle(NETWORK, 0).quiet).toBe(false)
+  })
+})
+
+describe('the passes and the rings as the cycle runs', () => {
+  it('flies each pass once its lines set off, and the cycle’s last before the first sets off', () => {
+    expect(new Cycle(NETWORK, LAST.day).flying).toBe(LAST)
+    expect(new Cycle(NETWORK, FIRST.day - SETTLING.fan.lead - 1).flying).toBe(LAST)
+    expect(new Cycle(NETWORK, LAST.day).next).toBe(FIRST)
+  })
+
+  it('names the place the latest ring landed on, and none before the first lands', () => {
+    expect(new Cycle(NETWORK, FIRST.day - 0.01).latest).toBeUndefined()
+    expect(new Cycle(NETWORK, FIRST.day).latest).toBe(NETWORK.place(FIRST.covers[0]!))
+  })
+
+  it('counts the rings landed on a place, numbering them out from its first pass', () => {
+    const [most] = NETWORK.most
+    const own    = new Cycle(NETWORK, 0, true).rings.filter(ring => ring.place === most)
+    expect(own.map(ring => ring.order)).toStrictEqual(own.map((_, at) => at))
+    expect([new Cycle(NETWORK, 0, true).count(most!), new Cycle(NETWORK, 0).count(most!)])
+      .toStrictEqual([most!.numbers.length, 0])
+  })
+})

@@ -1,0 +1,278 @@
+import { nameOf, type Mark }               from '../../gauges/stations.ts'
+import { type Place, sitting }             from '../../schedule/schedule.ts'
+import type { Cycle }                      from './cycle.ts'
+import type { Flight }                     from './flight.ts'
+import { arrow, ringsGlyph, strip, ticks } from './marks.ts'
+import { CYCLE_SAID, type Network }        from './network.ts'
+import { type Card, SETTLING }             from './schemas.ts'
+
+/**
+ * One place in a card's strip, meaning whether it is an anchor and whether the
+ * strip lights it.
+ */
+export interface Cell {
+  anchor : boolean
+  on     : boolean
+}
+
+/**
+ * A count the card sets in two parts, its value in heavier type ahead of the
+ * words it is counted against.
+ */
+export interface Counted {
+  of    : string
+  value : string
+}
+
+/**
+ * Everything the side of the widget says at one moment, slot by slot, in the
+ * order a reader takes them: the title over the place pointed at or the whole
+ * coast and the line told under it, then the card's band, the pass's number
+ * beside its label, the way it flies and its day, the strip of its places and
+ * the count beneath it, the place last reached beside its rings, the pass
+ * named after it, and the cycle's tally over a tick for each ring, how lit
+ * each tick stands in `lit`, from 0 to 1, in the order the cycle flies its
+ * passes and each pass reaches its places, beside the sentence a screen reader
+ * hears of the moment.
+ */
+export interface Words {
+  band      : string
+  cells     : readonly Cell[]
+  day       : string
+  heard     : string
+  label     : string
+  last      : string
+  lastAs    : string
+  lit       : readonly number[]
+  next      : string
+  nextAs    : string
+  north     : boolean | null
+  number    : string
+  reached   : Counted
+  reachedAs : string
+  rings     : { count: number, fresh: boolean, kind: Mark }
+  tally     : Counted
+  title     : string
+  told      : string
+  way       : string
+}
+
+/**
+ * The space as wide as a digit, which pads a count to a fixed width in a
+ * face whose figures are tabular.
+ */
+const FIGURE_SPACE = '\u2007'
+const LISTED       = new Intl.ListFormat('en-US', { type: 'conjunction' })
+const ORDINALS     = ['first', 'second', 'third', 'fourth'] as const
+const WORDS        = ['no', 'one', 'two', 'three', 'four'] as const
+
+const cellOf = (place: Place, on: boolean): Cell => ({ anchor: place.kind === 'anchor', on })
+
+/**
+ * The places of a pass lit so far, beside the anchors among them.
+ */
+function counted(cells: readonly Cell[]): Counted {
+  const anchors = cells.filter(cell => cell.anchor)
+  const lit     = anchors.filter(cell => cell.on).length
+  return {
+    of    : ` of ${padded(cells.length)} · anchors ${lit} of ${anchors.length}`,
+    value : padded(cells.filter(cell => cell.on).length)
+  }
+}
+
+/**
+ * A pass named on one line, its number, the way it flies, and its day.
+ */
+const flown = (flight: Flight): string =>
+  `${padded(flight.number, 3)} · ${flight.way} · day ${padded(flight.dated)}`
+
+/**
+ * A noun as many of it as `count` calls for, taking its plural past one.
+ */
+const noun = (count: number, one: string, many: string): string => count === 1 ? one : many
+
+/**
+ * A count padded with figure spaces to `places` digits, so a slot set in
+ * tabular figures keeps its width as the count grows.
+ */
+const padded = (count: number, places = 2): string => String(count).padStart(places, FIGURE_SPACE)
+
+/**
+ * The cycle's tally, `settled` of every ring.
+ */
+const tally = (network: Network, settled: number): Counted =>
+  ({ of: ` / ${network.ringed.length} rings`, value: padded(settled) })
+
+/**
+ * What the line under the title says of a place: its kind, how many passes
+ * cover it, and how many times a cycle they come over it.
+ */
+function told(place: Place): string {
+  const covering = place.numbers.length
+  const kind     = nameOf(place.kind)
+  if (covering === 0) return `${kind} · in the gap of every pass`
+  return `${kind} · covered by ${WORDS[covering]} ${noun(covering, 'pass', 'passes')}`
+       + ` · ${place.perCycle.toFixed(2)} a cycle`
+}
+
+/**
+ * How many passes fly each way, as words.
+ */
+const ways = (flights: readonly Flight[]): string =>
+  `${flights.filter(one => one.north).length} north, ${flights.filter(one => !one.north).length} south`
+
+/**
+ * What the title and the line under it say of the whole coast, and what a
+ * screen reader hears of it.
+ */
+const whole = (network: Network): Pick<Words, 'heard' | 'title' | 'told'> => ({
+  heard : CYCLE_SAID,
+  title : 'Every gauge on the coast',
+  told  : `${network.places.length} places · ${network.covered.length} under a swath`
+})
+
+/**
+ * What the side of the network's widget says at one moment, at rest, while a
+ * reader points at a place, or as the cycle runs, and the drawings its card
+ * sets.
+ */
+export class Said {
+  readonly words: Words
+
+  readonly #network : Network
+  readonly #spec    : Card
+
+  constructor(network: Network, words: Words, spec: Card = SETTLING.card) {
+    this.words    = words
+    this.#network = network
+    this.#spec    = spec
+  }
+
+  /**
+   * What the card says as the cycle runs: the pass flying, the places it has
+   * reached, the place a ring last landed on, the pass after it, and the rings
+   * settled so far, each ring's tick lit fully as it lands and settling over a
+   * day.
+   */
+  static moving(cycle: Cycle, spec: Card = SETTLING.card): Said {
+    const { flying, latest, leave, network, time } = cycle
+    const reached = new Set(cycle.reachedBy(flying))
+    const cells   = network.coveredBy(flying).map(place => cellOf(place, reached.has(place)))
+    const rings   = latest ? cycle.count(latest) : 0
+    const since   = time - flying.day
+    const settled = (age: number): number =>
+      (1 - leave) * Math.max(spec.settled, 1 - (1 - spec.settled) * age)
+    return new Said(network, {
+      ...whole(network),
+      band      : leave > 0 ? 'The cycle closes' : since < spec.settling ? 'Now settling' : 'Last settled',
+      cells     : cells,
+      day       : `Day ${padded(flying.dated)} of ${network.days}`,
+      label     : 'Pass',
+      last      : latest?.title ?? 'None yet this cycle',
+      lastAs    : latest ? `Last reached · ${ORDINALS[rings - 1]} ring` : 'Last reached',
+      lit       : cycle.rings.map(({ age }) => age < 0 ? 0 : settled(age)),
+      next      : flown(cycle.next),
+      nextAs    : 'Next pass',
+      north     : flying.north,
+      number    : String(flying.number),
+      reached   : counted(cells),
+      reachedAs : 'Gauges',
+      rings     : { count: Math.max(1, rings), fresh: true, kind: latest?.kind ?? 'target' },
+      tally     : tally(network, cycle.settled),
+      way       : flying.north ? 'Northbound' : 'Southbound'
+    }, spec)
+  }
+
+  /**
+   * What the card says of a place a reader points at: the passes covering it,
+   * the days they fly, the places sharing a pass with it, the first pass over
+   * it, and its own rings.
+   */
+  static pointing(network: Network, place: Place, spec: Card = SETTLING.card): Said {
+    const flights = network.flightsOver(place)
+    const rings   = flights.length
+    const sharing = network.sharing(place).map(other => cellOf(other, true))
+    const anchors = sharing.filter(cell => cell.anchor).length
+    const [first] = flights
+    return new Said(network, {
+      band      : 'Pointed at',
+      cells     : sharing,
+      day       : first ? `Day ${flights.map(flight => flight.dated).join(' · ')}` : 'In the gap',
+      heard     : sitting(place),
+      label     : 'Passes',
+      last      : place.title,
+      lastAs    : `${nameOf(place.kind)} · ${rings} ${noun(rings, 'ring', 'rings')} a cycle`,
+      lit       : network.ringed.map(other => Number(other === place)),
+      next      : first ? flown(first) : 'none',
+      nextAs    : 'First pass',
+      north     : null,
+      number    : String(rings),
+      reached   : { of: ` gauges · anchors ${anchors}`, value: padded(sharing.length) },
+      reachedAs : 'Sharing',
+      rings     : { count: rings, fresh: false, kind: place.kind },
+      tally     : tally(network, rings),
+      title     : place.title,
+      told      : told(place),
+      way       : first ? ways(flights) : 'No pass covers it'
+    }, spec)
+  }
+
+  /**
+   * What the card says while nothing moves: every pass of the cycle, the pass
+   * covering the most places, the places most passes cover, the first pass,
+   * and every ring.
+   */
+  static resting(network: Network, spec: Card = SETTLING.card): Said {
+    const cells  = network.coveredBy(network.widest).map(place => cellOf(place, true))
+    const [most] = network.most as [Place, ...Place[]]
+    return new Said(network, {
+      ...whole(network),
+      band      : `One cycle of ${network.days} days`,
+      cells     : cells,
+      day       : `Every ${network.days} days`,
+      label     : 'Passes',
+      last      : LISTED.format(network.most.map(place => place.title)),
+      lastAs    : `Most covered · ${WORDS[most.numbers.length]} rings`,
+      lit       : network.ringed.map(() => spec.settled),
+      next      : flown(network.flights[0]!),
+      nextAs    : 'First pass',
+      north     : null,
+      number    : String(network.flights.length),
+      reached   : counted(cells),
+      reachedAs : 'Most',
+      rings     : { count: most.numbers.length, fresh: false, kind: most.kind },
+      tally     : tally(network, network.ringed.length),
+      way       : ways(network.flights)
+    }, spec)
+  }
+
+  /**
+   * The arrow beside the pass's number, or nothing where the card names no
+   * one pass.
+   */
+  get arrow(): string {
+    return this.words.north === null ? '' : arrow(this.words.north)
+  }
+
+  /**
+   * The place's rings as the card draws them beside its name.
+   */
+  get glyph(): string {
+    const { count, fresh, kind } = this.words.rings
+    return ringsGlyph(kind, count, fresh)
+  }
+
+  /**
+   * The strip of the card's places, a slot for as many as any moment names.
+   */
+  get strip(): string {
+    return strip(this.words.cells, this.#network.slots, this.#spec)
+  }
+
+  /**
+   * A tick for every ring of the cycle, each lit as the moment lights it.
+   */
+  get ticks(): string {
+    return ticks(this.words.lit, this.#network.flights, this.#spec)
+  }
+}

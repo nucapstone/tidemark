@@ -73,6 +73,11 @@ export const standingOf = (station: Pick<Station, 'anchor'>): Standing => statio
 export const toneOf = (mark: Mark): Standing => mark === 'target' ? 'target' : 'anchor'
 
 /**
+ * What the key calls a mark.
+ */
+export const nameOf = (mark: Mark): string => KEY.find(one => one.mark === mark)!.name
+
+/**
  * Names a gauge without the state every gauge shares, split into the place the
  * name opens on and the town after it.
  */
