@@ -2,8 +2,9 @@
 Holds `Promises`, the sentences the methods page's card states for the
 table a step returns, each read from the pandera schema the step's return
 annotation names, which `docs:render` writes beside the step into the site's
-`graph.json`. Every kind of check the schema carries takes one phrase, and a
-check, a flag, or a column no phrase states raises `Unphrased`.
+`graph.json`. Every kind of check the schema carries takes one phrase,
+and a check, a column, or a flag that would leave a sentence untrue raises
+`Unphrased`.
 """
 
 from collections.abc    import Callable, Iterable, Iterator, Mapping, Sequence
@@ -116,26 +117,27 @@ class Promises(BaseModel, extra="forbid", frozen=True):
     def framed(cls, schema: DataFrameSchema) -> str:
         """
         States which columns the table carries and of what type, where a
-        schema filling a missing column promises only that no other column
-        is there, and a column the check casts is held to its declared type
-        once cast.
+        schema filling a missing column or letting the table go without one
+        promises only that no other column is there, and a column the check
+        casts is held to its declared type once cast.
 
         Raises:
-            Unphrased: Where the schema lets through a column it never
-                       declared.
+            Unphrased: Where the schema lets through or drops a column it
+                       never declared, or drops a row that fails it.
         """
-        count = len(schema.columns)
-        if not schema.strict:
+        columns = schema.columns.values()
+        count   = len(columns)
+        if schema.strict is not True or schema.drop_invalid_rows:
             raise Unphrased(
-                f"No phrase states a schema that is not strict, {schema.name}"
+                f"No phrase states {schema.name}, which is loose or drops rows"
             )
 
         carried = (
             f"It carries no column beyond its {count}"
-            if schema.add_missing_columns
-            else f"It carries exactly its {count} columns"
+            if schema.add_missing_columns or not all(one.required for one in columns)
+            else f"It carries exactly its {count} column{'s' * (count != 1)}"
         )
-        cast = schema.coerce or any(column.coerce for column in schema.columns.values())
+        cast    = schema.coerce or any(column.coerce for column in columns)
         cast_to = " or one that casts to it" if cast else ""
 
         return f"{carried}, each of its declared type{cast_to}"
@@ -171,8 +173,8 @@ class Promises(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def of(cls, model: type[DataFrameModel]) -> Self:
         """
-        States every promise the schema `model` declares keeps, its key
-        first, then each column's checks in the order the columns are
+        States every promise the check against the schema `model` keeps, its
+        key first, then each column's checks in the order the columns are
         declared, each check the schema declares itself, which columns may
         be empty, and which columns the table carries.
 

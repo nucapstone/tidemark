@@ -13,9 +13,9 @@ type Stage = 'done' | 'due' | 'now' | 'out'
 /**
  * A run of the graph's steps as the command line plays it, one step computing
  * at a time over `DURATIONS.compute` in the order the plate draws them, the run
- * holding its last step for `PAUSES.run` before it rests. `at` counts the steps
- * the run has reached, so it stands past the last step while the run holds and
- * below the first while it rests.
+ * holding its last step for `PAUSES.run` before it rests. `at` indexes the step
+ * computing, so it stands past the last step while the run holds and below the
+ * first while it rests.
  *
  * Args:
  *   plan: The laid-out graph the run computes the steps of.

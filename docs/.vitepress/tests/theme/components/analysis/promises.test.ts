@@ -92,6 +92,8 @@ describe('picking the step', () => {
     await widget.tick(ORDER[0]!)
     await widget.turn(-1)
     expect(named(widget)).toBe(ORDER.at(-1))
+    await widget.turn(1)
+    expect(named(widget)).toBe(ORDER[0])
   })
 
   test('moves along the rule with the arrow keys, and leaves every other key alone', async () => {
@@ -121,6 +123,13 @@ describe('picking the step', () => {
 
 describe('the card of a step returning an object', () => {
   const root: analysis.Step = { kind: 'object', name: 'root', reads: [], says: 'Returns the rows' }
+  const leaf: analysis.Step = {
+    kind     : 'table',
+    name     : 'leaf',
+    promises : { model: 'LeafSchema', sentences: ['No column is ever empty'] },
+    reads    : ['root'],
+    says     : 'Returns the leaf'
+  }
 
   /**
    * The words an object's card says, laid out over `steps`.
@@ -129,19 +138,12 @@ describe('the card of a step returning an object', () => {
     mount({ setup: () => () => promiseCard(root, analysis.laid(steps)) }).find('.tm-promise-none').text()
 
   test('names the one checked step reading it in the singular', () => {
-    const leaf: analysis.Step = {
-      kind     : 'table',
-      name     : 'leaf',
-      promises : { model: 'LeafSchema', sentences: ['No column is ever empty'] },
-      reads    : ['root'],
-      says     : 'Returns the leaf'
-    }
     expect(said([root, leaf])).toBe('root returns an object rather than a table, so the run checks nothing at '
       + 'this step, and leaf is checked instead.')
   })
 
   test('says nothing of the steps reading it where the run checks one of them at no step', () => {
     const fit: analysis.Step = { kind: 'object', name: 'fit', reads: ['root'], says: 'Returns the fit' }
-    expect(said([root, fit])).toBe('root returns an object rather than a table, so the run checks nothing at this step.')
+    expect(said([root, leaf, fit])).toBe('root returns an object rather than a table, so the run checks nothing at this step.')
   })
 })

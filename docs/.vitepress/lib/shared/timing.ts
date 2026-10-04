@@ -5,6 +5,11 @@
  */
 export const CURVE: [number, number, number, number] = [0.32, 0.72, 0, 1]
 /**
+ * The curve written as the timing function the sheets and the Web Animations
+ * API read.
+ */
+export const EASED = `cubic-bezier(${CURVE.join(', ')})`
+/**
  * How long each kind of motion on the site runs, in milliseconds. A citation
  * mark or a gauge's seat takes its color under the pointer over `hover`. A
  * panel, a step of the analysis graph, a card's edge, or a mark or a tile the
@@ -41,10 +46,10 @@ export const DURATIONS = {
   zoom    : 680
 } as const
 /**
- * How long the site waits before it acts on a pointer, in milliseconds, which
- * a reader's wish for less motion leaves whole, since a wait moves nothing. A
- * key panel opens once the pointer has rested on its row for `key`, so a
- * pointer crossing the key opens nothing, and a glossary card or a gauge's card
+ * How long the site waits before it acts, in milliseconds, which a reader's
+ * wish for less motion leaves whole, since a wait moves nothing. A key panel
+ * opens once the pointer has rested on its row for `key`, so a pointer
+ * crossing the key opens nothing, and a glossary card or a gauge's card
  * stays up for `glossary` or `station` once the reader leaves it, so a pointer
  * crossing the gap onto the card keeps it open. An entry of the splash strip's
  * key stays lit for `strip` once the pointer leaves it, so a pointer crossing
@@ -64,7 +69,7 @@ export const PAUSES    = { glossary: 250, key: 150, run: 1800, station: 200, ste
  */
 export function timingCss(): string {
   const durations = Object.entries(DURATIONS)
-  const glide     = `  --tm-glide: cubic-bezier(${CURVE.join(', ')});`
+  const glide     = `  --tm-glide: ${EASED};`
   const timed     = durations.map(([name, ms]) => `  --tm-time-${name}: ${ms}ms;`)
   const paused    = Object.entries(PAUSES).map(([name, ms]) => `  --tm-pause-${name}: ${ms}ms;`)
   const reduced   = durations.map(([name]) => `    --tm-time-${name}: 1ms;`)

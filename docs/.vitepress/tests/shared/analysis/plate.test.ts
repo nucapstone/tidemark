@@ -5,6 +5,8 @@ import { GRAPH }     from '../../../lib/shared/analysis/schemas.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
 import * as graphs   from '../../common/graphs.ts'
 import * as markup   from '../../common/markup.ts'
+import { Sheet }     from '../../common/sheet/sheet.ts'
+import { WRITTEN }   from '../../common/sheet/written.ts'
 
 const marked = (drawn: string, mark: string): markup.Held[] =>
   markup.marked(markup.elementsIn(drawn), mark)
@@ -97,6 +99,17 @@ describe('the tide a held step raises', () => {
     const { plan } = graphs.seats()
     expect(read(markup.elementsIn(plate.tide('joined', plan).under), 'data-side').toSorted())
       .toStrictEqual(['from', 'from', 'from', 'into'])
+  })
+
+  it('fills each side in the hue its ring takes in the key, the warm one mixed again in the dark', () => {
+    const sheet = Sheet.read(WRITTEN.find(one => one.name === 'analysis/graph.css')!.css)
+    expect(sheet.rules.filter(rule => rule.names('tm-dag-tint')).filter(rule => rule.attributes.length > 0)
+      .map(rule => [rule.classes.includes('dark'), rule.attributes.map(one => one.value).join(), `var(${rule.reads[0]})`]))
+      .toStrictEqual([
+        [false, 'from', analysis.ink('from')],
+        [false, 'into', analysis.ink('into')],
+        [true,  'from', analysis.ink('from')]
+      ])
   })
 
   it('washes one step at a time, so a step beside an ancestor is never tinted with it', () => {

@@ -9,8 +9,8 @@ import { after, asking, test }   from '../../../common/mounting.ts'
 
 /**
  * The graph on an empty page, beside a way to type on its command line, to
- * press a key there, to press a step, to run the line, and to read where each
- * step stands.
+ * press a key there, to press a step with the pointer or a key, to run the
+ * line, and to read where each step stands.
  */
 const graph = () => {
   const drawn = mount(AnalysisGraph, { attachTo: document.body })
@@ -22,6 +22,8 @@ const graph = () => {
     press  : (name: string) => drawn.find(`.tm-dag-plate [data-step="${name}"] .tm-dag-reach`)
       .trigger('pointerdown'),
     ran    : () => drawn.find('.tm-dag-plate svg').attributes('data-run'),
+    reach  : (name: string, key: string) => drawn.find(`.tm-dag-plate [data-step="${name}"]`)
+      .trigger('keydown', { key }),
     ret    : () => drawn.find('.tm-dag-line-return').trigger('click'),
     stages : () => Object.fromEntries(drawn.findAll('.tm-dag-plate [data-step]')
       .map(step => [step.attributes('data-step')!, step.attributes('data-run')])),
@@ -37,12 +39,20 @@ describe('typing on the command line', () => {
     expect(ghost()).toBe('catalog')
   })
 
-  test('takes the offered step on Tab with the caret at the end', async () => {
+  test.for(['Tab', 'ArrowRight'])('takes the offered step on %s with the caret at the end', async key => {
     const line = graph()
     await line.type('gr')
     line.field.element.setSelectionRange(2, 2)
-    await line.key('Tab')
+    await line.key(key)
     expect(line.field.element.value).toBe('ground_tracks')
+  })
+
+  test('leaves the letters as typed on Tab with the caret inside them', async () => {
+    const line = graph()
+    await line.type('gr')
+    line.field.element.setSelectionRange(1, 1)
+    await line.key('Tab')
+    expect(line.field.element.value).toBe('gr')
   })
 
   test('leaves Tab to move the focus where nothing is offered', async () => {
@@ -68,6 +78,13 @@ describe('pressing a step', () => {
     await after(DURATIONS.type * 'cycles'.length)
     expect(line.field.element.value).toBe('cycles')
     expect(document.activeElement).toBe(line.field.element)
+  })
+
+  test.for(['Enter', ' '])('types a step pressed with %j onto the line', async key => {
+    await asking('reduce')
+    const line = graph()
+    await line.reach('cycles', key)
+    expect(line.field.element.value).toBe('cycles')
   })
 
   test('types the whole name at once for a reader who prefers reduced motion', async () => {

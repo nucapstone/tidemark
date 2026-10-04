@@ -5,16 +5,24 @@ and a refusal wherever a check, a flag, or a column takes no phrase, which
 fails this suite for any table step whose schema carries one.
 """
 
-from enum               import StrEnum
-from hamilton.htypes    import Parallelizable
-from pandera.api.checks import Check
-from pandera.polars     import DataFrameModel, Field, PolarsData, dataframe_check
+from enum            import StrEnum
+from hamilton.driver import Variable
+from hamilton.htypes import Parallelizable
+from hypothesis      import given
+from hypothesis.strategies import text
+from inspect               import signature
+from pandera.api.checks    import Check
+from pandera.polars        import Column, DataFrameModel, Field, PolarsData, dataframe_check
 from pandera.typing.polars import DataFrame as Checked
 from polars                import DataFrame, LazyFrame, col
 from pytest                import mark, param, raises
 
 from tidemark.pipeline.graph    import Graph
-from tidemark.pipeline.promises import Promises, Unphrased
+from tidemark.pipeline.promises import PHRASES, Promises, Unphrased
+from tidemark.pipeline.schemas  import DeclaredStep
+
+# The graph the package ships, read once at collection for the steps it declares.
+SHIPPED = Graph.over()
 
 
 class Filled(DataFrameModel):
@@ -60,6 +68,23 @@ class Side(StrEnum):
 
     LEFT  = "left"
     RIGHT = "right"
+
+
+class Sparse(DataFrameModel):
+    """
+    A table that may go without one of its columns, which may also be empty,
+    beside one always filled.
+    """
+
+    level : float
+    depth : float = Field(nullable=True, required=False)
+
+    class Config:
+        """
+        Refuses a column the table does not declare.
+        """
+
+        strict = True
 
 
 class Posed(DataFrameModel):
@@ -137,39 +162,75 @@ def test_a_check_on_the_whole_table_with_no_stated_docstring_is_refused():
         Promises.of(Mute)
 
 
-def test_a_schema_letting_through_an_undeclared_column_is_refused():
+@mark.parametrize(
+    "config",
+    [
+        param({}, id="letting-through-an-undeclared-column"),
+        param({"strict": "filter"}, id="dropping-an-undeclared-column"),
+        param({"drop_invalid_rows": True, "strict": True}, id="dropping-a-failing-row")
+    ]
+)
+def test_a_schema_its_sentences_would_misstate_is_refused(config: dict[str, object]):
     """
-    Asserts a schema that is not strict is refused, since no sentence could
-    say which columns its table carries.
-    """
-    loose = type("Loose", (DataFrameModel,), {"__annotations__": {"level": float}})
+    Asserts a schema that is not strict, or that drops what fails it rather
+    than refusing the table, is refused, since a reader of the table would
+    meet a column or a row its sentences rule out.
 
+    Args:
+        config: How the posed table is configured.
+    """
     with raises(Unphrased):
-        Promises.of(loose)
-
-
-def test_a_table_filling_and_casting_promises_only_what_its_check_holds():
-    """
-    Asserts a schema filling a column the frame lacks promises only that no
-    other column is there, and one casting a column holds it to its declared
-    type once cast.
-    """
-    assert Promises.of(Mostly).sentences[-1] == (
-        "It carries no column beyond its 3, each of its declared type or one that "
-        "casts to it"
-    )
+        Promises.of(unchecked(config))
 
 
 @mark.parametrize(
     "model, said",
     [
-        param(Pair, "No two rows share the same `site` and `side`", id="two-columns"),
-        param(Filled, None, id="no-key")
+        param(
+            Filled,
+            "It carries exactly its 1 column, each of its declared type",
+            id = "one-column"
+        ),
+        param(
+            Mostly,
+            "It carries no column beyond its 3, each of its declared type or one that "
+            "casts to it",
+            id = "filling-and-casting"
+        ),
+        param(
+            Sparse,
+            "It carries no column beyond its 2, each of its declared type",
+            id = "going-without-a-column"
+        )
+    ]
+)
+def test_the_last_sentence_states_the_columns_the_check_holds(
+    model : type[DataFrameModel],
+    said  : str
+):
+    """
+    Asserts the closing sentence counts the columns a table carries, a
+    schema filling a column the frame lacks or letting the table go without
+    one promises only that no other column is there, and one casting a
+    column holds it to its declared type once cast.
+
+    Args:
+        model : The table read.
+        said  : The sentence the card closes its list on.
+    """
+    assert Promises.of(model).sentences[-1] == said
+
+
+@mark.parametrize(
+    "model, said",
+    [
+        param(Pair, ["No two rows share the same `site` and `side`"], id="two-columns"),
+        param(Filled, [], id="no-key")
     ]
 )
 def test_a_key_reads_as_the_columns_no_two_rows_share(
     model : type[DataFrameModel],
-    said  : str | None
+    said  : list[str]
 ):
     """
     Asserts a key over several columns names them all, and a table with no
@@ -177,20 +238,17 @@ def test_a_key_reads_as_the_columns_no_two_rows_share(
 
     Args:
         model : The table read.
-        said  : The sentence its key reads as, or nothing where it has none.
+        said  : The sentences its key reads as.
     """
-    keyed = [one for one in Promises.of(model).sentences if one.startswith(
-        "No two rows"
-    )]
-
-    assert keyed == ([said] if said else [])
+    assert list(Promises.keyed(model.to_schema())) == said
 
 
 @mark.parametrize(
     "model, said",
     [
         param(Filled, "No column is ever empty", id="none-empty"),
-        param(Mostly, "`one` are never empty", id="more-empty-than-filled")
+        param(Mostly, "`one` are never empty", id="more-empty-than-filled"),
+        param(Sparse, "Only `depth` may be empty", id="as-many-empty-as-filled")
     ]
 )
 def test_the_shorter_list_of_columns_names_which_may_be_empty(
@@ -224,44 +282,123 @@ def test_every_kind_of_check_reads_as_its_own_sentence():
     )
 
 
+@mark.parametrize("kind", sorted(Check.CHECK_FUNCTION_REGISTRY.keys() - PHRASES.keys()))
+def test_a_check_of_a_kind_no_phrase_states_is_refused(kind: str):
+    """
+    Asserts a column carrying any kind of check pandera files that no phrase
+    states, `greater_than`, `less_than`, and `less_than_or_equal_to` among
+    them, is refused rather than left out, which is what fails the render
+    and this suite where a table step's schema gains one.
+
+    Args:
+        kind: The name pandera files the check under.
+    """
+    column = Column(
+        float,
+        checks = [Check.from_builtin_check_name(kind, {}, error=kind)],
+        name   = "level"
+    )
+
+    with raises(Unphrased):
+        list(Promises.checked(column))
+
+
+@mark.parametrize(
+    "bound",
+    [name for name in signature(Check.in_range).parameters if name.startswith(
+        "include_"
+    )]
+)
+def test_a_range_leaving_either_bound_open_is_refused(bound: str):
+    """
+    Asserts a range leaving out either of its bounds is refused, since the
+    phrase states only a range holding both.
+
+    Args:
+        bound: The flag that leaves the bound out.
+    """
+    column = Column(
+        float,
+        checks = [Check.in_range(max_value=1, min_value=0, **{bound: False})],
+        name   = "level"
+    )
+
+    with raises(Unphrased):
+        list(Promises.checked(column))
+
+
+@given(text().filter(lambda pattern: pattern != r"^\d+$"))
+def test_a_pattern_other_than_a_run_of_digits_is_refused(pattern: str):
+    """
+    Asserts a column held to any pattern but a run of digits is refused,
+    since the phrase states that pattern alone.
+
+    Args:
+        pattern: The pattern the column is held to.
+    """
+    column = Column(
+        str,
+        checks = [
+            Check.from_builtin_check_name(
+                "str_matches",
+                {"pattern": pattern},
+                error = "str_matches"
+            )
+        ],
+        name = "code"
+    )
+
+    with raises(Unphrased):
+        list(Promises.checked(column))
+
+
 @mark.parametrize(
     "field",
     [
-        param({"gt": 0}, id="gt"),
-        param({"le": 1}, id="le"),
-        param({"lt": 1}, id="lt"),
-        param({"str_matches": r"^[a-z]+$"}, id="a-pattern-other-than-digits"),
-        param(
-            {"in_range": {"include_min": False, "max_value": 1, "min_value": 0}},
-            id = "an-exclusive-bound"
-        ),
-        param({"unique": True}, id="a-unique-column")
+        param({"unique": True}, id="a-unique-column"),
+        param({"alias": r"level_\d+", "regex": True}, id="a-column-named-by-pattern")
     ]
 )
-def test_a_check_no_phrase_states_is_refused(field: dict[str, object]):
+def test_a_column_flag_no_sentence_names_is_refused(field: dict[str, object]):
     """
-    Asserts that a column carrying a check no phrase states, a bound the
-    phrase does not cover, or a flag no sentence names is refused rather
-    than left out, which is what fails the render and this suite where a
-    table step gains one.
+    Asserts a column the schema flags as unique on its own, or names by a
+    pattern, is refused, since no sentence names either flag.
 
     Args:
         field: What the posed column declares.
     """
     with raises(Unphrased):
-        Promises.of(unchecked(**field))
+        Promises.of(unchecked({"strict": True}, **field))
 
 
-def test_every_table_the_package_declares_states_its_promises():
+@mark.parametrize("kind", sorted(PHRASES))
+def test_each_phrase_is_keyed_by_a_kind_pandera_files(kind: str):
     """
-    Asserts that every step returning a table carries a sentence for each
-    promise its schema keeps, and that an object, which no schema checks,
-    carries none, so no table step reaches the card unstated.
-    """
-    steps = Graph.over().shape
+    Asserts each phrase is keyed by the name pandera files a built-in check
+    under, so no phrase waits on a check that never arrives.
 
-    assert all((step.promises is None) == (step.kind == "object") for step in steps)
-    assert all(step.promises.sentences for step in steps if step.promises)
+    Args:
+        kind: The name the phrase is keyed by.
+    """
+    assert Check.is_builtin_check(kind)
+
+
+@mark.parametrize(
+    "step",
+    [param(SHIPPED.nodes[name], id=name) for name in SHIPPED.declared]
+)
+def test_every_table_the_package_declares_states_its_promises(step: Variable):
+    """
+    Asserts that each step returning a table states the promises its schema
+    keeps, and that an object, which no schema checks, states none, so no
+    table step reaches the card unstated.
+
+    Args:
+        step: The node Hamilton holds for one step the package ships.
+    """
+    assert (Promises.promised(step.type) is None) == (DeclaredStep.returned(
+        step
+    ) == "object")
 
 
 def test_the_model_a_check_reads_is_named_beside_its_promises():
@@ -294,18 +431,16 @@ def test_the_schema_is_found_through_every_wrapper_an_annotation_takes(
         annotation : The return annotation read.
         model      : The schema found, or nothing where it names none.
     """
-    promised = Promises.promised(annotation)
-
-    assert (promised.model if promised else None) == model
+    assert getattr(Promises.promised(annotation), "model", None) == model
 
 
 @mark.parametrize(
     "value, written",
     [
-        (43.0,   "43"),
-        (-71.1,  "\N{MINUS SIGN}71.1"),
-        (-60000, "\N{MINUS SIGN}60,000"),
-        (0,      "0")
+        param(43.0, "43", id="a-trailing-zero"),
+        param(-71.1, "\N{MINUS SIGN}71.1", id="a-negative-fraction"),
+        param(-60000, "\N{MINUS SIGN}60,000", id="a-thousands-group"),
+        param(0, "0", id="zero")
     ]
 )
 def test_a_figure_reads_as_the_page_sets_a_number(value: float, written: str):
@@ -323,9 +458,9 @@ def test_a_figure_reads_as_the_page_sets_a_number(value: float, written: str):
 @mark.parametrize(
     "words, written",
     [
-        (["`a`"],               "`a`"),
-        (["`a`", "`b`"],        "`a` or `b`"),
-        (["`a`", "`b`", "`c`"], "`a`, `b`, or `c`")
+        param(["`a`"], "`a`", id="one"),
+        param(["`a`", "`b`"], "`a` or `b`", id="two"),
+        param(["`a`", "`b`", "`c`"], "`a`, `b`, or `c`", id="three")
     ]
 )
 def test_a_list_reads_as_english_writes_one(words: list[str], written: str):
@@ -341,15 +476,15 @@ def test_a_list_reads_as_english_writes_one(words: list[str], written: str):
     assert Promises.listed(words, "or") == written
 
 
-def unchecked(**field: object) -> type[DataFrameModel]:
+def unchecked(config: dict[str, object], **field: object) -> type[DataFrameModel]:
     """
-    Builds a strict table whose one column declares `field`.
+    Builds a table configured by `config` whose one column declares `field`.
     """
     return type(
         "Unchecked",
         (DataFrameModel,),
         {
-            "Config"          : type("Config", (), {"strict": True}),
+            "Config"          : type("Config", (), config),
             "__annotations__" : {"level": float},
             "level"           : Field(**field)
         }

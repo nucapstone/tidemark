@@ -172,6 +172,22 @@ describe('a run the command line plays', () => {
     expect(face.find('svg').attributes('data-lit')).toBe('1')
   })
 
+  test('lights no step a pointer reaches while the run plays', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    const face  = drawn.find('.tm-dag-plate')
+    await drawn.find('.tm-dag-line-return').trigger('click')
+    await face.find(`[data-step="${ROOT}"]`).trigger('pointermove')
+    expect(face.find('svg').attributes('data-lit')).not.toBe('1')
+  })
+
+  test('rests a run still playing once a step is pressed', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    const face  = drawn.find('.tm-dag-plate')
+    await drawn.find('.tm-dag-line-return').trigger('click')
+    await face.find(`[data-step="${ROOT}"] .tm-dag-reach`).trigger('pointerdown')
+    expect(face.find('svg').attributes('data-run')).toBe('0')
+  })
+
   test('types nothing onto the line for a press that lands between the steps', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
     await drawn.find('.tm-dag-plate').trigger('pointerdown')

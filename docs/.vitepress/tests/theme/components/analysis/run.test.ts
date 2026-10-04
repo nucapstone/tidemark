@@ -27,6 +27,7 @@ function running() {
     },
     edges  : () => [...drawn.querySelectorAll<SVGElement>('.tm-dag-edge[data-run="lit"]')]
       .map(edge => `${edge.dataset.from}>${edge.dataset.to}`),
+    inks   : () => bands.findAll('i').map(band => band.element.style.getPropertyValue('--tm-dag-band-ink')),
     run    : run,
     staged : () => {
       run.staged(drawn)
@@ -87,6 +88,14 @@ describe('what a run lays on the drawing and the line', () => {
     run.start('cycles')
     await after(DURATIONS.compute)
     expect(await bands()).toStrictEqual(['done', 'now', 'due'])
+  })
+
+  test('fills each band in the hue of the step it stands for', async () => {
+    const { bands, inks, run } = running()
+    run.start('cycles')
+    await bands()
+    expect(inks()).toStrictEqual(analysis.runOf(PLAN, 'cycles')
+      .map(name => analysis.inkOf(analysis.by(PLAN.steps, name)!)))
   })
 
   test('drops a run still playing for the new one it is asked to start', async () => {
