@@ -18,9 +18,9 @@ interface Linked { link: string }
  */
 const COPYABLE = /^<div class="language-\w+"><button [^>]*class="copy"><\/button><span class="lang">/u
 
-const front                       = frontPage(import.meta.url, block)
-const { hero, layout }            = front as { hero: { actions: Linked[] }, layout: string }
-const { address, authors, setup } = front[FRONT_KEY] as Front
+const front              = frontPage(import.meta.url, block)
+const { hero, layout }   = front as { hero: { actions: Linked[] }, layout: string }
+const { address, setup } = front[FRONT_KEY] as Front
 
 const added = (relativePath: string, frontmatter: Record<string, unknown> = {}) =>
   withFrontPage({ frontmatter, relativePath }, import.meta.url, block)
@@ -50,10 +50,6 @@ describe('the front page', () => {
 
 describe('what the front page’s sections read from the repository', () => {
   const facts = projectFacts(import.meta.url)
-
-  it('names the authors the manifest names, in its order', () => {
-    expect(authors).toStrictEqual(facts.authors)
-  })
 
   it('stamps the address the site publishes at, without its scheme or its closing slash', () => {
     expect(address).toBe(new URL(facts.homepage).host)

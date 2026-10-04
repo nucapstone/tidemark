@@ -7,7 +7,7 @@ records.
 
 from pathlib       import Path
 from pydantic_core import from_json
-from pytest        import Config
+from pytest        import Config, fixture, mark, param
 from subprocess    import check_output
 
 from tidemark.citations.schemas import Bibliography
@@ -17,7 +17,17 @@ from tidemark.docs.records      import Identity
 from tidemark.identity.schemas  import Palette
 from tidemark.pipeline.graph    import Graph
 from tidemark.pipeline.schemas  import DeclaredStep
+from tidemark.repo.schemas      import Citation
 from tidemark.storage.store     import Store
+
+
+@fixture(scope="module")
+def pages() -> dict[str, Path]:
+    """
+    Maps each output the task writes to the page it writes, listed once for
+    every case that reads it.
+    """
+    return {output.name: output.page for output in Outputs.shipped()}
 
 
 def named(name: str) -> Output:
@@ -58,6 +68,18 @@ def test_every_tracked_markdown_file_takes_its_footnotes():
     assert [note.page for note in notes] == list(map(Path, tracked))
 
 
+def test_the_authors_document_names_each_author_beside_their_profile():
+    """
+    Asserts the document the site stamps round the team's disk lists every
+    author the citation names, in its order, each by the name and the
+    profile address the site reads and nothing besides.
+    """
+    assert from_json(named("authors").rendered()) == [
+        {"name": author.name, "profile": author.profile}
+        for author in Citation.read().authors
+    ]
+
+
 def test_the_graph_document_writes_the_steps_the_package_declares(
     data         : Store,
     pytestconfig : Config
@@ -84,34 +106,40 @@ def test_the_graph_document_writes_the_steps_the_package_declares(
     assert all(read in declared for step in written for read in step["reads"])
 
 
-def test_the_identity_regions_sit_on_the_identity_page():
+@mark.parametrize(
+    "name, file",
+    [
+        param("authors", "authors.json", id="authors"),
+        param("faces", "faces.json", id="faces"),
+        param("fields", "records.json", id="fields"),
+        param("graph", "graph.json", id="graph"),
+        param("palette", "palette.json", id="palette"),
+        param("positions", "stations.json", id="positions"),
+        param("studies", "studies.json", id="studies"),
+        param("subcommands", "commands.json", id="subcommands")
+    ]
+)
+def test_an_output_carries_the_file_the_site_reads(
+    file  : str,
+    name  : str,
+    pages : dict[str, Path]
+):
+    """
+    Asserts the task writes the output it names `name` to the path the site
+    imports it from, so a mistyped path fails the suite rather than the
+    site build.
+    """
+    assert pages[name] == Path("docs/.vitepress/lib/rendered", file)
+
+
+def test_the_identity_regions_sit_on_the_identity_page(pages: dict[str, Path]):
     """
     Asserts every identity region sits on the one page in the Reference
     section, so each table stands beside the prose that explains it.
     """
     assert {
-        output.page
-        for output in Outputs.shipped()
-        if output.name.startswith(Identity.prefix)
+        page for name, page in pages.items() if name.startswith(Identity.prefix)
     } == {Identity().page}
-
-
-def test_the_outputs_carry_the_files_the_site_reads():
-    """
-    Asserts that the task writes the records' fields, the faces, the graph,
-    the palette, the station positions, the studies, and the subcommands to
-    the paths the site imports them from, so a mistyped path fails the suite
-    rather than the site build.
-    """
-    pages = {output.name: output.page for output in Outputs.shipped()}
-
-    assert pages["faces"] == Path("docs/.vitepress/lib/rendered/faces.json")
-    assert pages["fields"] == Path("docs/.vitepress/lib/rendered/records.json")
-    assert pages["graph"] == Path("docs/.vitepress/lib/rendered/graph.json")
-    assert pages["palette"] == Path("docs/.vitepress/lib/rendered/palette.json")
-    assert pages["positions"] == Path("docs/.vitepress/lib/rendered/stations.json")
-    assert pages["studies"] == Path("docs/.vitepress/lib/rendered/studies.json")
-    assert pages["subcommands"] == Path("docs/.vitepress/lib/rendered/commands.json")
 
 
 def test_the_palette_file_carries_every_color_the_record_declares():
