@@ -158,6 +158,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the summary templates, the task tree, the flags that hold every install to its lockfile, and every region `docs:render` writes from the declaration it mirrors, each check a class under `src/tidemark/repo/` |
 | `🪻 Prose` | `mise lint` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise cover` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml`, with the HTML report attached to the run as `python-coverage` |
+| `🗝️ Workflows` | `mise run gha:lint` | zizmor reports no finding in a workflow or in the composite action under `.github/`, each one an annotation on the pull request |
 | `🪚 Build` | `mise build` | VitePress builds every page under `docs/`, failing on a link between pages that leads nowhere |
 | `🧽 Lint` | `mise run site:lint` | Oxlint reports no finding in the site's TypeScript |
 | `🚩 Types` | `mise typecheck` | `tsc` reports no type error in the site's TypeScript |
@@ -236,7 +237,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | `invoke` runner | Runs `tidemark` with the given tokens through one captured console per stream, so a test reads the line the command returned apart from the message it wrote. A test imports it from `tests/common/cli.py` |
 | `answering` fixture | Points a record's session at a stand-in that answers with each response it was given, and records every call, so a test exercises the real request path offline |
 | `data` fixture | Returns a `Store` rooted at a temporary directory, so a test fills a data root of its own |
-| `environment` fixture | Clears the shell variables that would let the machine change a result, meaning the ones that set whether a console prints color and how wide it lays out a line, the ones holding a NASA Earthdata login, the files a GitHub Actions runner collects a workflow step's outputs and a workflow run's summary page from, and the ones naming where a tool keeps its configuration, data, and state, then points `HOME` at an empty directory the test owns |
+| `environment` fixture | Clears every shell variable that would let the machine change a result, each named once in the `Withheld` record in `tests/conftest.py` under the group whose docstring says what it holds, then points `HOME` at an empty directory the test owns |
 | `shipped` fixture | Points every read and write of `stations.parquet` at a copy inside a temporary directory, so a test rebuilds the catalog without touching the table the package ships |
 | `network` mark | A test that reaches a live service |
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |

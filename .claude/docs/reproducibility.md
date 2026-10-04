@@ -43,7 +43,7 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 
 | **Table** | **Holds** |
 |---|---|
-| `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, and the runtime dependencies |
+| `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, the runtime dependencies, and the keywords `gha:sync:rulesets` sends as the repository's topics |
 | `[project.scripts]` | `tidemark`, pointing at the cyclopts `App` in `tidemark.cli` |
 | `[project.urls]` | `Documentation`, `Homepage`, and `Repository`, the labels the [well-known project URLs](https://packaging.python.org/en/latest/specifications/well-known-project-urls/) specification normalizes |
 | `[dependency-groups].dev` | The formatter, the test tools, `minijinja` for the summary templates the audit's `TemplateCheck` reads, `coverage` for the pooled total the `🌊 Pages` workflow publishes and for the path of the HTML report's stylesheet, which `tidemark.docs.inventory` reads out of `[tool.coverage.html]`, `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, and `apache-hamilton[experiments]` for the viewer `data:browse` opens, every one of which a task or a workflow runs through `uv run` |
@@ -97,6 +97,7 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | VitePress | `.cache/vitepress/` | `cacheDir` in `docs/.vitepress/config.ts` |
 | Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/vitest.config.ts` |
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
+| zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
 | The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/vitest.config.ts` |
 

@@ -34,6 +34,11 @@ type Seated = {
 }
 
 /**
+ * The attribute the mark of an open card carries, which a sheet reads to hold
+ * the mark grown while its card is up.
+ */
+export const OPEN = 'data-open'
+/**
  * The window's size, read once for every card on the page.
  */
 const useRoom = createSharedComposable(useWindowSize)
@@ -96,6 +101,21 @@ export class Card<T> {
   }
 
   readonly hold = (): void => { this.#shutting.stop() }
+
+  /**
+   * Marks whichever element the card opens beside with `OPEN` and with the
+   * card as its description, moving both to each new mark and clearing them
+   * once the card closes, for marks a page draws from markup rather than
+   * renders through Vue.
+   */
+  marking(): void {
+    watch(this.mark, (now, was) => {
+      was?.removeAttribute(OPEN)
+      was?.removeAttribute('aria-describedby')
+      now?.setAttribute(OPEN, '')
+      now?.setAttribute('aria-describedby', this.id)
+    })
+  }
 
   /**
    * Opens the card on `what` beside `mark`.

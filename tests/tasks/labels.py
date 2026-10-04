@@ -5,16 +5,15 @@ task with every `gh` command answered by `pytest-subprocess`, so no test
 reaches GitHub.
 """
 
-from collections.abc   import Callable
+from common.tasks      import Lister, TaskLoader
 from pytest            import raises
 from pytest_subprocess import FakeProcess
 from subprocess        import CalledProcessError
-from types             import ModuleType
 
 
 def test_a_refused_label_write_stops_the_sync(
     fp        : FakeProcess,
-    load_task : Callable[[str], ModuleType]
+    load_task : TaskLoader
 ):
     """
     Asserts that a label `gh` refuses to create or update stops the sync
@@ -30,8 +29,8 @@ def test_a_refused_label_write_stops_the_sync(
 
 
 def test_stray_names_only_the_labels_the_registry_does_not_declare(
-    listed    : Callable[..., None],
-    load_task : Callable[[str], ModuleType]
+    listed    : Lister,
+    load_task : TaskLoader
 ):
     """
     Asserts that the labels listed for the user to keep or delete by hand

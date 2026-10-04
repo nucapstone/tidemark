@@ -4,7 +4,7 @@ import { type Ref, type VNode, Transition, defineComponent, h, ref, watch } from
 import { contrast, unscaled } from '../../../../lib/shared/identity/color.ts'
 import { WIDGETS }            from '../../../../lib/shared/identity/schemas.ts'
 import * as palette           from '../../../../lib/shared/palette.ts'
-import { CURVE, DURATIONS }   from '../../../../lib/shared/timing.ts'
+import { DURATIONS, EASED }   from '../../../../lib/shared/timing.ts'
 import { Meter }              from '../../../controls/meter.ts'
 import { Stack }              from '../../../controls/stack.ts'
 
@@ -23,11 +23,6 @@ interface Barred {
   width : number
 }
 
-/**
- * The curve the first leg of a repaint eases along, the site's own, written
- * as the timing function the Web Animations API reads.
- */
-const EASED   = `cubic-bezier(${CURVE.join(', ')})`
 /**
  * Each ramp step's color, name, and mix, looked up by any color's token, under
  * which a declared color finds nothing.

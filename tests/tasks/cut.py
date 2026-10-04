@@ -7,6 +7,7 @@ Each path's commands are compared against a plain snapshot under
 """
 
 from collections.abc   import Callable
+from common.tasks      import Lister, TaskLoader
 from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
@@ -15,9 +16,9 @@ from shlex             import join
 from subprocess        import CalledProcessError
 from syrupy.assertion  import SnapshotAssertion
 from task_io           import Cut
-from types             import ModuleType
+from typing            import Any
 
-type Loader = Callable[..., object]
+type DraftLoader = Callable[..., Any]
 
 GENERATED = (
     "<!-- Release notes generated using configuration in .github/release.yml at "
@@ -28,11 +29,11 @@ GENERATED = (
 @fixture
 def cut(
     fp          : FakeProcess,
-    listed      : Callable[..., None],
-    load_task   : Callable[[str], ModuleType],
+    listed      : Lister,
+    load_task   : TaskLoader,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
-) -> Loader:
+) -> DraftLoader:
     """
     Writes a scratch manifest carrying version `0.2.0` and enters its
     directory, with every `gh` command the task runs answered by `fp`. The
@@ -51,7 +52,7 @@ def cut(
     )
     monkeypatch.chdir(tmp_path)
 
-    def load(releases: list[dict], returncode: int = 0) -> object:
+    def load(releases: list[dict], returncode: int = 0) -> Any:
         """
         Registers the stdout each `gh` command returns, then imports the
         task from the worktree root and builds the draft.
@@ -98,7 +99,7 @@ def cut(
 )
 def test_the_path_follows_the_release_carrying_the_version(
     capsys   : CaptureFixture[str],
-    cut      : Loader,
+    cut      : DraftLoader,
     releases : list[dict],
     state    : Cut
 ):
@@ -134,7 +135,7 @@ def test_the_path_follows_the_release_carrying_the_version(
     ]
 )
 def test_each_path_runs_the_gh_commands_its_snapshot_holds(
-    cut      : Loader,
+    cut      : DraftLoader,
     fp       : FakeProcess,
     releases : list[dict],
     snapshot : SnapshotAssertion
@@ -153,7 +154,7 @@ def test_each_path_runs_the_gh_commands_its_snapshot_holds(
 
 def test_a_denial_emits_the_published_release_s_url(
     capsys : CaptureFixture[str],
-    cut    : Loader
+    cut    : DraftLoader
 ):
     """
     Asserts that a denial emits the published release's URL rather than the
@@ -171,7 +172,7 @@ def test_a_denial_emits_the_published_release_s_url(
 
 def test_a_denial_names_the_version_bump_as_the_fix(
     capsys : CaptureFixture[str],
-    cut    : Loader
+    cut    : DraftLoader
 ):
     """
     Asserts that a published release for the version prints an error
@@ -186,7 +187,7 @@ def test_a_denial_names_the_version_bump_as_the_fix(
 
 
 def test_a_draft_carrying_no_notes_takes_the_generated_notes_alone(
-    cut : Loader,
+    cut : DraftLoader,
     fp  : FakeProcess
 ):
     """
@@ -200,7 +201,7 @@ def test_a_draft_carrying_no_notes_takes_the_generated_notes_alone(
     ]
 
 
-def test_a_failed_listing_read_stops_the_run(cut: Loader):
+def test_a_failed_listing_read_stops_the_run(cut: DraftLoader):
     """
     Asserts that a failed read of the release listing raises rather than
     falling through to the create path, because a failed read cannot show
@@ -211,8 +212,8 @@ def test_a_failed_listing_read_stops_the_run(cut: Loader):
 
 
 def test_the_listing_reads_every_page_through_the_fields_a_release_declares(
-    listed    : Callable[..., None],
-    load_task : Callable[[str], ModuleType]
+    listed    : Lister,
+    load_task : TaskLoader
 ):
     """
     Asserts that the release listing reads the releases on every page it
@@ -252,7 +253,7 @@ def test_the_listing_reads_every_page_through_the_fields_a_release_declares(
 
 
 def test_the_outputs_land_in_the_file_the_runner_names(
-    cut         : Loader,
+    cut         : DraftLoader,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ):

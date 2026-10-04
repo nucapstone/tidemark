@@ -363,7 +363,7 @@
   overscroll-behavior : contain;
   border-radius       : 6px;
   background          : var(--tm-raised);
-  box-shadow          : 0 0 0 1px var(--vp-c-divider), 0 18px 38px -22px rgb(0 0 0 / 0.55);
+  box-shadow          : 0 0 0 1px var(--vp-c-divider), var(--tm-lift);
   clip-path           : inset(0 0 100% 0 round 6px);
   opacity             : 0;
   pointer-events      : none;
@@ -457,7 +457,7 @@
   background                 : var(--vp-c-bg);
   padding                    : 0.16rem 0.4rem;
   white-space                : nowrap;
-  color                      : var(--tm-mark-ink, var(--tm-stand-text));
+  color                      : var(--tm-mark-word, var(--tm-mark-ink, var(--tm-stand-text)));
   opacity                    : 0;
   transform                  : translate(5px, -50%);
   transition-duration        : var(--tm-time-move);

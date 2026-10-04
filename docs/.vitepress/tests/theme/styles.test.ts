@@ -5,7 +5,7 @@ import { measurementChain } from '../../lib/shared/drawing/drawings.ts'
 import * as paint           from '../../lib/shared/drawing/paint.ts'
 import { CHART }            from '../../lib/shared/drawing/schemas.ts'
 import { ENTRIES }          from '../../lib/shared/front/strip/strip.ts'
-import { OPEN }             from '../../theme/components/gauges/coast-map.ts'
+import { OPEN }             from '../../theme/card.ts'
 import { stylesIn }         from '../common/markup.ts'
 import { Sheet }            from '../common/sheet/sheet.ts'
 import { WRITTEN }          from '../common/sheet/written.ts'
@@ -167,8 +167,10 @@ describe('the sheer surface', () => {
   })
 
   it('reads the default theme’s faintest gray only off the front page, in the cadence and graph', () => {
-    expect(SHEETS.readersOf('--vp-c-text-3'))
-      .toStrictEqual(new Set(['tm-cadence-label', 'tm-caps', 'tm-dag-waterline', 'vp-doc']))
+    expect(SHEETS.readersOf('--vp-c-text-3')).toStrictEqual(new Set([
+      'tm-cadence-label', 'tm-caps', 'tm-dag-line-ghost', 'tm-dag-line-prompt', 'tm-dag', 'tm-dag-box',
+      'tm-dag-waterline', 'vp-doc'
+    ]))
   })
 
   it.each([

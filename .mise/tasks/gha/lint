@@ -1,0 +1,11 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Lint the workflows and the composite action with `zizmor`, as annotations under GitHub Actions"
+
+format=plain
+[[ -z "${GITHUB_ACTIONS:-}" ]] || format=github
+
+zizmor \
+  --cache-dir .cache/zizmor \
+  --format "$format" \
+  "$@" \
+  .github

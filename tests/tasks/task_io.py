@@ -10,6 +10,7 @@ the runner's own `python3` runs them. Every `gh` command is answered by
 """
 
 from ast               import Import, ImportFrom, parse, walk
+from common.tasks      import Lister
 from dataclasses       import dataclass
 from enum              import StrEnum
 from json              import loads
@@ -220,7 +221,7 @@ def test_attempt_returns_a_failure_rather_than_raising(fp: FakeProcess):
         GhCall.of("cache", "list").call()
 
 
-def test_entries_joins_every_page_of_a_listing(listed: Callable[..., None]):
+def test_entries_joins_every_page_of_a_listing(listed: Lister):
     """
     Asserts that `entries` reads the outer array `--slurp` wraps the pages
     in as one list holding each page's entries in order, each read through

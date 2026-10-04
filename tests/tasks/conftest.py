@@ -3,7 +3,7 @@ Holds the fixtures the task tests share, meaning `listed`, which answers the
 read of every page of a GitHub listing a task makes through `gh`.
 """
 
-from collections.abc   import Callable
+from common.tasks      import Lister
 from json              import dumps
 from pytest            import fixture
 from pytest_subprocess import FakeProcess
@@ -11,7 +11,7 @@ from task_io           import GhCall
 
 
 @fixture
-def listed(fp: FakeProcess) -> Callable[..., None]:
+def listed(fp: FakeProcess) -> Lister:
     """
     Answers the read of every page of a GitHub listing through `fp`.
 

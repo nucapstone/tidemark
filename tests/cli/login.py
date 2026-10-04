@@ -5,7 +5,7 @@ much of a token's life each line reports.
 """
 
 from collections.abc        import Callable, Iterator
-from common.cli             import invoke
+from common.cli             import account, invoke
 from datetime               import UTC, date, datetime, timedelta
 from earthaccess            import Auth
 from earthaccess.auth       import netrc_path
@@ -25,27 +25,7 @@ from unittest.mock import MagicMock, call, patch
 
 from tidemark.cli.login import Credential, Entered, Expiry, Login, Strategy, Unsaved, reason
 
-
-def account(
-    expires  : date | None = None,
-    token    : str | None  = None,
-    username : str | None  = None
-) -> SimpleNamespace:
-    """
-    Poses the login `earthaccess.login` returns.
-
-    Returns:
-        A stand-in carrying the account `username`, the access token
-        `token`, and `expires` written the way Earthdata's token response
-        writes it.
-    """
-    return SimpleNamespace(
-        token = {
-            "access_token"    : token,
-            "expiration_date" : expires and f"{expires:%m/%d/%Y}"
-        },
-        username = username
-    )
+type Machine = Callable[[], dict[str, str]]
 
 
 def issued(days: int) -> str:
@@ -81,7 +61,7 @@ def authenticate() -> Iterator[MagicMock]:
 
 
 @fixture
-def machine() -> Callable[[], dict[str, str]]:
+def machine() -> Machine:
     """
     Writes an entry for another service into `~/.netrc` and returns a reader
     for it, so a test asserts that Earthdata's own login left it alone.
@@ -329,10 +309,7 @@ def test_a_command_stops_without_a_login_where_no_terminal_can_answer(
     )
 
 
-def test_a_login_leaves_another_machine_alone(
-    machine  : Callable[[], dict[str, str]],
-    prompted : MagicMock
-):
+def test_a_login_leaves_another_machine_alone(machine: Machine, prompted: MagicMock):
     """
     Asserts that writing the `urs.earthdata.nasa.gov` entry keeps the login
     and password another machine holds in the same file, since `~/.netrc` is
@@ -370,7 +347,7 @@ def test_a_malformed_netrc_ends_the_login_before_the_prompt(
 
 def test_a_password_the_file_cannot_carry_leaves_it_as_it_was(
     authenticate : MagicMock,
-    machine      : Callable[[], dict[str, str]]
+    machine      : Machine
 ):
     """
     Asserts that a password no `~/.netrc` line can carry leaves the file
@@ -889,7 +866,7 @@ def test_the_check_hides_a_token_and_puts_the_environment_back(
     username and password and would otherwise check the token, and that it
     leaves the environment as it found it afterwards.
     """
-    def record(**_: object) -> SimpleNamespace:
+    def record(**_: object) -> Login:
         """
         Records the environment the check ran under and answers with an
         accepted login.
@@ -991,7 +968,7 @@ def test_reason_reads_what_earthdata_answered_as_one_line(
 def test_every_login_failure_names_the_task_and_the_account_page(
     authenticate : MagicMock,
     flags        : tuple[str, ...],
-    found        : list[SimpleNamespace | Exception]
+    found        : list[Login | Exception]
 ):
     """
     Asserts that each failure `tidemark login` reports exits 1 and closes on
@@ -1012,21 +989,19 @@ def test_every_login_failure_names_the_task_and_the_account_page(
     "carried, satisfies",
     [
         (Auth(), True),
-        (account(username="jybbs"), True),
         (SimpleNamespace(username="jybbs"), False),
         (SimpleNamespace(token={}), False)
     ],
-    ids = ["earthaccess", "stand-in", "no-token", "no-username"]
+    ids = ["earthaccess", "no-token", "no-username"]
 )
 def test_the_login_contract_names_what_the_command_reads(
     carried   : object,
     satisfies : bool
 ):
     """
-    Asserts that the object `earthaccess.login` returns and the stand-in
-    these tests build both satisfy `Login`, and that an object carrying
-    only one of the two attributes does not. The check reads whether each
-    attribute is present and never what it holds.
+    Asserts that the object `earthaccess.login` returns satisfies `Login`,
+    and that an object carrying only one of the two attributes does not. The
+    check reads whether each attribute is present and never what it holds.
     """
     assert isinstance(carried, Login) is satisfies
 
