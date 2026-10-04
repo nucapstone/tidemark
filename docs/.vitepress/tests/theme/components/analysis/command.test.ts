@@ -3,14 +3,14 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
 import * as analysis             from '../../../../lib/shared/analysis/graph.ts'
-import { DURATIONS }             from '../../../../lib/shared/timing.ts'
+import { DURATIONS, PAUSES }     from '../../../../lib/shared/timing.ts'
 import { AnalysisGraph }         from '../../../../theme/components/analysis/graph.ts'
 import { after, asking, test }   from '../../../common/mounting.ts'
 
 /**
  * The graph on an empty page, beside a way to type on its command line, to
- * press a key there, to press a step with the pointer or a key, to run the
- * line, and to read where each step stands.
+ * press a key there, to press a step with the pointer or a key, to reach a
+ * step, to run the line, and to read where each step stands.
  */
 const graph = () => {
   const drawn = mount(AnalysisGraph, { attachTo: document.body })
@@ -27,6 +27,7 @@ const graph = () => {
     ret    : () => drawn.find('.tm-dag-line-return').trigger('click'),
     stages : () => Object.fromEntries(drawn.findAll('.tm-dag-plate [data-step]')
       .map(step => [step.attributes('data-step')!, step.attributes('data-run')])),
+    step   : (name: string) => drawn.find<HTMLElement>(`.tm-dag-plate [data-step="${name}"]`).element,
     type   : (text: string) => field.setValue(text)
   }
 }
@@ -70,21 +71,30 @@ describe('typing on the command line', () => {
 })
 
 describe('pressing a step', () => {
-  test('types its name onto the line a letter at a time, ready for return', async () => {
+  test('types its name onto the line a letter at a time, leaving the focus where the pointer left it', async () => {
     const line = graph()
     await line.press('cycles')
     await after(DURATIONS.type * 2)
     expect(line.field.element.value).toBe('cy')
     await after(DURATIONS.type * 'cycles'.length)
     expect(line.field.element.value).toBe('cycles')
-    expect(document.activeElement).toBe(line.field.element)
+    expect(document.activeElement).not.toBe(line.field.element)
   })
 
-  test.for(['Enter', ' '])('types a step pressed with %j onto the line', async key => {
+  test('keeps up the card a pointer opened once its name is typed', async () => {
+    const line = graph()
+    await line.press('cycles')
+    line.step('cycles').focus()
+    await after(DURATIONS.type * 'cycles'.length * 2 + PAUSES.step)
+    expect(document.querySelector('.tm-step')).not.toBeNull()
+  })
+
+  test.for(['Enter', ' '])('types a step pressed with %j onto the line, ready for return', async key => {
     await asking('reduce')
     const line = graph()
     await line.reach('cycles', key)
     expect(line.field.element.value).toBe('cycles')
+    expect(document.activeElement).toBe(line.field.element)
   })
 
   test('types the whole name at once for a reader who prefers reduced motion', async () => {

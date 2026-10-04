@@ -6,7 +6,6 @@ fails this suite for any table step whose schema carries one.
 """
 
 from enum            import StrEnum
-from hamilton.driver import Variable
 from hamilton.htypes import Parallelizable
 from hypothesis      import given
 from hypothesis.strategies import text
@@ -23,6 +22,23 @@ from tidemark.pipeline.schemas  import DeclaredStep
 
 # The graph the package ships, read once at collection for the steps it declares.
 SHIPPED = Graph.over()
+
+
+class Cast(DataFrameModel):
+    """
+    A table whose check casts every column it carries to its declared type.
+    """
+
+    level: float
+
+    class Config:
+        """
+        Refuses a column the table does not declare and casts each it
+        carries.
+        """
+
+        coerce = True
+        strict = True
 
 
 class Filled(DataFrameModel):
@@ -48,8 +64,8 @@ class Mostly(DataFrameModel):
     """
 
     one   : str
-    three : str | None = Field(nullable=True)
-    two   : str | None = Field(coerce=True, nullable=True)
+    three : str = Field(nullable=True)
+    two   : str = Field(coerce=True, nullable=True)
 
     class Config:
         """
@@ -201,6 +217,12 @@ def test_a_schema_its_sentences_would_misstate_is_refused(config: dict[str, obje
             Sparse,
             "It carries no column beyond its 2, each of its declared type",
             id = "going-without-a-column"
+        ),
+        param(
+            Cast,
+            "It carries exactly its 1 column, each of its declared type or one that "
+            "casts to it",
+            id = "casting-every-column"
         )
     ]
 )
@@ -383,22 +405,20 @@ def test_each_phrase_is_keyed_by_a_kind_pandera_files(kind: str):
     assert Check.is_builtin_check(kind)
 
 
-@mark.parametrize(
-    "step",
-    [param(SHIPPED.nodes[name], id=name) for name in SHIPPED.declared]
-)
-def test_every_table_the_package_declares_states_its_promises(step: Variable):
+@mark.parametrize("name", SHIPPED.declared)
+def test_every_table_the_package_declares_states_its_promises(name: str):
     """
     Asserts that each step returning a table states the promises its schema
     keeps, and that an object, which no schema checks, states none, so no
-    table step reaches the card unstated.
+    table step reaches the card unstated. Each step is described here rather
+    than at collection, so a schema no phrase states fails its own case.
 
     Args:
-        step: The node Hamilton holds for one step the package ships.
+        name: One step the package ships.
     """
-    assert (Promises.promised(step.type) is None) == (DeclaredStep.returned(
-        step
-    ) == "object")
+    step = DeclaredStep.of(SHIPPED.followed(name), SHIPPED.nodes[name])
+
+    assert (step.promises is None) == (step.kind == "object")
 
 
 def test_the_model_a_check_reads_is_named_beside_its_promises():

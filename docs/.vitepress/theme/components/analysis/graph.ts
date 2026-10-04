@@ -145,7 +145,7 @@ export const AnalysisGraph = defineComponent({
       if (!at) return
       reach(event)
       run.rest()
-      command.write(at.dataset.step!)
+      command.write(at.dataset.step!, event instanceof KeyboardEvent)
     }
 
     return () => h('div', { class: 'tr tm-dag-frame' }, [

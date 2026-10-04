@@ -36,6 +36,7 @@ export class Command {
 
   readonly #entry  = ref<HTMLElement>()
   readonly #field  = ref<HTMLInputElement>()
+  #focusing        = false
   readonly #motion = usePreferredReducedMotion()
   readonly #names  : readonly string[]
   readonly #run    : (name?: string) => void
@@ -93,14 +94,22 @@ export class Command {
 
   /**
    * Types `name` onto the line a letter at a time, or at once for a reader who
-   * prefers reduced motion, leaving the caret after it ready for return.
+   * prefers reduced motion. A press from the keyboard leaves the caret after
+   * the name ready for return, whereas a pointer's press leaves the focus where
+   * it was, so the card the pointer opened stays up and the return button runs
+   * the line.
+   *
+   * Args:
+   *   name     : The step pressed.
+   *   focusing : Whether the press came from the keyboard.
    */
-  readonly write = (name: string): void => {
+  readonly write = (name: string, focusing: boolean): void => {
     this.#typing.pause()
     this.clear()
+    this.#focusing   = focusing
     this.#writing    = name
     this.typed.value = this.#motion.value === 'reduce' ? name : ''
-    if (this.typed.value === name) this.#field.value?.focus({ preventScroll: true })
+    if (this.typed.value === name) this.#written()
     else this.#typing.resume()
   }
 
@@ -168,6 +177,10 @@ export class Command {
     this.typed.value = this.#writing.slice(0, this.typed.value.length + 1)
     if (this.typed.value !== this.#writing) return
     this.#typing.pause()
-    this.#field.value?.focus({ preventScroll: true })
+    this.#written()
+  }
+
+  readonly #written = (): void => {
+    if (this.#focusing) this.#field.value?.focus({ preventScroll: true })
   }
 }
