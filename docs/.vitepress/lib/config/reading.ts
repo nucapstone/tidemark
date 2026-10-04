@@ -1,0 +1,189 @@
+import type { MarkdownRenderer } from 'vitepress'
+
+import { drawingOf }   from '../markdown/embedding.ts'
+import { TERM }        from '../markdown/glossary.ts'
+import * as plate      from '../shared/front/plate/schemas.ts'
+import { FIGURE }      from './placements.ts'
+
+type Token = ReturnType<MarkdownRenderer['parse']>[number]
+
+/**
+ * The tokens a run of a page's words leaves out, meaning a citation's mark and
+ * the two ends of a link, whose words stay.
+ */
+const DROPPED = new Set(['footnote_ref', 'link_close', 'link_open'])
+/**
+ * The tag the renderer writes where the configuration places a drawing, with
+ * the drawing's name.
+ */
+const FIGURED = new RegExp(`^<${FIGURE} name="([^"]+)"`, 'u')
+/**
+ * Every level of heading a page's blocks keep, as the set a token's tag is
+ * looked up in.
+ */
+const HEADED = new Set<string>(plate.HEADING_KINDS)
+/**
+ * One word, as a run of letters and figures, with an apostrophe or a hyphen
+ * inside it.
+ */
+const WORD = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu
+/**
+ * The pieces of a run of words a reader reads, meaning plain text, code, and a
+ * word the glossary explains.
+ */
+const WORDED = new Set(['code_inline', 'text', TERM])
+
+const counted = (pieces: readonly Token[]): number =>
+  pieces.filter(piece => WORDED.has(piece.type)).flatMap(piece => piece.content.match(WORD) ?? []).length
+
+/**
+ * The drawing a paragraph holding nothing but an image embeds, by its file's
+ * name.
+ */
+const imaged = (inline: Token | undefined): string | undefined => {
+  const [image, ...rest] = inline?.children ?? []
+  return image?.type === 'image' && rest.length === 0 ? drawingOf(image) : undefined
+}
+
+/**
+ * One page of the site as the site's own renderer parses it, from which the
+ * plate reads how long the page runs, its first lines, and every block of it.
+ */
+export class ParsedPage {
+  readonly #env    : { relativePath: string }
+  readonly #md     : MarkdownRenderer
+  readonly #tokens : readonly Token[]
+
+  constructor(md: MarkdownRenderer, text: string, relativePath: string) {
+    this.#env    = { relativePath }
+    this.#md     = md
+    this.#tokens = md.parse(text, this.#env)
+  }
+
+  /**
+   * How many words the page's prose, headings, lists, and tables hold, which
+   * leaves its code blocks out.
+   */
+  get words(): number {
+    const pieces = this.#tokens.filter(one => one.type === 'inline').flatMap(one => one.children!)
+    return counted(pieces)
+  }
+
+  /**
+   * How many minutes the page takes to read at `rate` words a minute, never
+   * less than one.
+   */
+  minutes(rate: number): number {
+    return Math.max(1, Math.ceil(this.words / rate))
+  }
+
+  /**
+   * Every block of the page, in the order the page sets them, as the plate's
+   * locator draws it, with the block holding `plated`'s drawing lit.
+   *
+   * Args:
+   *   plated : Where the plate's drawing stands on this page.
+   *   line   : How many words one line of a paragraph or a list holds.
+   *
+   * Raises:
+   *   Error: Where the page holds no block standing where `plated` names.
+   */
+  blocks(plated: plate.Plated, line: number): plate.Block[] {
+    const blocks: plate.Block[] = []
+    let [fences, record]        = [0, '']
+    for (const [at, token, inline] of this.#opened()) {
+      const block = this.#blockOf(token, inline, at, line)
+      if (!block) continue
+      const lit = 'figure' in plated ? (imaged(inline) ?? token.content.match(FIGURED)?.[1]) === plated.figure
+                : 'fence' in plated ? block.kind === 'fence' && fences === plated.fence
+                : block.kind === 'table' && record === plated.record
+      if (block.kind === 'fence') fences += 1
+      if (block.kind === 'table') record = ''
+      if ('anchor' in block) record = inline!.content.replaceAll('`', '')
+      blocks.push(lit ? { ...block, lit } : block)
+    }
+    if (!blocks.some(block => block.lit)) {
+      throw new Error(`${this.#env.relativePath} holds no block where ${JSON.stringify(plated)} stands`)
+    }
+    return blocks
+  }
+
+  /**
+   * The page's paragraphs from its top and the headings between them, each
+   * heading as a line of small capitals, until they hold `budget` words, as
+   * HTML holding no link and no citation mark of its own.
+   */
+  lines(budget: number): string {
+    const lines: string[] = []
+    let words             = 0
+    for (const [, token, inline] of this.#opened()) {
+      if (words >= budget) break
+      if (token.type === 'heading_open' && HEADED.has(token.tag) && token.tag !== 'h1') {
+        lines.push(`<p class="tm-caps">${this.#rendered(inline!)}</p>`)
+      } else if (token.type === 'paragraph_open' && !imaged(inline)) {
+        lines.push(`<p>${this.#rendered(inline!)}</p>`)
+        words += counted(inline!.children!)
+      }
+    }
+    return lines.join('')
+  }
+
+  /**
+   * The block a token opens, or nothing where the token opens none the locator
+   * draws.
+   */
+  #blockOf(token: Token, inline: Token | undefined, at: number, line: number): plate.Block | undefined {
+    const within = (closes: string): Token[] => this.#tokens.slice(at + 1, this.#tokens.findIndex(
+      (one, index) => index > at && one.level === 0 && one.type === closes))
+    switch (token.type) {
+      case 'heading_open':
+        if (!HEADED.has(token.tag)) return undefined
+        return {
+          anchor : token.attrGet('id')!,
+          kind   : token.tag as plate.HeadingKind,
+          size   : 1,
+          text   : this.#rendered(inline!)
+        }
+      case 'paragraph_open':
+        return imaged(inline)
+          ? { kind: 'figure', size: 1 }
+          : { kind: 'paragraph', size: Math.ceil(counted(inline!.children!) / line) }
+      case 'bullet_list_open':
+      case 'ordered_list_open': {
+        const pieces = within(token.type.replace('open', 'close')).flatMap(one => one.children ?? [])
+        return { kind: 'list', size: Math.ceil(counted(pieces) / line) }
+      }
+      case 'table_open':
+        return { kind: 'table', size: within('table_close').filter(one => one.type === 'tr_open').length }
+      case 'fence':
+      case 'code_block':
+        return { kind: 'fence', size: token.content.split('\n').length - 1 }
+      case 'html_block':
+        return FIGURED.test(token.content) ? { kind: 'figure', size: 1 } : undefined
+      default:
+        return undefined
+    }
+  }
+
+  /**
+   * Each token that opens or stands as a block at the top of the page, beside
+   * its place among the page's tokens and the run of words after it.
+   */
+  * #opened(): Generator<[number, Token, Token | undefined]> {
+    for (const [at, token] of this.#tokens.entries()) {
+      if (token.level === 0 && token.nesting !== -1) yield [at, token, this.#tokens[at + 1]]
+    }
+  }
+
+  /**
+   * A run of the page's words as HTML, as the site renders it, but with no
+   * link, no citation mark, no word the glossary would explain set apart, and
+   * no mark a heading's anchor adds.
+   */
+  #rendered(inline: Token): string {
+    const kept = inline.children!
+      .filter(piece => !DROPPED.has(piece.type) && !piece.meta?.isPermalinkSymbol)
+    for (const piece of kept) if (piece.type === TERM) piece.type = 'text'
+    return this.#md.renderer.renderInline(kept, this.#md.options, this.#env).trim()
+  }
+}

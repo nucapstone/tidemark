@@ -39,3 +39,14 @@ it.each([
 it('stops where a section’s sidebar lists nothing after its overview', () => {
   expect(() => routes.openerOf(sidebarOf(), 'sources')).toThrow('lists no page after its overview')
 })
+
+it('lists every page a section’s sidebar lists after its overview, in its order', () => {
+  expect(routes.pagesOf(sidebarOf('stations', 'coverage'), 'sources')).toStrictEqual([
+    { link: '/sources/stations', title: TITLES['stations'] },
+    { link: '/sources/coverage', title: TITLES['coverage'] }
+  ])
+})
+
+it('stops where a section’s sidebar lists a page with no title', () => {
+  expect(() => routes.pagesOf(sidebarOf('unnamed'), 'sources')).toThrow('a page with no link or no title')
+})

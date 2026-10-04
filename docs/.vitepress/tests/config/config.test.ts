@@ -29,6 +29,11 @@ describe('the site configuration', () => {
     expect(page?.frontmatter).toMatchObject({ layout: 'home' })
   })
 
+  it('serves the generated stylesheets and each section’s plate as modules no file stands behind', () => {
+    expect(config.vite?.plugins?.map(plugin => (plugin as { name: string }).name))
+      .toStrictEqual(['tidemark-stylesheets', 'tidemark-plates'])
+  })
+
   it('links every registered section from the navigation bar', () => {
     expect(config.themeConfig?.nav).toStrictEqual(buildNav())
   })

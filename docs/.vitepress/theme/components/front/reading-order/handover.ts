@@ -25,6 +25,28 @@ export class Handover {
   }
 
   /**
+   * The section the plate is handed from.
+   */
+  get from(): number {
+    return this.#from
+  }
+
+  /**
+   * How much of the way from one section's rung to the other's the water has
+   * come, which is the whole of it once the water reaches the rung.
+   */
+  get share(): number {
+    return this.#share
+  }
+
+  /**
+   * The section the plate is handed to.
+   */
+  get to(): number {
+    return this.#to
+  }
+
+  /**
    * Shows each section's layers by the share of the way the water at `level`
    * has come toward `goal`, taking up a new handover from wherever the water
    * stands once the rung reached changes.

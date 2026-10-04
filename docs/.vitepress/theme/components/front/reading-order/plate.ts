@@ -3,6 +3,7 @@ import { type VNode, type VNodeArrayChildren, defineAsyncComponent, h } from 'vu
 
 import type { Front }             from '../../../../lib/shared/site/content-schemas.ts'
 import { of }                     from '../../../../lib/shared/drawing/paint.ts'
+import { PLATES }                 from '../../../../lib/shared/front/plate/schemas.ts'
 import records                    from '../../../../lib/rendered/records.json' with { type: 'json' }
 import { SECTIONS, type Section } from '../../../../lib/shared/site/registries.ts'
 import * as sketches              from '../../../../lib/shared/drawing/sketches.ts'
@@ -16,7 +17,6 @@ const Graphed = defineAsyncComponent(async () => {
   const drawn = await sketches.graphSketch()
   return () => h('div', { class: ['tm-reading-sketch', 'tm-reading-methods'], innerHTML: drawn })
 })
-const RECORD = 'CoopsStation'
 /**
  * Each cut drawing, written once however often a reader comes back to it.
  */
@@ -44,7 +44,7 @@ const captionOf = (section: Section, index: number): VNodeArrayChildren => [
  * others, shown and reachable only while its section is the one reached, and
  * named by its section so the plate's handover finds it.
  */
-const layerOf = (index: number, at: number, held: VNode): VNode => h('div', {
+export const layerOf = (index: number, at: number, held: VNode): VNode => h('div', {
   class          : ['tm-reading-layer', { 'tm-reading-shown': index === at }],
   'data-section' : index,
   inert          : index !== at
@@ -70,8 +70,8 @@ function drawingOf(section: Section['slug'], front: Front): VNode {
   if (section === 'methods') return h(Graphed)
   if (section === 'reference') {
     return h('div', { class: 'tm-reading-record' }, [
-      h('b', {}, RECORD),
-      h('dl', {}, Object.entries(records[RECORD]).flatMap(([field, holds]) =>
+      h('b', {}, PLATES.reference.record),
+      h('dl', {}, Object.entries(records[PLATES.reference.record]).flatMap(([field, holds]) =>
         [h('dt', {}, field), h('dd', {}, holds)]))
     ])
   }

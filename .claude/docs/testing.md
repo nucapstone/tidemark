@@ -99,7 +99,8 @@ The TypeScript under `docs/.vitepress/` has a suite of its own, because coverage
 | `tests/common/matchers.ts` | The same helpers | The `toBeHouseSentence` and `toLeadToAPage` matchers, which `vitest.config.ts` registers through `setupFiles` |
 | `tests/common/measure.ts` | The same helpers | `spread`, how far apart the largest and the smallest of a set of values stand |
 | `tests/common/front.ts` | The same helpers | `built`, the front page's frontmatter and the site's sidebar as the configuration's own functions build them, which a test hands a component through a mocked `useData` |
-| The stylesheets plugin | The same configuration | Serves every `virtual:tidemark-*.css` sheet to the suite as it does to the build, so a test importing the theme resolves the stylesheets the theme imports |
+| `tests/common/plates.ts` | The same helpers | `PLATED`, every section's plate loaded through the modules the page loads it by, beside `mapOf`, the miniature of the page holding a section's drawing, and `platesOf`, the plates a page holds once a reader has reached the sections named |
+| The stylesheets and plates plugins | The same configuration | Serves every `virtual:tidemark-*.css` sheet and every section's plate to the suite as it does to the build, so a test importing the theme resolves the stylesheets the theme imports and the plates the reading order loads |
 
 - The published total the README's badge reads pools this suite with the package's, per `ci.md` → Coverage Is Published, Not Committed
 - A theme test mocks `vitepress/theme-without-fonts`, because the default theme imports virtual modules only a VitePress build provides, so the suite pins what the theme adds and the `🪚 Build` row proves the real theme loads

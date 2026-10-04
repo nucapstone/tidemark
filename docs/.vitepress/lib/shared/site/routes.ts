@@ -10,6 +10,15 @@ import { requireString }    from './require-string.ts'
 type Grouped = Extract<DefaultTheme.SidebarMulti[string], { base: string }>
 
 /**
+ * A page a section lists, as the link a reader follows to it and the page's own
+ * title.
+ */
+interface Listed {
+  link  : string
+  title : string
+}
+
+/**
  * The entry every section's sidebar leads with, which links the section's own
  * overview.
  */
@@ -17,24 +26,37 @@ export const OVERVIEW = { link: '/', text: 'Overview' } as const satisfies Defau
 
 /**
  * The page a section opens on, which is the first its sidebar lists after the
- * overview, as the link a reader follows to it and the page's own title.
+ * overview.
  *
  * Args:
  *   sidebar : The sidebar the configuration builds from each page's heading.
  *   section : The section whose opening page is wanted.
  */
-export function openerOf(
-  sidebar : DefaultTheme.SidebarMulti,
-  section : SectionSlug
-): { link: string, title: string } {
-  const { base, items } = sidebar[sectionRoute(section)] as Grouped
-  const opener          = items[0]?.items?.find(item => item.link !== OVERVIEW.link)
-  const named           = `the ${section} sidebar lists no page after its overview`
-  return { link: `${base}${requireString(opener?.link, named)}`, title: requireString(opener?.text, named) }
+export function openerOf(sidebar: DefaultTheme.SidebarMulti, section: SectionSlug): Listed {
+  const [opener] = pagesOf(sidebar, section)
+  if (!opener) throw new Error(`the ${section} sidebar lists no page after its overview`)
+  return opener
 }
 
 export const pageRoute = (section: SectionSlug, page: string): string =>
   `${sectionRoute(section)}${page}`
+
+/**
+ * Every page a section's sidebar lists after its overview, in the order it
+ * lists them.
+ *
+ * Args:
+ *   sidebar : The sidebar the configuration builds from each page's heading.
+ *   section : The section whose pages are wanted.
+ */
+export function pagesOf(sidebar: DefaultTheme.SidebarMulti, section: SectionSlug): Listed[] {
+  const { base, items } = sidebar[sectionRoute(section)] as Grouped
+  const named           = `the ${section} sidebar lists a page with no link or no title`
+  return (items[0]?.items ?? []).filter(item => item.link !== OVERVIEW.link).map(item => ({
+    link  : `${base}${requireString(item.link, named)}`,
+    title : requireString(item.text, named)
+  }))
+}
 
 export const sectionPage = (section: SectionSlug, page: string): string =>
   `${section}/${page}.md`

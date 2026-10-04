@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import type { PageData } from 'vitepress'
 
+import { PLATES }                 from '../shared/front/plate/schemas.ts'
 import { FRONT_KEY, type Front }  from '../shared/site/content-schemas.ts'
 import { FRONT_PAGE, TAGLINE }    from '../shared/site/constants.ts'
 import { projectFacts }           from '../shared/site/manifest.ts'
@@ -60,17 +61,17 @@ export function withFrontPage(
 }
 
 /**
- * Renders the first fenced block the setup page carries exactly as the site
- * renders every code block, with its highlighting, its label, and its copy
- * button, through a renderer `rendering` releases after.
+ * Renders the code block the Reproduce plate shows, the setup page's first,
+ * exactly as the site renders every code block, with its highlighting, its
+ * label, and its copy button, through a renderer `rendering` releases after.
  *
  * Args:
  *   srcDir: The folder the site's pages sit in.
  */
 export const setupBlock = (srcDir: string): Promise<string> => rendering(srcDir, md => {
-  const file  = path.join(srcDir, sectionPage('reproduce', 'clone'))
+  const file  = path.join(srcDir, sectionPage('reproduce', PLATES.reproduce.page))
   const text  = fs.readFileSync(file, 'utf8')
-  const fence = md.parse(text, {}).find(token => token.type === 'fence')
+  const fence = md.parse(text, {}).filter(token => token.type === 'fence')[PLATES.reproduce.fence]
   if (!fence?.map) throw new Error(`${file} carries no fenced block`)
   return md.renderAsync(text.split('\n').slice(...fence.map).join('\n'))
 })

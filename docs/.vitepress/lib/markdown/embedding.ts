@@ -10,7 +10,7 @@ import type { Piece } from './tokens.ts'
 /**
  * The drawing an image names, by the file it embeds.
  */
-const drawingOf = (image: Piece): string => path.basename(image.attrGet('src')!, '.svg')
+export const drawingOf = (image: Piece): string => path.basename(image.attrGet('src')!, '.svg')
 
 /**
  * Whether a run of a paragraph's words is one image alone, naming a drawing in

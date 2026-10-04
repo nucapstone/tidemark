@@ -1,0 +1,118 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+
+import type { MarkdownRenderer } from 'vitepress'
+
+import { ParsedPage }    from '../../lib/config/reading.ts'
+import { markdownRules } from '../../lib/markdown/rules.ts'
+import { renderer }      from '../common/renderer.ts'
+
+/**
+ * A page holding every kind of block the locator draws, read as the methods
+ * section's graph page, so the configuration places that page's drawing at the
+ * end of its section `Declaring a Step`, ahead of the next heading.
+ */
+const PAGE = [
+  '# The Page',
+  '',
+  'Opening words that cite a study[^lichtman2025] and link [a page](../sources/stations.md).',
+  '',
+  '## Declaring a Step',
+  '',
+  'Words before the drawing.',
+  '',
+  '```bash',
+  'tidemark run',
+  'tidemark run targets',
+  '```',
+  '',
+  '### `CoopsStation`',
+  '',
+  '| **Field** | **Holds** |',
+  '|---|---|',
+  '| `latitude` | number |',
+  '| `longitude` | number |',
+  '',
+  '- one listed item',
+  '- another listed item',
+  '',
+  '![A drawing](../figures/error_sources.svg)',
+  '',
+  '#### Too Deep a Heading',
+  '',
+  '[^lichtman2025]: The study.'
+].join('\n')
+
+let md: MarkdownRenderer
+beforeAll(async () => { md = await renderer(markdownRules) })
+
+const parsed = (text = PAGE, relativePath = 'methods/graph.md'): ParsedPage =>
+  new ParsedPage(md, text, relativePath)
+
+describe('a parsed page', () => {
+  it('counts the words of its prose, its headings, its lists, and its tables, and none of its code', () => {
+    const text = '# One Two\n\nthree, four’s `five`.\n\n```bash\nsix seven\n```\n\n'
+               + '| eight |\n|---|\n| nine-ten |'
+    expect(parsed(text, 'sources/stations.md').words).toBe(7)
+  })
+
+  it.each([
+    { minutes: 1, rate: 238 },
+    { minutes: 3, rate: 3 },
+    { minutes: 2, rate: 7 }
+  ])('takes $minutes minutes at $rate words a minute, and never less than one', ({ minutes, rate }) => {
+    expect(parsed('# One Two\n\nthree four five six seven eight nine', 'sources/stations.md').minutes(rate))
+      .toBe(minutes)
+  })
+
+  it('lists each block in the page’s order, leaving out a heading deeper than three levels', () => {
+    expect(parsed().blocks({ fence: 0, page: 'graph' }, 12).map(block => block.kind)).toStrictEqual([
+      'h1', 'paragraph', 'h2', 'paragraph', 'fence', 'figure', 'h3', 'table', 'list', 'figure'
+    ])
+  })
+
+  it('names each heading by its words and the anchor the site gives it, without its anchor’s mark', () => {
+    expect(parsed().blocks({ fence: 0, page: 'graph' }, 12).filter(block => 'anchor' in block)
+      .map(block => [block.anchor, block.text])).toStrictEqual([
+      ['the-page', 'The Page'],
+      ['declaring-a-step', 'Declaring a Step'],
+      ['coopsstation', '<code>CoopsStation</code>']
+    ])
+  })
+
+  it('sizes a run of words and a code block by their lines, and a table by its rows with its head', () => {
+    expect(parsed().blocks({ fence: 0, page: 'graph' }, 2).map(block => block.size))
+      .toStrictEqual([1, 5, 1, 2, 2, 1, 1, 3, 3, 1])
+  })
+})
+
+describe('where the plate’s drawing stands on a parsed page', () => {
+  it.each([
+    { kind: 'fence',  plated: { fence: 0, page: 'graph' }                },
+    { kind: 'table',  plated: { page: 'records', record: 'CoopsStation' } },
+    { kind: 'figure', plated: { figure: 'error_sources', page: 'errors' } },
+    { kind: 'figure', plated: { figure: 'graph', page: 'graph' }         }
+  ])('lights the one $kind standing where the plate’s drawing stands', ({ kind, plated }) => {
+    const lit = parsed().blocks(plated, 12).filter(block => block.lit)
+    expect(lit.map(block => block.kind)).toStrictEqual([kind])
+  })
+
+  it.each([
+    { fence: 1, page: 'graph' },
+    { figure: 'coast', page: 'coverage' },
+    { page: 'records', record: 'ErddapCatalog' }
+  ])('stops where no block stands where the plate’s drawing should, %o', plated => {
+    expect(() => parsed().blocks(plated, 12)).toThrow('holds no block where')
+  })
+})
+
+describe('a parsed page’s first lines', () => {
+  it('sets its first lines as the site renders them, with no citation mark and no link of their own', () => {
+    expect(parsed().lines(100)).toBe('<p>Opening words that cite a study and link a page.</p>'
+      + '<p class="tm-caps">Declaring a Step</p><p>Words before the drawing.</p>'
+      + '<p class="tm-caps"><code>CoopsStation</code></p>')
+  })
+
+  it('stops its first lines at the paragraph that reaches the words it is given', () => {
+    expect(parsed().lines(5)).toBe('<p>Opening words that cite a study and link a page.</p>')
+  })
+})
