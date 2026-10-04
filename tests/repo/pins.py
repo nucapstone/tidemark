@@ -321,6 +321,29 @@ def test_drift_fails_its_check(
     assert message in audited.scanned(check)
 
 
+@mark.parametrize(
+    "pattern, replacement",
+    [
+        param(r"(?m)^(\*.*)$", r"\1 # the team", id="trailing-comment"),
+        param(r"(?m)^(\*.*)$", r"\1   ", id="trailing-blanks"),
+        param(r"\Z", "*.md @someone\n", id="narrower-pattern")
+    ]
+)
+def test_the_owner_check_reads_the_catch_all_owners_alone(
+    audited     : Copy,
+    pattern     : str,
+    replacement : str
+):
+    """
+    Asserts the CODEOWNERS parity reads the owners of the last catch-all
+    line and nothing else, past a trailing comment, trailing blanks, and a
+    later line whose pattern only opens on `*`.
+    """
+    audited.drift(".github/CODEOWNERS", pattern, replacement)
+
+    assert "CITATION.cff aliases" not in audited.scanned(ParityCheck)
+
+
 def test_the_parity_check_leaves_out_a_job_calling_a_reusable_workflow(audited: Copy):
     """
     Asserts that the runner comparison leaves out a job calling a reusable

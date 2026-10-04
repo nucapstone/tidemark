@@ -7,6 +7,11 @@ import { WRITTEN } from '../../../common/sheet/written.ts'
  * The sheet the team's disks are styled by.
  */
 const SHEET = Sheet.read(WRITTEN.find(sheet => sheet.name === 'front/team.css')!.css)
+/**
+ * The rules an author's name rests by, meaning each rule naming the name and
+ * no author's link.
+ */
+const RESTING = SHEET.rules.filter(rule => rule.names('tm-disk-name') && !rule.names('tm-disk-author'))
 
 /**
  * Every state in which the sheet sets `property` on the part `role` of an
@@ -21,6 +26,20 @@ describe('the authors’ names round the team’s disk', () => {
     expect(partner).toHaveLength(1)
     expect(SHEET.declaredFor('tm-disk-author', 'tm-disk-name').fill?.reads).toStrictEqual(partner)
     expect(statesFor('fill', 'tm-disk-name')).toStrictEqual(['hover', 'focus-visible'])
+  })
+
+  it('rest in the page’s ink, in the one rule the partners’ names rest by', () => {
+    expect(RESTING.map(rule => rule.names('tm-disk-partner'))).toStrictEqual([true])
+    expect(RESTING.flatMap(rule => rule.declared.filter(one => one.name === 'fill').flatMap(one => one.reads)))
+      .toStrictEqual(['--vp-c-text-1'])
+  })
+
+  it.each(['tm-disk-author', 'tm-disk-sep'])('dim each %s a reader is not reaching to 0.3', named => {
+    expect(SHEET.declaredFor('tm-disk', named).opacity?.amount).toBe(0.3)
+  })
+
+  it('strike a name at weight 760 under the pointer or the keyboard', () => {
+    expect(SHEET.declaredFor('tm-disk-author', 'tm-disk-name')['font-weight']?.values).toStrictEqual(['760'])
   })
 
   it('take the pointer across each name’s whole band, between and around its letters', () => {
