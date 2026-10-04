@@ -5,14 +5,21 @@ import * as analysis from '../../../lib/shared/analysis/graph.ts'
 import { SLOTS }     from '../../../lib/shared/drawing/paint.ts'
 import * as graphs   from '../../common/graphs.ts'
 
+const kinded = (kind: string): analysis.Step[] => analysis.STEPS.filter(step => step.kind === kind)
+
 const depths = (plan: analysis.Laid): Map<string, number> =>
   new Map([...plan.at].map(([name, seat]) => [name, seat.depth]))
 
 describe('what the package writes for the drawing', () => {
   it('carries every field the drawing reads, so a rename fails here', () => {
     for (const step of analysis.STEPS) {
-      expect(Object.keys(step).toSorted()).toEqual(['kind', 'name', 'reads', 'says'])
+      expect(Object.keys(step).toSorted()).toEqual(['kind', 'name', 'promises', 'reads', 'says'])
     }
+  })
+
+  it('carries the promises of each table’s check, and none for a step returning an object', () => {
+    expect(kinded('table').every(step => step.promises?.sentences.length)).toBe(true)
+    expect(kinded('object').every(step => step.promises === null)).toBe(true)
   })
 })
 
@@ -189,5 +196,44 @@ describe('what the drawing says to a reader who cannot see it', () => {
         'The 5 steps of the analysis graph in 4 layers, with 6 edges between them, '
       + 'each drawn from the step it leaves into the step it reaches'
     )
+  })
+})
+
+describe('the steps a step touches', () => {
+  it('reaches up to every step it descends from and down to every step descending from it', () => {
+    expect([...analysis.above('joined', graphs.CHAIN)].toSorted())
+      .toStrictEqual(['joined', 'left', 'right', 'source'])
+    expect([...analysis.below('left', graphs.CHAIN)].toSorted()).toStrictEqual(['fitted', 'joined', 'left'])
+  })
+
+  it('holds both ways at once as the step’s kin', () => {
+    expect(analysis.kin('left', graphs.CHAIN))
+      .toStrictEqual(analysis.above('left', graphs.CHAIN).union(analysis.below('left', graphs.CHAIN)))
+  })
+})
+
+describe('the steps a run computes', () => {
+  it('runs a step and every step it descends from, each after every step it reads', () => {
+    const plan = analysis.laid(graphs.CHAIN)
+    expect(analysis.runOf(plan, 'joined')).toStrictEqual(['source', 'left', 'right', 'joined'])
+  })
+
+  it('runs every step the plate holds where no step is named', () => {
+    const plan = analysis.laid(graphs.CHAIN)
+    expect(analysis.runOf(plan)).toStrictEqual(plan.bands.flat().map(step => step.name))
+  })
+})
+
+describe('the words each mark takes', () => {
+  it('takes the role its words read in where it has one, and its own hue where it has none', () => {
+    expect(analysis.word('from')).toBe('var(--tm-cashmere-text)')
+    expect(analysis.word('into')).toBe('var(--tm-deep)')
+    expect(analysis.word('object')).toBe(analysis.ink('object'))
+  })
+
+  it('washes what a step came from in a hue no step and no edge of the graph takes', () => {
+    const taken = new Set(analysis.kinds().map(mark => analysis.SLOT[mark]))
+    expect(taken.has(analysis.SLOT.from)).toBe(false)
+    expect(taken.has(analysis.SLOT.into)).toBe(false)
   })
 })

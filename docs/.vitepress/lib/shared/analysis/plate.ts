@@ -7,6 +7,16 @@ import * as svg               from '../svg.ts'
 export const OVER = 'tm-dag-over'
 export const WASH = 'tm-dag-wash'
 
+/**
+ * The rectangle standing `by` clear of a step's box on every side.
+ */
+const around = (seat: analysis.Seat, by: number): Record<string, number> => ({
+  height : seat.h + by * 2,
+  width  : seat.w + by * 2,
+  x      : seat.left - by,
+  y      : seat.y - by
+})
+
 function drawEdges(drawn: readonly Route[], mark: (name: string) => analysis.Mark, graph: Graph): string[] {
   return drawn.flatMap((route, index) => {
     const at = { 'data-from': route.from, 'data-to': route.to }
@@ -23,24 +33,32 @@ function drawEdges(drawn: readonly Route[], mark: (name: string) => analysis.Mar
 }
 
 /**
- * Every step drawn, as its box, its name, its own sentence, and the area a
- * reader may reach for. The box takes the focus, so a reader holding a step
- * with the keyboard lights it the way a pointer does, and the steps are drawn
- * layer by layer and left to right within each, which is the order the
- * keyboard reaches them in.
+ * Every step drawn, as the ring a run lays round it, its box, its name, and the
+ * area a reader may reach for, the step's name standing as its accessible name
+ * and its mark's hue set on it for the ring and the run to read. The box takes
+ * the focus, so a reader holding a step with the keyboard lights it the way a
+ * pointer does, and the steps are drawn layer by layer and left to right within
+ * each, which is the order the keyboard reaches them in.
  */
 const drawSteps = (plan: analysis.Laid): string[] =>
   plan.bands.flat().map(step => {
     const seat    = plan.at.get(step.name)!
     const { box } = plan.graph
     return svg.el('g', {
-      class       : 'tm-dag-step',
-      'data-near' : '1',
-      'data-step' : step.name,
-      role        : 'img',
-      tabindex    : 0
+      'aria-label' : step.name,
+      class        : 'tm-dag-step',
+      'data-near'  : '1',
+      'data-step'  : step.name,
+      role         : 'img',
+      style        : `--tm-dag-ink: ${analysis.inkOf(step)}`,
+      tabindex     : 0
     }, [
-      svg.el('title', {}, [svg.escape(step.says ? `${step.name}: ${step.says}` : step.name)]),
+      svg.el('rect', {
+        class      : 'tm-dag-ring',
+        pathLength : 100,
+        rx         : box.radius + box.ring,
+        ...around(seat, box.ring)
+      }),
       svg.el('rect', {
         class  : 'tm-dag-box',
         height : seat.h,
@@ -55,7 +73,7 @@ const drawSteps = (plan: analysis.Laid): string[] =>
         x           : seat.left + box.pad,
         y           : seat.y + seat.h / 2
       }),
-      svg.el('rect', { class: 'tm-dag-reach', ...haloed(seat, plan.graph) })
+      svg.el('rect', { class: 'tm-dag-reach', ...around(seat, plan.graph.lit.halo) })
     ])
   })
 
@@ -82,12 +100,6 @@ function gradient(id: string, route: Route, from: analysis.Mark, to: analysis.Ma
 
 const gradientOf = (index: number): string => `tm-dag-g${index}`
 
-const haloed = (seat: analysis.Seat, { lit }: Graph): Record<string, number> => ({
-  height : seat.h + lit.halo * 2,
-  width  : seat.w + lit.halo * 2,
-  x      : seat.left - lit.halo,
-  y      : seat.y - lit.halo
-})
 
 function sill(at: Record<string, string>, end: svg.Point, mark: analysis.Mark, graph: Graph): string {
   const [x, y] = end
@@ -127,15 +139,15 @@ export function analysisGraph(plan: analysis.Laid = analysis.laid()): string {
 /**
  * The tide a held step raises, as the wash laid under the drawing and the
  * waterline laid over it. Each step the held one descends from is washed warm
- * and each it ends up in cool, one wash per step, and the waterline runs in the
- * margins beside the held row.
+ * and each it ends up in cool, one wash per step, each naming its side for the
+ * sheet to fill, and the waterline runs in the margins beside the held row.
  *
  * Args:
  *   name : The step a reader is holding.
  *   plan : The laid-out graph.
  */
 export function tide(name: string, plan: analysis.Laid): { over: string, under: string } {
-  const { lit: { margin, mix, past, tint }, rows: { edge } } = plan.graph
+  const { lit: { margin, past, tint }, rows: { edge } } = plan.graph
   const held  = plan.at.get(name)!
   const lit   = analysis.kin(name, plan.steps)
   const row   = plan.bands[held.depth]!.map(step => plan.at.get(step.name)!)
@@ -147,11 +159,10 @@ export function tide(name: string, plan: analysis.Laid): { over: string, under: 
     .map(one => plan.at.get(one)!)
     .filter(seat => seat.depth !== held.depth)
     .map(seat => svg.el('rect', {
-      class : 'tm-dag-tint',
-      fill  : `color-mix(in oklch, ${analysis.ink(seat.depth < held.depth ? 'from' : 'into')} `
-            + `${mix}%, var(--vp-c-bg-alt))`,
-      rx    : tint,
-      ...haloed(seat, plan.graph)
+      class       : 'tm-dag-tint',
+      'data-side' : seat.depth < held.depth ? 'from' : 'into',
+      rx          : tint,
+      ...around(seat, plan.graph.lit.halo)
     }))
     .join('')
 
