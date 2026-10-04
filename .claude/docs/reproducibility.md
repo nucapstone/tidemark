@@ -43,7 +43,7 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 
 | **Table** | **Holds** |
 |---|---|
-| `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, and the runtime dependencies |
+| `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, the runtime dependencies, and the keywords `gha:sync:rulesets` sends as the repository's topics |
 | `[project.scripts]` | `tidemark`, pointing at the cyclopts `App` in `tidemark.cli` |
 | `[project.urls]` | `Documentation`, `Homepage`, and `Repository`, the labels the [well-known project URLs](https://packaging.python.org/en/latest/specifications/well-known-project-urls/) specification normalizes |
 | `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the pooled total the `🌊 Pages` workflow publishes and for the path of the HTML report's stylesheet, which `tidemark.docs.inventory` reads out of `[tool.coverage.html]`, `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, and `apache-hamilton[experiments]` for the viewer `data:browse` opens, every one of which a task or a workflow runs through `uv run` |
@@ -52,7 +52,7 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 | `[tool.coverage.report]` | `fail_under = 95`, the project gate `py:cover` enforces, `precision = 2` so the gate compares the total to two decimals, and `show_missing` so a local run names the uncovered lines |
 | `[tool.coverage.run]` | Branch coverage over `.claude/drafts`, `.claude/hooks`, and `src/tidemark`, with the data file under `.cache/coverage/` |
 | `[tool.hatch.build.targets.sdist]` | `only-include` naming the tracked top-level paths, so the archive carries the package, the tests, the hooks the tests import, the tasks, and the workflows without the caches or `data/` from any working tree. Hatchling adds the readme, the license, `pyproject.toml`, and `.gitignore` on its own |
-| `[tool.hatch.build.targets.wheel]` | The package path, so the editable install finds a namespace package |
+| `[tool.hatch.build.targets.wheel]` | The package path, so the editable install finds a namespace package, and `dev-mode-dirs` naming `.mise/tasks/gha` beside `src`, so the editable install also puts `task_io.py`, the module holding the input and output the GitHub tasks share, on the environment's path for the tests and for every task that does not sit beside it |
 | `[tool.prose]` and `[tool.prose.imports]` | The formatter's target version and the first-party package name |
 | `[tool.pytest]` | The strict options, the registered marks, the cache path, and `pythonpath` naming `.claude` so `hooks` imports without an install, per `testing.md` |
 
