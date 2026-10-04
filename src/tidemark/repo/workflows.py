@@ -2,8 +2,11 @@
 Holds the checks on the workflows, the composite action every CI row
 installs its tools through, and the templates a gate job writes its summary
 from, meaning `GateCheck`, `KitCheck`, `ManifestCheck`, `ProvisionCheck`,
-`RowCheck`, `SummaryCheck`, and `TemplateCheck`, each reading the files
-through the audit's `Tree`.
+`RowCheck`, `SummaryCheck`, and `TemplateCheck`. Each reads the workflows
+through the audit's `Tree`, and `TemplateCheck` reads the templates through
+minijinja's loader. The module imports `Summary` from `task_io`, which the
+editable install puts on the path, and minijinja from the dev group, so it
+imports only inside a checkout.
 """
 
 from collections     import defaultdict
@@ -250,12 +253,13 @@ class TemplateCheck(Check):
     every word a template names through a closed set, as `Cut.CREATED`, is
     one that set declares.
 
-    A gate job fills in only the template named for its workflow's file,
-    so a template no workflow is named for is never read, and a word its
-    set lacks reads as undefined, which equals no output a job emits. The
-    words come from minijinja's static analysis of each template, which
-    lists every attribute the template looks up on a variable it does not
-    set itself.
+    A gate job fills in only the template named for its workflow's file, so
+    a template no workflow is named for is never read. A word its set lacks
+    reads as undefined, as does an output a failed job never wrote, so the
+    two compare equal and the summary of a failed cut would name that word's
+    path. The words come from minijinja's static analysis of each template,
+    which lists every attribute the template looks up on a variable it does
+    not set itself.
     """
 
     @property
