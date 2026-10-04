@@ -221,24 +221,28 @@
   &:is(:hover, :focus-visible)::after { translate: 3px 0; }
 }
 
-/* The first lines stand in a box of their own, which leaves them out wherever it holds fewer than
-   three of them and fades them out where it ends. */
+/* The first lines stand in a box of their own set in their face and line height, so the box measures
+   them in their own lines, leaving them out wherever it holds fewer than three and fading the last
+   two out where it ends. */
 .tm-opened-lines {
   container-type : size;
   min-height     : 0;
   margin-bottom  : 10px;
+  font           : 400 14.5px/1.6 var(--vp-font-family-base);
 }
 
 .vp-doc .tm-opened-text {
   height     : 100%;
   overflow   : hidden;
-  font       : 400 14.5px/1.6 var(--vp-font-family-base);
   color      : var(--vp-c-text-2);
   mask-image : linear-gradient(#000 calc(100% - 3.2em), #0000);
 
   @container (height < 4.8em) { display: none; }
 
-  p { margin: 0 0 0.7em; }
+  p {
+    margin      : 0 0 0.7em;
+    line-height : inherit;
+  }
 
   code {
     font-size     : 0.86em;
@@ -336,12 +340,14 @@
   stroke : var(--tr-deep);
 }
 
-/* The locator's words rest in a slot of one size, the page and the heading over the stretch it
-   lights, with the heading a reader points at set over that heading's line. */
+/* The locator's words, the page and the heading over the stretch it lights, take the rest of its row
+   whatever they say, so their slot keeps one size, with the heading a reader points at set over that
+   heading's line. */
 .tm-locator-words {
   --tm-locator-gap : 3px;
   position         : relative;
   display          : grid;
+  flex             : 1;
   min-width        : 0;
 }
 

@@ -49,7 +49,7 @@ const parsed = (text = PAGE, relativePath = 'methods/graph.md'): ParsedPage =>
   new ParsedPage(md, text, relativePath)
 
 describe('a parsed page', () => {
-  it('counts the words of its prose, its headings, its lists, and its tables, and none of its code', () => {
+  it('counts the words of its prose, headings, lists, and tables, and none of its code blocks', () => {
     const text = '# One Two\n\nthree, four’s `five`.\n\n```bash\nsix seven\n```\n\n'
                + '| eight |\n|---|\n| nine-ten |'
     expect(parsed(text, 'sources/stations.md').words).toBe(7)
@@ -62,6 +62,10 @@ describe('a parsed page', () => {
   ])('takes $minutes minutes at $rate words a minute, and never less than one', ({ minutes, rate }) => {
     expect(parsed('# One Two\n\nthree four five six seven eight nine', 'sources/stations.md').minutes(rate))
       .toBe(minutes)
+  })
+
+  it('takes a minute to read a page holding nothing but code', () => {
+    expect(parsed('```bash\ntidemark run\n```', 'sources/stations.md').minutes(238)).toBe(1)
   })
 
   it('lists each block in the page’s order, leaving out a heading deeper than three levels', () => {
@@ -102,6 +106,12 @@ describe('where the plate’s drawing stands on a parsed page', () => {
     { page: 'records', record: 'ErddapCatalog' }
   ])('stops where no block stands where the plate’s drawing should, %o', plated => {
     expect(() => parsed().blocks(plated, 12)).toThrow('holds no block where')
+  })
+
+  it('lights only the first table under the record’s heading', () => {
+    const text = '# T\n\n### `CoopsStation`\n\n| a |\n|---|\n| b |\n\n| c |\n|---|\n| d |'
+    expect(parsed(text, 'sources/stations.md').blocks({ page: 'records', record: 'CoopsStation' }, 12)
+      .map(block => Boolean(block.lit))).toStrictEqual([false, false, true, false])
   })
 })
 

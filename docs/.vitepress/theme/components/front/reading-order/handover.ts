@@ -32,8 +32,9 @@ export class Handover {
   }
 
   /**
-   * How much of the way from one section's rung to the other's the water has
-   * come, which is the whole of it once the water reaches the rung.
+   * How much the section handed to shows, which is as much of the way from one
+   * section's rung to the other's as the water has come but never less than it
+   * has shown, and the whole once the water reaches the rung.
    */
   get share(): number {
     return this.#share

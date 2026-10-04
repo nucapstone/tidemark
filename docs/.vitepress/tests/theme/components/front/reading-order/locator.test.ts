@@ -11,13 +11,13 @@ vi.mock('vitepress', async original => ({
   withBase: (path: string) => `/under${path}`
 }))
 
-import * as miniature              from '../../../../../lib/shared/front/plate/miniature.ts'
-import { SHAPE }                   from '../../../../../lib/shared/front/plate/schemas.ts'
-import { fmt }                     from '../../../../../lib/shared/svg.ts'
-import { Handover }                from '../../../../../theme/components/front/reading-order/handover.ts'
-import { Locator }                 from '../../../../../theme/components/front/reading-order/locator.ts'
-import { test }                    from '../../../../common/mounting.ts'
-import { PLATED, mapOf, platesOf } from '../../../../common/plates.ts'
+import * as miniature               from '../../../../../lib/shared/front/plate/miniature.ts'
+import { SHAPE, type SectionPlate } from '../../../../../lib/shared/front/plate/schemas.ts'
+import { fmt }                      from '../../../../../lib/shared/svg.ts'
+import { Handover }                 from '../../../../../theme/components/front/reading-order/handover.ts'
+import { Locator }                  from '../../../../../theme/components/front/reading-order/locator.ts'
+import { test }                     from '../../../../common/mounting.ts'
+import { PLATED, mapOf, platesOf }  from '../../../../common/plates.ts'
 
 /**
  * A locator mounted beside a handover over the plates of the sections at
@@ -27,6 +27,7 @@ interface Located {
   at       : Ref<number>
   handover : Handover
   locator  : Locator
+  plates   : Map<number, SectionPlate>
   wrapper  : VueWrapper
 }
 
@@ -46,7 +47,7 @@ function located(at: number, ...indices: readonly number[]): Located {
   vi.spyOn(locator.map.value!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 46, SHAPE.height))
   handover.follow({ a: 0, v: 0, y: 0 }, 0)
   locator.draw(true)
-  return { at: section, handover, locator, wrapper }
+  return { at: section, handover, locator, plates, wrapper }
 }
 
 /**
@@ -104,6 +105,9 @@ describe('the locator’s miniature', () => {
     expect(drawnOf(located4.wrapper, 'text'))
       .toStrictEqual(shapedOf(between, 'text', drawnOf(located4.wrapper, 'text').length))
     expect(located4.locator.map.value!.classList.contains('tm-locator-carried')).toBe(true)
+    const [from, to] = [mapOf(0).span(mapOf(0).lit.head), mapOf(4).span(mapOf(4).lit.head)]
+    expect(band(located4.wrapper).element.style.transform)
+      .toBe(banded({ h: from.h + (to.h - from.h) / 4, y: from.y + (to.y - from.y) / 4 }))
   })
 
   test('stands on the new page with its band free to glide once the water reaches the rung', async () => {
@@ -111,6 +115,13 @@ describe('the locator’s miniature', () => {
     await handing(located4, 4, 1)
     expect(drawnOf(located4.wrapper, 'lit')).toStrictEqual(shapedOf(mapOf(4), 'lit', 1))
     expect(located4.locator.map.value!.classList.contains('tm-locator-carried')).toBe(false)
+  })
+
+  test('draws the miniature once the reached section’s plate arrives with the water at rest', async () => {
+    const { plates, wrapper } = located(0)
+    plates.set(0, PLATED.get(0)!)
+    await nextTick()
+    expect(drawnOf(wrapper, 'lit')).toStrictEqual(shapedOf(mapOf(0), 'lit', 1))
   })
 
   test('lays the band over the stretch of the page the drawing sits in', () => {

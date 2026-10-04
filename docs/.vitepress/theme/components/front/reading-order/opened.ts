@@ -1,4 +1,3 @@
-import { useMemoize }                                       from '@vueuse/core'
 import { withBase }                                         from 'vitepress'
 import { type VNode, h, onMounted, shallowReactive, watch } from 'vue'
 
@@ -9,10 +8,11 @@ import { SECTIONS, type Section }         from '../../../../lib/shared/site/regi
 import { layerOf }                        from './plate.ts'
 
 /**
- * Loads a section's plate, once however often a reader reaches its section.
+ * Loads a section's plate through the module it sits in, which the browser
+ * loads once however often a reader reaches the section.
  */
-export const platedOf = useMemoize(async (slug: Section['slug']): Promise<SectionPlate> =>
-  (await loaders[slug]!()).default as SectionPlate)
+export const platedOf = async (slug: Section['slug']): Promise<SectionPlate> =>
+  (await loaders[slug]!()).default as SectionPlate
 
 const minutes = (page: SectionPage): string => `${page.minutes} min`
 

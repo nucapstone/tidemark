@@ -6,7 +6,7 @@ const { load, name, resolveId } = virtualModules({
   'virtual:served': () => 'export default 1'
 }, 'tidemark-test')
 
-it('serves a module under an id no file stands behind, which Vite marks with a null byte', () => {
+it('serves a module under an id no file stands behind, marked with a null byte', () => {
   expect(resolveId('virtual:served')).toBe('\0virtual:served')
   expect(load('\0virtual:served')).toBe('export default 1')
   expect(name).toBe('tidemark-test')

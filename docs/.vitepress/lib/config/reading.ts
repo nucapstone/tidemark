@@ -1,9 +1,9 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { drawingOf }   from '../markdown/embedding.ts'
-import { TERM }        from '../markdown/glossary.ts'
-import * as plate      from '../shared/front/plate/schemas.ts'
-import { FIGURE }      from './placements.ts'
+import { drawingOf } from '../markdown/embedding.ts'
+import { TERM }      from '../markdown/glossary.ts'
+import * as plate    from '../shared/front/plate/schemas.ts'
+import { FIGURE }    from './placements.ts'
 
 type Token = ReturnType<MarkdownRenderer['parse']>[number]
 
