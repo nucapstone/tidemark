@@ -38,7 +38,7 @@ export class Frame {
     this.network  = network
     this.#pointed = pointed
     this.#running = pointed ? undefined : cycle
-    this.#cycle   = this.#running ?? new Cycle(network, 0, true, spec)
+    this.#cycle   = this.#running ?? new Cycle(network, 0, 0, spec)
     this.#spec    = spec
   }
 
@@ -112,27 +112,23 @@ export class Frame {
    * The fan, a pen line from each pass's pin on `ruler` to each place it
    * covers, in the box the fan is drawn over. Each sets off before its ring
    * lands, eases out of the pin and into the place, and fades once the ring
-   * has landed, reading the cycle as a loop, so a line whose ring lands early
-   * in the next lap sets off in this lap's close.
+   * has landed, on the timing its ring's `line` reads across the loop.
    */
   fan(ruler: Ruler): string {
     const cycle = this.#running
     if (!cycle) return ''
     const { bend, fade, lead, opacity, width } = this.#spec.fan
-    const { length }                           = this.network
-    return cycle.rings.map(ring => {
-      const since = cycle.time - ring.landing
-      const age   = since > length - lead ? since - length : ring.age
-      if (age <= -lead || age >= fade) return ''
-      const from = this.layout.ruled(ruler.pin(this.network.flight(ring.number)))
-      const to   = this.layout.placed(this.network.plate.at(ring.place))
+    return cycle.rings.map(({ line, number, place }) => {
+      if (line <= -lead || line >= fade) return ''
+      const from = this.layout.ruled(ruler.pin(this.network.flight(number)))
+      const to   = this.layout.placed(this.network.plate.at(place))
       const turn = [from[0], to[1] + (from[1] - to[1]) * bend] as const
       return svg.el('path', {
         'class'            : 'tm-cycle-fan',
         'd'                : `M${svg.xy(from)} Q${svg.xy(turn)} ${svg.xy(to)}`,
-        'opacity'          : svg.fixed(opacity * (1 - smoothstep(age / fade)), 3),
+        'opacity'          : svg.fixed(opacity * (1 - smoothstep(line / fade)), 3),
         'pathLength'       : 1,
-        'stroke-dasharray' : `${svg.fixed(smoothstep((age + lead) / lead), 4)} 2`,
+        'stroke-dasharray' : `${svg.fixed(smoothstep((line + lead) / lead), 4)} 2`,
         'stroke-width'     : width
       })
     }).join('')

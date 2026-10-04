@@ -54,7 +54,7 @@ describe('the frame while nothing moves', () => {
   it('draws every place’s dot, a halo around each in the gap, and every ring settled at its own radius', () => {
     expect(drawn(frame.dots, 'data-station')).toStrictEqual(NETWORK.places.map(place => place.station))
     expect(drawn(frame.gaps, 'data-station')).toStrictEqual(NETWORK.gapped.map(place => place.station))
-    expect(drawn(frame.rings, 'r').toSorted()).toStrictEqual(new Cycle(NETWORK, 0, true).rings
+    expect(drawn(frame.rings, 'r').toSorted()).toStrictEqual(new Cycle(NETWORK, 0, 0).rings
       .map(ring => String(Number(LAYOUT.ring(ring.order).toFixed(1)))).toSorted())
   })
 
@@ -91,7 +91,7 @@ describe('the frame as the cycle runs', () => {
 
   it('draws no ring before it lands, and carries every ring off as the cycle closes', () => {
     expect(framed({ cycle: new Cycle(NETWORK, FIRST.day - 0.01) }).rings).toBe('')
-    expect(framed({ cycle: new Cycle(NETWORK, NETWORK.length - 1e-6, true) }).rings).toBe('')
+    expect(framed({ cycle: new Cycle(NETWORK, NETWORK.length - 1e-6, 0) }).rings).toBe('')
   })
 
   it('raises a count beside a place as its ring lands, and lets it fade', () => {
@@ -133,7 +133,22 @@ describe('the fan as the cycle runs', () => {
     const early = NETWORK.length - (SETTLING.fan.lead - FIRST.day) / 2
     expect(FIRST.day).toBeLessThan(SETTLING.fan.lead)
     expect(markup.elementsIn(framed({ cycle: new Cycle(NETWORK, early) }).fan(RULER)).length).toBeGreaterThan(0)
-    expect(markup.elementsIn(framed({ cycle: new Cycle(NETWORK, early, true) }).fan(RULER)).length).toBeGreaterThan(0)
+    expect(markup.elementsIn(framed({ cycle: new Cycle(NETWORK, early, 0) }).fan(RULER)).length).toBeGreaterThan(0)
+  })
+
+  it('carries a line set off late in one lap across the wrap, and ends its fade on its own timing', () => {
+    const late  = new Cycle(NETWORK, 0).rings.toSorted((one, other) => one.landing - other.landing).at(-1)!
+    const ends  = [`M${xy(RULER.pin(NETWORK.flight(late.number)))} `, ` ${xy(NETWORK.plate.at(late.place))}`]
+    const shade = (time: number, lap: number) => markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time, lap) })
+      .fan(RULER))
+      .map(({ node }) => [markup.attributeOf(node, 'd')!, Number(markup.attributeOf(node, 'opacity'))] as const)
+      .filter(([d]) => d.startsWith(ends[0]!))
+      .filter(([d]) => d.endsWith(ends[1]!))
+      .map(([, opacity]) => opacity)
+    const faded = late.landing + SETTLING.fan.fade - NETWORK.length
+    const [before, after] = [shade(NETWORK.length - 0.005, 2)[0]!, shade(0.005, 3)[0]!]
+    expect([after > 0, after < before]).toStrictEqual([true, true])
+    expect([shade(faded + 0.01, 3), shade(0.005, 1)]).toStrictEqual([[], []])
   })
 
   it('fans no line as the opening lap’s close begins, whose rings the page drew settled', () => {

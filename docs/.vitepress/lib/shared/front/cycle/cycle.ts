@@ -6,22 +6,26 @@ import { type Settling, SETTLING } from './schemas.ts'
 
 /**
  * One pass's ring on one place, meaning how many days ago it landed, below zero
- * before it lands, when it lands, in days into the cycle, the pass, and which
- * of the place's rings it is, counting the first pass the cycle flies over the
- * place as its innermost, 0.
+ * before it lands, when it lands, in days into the cycle, how many days ago it
+ * landed as its pass's line to it reads the cycle as a loop, the pass, and
+ * which of the place's rings it is, counting the first pass the cycle flies
+ * over the place as its innermost, 0.
  */
 export interface Ring {
   age     : number
   landing : number
+  line    : number
   number  : number
   order   : number
   place   : Place
 }
 
 /**
- * The network's cycle at one moment, `time` days in. On the opening lap, the
- * one a reader meets after the page has drawn every ring settled, every ring
- * has long since landed, and the lap runs only through the cycle's close.
+ * The network's cycle at one moment, `time` days into the lap `lap` counts
+ * from 0. On the opening lap, lap 0, the one a reader meets after the page has
+ * drawn every ring settled, every ring has long since landed, and the lap runs
+ * only through the cycle's close. From lap 2 on, a line whose ring landed late
+ * in the lap before fades on into this one, since that lap drew it.
  */
 export class Cycle {
   /**
@@ -34,8 +38,8 @@ export class Cycle {
    * Every ring that has landed.
    */
   readonly landed  : readonly Ring[]
+  readonly lap     : number
   readonly network : Network
-  readonly opening : boolean
   /**
    * Every ring of the cycle, each pass's on each place it covers, in the order
    * the cycle flies the passes and each pass reaches its places.
@@ -45,11 +49,11 @@ export class Cycle {
 
   readonly #spec: Settling
 
-  constructor(network: Network, time: number, opening = false, spec: Settling = SETTLING) {
+  constructor(network: Network, time: number, lap = 1, spec: Settling = SETTLING) {
     const { flights } = network
     const orders      = new Map<string, number>()
+    this.lap     = lap
     this.network = network
-    this.opening = opening
     this.time    = time
     this.#spec   = spec
     this.rings   = flights.flatMap(flight => flight.covers.map(station => {
@@ -57,8 +61,9 @@ export class Cycle {
       const order   = orders.get(station) ?? 0
       orders.set(station, order + 1)
       return {
-        age     : opening ? Infinity : time - landing,
+        age     : this.opening ? Infinity : time - landing,
         landing : landing,
+        line    : this.#lined(landing),
         number  : flight.number,
         order   : order,
         place   : network.place(station)
@@ -73,7 +78,7 @@ export class Cycle {
    * from a page that drew every ring settled.
    */
   static closing(network: Network, spec: Settling = SETTLING): Cycle {
-    return new Cycle(network, network.length - spec.rings.leave, true, spec)
+    return new Cycle(network, network.length - spec.rings.leave, 0, spec)
   }
 
   /**
@@ -106,6 +111,13 @@ export class Cycle {
   }
 
   /**
+   * Whether this is the opening lap.
+   */
+  get opening(): boolean {
+    return this.lap === 0
+  }
+
+  /**
    * Whether no pass flies within the clock's quiet span of now, reading the
    * cycle as a loop, so the clock hurries through the stretch.
    */
@@ -132,8 +144,8 @@ export class Cycle {
     const { hurry, speed } = this.#spec.clock
     const time             = this.time + seconds * speed * (this.quiet ? hurry : 1)
     return time < this.network.length
-      ? new Cycle(this.network, time, this.opening, this.#spec)
-      : new Cycle(this.network, time % this.network.length, false, this.#spec)
+      ? new Cycle(this.network, time, this.lap, this.#spec)
+      : new Cycle(this.network, time % this.network.length, this.lap + 1, this.#spec)
   }
 
   /**
@@ -155,5 +167,21 @@ export class Cycle {
    */
   get #closed(): number {
     return this.network.length - this.#spec.rings.leave
+  }
+
+  /**
+   * How many days ago a ring landing on `landing` landed, as its pass's line
+   * to it reads the cycle as a loop. A ring landing early in the next lap has
+   * its line set off in this lap's close, and from lap 2 on, a ring that landed
+   * late in the lap before has its line fade on into this one, while the
+   * opening lap draws no line to a ring it drew settled.
+   */
+  #lined(landing: number): number {
+    const { fade, lead } = this.#spec.fan
+    const { length }     = this.network
+    const since          = this.time - landing
+    if (since > length - lead) return since - length
+    if (this.lap > 1 && since + length < fade) return since + length
+    return this.opening ? Infinity : since
   }
 }
