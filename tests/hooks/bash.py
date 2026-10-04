@@ -74,6 +74,12 @@ ADVISORIES = [
         (),
         id = "stash-pop-after-a-cd-once-an-uncertain-subshell-closes"
     ),
+    param(
+        "cd /tmp && cat > notes.md <<'EOF' && git stash pop\nx\nEOF",
+        ROOT,
+        (),
+        id = "stash-pop-after-a-heredoc-joined-to-a-cd"
+    ),
     param("git checkout -b 12/x origin/main", ROOT, (), id="checkout-new-branch"),
     param("git checkout main", ROOT, (), id="checkout-switch"),
     param(
@@ -919,6 +925,18 @@ DENIALS = [
         ROOT,
         "stash",
         id = "stash-pop-after-a-cd-that-may-not-run"
+    ),
+    param(
+        "cd /tmp/x; ls && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-chained-after-a-command-following-a-cd-that-may-fail"
+    ),
+    param(
+        "cd /nonexistent; git stash pop",
+        SCRATCH,
+        "stash",
+        id = "stash-pop-from-scratch-after-a-cd-that-may-fail"
     ),
     param(
         "pushd /tmp && popd && git stash",

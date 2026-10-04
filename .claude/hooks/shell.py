@@ -518,13 +518,20 @@ def joined(node: Node) -> str:
     in an `&&` or `||` list, which is the operator ahead of the side of that
     list the command opens, or an empty string where anything else comes
     before it, such as a `;`, a newline, a pipe, or the start of a script.
+
+    The bash grammar holds an operator that follows a heredoc's opening
+    line, and the commands after it, inside that heredoc's redirection, so
+    the operator is read there as well.
     """
     while (parent := node.parent) is not None and node.prev_named_sibling is None:
         node = parent
 
-    if parent is None or parent.type != "list":
+    if parent is None or parent.type not in {"heredoc_redirect", "list"}:
         return ""
-    return parent.children[1].type
+
+    operator = parent.children[1] if parent.type == "list" else node.prev_sibling
+
+    return operator.type if operator.type in {"&&", "||"} else ""
 
 
 def stripped(args: Sequence[str]) -> tuple[str, ...]:

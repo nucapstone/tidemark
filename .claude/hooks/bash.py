@@ -85,13 +85,12 @@ def run(request: Request) -> Verdict:
     and `popd` move back to the directory before it, and a subshell keeps
     its own scope that closes at its end.
 
-    A `cd` holds for the commands joined to it by `&&` alone, since the
-    shell runs each of them only once the `cd` has succeeded. A command
-    joined to the ones before it by anything else, such as a `;`, a newline,
-    a pipe, or an `||`, can run after a `cd` that failed or never ran, so
-    once such a command follows a `cd` away from the payload's directory,
-    every `git` call from it on in that scope is read as running in the
-    checkout.
+    A `cd` holds for each later command joined to the one before it by `&&`.
+    The shell runs a command after a `;`, a newline, or a pipe whatever
+    the command before it returned, and one after an `||` only once that
+    command has failed, so once such a command follows a `cd` away from the
+    payload's directory, every `git` call from it on in that scope is read
+    as running in the checkout.
 
     The payload's own directory is resolved before anything compares against
     it, since a session under a symlinked path would otherwise report a

@@ -189,7 +189,8 @@ def test_parse_keeps_a_launcher_running_another_subcommand(command: str):
         param("a 2>/dev/null && b > log", ("", "&&"), id="redirected-sides"),
         param("a && (b; c)", ("", "&&", ""), id="subshell-opening-a-side"),
         param("a\nb", ("", ""), id="newline"),
-        param("bash -c 'a && b'", ("", "", "&&"), id="nested-script")
+        param("bash -c 'a && b'", ("", "", "&&"), id="nested-script"),
+        param("cat <<EOF && b\nx\nEOF", ("", "&&"), id="heredoc-opening-a-side")
     ]
 )
 def test_parse_reads_the_operator_joining_each_command(
@@ -250,7 +251,7 @@ def test_parse_removes_a_backslash_outside_quotes(
 def test_parse_records_nothing_for_a_wrapper_running_no_command(command: str):
     """
     Pins that a wrapper running no command, named bare or by its path,
-    records no command, as `mise exec` runs none without a `--`.
+    records no command, as `mise x node@26` runs none without a `--`.
     """
     assert Script.parsed(command).commands == ()
 
