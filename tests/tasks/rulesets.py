@@ -37,7 +37,7 @@ def written(manifest: Callable[[str], int], task: ModuleType) -> Path:
         The settings file.
     """
     manifest(
-        '[project]\nkeywords = ["swot", "tides"]\n\n'
+        '[project]\nkeywords = ["tides", "swot"]\n\n'
         '[project.urls]\nHomepage = "https://tidemark.fyi/"\n'
     )
     settings = task.Settings.file
@@ -155,7 +155,7 @@ def test_settings_send_every_setting_in_order(
         domain     = "tidemark.fyi",
         pages      = {"build_type": "workflow", "https_enforced": True},
         repository = {"has_wiki": False},
-        topics     = ["tides"],
+        topics     = ["tides", "swot"],
         workflow   = {"default_workflow_permissions": "read"}
     ).apply()
 
@@ -166,7 +166,7 @@ def test_settings_send_every_setting_in_order(
         f"{repository}/actions/permissions/workflow": {
             "default_workflow_permissions": "read"
         },
-        f"{repository}/topics" : {"names": ["tides"]},
+        f"{repository}/topics" : {"names": ["tides", "swot"]},
         repository             : {"has_wiki": False, "homepage": "tidemark.fyi"}
     }
 
@@ -205,7 +205,7 @@ def test_read_holds_the_tables_beside_the_bare_domain_and_the_keywords(
         "dependabot" : {"vulnerability-alerts": True},
         "pages"      : {"build_type": "workflow"},
         "repository" : {"has_wiki": False},
-        "topics"     : ["swot", "tides"],
+        "topics"     : ["tides", "swot"],
         "workflow"   : {"default_workflow_permissions": "read"}
     }
 

@@ -144,7 +144,7 @@ The things the repository needs on GitHub are written down in the repository and
 | `.github/release.yml` | The release-notes categories in priority order, so a pull request with two labels files under the earlier one | *GitHub, at `--generate-notes` time* | The same check |
 | `.github/rulesets/main.json` | Main-branch protection, meaning a pull request with squash as the only merge method, a linear history, no deletion, no force push, and `⚓ All Clear` required | *`mise run gha:sync:rulesets`, creating each ruleset by `POST` or updating it in place by name through `PUT`* | The gate check in `repo:audit` |
 | `.github/rulesets/tags.json` | Tag protection covering every tag, meaning no update and no deletion | *`mise run gha:sync:rulesets`* | |
-| `.github/settings.toml` | The repository's merge, feature, Dependabot, Actions, and Pages settings, under the field and endpoint names GitHub's REST API gives them | *`mise run gha:sync:rulesets`, sending every setting on every run* | |
+| `.github/settings.toml` | The repository's merge, feature, Dependabot, secret scanning, Actions, and Pages settings, under the field and endpoint names GitHub's REST API gives them | *`mise run gha:sync:rulesets`, sending every setting on every run* | |
 
 A ruleset file is JSON written by hand, so `docs:render` lays it out the way Prose lays out a Python literal and `repo:audit` fails one that drifts, per [`docs-site.md` → Laying Out JSON](docs-site.md#laying-out-json).
 
@@ -161,9 +161,9 @@ Two rulesets the organization owns are already active on this repository and no 
 | Topics | The keywords `[project]` in `pyproject.toml` declares, sent through the endpoint that replaces every topic the repository carries |
 | Features | Discussions, Projects, and the wiki written off on every run, so a toggle on the settings page cannot leave one on |
 | Dependabot | Alerts on and security updates off |
-| Secret scanning | Secret scanning and push protection off, since an organization's private repository on GitHub Team needs [GitHub Secret Protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning) for either |
+| Secret scanning | Secret scanning and push protection off, since an organization's private repository on GitHub Team needs GitHub Secret Protection for [secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning) and for [push protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection) |
 | Actions | Every action pinned to a commit, and a read-only workflow token that cannot approve a pull request review |
-| Pages | Built by the `🌊 Pages` workflow rather than from a branch and served at the homepage's domain with HTTPS enforced. The task updates the site through `PUT` where one exists and otherwise creates it through `POST` from its build type alone, because the [Pages API](https://docs.github.com/en/rest/pages/pages) takes the domain and the HTTPS setting only on an update, so a new site takes both on the task's next run |
+| Pages | Built by the `🌊 Pages` workflow rather than from a branch and served at the homepage's domain with HTTPS enforced. The task updates the site through `PUT` where one exists and otherwise creates it through `POST` from its build type alone, because the [Pages API](https://docs.github.com/en/rest/pages/pages) takes the domain and the HTTPS setting only on an update |
 
 The About box on the repository's page shows Releases in its sidebar and hides Packages and Deployments, each set by hand through the gear beside About.
 

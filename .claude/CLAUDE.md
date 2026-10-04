@@ -391,8 +391,8 @@ Each worktree is the repository:
 │   ├── labels.toml               The label registry
 │   ├── release.yml               The release-notes categories
 │   ├── rulesets/                 main.json and tags.json
-│   └── settings.toml             The merge, feature, Dependabot, Actions, and Pages settings
-│                                 gha:sync:rulesets sends the repository
+│   └── settings.toml             The merge, feature, Dependabot, secret scanning, Actions, and
+│                                 Pages settings gha:sync:rulesets sends the repository
 ├── data/                         Fetched and stakeholder-provided inputs and the record of each
 │                                 run, gitignored past .gitkeep
 ├── docs/                         The public-facing site, plain Markdown VitePress builds into a site for

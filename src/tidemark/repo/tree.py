@@ -33,8 +33,8 @@ class Tree(BaseModel, extra="forbid", frozen=True):
     def domain(self) -> str:
         """
         Reads the domain the `Homepage` address names, meaning the address
-        without its scheme or its path, which is the form the repository's
-        homepage field and its Pages site take.
+        without its scheme or its path, which the repository carries as its
+        homepage and its Pages site takes as its domain.
         """
         return urlsplit(self.homepage).netloc
 
