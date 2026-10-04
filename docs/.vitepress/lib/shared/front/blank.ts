@@ -173,7 +173,8 @@ export class Blank {
   /**
    * One line of lettering along the path `course` names, in the rim's letters,
    * placed along it by `place`. Every line is hidden from a screen reader,
-   * which reads the disk's own name in their place.
+   * which reads the disk's own name in their place, and each linked name's
+   * own label where it links.
    */
   #lettered(course: Course, words: string, role: string, place: svg.Attributes): string {
     const { size, spacing } = this.spec.letters

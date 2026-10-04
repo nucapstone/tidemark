@@ -74,10 +74,10 @@ def test_the_authors_document_names_each_author_beside_their_profile():
     author the citation names, in its order, each by the name and the
     profile address the site reads and nothing besides.
     """
-    written = from_json(named("authors").rendered())
-
-    assert [row["name"] for row in written] == Citation.read().names
-    assert {tuple(row) for row in written} == {("name", "profile")}
+    assert from_json(named("authors").rendered()) == [
+        {"name": author.name, "profile": author.profile}
+        for author in Citation.read().authors
+    ]
 
 
 def test_the_graph_document_writes_the_steps_the_package_declares(

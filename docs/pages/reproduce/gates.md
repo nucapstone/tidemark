@@ -18,7 +18,7 @@ Each concern takes a row of its own, so a failure names which one broke. The row
 Most of what a repository states about itself sits in more than one file, and a statement that drifts in one of them is an error the whole suite still runs green over. One row exists for that alone, and it reads each declaration against the others, rather than against a description written by hand.
 
 - The version, the authors, the license, and the address in `CITATION.cff` are held against the same fields in `pyproject.toml`
-- The owners `.github/CODEOWNERS` lists are held against the GitHub login `CITATION.cff` gives each author, in the citation's order
+- The owners `.github/CODEOWNERS` assigns every path to are held against the GitHub login `CITATION.cff` gives each author, in the citation's order
 - The title and the copyright line of `LICENSE.md` are held against the license and the authors declared there
 - Each pinned tool is held against the lockfile entry recording where it came from
 - An action pinned in one workflow is held against the commit another workflow names for it

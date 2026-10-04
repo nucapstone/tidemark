@@ -28,6 +28,15 @@ const nestedIn = (part: SelectorComponent): Selector[] =>
   'selectors' in part ? (part.selectors as Selector[] | null) ?? [] : []
 
 /**
+ * Every state a selector asks an element to be in, such as `hover`, reading
+ * inside `:is()` and leaving out those a `:not()` asks it to lack.
+ */
+const statesOf = (selector: Selector): string[] => selector.flatMap(part => {
+  if (part.type !== 'pseudo-class' || part.kind === 'not') return []
+  return 'selectors' in part ? nestedIn(part).flatMap(statesOf) : [part.kind]
+})
+
+/**
  * One style rule, read once, as its selectors, the classes they ask an element
  * to carry, and every declaration it makes, the parser holding the
  * `!important` ones apart from the rest.
@@ -66,5 +75,15 @@ export class StyleRule {
   names(...names: string[]): boolean {
     return this.selectors.some(selector => names.every(name => classesOf(selector).includes(name)
       || selector.some(part => part.type === 'type' && part.name === name)))
+  }
+
+  /**
+   * Every state a selector of the rule naming every one of `names` asks an
+   * element to be in, where the rule sets `property`.
+   */
+  statesSetting(property: string, ...names: string[]): string[] {
+    if (!this.declared.some(one => one.name === property)) return []
+    return this.selectors.filter(selector => names.every(name => classesOf(selector).includes(name)))
+      .flatMap(statesOf)
   }
 }

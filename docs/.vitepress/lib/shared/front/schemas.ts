@@ -68,8 +68,9 @@ export interface Ink {
 }
 
 /**
- * The capitals a rim is stamped in, `size` high in the mono face, which sets
- * every letter `advance` of its size wide, and `spacing` of a size apart.
+ * The capitals a rim is stamped in, at a font size of `size` in the mono face,
+ * which sets every letter `advance` of that size wide, and `spacing` of it
+ * apart.
  */
 interface Letters {
   advance : number

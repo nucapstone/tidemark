@@ -285,7 +285,8 @@ class ParityCheck(Check):
                 left  = citation.owners,
                 right = self.extract(
                     message = ".github/CODEOWNERS assigns no owner to every path",
-                    pattern = r"(?m)^\*\s+(.+?)\s*$",
+                    # A greedy prefix matches the last catch-all, which GitHub honors
+                    pattern = r"(?ms).*^\*[ \t]+([^\n]+?)[ \t]*$",
                     text    = self.tree.read(".github/CODEOWNERS")
                 )
             ),

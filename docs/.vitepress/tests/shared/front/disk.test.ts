@@ -68,6 +68,12 @@ const spanOf = (text: ElementNode): number[] => {
  */
 const near = (values: readonly number[]) => values.map(value => expect.closeTo(value, 1))
 
+/**
+ * The part carrying the class `role` inside the link of the name at `index`.
+ */
+const inLink = (index: number, role: string): ElementNode =>
+  markup.partsOf(HELD.filter(one => one.above.includes(LINKS[index]!)), role)[0]!
+
 const partOf = (named: string) => markup.partsOf(HELD, named)[0]!
 
 describe('the benchmark disk', () => {
@@ -134,7 +140,7 @@ describe('the authors’ names round the rim', () => {
   })
 
   it.each([0, 1, 2])('reaches name %i’s link across a band over its whole span of the rim', index => {
-    const reach              = markup.partsOf(HELD, 'tm-disk-reach')[index]!
+    const reach              = inLink(index, 'tm-disk-reach')
     const [from, to]         = spanOf(markup.partsOf(HELD, 'tm-disk-name')[index]!)
     const { inner, outer }   = DISK.link
     const cap                = markup.numbersOf(markup.attributeOf(reach, 'd'))[9]
@@ -144,7 +150,7 @@ describe('the authors’ names round the rim', () => {
   })
 
   it.each([0, 1, 2])('draws name %i’s rule along the rim beneath it, first letter to last', index => {
-    const rule = markup.partsOf(HELD, 'tm-disk-rule')[index]!
+    const rule = inLink(index, 'tm-disk-rule')
     const span = spanOf(markup.partsOf(HELD, 'tm-disk-name')[index]!)
     expect(standingOn(rule, [0, 7])).toEqual(near(span.flatMap(degrees => [DISK.link.rule, degrees])))
     expect(markup.attributeOf(rule, 'pathLength')).toBe('1')
