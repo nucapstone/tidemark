@@ -261,6 +261,21 @@ def load_task(pytestconfig: Config) -> Callable[[str], ModuleType]:
     return load
 
 
+@fixture
+def manifest(monkeypatch: MonkeyPatch, tmp_path: Path) -> Callable[[str], int]:
+    """
+    Enters `tmp_path` as the working directory, so a case reads a manifest
+    of its own in place of the repository's.
+
+    Returns:
+        A writer putting the TOML text it is given into `pyproject.toml`
+        there.
+    """
+    monkeypatch.chdir(tmp_path)
+
+    return partial(Path("pyproject.toml").write_text, encoding="utf-8")
+
+
 def pytest_collection_modifyitems(items: list[Item]):
     """
     Adds pytest-socket's `enable_socket` mark to every test carrying the
