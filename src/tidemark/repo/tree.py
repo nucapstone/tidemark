@@ -13,6 +13,7 @@ from pathlib       import Path
 from pydantic      import BaseModel, PrivateAttr
 from pydantic_core import from_json
 from tomllib       import loads
+from urllib.parse  import urlsplit
 from yaml          import safe_load
 
 from hooks.shell           import Interpreter, argv, captures, stripped
@@ -29,12 +30,21 @@ class Tree(BaseModel, extra="forbid", frozen=True):
     _texts     : dict[Path, str]  = PrivateAttr(default_factory=dict)
 
     @property
+    def domain(self) -> str:
+        """
+        Reads the domain the `Homepage` address names, meaning the address
+        without its scheme or its path, which the repository carries as its
+        homepage and its Pages site takes as its domain.
+        """
+        return urlsplit(self.homepage).netloc
+
+    @property
     def homepage(self) -> str:
         """
         Reads the `Homepage` address `[project.urls]` in `pyproject.toml`
         declares.
         """
-        return self.parsed("pyproject.toml")["project"]["urls"]["Homepage"]
+        return self.pyproject["project"]["urls"]["Homepage"]
 
     @cached_property
     def jobs(self) -> dict[Path, dict[str, Job]]:
@@ -47,6 +57,14 @@ class Tree(BaseModel, extra="forbid", frozen=True):
             for path, jobs in self.workflows.items()
         }
 
+    @property
+    def keywords(self) -> list[str]:
+        """
+        Reads the keywords `[project]` in `pyproject.toml` declares, which
+        are the repository's topics.
+        """
+        return self.pyproject["project"]["keywords"]
+
     @cached_property
     def manifests(self) -> list[Path]:
         """
@@ -58,6 +76,14 @@ class Tree(BaseModel, extra="forbid", frozen=True):
             for path in Path(".github/actions").rglob("action.*")
             if path.suffix in {".yaml", ".yml"}
         )
+
+    @cached_property
+    def pyproject(self) -> dict:
+        """
+        Parses `pyproject.toml`, the manifest declaring the project, its
+        build requirements, and its build constraints.
+        """
+        return self.parsed("pyproject.toml")
 
     @cached_property
     def scripts(self) -> list[Path]:
@@ -79,6 +105,14 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         ones included and global ones left out.
         """
         return {task.name: task for task in Task.listed()}
+
+    @cached_property
+    def tools(self) -> dict[str, str]:
+        """
+        Reads the version `.mise/config.toml` pins for each tool, under the
+        name its `[tools]` table gives it.
+        """
+        return self.parsed(".mise/config.toml")["tools"]
 
     @cached_property
     def workflow_steps(self) -> list[tuple[Path, dict]]:

@@ -43,7 +43,7 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 
 | **Table** | **Holds** |
 |---|---|
-| `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, and the runtime dependencies |
+| `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, the runtime dependencies, and the keywords `gha:sync:rulesets` sends as the repository's topics |
 | `[project.scripts]` | `tidemark`, pointing at the cyclopts `App` in `tidemark.cli` |
 | `[project.urls]` | `Documentation`, `Homepage`, and `Repository`, the labels the [well-known project URLs](https://packaging.python.org/en/latest/specifications/well-known-project-urls/) specification normalizes |
 | `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the pooled total the `🌊 Pages` workflow publishes and for the path of the HTML report's stylesheet, which `tidemark.docs.inventory` reads out of `[tool.coverage.html]`, `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, and `apache-hamilton[experiments]` for the viewer `data:browse` opens, every one of which a task or a workflow runs through `uv run` |

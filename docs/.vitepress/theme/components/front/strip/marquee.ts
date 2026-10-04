@@ -85,9 +85,9 @@ const Plate = defineComponent({
 
 /**
  * The strip beneath the splash's hero, with the key that writes out what every
- * mark on it records. The entry a reader points at, on the key or on the
- * drawing, lights while every other entry and every other mark it names dims,
- * and the drawing keeps moving beneath it.
+ * mark on it records. The entry a reader points at on the key lights while
+ * every other entry and every other mark it names dims, and the drawing keeps
+ * moving beneath it.
  */
 export const Marquee = defineComponent({
   name: 'Marquee',
@@ -95,14 +95,14 @@ export const Marquee = defineComponent({
   setup() {
     const lighting = new Lighting()
 
-    return (): VNode => h('figure', {
-      class          : 'tm-strip',
-      'data-lit'     : lighting.lit.value,
-      onPointerleave : lighting.leave,
-      onPointerover  : lighting.point
-    }, [
+    return (): VNode => h('figure', { class: 'tm-strip', 'data-lit': lighting.lit.value }, [
       h(Plate, { class: 'tm-strip-plate', innerHTML: strip }),
-      h('figcaption', {}, [StripKey(lighting.lit.value)])
+      h('figcaption', {
+        onClick        : lighting.reach,
+        onPointerleave : lighting.leave,
+        onPointerover  : lighting.point,
+        ref            : lighting.key
+      }, [StripKey(lighting.lit.value)])
     ])
   }
 })

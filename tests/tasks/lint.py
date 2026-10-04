@@ -19,9 +19,11 @@ from subprocess      import CompletedProcess, run
 
 from tidemark.repo.tree import Tree
 
+type Linter = Callable[..., CompletedProcess]
+
 
 @fixture
-def linted(monkeypatch: MonkeyPatch, tmp_path: Path) -> Callable[..., CompletedProcess]:
+def linted(monkeypatch: MonkeyPatch, tmp_path: Path) -> Linter:
     """
     Puts a stand-in for `zizmor`, which exits with the status `STATUS`
     holds, ahead of the real one on the path, and returns a runner of the
@@ -58,7 +60,7 @@ def test_the_task_hands_zizmor_its_format_and_its_arguments(
     actions     : str,
     arguments   : list[str],
     handed      : str,
-    linted      : Callable[..., CompletedProcess],
+    linted      : Linter,
     monkeypatch : MonkeyPatch
 ):
     """
@@ -84,7 +86,7 @@ def test_the_task_hands_zizmor_its_format_and_its_arguments(
     ]
 )
 def test_a_finding_fails_the_task(
-    linted      : Callable[..., CompletedProcess],
+    linted      : Linter,
     monkeypatch : MonkeyPatch,
     status      : int
 ):
