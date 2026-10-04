@@ -6,7 +6,7 @@ half swath each cross-track distance falls in.
 
 from pandera.errors import SchemaError
 from polars         import DataFrame, lit
-from pytest         import mark, raises
+from pytest         import mark, param, raises
 
 from tidemark.swot.frames import CrossingSchema, CycleSchema, Half, Held, Orbit, PartSchema, PassSchema, SampleSchema
 from tidemark.swot.frames import TrackSchema
@@ -136,7 +136,10 @@ def test_a_table_missing_a_declared_column_fails_its_schema():
 
 @mark.parametrize(
     ("schema", "bands"),
-    [(SampleSchema, SampleSchema.bands()), (TrackSchema, {})]
+    [
+        param(SampleSchema, SampleSchema.bands(), id=SampleSchema.__name__),
+        param(TrackSchema, {}, id=TrackSchema.__name__)
+    ]
 )
 def test_every_column_names_where_a_granule_holds_it(
     bands  : dict[str, str],
@@ -153,7 +156,10 @@ def test_every_column_names_where_a_granule_holds_it(
 
 @mark.parametrize(
     ("half", "edges"),
-    [(Half.LEFT, (-10_000, -60_000)), (Half.RIGHT, (10_000, 60_000))]
+    [
+        param(Half.LEFT, (-10_000, -60_000), id=Half.LEFT),
+        param(Half.RIGHT, (10_000, 60_000), id=Half.RIGHT)
+    ]
 )
 def test_a_half_swath_spans_10_to_60_km_on_the_side_its_sign_names(
     edges : tuple[int, int],

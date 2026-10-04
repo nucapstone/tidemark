@@ -7,7 +7,7 @@ declares no step for.
 from common.cli import invoke
 from hamilton.plugins.h_experiments.cache      import JsonCache
 from hamilton.plugins.h_experiments.data_model import RunMetadata
-from pytest        import CaptureFixture, mark
+from pytest        import CaptureFixture, mark, param
 from re            import search
 from unittest.mock import patch
 
@@ -84,7 +84,10 @@ def test_run_computes_every_step_by_default():
     )
 
 
-@mark.parametrize("named", [(), ("stations",)])
+@mark.parametrize(
+    "named",
+    [param((), id="naming-no-step"), param(("stations",), id="naming-stations")]
+)
 @mark.usefixtures("clone")
 def test_run_counts_only_the_steps_it_names(named: tuple[str, ...]):
     """

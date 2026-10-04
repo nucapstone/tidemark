@@ -20,8 +20,8 @@ from tidemark.pipeline.schemas import CachedStep, DeclaredStep
 @mark.parametrize(
     "alongside, expected",
     [
-        ([],                  "version"),
-        (["version.parquet"], "version.parquet")
+        param([], "version", id="the-plain-file-alone"),
+        param(["version.parquet"], "version.parquet", id="beside-a-saved-file")
     ]
 )
 def test_a_kept_result_prefers_the_file_a_saver_wrote(

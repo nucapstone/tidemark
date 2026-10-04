@@ -19,7 +19,7 @@ from polars             import DataFrame, col, read_parquet
 from polars.exceptions  import InvalidOperationError
 from polars.testing     import assert_frame_equal
 from pydantic           import ValidationError
-from pytest             import MonkeyPatch, approx, fixture, mark, raises
+from pytest             import MonkeyPatch, approx, fixture, mark, param, raises
 from requests           import HTTPError
 from threading          import get_ident
 from xarray             import open_dataset
@@ -234,9 +234,13 @@ def test_a_fetch_fills_a_directory_per_collection_and_file(data: Store):
 @mark.parametrize(
     ("part", "path"),
     [
-        ("CRID", ("umm", "DataGranule", "Identifiers")),
-        ("ProductCounter", ("umm", "DataGranule", "Identifiers")),
-        ("RelatedUrls", ("umm", "RelatedUrls"))
+        param("CRID", ("umm", "DataGranule", "Identifiers"), id="crid"),
+        param(
+            "ProductCounter",
+            ("umm", "DataGranule", "Identifiers"),
+            id = "product-counter"
+        ),
+        param("RelatedUrls", ("umm", "RelatedUrls"), id="related-urls")
     ]
 )
 def test_a_granule_refuses_a_record_missing_what_it_reads(part: str, path: tuple):
