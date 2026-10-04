@@ -2,11 +2,11 @@
 Holds the checks on the workflows, the composite action every CI row
 installs its tools through, and the templates a gate job writes its summary
 from, meaning `GateCheck`, `KitCheck`, `ManifestCheck`, `ProvisionCheck`,
-`RowCheck`, `SummaryCheck`, and `TemplateCheck`. Each reads the workflows
-through the audit's `Tree`, and `TemplateCheck` reads the templates through
-minijinja's loader. The module imports `Summary` from `task_io`, which the
-editable install puts on the path, and minijinja from the dev group, so it
-imports only inside a checkout.
+`RowCheck`, `SummaryCheck`, and `TemplateCheck`. Each reads the files
+through the audit's `Tree`, and `TemplateCheck` also reads the templates
+through minijinja's loader. The module imports `Summary` from `task_io`,
+which the editable install puts on the path, and minijinja from the dev
+group, so it imports only inside a checkout.
 """
 
 from collections     import defaultdict

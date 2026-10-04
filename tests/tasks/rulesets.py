@@ -26,15 +26,15 @@ def rulesets(
 
     Returns:
         A builder that loads the rulesets task and holds the rulesets it is
-        given beside the site's homepage, with the listing naming the
-        rulesets `live` poses as the ones the repository carries.
+        given beside the site's homepage, with the listing answering with
+        the pages it is given as the rulesets the repository carries.
     """
 
-    def build(declared: dict[str, dict], live: tuple[dict, ...] = ()) -> object:
+    def build(declared: dict[str, dict], *pages: list[dict]) -> object:
         """
         Registers the listing's answer, then builds the rulesets.
         """
-        listed("rulesets", list(live))
+        listed("rulesets", *pages)
         return load_task(".mise/tasks/gha/sync/rulesets.py").Rulesets(
             declared = declared,
             homepage = "https://tidemark.fyi/"
@@ -48,9 +48,9 @@ def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
     rulesets : Builder
 ):
     """
-    Asserts that a ruleset the repository already carries is sent as a `PUT`
-    to its id and one the repository lacks as a `POST`, each with the body
-    its file declares, key for key.
+    Asserts that a ruleset the repository already carries on any page of its
+    listing is sent as a `PUT` to its id and one the repository lacks as a
+    `POST`, each with the body its file declares, key for key.
     """
     main = {"enforcement": "active", "name": "main", "target": "branch"}
     tags = {"enforcement": "active", "name": "tags", "target": "tag"}
@@ -72,7 +72,8 @@ def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
 
     rulesets(
         {"main.json": main, "tags.json": tags},
-        live = ({"enforcement": "active", "id": 7, "name": "main"},)
+        [{"enforcement": "active", "id": 3, "name": "release"}],
+        [{"enforcement": "active", "id": 7, "name": "main"}]
     ).apply()
 
     assert {method: loads(body) for method, body in sent.items()} == {
