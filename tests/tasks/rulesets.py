@@ -189,9 +189,9 @@ def test_read_holds_each_ruleset_as_its_file_writes_it(
     }
 
 
+@mark.usefixtures("written")
 def test_read_holds_the_tables_beside_the_bare_domain_and_the_keywords(
-    rulesets : ModuleType,
-    written  : Path
+    rulesets: ModuleType
 ):
     """
     Asserts that the task holds each table `.github/settings.toml`

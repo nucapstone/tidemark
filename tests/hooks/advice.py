@@ -134,7 +134,8 @@ def test_every_parent_level_advisory_is_reachable(
     assert key in Payload.edit(workspace / relative).verdict().advice
 
 
-def test_the_disk_advisory_is_reachable(monkeypatch: MonkeyPatch, workspace: Path):
+@mark.usefixtures("workspace")
+def test_the_disk_advisory_is_reachable(monkeypatch: MonkeyPatch):
     """
     Pins that a session starting on a volume with no free space still
     produces the advisory naming what to clear, the one advisory that reads
@@ -148,7 +149,8 @@ def test_the_disk_advisory_is_reachable(monkeypatch: MonkeyPatch, workspace: Pat
     assert "disk" in Payload.session().verdict().advice
 
 
-def test_the_entry_advisory_is_reachable(workspace: Path):
+@mark.usefixtures("workspace")
+def test_the_entry_advisory_is_reachable():
     """
     Pins that a session whose workspace carries no `.claude` still produces
     the advisory naming what puts one there, the one advisory no path rule

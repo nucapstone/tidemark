@@ -32,9 +32,8 @@ def rooted(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Path:
     return pytestconfig.rootpath
 
 
-def test_a_group_table_leads_each_task_with_the_shortest_form_a_reader_types(
-    rooted: Path
-):
+@mark.usefixtures("rooted")
+def test_a_group_table_leads_each_task_with_the_shortest_form_a_reader_types():
     """
     Asserts a group's table carries only that group's tasks, leading each
     row with the alias where the task has one and with `mise run` and its
@@ -50,7 +49,8 @@ def test_a_group_table_leads_each_task_with_the_shortest_form_a_reader_types(
     assert "| `mise run data:catalog` | `data:catalog` |" in tasks.tabled("data")
 
 
-def test_a_hidden_task_reaches_neither_the_list_nor_the_page(rooted: Path):
+@mark.usefixtures("rooted")
+def test_a_hidden_task_reaches_neither_the_list_nor_the_page():
     """
     Asserts a task declaring `hide = true` stays off the page, which is what
     the page's own prose promises, so a task existing for a workflow or a
@@ -94,7 +94,8 @@ def test_a_listing_the_audit_already_read_is_tabled_without_listing_again(
     assert ([task.name for task in tasks.declared], len(fp.calls)) == (["a:shown"], 0)
 
 
-def test_each_task_hands_tidemark_the_line_its_file_runs(rooted: Path):
+@mark.usefixtures("rooted")
+def test_each_task_hands_tidemark_the_line_its_file_runs():
     """
     Asserts only the file of a task a shell runs is read, so a task running
     a subcommand hands on the words after that subcommand's name, a bash
@@ -111,7 +112,8 @@ def test_each_task_hands_tidemark_the_line_its_file_runs(rooted: Path):
     assert {"data:browse", "repo:bump"}.isdisjoint(one.task for one in invocations)
 
 
-def test_the_checks_table_names_every_check_with_its_hint(rooted: Path):
+@mark.usefixtures("rooted")
+def test_the_checks_table_names_every_check_with_its_hint():
     """
     Asserts the table carries one row per check `.mise/config.toml`
     declares, in the order declared, and that no cell is empty, so a check
@@ -160,7 +162,8 @@ def test_the_tasks_page_opens_a_section_on_every_group_it_tables(group: str):
     assert f"`{group}:` group" in opened.rpartition(headings[-1])[2]
 
 
-def test_the_tasks_page_tables_every_group_a_task_belongs_to(rooted: Path):
+@mark.usefixtures("rooted")
+def test_the_tasks_page_tables_every_group_a_task_belongs_to():
     """
     Asserts every group a task belongs to is one the page tables, so no
     group is left off it.

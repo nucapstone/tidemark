@@ -43,10 +43,10 @@ def stale(monkeypatch: MonkeyPatch, render: ModuleType, tmp_path: Path) -> Regio
     return region
 
 
+@mark.usefixtures("stale")
 def test_a_call_writes_the_page_once_and_then_finds_it_current(
     capsys : CaptureFixture[str],
-    render : ModuleType,
-    stale  : Region
+    render : ModuleType
 ):
     """
     Asserts a plain call rewrites a drifted page, that the check then

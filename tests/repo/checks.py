@@ -2,9 +2,9 @@
 Pins how a check joins the values it found into one message, which every
 finding naming more than one value goes through. It pins as well that
 every check passes over an unaltered copy of the checkout, so a test fails
-wherever an exemption the repository needs is removed from a check, and
-that every check can still fail, reporting its message over a copy with one
-file altered.
+wherever an exemption the repository needs is removed from a check, and that
+every check but `RenderCheck`, whose pages the copy leaves out, can still
+fail, reporting its message over a copy with one file altered.
 """
 
 from common.audit import Altered, Copy

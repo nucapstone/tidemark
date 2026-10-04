@@ -308,10 +308,10 @@ def test_publishing_reads_the_history_from_the_address_the_manifest_declares(
     assert (measured / "coverage.json").read_text(encoding="utf-8") == "90\n"
 
 
+@mark.usefixtures("measured")
 def test_the_task_prints_the_total_of_each_suite_s_last_run(
-    capsys   : CaptureFixture[str],
-    measured : Path,
-    total    : ModuleType
+    capsys : CaptureFixture[str],
+    total  : ModuleType
 ):
     """
     Asserts the task reads the summary each suite's last coverage run left,

@@ -289,16 +289,6 @@ def test_every_subcommand_the_app_carries_works_an_example():
     assert [one.name for one in read.subcommands if "```bash" not in one.examples] == []
 
 
-@fixture
-def shipped(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Commands:
-    """
-    Reads the `tidemark` command beside the command line of each task the
-    checkout declares, from the repository root, as `docs:render` reads it.
-    """
-    monkeypatch.chdir(pytestconfig.rootpath)
-    return Commands.read(app, Tasks().invocations(app))
-
-
 def test_the_commands_page_heads_every_subcommand_and_states_it_once(shipped: Commands):
     """
     Asserts every subcommand the app carries sits under a heading of its own
@@ -317,6 +307,16 @@ def test_the_commands_page_heads_every_subcommand_and_states_it_once(shipped: Co
     ) != 1] == []
 
 
+@fixture
+def shipped(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Commands:
+    """
+    Reads the `tidemark` command beside the command line of each task the
+    checkout declares, from the repository root, as `docs:render` reads it.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+    return Commands.read(app, Tasks().invocations(app))
+
+
 def test_the_commands_read_the_same_while_a_subcommand_runs():
     """
     Asserts the command reads the same while a subcommand sits on cyclopts'
@@ -327,6 +327,18 @@ def test_the_commands_read_the_same_while_a_subcommand_runs():
 
     with app.app_stack([app, app["cite"]]):
         assert Commands.read(app, []) == read
+
+
+def test_the_region_heads_every_subcommand_once_in_the_order_help_lists_them(
+    shipped: Commands
+):
+    """
+    Asserts the region the commands page carries sets out the section of
+    every subcommand once, in the order `--help` lists them.
+    """
+    assert findall(r"^### `(.+)`$", shipped.sections, MULTILINE) == [
+        one.name for one in shipped.subcommands
+    ]
 
 
 def test_the_site_reads_neither_the_description_nor_the_examples(commands: Commands):

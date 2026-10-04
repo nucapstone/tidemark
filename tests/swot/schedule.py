@@ -9,7 +9,6 @@ from common.granules import STARTED, whole
 from datetime        import timedelta
 from math            import pi, radians
 from numpy           import array
-from pathlib         import Path
 from polars          import col, concat
 from pydantic        import ValidationError
 from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, raises
@@ -138,7 +137,8 @@ def test_a_pass_whose_swath_covers_no_gauge_takes_no_half_swath():
     assert len(uncovered.swaths) == len(shipped.swaths)
 
 
-def test_a_schedule_computed_over_no_fetched_pass_holds_no_look(data: Store):
+@mark.usefixtures("data")
+def test_a_schedule_computed_over_no_fetched_pass_holds_no_look():
     """
     Asserts that computing the schedule over a clone that fetched no pass
     dates no cycle and lists no look, while the counts still list every
@@ -343,7 +343,8 @@ def test_the_shipped_schedule_counts_every_gauge_the_catalog_ships():
     )
 
 
-def test_the_shipped_schedule_reads_back_what_a_write_wrote(scheduled: Path):
+@mark.usefixtures("scheduled")
+def test_the_shipped_schedule_reads_back_what_a_write_wrote():
     """
     Asserts that each table a write puts in the package reads back as it was
     written, through the copies the test owns.

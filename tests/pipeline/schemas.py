@@ -15,7 +15,6 @@ from types                 import SimpleNamespace
 from tidemark.gauges.frames    import StationSchema
 from tidemark.pipeline.graph   import Graph
 from tidemark.pipeline.schemas import CachedStep, DeclaredStep
-from tidemark.storage.store    import Store
 
 
 @mark.parametrize(
@@ -88,7 +87,8 @@ def test_a_summary_is_cut_at_the_paragraph_rather_than_the_full_stop(
     assert DeclaredStep.summarized(docstring) == expected
 
 
-def test_a_step_is_named_by_what_it_returns(data: Store):
+@mark.usefixtures("data")
+def test_a_step_is_named_by_what_it_returns():
     """
     Asserts a step annotated as a frame is a table and a step returning
     anything else is an object, each read from the annotation alone.
@@ -103,7 +103,8 @@ def test_a_step_is_named_by_what_it_returns(data: Store):
     assert named["samples_path"] == "object"
 
 
-def test_a_step_reading_a_setting_beside_a_result_names_only_the_result(data: Store):
+@mark.usefixtures("data")
+def test_a_step_reading_a_setting_beside_a_result_names_only_the_result():
     """
     Asserts that a step whose parameters name the settings and an earlier
     step reads only that step, since the settings arrive as an input rather

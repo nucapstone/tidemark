@@ -17,7 +17,6 @@ from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import PipelineConfig
-from tidemark.storage.store   import Store
 from tidemark.swot            import steps
 from tidemark.swot.frames     import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema
 from tidemark.swot.schedule   import Schedule
@@ -557,7 +556,8 @@ def test_the_module_declares_the_tracks_the_crossings_and_each_schedule_table():
     }
 
 
-def test_the_tracks_step_reads_every_part_the_fetch_kept(data: Store):
+@mark.usefixtures("data")
+def test_the_tracks_step_reads_every_part_the_fetch_kept():
     """
     Asserts that the step reads the nadir track of each part in the fetch's
     directory, one row per line, into one table.

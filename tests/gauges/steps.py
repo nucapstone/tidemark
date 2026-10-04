@@ -14,10 +14,10 @@ from tidemark.gauges         import steps
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import COOPS, KEY, NERACOOS, StationSchema
 from tidemark.pipeline.graph import Graph
-from tidemark.storage.store  import Store
 
 
-def test_a_kept_result_comes_back_as_the_table_it_was(data: Store):
+@mark.usefixtures("data")
+def test_a_kept_result_comes_back_as_the_table_it_was():
     """
     Asserts that a second run returns each column under the type the first
     run produced, so the schema accepts a kept result as readily as a
@@ -30,7 +30,8 @@ def test_a_kept_result_comes_back_as_the_table_it_was(data: Store):
     assert StationSchema.validate(computed(), lazy=True) is not None
 
 
-def test_a_rerun_computes_every_gauge_step_again(data: Store):
+@mark.usefixtures("data")
+def test_a_rerun_computes_every_gauge_step_again():
     """
     Asserts that a second run computes every step the module declares rather
     than reading any of them back, since each one reads the shipped table or
@@ -84,7 +85,8 @@ def test_every_subset_step_is_checked_against_the_schema(step: str):
     assert f"{step}_pandera_schema_validator" in built(steps.__name__).nodes
 
 
-def test_the_catalog_step_never_serves_a_stale_table(data: Store, shipped: Path):
+@mark.usefixtures("data")
+def test_the_catalog_step_never_serves_a_stale_table(shipped: Path):
     """
     Asserts that a second run reads the shipped table again rather than
     returning the rows the first run kept, so an edit to that file reaches
@@ -122,18 +124,23 @@ def test_the_module_declares_the_catalog_and_its_subsets():
         param(col("source") == COOPS, id="co-ops-anchors"),
         param((col("source") == NERACOOS) & col("anchor"), id="neracoos-anchors"),
         param(~col("anchor"), id="low-cost-gauges"),
+        param(col("anchor"), id="every-anchor"),
+        param(
+            (col("source") == COOPS) | ~col("anchor"),
+            id = "co-ops-anchors-and-low-cost-gauges"
+        ),
         param(col("source") == NERACOOS, id="neracoos-anchors-and-low-cost-gauges"),
         param(lit(True), id="every-kind")
     ]
 )
 def test_the_two_kinds_of_gauge_partition_any_table(rows: Expr):
     """
-    Asserts that every gauge is either an anchor or a target and never both,
-    over the rows of the shipped table `rows` keeps. The split reads only
-    a row's source and its anchor flag, so the cases keep each of the three
-    kinds of row the schema accepts on its own, an anchor from the CO-OPS
+    Asserts that every gauge is either an anchor or a target and never
+    both, over the rows of the shipped table `rows` keeps. The split reads
+    only a row's source and its anchor flag, so the cases keep every mix
+    of the three kinds of row the schema accepts, an anchor from the CO-OPS
     metadata API, an anchor from the NERACOOS ERDDAP, and a low-cost gauge,
-    beside no row, the two NERACOOS kinds together, and all three.
+    from no row to all three.
     """
     stations = Catalog.shipped().stations.filter(rows)
     catalog  = Catalog(stations=stations)

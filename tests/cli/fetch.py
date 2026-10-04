@@ -8,7 +8,7 @@ each refuses.
 
 from collections.abc        import Callable, Iterable
 from common.cli             import account, invoke
-from common.granules        import Archive, Service, listed
+from common.granules        import Archive, listed
 from concurrent.futures     import ThreadPoolExecutor
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from importlib              import import_module
@@ -258,10 +258,10 @@ def test_fetch_without_a_name_fetches_every_gauge_the_erddap_publishes_whole(
     ]
 
 
+@mark.usefixtures("listing")
 def test_fetching_again_downloads_only_the_passes_that_failed(
     archive  : Archive,
-    granules : list[Granule],
-    listing  : Searching
+    granules : list[Granule]
 ):
     """
     Asserts that a pass whose download fails leaves the others in place and
@@ -285,11 +285,8 @@ def test_fetching_again_downloads_only_the_passes_that_failed(
     assert "fetching 1 and keeping 1 from an earlier fetch" in result.unwrapped
 
 
-def test_fetching_again_keeps_every_pass_without_logging_in(
-    archive   : Archive,
-    listing   : Searching,
-    supplying : Supplying
-):
+@mark.usefixtures("archive", "listing")
+def test_fetching_again_keeps_every_pass_without_logging_in(supplying: Supplying):
     """
     Asserts that a second fetch downloads nothing and reads no login, since
     every listed pass is already present.
@@ -306,9 +303,8 @@ def test_fetching_again_keeps_every_pass_without_logging_in(
     ) in result.unwrapped
 
 
+@mark.usefixtures("archive", "listing")
 def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
-    archive     : Archive,
-    listing     : Searching,
     monkeypatch : MonkeyPatch,
     supplying   : Supplying
 ):
@@ -334,9 +330,9 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     )
 
 
+@mark.usefixtures("listing")
 def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     archive     : Archive,
-    listing     : Searching,
     monkeypatch : MonkeyPatch,
     supplying   : Supplying
 ):
@@ -358,10 +354,10 @@ def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     assert archive.asked == []
 
 
+@mark.usefixtures("listing")
 def test_fetching_counts_a_pass_holding_no_sample_within_reach(
     archive  : Archive,
-    granules : list[Granule],
-    listing  : Searching
+    granules : list[Granule]
 ):
     """
     Asserts that a pass whose footprint touches the box but holds no sample
@@ -375,10 +371,10 @@ def test_fetching_counts_a_pass_holding_no_sample_within_reach(
     assert "where 1 hold no sample within reach, and wrote 6" in result.unwrapped
 
 
+@mark.usefixtures("listing")
 def test_fetching_counts_passes_in_its_progress_bar(
     archive     : Archive,
     granules    : list[Granule],
-    listing     : Searching,
     monkeypatch : MonkeyPatch
 ):
     """
@@ -406,11 +402,10 @@ def test_fetching_counts_passes_in_its_progress_bar(
     assert totals == [2, 1]
 
 
+@mark.usefixtures("archive", "listing")
 def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
-    archive  : Archive,
     data     : Store,
-    granules : list[Granule],
-    listing  : Searching
+    granules : list[Granule]
 ):
     """
     Asserts that a first fetch downloads both passes into the directory of
@@ -431,10 +426,8 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     ]
 
 
-def test_fetching_refuses_a_login_earthdata_rejects(
-    listing   : Searching,
-    supplying : Supplying
-):
+@mark.usefixtures("listing")
+def test_fetching_refuses_a_login_earthdata_rejects(supplying: Supplying):
     """
     Asserts that a saved login Earthdata rejects ends the fetch with one
     line carrying what Earthdata answered.
@@ -473,11 +466,11 @@ def test_fetching_refuses_when_earthdata_lists_no_pass(
     assert not (data.root / "swot").exists()
 
 
+@mark.usefixtures("listing")
 def test_fetching_refuses_when_every_download_fails(
     archive  : Archive,
     data     : Store,
-    granules : list[Granule],
-    listing  : Searching
+    granules : list[Granule]
 ):
     """
     Asserts that a fetch left holding no pass at all writes no table and
@@ -491,9 +484,9 @@ def test_fetching_refuses_when_every_download_fails(
     assert not list(data.root.rglob("samples.parquet"))
 
 
+@mark.usefixtures("listing")
 def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
-    listing   : Searching,
-    supplying : Supplying
+    supplying: Supplying
 ):
     """
     Asserts that a fetch with passes to download, no login saved, and no
@@ -509,10 +502,10 @@ def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
     )
 
 
+@mark.usefixtures("service")
 def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
     archive : Archive,
-    listing : Searching,
-    service : Service
+    listing : Searching
 ):
     """
     Asserts that every listed pass the OPeNDAP service serves is fetched

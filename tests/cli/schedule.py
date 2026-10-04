@@ -8,7 +8,6 @@ from common.cli      import invoke
 from pathlib         import Path
 from pytest          import CaptureFixture, MonkeyPatch, fixture, mark
 
-from tidemark.storage.store import Store
 from tidemark.swot.schedule import Schedule
 
 type Rebuilding = Callable[[Schedule], None]
@@ -37,11 +36,11 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
 
 
 @mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
+@mark.usefixtures("scheduled")
 def test_the_schedule_command_exits_on_whether_the_schedule_matches(
     capsys     : CaptureFixture,
     dropped    : int,
-    rebuilding : Rebuilding,
-    scheduled  : Path
+    rebuilding : Rebuilding
 ):
     """
     Asserts that `tidemark schedule --check` exits zero when a rebuild
@@ -55,9 +54,9 @@ def test_the_schedule_command_exits_on_whether_the_schedule_matches(
     assert ("looks holds" in capsys.readouterr().out) == bool(dropped)
 
 
+@mark.usefixtures("data")
 def test_the_schedule_command_refuses_a_fetch_that_kept_no_pass(
     capsys    : CaptureFixture,
-    data      : Store,
     scheduled : Path
 ):
     """

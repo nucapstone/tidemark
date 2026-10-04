@@ -9,6 +9,7 @@ from common.tables import tabulated
 from inspect       import getmembers, isclass
 from pydantic      import BaseModel
 from pytest        import fixture, mark, param
+from re            import MULTILINE, findall
 
 from tidemark.docs.records  import Attribute, Columns, Identity, Record, Records
 from tidemark.gauges        import schemas
@@ -270,6 +271,19 @@ def test_the_palette_tables_leave_out_the_hues_only_a_label_wears(identity: Iden
 
     assert not [name for name in identity.palette.labels if f"`{name}`" in rendered]
     assert rows["| `chambray`"].endswith("| *A cool accent and a chart series* |")
+
+
+def test_the_region_heads_each_documented_record_once_in_order():
+    """
+    Asserts the region the records page carries sets out the section
+    of every record the reference documents once, in the order they are
+    documented.
+    """
+    documented = Records.documented()
+
+    assert findall(r"^### `(.+)`$", documented.sections, MULTILINE) == [
+        record.model.__name__ for record in documented.records
+    ]
 
 
 def test_the_station_table_names_every_column_with_its_prose():

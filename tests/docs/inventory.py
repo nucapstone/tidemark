@@ -99,8 +99,8 @@ def test_the_graph_document_writes_the_steps_the_package_declares(
 ):
     """
     Asserts the graph document writes every step the package declares, in
-    the order the graph names them, so the site's drawing follows a step
-    being added or removed without anything else changing.
+    name order, so the site's drawing follows a step being added or removed
+    without anything else changing.
     """
     assert list(drawn) == [step.name for step in built().shape]
 
