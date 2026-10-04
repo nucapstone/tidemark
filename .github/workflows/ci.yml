@@ -43,17 +43,22 @@ jobs:
             name    : 🤿 Suite
             report  : python-coverage
             tools   : *package-tools
+          - command : mise run gha:lint
+            name    : 🗝️ Workflows
+            tools   : zizmor
 
     steps:
       - &checkout
         name : Check out repository
         uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with : { persist-credentials: false }
 
       - name : Provision the tools and caches the job reads
-        uses : ./.github/actions/provision
+        uses : $/.github/actions/provision
         with : { caches: "${{ env.CACHES }}", tools: "${{ env.TOOLS }}" }
 
       - name : ${{ matrix.command }}
+        env  : { ZIZMOR_GITHUB_TOKEN: "${{ github.token }}" }
         run  : ${{ matrix.command }}
 
       - name : Attach the coverage report
@@ -73,7 +78,7 @@ jobs:
       - *checkout
 
       - name : Provision the tools the summary reads
-        uses : ./.github/actions/provision
+        uses : $/.github/actions/provision
         with : { tools: *package-tools }
 
       - name : Summarize and gate
