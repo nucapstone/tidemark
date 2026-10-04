@@ -30,7 +30,8 @@ A research repository leans on the snapshot and regression kinds more than a ser
 
 - A test name says what it pins (*`test_version_reports_installed_package`*) rather than what it calls
 - A fixture is typed and scoped to the narrowest lifetime that serves it, and a shared one lives in `conftest.py`
-- A test covers one behavior and takes its cases through `@mark.parametrize`, so a failure names the case that broke. Each case carries a readable id, which pytest takes on its own from a string, a number, a flag, `None`, an enum member, or a class's or function's own name, and which any other case takes from `param(..., id=...)`. Two cases that pin distinct guarantees stay two named tests, per `false-positives.md`
+- A test takes a fixture whose value it never reads, such as `data` pointing the store at the test's own directory, through `@mark.usefixtures` rather than as a parameter, so its signature names only what its body reads
+- A test covers one behavior and takes its cases through `@mark.parametrize`, so a failure names the case that broke. Each case carries a readable id, which pytest takes on its own from a string, a number, `True` or `False`, `None`, an enum member, or a class's or function's own name, and which any other case takes from `param(..., id=...)`. Two cases that pin distinct guarantees stay two named tests, per `false-positives.md`
 - A test draws its cases from the package's own declarations wherever one exists (*the steps `Graph.declared` names, the tables `Schedule` declares, the wrappers `Wrapper.known` declares*) rather than from a list written beside them. It never loops over its cases inside its body or asserts `all(...)` over a declared collection, since a failure there names no member
 - A test never hits the network without the `network` mark, never reads outside its own subpackage's `fixtures/` and `data/`, and never depends on the order it runs in
 
